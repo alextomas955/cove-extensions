@@ -65,6 +65,14 @@ updates:
     # pull request. The groups after minor-and-patch hold major updates, and the React group comes
     # before the per-dependency catch-all.
     groups:
+      # A coverage provider declares a peer dependency on the exact vitest version it ships with, so
+      # the two only install together. Split across two pull requests, each one fails to resolve and
+      # neither can merge first. This group comes before minor-and-patch so that every vitest update,
+      # of any type, lands here.
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
       minor-and-patch:
         update-types:
           - "minor"
@@ -75,13 +83,6 @@ updates:
           - "react-dom"
           - "@types/react*"
           - "@tanstack/*"
-      # A coverage provider declares a peer dependency on the exact vitest version it ships with, so
-      # the two only install together. Split across two pull requests, each one fails to resolve and
-      # neither can merge first.
-      vitest:
-        patterns:
-          - "vitest"
-          - "@vitest/*"
       # Every other major update: one pull request per dependency across every directory that declares
       # it. Version updates only; a security update still opens one pull request per directory.
       same-dependency:
