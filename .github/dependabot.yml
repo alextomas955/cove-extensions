@@ -29,13 +29,13 @@ updates:
       - dependency-name: "Cove.Core"
       - dependency-name: "Microsoft.EntityFrameworkCore*"
       - dependency-name: "Npgsql"
-    # An update joins the first group it matches. Every minor and patch update goes into one pull
-    # request per block, so the block needs one CI run a week. The groups after it hold major updates.
+    # An update joins the first group it matches. In every block, the groups of packages that must
+    # move together come first and take every update to their members, of any type. Placed after
+    # minor-and-patch, a family splits whenever its members' updates differ in type, and each half
+    # fails without the other. minor-and-patch then takes every other minor and patch update in one
+    # pull request per block, and the rest are major updates.
     groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
+      # xunit.analyzers is held at the version xunit.v3 resolves.
       test-analysis:
         patterns:
           - "xunit*"
@@ -44,6 +44,10 @@ updates:
         patterns:
           - "Microsoft.AspNetCore.*"
           - "System.*"
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   # The JS workspaces root (the shared e2e harness and every extension's e2e workspace, one lockfile)
   # and every extension's UI package (each with its own lockfile). One block, so a package both
@@ -62,13 +66,17 @@ updates:
       semver-minor-days: 7
       semver-patch-days: 7
     # A group spans every directory listed, so a package both the root and a UI declare moves in one
-    # pull request. The groups after minor-and-patch hold major updates, and the React group comes
-    # before the per-dependency catch-all.
+    # pull request. Group order follows the rule in the NuGet block: families first, minor-and-patch
+    # next, the per-dependency catch-all last.
     groups:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react*"
+          - "@tanstack/*"
       # A coverage provider declares a peer dependency on the exact vitest version it ships with, so
-      # the two only install together. Split across two pull requests, each one fails to resolve and
-      # neither can merge first. This group comes before minor-and-patch so that every vitest update,
-      # of any type, lands here.
+      # the two only install together.
       vitest:
         patterns:
           - "vitest"
@@ -77,12 +85,6 @@ updates:
         update-types:
           - "minor"
           - "patch"
-      react:
-        patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react*"
-          - "@tanstack/*"
       # Every other major update: one pull request per dependency across every directory that declares
       # it. Version updates only; a security update still opens one pull request per directory.
       same-dependency:
@@ -101,14 +103,14 @@ updates:
       semver-minor-days: 7
       semver-patch-days: 7
     groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
       docusaurus:
         patterns:
           - "@docusaurus/*"
           - "@mdx-js/*"
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   # With "/" alone Dependabot reads only .github/workflows and a root action.yml, so the composite
   # actions under .github/actions are listed too.
