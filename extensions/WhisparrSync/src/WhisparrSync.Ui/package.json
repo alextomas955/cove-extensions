@@ -1,0 +1,40 @@
+{
+  "name": "@cove-extensions/whisparr-sync-ui",
+  "private": true,
+  "version": "1.3.0",
+  "type": "module",
+  "description": "WhisparrSyncPage - the Cove Whisparr Sync extension's settings frontend (Vite library bundle → index.mjs).",
+  "license": "AGPL-3.0",
+  "scripts": {
+    "generate:wire": "node ../../../../scripts/generate-wire-types.mjs --extension com.alextomas955.whisparrsync",
+    "generate:host-types": "node ../../../../scripts/generate-host-types.mjs",
+    "build": "vite build",
+    "typecheck": "npm run generate:wire && npm run generate:host-types && tsc --noEmit",
+    "check-classes": "node ../../../../shared/ui-shared/scripts/check-classes.cjs --allow \"text-[11px]\" --allow \"sm:min-h-[30px]\" --allow \"max-w-[10rem]\"",
+    "test": "npm run generate:wire && vitest run",
+    "test:coverage": "npm run generate:wire && vitest run --coverage",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "verify": "npm run typecheck && npm run format:check && npm run check-classes && npm run check-host-imports && npm run test",
+    "check-host-imports": "node ../../../../scripts/check-host-imports.mjs"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "5.108.4",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "jsdom": "31.0.1",
+    "lucide-react": "1.84.0",
+    "prettier": "3.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  },
+  "volta": {
+    "node": "24.11.0"
+  }
+}

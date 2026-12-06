@@ -5,8 +5,18 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
+import { createSharedVolume } from "./shared-volume.mjs";
+
+/**
+ * Where the shared volume is mounted in the Cove container, and a Cove library path.
+ *
+ * Transcribed from docker-compose.yml rather than read out of it. A sibling container mounts the same
+ * volume at its own path, and only the two specs that do that have to agree on anything.
+ */
+const SHARED_PATH = "/shared";
 import { installViaContainerCopy } from "./install-extension.mjs";
 import { createApiClient } from "./apiClient.mjs";
+import { networkForSlot } from "./global-setup.mjs";
 import { attemptUntil } from "./poll.mjs";
 import {
   compareSemver,
@@ -79,6 +89,11 @@ function highestDeclaredFloor() {
  * `image` is a complete reference and overrides every other source.
  */
 export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIMEOUT_MS } = {}) {
+  // Created before compose, because the compose file declares it external and refuses to come up
+  // without it. Every harness gets one; only a spec that starts a sibling container mounts it
+  // anywhere else. See lib/shared-volume.mjs.
+  const sharedVolume = await createSharedVolume();
+
   let environment = new DockerComposeEnvironment(COMPOSE_DIR, COMPOSE_FILE)
     .withStartupTimeout(timeoutMs)
     // Keyed on container names (`<service>-<index>`, the same names getContainer takes below), never
@@ -92,11 +107,24 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
   const composeEnv = {
     COVE_E2E_IMAGE: resolveCoveImage(image),
     COVE_E2E_STACK: randomUUID().slice(0, 8),
+    // This slot's own network. The fixtures reach each other by fixed names, so one namespace shared
+    // by every worker made those names ambiguous; global-setup creates one per slot.
+    COVE_E2E_NETWORK: networkForSlot(),
+    COVE_E2E_SHARED_VOLUME: sharedVolume.name,
     ...env,
   };
   environment = environment.withEnvironment(composeEnv);
 
-  const started = await environment.up();
+  let started;
+  try {
+    started = await environment.up();
+  } catch (failure) {
+    // The volume outlives a failed bring-up otherwise, and nothing later in this call will run to
+    // remove it. The bring-up failure is the one worth raising, so a failure to clean up behind it
+    // does not displace it.
+    await sharedVolume.remove();
+    throw failure;
+  }
   const coveContainer = started.getContainer("cove-1");
   const dbContainer = started.getContainer("db-1");
 
@@ -116,6 +144,16 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
 
     get baseUrl() {
       return `http://${coveContainer.getHost()}:${coveContainer.getMappedPort(5073)}`;
+    },
+    /**
+     * The address this stack's Cove answers on from INSIDE the shared network.
+     *
+     * `baseUrl` is a host-published ephemeral port that a sibling container has no route to, and the
+     * bare service name answers for every stack on the network at once. Anything a test asks another
+     * container to call has to use this one.
+     */
+    get internalBaseUrl() {
+      return `http://cove-${composeEnv.COVE_E2E_STACK}:5073`;
     },
     get containerId() {
       return coveContainer.getId();
@@ -322,8 +360,27 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
       return { token, userId, roleId, roleName, username, password };
     },
 
+    /**
+     * The Docker volume this instance mounts at `/shared`, which is also a Cove library path.
+     *
+     * Hand it to a sibling container's own mount so the two see one filesystem. Only a spec that
+     * needs that reaches for it.
+     */
+    get sharedVolume() {
+      return sharedVolume.name;
+    },
+
+    /** Where {@link sharedVolume} is mounted inside the Cove container. */
+    sharedPath: SHARED_PATH,
+
     async stop() {
-      await started.down({ removeVolumes: true });
+      // The containers first: Docker refuses to remove a volume while one still holds it, and
+      // `removeVolumes` covers only the volumes compose itself created.
+      try {
+        await started.down({ removeVolumes: true });
+      } finally {
+        await sharedVolume.remove();
+      }
     },
   };
 
@@ -395,7 +452,7 @@ async function postUntilSettled(
  * Best-effort tail of a container's own log. Never throws and never hangs: every failure mode
  * degrades to a short note, so a diagnostic cannot fail the run it is trying to explain.
  */
-async function tailContainerLog(container, { lines = 60, timeoutMs = 5000 } = {}) {
+export async function tailContainerLog(container, { lines = 60, timeoutMs = 5000 } = {}) {
   try {
     const stream = await container.logs();
     const chunks = [];

@@ -6,6 +6,7 @@ export * from "./chips";
 export * from "./collectionEditors";
 export * from "./layout";
 export * from "./feedback";
+export * from "./saveBar";
 export * from "./overlay";
 // `actions` is pure (zero-import), so re-exporting it here costs a consumer nothing.
 export * from "./actions";

@@ -48,7 +48,7 @@ export function Badge({ children, mono = false }: { children: ReactNode; mono?: 
   );
 }
 
-export type StatusPillVariant = "accent" | "amber" | "red" | "green" | "gray";
+export type StatusPillVariant = "accent" | "amber" | "red" | "green" | "cyan" | "violet" | "gray";
 
 /** A theme color at partial alpha, in the same form the host's own stylesheet emits. */
 const tint = (variable: string, percent: number) =>
@@ -80,6 +80,22 @@ const STATUS_PILL_VARIANT: Record<StatusPillVariant, { className: string; style?
       style: {
         borderColor: tint("--color-green-500", 40),
         backgroundColor: tint("--color-green-500", 10),
+      },
+    },
+    cyan: {
+      className: "text-cyan-400",
+      style: {
+        borderColor: tint("--color-cyan-400", 40),
+        backgroundColor: tint("--color-cyan-400", 10),
+      },
+    },
+    // The host emits no `text-violet-*` utility, so the text color is inlined with the rest.
+    violet: {
+      className: "",
+      style: {
+        color: "var(--color-violet-400)",
+        borderColor: tint("--color-violet-400", 40),
+        backgroundColor: tint("--color-violet-400", 10),
       },
     },
     gray: { className: "border-border bg-card text-muted" },
@@ -127,8 +143,9 @@ export function StatusText({ kind, children }: { kind: StatusKind; children: Rea
   return <span className={`text-xs ${STATUS_CLASS[kind]}`}>{children}</span>;
 }
 
-export function Spinner() {
-  return <Loader2 className="h-4 w-4 animate-spin" />;
+/** The one busy mark. `className` sizes it where a chip or a button row needs it smaller. */
+export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
+  return <Loader2 className={`${className} animate-spin`} aria-hidden="true" />;
 }
 
 /**
