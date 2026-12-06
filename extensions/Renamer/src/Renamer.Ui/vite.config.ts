@@ -64,8 +64,15 @@ export default defineConfig({
           include: ["src/**/*.test.{ts,tsx}"],
           environment: "node",
           // The shared sources reach the host runtime exactly as the consuming bundle's own do, so
-          // this project resolves it the same way.
-          alias: hostRuntimeStubs,
+          // this project resolves it the same way. `dedupe` resolves from a project's root, which
+          // here has no node_modules, so what a shared test renders is pinned to this package's
+          // copies.
+          alias: {
+            ...hostRuntimeStubs,
+            react: path.resolve(__dirname, "node_modules/react"),
+            "react-dom": path.resolve(__dirname, "node_modules/react-dom"),
+            "lucide-react": path.resolve(__dirname, "node_modules/lucide-react"),
+          },
         },
       },
     ],

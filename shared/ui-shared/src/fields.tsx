@@ -35,6 +35,15 @@ const MICRO_LABEL_CLASS = "mb-1 block text-xs font-medium uppercase tracking-wid
 // Names a group of controls, so it stays quieter than the section title containing it.
 const GROUP_LABEL_CLASS = "mb-1 block text-sm text-secondary";
 
+/** How a {@link Field} or {@link FieldGroup} draws its label. `mono` is for a technical value. */
+export type FieldLabelStyle = "micro" | "mono" | "group";
+
+const LABEL_CLASS: Record<FieldLabelStyle, string> = {
+  micro: MICRO_LABEL_CLASS,
+  mono: `${MICRO_LABEL_CLASS} font-mono`,
+  group: GROUP_LABEL_CLASS,
+};
+
 /**
  * Label + one control + optional helper. Matches Cove `SettingsField`.
  *
@@ -55,7 +64,7 @@ export function Field({
 }: {
   label: string;
   helper?: string;
-  labelStyle?: "micro" | "group";
+  labelStyle?: FieldLabelStyle;
   children: (controlId: string, describedById: string | undefined) => ReactNode;
 }) {
   const controlId = useId();
@@ -63,10 +72,7 @@ export function Field({
   return (
     <div className="block text-sm">
       {label ? (
-        <label
-          htmlFor={controlId}
-          className={labelStyle === "group" ? GROUP_LABEL_CLASS : MICRO_LABEL_CLASS}
-        >
+        <label htmlFor={controlId} className={LABEL_CLASS[labelStyle]}>
           {label}
         </label>
       ) : null}
@@ -100,7 +106,7 @@ export function FieldGroup({
 }: {
   label: string;
   helper?: string;
-  labelStyle?: "micro" | "group";
+  labelStyle?: FieldLabelStyle;
   children: ReactNode;
 }) {
   const labelId = useId();
@@ -111,10 +117,7 @@ export function FieldGroup({
       aria-labelledby={label ? labelId : undefined}
     >
       {label ? (
-        <span
-          id={labelId}
-          className={labelStyle === "group" ? GROUP_LABEL_CLASS : MICRO_LABEL_CLASS}
-        >
+        <span id={labelId} className={LABEL_CLASS[labelStyle]}>
           {label}
         </span>
       ) : null}
@@ -330,27 +333,37 @@ export function Toggle({
   onChange,
   helper,
   ariaLabel,
+  disabled,
 }: {
-  label: string;
+  label: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   helper?: string;
   ariaLabel?: string;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="flex items-center gap-2 text-sm text-secondary" title={helper}>
+      <label
+        htmlFor={id}
+        className={`flex items-center gap-2 text-sm ${disabled === true ? "text-muted" : "text-secondary"}`}
+        // The helper is already on screen below. While the switch is unavailable this title would
+        // win the hover over the reason a caller put on an ancestor, since the nearest titled
+        // ancestor is the one the pointer reads.
+        title={disabled === true ? undefined : helper}
+      >
         <button
           id={id}
           type="button"
           role="switch"
           aria-checked={checked}
           aria-label={label ? undefined : ariaLabel}
+          disabled={disabled}
           onClick={() => {
             onChange(!checked);
           }}
-          className={`inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+          className={`inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent ${
             checked ? "bg-accent" : "border border-border"
           }`}
           // The off track must step away from card and surface alike or it reads as a bare knob.
@@ -381,16 +394,23 @@ export function Button({
   children,
   onClick,
   disabled,
+  fill = false,
 }: {
   variant?: "primary" | "ghost";
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  /** Draw the button as a full-width bar with its contents centred. */
+  fill?: boolean;
 }) {
+  // `focus:` and not `focus-visible:`: the host stylesheet declares no focus-visible ring utility,
+  // so that spelling paints nothing.
+  const focusRing = "focus:outline-none focus:ring-2 focus:ring-accent";
+  const box = fill ? "flex w-full justify-center" : "inline-flex";
   const className =
     variant === "ghost"
-      ? "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60"
-      : "inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60";
+      ? `${box} items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60 ${focusRing}`
+      : `${box} items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60 ${focusRing}`;
   return (
     <button type="button" onClick={onClick} disabled={disabled} className={className}>
       {children}
