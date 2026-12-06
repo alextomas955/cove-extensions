@@ -7,7 +7,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    # Dependabot has no unlimited setting, and omitting the key means 5. A high value means updates
+    # are never held back waiting for an open pull request to close.
+    open-pull-requests-limit: 50
     # A cooldown holds a version update until the release has been public for a while, so a malicious
     # release is usually pulled before it reaches a pull request. Security updates ignore it.
     cooldown:
@@ -27,7 +29,13 @@ updates:
       - dependency-name: "Cove.Core"
       - dependency-name: "Microsoft.EntityFrameworkCore*"
       - dependency-name: "Npgsql"
+    # An update joins the first group it matches. Every minor and patch update goes into one pull
+    # request per block, so the block needs one CI run a week. The groups after it hold major updates.
     groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
       test-analysis:
         patterns:
           - "xunit*"
@@ -47,14 +55,20 @@ updates:
       - "/extensions/*/src/*.Ui"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 50
     cooldown:
       default-days: 5
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 7
-    # A dependency joins the first group it matches, so the React group comes before the catch-all.
+    # A group spans every directory listed, so a package both the root and a UI declare moves in one
+    # pull request. The groups after minor-and-patch hold major updates, and the React group comes
+    # before the per-dependency catch-all.
     groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
       react:
         patterns:
           - "react"
@@ -68,7 +82,7 @@ updates:
         patterns:
           - "vitest"
           - "@vitest/*"
-      # Every other dependency: one pull request per dependency across every directory that declares
+      # Every other major update: one pull request per dependency across every directory that declares
       # it. Version updates only; a security update still opens one pull request per directory.
       same-dependency:
         group-by: dependency-name
@@ -79,13 +93,17 @@ updates:
     directory: "/website"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 50
     cooldown:
       default-days: 5
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 7
     groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
       docusaurus:
         patterns:
           - "@docusaurus/*"
@@ -99,9 +117,14 @@ updates:
       - "/.github/actions/*"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 50
     cooldown:
       default-days: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   # The e2e harness's Postgres image. Compose is its own ecosystem, not part of "docker", and it
   # carries version updates only: an image tag has no advisory feed to raise a security update from.
@@ -113,6 +136,6 @@ updates:
     directory: "/tests/e2e/docker"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 50
     cooldown:
       default-days: 5
