@@ -358,6 +358,7 @@ describe("the four controls between them", () => {
 const EVERY_REFUSAL: readonly SceneRefusalKind[] = [
   "none",
   "noInstanceConnected",
+  "callerMayNotReachThisScene",
   "noIdentityInThisNamespace",
   "severalIdentitiesInThisNamespace",
   "didNotReachWhisparr",

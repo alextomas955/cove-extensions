@@ -4126,6 +4126,7 @@
         "enum": [
           "none",
           "noInstanceConnected",
+          "callerMayNotReachThisScene",
           "noIdentityInThisNamespace",
           "severalIdentitiesInThisNamespace",
           "didNotReachWhisparr",

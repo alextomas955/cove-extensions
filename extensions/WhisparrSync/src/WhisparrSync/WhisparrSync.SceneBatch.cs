@@ -1,4 +1,5 @@
 using Cove.Core.Auth;
+using Cove.Core.Entities;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
@@ -78,11 +79,12 @@ public sealed partial class WhisparrSync
         }
 
         var parameters = SceneBatchJob.Encode(verb, coveIds);
+        var caller = EntityAuthorization.Snapshot(principal.Current);
 
         var jobId = jobs.Enqueue(
             OwnJobTypePrefix + SceneBatchJob.JobId,
             $"[{Name}] Scenes, {coveIds.Length} selected",
-            (progress, ct) => RunSceneBatchAsync(parameters, scopes, progress, ct),
+            (progress, ct) => RunSceneBatchAsync(parameters, caller, scopes, progress, ct),
             exclusive: true);
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
@@ -100,6 +102,7 @@ public sealed partial class WhisparrSync
     // reader is still told what it managed to do.
     private async Task RunSceneBatchAsync(
         IReadOnlyDictionary<string, string> parameters,
+        CovePrincipal? caller,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
@@ -110,7 +113,8 @@ public sealed partial class WhisparrSync
         var targetResolved = false;
 
         var run = batch.Verb is { } verb
-            ? await SceneBatchJob.RunAsync(batch.CoveIds, scopes, ActOnOneAsync, progress, ct)
+            ? await SceneBatchJob.RunAsync(
+                    batch.CoveIds, scopes, ReachAsync, ActOnOneAsync, progress, ct)
                 .ConfigureAwait(false)
             : SceneBatchJob.Untaken;
 
@@ -118,6 +122,16 @@ public sealed partial class WhisparrSync
         // report's sub-task.
         progress.Report(1d, SceneBatchJob.SummaryOf(run));
         ct.ThrowIfCancellationRequested();
+
+        Task<IReadOnlyList<int>> ReachAsync(
+            IServiceProvider services, IReadOnlyList<int> coveIds, CancellationToken reachCt)
+            => EntityAuthorization.AllowedOnlyAsync(
+                services.GetRequiredService<IAuthorizationService>(),
+                caller,
+                EntityKinds.Video,
+                Permissions.VideosRead,
+                coveIds,
+                reachCt);
 
         async Task<SceneRefusalKind> ActOnOneAsync(
             IServiceProvider services, int coveId, CancellationToken sceneCt)

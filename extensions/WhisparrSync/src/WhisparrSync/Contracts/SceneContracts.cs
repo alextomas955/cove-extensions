@@ -18,6 +18,15 @@ public enum SceneRefusalKind
     NoInstanceConnected,
 
     /// <summary>
+    /// The account that asked holds no read over this scene, so nothing was sent for it.
+    /// </summary>
+    /// <remarks>
+    /// Answered only by a selection's run, which acts elevated and so decides each scene against
+    /// the account that started it.
+    /// </remarks>
+    CallerMayNotReachThisScene,
+
+    /// <summary>
     /// The library holds no link for the scene the connected instance could be given.
     /// </summary>
     NoIdentityInThisNamespace,

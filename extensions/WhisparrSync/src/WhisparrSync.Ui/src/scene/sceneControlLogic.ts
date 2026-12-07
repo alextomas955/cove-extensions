@@ -9,6 +9,7 @@ import type { WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
 import { deriveState } from "../common/ui/stateVocabularyLogic";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
+  callerMayNotReach,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
@@ -36,6 +37,7 @@ import {
 // Where the answer named no source, so the sentence names none either.
 const NO_LINK_IN_AN_UNNAMED_SOURCE = noLinkFromTheInstanceSource("scene", null);
 const SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE = severalLinksFromTheInstanceSource("scene", null);
+const CALLER_MAY_NOT_REACH_THIS_SCENE = callerMayNotReach("scene");
 
 export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
 
@@ -92,6 +94,7 @@ export interface SceneReadRefusal {
 const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
+  callerMayNotReachThisScene: null,
   noIdentityInThisNamespace: NO_LINK_IN_AN_UNNAMED_SOURCE,
   severalIdentitiesInThisNamespace: SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE,
   didNotReachWhisparr: WHISPARR_STATUS_COULD_NOT_BE_READ,
@@ -111,6 +114,7 @@ type VerbRefusalPlace = "sharedNotice" | "add" | "search" | "statusLine" | "theF
 const PLACE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, VerbRefusalPlace> = {
   none: "theFactsSayIt",
   noInstanceConnected: "sharedNotice",
+  callerMayNotReachThisScene: "sharedNotice",
   noIdentityInThisNamespace: "sharedNotice",
   severalIdentitiesInThisNamespace: "sharedNotice",
   didNotReachWhisparr: "statusLine",
@@ -128,6 +132,7 @@ const PLACE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, VerbRefusalPlace> = {
 const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
+  callerMayNotReachThisScene: CALLER_MAY_NOT_REACH_THIS_SCENE,
   noIdentityInThisNamespace: NO_LINK_IN_AN_UNNAMED_SOURCE,
   severalIdentitiesInThisNamespace: SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE,
   didNotReachWhisparr: ACTION_DID_NOT_REACH_WHISPARR,

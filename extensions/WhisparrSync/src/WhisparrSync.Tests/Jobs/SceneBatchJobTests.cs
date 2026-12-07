@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cove.Core.Auth;
+using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
@@ -14,6 +15,8 @@ namespace WhisparrSync.Tests.Jobs;
 public sealed class SceneBatchJobTests
 {
     private const string SceneId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+
+    private const string HiddenSceneId = "7b1e4d90-2c3a-4f81-95d6-0a8b7c6e5f43";
 
     // Whisparr answers a scene it holds no entry for with an empty array.
     private const string NoSceneRow = "[]";
@@ -137,6 +140,7 @@ public sealed class SceneBatchJobTests
         await SceneBatchJob.RunAsync(
             [1, 2, 3],
             services.GetRequiredService<IServiceScopeFactory>(),
+            ReachingEvery,
             (IServiceProvider scoped, int _, CancellationToken _) =>
             {
                 scopes.Add(scoped);
@@ -245,6 +249,62 @@ public sealed class SceneBatchJobTests
             progress.Units);
     }
 
+    // The run acts elevated, so the only thing that keeps an account off a scene it cannot see is
+    // the caller copied at the request.
+    [Fact]
+    public async Task ASceneTheCallerCannotReadIsRefusedUnsentAndTheOtherIsStillAdded()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, NoSceneRow))
+            .Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        var reachable = await host.SeedStudioSceneAsync(
+            studioId, MonitorHost.StoredEndpoint, SceneId);
+        var hidden = await host.SeedStudioSceneAsync(
+            studioId, MonitorHost.StoredEndpoint, HiddenSceneId);
+        host.Authz.Denying(EntityKinds.Video, hidden);
+
+        await EnqueueAsync(host, "add", reachable, hidden);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            new ReportedUnit(
+                hidden.ToString(CultureInfo.InvariantCulture),
+                JobUnitOutcome.Skipped,
+                nameof(SceneRefusalKind.CallerMayNotReachThisScene),
+                Disposed: true),
+            Assert.Single(
+                progress.Units,
+                unit => unit.UnitId == hidden.ToString(CultureInfo.InvariantCulture)));
+        Assert.Equal(
+            [SceneId],
+            host.Client.Acting
+                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
+                .Select(call => call.ForeignId));
+        Assert.Equal("1 applied, 0 already so, 1 refused.", progress.Reports[^1].SubTask);
+    }
+
+    // Read is the permission that decides whether Cove hides the scene from the account.
+    [Fact]
+    public async Task TheSelectedScenesAreAuthorizedUnderTheVideoReadPermission()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var coveId = await SeedSceneAsync(host, NoSceneRow);
+
+        await EnqueueAsync(host, "search", coveId);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal([(Permissions.VideosRead, EntityKinds.Video, coveId)], host.Authz.Asked);
+    }
+
+    private static Task<IReadOnlyList<int>> ReachingEvery(
+        IServiceProvider services, IReadOnlyList<int> coveIds, CancellationToken ct)
+        => Task.FromResult(coveIds);
+
     private static string ReportedIn(RecordingJobProgress progress)
         => string.Join('\n', progress.Reports.Select(report => report.SubTask));
 
@@ -267,16 +327,17 @@ public sealed class SceneBatchJobTests
             coveIds,
             new ServiceCollection().BuildServiceProvider()
                 .GetRequiredService<IServiceScopeFactory>(),
+            ReachingEvery,
             (_, coveId, sceneCt) => act(coveId, sceneCt),
             new RecordingJobProgress(),
             ct);
 
-    private static async Task EnqueueAsync(MonitorHost host, string verb, int coveId)
+    private static async Task EnqueueAsync(MonitorHost host, string verb, params int[] coveIds)
     {
         var answered = await host.PostSceneBatchAsync(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $$"""{"entityType":"video","verb":"{{verb}}","coveIds":[{{coveId}}]}"""));
+                $$"""{"entityType":"video","verb":"{{verb}}","coveIds":[{{string.Join(',', coveIds)}}]}"""));
         answered.EnsureSuccessStatusCode();
     }
 
