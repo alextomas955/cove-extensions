@@ -392,6 +392,48 @@ test("a save that failed says why", async () => {
   });
 });
 
+function unreadable(): Promise<Response> {
+  return Promise.resolve(
+    new Response("{ not json", { status: 200, headers: { "Content-Type": "application/json" } }),
+  );
+}
+
+test("a connection test whose reply could not be read says so with no error class in front", async () => {
+  const hook = await mount();
+  onRoute("POST", "connection/test", unreadable);
+
+  act(() => {
+    hook.result.current.runTest();
+  });
+
+  await waitFor(() => {
+    expect(hook.result.current.test.phase).toBe("failed");
+  });
+  const { test: result } = hook.result.current;
+  expect(result.phase === "failed" ? result.message : null).toMatch(
+    /^the server's reply could not be read: /,
+  );
+});
+
+test("a registration whose reply could not be read says so with no error class in front", async () => {
+  onRoute("GET", "callback/status", CALLBACK);
+  onRoute("POST", "callback/register", unreadable);
+  const hook = renderHook(() => useRegistration(), {
+    wrapper: ({ children }) => withQueryClient(children),
+  });
+  await waitFor(() => {
+    expect(hook.result.current.view).not.toBeNull();
+  });
+
+  act(() => {
+    hook.result.current.register();
+  });
+
+  await waitFor(() => {
+    expect(hook.result.current.registerError).toMatch(/^the server's reply could not be read: /);
+  });
+});
+
 async function edited() {
   const hook = await mount();
   act(() => {
