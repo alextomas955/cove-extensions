@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -200,6 +201,24 @@ public sealed class RegistrationIdempotencyTests
             outcome.Refusal);
     }
 
+    // A proxy in front of the instance answers a failed write with a page of its own. The answer is
+    // read for a validation refusal and for an error message, and logged once rather than per read.
+    [Fact]
+    public async Task AWriteAnsweredWithSomethingOtherThanJsonIsLoggedOnce()
+    {
+        var client = ClientAnswering(listBefore: "[]", listAfter: "[]");
+        client.Answering(
+            nameof(IWhisparrClient.CreateNotificationAsync),
+            RecordingWhisparrClient.Json(502, "<html><body>Bad Gateway</body></html>"));
+        var log = new EventRecordingLogger();
+
+        var outcome = await new NotificationPort(new FixedInstanceFactory(client), log)
+            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+
+        Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
+        Assert.Equal(1, log.Events.Count(id => id == 2139));
+    }
+
     [Fact]
     public async Task TheRegistrationCarriesTheSecretInTheHeadersField()
     {
@@ -355,4 +374,22 @@ public sealed class RegistrationIdempotencyTests
             .OfType<JsonObject>()
             .FirstOrDefault(field => field["name"]!.GetValue<string>() == "url")?["value"]
             ?.GetValue<string>();
+
+    private sealed class EventRecordingLogger : ILogger
+    {
+        public List<int> Events { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => Events.Add(eventId.Id);
+    }
 }

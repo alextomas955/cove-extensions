@@ -248,6 +248,11 @@ internal static partial class WhisparrSyncLog
         string failure,
         string host);
 
+    [LoggerMessage(
+        EventId = 2139, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] a notification answer from Whisparr with status {Status} was not JSON")]
+    internal static partial void NotificationAnswerUnreadable(ILogger logger, int status);
+
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
     // caller or from a remote instance.

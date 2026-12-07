@@ -98,9 +98,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         var refusal = readBack.Status == RegistrationStatus.Registered
             && string.Equals(readBack.StoredAddress, callbackAddress, StringComparison.Ordinal)
                 ? null
-                : RefusalIn(written)
-                    ?? StillHolding(ErrorMessageIn(written, secret), readBack.StoredAddress)
-                    ?? DescribeMismatch(written.StatusCode, readBack.StoredAddress, callbackAddress);
+                : RefusalOf(written, secret, readBack.StoredAddress, callbackAddress);
 
         if (refusal is not null)
         {
@@ -125,7 +123,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         // down or the route answered an error, which is the reading a registered instance least
         // deserves.
         var answered = await instances.Bound(binding).ListNotificationsAsync(ct).ConfigureAwait(false);
-        if (ParseArray(answered) is not { } list)
+        if (Parsed(answered) is not JsonArray list)
         {
             return new CallbackRegistrationOutcome(RegistrationStatus.NotCheckedYet, null, false, null);
         }
@@ -136,20 +134,20 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
                 RegistrationStatus.Registered, FieldValue(listed, UrlField)?.ToString(), false, null);
     }
 
-    private static async Task<JsonObject?> ReadWebhookSchemaAsync(
+    private async Task<JsonObject?> ReadWebhookSchemaAsync(
         IWhisparrClient instance, CancellationToken ct)
     {
         var answered = await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false);
-        return ParseArray(answered)?
+        return (Parsed(answered) as JsonArray)?
             .OfType<JsonObject>()
             .FirstOrDefault(entry => StringOf(entry, "implementation") == WebhookImplementation);
     }
 
-    private static async Task<JsonObject?> FindRegistrationAsync(
+    private async Task<JsonObject?> FindRegistrationAsync(
         IWhisparrClient instance, CancellationToken ct)
     {
         var answered = await instance.ListNotificationsAsync(ct).ConfigureAwait(false);
-        return ParseArray(answered) is { } list ? RegistrationIn(list) : null;
+        return Parsed(answered) is JsonArray list ? RegistrationIn(list) : null;
     }
 
     private static JsonObject? RegistrationIn(JsonArray list)
@@ -240,10 +238,20 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
                 && !member.Key.StartsWith("supports", StringComparison.OrdinalIgnoreCase))
             .Select(member => member.Key);
 
-    // Keyed on the named property and the error code and on nothing else.
-    private static string? RefusalIn(WhisparrResponse answered)
+    // The write's answer is read once, for the validation refusal and the error message alike.
+    private string RefusalOf(
+        WhisparrResponse written, string secret, string? storedAddress, string callbackAddress)
     {
-        var first = ParseArray(answered)?.OfType<JsonObject>().FirstOrDefault();
+        var body = Parsed(written);
+        return RefusalIn(body)
+            ?? StillHolding(ErrorMessageIn(written.StatusCode, body, secret), storedAddress)
+            ?? DescribeMismatch(written.StatusCode, storedAddress, callbackAddress);
+    }
+
+    // Keyed on the named property and the error code and on nothing else.
+    private static string? RefusalIn(JsonNode? body)
+    {
+        var first = (body as JsonArray)?.OfType<JsonObject>().FirstOrDefault();
         var property = first is null ? null : StringOf(first, "propertyName");
         var errorCode = first is null ? null : StringOf(first, "errorCode");
         if (property is null && errorCode is null)
@@ -260,27 +268,17 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
     // test as a 500 whose message names the failure. Only the message of an error answer is quoted,
     // with the secret taken out: an accepted write echoes the registration back, carrier fields
     // included.
-    private static string? ErrorMessageIn(WhisparrResponse answered, string secret)
+    private static string? ErrorMessageIn(int status, JsonNode? body, string secret)
     {
-        if (answered.StatusCode < 400)
+        if (status < 400)
         {
             return null;
         }
 
-        JsonNode? parsed;
-        try
-        {
-            parsed = JsonNode.Parse(answered.Body);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        var message = parsed is JsonObject entry ? StringOf(entry, "message") : null;
+        var message = body is JsonObject entry ? StringOf(entry, "message") : null;
         return string.IsNullOrWhiteSpace(message)
             ? null
-            : $"the write answered {answered.StatusCode}: "
+            : $"the write answered {status}: "
                 + message.Replace(secret, "(secret)", StringComparison.Ordinal);
     }
 
@@ -314,15 +312,22 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
             .FirstOrDefault(field => StringOf(field, "name") == name)?["value"];
 
     // Read off the shape rather than the status: a list route and a validation refusal both answer
-    // an array, and any other answer reads as null.
-    private static JsonArray? ParseArray(WhisparrResponse answered)
+    // an array. Each answer is parsed once, so one that is not JSON is logged once. An empty body is
+    // no answer rather than an unreadable one.
+    private JsonNode? Parsed(WhisparrResponse answered)
     {
+        if (string.IsNullOrWhiteSpace(answered.Body))
+        {
+            return null;
+        }
+
         try
         {
-            return JsonNode.Parse(answered.Body) as JsonArray;
+            return JsonNode.Parse(answered.Body);
         }
         catch (JsonException)
         {
+            WhisparrSyncLog.NotificationAnswerUnreadable(log, answered.StatusCode);
             return null;
         }
     }
