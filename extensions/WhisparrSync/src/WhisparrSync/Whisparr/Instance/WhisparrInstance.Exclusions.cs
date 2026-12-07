@@ -127,6 +127,10 @@ internal sealed partial class WhisparrInstance
 
             if (!WhisparrTransport.IsSuccess((int)response.StatusCode))
             {
+                WhisparrSyncLog.ExclusionsReadContained(
+                    log,
+                    $"answered {(int)response.StatusCode}",
+                    binding.BaseAddress.Host);
                 return false;
             }
 
