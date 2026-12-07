@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { runCovers, runIsUnderWay, runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
+import { runCovers, runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
 
 test("a run over a selection covers the scenes it named and no other", () => {
   const run = runOver(["scene-a", "scene-b"]);
@@ -17,11 +17,8 @@ test("a run over everything covers every card drawn", () => {
   expect(runCovers(RUN_OVER_EVERYTHING, "any-scene-at-all")).toBe(true);
 });
 
-test("no run covers nothing, and is not under way", () => {
+test("no run covers nothing", () => {
   expect(runCovers(null, "scene-a")).toBe(false);
-  expect(runIsUnderWay(null)).toBe(false);
-  expect(runIsUnderWay(runOver([]))).toBe(true);
-  expect(runIsUnderWay(RUN_OVER_EVERYTHING)).toBe(true);
 });
 
 // The caller hands over the selection it holds, which it goes on to change.

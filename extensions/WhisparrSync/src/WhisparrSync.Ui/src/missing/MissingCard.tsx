@@ -63,27 +63,27 @@ const CHIP_NAME_WIDTH = { maxWidth: "80px" };
 
 export function MissingCard({
   card,
-  selected = false,
-  selecting = false,
+  selected,
+  selecting,
   onToggleSelect,
   action = CARD_ACTION_AT_REST,
   onMonitor,
   onSearch,
-  inARun = false,
+  inARun,
 }: Readonly<{
   card: MissingCardView;
-  selected?: boolean;
+  selected: boolean;
   /** A selection is in progress, so every card shows its control rather than only the hovered one. */
-  selecting?: boolean;
-  /** Absent where the surface offers no selection, which draws no control rather than an inert one. */
-  onToggleSelect?: (options?: MultiSelectToggleOptions<string>) => void;
+  selecting: boolean;
+  onToggleSelect: (options?: MultiSelectToggleOptions<string>) => void;
+  /** Absent for a card with no press on record. */
   action?: CardActionState;
   /** Whether a run this browser started is still working through this scene. */
-  inARun?: boolean;
-  /** Marks this scene wanted. Absent where the surface offers no verbs. */
-  onMonitor?: (providerSceneId: string) => void;
-  /** Asks Whisparr to look for this scene. Absent where the surface offers no verbs. */
-  onSearch?: (providerSceneId: string) => void;
+  inARun: boolean;
+  /** Marks this scene wanted. */
+  onMonitor: (providerSceneId: string) => void;
+  /** Asks Whisparr to look for this scene. */
+  onSearch: (providerSceneId: string) => void;
 }>) {
   const rows = deriveCardRows(card);
   const pillState = displayedState(card.state, action);
@@ -99,13 +99,11 @@ export function MissingCard({
         >
           <Cover coverUrl={card.coverUrl} title={card.title} />
         </AtTheSource>
-        {onToggleSelect === undefined ? null : (
-          <SelectionToggle
-            selected={selected}
-            selecting={selecting}
-            onToggleSelect={onToggleSelect}
-          />
-        )}
+        <SelectionToggle
+          selected={selected}
+          selecting={selecting}
+          onToggleSelect={onToggleSelect}
+        />
       </div>
       <div className={CARD_BODY_CLASS}>
         <h3 className={CARD_TITLE_CLASS} title={card.title}>
@@ -116,26 +114,24 @@ export function MissingCard({
         <CardBodyRows rows={rows} />
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           {inARun ? <WorkingChip /> : <StateChip state={pillState} />}
-          {onMonitor === undefined || onSearch === undefined ? null : (
-            <div className="flex shrink-0 items-center gap-1.5">
-              <CardAction
-                name={monitorSceneName(card.title)}
-                glyph={VERB_GLYPH.monitor}
-                waiting={action.inFlight === "monitor"}
-                onPress={() => {
-                  onMonitor(card.providerSceneId);
-                }}
-              />
-              <CardAction
-                name={searchSceneName(card.title)}
-                glyph={VERB_GLYPH.search}
-                waiting={action.inFlight === "search"}
-                onPress={() => {
-                  onSearch(card.providerSceneId);
-                }}
-              />
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <CardAction
+              name={monitorSceneName(card.title)}
+              glyph={VERB_GLYPH.monitor}
+              waiting={action.inFlight === "monitor"}
+              onPress={() => {
+                onMonitor(card.providerSceneId);
+              }}
+            />
+            <CardAction
+              name={searchSceneName(card.title)}
+              glyph={VERB_GLYPH.search}
+              waiting={action.inFlight === "search"}
+              onPress={() => {
+                onSearch(card.providerSceneId);
+              }}
+            />
+          </div>
         </div>
         {failure === null ? null : (
           <p className="mt-1">

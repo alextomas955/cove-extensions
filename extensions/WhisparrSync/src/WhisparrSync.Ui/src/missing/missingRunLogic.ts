@@ -46,8 +46,3 @@ export function runCovers(run: MissingRun | null, providerSceneId: string): bool
   if (run === null) return false;
   return run.kind === "everything" || run.providerSceneIds.includes(providerSceneId);
 }
-
-/** Whether any run is under way, which is what the selection's own controls wait on. */
-export function runIsUnderWay(run: MissingRun | null): boolean {
-  return run !== null;
-}
