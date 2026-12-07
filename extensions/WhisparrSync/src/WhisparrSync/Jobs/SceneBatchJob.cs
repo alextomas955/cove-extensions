@@ -73,17 +73,20 @@ public static class SceneBatchJob
     // twice issues two requests.
     // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
     // anonymous reader with zero rows and no error, reporting every scene as carrying no identity.
+    // So the caller's own reach is decided first, and a scene outside it is refused unsent.
     // A stop classifies as cancelled, not failed. The host stops a job by cancelling its token, so a
     // failure here would report a shutdown as a fault.
     internal static async Task<SceneBatchRun> RunAsync(
         IReadOnlyList<int> coveIds,
         IServiceScopeFactory scopes,
+        MonitoringBulkJob.AllowedSelection reach,
         Func<IServiceProvider, int, CancellationToken, Task<SceneRefusalKind>> act,
         IJobProgress progress,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(coveIds);
         ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(reach);
         ArgumentNullException.ThrowIfNull(act);
         ArgumentNullException.ThrowIfNull(progress);
 
@@ -101,12 +104,16 @@ public static class SceneBatchJob
         {
             try
             {
+                var allowed = (await reach(services, selected, ct).ConfigureAwait(false)).ToHashSet();
+
                 foreach (var coveId in selected)
                 {
                     ct.ThrowIfCancellationRequested();
 
                     using var unit = progress.StartUnit(UnitOf(coveId));
-                    var refusal = await act(services, coveId, ct).ConfigureAwait(false);
+                    var refusal = allowed.Contains(coveId)
+                        ? await act(services, coveId, ct).ConfigureAwait(false)
+                        : SceneRefusalKind.CallerMayNotReachThisScene;
 
                     switch (TallyFor(refusal))
                     {
@@ -175,6 +182,7 @@ public static class SceneBatchJob
             SceneRefusalKind.None => SceneBatchTally.Applied,
             SceneRefusalKind.WhisparrAlreadyHoldsThisScene => SceneBatchTally.AlreadyInThatState,
             SceneRefusalKind.NoInstanceConnected
+                or SceneRefusalKind.CallerMayNotReachThisScene
                 or SceneRefusalKind.NoIdentityInThisNamespace
                 or SceneRefusalKind.SeveralIdentitiesInThisNamespace
                 or SceneRefusalKind.DidNotReachWhisparr
@@ -196,6 +204,7 @@ public static class SceneBatchJob
             SceneRefusalKind.DidNotReachWhisparr
                 or SceneRefusalKind.InstanceRefused => JobUnitOutcome.Failed,
             SceneRefusalKind.NoInstanceConnected
+                or SceneRefusalKind.CallerMayNotReachThisScene
                 or SceneRefusalKind.NoIdentityInThisNamespace
                 or SceneRefusalKind.SeveralIdentitiesInThisNamespace
                 or SceneRefusalKind.InstanceOffersNoQualityProfile
