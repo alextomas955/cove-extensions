@@ -12,7 +12,6 @@ import type {
   MissingCard,
   MissingPerformerChip,
   MissingSceneActionRefusal,
-  MissingSceneActionResult,
   MissingSceneState,
 } from "../wire";
 
@@ -99,19 +98,6 @@ export function displayedState(
   action: CardActionState,
 ): MissingSceneState {
   return action.optimistic ?? answered;
-}
-
-/**
- * The result `answered` carries, or null where it carries none. The post helper resolves a
- * bodyless success as an empty object, so a caller cannot assume the shape.
- */
-export function sceneActionIn(answered: unknown): MissingSceneActionResult | null {
-  if (answered === null || typeof answered !== "object") {
-    return null;
-  }
-
-  const { state, refusal } = answered as Partial<MissingSceneActionResult>;
-  return state === undefined || refusal === undefined ? null : { state, refusal };
 }
 
 export function visiblePerformerChips(

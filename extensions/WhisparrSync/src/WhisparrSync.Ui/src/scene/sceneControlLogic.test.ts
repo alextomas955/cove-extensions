@@ -29,8 +29,6 @@ import {
   deriveSceneControls,
   sceneControls,
   sceneReadRefusal,
-  sceneVerbRefusalIn,
-  searchIsWithWhisparrIn,
   SCENE_CONTROL_KEYS,
   type SceneControlInput,
   type SceneControlKey,
@@ -328,21 +326,6 @@ describe("what a read's own refusal states", () => {
   });
 });
 
-describe("what a verb's answer is read for", () => {
-  it("reads a refusal this build recognises and nothing else", () => {
-    expect(sceneVerbRefusalIn({ refusal: "instanceRefused" })).toBe("instanceRefused");
-    expect(sceneVerbRefusalIn({ refusal: "somethingLater" })).toBeNull();
-    expect(sceneVerbRefusalIn({})).toBeNull();
-    expect(sceneVerbRefusalIn(null)).toBeNull();
-  });
-
-  it("reads the search confirmation as the one member that carries it", () => {
-    expect(searchIsWithWhisparrIn({ searchIsWithWhisparr: true })).toBe(true);
-    expect(searchIsWithWhisparrIn({ searchIsWithWhisparr: false })).toBe(false);
-    expect(searchIsWithWhisparrIn({})).toBe(false);
-  });
-});
-
 describe("the four controls between them", () => {
   it("carry out every verb", () => {
     const verbs = EVERY_STATE.flatMap((state) =>
@@ -390,12 +373,6 @@ describe("every refusal the server can answer reaches somewhere", () => {
       ].includes(kind);
 
       expect(stated, kind).toBe(!theFactsSayIt);
-    }
-  });
-
-  it("recognises every member as one of its own", () => {
-    for (const kind of EVERY_REFUSAL) {
-      expect(sceneVerbRefusalIn({ refusal: kind }), kind).toBe(kind);
     }
   });
 });

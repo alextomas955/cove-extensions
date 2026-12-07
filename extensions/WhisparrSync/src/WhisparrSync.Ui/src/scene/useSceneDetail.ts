@@ -15,7 +15,7 @@ import {
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import { searchIsWithWhisparrIn, sceneVerbRefusalIn, type SceneVerb } from "./sceneControlLogic";
+import type { SceneVerb } from "./sceneControlLogic";
 
 export interface SceneDetail {
   readonly read: AsyncRead;
@@ -74,8 +74,6 @@ export function useSceneDetail(coveId: number): SceneDetail {
   // The host keeps this tab across a navigation between two video pages, so a verb started on the
   // first can settle after the second has mounted. Its outcome is not this video's.
   const own = mutation.variables?.coveId === coveId;
-  // Only the refusal member and the confirmation are read: Whisparr can answer a refused verb with
-  // a body carrying a full stack trace.
   const answer = own && mutation.isSuccess ? mutation.data : null;
 
   return {
@@ -87,8 +85,8 @@ export function useSceneDetail(coveId: number): SceneDetail {
     view: query.data ?? null,
     acting: own && mutation.isPending,
     actionFailed: own && mutation.isError,
-    actionRefusal: answer === null ? null : (sceneVerbRefusalIn(answer) ?? "none"),
-    searchIsWithWhisparr: answer === null ? false : searchIsWithWhisparrIn(answer),
+    actionRefusal: answer === null ? null : answer.refusal,
+    searchIsWithWhisparr: answer?.searchIsWithWhisparr ?? false,
     act: (verb) => {
       mutation.mutate({ coveId, verb });
     },

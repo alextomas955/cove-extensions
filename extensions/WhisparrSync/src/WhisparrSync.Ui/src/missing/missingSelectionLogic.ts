@@ -6,6 +6,7 @@
  * whole result set and no selection grows with the library.
  */
 import { membersOf } from "../common/lib/totalTableLogic";
+import type { MissingBulkEnqueued } from "../wire";
 import {
   DESELECT_ALL,
   INVERT_SELECTION,
@@ -98,18 +99,13 @@ export function selectionOutcomeLine(outcome: SelectionOutcome): string | null {
 
 /**
  * What the enqueue answered, as one outcome. The route answers a job id with no refusal, or a
- * refusal with no job id. A body carrying neither reads as not started.
+ * refusal with no job id. A refusal with no sentence of its own reads as not started.
  */
-export function selectionOutcomeIn(answer: unknown): SelectionOutcome {
-  if (typeof answer !== "object" || answer === null) {
-    return { kind: "refused", refusal: "notStarted" };
+export function selectionOutcomeIn(answer: MissingBulkEnqueued): SelectionOutcome {
+  if (answer.refusal === "none" && answer.jobId !== null) {
+    return { kind: "started", jobId: answer.jobId };
   }
-
-  const body = answer as { jobId?: unknown; refusal?: unknown };
-  if (body.refusal === "none" && typeof body.jobId === "string" && body.jobId !== "") {
-    return { kind: "started", jobId: body.jobId };
-  }
-  if (body.refusal === "noInstanceConnected") {
+  if (answer.refusal === "noInstanceConnected") {
     return { kind: "refused", refusal: "noInstanceConnected" };
   }
   return { kind: "refused", refusal: "notStarted" };

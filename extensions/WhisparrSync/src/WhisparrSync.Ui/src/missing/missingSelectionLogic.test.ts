@@ -107,9 +107,12 @@ describe("selectionOutcomeIn", () => {
     });
   });
 
-  it("reads a body it cannot understand as a run that never started", () => {
-    for (const body of [null, undefined, {}, { refusal: "none", jobId: null }, "started"]) {
-      expect(selectionOutcomeIn(body)).toEqual({ kind: "refused", refusal: "notStarted" });
+  it("reads a refusal with no sentence of its own, and a run with no job, as one that never started", () => {
+    for (const answer of [
+      { jobId: null, refusal: "providerUnreachable" },
+      { jobId: null, refusal: "none" },
+    ] as const) {
+      expect(selectionOutcomeIn(answer)).toEqual({ kind: "refused", refusal: "notStarted" });
     }
   });
 });

@@ -6,7 +6,6 @@
  * the rows is already headed with the product's name.
  */
 import type {
-  AddAllMissingEnqueued,
   EntityMonitoringView,
   MonitorBulkVerb,
   MonitorRefusalKind,
@@ -198,11 +197,8 @@ const SEARCH_ALL_MONITORED_ROUTE = "search-all-monitored";
 
 /**
  * Which answer each acting route serves, named as the component the emitted wire document declares
- * for that route's 200 response.
- *
- * Four of the six answer the entity's own state and two answer an enqueued job, so one stand-in
- * type for all six would typecheck only while every answer spells one member the same way.
- * `monitorRoutes.test.ts` reads these values against the document itself.
+ * for that route's 200 response. `monitorRoutes.test.ts` reads these values against the document
+ * itself.
  */
 export const MONITOR_ACTION_ANSWER_SCHEMAS = {
   [MONITOR_ROUTE]: "EntityMonitoringView",
@@ -216,9 +212,9 @@ export const MONITOR_ACTION_ANSWER_SCHEMAS = {
 /** One route an action is carried out at. */
 export type MonitorActionRoute = keyof typeof MONITOR_ACTION_ANSWER_SCHEMAS;
 
-/** Whatever one of those routes can answer. */
-export type MonitorActionAnswer =
-  EntityMonitoringView | ReflectOwnedEnqueued | AddAllMissingEnqueued;
+/** What the control reads off any of those routes' answers. Only reflect owned names a skip. */
+export type MonitorActionAnswer = Pick<EntityMonitoringView, "refusal"> &
+  Partial<Pick<ReflectOwnedEnqueued, "skipped">>;
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
@@ -301,35 +297,6 @@ export function marksTheBackCatalogue(item: MonitorMenuItem): boolean {
 /** What `reason` states at the control when reflect owned linked nothing. */
 export function describeReflectOwnedSkip(reason: ReflectOwnedSkip): string {
   return REFLECT_OWNED_SKIP_SENTENCE[reason];
-}
-
-function memberOf(answer: unknown, member: string): unknown {
-  return answer !== null && typeof answer === "object"
-    ? (answer as Record<string, unknown>)[member]
-    : null;
-}
-
-/**
- * The refusal `answer` carries, or null where it carries none this build recognises.
- *
- * An answer with no such member is a live path, not a guarded-against one: the POST helper resolves
- * an empty object for an empty 2xx body and for an unparseable one. Validated against the key set
- * of the sentence record, so a kind added to the wire enum is accepted here and still forces a
- * sentence decision there.
- */
-export function monitorRefusalIn(answer: unknown): MonitorRefusalKind | null {
-  const value = memberOf(answer, "refusal");
-  return typeof value === "string" && Object.hasOwn(REFUSALS, value)
-    ? (value as MonitorRefusalKind)
-    : null;
-}
-
-/** The skip reason `answer` carries, or null where it carries none this build recognises. */
-export function reflectOwnedSkipIn(answer: unknown): ReflectOwnedSkip | null {
-  const value = memberOf(answer, "skipped");
-  return typeof value === "string" && Object.hasOwn(REFLECT_OWNED_SKIP_SENTENCE, value)
-    ? (value as ReflectOwnedSkip)
-    : null;
 }
 
 /**
