@@ -20,9 +20,23 @@ internal sealed class BackstopPass(
 
     public async Task<BackstopPassResult> RunAsync(CancellationToken ct)
     {
-        var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
-        var connection = stored.Connection;
-        var binding = await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false);
+        // The mark and the binding are read under one hold of the gate a settings save writes both
+        // under, and the fold changes nothing. Read apart, a save landing between them pairs the
+        // previous instance's mark with the new instance, and the walk skips the new history before
+        // that mark for good.
+        WhisparrSyncConnection? connection = null;
+        WhisparrBinding? binding = null;
+        await gate.MutateAfterAsync(
+            whisparr.Options,
+            async (stored, readCt) =>
+            {
+                connection = stored.Connection;
+                binding = await OutboundPair.BindingAsync(whisparr.Credentials, readCt)
+                    .ConfigureAwait(false);
+            },
+            stored => stored,
+            ct).ConfigureAwait(false);
+
         if (binding is null)
         {
             return new BackstopPassResult(BackstopPassOutcome.NotConfigured, null, 0, 0, 0, 0, 0);
