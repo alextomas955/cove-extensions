@@ -28,14 +28,13 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
-  followJob,
   linkIntoPlace,
   monitorStudio,
   openMonitoredMenu,
   pressReflectOwnedAnswering,
   renameOnImport,
-  reportedLine,
 } from "../../lib/reflect-owned-steps.mjs";
+import { followJob, reportedLine } from "../../lib/steps.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const GESTURE_BUDGET_MS = 60_000;
@@ -114,7 +113,7 @@ test("an instance set to rename links nothing and says what to change, and turni
     enqueued?.jobId,
     `the route answered ${JSON.stringify(enqueued)} with no job id, so nothing could follow the run it started`,
   ).toBeTruthy();
-  const settled = await followJob(api, enqueued.jobId);
+  const settled = await followJob(api, enqueued.jobId, "the reflect-owned run");
 
   const { settled: linked, note } = await fileRowsAfter(
     instance,

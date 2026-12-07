@@ -1,11 +1,11 @@
-// The steps a spec takes to get a reflect-owned run started and follow it to a settled state.
+// The steps a spec takes to get a reflect-owned run started.
 //
 // None of these asserts anything about the folder this product hands an instance. They turn the
-// instance's hard-link setting on, monitor the seeded studio, press the row and watch the job: the
+// instance's hard-link setting on, monitor the seeded studio and press the row: the
 // arrangement a spec needs before its own assertions begin. A copy in every spec that drives a run
 // drifts, and a drifted copy is a spec doing something slightly different from the one beside it for
 // no reason anybody chose.
-import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import {
   ACTION_REFLECT_OWNED,
@@ -13,7 +13,7 @@ import {
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { expect, extensionRoute } from "./connected-fixture.mjs";
+import { expect } from "./connected-fixture.mjs";
 import { visit } from "./steps.mjs";
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
@@ -26,7 +26,6 @@ const RENAMING_MEMBERS = ["renameMovies", "renameScenes"];
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
-const JOB_BUDGET_MS = 120_000;
 
 /** The menu a monitored entity's control opens. */
 export const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
@@ -156,30 +155,3 @@ export async function pressReflectOwned(page) {
   ).toBeTruthy();
   return body;
 }
-
-/** Follows one enqueued run to a settled state through the extension's own status route. */
-export async function followJob(api, jobId) {
-  const { settled, value, note } = await attemptUntil(
-    async (_signal, record) => {
-      const status = await api.get(extensionRoute(`job-status/${String(jobId)}`));
-      record(`${String(status.status)} with state ${String(status.json?.status ?? "absent")}`);
-      return status.json?.status === "completed" ? { value: status.json } : null;
-    },
-    { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label: "the reflect-owned run" },
-  );
-  expect(
-    settled,
-    `the reflect-owned run never reported itself complete within ${String(JOB_BUDGET_MS)}ms; its status route last answered ${note}`,
-  ).toBe(true);
-  expect(value?.error ?? null, `the linking run faulted: ${String(value?.error)}`).toBeNull();
-  return value;
-}
-
-/**
- * The line a settled run reports what it did on.
- *
- * The run puts its line on the final progress report's sub-task, because the host's progress carries
- * no summary field of its own, so which field a reader finds it in is the host's business.
- */
-export const reportedLine = (status) =>
-  [status.subTask, status.summary].find((line) => typeof line === "string" && line.length > 0);

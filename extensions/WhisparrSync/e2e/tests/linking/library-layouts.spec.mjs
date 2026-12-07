@@ -30,9 +30,8 @@
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying.
-import { pollUntil } from "@cove-extensions/e2e/poll";
-
-import { expect, extensionRoute, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { runLibrary } from "../../lib/steps.mjs";
 import {
   distinctMediaUnder,
   identityOf,
@@ -47,8 +46,6 @@ import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
 /** The volume both containers reach, which the installation already declares as a library root. */
 const COVE_ROOT = "/shared";
 
-const RUN_BUDGET_MS = 240_000;
-
 /** What each arrangement is called in a test's own name, so a failure says which one it was. */
 const ARRANGED = {
   flat: "every file in one folder",
@@ -57,27 +54,6 @@ const ARRANGED = {
 };
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-/** Runs the library over the whole library and follows it to a settled state. */
-async function runOverTheLibrary(api) {
-  const started = await api.post(extensionRoute("sync/run"), { alsoMonitor: false });
-  expect(
-    started.json?.refusal ?? "none",
-    `the run refused before it started: ${String(started.text).slice(0, 300)}`,
-  ).toBe("none");
-
-  const run = await pollUntil(
-    async () => (await api.get(extensionRoute(`job-status/${String(started.json?.jobId)}`))).json,
-    (one) => /completed|failed|cancelled/i.test(String(one?.status)),
-    { timeoutMs: RUN_BUDGET_MS, intervalMs: 2_000, label: "the library run's own job status" },
-  );
-  expect(run?.error ?? null, `the run faulted: ${String(run?.error)}`).toBeNull();
-  expect(
-    String(run?.status).toLowerCase(),
-    `the run did not complete: ${JSON.stringify(run)}`,
-  ).toBe("completed");
-  return run;
-}
 
 for (const [arrangement, layout] of Object.entries(LIBRARY_LAYOUTS)) {
   test.describe(`a library with ${ARRANGED[arrangement]}`, () => {
@@ -114,7 +90,7 @@ for (const [arrangement, layout] of Object.entries(LIBRARY_LAYOUTS)) {
         "a tree is already there before the run, so anything found after it would prove nothing",
       ).toEqual([]);
 
-      const run = await runOverTheLibrary(api);
+      const run = await runLibrary(api, "the library run");
 
       // One folder per entity, each holding one name per file that entity owns, and the instance
       // itself recording the entity there. The message carries the run's own ending, because a

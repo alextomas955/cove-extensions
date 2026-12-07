@@ -17,17 +17,14 @@
 // product. A red end-to-end run in this repository is usually the Cove container dying.
 import { createApiClient } from "@cove-extensions/e2e";
 import { registerRootFolder } from "@cove-extensions/e2e/whisparr";
-import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, extensionRoute, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { CALLBACK_ROUTE, SECRET_HEADER, SETTLE_DWELL_MS, USER_AGENT } from "../../lib/contract.mjs";
-import { callbackSecret, deliveryNaming, videosIn } from "../../lib/steps.mjs";
+import { callbackSecret, deliveryNaming, runLibrary, videosIn } from "../../lib/steps.mjs";
 import { namesIn, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 
 /** The volume both containers reach, which the installation already declares as a library root. */
 const COVE_ROOT = "/shared";
-
-const RUN_BUDGET_MS = 240_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -46,21 +43,7 @@ test("the instance reporting back a file the run handed it leaves the library as
 
   const entityFolder = `${COVE_ROOT}/${TREE_FOLDER}/${owned.registeredAs}`;
 
-  const started = await api.post(extensionRoute("sync/run"), { alsoMonitor: false });
-  expect(
-    started.json?.refusal ?? "none",
-    `the run refused before it started: ${String(started.text).slice(0, 300)}`,
-  ).toBe("none");
-  const run = await pollUntil(
-    async () => (await api.get(extensionRoute(`job-status/${String(started.json?.jobId)}`))).json,
-    (one) => /completed|failed|cancelled/i.test(String(one?.status)),
-    { timeoutMs: RUN_BUDGET_MS, intervalMs: 2_000, label: "the library run's own job status" },
-  );
-  expect(run?.error ?? null, `the run faulted: ${String(run?.error)}`).toBeNull();
-  expect(
-    String(run?.status).toLowerCase(),
-    `the run did not complete: ${JSON.stringify(run)}`,
-  ).toBe("completed");
+  const run = await runLibrary(api, "the library run");
 
   // The subject of the delivery below. Without one the run linked nothing, and everything after
   // this would hold for a product that linked nothing either.

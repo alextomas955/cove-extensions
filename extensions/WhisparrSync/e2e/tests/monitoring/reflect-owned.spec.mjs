@@ -27,18 +27,11 @@ import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 import {
   ACTION_REFLECT_OWNED,
   REFLECT_OWNED_SKIPPED,
-  SCOPE_FUTURE_SCENES,
   WHISPARR_MONITORED,
-  WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import {
-  expect,
-  extensionRoute,
-  SETTLE_DWELL_MS,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { expect, SETTLE_DWELL_MS, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { monitorStudio } from "../../lib/reflect-owned-steps.mjs";
+import { followJob, reportedLine } from "../../lib/steps.mjs";
 import {
   ownedEntryHoldsFile,
   ownedFileRows,
@@ -53,7 +46,6 @@ const MEDIA_MANAGEMENT_PATH = "/api/v5/config/mediamanagement";
 // nothing.
 const MANUAL_IMPORT_COMMAND = "ManualImport";
 
-const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 
 // One attempt at getting the menu open, not the whole gesture: the block around it retries, and a
@@ -138,37 +130,6 @@ async function pressRow(page, label, route) {
 
   const response = await answered;
   return { status: response.status(), body: await response.json().catch(() => null) };
-}
-
-/** Follows one enqueued run to a settled state through the extension's own status route. */
-async function followJob(api, jobId, label) {
-  const { settled, value, note } = await attemptUntil(
-    async (_signal, record) => {
-      const status = await api.get(extensionRoute(`job-status/${String(jobId)}`));
-      record(`${String(status.status)} with state ${String(status.json?.status ?? "absent")}`);
-      return status.json?.status === "completed" ? { value: status.json } : null;
-    },
-    { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label },
-  );
-  expect(
-    settled,
-    `${label} never reported itself complete within ${String(JOB_BUDGET_MS)}ms; its status route last answered ${note}`,
-  ).toBe(true);
-  return value;
-}
-
-/**
- * The line a settled run reports what it did on, or undefined where it reported none.
- *
- * Read from whichever field of the status carries it. These runs put their line on the final
- * progress report's sub-task, because the host's progress carries no summary field of its own, so
- * which field a reader finds it in is the host's business. What is asserted is that the run said
- * what it did.
- */
-function reportedLine(status, shape) {
-  return [status.subTask, status.summary].find(
-    (line) => typeof line === "string" && shape.test(line),
-  );
 }
 
 /**
@@ -288,27 +249,8 @@ test("the menu hands the instance a file the library holds, and says so when the
   ).toEqual([]);
 
   // The verb is offered only on an entity the instance already monitors, so the monitoring
-  // gesture comes first. The narrower scope, which marks no back-catalogue wanted.
-  const control = page
-    .getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) })
-    .first();
-  await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
-  await expect(
-    control,
-    `the control does not report the seeded studio as unmonitored within ${String(CONTROL_BUDGET_MS)}ms, so the read did not reach the instance`,
-  ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
-  await control.click();
-  const menu = page.getByRole("menu", { name: WHISPARR_NOT_MONITORED });
-  await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
-  await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
-  await pollUntil(studioMonitored, (monitored) => monitored === true, {
-    timeoutMs: GESTURE_BUDGET_MS,
-    label: "the instance's own row after the monitor gesture",
-  });
-  await expect(
-    monitoredMenu(page),
-    "the menu closed on the monitor gesture, so the rows a monitored entity offers are out of reach",
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  // gesture comes first.
+  await monitorStudio(page, baseUrl, studio, studioMonitored);
 
   // ---- The setting permits it, so the file is handed over. ----
   const reflectOn = await pressRow(page, ACTION_REFLECT_OWNED, "reflect-owned");
@@ -325,10 +267,6 @@ test("the menu hands the instance a file the library holds, and says so when the
   // says only that the run was accepted, and what it did is read off the instance once it is
   // done.
   const reflectRun = await followJob(api, reflectOn.body.jobId, "the reflect-owned run");
-  expect(
-    reflectRun?.error ?? null,
-    `the linking run faulted: ${String(reflectRun?.error)}`,
-  ).toBeNull();
   expect(
     reportedLine(reflectRun, /\d+ recorded by Whisparr, \d+ refused/),
     `the run completed and reported no line saying what it linked. A run that reports nothing tells a reader neither what it attached nor that it attached nothing. The whole status was ${JSON.stringify(reflectRun)}`,

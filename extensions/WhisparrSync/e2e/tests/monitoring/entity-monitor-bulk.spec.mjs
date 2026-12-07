@@ -28,8 +28,6 @@
 // No search is executed anywhere in this spec.
 //
 // If this spec goes red, read the job log for a container-not-running line before debugging the UI.
-import { attemptUntil } from "@cove-extensions/e2e/poll";
-
 import {
   expect,
   EXTENSION_ID,
@@ -44,7 +42,7 @@ import {
   whisparrActivity,
   whisparrEntity,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { followJob, visit } from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own registration and copy module, never imported.
 const BULK_ACTION_LABEL = "Whisparr";
@@ -81,7 +79,6 @@ const SEEDED_PERFORMERS = 2;
 const PAGE_BUDGET_MS = 60_000;
 const BULK_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
-const JOB_BUDGET_MS = 120_000;
 
 // How long the cancel path is watched for a request it must never make. An absence is only as good
 // as the window it was watched over.
@@ -285,22 +282,7 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
 
   // Polled through the extension's OWN status route, which is what a scoped account can watch: the
   // host gates its own job route on unrestricted read.
-  const {
-    settled,
-    value: finished,
-    note,
-  } = await attemptUntil(
-    async (_signal, record) => {
-      const status = await coveApi.get(extensionRoute(`job-status/${String(jobId)}`));
-      record(`${status.status} with state ${status.json?.status ?? "absent"}`);
-      return status.json?.status === "completed" ? { value: status.json } : null;
-    },
-    { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label: "bulk monitor job" },
-  );
-  expect(
-    settled,
-    `the bulk job never reported itself complete within ${JOB_BUDGET_MS}ms; its status route last answered ${note}`,
-  ).toBe(true);
+  const finished = await followJob(coveApi, jobId, "the bulk monitor job");
   expect(
     finished.entitiesApplied,
     `the job reported ${JSON.stringify(finished)}, so it did not apply the gesture to both selected studios`,

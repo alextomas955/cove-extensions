@@ -31,7 +31,13 @@ import {
   USER_AGENT,
   WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
-import { callbackSecret, deliveredRemoteId, deliveryNaming, videosIn } from "../../lib/steps.mjs";
+import {
+  callbackSecret,
+  deliveredRemoteId,
+  deliveryNaming,
+  videoDetail,
+  videosIn,
+} from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own constant for the source the fixture instance is locked
 // to. This is what the stamp falls back to where the host is configured with no source, which it is
@@ -53,19 +59,6 @@ async function configure(api, whisparr) {
     },
   });
   expect(saved.status, `saving settings failed: ${saved.text.slice(0, 300)}`).toBe(200);
-}
-
-/**
- * One video as Cove holds it, with its identity rows and its title.
- *
- * Each read carries its own query so it gets its own output-cache entry: the host caches this route
- * briefly, and two reads a moment apart would otherwise be one answer. A spec asserting that a write
- * took, or that a later delivery left it alone, would then be reading the value from before it.
- */
-async function videoDetail(api, id) {
-  const held = await api.get(`/api/videos/${id}?_=${randomUUID()}`);
-  expect(held.status, `GET /api/videos/${id} answered: ${held.text.slice(0, 300)}`).toBe(200);
-  return held.json;
 }
 
 /** Cove's own configured metadata sources, so "none configured" is measured and not assumed. */
