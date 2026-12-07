@@ -1,23 +1,13 @@
-// The scheduler and the fetch are injected, so no environment is involved. The page size lives in
-// the fake below, not in the coalescer.
+// The fetch is injected, so no environment is involved. The page size lives in the fake below, not
+// in the coalescer.
 import { expect, test } from "vitest";
 
 import { createBatchCoalescer, type FetchedBatch } from "./batchCoalescerLogic";
 
-// A scheduler under the test's own control, so a flush happens where the test says it does.
-function manualScheduler(): { schedule: (flush: () => void) => void; run: () => Promise<void> } {
-  const pending: (() => void)[] = [];
-  return {
-    schedule: (flush) => {
-      pending.push(flush);
-    },
-    run: async () => {
-      while (pending.length > 0) pending.shift()!();
-      // The flush itself is async and each answered page awaits the next, so the queued promises
-      // have to drain repeatedly before the result is read.
-      for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
-    },
-  };
+// Lets the flush queued for this tick run. The flush itself is async and each answered page awaits
+// the next, so the queued promises have to drain repeatedly before the result is read.
+async function settle(): Promise<void> {
+  for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
 }
 
 // A fetch that answers at most `perPage` keys and says when it was given more, as the route does.
@@ -37,13 +27,12 @@ function answering(value: string, perPage = Number.MAX_SAFE_INTEGER) {
 }
 
 test("a page of keys requested in one tick costs exactly one fetch", async () => {
-  const scheduler = manualScheduler();
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch, scheduler.schedule);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch);
 
   const keys = Array.from({ length: 40 }, (_, index) => String(index + 1));
   for (const key of keys) coalescer.request(key);
-  await scheduler.run();
+  await settle();
 
   // Counted on the injected function, so what is asserted is the number of requests a page costs.
   expect(fetching.calls, "a page of cards did not fold into one request").toHaveLength(1);
@@ -52,25 +41,23 @@ test("a page of keys requested in one tick costs exactly one fetch", async () =>
 });
 
 test("a key already held is not asked about again", async () => {
-  const scheduler = manualScheduler();
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch, scheduler.schedule);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch);
 
   coalescer.request("7");
-  await scheduler.run();
+  await settle();
   coalescer.request("7");
-  await scheduler.run();
+  await settle();
 
   expect(fetching.calls).toHaveLength(1);
 });
 
 test("a rejected fetch leaves every key waiting on it with no answer, and throws nothing", async () => {
-  const scheduler = manualScheduler();
   const asked: string[][] = [];
   const coalescer = createBatchCoalescer<string>((keys) => {
     asked.push([...keys]);
     return Promise.reject(new Error("nothing answered"));
-  }, scheduler.schedule);
+  });
 
   let told = 0;
   coalescer.subscribe(() => {
@@ -79,7 +66,7 @@ test("a rejected fetch leaves every key waiting on it with no answer, and throws
 
   coalescer.request("1");
   coalescer.request("2");
-  await scheduler.run();
+  await settle();
 
   expect(coalescer.get("1"), "a failed read left a value behind").toBeNull();
   expect(coalescer.get("2")).toBeNull();
@@ -94,13 +81,12 @@ test("a rejected fetch leaves every key waiting on it with no answer, and throws
 });
 
 test("the last release drops the entry, so nothing is held between pages", async () => {
-  const scheduler = manualScheduler();
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch, scheduler.schedule);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch);
 
   const first = coalescer.request("9");
   const second = coalescer.request("9");
-  await scheduler.run();
+  await settle();
 
   first();
   expect(coalescer.settled("9"), "one of two holders let go and the entry went with it").toBe(true);
@@ -111,7 +97,7 @@ test("the last release drops the entry, so nothing is held between pages", async
   expect(coalescer.settled("9"), "the last holder let go and the value stayed behind").toBe(false);
 
   coalescer.request("9");
-  await scheduler.run();
+  await settle();
 
   expect(
     fetching.calls,
@@ -126,13 +112,12 @@ test.for([
 ])(
   "every key is answered where the server answers $perPage at a time",
   async ({ perPage, count, fetches }) => {
-    const scheduler = manualScheduler();
     const fetching = answering("held", perPage);
-    const coalescer = createBatchCoalescer(fetching.fetchBatch, scheduler.schedule);
+    const coalescer = createBatchCoalescer(fetching.fetchBatch);
 
     const keys = Array.from({ length: count }, (_, index) => String(index + 1));
     for (const key of keys) coalescer.request(key);
-    await scheduler.run();
+    await settle();
 
     // Counted on the injected function, so what is asserted is what the server was sent.
     expect(fetching.calls, "the remainder was not asked about again").toHaveLength(fetches);
@@ -145,16 +130,15 @@ test.for([
 );
 
 test("a server answering nothing and naming no remainder is not asked again", async () => {
-  const scheduler = manualScheduler();
   const asked: string[][] = [];
   const coalescer = createBatchCoalescer<string>((keys) => {
     asked.push([...keys]);
     return Promise.resolve({ answers: new Map<string, string | null>(), moreNotAnswered: false });
-  }, scheduler.schedule);
+  });
 
   coalescer.request("1");
   coalescer.request("2");
-  await scheduler.run();
+  await settle();
 
   // A refused page answers no row and names no remainder. Asking again would loop forever.
   expect(asked, "a refused page was asked about again").toHaveLength(1);
@@ -163,20 +147,19 @@ test("a server answering nothing and naming no remainder is not asked again", as
 });
 
 test("only a fetch beginning with no answer held is told it holds none", async () => {
-  const scheduler = manualScheduler();
   const told: boolean[] = [];
   const fetching = answering("held", 40);
   const coalescer = createBatchCoalescer<string>((keys, noAnswersHeld) => {
     told.push(noAnswersHeld);
     return fetching.fetchBatch(keys);
-  }, scheduler.schedule);
+  });
 
   const keys = Array.from({ length: 41 }, (_, index) => String(index + 1));
   const held = keys.map((key) => coalescer.request(key));
-  await scheduler.run();
+  await settle();
 
   const late = coalescer.request("999");
-  await scheduler.run();
+  await settle();
 
   expect(told, "a fetch that began with answers held was told it held none").toEqual([
     true,
@@ -191,7 +174,6 @@ test("only a fetch beginning with no answer held is told it holds none", async (
 // The run a reader started changes what the answers describe, so the card that drew the old one has
 // to be given the new one without the page being loaded again.
 test("re-reading fetches every key still on screen and answers it again", async () => {
-  const scheduler = manualScheduler();
   const calls: string[][] = [];
   let answer = "before";
   const coalescer = createBatchCoalescer<string>((keys) => {
@@ -200,16 +182,16 @@ test("re-reading fetches every key still on screen and answers it again", async 
       answers: new Map(keys.map((key) => [key, answer])),
       moreNotAnswered: false,
     });
-  }, scheduler.schedule);
+  });
 
   coalescer.request("7");
   coalescer.request("8");
-  await scheduler.run();
+  await settle();
   expect(coalescer.get("7")).toBe("before");
 
   answer = "after";
   coalescer.reread(["7", "8"]);
-  await scheduler.run();
+  await settle();
 
   expect(calls).toEqual([
     ["7", "8"],
@@ -222,12 +204,11 @@ test("re-reading fetches every key still on screen and answers it again", async 
 // A card drawn from an answer the action has already made wrong is worse than one drawn as
 // unsettled: the reader cannot tell it apart from a state the instance really holds.
 test("re-reading drops the held answers before the fetch that replaces them", async () => {
-  const scheduler = manualScheduler();
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch, scheduler.schedule);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch);
 
   coalescer.request("7");
-  await scheduler.run();
+  await settle();
   expect(coalescer.settled("7")).toBe(true);
 
   coalescer.reread(["7"]);
@@ -238,28 +219,26 @@ test("re-reading drops the held answers before the fetch that replaces them", as
 // Nothing on screen is nothing to repaint, and a fetch of no keys is a request the route answers
 // for no card.
 test("re-reading a key no card is holding sends no fetch", async () => {
-  const scheduler = manualScheduler();
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch, scheduler.schedule);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch);
 
   coalescer.reread(["7"]);
-  await scheduler.run();
+  await settle();
 
   expect(fetching.calls).toEqual([]);
 });
 
 test("re-reading names only the keys it was given", async () => {
-  const scheduler = manualScheduler();
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch, scheduler.schedule);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch);
 
   coalescer.request("7");
   coalescer.request("8");
   coalescer.request("9");
-  await scheduler.run();
+  await settle();
 
   coalescer.reread(["8"]);
-  await scheduler.run();
+  await settle();
 
   expect(fetching.calls).toEqual([["7", "8", "9"], ["8"]]);
   expect(coalescer.settled("7")).toBe(true);
