@@ -14,16 +14,15 @@ import {
 } from "../common/ui/copy";
 import type { SceneBatchVerb } from "../wire";
 
-export interface BatchMenuRow {
-  readonly key: string;
+interface BatchMenuRow {
   readonly label: string;
   readonly verb: NonNullable<SceneBatchVerb>;
 }
 
 export const BATCH_MENU_ROWS: readonly BatchMenuRow[] = [
-  { key: "add", label: MENU_ADD, verb: "add" },
-  { key: "monitor", label: MENU_MONITOR, verb: "monitor" },
-  { key: "unmonitor", label: MENU_UNMONITOR, verb: "unmonitor" },
-  { key: "search", label: SCENE_SEARCH, verb: "search" },
-  { key: "exclude", label: MENU_EXCLUDE, verb: "exclude" },
+  { label: MENU_ADD, verb: "add" },
+  { label: MENU_MONITOR, verb: "monitor" },
+  { label: MENU_UNMONITOR, verb: "unmonitor" },
+  { label: SCENE_SEARCH, verb: "search" },
+  { label: MENU_EXCLUDE, verb: "exclude" },
 ];

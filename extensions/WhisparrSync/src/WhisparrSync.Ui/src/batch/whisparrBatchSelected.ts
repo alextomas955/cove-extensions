@@ -27,7 +27,7 @@ import { BATCH_MENU_ROWS } from "./batchMenuLogic";
 // singular.
 const VIDEOS_SELECTION_TYPE = "video";
 
-const ROWS = BATCH_MENU_ROWS.map((row) => ({ ...row, icon: VERB_GLYPH[row.verb] }));
+const ROWS = BATCH_MENU_ROWS.map((row) => ({ ...row, key: row.verb, icon: VERB_GLYPH[row.verb] }));
 
 export async function sceneBatchSelected(
   _action: unknown,
