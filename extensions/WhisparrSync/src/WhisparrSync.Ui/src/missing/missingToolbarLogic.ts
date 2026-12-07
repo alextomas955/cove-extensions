@@ -21,16 +21,6 @@ export function monitorAllOffered(kind: WhisparrEntityKind): boolean {
   return kind !== "tag";
 }
 
-export type MissingToolbarControl = "search" | "sort" | "facets" | "refresh";
-
-/** In the order they are drawn. */
-export const MISSING_TOOLBAR_CONTROLS: readonly MissingToolbarControl[] = [
-  "search",
-  "sort",
-  "facets",
-  "refresh",
-];
-
 export interface MissingSortRow {
   /** The opaque string the provider itself issued. */
   readonly value: string;

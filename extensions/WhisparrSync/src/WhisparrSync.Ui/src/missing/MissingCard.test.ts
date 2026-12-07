@@ -64,20 +64,19 @@ function mountCard(
     action?: CardActionState;
     onMonitor?: (providerSceneId: string) => void;
     onSearch?: (providerSceneId: string) => void;
-    onToggleSelect?: (() => void) | undefined;
     selected?: boolean;
-    verbs?: boolean;
   } = {},
 ) {
-  const offered = props.verbs ?? true;
   const { container } = render(
     createElement(MissingCard, {
       card: { ...SCENE, ...over },
       selected: props.selected ?? false,
-      onToggleSelect: props.onToggleSelect,
+      selecting: false,
+      onToggleSelect: () => undefined,
       action: props.action ?? AT_REST,
-      onMonitor: offered ? (props.onMonitor ?? (() => undefined)) : undefined,
-      onSearch: offered ? (props.onSearch ?? (() => undefined)) : undefined,
+      inARun: false,
+      onMonitor: props.onMonitor ?? (() => undefined),
+      onSearch: props.onSearch ?? (() => undefined),
     }),
   );
   return container;
@@ -203,22 +202,13 @@ test("a description from the source is drawn as text, never as markup", () => {
   expect(container.textContent).toContain("<b>bold</b> and <script>run()</script>");
 });
 
-test("the selection control names the gesture it offers, and is absent where none is", () => {
-  const withNone = mountCard();
-  expect(named(withNone, MISSING_SELECT_SCENE)).toBeNull();
-
-  const offered = mountCard({}, { onToggleSelect: () => undefined });
+test("the selection control names the gesture it offers", () => {
+  const offered = mountCard();
   expect(named(offered, MISSING_SELECT_SCENE)).not.toBeNull();
 
-  const ticked = mountCard({}, { onToggleSelect: () => undefined, selected: true });
+  const ticked = mountCard({}, { selected: true });
   const control = named(ticked, MISSING_DESELECT_SCENE);
   expect(control?.getAttribute("aria-pressed")).toBe("true");
-});
-
-test("no verb is drawn at all where the surface offers none", () => {
-  const container = mountCard({}, { verbs: false });
-
-  expect(within(container).queryAllByRole("button")).toEqual([]);
 });
 
 test("the cover and the title lead to the address the source named, in a new tab", () => {
@@ -246,7 +236,7 @@ test("a card whose source named no address is not a link", () => {
 
 // A control inside the link would follow the link on every press.
 test("no control the card offers sits inside the link", () => {
-  const container = mountCard({}, { onToggleSelect: () => undefined });
+  const container = mountCard();
 
   const inside = within(container)
     .getAllByRole("button")
@@ -258,7 +248,7 @@ test("no control the card offers sits inside the link", () => {
 // jsdom applies no host stylesheet, so what a control carries is read from its class list. The
 // host emits `focus:ring-*` and not `focus-visible:ring-*`.
 test("every control takes the focus ring the host stylesheet emits", () => {
-  const container = mountCard({}, { onToggleSelect: () => undefined });
+  const container = mountCard();
 
   const controls = [...container.querySelectorAll("button, a")];
   expect(controls.length).toBe(5);

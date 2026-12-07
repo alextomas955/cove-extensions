@@ -24,7 +24,6 @@ import type { WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { useMultiSelect } from "@cove/runtime/components";
 import { MissingGrid } from "./MissingGrid";
-import { runIsUnderWay } from "./missingRunLogic";
 import { MissingPager } from "./MissingPager";
 import { MissingSelectionBar } from "./MissingSelectionBar";
 import { MissingToolbar } from "./MissingToolbar";
@@ -128,7 +127,7 @@ function MissingTabFor({
   // idea what the run was working through.
   const stillArriving = page === null ? null : scenesStillArriving(page, state.scope);
 
-  const runUnderWay = runIsUnderWay(state.running);
+  const runUnderWay = state.running !== null;
   const runFinished = !runUnderWay && state.bulk.kind === "atRest";
   useEffect(() => {
     if (runFinished) selectNone();

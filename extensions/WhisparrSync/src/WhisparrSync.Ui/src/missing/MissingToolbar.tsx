@@ -40,12 +40,7 @@ import type {
 import { ConfirmDialog } from "@cove/runtime/components";
 import { countLineParts } from "./missingCountLogic";
 import { facetMenuRows, toggleFacetValue } from "./missingFacetLogic";
-import {
-  MISSING_TOOLBAR_CONTROLS,
-  monitorAllOffered,
-  searchSettleDelayMs,
-  sortOptionsFor,
-} from "./missingToolbarLogic";
+import { monitorAllOffered, searchSettleDelayMs, sortOptionsFor } from "./missingToolbarLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
 
 // Cove's own list toolbar surface.
@@ -125,9 +120,6 @@ export function MissingToolbar({
     };
   }, [text, view, setView]);
 
-  const controls =
-    catalogue === undefined ? (["search", "refresh"] as const) : MISSING_TOOLBAR_CONTROLS;
-
   const sortRows =
     catalogue === undefined
       ? []
@@ -166,7 +158,7 @@ export function MissingToolbar({
         />
       </div>
 
-      {controls.includes("sort") && sortRows.length > 0 ? (
+      {sortRows.length > 0 ? (
         <select
           aria-label={MISSING_SORT_MENU}
           value={sortInForce?.value ?? ""}
@@ -184,7 +176,7 @@ export function MissingToolbar({
         </select>
       ) : null}
 
-      {controls.includes("facets") && catalogue !== undefined
+      {catalogue !== undefined
         ? catalogue.view.facets.map((menu) => (
             <FacetControl
               key={menu.key}

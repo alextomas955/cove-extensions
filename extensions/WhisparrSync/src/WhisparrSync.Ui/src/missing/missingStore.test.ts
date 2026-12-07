@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { runCovers, runIsUnderWay, runOver } from "./missingRunLogic";
+import { runCovers, runOver } from "./missingRunLogic";
 import { createMissingStore, NO_PRESSES } from "./missingStore";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
@@ -148,7 +148,7 @@ describe("a completion while a second run is still going", () => {
 
     store.runEnded(STUDIO, "job-1");
 
-    expect(runIsUnderWay(store.getSnapshot().running)).toBe(true);
+    expect(store.getSnapshot().running).not.toBeNull();
     expect(runCovers(store.getSnapshot().running, "scene-for-job-2")).toBe(true);
   });
 
@@ -161,7 +161,7 @@ describe("a completion while a second run is still going", () => {
     store.runEnded(STUDIO, "job-1");
     store.runEnded(STUDIO, "job-2");
 
-    expect(runIsUnderWay(store.getSnapshot().running)).toBe(false);
+    expect(store.getSnapshot().running).toBeNull();
     expect(store.getSnapshot().bulk).toEqual({ kind: "atRest" });
   });
 
