@@ -1,9 +1,9 @@
 // The steps more than one spec takes to get a run into position.
 //
-// None of these asserts anything about this product. They open a page, read a secret back, list what
-// Cove holds, restart the worker: the arrangement a spec needs before its own assertions begin. A
-// copy of each in every spec that needs it drifts, and a drifted copy is a spec doing something
-// slightly different from the one beside it for no reason anybody chose.
+// They open a page, read a secret back, list what Cove holds, restart the worker, start a run and
+// follow it to completion: the arrangement a spec needs before its own assertions begin. A copy of
+// each in every spec that needs it drifts, and a drifted copy is a spec doing something slightly
+// different from the one beside it for no reason anybody chose.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
