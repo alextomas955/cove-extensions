@@ -133,7 +133,7 @@ function MissingTabFor({
   // The ticks are dropped once the run has finished, not when it starts: while it is under way the
   // cards it covers say so, and a reader who could not see which ones were picked would have no
   // idea what the run was working through.
-  const stillArriving = page === null ? null : scenesStillArriving(page);
+  const stillArriving = page === null ? null : scenesStillArriving(page, state.scope);
 
   const runUnderWay = runIsUnderWay(state.running);
   const runFinished = !runUnderWay && state.bulk.kind === "atRest";
@@ -177,6 +177,7 @@ function MissingTabFor({
           filtersActive: Object.keys(view.filters).length > 0,
           searchActive: view.q !== "",
           subStudioContentIsExcluded: kind === "studio" && !includeSubStudios,
+          scope: state.scope,
           onRefresh: refresh,
           add: {
             onAdd: () => {

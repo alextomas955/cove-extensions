@@ -5,6 +5,7 @@ import {
   whisparrSyncGetMissingEntryOfferOptions,
   whisparrSyncGetMissingPageOptions,
   whisparrSyncGetMissingPageQueryKey,
+  whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
   whisparrSyncMonitorAllMissing,
   whisparrSyncMonitorMissingScene,
@@ -17,6 +18,7 @@ import {
   type MissingEntryOffer,
   type MissingPageView,
   type MissingTrackOutcome,
+  type MonitorScope,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
@@ -55,6 +57,8 @@ interface MissingState extends MissingPresses {
   readonly read: AsyncRead;
   /** Null before any read has answered. */
   readonly view: MissingPageView | null;
+  /** The entity's monitor scope; null where it has none, undefined before the read answers. */
+  readonly scope: MonitorScope | null | undefined;
 }
 
 export interface Missing {
@@ -366,6 +370,9 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     [pressTrack, kind, coveId],
   );
 
+  // The same read the header's monitor control makes, so the two share one answer.
+  const monitoringQuery = useQuery(whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }));
+
   return {
     state: {
       ...presses,
@@ -375,6 +382,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
         hasContent: pageQuery.data !== undefined,
       },
       view: pageQuery.data ?? null,
+      scope: monitoringQuery.data?.scope,
     },
     refresh,
     monitorScene,

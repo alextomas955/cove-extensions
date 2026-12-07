@@ -172,8 +172,8 @@ describe("the scope pair", () => {
     const scopes = menu.items.filter((item) => item.item === "scope");
 
     expect(scopes.map((item) => Object.keys(item).toSorted())).toEqual([
-      ["item", "label", "reason", "scope", "selected"],
-      ["item", "label", "reason", "scope", "selected"],
+      ["detail", "item", "label", "reason", "scope", "selected"],
+      ["detail", "item", "label", "reason", "scope", "selected"],
     ]);
   });
 });

@@ -37,6 +37,7 @@ import {
   REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE,
   REFLECT_OWNED_SKIPPED_RENAMING_ON,
   REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE,
+  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
@@ -78,6 +79,8 @@ export type MonitorMenuItem =
       readonly item: "scope";
       readonly scope: MonitorScopeChoice;
       readonly selected: boolean;
+      /** What the scope does that its name does not say, or null. */
+      readonly detail: string | null;
     })
   | (MenuItemFace & { readonly item: "monitor" })
   | (MenuItemFace & { readonly item: "unmonitor" })
@@ -236,6 +239,12 @@ const SCOPE_LABEL: Record<MonitorScopeChoice, string> = {
   allScenes: SCOPE_ALL_SCENES,
 };
 
+// The wider scope asks for confirmation instead.
+const SCOPE_DETAIL: Record<MonitorScopeChoice, string | null> = {
+  futureScenes: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  allScenes: null,
+};
+
 /** The refusal kinds, so a caller covering all of them cannot miss one. */
 export const MONITOR_REFUSAL_KINDS: readonly MonitorRefusalKind[] = membersOf(REFUSALS);
 
@@ -386,6 +395,7 @@ export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): Moni
         item: "scope" as const,
         scope,
         selected: view.monitored ? scope === view.scope : scope === DEFAULT_SCOPE,
+        detail: SCOPE_DETAIL[scope],
       }))
     : [];
 

@@ -7,7 +7,7 @@
  * No count is drawn. Whisparr's catalogue count is unstable while a refresh runs, so a number here
  * would be wrong through no fault of this product.
  */
-import { useRef, type RefObject } from "react";
+import { useId, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 // From the subpath rather than the barrel, so drawing a menu does not pull the whole primitives
 // module - and its host-only imports - into this slice.
@@ -48,6 +48,7 @@ function MenuRow({
   label,
   icon: Icon,
   reason,
+  detail = null,
   onSelect,
 }: Readonly<{
   role: "menuitem" | "menuitemradio";
@@ -57,15 +58,19 @@ function MenuRow({
   icon: RowIcon;
   /** Why the row cannot be pressed, or null when it can. */
   reason: string | null;
+  /** What the row does that its label does not say. Read as its description, not its name. */
+  detail?: string | null;
   onSelect: () => void;
 }>) {
   const disabled = reason !== null;
+  const detailId = useId();
   return (
     <div className={disabled ? "px-3 py-2 opacity-60" : "px-3 py-2 hover:bg-surface"}>
       <button
         type="button"
         role={role}
         aria-checked={checked}
+        aria-describedby={detail === null ? undefined : detailId}
         disabled={disabled}
         // The row's own name leads and the reason follows it. The same string is the hover text, so
         // a pointer and a screen reader are told the same thing.
@@ -86,6 +91,11 @@ function MenuRow({
         <span className="flex-1">{label}</span>
         {reason === null ? null : <span style={OFF_SCREEN}>{reason}</span>}
       </button>
+      {detail === null ? null : (
+        <span id={detailId} className="mt-1 block pl-6 text-xs text-secondary">
+          {detail}
+        </span>
+      )}
     </div>
   );
 }
@@ -161,6 +171,7 @@ export function EntityMonitorMenu({
             label={item.label}
             icon={MONITOR_ITEM_ICON[monitorMenuItemKey(item)]}
             reason={item.reason}
+            detail={item.item === "scope" ? item.detail : null}
             onSelect={() => {
               onSelect(item);
             }}

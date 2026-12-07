@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import {
   ADD_TO_WHISPARR,
   ADD_TO_WHISPARR_TRACKS_ONLY,
+  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   BULK_CANCEL,
   BULK_CLOSE,
   allScenesConfirmation,
@@ -31,11 +32,10 @@ const ROW_ICON: Record<MissingEntryMode, RowIcon> = {
   monitorAllScenes: VERB_GLYPH.monitorBackCatalogue,
 };
 
-// What a row does that its name does not say. The two monitor rows carry Whisparr's own scope
-// names, which say it; what the catalogue add leaves unmonitored is only said here.
+// What a row does that its name does not say. The wider scope asks for confirmation instead.
 const ROW_DETAIL: Record<MissingEntryMode, string | null> = {
   trackOnly: ADD_TO_WHISPARR_TRACKS_ONLY,
-  monitorNewReleases: null,
+  monitorNewReleases: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   monitorAllScenes: null,
 };
 
