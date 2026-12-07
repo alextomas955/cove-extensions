@@ -13,7 +13,6 @@ namespace WhisparrSync.Import;
 // the remote id is then null as well, because no member of the delivery could be read as one.
 internal sealed record ImportCandidate(
     MetadataSource? Source,
-    string EventType,
     string ReportedPath,
     long? ReportedSize,
     string? RemoteId);

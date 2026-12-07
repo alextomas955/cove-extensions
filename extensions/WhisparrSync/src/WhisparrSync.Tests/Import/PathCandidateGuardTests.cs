@@ -38,7 +38,6 @@ public sealed class PathCandidateGuardTests
             "/media/scenes/studio/scene.mp4", ["/media"], HostRoots);
 
         Assert.Null(reading.Refusal);
-        Assert.Equal(["scenes/studio/scene.mp4"], reading.Tails);
         Assert.Equal(
             ["/data/scenes/studio/scene.mp4", "/data2/scenes/studio/scene.mp4"],
             reading.Candidates);
@@ -53,7 +52,6 @@ public sealed class PathCandidateGuardTests
             "/media/inner/scene.mp4", ["/media", "/media/inner"], ["/data"]);
 
         Assert.Null(reading.Refusal);
-        Assert.Equal(["inner/scene.mp4", "scene.mp4"], reading.Tails);
         Assert.Equal(["/data/inner/scene.mp4", "/data/scene.mp4"], reading.Candidates);
     }
 
@@ -118,14 +116,9 @@ public sealed class PathCandidateGuardTests
 
     [Fact]
     public void AHostDeclaringNoLibraryPathIsItsOwnRefusal()
-    {
-        var reading = PathCandidateGuard.Read("/media/scene.mp4", ["/media"], []);
-
-        Assert.Equal(PathCandidateRefusal.NoLibraryRoots, reading.Refusal);
-        // The tail is still reported: it says the reported path was resolvable against the instance,
-        // which is a different fact from the host having nowhere to put it.
-        Assert.Equal(["scene.mp4"], reading.Tails);
-    }
+        => Assert.Equal(
+            PathCandidateRefusal.NoLibraryRoots,
+            PathCandidateGuard.Read("/media/scene.mp4", ["/media"], []).Refusal);
 
     [Fact]
     public void ABlankEntryIsNotARoot()

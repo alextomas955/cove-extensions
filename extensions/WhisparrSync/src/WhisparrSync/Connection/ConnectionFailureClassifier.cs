@@ -28,25 +28,21 @@ public enum ConnectionTransportFailure
 /// </para>
 /// </remarks>
 public sealed record ConnectionObservation(
-    bool Configured,
     ConnectionTransportFailure? Transport,
     int? StatusCode,
     string? ContentType,
     WhisparrStatusDocument? Document)
 {
-    /// <summary>No request was made, because the address or the key was not supplied.</summary>
-    public static ConnectionObservation NotConfigured() => new(false, null, null, null, null);
-
     /// <summary>A request was made and produced no response.</summary>
     public static ConnectionObservation TransportFailed(ConnectionTransportFailure failure)
-        => new(true, failure, null, null, null);
+        => new(failure, null, null, null);
 
     /// <summary>A request was made and something answered it.</summary>
     public static ConnectionObservation Answered(
         int statusCode,
         string? contentType,
         WhisparrStatusDocument? document)
-        => new(true, null, statusCode, contentType, document);
+        => new(null, statusCode, contentType, document);
 }
 
 /// <summary>
@@ -65,11 +61,6 @@ public static class ConnectionFailureClassifier
     public static ConnectionFailureKind Classify(ConnectionObservation observation)
     {
         ArgumentNullException.ThrowIfNull(observation);
-
-        if (!observation.Configured)
-        {
-            return ConnectionFailureKind.NotConfigured;
-        }
 
         if (observation.Transport is not null)
         {

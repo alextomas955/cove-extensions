@@ -3,9 +3,8 @@ using WhisparrSync.Linking;
 namespace WhisparrSync.Tests.Linking;
 
 // The one check standing between a reader's media and a removal. Every case here is arranged as
-// the state it describes on disk, and the two that matter are the file this extension did not
-// compose and the pass whose reading of the library stopped short: both are folders a removal
-// would empty if the check read them wrong.
+// the state it describes on disk, and the one that matters most is the file this extension did not
+// compose: a removal would empty its folder if the check read it wrong.
 public sealed class TreeLinkRemovalGuardTests
 {
     private const string CoveRoot = "/data";
@@ -27,7 +26,6 @@ public sealed class TreeLinkRemovalGuardTests
     {
         var verdict = Decide(Read(names: 1));
 
-        Assert.True(verdict.Removable);
         Assert.Null(verdict.Kept);
     }
 
@@ -42,10 +40,8 @@ public sealed class TreeLinkRemovalGuardTests
             EntityFolder,
             EntityFolder + "/Studio.Name.-.2025-01-01.-.Scene.XXX.1080p.WEBDL.mp4",
             Read(names: 1),
-            libraryReadToTheEnd: true,
             Now);
 
-        Assert.False(verdict.Removable);
         Assert.Equal(TreeNameKept.NotComposedHere, verdict.Kept);
     }
 
@@ -57,7 +53,6 @@ public sealed class TreeLinkRemovalGuardTests
     {
         var verdict = Decide(Read(names: 2));
 
-        Assert.False(verdict.Removable);
         Assert.Equal(TreeNameKept.StillNamedElsewhere, verdict.Kept);
     }
 
@@ -68,9 +63,8 @@ public sealed class TreeLinkRemovalGuardTests
     public void ANameThatIsNotDirectlyInsideTheEntitysFolderIsKept(string path)
     {
         var verdict = TreeLinkRemovalGuard.Decide(
-            EntityFolder, path, Read(names: 1), libraryReadToTheEnd: true, Now);
+            EntityFolder, path, Read(names: 1), Now);
 
-        Assert.False(verdict.Removable);
         Assert.Equal(TreeNameKept.OutsideTheEntityFolder, verdict.Kept);
     }
 
@@ -86,23 +80,9 @@ public sealed class TreeLinkRemovalGuardTests
             EntityFolder,
             TreePathGuard.LinkPathIn(beside, Identity, LibraryFile)!,
             Read(names: 1),
-            libraryReadToTheEnd: true,
             Now);
 
-        Assert.False(verdict.Removable);
         Assert.Equal(TreeNameKept.OutsideTheEntityFolder, verdict.Kept);
-    }
-
-    // The signal a removal rests on is that no library file answers to this name's file, and a read
-    // that stopped short establishes nothing about the files it never reached.
-    [Fact]
-    public void NothingIsRemovedWhereTheEntitysLibraryFilesWereNotReadToTheEnd()
-    {
-        var verdict = TreeLinkRemovalGuard.Decide(
-            EntityFolder, ComposedName, Read(names: 1), libraryReadToTheEnd: false, Now);
-
-        Assert.False(verdict.Removable);
-        Assert.Equal(TreeNameKept.LibraryNotReadToTheEnd, verdict.Kept);
     }
 
     [Fact]
@@ -110,7 +90,6 @@ public sealed class TreeLinkRemovalGuardTests
     {
         var verdict = Decide(read: null);
 
-        Assert.False(verdict.Removable);
         Assert.Equal(TreeNameKept.IdentityCouldNotBeRead, verdict.Kept);
     }
 
@@ -120,7 +99,6 @@ public sealed class TreeLinkRemovalGuardTests
         var verdict = Decide(
             new ProbedLink(Identity, 1, Now - TreeLinkRemovalGuard.SettleWindow + TimeSpan.FromMinutes(1)));
 
-        Assert.False(verdict.Removable);
         Assert.Equal(TreeNameKept.WaitingToSettle, verdict.Kept);
     }
 
@@ -135,5 +113,5 @@ public sealed class TreeLinkRemovalGuardTests
 
     private static TreeNameVerdict Decide(ProbedLink? read)
         => TreeLinkRemovalGuard.Decide(
-            EntityFolder, ComposedName, read, libraryReadToTheEnd: true, Now);
+            EntityFolder, ComposedName, read, Now);
 }

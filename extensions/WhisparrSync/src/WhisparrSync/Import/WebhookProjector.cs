@@ -70,7 +70,6 @@ internal static class WebhookProjector
             eventType,
             new ImportCandidate(
                 source,
-                eventType,
                 path,
                 LongAt(file, "size"),
                 source is { } read ? WhisparrPayloadReader.WebhookRemoteId(body, read) : null));

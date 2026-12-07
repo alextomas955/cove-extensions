@@ -267,10 +267,6 @@ public sealed class ReflectOwnedJobTests
             await Task.CompletedTask;
         }
 
-        public IAsyncEnumerable<string> FilePathsUnder(
-            WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
-            => throw new NotSupportedException("This case is about the folder loop.");
-
         public Task<int> FilesUnderAsync(
             WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
             => throw new NotSupportedException("This case is about the folder loop.");

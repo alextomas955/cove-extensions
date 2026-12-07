@@ -171,7 +171,7 @@ public sealed class ImportCoreRefusalTests
                     TimeProvider.System,
                     NullLogger.Instance)
                 .IngestAsync(
-                    new ImportCandidate(MetadataSource.StashDb, "Download", path, ReportedSize, null),
+                    new ImportCandidate(MetadataSource.StashDb, path, ReportedSize, null),
                     TestContext.Current.CancellationToken);
 
         public Task<WhisparrSyncOptions> StoredAsync()

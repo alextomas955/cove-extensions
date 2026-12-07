@@ -200,7 +200,7 @@ public sealed class ImportCoreArrivalTests
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(
-                        MetadataSource.StashDb, "Download", reportedPath, ReportedSize, RemoteId),
+                        MetadataSource.StashDb, reportedPath, ReportedSize, RemoteId),
                     TestContext.Current.CancellationToken);
     }
 

@@ -12,7 +12,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void WithNoMarkNothingIsTakenAndTheNewestInstantIsReported()
     {
-        var reading = WatermarkGuard.Read(Descending(3), null, null, null);
+        var reading = Read(Descending(3), null, null, null);
 
         Assert.False(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -22,13 +22,13 @@ public sealed class WatermarkGuardTests
 
     [Fact]
     public void WithNoMarkAndNoRecordsTheNewestInstantIsNull()
-        => Assert.Null(WatermarkGuard.Read([], null, null, null).Newest);
+        => Assert.Null(Read([], null, null, null).Newest);
 
     [Fact]
     public void TheWalkStopsAtTheMark()
     {
         // Noon, Noon-1m, Noon-2m, Noon-3m; the mark sits on the third.
-        var reading = WatermarkGuard.Read(Descending(4), Noon.AddMinutes(-2), null, null);
+        var reading = Read(Descending(4), Noon.AddMinutes(-2), null, null);
 
         Assert.Equal(3, reading.Take);
         Assert.False(reading.Continue);
@@ -41,13 +41,13 @@ public sealed class WatermarkGuardTests
     {
         var atOneInstant = new[] { Noon, Noon, Noon };
 
-        Assert.Equal(3, WatermarkGuard.Read(atOneInstant, Noon, null, null).Take);
+        Assert.Equal(3, Read(atOneInstant, Noon, null, null).Take);
     }
 
     [Fact]
     public void TwoRecordsSharingOneInstantAreBothTaken()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon, Noon, Noon.AddMinutes(-5)], Noon.AddMinutes(-1), null, null);
 
         Assert.Equal(2, reading.Take);
@@ -56,7 +56,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageTakenWholeContinues()
     {
-        var reading = WatermarkGuard.Read(Descending(3), Noon.AddMinutes(-30), null, null);
+        var reading = Read(Descending(3), Noon.AddMinutes(-30), null, null);
 
         Assert.Equal(3, reading.Take);
         Assert.True(reading.Continue);
@@ -65,7 +65,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void AnEmptyPageDoesNotContinue()
     {
-        var reading = WatermarkGuard.Read([], Noon.AddMinutes(-30), Noon, null);
+        var reading = Read([], Noon.AddMinutes(-30), Noon, null);
 
         Assert.Equal(0, reading.Take);
         Assert.False(reading.Continue);
@@ -75,7 +75,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void AnAscendingPageIsRefused()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon.AddMinutes(-5), Noon], Noon.AddMinutes(-30), null, null);
 
         Assert.True(reading.Refused);
@@ -88,7 +88,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageThatDoesNotFollowTheOneBeforeItIsRefused()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             Descending(3), Noon.AddMinutes(-30), Noon, previousPageOldest: Noon.AddMinutes(-10));
 
         Assert.True(reading.Refused);
@@ -100,7 +100,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageContinuingFromTheOneBeforeItIsAccepted()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon.AddMinutes(-10), Noon.AddMinutes(-11)],
             Noon.AddMinutes(-30),
             Noon,
@@ -119,7 +119,7 @@ public sealed class WatermarkGuardTests
     {
         var atOneInstant = new[] { Noon, Noon, Noon };
 
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             atOneInstant,
             Noon.AddMinutes(-30),
             Noon,
@@ -136,7 +136,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageRepeatingTheRangeButReachingPastTheMarkIsWalked()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon, Noon, Noon.AddMinutes(-30)],
             Noon.AddMinutes(-10),
             Noon,
@@ -154,7 +154,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageSharingOnlyTheBoundaryInstantIsWalked()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon.AddMinutes(-10), Noon.AddMinutes(-10)],
             Noon.AddMinutes(-30),
             Noon,
@@ -172,7 +172,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageTheRouteShiftedIsReadOnFromTheFirstUnseenRecord()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon.AddMinutes(-1), Noon.AddMinutes(-2), Noon.AddMinutes(-3), Noon.AddMinutes(-4)],
             Noon.AddMinutes(-30),
             Noon,
@@ -192,7 +192,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageOfUnseenRecordsThatDoesNotFollowTheOneBeforeItIsRefused()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             Descending(3),
             Noon.AddMinutes(-30),
             Noon,
@@ -212,7 +212,7 @@ public sealed class WatermarkGuardTests
     {
         string[] sameRecords = ["31", "30", "29"];
 
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon, Noon, Noon],
             Noon.AddMinutes(-30),
             Noon,
@@ -232,7 +232,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageOfUnseenRecordsRepeatingThePreviousRangeIsWalked()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon, Noon, Noon],
             Noon.AddMinutes(-30),
             Noon,
@@ -250,24 +250,36 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void ThePagesOwnNewestInstantIsReported()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon.AddMinutes(-10), Noon.AddMinutes(-11)],
             Noon.AddMinutes(-30),
             Noon,
             previousPageOldest: Noon.AddMinutes(-5));
 
         Assert.Equal(Noon.AddMinutes(-10), reading.PageNewest);
-        Assert.Null(WatermarkGuard.Read([], Noon, Noon, null).PageNewest);
+        Assert.Null(Read([], Noon, Noon, null).PageNewest);
     }
 
     [Fact]
     public void TheNewestInstantIsCarriedRatherThanRecomputed()
     {
-        var reading = WatermarkGuard.Read(
+        var reading = Read(
             [Noon.AddMinutes(-10)], Noon.AddMinutes(-30), Noon, previousPageOldest: Noon.AddMinutes(-5));
 
         Assert.Equal(Noon, reading.Newest);
     }
+
+    // A page with no predecessor and no ids leaves the arguments that describe them unset.
+    private static WatermarkReading Read(
+        IReadOnlyList<DateTimeOffset> instants,
+        DateTimeOffset? mark,
+        DateTimeOffset? newest,
+        DateTimeOffset? previousPageOldest,
+        DateTimeOffset? previousPageNewest = null,
+        IReadOnlyList<string>? ids = null,
+        IReadOnlyList<string>? previousPageIds = null)
+        => WatermarkGuard.Read(
+            instants, mark, newest, previousPageOldest, previousPageNewest, ids, previousPageIds);
 
     private static DateTimeOffset[] Descending(int count)
         => [.. Enumerable.Range(0, count).Select(index => Noon.AddMinutes(-index))];

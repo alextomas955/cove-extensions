@@ -23,14 +23,12 @@ public enum PathCandidateRefusal
 
 /// <summary>What a reported path and the two systems' library roots make of each other.</summary>
 /// <remarks>
-/// The reporting roots are those containing the reported path, in the order the instance gave them,
-/// and the tails are the parts below each of them. The candidates are every tail placed under every
-/// host library root, de-duplicated and in the order they were formed. Tails and candidates are
-/// empty beside a non-null refusal.
+/// The reporting roots are those containing the reported path, in the order the instance gave them.
+/// The candidates are the part of the path below each of them placed under every host library root,
+/// de-duplicated and in the order they were formed. Candidates are empty beside a non-null refusal.
 /// </remarks>
 public sealed record PathCandidateReading(
     IReadOnlyList<string> ReportingRoots,
-    IReadOnlyList<string> Tails,
     IReadOnlyList<string> Candidates,
     PathCandidateRefusal? Refusal)
 {
@@ -150,7 +148,7 @@ public static class PathCandidateGuard
         var hosting = Usable(rebuiltUnder);
         if (hosting.Count == 0)
         {
-            return new PathCandidateReading(containing, tails, [], PathCandidateRefusal.NoLibraryRoots);
+            return new PathCandidateReading(containing, [], PathCandidateRefusal.NoLibraryRoots);
         }
 
         var candidates = hosting
@@ -161,8 +159,8 @@ public static class PathCandidateGuard
 
         return candidates.Count == 0
             ? new PathCandidateReading(
-                containing, tails, [], PathCandidateRefusal.EveryCandidateEscapedItsRoot)
-            : new PathCandidateReading(containing, tails, candidates, null);
+                containing, [], PathCandidateRefusal.EveryCandidateEscapedItsRoot)
+            : new PathCandidateReading(containing, candidates, null);
     }
 
     /// <summary>What the probe results make of the candidates.</summary>
@@ -304,5 +302,5 @@ public static class PathCandidateGuard
         => [.. roots.Where(root => !string.IsNullOrWhiteSpace(root))];
 
     private static PathCandidateReading Refused(PathCandidateRefusal refusal)
-        => new([], [], [], refusal);
+        => new([], [], refusal);
 }

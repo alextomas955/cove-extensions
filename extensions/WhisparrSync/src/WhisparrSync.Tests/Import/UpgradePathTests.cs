@@ -174,7 +174,6 @@ public sealed class UpgradePathTests
                 .IngestAsync(
                     new ImportCandidate(
                         MetadataSource.StashDb,
-                        "Download",
                         WhisparrRoot + "/" + basename,
                         ReportedSize,
                         RemoteId),

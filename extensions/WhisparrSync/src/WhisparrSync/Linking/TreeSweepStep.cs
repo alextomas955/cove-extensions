@@ -78,9 +78,6 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(coveRoots);
 
-        // Checked here as well as inside the check, for the reason the seam's own removal re-checks
-        // its tree root: this is the one act in this product that cannot be undone. A run that
-        // stopped short does not even list a tree.
         if (!libraryReadToTheEnd)
         {
             return TreeSweep.Nothing;
@@ -93,7 +90,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
             {
                 if (TreePathGuard.TreeRootUnder(coveRoot) is { } treeRoot)
                 {
-                    swept = swept.Plus(Swept(treeRoot, libraryReadToTheEnd, ct));
+                    swept = swept.Plus(Swept(treeRoot, ct));
                 }
             }
         }
@@ -109,7 +106,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
     // Every folder in one tree, including the ones this product did not make: the instance imports
     // into a folder of its own naming, and the check leaves every name in one of those
     // where it is.
-    private TreeSweep Swept(string treeRoot, bool libraryReadToTheEnd, CancellationToken ct)
+    private TreeSweep Swept(string treeRoot, CancellationToken ct)
     {
         var swept = TreeSweep.Nothing;
         foreach (var folder in links.FoldersIn(treeRoot))
@@ -118,8 +115,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
 
             if (PathCandidateGuard.CandidateUnder(treeRoot, folder) is { } entityFolder)
             {
-                swept = swept.Plus(
-                    SweptFolder(treeRoot, entityFolder, libraryReadToTheEnd, ct));
+                swept = swept.Plus(SweptFolder(treeRoot, entityFolder, ct));
             }
         }
 
@@ -136,7 +132,6 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
     private TreeSweep SweptFolder(
         string treeRoot,
         string entityFolder,
-        bool libraryReadToTheEnd,
         CancellationToken ct)
     {
         // One reading for the folder. A clock read per name would put the names at the end of a
@@ -159,7 +154,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
             }
 
             var verdict = TreeLinkRemovalGuard.Decide(
-                entityFolder, namePath, links.Identify(namePath), libraryReadToTheEnd, now);
+                entityFolder, namePath, links.Identify(namePath), now);
 
             switch (verdict.Kept)
             {

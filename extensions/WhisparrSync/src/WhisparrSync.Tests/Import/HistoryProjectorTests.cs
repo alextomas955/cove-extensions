@@ -28,7 +28,6 @@ public sealed class HistoryProjectorTests
         Assert.Equal(HistoryProjectionOutcome.Projected, reading.Outcome);
         Assert.Equal(ImportedPath, reading.Candidate?.ReportedPath);
         Assert.Equal(MetadataSource.StashDb, reading.Candidate?.Source);
-        Assert.Equal(HistoryProjector.ImportedEventType, reading.Candidate?.EventType);
         Assert.Null(reading.Candidate?.ReportedSize);
         Assert.Null(reading.Candidate?.RemoteId);
     }
@@ -92,7 +91,6 @@ public sealed class HistoryProjectorTests
 
         Assert.Equal(HistoryProjectionOutcome.Ignored, reading.Outcome);
         Assert.Null(reading.Candidate);
-        Assert.Equal(eventType, reading.EventType);
     }
 
     [Fact]

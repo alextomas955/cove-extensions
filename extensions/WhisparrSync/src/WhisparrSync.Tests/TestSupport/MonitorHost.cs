@@ -842,10 +842,6 @@ internal sealed class MonitorHost : IAsyncDisposable
             WhisparrEntityKind kind, int coveId, CancellationToken ct)
             => held.FoldersFor(kind, coveId, ct);
 
-        public IAsyncEnumerable<string> FilePathsUnder(
-            WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
-            => held.FilePathsUnder(kind, coveId, coveRoot, ct);
-
         public Task<int> FilesUnderAsync(
             WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
         {
