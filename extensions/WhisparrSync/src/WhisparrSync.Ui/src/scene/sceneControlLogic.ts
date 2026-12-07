@@ -278,14 +278,16 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
   };
 }
 
-// A failure reads ahead of a refusal: a verb that never arrived cannot also have been declined.
+// A failure reads ahead of a refusal: a verb that never arrived cannot also have been declined. A
+// refusal held on one control is stated here as well, because a control's reason is off-screen
+// and in its hover text, so a press answered only there shows nothing.
 function statusLine(
   input: SceneControlInput,
   place: VerbRefusalPlace,
   refused: string | null,
 ): SceneStatusLine | null {
   if (input.actionFailed) return { sentence: ACTION_DID_NOT_REACH_WHISPARR, failed: true };
-  if (place === "statusLine" && refused !== null) return { sentence: refused, failed: true };
+  if (place !== "sharedNotice" && refused !== null) return { sentence: refused, failed: true };
   return input.searchIsWithWhisparr
     ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false }
     : null;
