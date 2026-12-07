@@ -19,7 +19,7 @@ import {
 } from "../common/ui/copy";
 import type { MonitorEntityRequest, WhisparrEntityKind } from "../wire";
 import { EntityMonitorMenu, NOTICE_SURFACE_CLASS } from "./EntityMonitorMenu";
-import { ConfirmDialog } from "./hostComponents";
+import { ConfirmDialog } from "@cove/runtime/components";
 import {
   controlNotice,
   controlUnavailability,

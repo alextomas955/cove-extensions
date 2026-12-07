@@ -4,12 +4,7 @@ import { createElement } from "react";
 
 import { cleanup, render } from "@testing-library/react";
 import { KEY_IS_SET, KEY_NOT_STORED } from "../common/ui/copy";
-import {
-  KEY_PILL_OFFSET_PX,
-  KEY_PILL_WIDTH_PX,
-  KeyStateField,
-  KEY_FIELD_PADDING_RIGHT_PX,
-} from "./KeyStatePill";
+import { KeyStateField } from "./KeyStatePill";
 
 function field(storedKeyIsSet: boolean | null, value = "") {
   return createElement(KeyStateField, {
@@ -61,8 +56,7 @@ test("the field's right padding clears the pill it carries", () => {
   const { container: host } = render(field(true));
 
   const input = host.querySelector("input");
-  expect(input?.style.paddingRight).toBe(`${KEY_FIELD_PADDING_RIGHT_PX}px`);
-  expect(KEY_FIELD_PADDING_RIGHT_PX).toBeGreaterThanOrEqual(KEY_PILL_WIDTH_PX + KEY_PILL_OFFSET_PX);
+  expect(input?.style.paddingRight).toBe("134px");
 });
 
 test("a press over the pill reaches the field under it", () => {

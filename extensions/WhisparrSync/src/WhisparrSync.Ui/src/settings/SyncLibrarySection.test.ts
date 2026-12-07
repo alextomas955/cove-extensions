@@ -72,11 +72,10 @@ vi.mock("@cove-extensions/ui-shared", async () => {
         props.children,
       ),
     Toggle: shared.Toggle,
-    extensionApi: (id: string) => (path: string) => `/extensions/${id}/${path}`,
   };
 });
 
-vi.mock("./hostComponents", () => ({
+vi.mock("@cove/runtime/components", () => ({
   ConfirmDialog: ({
     title,
     message,

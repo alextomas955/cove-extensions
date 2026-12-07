@@ -32,7 +32,7 @@ import {
   syncSkippedReason,
 } from "../common/ui/copy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { ConfirmDialog } from "./hostComponents";
+import { ConfirmDialog } from "@cove/runtime/components";
 import { describeInstant } from "./relativeTimeLogic";
 import {
   countControl,

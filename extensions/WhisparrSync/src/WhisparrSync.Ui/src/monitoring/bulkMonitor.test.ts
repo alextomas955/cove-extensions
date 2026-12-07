@@ -11,7 +11,7 @@ import type { WhisparrConnectionOffer } from "../wire";
 
 // The host dialog resolves only inside a running Cove. The stand-in draws the same two buttons,
 // because what a press of each sends is under test.
-vi.mock("./hostComponents", async () => {
+vi.mock("@cove/runtime/components", async () => {
   const { createElement } = await import("react");
   return {
     ConfirmDialog: ({

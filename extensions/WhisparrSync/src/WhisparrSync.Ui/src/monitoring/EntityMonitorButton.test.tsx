@@ -35,7 +35,7 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 // The stand-in draws the same two buttons as the host dialog, because what a press of each sends is
 // under test.
-vi.mock("./hostComponents", () => ({
+vi.mock("@cove/runtime/components", () => ({
   ConfirmDialog: ({
     title,
     message,

@@ -22,7 +22,7 @@ import { trackRefusal } from "./missingTrackLogic";
 import { fillNames } from "./missingStatesLogic";
 import type { WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
-import { useMultiSelect } from "./hostComponents";
+import { useMultiSelect } from "@cove/runtime/components";
 import { MissingGrid } from "./MissingGrid";
 import { runIsUnderWay } from "./missingRunLogic";
 import { MissingPager } from "./MissingPager";

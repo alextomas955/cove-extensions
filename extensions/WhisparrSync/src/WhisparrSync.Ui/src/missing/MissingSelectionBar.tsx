@@ -21,7 +21,7 @@ import {
 } from "../common/ui/copy";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import { useKeySequence } from "./hostComponents";
+import { useKeySequence } from "@cove/runtime/components";
 import {
   selectionActionsFor,
   selectionOutcomeLine,

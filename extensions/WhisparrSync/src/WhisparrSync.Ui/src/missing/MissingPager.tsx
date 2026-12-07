@@ -6,7 +6,7 @@
  * would otherwise offer pages that silently repeat the last one.
  */
 import { MISSING_PAGES } from "../common/ui/copy";
-import { DetailListPagination } from "./hostComponents";
+import { DetailListPagination } from "@cove/runtime/components";
 import { clampToReachable, pagerTotalFor } from "./missingPageLogic";
 
 export function MissingPager({

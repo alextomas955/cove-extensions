@@ -61,7 +61,6 @@ export interface UseSettingsDraft {
   readonly settings: WhisparrSyncSettingsView | null;
   /** The last completed read failed, and no read is in flight. */
   readonly readFailed: boolean;
-  readonly readError: string | null;
   readonly draft: SettingsDraft;
   readonly test: TransientTest;
   readonly save: SaveState;
@@ -182,7 +181,6 @@ export function useSettingsDraft(): UseSettingsDraft {
   return {
     settings,
     readFailed,
-    readError: readFailed ? errorText(query.error) : null,
     draft,
     test,
     save: saveStateOf(saving),

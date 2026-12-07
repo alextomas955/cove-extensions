@@ -26,7 +26,7 @@ import {
 } from "../wire";
 import { chooseForSelection } from "../common/ui/selectionChoice";
 import { MONITOR_ITEM_ICON } from "./EntityMonitorMenu";
-import { ConfirmDialog } from "./hostComponents";
+import { ConfirmDialog } from "@cove/runtime/components";
 import {
   bulkMonitorActions,
   type BulkMonitorAction,
