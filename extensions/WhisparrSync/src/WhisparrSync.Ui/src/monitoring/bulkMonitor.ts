@@ -18,12 +18,7 @@ import {
   RUN_WAS_NOT_STARTED,
   searchAllMonitoredConfirmation,
 } from "../common/ui/copy";
-import {
-  whisparrSyncBulkMonitor,
-  whisparrSyncGetConnectionOffer,
-  type LibraryCardKind,
-  type WhisparrEntityKind,
-} from "../wire";
+import { whisparrSyncBulkMonitor, whisparrSyncGetConnectionOffer } from "../wire";
 import { chooseForSelection } from "../common/ui/selectionChoice";
 import { MONITOR_ITEM_ICON } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "@cove/runtime/components";
@@ -31,12 +26,13 @@ import {
   bulkMonitorActions,
   type BulkMonitorAction,
   type BulkMonitorOffer,
+  type SelectableKind,
 } from "./monitorMenuLogic";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
 // selection arrives plural. The read route takes the singular, so the two spellings meet here.
-const ENTITY_KIND_BEHIND_SELECTION_TYPE: Record<string, WhisparrEntityKind | undefined> = {
+const ENTITY_KIND_BEHIND_SELECTION_TYPE: Record<string, SelectableKind | undefined> = {
   studios: "studio",
   performers: "performer",
 };
@@ -91,17 +87,11 @@ export async function monitorSelected(
 
   // Not awaited: the run is the host's job drawer's to report, and the badges are this bundle's to
   // repaint once it has finished. Awaiting it would hold the selection bar for the length of the run.
-  void announceWhenRunEnds(CARD_KIND_OF_ENTITY[kind], payload.entityIds, jobId);
+  // A studio or performer selection repaints the cards of its own kind and nothing else.
+  void announceWhenRunEnds(kind, payload.entityIds, jobId);
 
   return {};
 }
-
-// One card kind per entity kind, so a run over studios repaints studio cards and nothing else.
-const CARD_KIND_OF_ENTITY: Record<WhisparrEntityKind, LibraryCardKind> = {
-  studio: "studio",
-  performer: "performer",
-  tag: "studio",
-};
 
 // Only the two rows that spend something the reader cannot take back are confirmed: the wider
 // scope marks a whole back catalogue wanted, and the search downloads.
@@ -144,7 +134,7 @@ function refusalSentenceFor(refusal: unknown): string {
     : RUN_WAS_NOT_STARTED;
 }
 
-async function offeredFor(kind: WhisparrEntityKind): Promise<BulkMonitorOffer> {
+async function offeredFor(kind: SelectableKind): Promise<BulkMonitorOffer> {
   try {
     const { data: connection } = await whisparrSyncGetConnectionOffer({ throwOnError: true });
     return bulkMonitorActions(kind, connection.configured);

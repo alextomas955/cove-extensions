@@ -161,6 +161,9 @@ const MONITORABLE: Record<WhisparrEntityKind, boolean> = {
   tag: false,
 };
 
+/** The kinds a selection can be monitored as. */
+export type SelectableKind = Exclude<WhisparrEntityKind, "tag">;
+
 /**
  * Which kinds express a narrower scope, and so are offered the pair rather than one plain toggle.
  *
@@ -195,22 +198,14 @@ const REFLECT_OWNED_ROUTE = "reflect-owned";
 // The one verb here that makes the instance go and download.
 const SEARCH_ALL_MONITORED_ROUTE = "search-all-monitored";
 
-/**
- * Which answer each acting route serves, named as the component the emitted wire document declares
- * for that route's 200 response. `monitorRoutes.test.ts` reads these values against the document
- * itself.
- */
-export const MONITOR_ACTION_ANSWER_SCHEMAS = {
-  [MONITOR_ROUTE]: "EntityMonitoringView",
-  [UNMONITOR_ROUTE]: "EntityMonitoringView",
-  [SCOPE_ROUTE]: "EntityMonitoringView",
-  [SEARCH_ALL_MONITORED_ROUTE]: "EntityMonitoringView",
-  [REFLECT_OWNED_ROUTE]: "ReflectOwnedEnqueued",
-  [ADD_ALL_MISSING_ROUTE]: "AddAllMissingEnqueued",
-} as const;
-
 /** One route an action is carried out at. */
-export type MonitorActionRoute = keyof typeof MONITOR_ACTION_ANSWER_SCHEMAS;
+export type MonitorActionRoute =
+  | typeof MONITOR_ROUTE
+  | typeof UNMONITOR_ROUTE
+  | typeof SCOPE_ROUTE
+  | typeof SEARCH_ALL_MONITORED_ROUTE
+  | typeof REFLECT_OWNED_ROUTE
+  | typeof ADD_ALL_MISSING_ROUTE;
 
 /** What the control reads off any of those routes' answers. Only reflect owned names a skip. */
 export type MonitorActionAnswer = Pick<EntityMonitoringView, "refusal"> &
@@ -496,15 +491,9 @@ const SECONDARY_BULK_VERB: Record<SecondaryAction, BulkVerb | null> = {
  * @param kind the entity kind of the selection
  * @param configured whether an instance is connected
  */
-export function bulkMonitorActions(
-  kind: WhisparrEntityKind,
-  configured: boolean,
-): BulkMonitorOffer {
+export function bulkMonitorActions(kind: SelectableKind, configured: boolean): BulkMonitorOffer {
   if (!configured) {
     return { actions: [], reason: NO_INSTANCE_CONNECTED };
-  }
-  if (!MONITORABLE[kind]) {
-    return { actions: [], reason: null };
   }
 
   const monitor: BulkMonitorAction[] = OFFERS_A_SCOPE_PAIR[kind]
