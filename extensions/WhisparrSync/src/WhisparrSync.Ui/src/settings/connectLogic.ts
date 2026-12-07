@@ -1,6 +1,6 @@
 /**
- * Pure rules for the connect surface: the sentence a refusal reads as, the affordances it offers,
- * and when a typed address stops being the one a result describes.
+ * Pure rules for the connect surface: the sentence a refusal reads as, and when a typed address
+ * stops being the one a result describes.
  *
  * Relative imports only, so this module runs with no environment. The wire types arrive as
  * `import type`, which erases at runtime.
@@ -52,13 +52,6 @@ export const NO_REFUSAL_VALUES: RefusalValues = {
   otherApplication: null,
 };
 
-export interface RefusalAffordances {
-  /** Whether trying the same thing again could give a different answer. */
-  readonly retry: boolean;
-  /** Whether a setting would fix it, so the sentence may point at one. */
-  readonly settingsLink: boolean;
-}
-
 export function sentenceForKind(kind: RefusalKind, values: RefusalValues): string {
   switch (kind) {
     case "notConfigured":
@@ -71,25 +64,6 @@ export function sentenceForKind(kind: RefusalKind, values: RefusalValues): strin
       return connectNotTheWhisparrApiSentence(values.address);
     case "versionNotManaged":
       return connectVersionNotManagedSentence(values.version, values.otherApplication);
-  }
-}
-
-/**
- * A version this product does not manage offers neither affordance. Retrying asks the same instance
- * the same question, and no setting would enable it.
- */
-export function affordancesForKind(kind: RefusalKind): RefusalAffordances {
-  switch (kind) {
-    case "notConfigured":
-      return { retry: false, settingsLink: true };
-    case "unreachable":
-      return { retry: true, settingsLink: false };
-    case "keyRejected":
-      return { retry: false, settingsLink: true };
-    case "notTheWhisparrApi":
-      return { retry: false, settingsLink: true };
-    case "versionNotManaged":
-      return { retry: false, settingsLink: false };
   }
 }
 

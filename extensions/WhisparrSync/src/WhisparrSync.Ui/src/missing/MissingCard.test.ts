@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, createElement, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vitest";
+import { createElement, type ReactNode } from "react";
+import { cleanup, render, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import type { MissingCard as MissingCardView, MissingSceneState } from "../wire";
 import {
@@ -55,22 +56,9 @@ const AT_REST: CardActionState = {
   failed: false,
 };
 
-const teardowns: (() => void)[] = [];
+afterEach(cleanup);
 
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-});
-
-afterEach(async () => {
-  await act(() => {
-    while (teardowns.length > 0) teardowns.pop()?.();
-    return Promise.resolve();
-  });
-  window.history.replaceState(null, "", "/");
-  vi.unstubAllGlobals();
-});
-
-async function mountCard(
+function mountCard(
   over: Partial<MissingCardView> = {},
   props: {
     action?: CardActionState;
@@ -81,76 +69,52 @@ async function mountCard(
     verbs?: boolean;
   } = {},
 ) {
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
   const offered = props.verbs ?? true;
-  await act(() => {
-    root.render(
-      createElement(MissingCard, {
-        card: { ...SCENE, ...over },
-        selected: props.selected ?? false,
-        onToggleSelect: props.onToggleSelect,
-        action: props.action ?? AT_REST,
-        onMonitor: offered ? (props.onMonitor ?? (() => undefined)) : undefined,
-        onSearch: offered ? (props.onSearch ?? (() => undefined)) : undefined,
-      }),
-    );
-    return Promise.resolve();
-  });
-  teardowns.push(() => {
-    root.unmount();
-    container.remove();
-  });
-
+  const { container } = render(
+    createElement(MissingCard, {
+      card: { ...SCENE, ...over },
+      selected: props.selected ?? false,
+      onToggleSelect: props.onToggleSelect,
+      action: props.action ?? AT_REST,
+      onMonitor: offered ? (props.onMonitor ?? (() => undefined)) : undefined,
+      onSearch: offered ? (props.onSearch ?? (() => undefined)) : undefined,
+    }),
+  );
   return container;
 }
 
-function named(container: Element, name: string) {
-  return [...container.querySelectorAll("button")].find(
-    (candidate) => candidate.getAttribute("aria-label") === name,
-  );
+function named(container: HTMLElement, name: string): HTMLButtonElement | null {
+  return within(container).queryByRole<HTMLButtonElement>("button", { name });
 }
 
-async function press(control: Element | undefined) {
-  if (control === undefined) throw new Error("the card drew no such control");
-  await act(() => {
-    control.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    return Promise.resolve();
-  });
-}
+test("each verb names itself and the scene it acts on", () => {
+  const container = mountCard();
 
-test("each verb names itself and the scene it acts on", async () => {
-  const container = await mountCard();
-
-  const names = [...container.querySelectorAll("button")].map((control) =>
-    control.getAttribute("aria-label"),
-  );
-
-  expect(names).toContain(`Monitor ${TITLE} in Whisparr`);
-  expect(names).toContain(`Search Whisparr for ${TITLE}`);
+  expect(named(container, `Monitor ${TITLE} in Whisparr`)).not.toBeNull();
+  expect(named(container, `Search Whisparr for ${TITLE}`)).not.toBeNull();
 });
 
 test("pressing a verb names this card's scene to it, and leaves the other unpressed", async () => {
   const monitored: string[] = [];
   const searched: string[] = [];
-  const container = await mountCard(
+  const container = mountCard(
     {},
     { onMonitor: (id) => monitored.push(id), onSearch: (id) => searched.push(id) },
   );
 
-  await press(named(container, `Monitor ${TITLE} in Whisparr`));
+  const user = userEvent.setup();
+  await user.click(within(container).getByRole("button", { name: `Monitor ${TITLE} in Whisparr` }));
   expect(monitored).toEqual([SCENE_ID]);
   expect(searched).toEqual([]);
 
-  await press(named(container, `Search Whisparr for ${TITLE}`));
+  await user.click(within(container).getByRole("button", { name: `Search Whisparr for ${TITLE}` }));
   expect(searched).toEqual([SCENE_ID]);
   expect(monitored).toEqual([SCENE_ID]);
 });
 
 test("a verb whose request is in the air cannot be pressed again, and says why", async () => {
   const monitored: string[] = [];
-  const container = await mountCard(
+  const container = mountCard(
     {},
     {
       action: { ...AT_REST, inFlight: "monitor" },
@@ -158,50 +122,53 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
     },
   );
 
-  const waiting = named(
-    container,
-    `Monitor ${TITLE} in Whisparr. Waiting for Whisparr to answer the last thing you asked for.`,
-  );
-  expect(waiting?.disabled).toBe(true);
+  const waiting = within(container).getByRole<HTMLButtonElement>("button", {
+    name: `Monitor ${TITLE} in Whisparr. Waiting for Whisparr to answer the last thing you asked for.`,
+  });
+  expect(waiting.disabled).toBe(true);
 
-  await press(waiting);
+  await userEvent.click(waiting);
   expect(monitored).toEqual([]);
 });
 
 test("the other verb is unaffected while one is in the air", async () => {
   const searched: string[] = [];
-  const container = await mountCard(
+  const container = mountCard(
     {},
     { action: { ...AT_REST, inFlight: "monitor" }, onSearch: (id) => searched.push(id) },
   );
 
-  const search = named(container, `Search Whisparr for ${TITLE}`);
-  expect(search?.disabled).toBe(false);
+  const search = within(container).getByRole<HTMLButtonElement>("button", {
+    name: `Search Whisparr for ${TITLE}`,
+  });
+  expect(search.disabled).toBe(false);
 
-  await press(search);
+  await userEvent.click(search);
   expect(searched).toEqual([SCENE_ID]);
 });
 
-test("nothing on a settled card is dimmed", async () => {
-  const container = await mountCard();
+test("nothing on a settled card is dimmed", () => {
+  const container = mountCard();
 
-  expect([...container.querySelectorAll("button")].filter((control) => control.disabled)).toEqual(
-    [],
-  );
+  expect(
+    within(container)
+      .getAllByRole<HTMLButtonElement>("button")
+      .filter((control) => control.disabled),
+  ).toEqual([]);
 });
 
 // The chip's tint, mark and label as one string. The mark is read off the rendered shape: two
 // states that share a tint would pass a text-only check while drawing the same shape.
-function chip(container: Element) {
+function chip(container: HTMLElement) {
   const drawn = container.querySelector("[data-pill]");
   const mark = drawn?.querySelector("svg")?.getAttribute("class")?.split(" ")[1] ?? "no mark";
   return `${drawn?.getAttribute("data-pill") ?? "none"}:${mark}:${drawn?.textContent ?? ""}`;
 }
 
-test("the status reads in the shared vocabulary, mark and tint and all", async () => {
+test("the status reads in the shared vocabulary, mark and tint and all", () => {
   const drawn: string[] = [];
   for (const state of ["notAdded", "unmonitored", "statusUnknown"] satisfies MissingSceneState[]) {
-    drawn.push(chip(await mountCard({ state })));
+    drawn.push(chip(mountCard({ state })));
   }
 
   expect(drawn).toEqual([
@@ -213,14 +180,12 @@ test("the status reads in the shared vocabulary, mark and tint and all", async (
 
 // The state's own word, not a word of this tab's own: "Wanted" is the name of a list the
 // instance keeps rather than a state a scene is in.
-test("a monitored scene is called Monitored, under the vocabulary's own mark and tint", async () => {
-  expect(chip(await mountCard({ state: "monitored" }))).toBe(
-    `green:lucide-bookmark:${STATE_MONITORED}`,
-  );
+test("a monitored scene is called Monitored, under the vocabulary's own mark and tint", () => {
+  expect(chip(mountCard({ state: "monitored" }))).toBe(`green:lucide-bookmark:${STATE_MONITORED}`);
 });
 
-test("a refused press states the reason beneath the verbs, in the tone the reason carries", async () => {
-  const container = await mountCard(
+test("a refused press states the reason beneath the verbs, in the tone the reason carries", () => {
+  const container = mountCard(
     {},
     { action: { ...AT_REST, refusal: "whisparrHasNoEntryForScene" } },
   );
@@ -230,36 +195,36 @@ test("a refused press states the reason beneath the verbs, in the tone the reaso
   expect(stated?.getAttribute("data-status")).toBe("muted");
 });
 
-test("a description from the source is drawn as text, never as markup", async () => {
-  const container = await mountCard({ description: "<b>bold</b> and <script>run()</script>" });
+test("a description from the source is drawn as text, never as markup", () => {
+  const container = mountCard({ description: "<b>bold</b> and <script>run()</script>" });
 
   expect(container.querySelector("b")).toBeNull();
   expect(container.querySelector("script")).toBeNull();
   expect(container.textContent).toContain("<b>bold</b> and <script>run()</script>");
 });
 
-test("the selection control names the gesture it offers, and is absent where none is", async () => {
-  const withNone = await mountCard();
-  expect(named(withNone, MISSING_SELECT_SCENE)).toBeUndefined();
+test("the selection control names the gesture it offers, and is absent where none is", () => {
+  const withNone = mountCard();
+  expect(named(withNone, MISSING_SELECT_SCENE)).toBeNull();
 
-  const offered = await mountCard({}, { onToggleSelect: () => undefined });
-  expect(named(offered, MISSING_SELECT_SCENE)).toBeDefined();
+  const offered = mountCard({}, { onToggleSelect: () => undefined });
+  expect(named(offered, MISSING_SELECT_SCENE)).not.toBeNull();
 
-  const ticked = await mountCard({}, { onToggleSelect: () => undefined, selected: true });
+  const ticked = mountCard({}, { onToggleSelect: () => undefined, selected: true });
   const control = named(ticked, MISSING_DESELECT_SCENE);
   expect(control?.getAttribute("aria-pressed")).toBe("true");
 });
 
-test("no verb is drawn at all where the surface offers none", async () => {
-  const container = await mountCard({}, { verbs: false });
+test("no verb is drawn at all where the surface offers none", () => {
+  const container = mountCard({}, { verbs: false });
 
-  expect([...container.querySelectorAll("button")]).toEqual([]);
+  expect(within(container).queryAllByRole("button")).toEqual([]);
 });
 
-test("the cover and the title lead to the address the source named, in a new tab", async () => {
-  const container = await mountCard();
+test("the cover and the title lead to the address the source named, in a new tab", () => {
+  const container = mountCard();
 
-  const links = [...container.querySelectorAll("a")];
+  const links = within(container).getAllByRole("link");
   expect(links.length).toBe(2);
   for (const link of links) {
     expect(link.getAttribute("href")).toBe("https://a.source.invalid/scenes/3ac7838f");
@@ -272,28 +237,28 @@ test("the cover and the title lead to the address the source named, in a new tab
   expect(links[1]?.textContent).toBe(TITLE);
 });
 
-test("a card whose source named no address is not a link", async () => {
-  const container = await mountCard({ sceneUrl: null });
+test("a card whose source named no address is not a link", () => {
+  const container = mountCard({ sceneUrl: null });
 
-  expect([...container.querySelectorAll("a")]).toEqual([]);
+  expect(within(container).queryAllByRole("link")).toEqual([]);
   expect(container.textContent).toContain(TITLE);
 });
 
 // A control inside the link would follow the link on every press.
-test("no control the card offers sits inside the link", async () => {
-  const container = await mountCard({}, { onToggleSelect: () => undefined });
+test("no control the card offers sits inside the link", () => {
+  const container = mountCard({}, { onToggleSelect: () => undefined });
 
-  const inside = [...container.querySelectorAll("button")].filter(
-    (control) => control.closest("a") !== null,
-  );
+  const inside = within(container)
+    .getAllByRole("button")
+    .filter((control) => control.closest("a") !== null);
 
   expect(inside).toEqual([]);
 });
 
 // jsdom applies no host stylesheet, so what a control carries is read from its class list. The
 // host emits `focus:ring-*` and not `focus-visible:ring-*`.
-test("every control takes the focus ring the host stylesheet emits", async () => {
-  const container = await mountCard({}, { onToggleSelect: () => undefined });
+test("every control takes the focus ring the host stylesheet emits", () => {
+  const container = mountCard({}, { onToggleSelect: () => undefined });
 
   const controls = [...container.querySelectorAll("button, a")];
   expect(controls.length).toBe(5);

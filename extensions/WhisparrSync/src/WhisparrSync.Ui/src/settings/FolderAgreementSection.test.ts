@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, createElement, type ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
-import { hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import { jsonResponse } from "../common/lib/testResponses";
-import { press as pressNow, render as renderNode } from "../common/lib/testRender";
 import type { FolderAgreementRootLine, FolderAgreementView } from "../wire";
 import {
   FOLDER_AGREEMENT_CHANGE,
+  FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_SETTLED,
   FOLDER_AGREEMENT_UNREADABLE,
@@ -77,6 +80,7 @@ const { FolderAgreementSection } = await import("./FolderAgreementSection");
 const { useFolderAgreement } = await import("./useFolderAgreement");
 
 afterEach(() => {
+  cleanup();
   reads = [];
   saves = {};
 });
@@ -111,56 +115,55 @@ function Page() {
   });
 }
 
-// The generated client reads a reply across more microtask turns than one act flushes, so each step
-// waits for the next task, by which every scripted reply has settled.
-async function nextTask(): Promise<void> {
-  await act(() => new Promise((resume) => setTimeout(resume, 0)));
-}
-
-async function press(button: Element | null | undefined): Promise<void> {
-  await pressNow(button);
-  await nextTask();
-}
-
 async function mount() {
-  const container = await renderNode(createElement(Page));
-  await nextTask();
-  const prompts = () => container.querySelectorAll("li[data-root]");
-  const promptFor = (root: string) =>
-    container.querySelector<HTMLElement>(`li[data-root="${root}"]`);
+  const user = userEvent.setup();
+  const client = createTestQueryClient();
+  const { container } = render(withQueryClient(createElement(Page), client));
+  await waitFor(() => {
+    expect(callsTo("GET", MAPPINGS)).toHaveLength(1);
+    expect(client.isFetching(), "the first read never answered").toBe(0);
+  });
+
+  const prompts = () => screen.queryAllByRole("listitem").filter((item) => item.dataset.root);
+  const promptFor = (root: string) => prompts().find((item) => item.dataset.root === root);
+  const buttonsFor = (root: string) => {
+    const row = promptFor(root);
+    return row === undefined ? [] : within(row).queryAllByRole("button");
+  };
   return {
+    user,
+    client,
     container,
     prompts,
     promptFor,
-    roots: () => [...prompts()].map((item) => item.getAttribute("data-root")),
-    inputFor: (root: string) => promptFor(root)?.querySelector("input") ?? null,
+    roots: () => prompts().map((item) => item.dataset.root),
+    inputFor: (root: string) =>
+      screen.queryByRole<HTMLInputElement>("textbox", {
+        name: `${FOLDER_AGREEMENT_PATH}: ${root}`,
+      }),
     // The last control on a row: the row's own save or withdrawal, never the disclosure that
     // opens the field above it.
-    saveFor: (root: string) => {
-      const buttons = [...(promptFor(root)?.querySelectorAll("button") ?? [])];
-      return buttons.length === 0 ? null : buttons[buttons.length - 1];
+    saveFor: (root: string) => buttonsFor(root).at(-1) ?? null,
+    changeFor: (root: string) => {
+      const row = promptFor(root);
+      return row === undefined
+        ? null
+        : within(row).queryByRole("button", { name: FOLDER_AGREEMENT_CHANGE });
     },
-    changeFor: (root: string) =>
-      [...(promptFor(root)?.querySelectorAll("button") ?? [])].find(
-        (button) => button.textContent === FOLDER_AGREEMENT_CHANGE,
-      ) ?? null,
-    buttonNamesFor: (root: string) =>
-      [...(promptFor(root)?.querySelectorAll("button") ?? [])].map((button) => button.textContent),
+    buttonNamesFor: (root: string) => buttonsFor(root).map((button) => button.textContent),
     text: () => container.textContent,
   };
 }
 
-// React replaces the node's own value setter to track what it last rendered. A plain assignment
-// reads back as no change and the dispatched event is dropped, so write through the prototype setter.
-async function type(input: HTMLInputElement | null, value: string) {
-  if (input === null) throw new Error("No path field found to type into");
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- called with `input` as its `this`.
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  await act(() => {
-    setter?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    return Promise.resolve();
-  });
+async function typeInto(page: Awaited<ReturnType<typeof mount>>, root: string, value: string) {
+  const input = page.inputFor(root);
+  if (input === null) throw new Error(`No path field found under ${root}`);
+  await page.user.type(input, value);
+}
+
+async function press(user: ReturnType<typeof userEvent.setup>, button: HTMLElement | null) {
+  if (button === null) throw new Error("No control found to press");
+  await user.click(button);
 }
 
 const puts = () => hostCalls.filter((call) => call.method === "PUT");
@@ -211,7 +214,7 @@ test("a folder whose stated path is working reads as settled, with its field beh
   expect(page.text()).toContain("/data/media");
   expect(page.inputFor("/media")).toBeNull();
 
-  await press(page.changeFor("/media"));
+  await press(page.user, page.changeFor("/media"));
 
   expect(page.inputFor("/media")).not.toBeNull();
   expect(page.saveFor("/media")?.textContent).toContain(FOLDER_AGREEMENT_SAVE);
@@ -222,11 +225,13 @@ test("saving under a working path with the field left blank withdraws it", async
   saves = { "/media": { outcome: "removed", refusal: null, tried: [] } };
 
   const page = await mount();
-  await press(page.changeFor("/media"));
-  await press(page.saveFor("/media"));
+  await press(page.user, page.changeFor("/media"));
+  await press(page.user, page.saveFor("/media"));
 
+  await waitFor(() => {
+    expect(page.prompts().length).toBe(0);
+  });
   expect(puts()[0].body).toEqual({ coveRoot: "/media", instancePath: "" });
-  expect(page.prompts().length).toBe(0);
 });
 
 test("a folder nothing resolved for and one whose path works show a field each", async () => {
@@ -239,19 +244,20 @@ test("a folder nothing resolved for and one whose path works show a field each",
   };
 
   const page = await mount();
-  await press(page.changeFor("/media"));
+  await press(page.user, page.changeFor("/media"));
   expect(page.inputFor("/archive")).not.toBeNull();
   expect(page.inputFor("/media")).not.toBeNull();
 
-  await type(page.inputFor("/archive"), "/data/archive");
-  await press(page.saveFor("/archive"));
+  await typeInto(page, "/archive", "/data/archive");
+  await press(page.user, page.saveFor("/archive"));
 
-  expect(page.saveFor("/media")?.disabled).toBe(true);
+  expect(page.saveFor("/media")?.hasAttribute("disabled")).toBe(true);
 
   settle({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/archive"] });
-  await nextTask();
 
-  expect(page.saveFor("/media")?.disabled).toBe(false);
+  await waitFor(() => {
+    expect(page.saveFor("/media")?.hasAttribute("disabled")).toBe(false);
+  });
 });
 
 test("a folder with nothing to ask about states it and offers no field", async () => {
@@ -294,16 +300,20 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
   saves = { "/archive": { outcome: "stored", refusal: null, tried: ["/data/archive"] } };
 
   const page = await mount();
-  await type(page.inputFor("/media"), "/typed/earlier");
-  await type(page.inputFor("/archive"), "/data/archive");
-  await press(page.saveFor("/archive"));
+  await typeInto(page, "/media", "/typed/earlier");
+  await typeInto(page, "/archive", "/data/archive");
+  await press(page.user, page.saveFor("/archive"));
 
-  expect(page.buttonNamesFor("/media")).toEqual([FOLDER_AGREEMENT_WITHDRAW]);
+  await waitFor(() => {
+    expect(page.buttonNamesFor("/media")).toEqual([FOLDER_AGREEMENT_WITHDRAW]);
+  });
 
   saves = { "/media": { outcome: "removed", refusal: null, tried: [] } };
-  await press(page.saveFor("/media"));
+  await press(page.user, page.saveFor("/media"));
 
-  expect(puts()[1].body).toEqual({ coveRoot: "/media", instancePath: "" });
+  await waitFor(() => {
+    expect(puts()[1]?.body).toEqual({ coveRoot: "/media", instancePath: "" });
+  });
 });
 
 test("saving sends the folder it is under and the path that was typed, and nothing else", async () => {
@@ -311,9 +321,12 @@ test("saving sends the folder it is under and the path that was typed, and nothi
   saves = { "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] } };
 
   const page = await mount();
-  await type(page.inputFor("/media"), "/data/media");
-  await press(page.saveFor("/media"));
+  await typeInto(page, "/media", "/data/media");
+  await press(page.user, page.saveFor("/media"));
 
+  await waitFor(() => {
+    expect(page.client.isMutating()).toBe(0);
+  });
   expect(puts()).toHaveLength(1);
   expect(puts()[0].route).toBe(MAPPINGS);
   expect(puts()[0].body).toEqual({
@@ -329,11 +342,11 @@ test("a save that did not resolve leaves the prompt standing and says what was t
   };
 
   const page = await mount();
-  await type(page.inputFor("/media"), "/wrong");
-  await press(page.saveFor("/media"));
+  await typeInto(page, "/media", "/wrong");
+  await press(page.user, page.saveFor("/media"));
 
+  await screen.findByText("/wrong/media", { exact: false });
   expect(page.prompts().length).toBe(1);
-  expect(page.text()).toContain("/wrong/media");
 });
 
 test("a stored path leaves the field under that folder blank, ready to withdraw it", async () => {
@@ -341,12 +354,15 @@ test("a stored path leaves the field under that folder blank, ready to withdraw 
   saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } };
 
   const page = await mount();
-  await type(page.inputFor("/media"), "/data/media");
-  await press(page.saveFor("/media"));
+  await typeInto(page, "/media", "/data/media");
+  await press(page.user, page.saveFor("/media"));
 
-  expect(page.text()).toContain(FOLDER_SAVE_STORED);
+  await screen.findByText(FOLDER_SAVE_STORED, { exact: false });
+  await waitFor(() => {
+    expect(page.changeFor("/media")).not.toBeNull();
+  });
 
-  await press(page.changeFor("/media"));
+  await press(page.user, page.changeFor("/media"));
 
   expect(page.inputFor("/media")?.value).toBe("");
 });
@@ -356,9 +372,12 @@ test("a save that was refused leaves the typed path in the field to be corrected
   saves = { "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/wrong/media"] } };
 
   const page = await mount();
-  await type(page.inputFor("/media"), "/wrong/media");
-  await press(page.saveFor("/media"));
+  await typeInto(page, "/media", "/wrong/media");
+  await press(page.user, page.saveFor("/media"));
 
+  await waitFor(() => {
+    expect(page.client.isMutating()).toBe(0);
+  });
   expect(page.inputFor("/media")?.value).toBe("/wrong/media");
 });
 
@@ -367,10 +386,12 @@ test("a save that resolved removes its own prompt and leaves the other standing"
   saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } };
 
   const page = await mount();
-  await type(page.inputFor("/media"), "/data/media");
-  await press(page.saveFor("/media"));
+  await typeInto(page, "/media", "/data/media");
+  await press(page.user, page.saveFor("/media"));
 
-  expect(page.roots()).toEqual(["/archive"]);
+  await waitFor(() => {
+    expect(page.roots()).toEqual(["/archive"]);
+  });
 });
 
 test("the field and the control cannot act while that folder's save is in flight", async () => {
@@ -383,16 +404,17 @@ test("the field and the control cannot act while that folder's save is in flight
   };
 
   const page = await mount();
-  await type(page.inputFor("/media"), "/data/media");
-  await press(page.saveFor("/media"));
+  await typeInto(page, "/media", "/data/media");
+  await press(page.user, page.saveFor("/media"));
 
-  expect(page.inputFor("/media")?.disabled).toBe(true);
-  expect(page.saveFor("/media")?.disabled).toBe(true);
+  expect(page.inputFor("/media")?.hasAttribute("disabled")).toBe(true);
+  expect(page.saveFor("/media")?.hasAttribute("disabled")).toBe(true);
 
   settle({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] });
-  await nextTask();
 
-  expect(page.saveFor("/media")?.disabled).toBe(false);
+  await waitFor(() => {
+    expect(page.saveFor("/media")?.hasAttribute("disabled")).toBe(false);
+  });
 });
 
 test("a read that failed says so rather than reading as a page with no problems", async () => {
@@ -407,9 +429,9 @@ test("a read that failed says so rather than reading as a page with no problems"
 test("no row asks for an accent control, whatever each row is asking for", async () => {
   reads = [viewOf(lineFor("/media"), settledLineFor("/films", "/data/films"))];
 
-  const page = await mount();
+  await mount();
 
-  const buttons = [...page.container.querySelectorAll("button")];
+  const buttons = screen.getAllByRole("button");
   expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
   expect(
     buttons.filter(

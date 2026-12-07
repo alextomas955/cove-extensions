@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 
 import * as copy from "./copy";
-import { describeRefusal, REFUSAL_KINDS } from "./refusalLogic";
 
 // Whisparr's API models a scene as a movie. That model must not reach a user, so none of these
 // words may appear in shipped copy.
@@ -22,10 +21,6 @@ const FORBIDDEN_ANYWHERE = [
   "newer version",
   "older version",
 ];
-
-// The kind whose sentence the surface writes, because its affordance is to name the surface's own
-// setting. Every other kind carries a specified sentence.
-const SENTENCE_SUPPLIED_BY_THE_SURFACE = ["notConfigured"];
 
 // Every string constant `copy.ts` exports. The sentence-building functions are skipped.
 const CONSTANTS: [string, string][] = Object.entries(copy).flatMap(([name, value]) =>
@@ -68,15 +63,6 @@ describe("no sentence names a generic failure or advises a different version", (
       for (const phrase of FORBIDDEN_ANYWHERE) {
         expect(contains(sentence, phrase), `${name} says "${phrase}"`).toBe(false);
       }
-    }
-  });
-});
-
-describe("no refusal kind is silent", () => {
-  it("gives every kind a specified sentence, or names it as the surface's to write", () => {
-    for (const kind of REFUSAL_KINDS) {
-      const hasSentence = describeRefusal(kind).sentence !== null;
-      expect(hasSentence, kind).toBe(!SENTENCE_SUPPLIED_BY_THE_SURFACE.includes(kind));
     }
   });
 });

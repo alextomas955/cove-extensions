@@ -215,16 +215,8 @@ export type MonitorActionRoute = keyof typeof MONITOR_ACTION_ANSWER_SCHEMAS;
 export type MonitorActionAnswer =
   EntityMonitoringView | ReflectOwnedEnqueued | AddAllMissingEnqueued;
 
-/**
- * Which route each secondary action is served at, or null where this build serves none.
- *
- * The one place either surface learns whether a verb is reachable. The entity menu renders a row
- * disabled when the answer is null and the selection overlay does not offer it at all, so the two
- * cannot disagree about which verbs this build carries out.
- *
- * Total by type, so a secondary action added later has to be classified here.
- */
-const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute | null> = {
+/** Which route each secondary action is served at. Total by type. */
+const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
   addAllMissing: ADD_ALL_MISSING_ROUTE,
   reflectOwned: REFLECT_OWNED_ROUTE,
   searchAllMonitored: SEARCH_ALL_MONITORED_ROUTE,
@@ -260,11 +252,6 @@ const DEFAULT_SCOPE: MonitorScopeChoice = "futureScenes";
 
 /** The secondary actions, in the order they render. */
 export const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
-
-/** The entity kinds this menu is opened from, so a caller covering them cannot miss one. */
-export const ENTITY_KINDS: readonly WhisparrEntityKind[] = membersOf(MONITORABLE).filter(
-  (kind) => MONITORABLE[kind],
-);
 
 /** How `kind` reads, and whether it leaves anything to offer. */
 export function describeMonitorRefusal(kind: MonitorRefusalKind): MonitorRefusal {
@@ -387,13 +374,7 @@ export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): Moni
     return { available, reason, items: [] };
   }
 
-  const transient = inFlight ? WAITING_FOR_WHISPARR : null;
-  const face = (label: string, unavailable: string | null) => ({
-    label,
-    // A permanent reason reads ahead of the transient one: a control that will never work should
-    // not say it is waiting.
-    reason: unavailable ?? transient,
-  });
+  const face = (label: string) => ({ label, reason: inFlight ? WAITING_FOR_WHISPARR : null });
 
   // The same two rows mean two different things. On an unmonitored entity they are the monitor
   // gesture and the mark is the choice this menu will carry out. On a monitored entity they report
@@ -401,7 +382,7 @@ export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): Moni
   const offersAScopePair = OFFERS_A_SCOPE_PAIR[view.kind];
   const scopes: MonitorMenuItem[] = offersAScopePair
     ? SCOPE_ORDER.map((scope) => ({
-        ...face(SCOPE_LABEL[scope], null),
+        ...face(SCOPE_LABEL[scope]),
         item: "scope" as const,
         scope,
         selected: view.monitored ? scope === view.scope : scope === DEFAULT_SCOPE,
@@ -412,7 +393,7 @@ export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): Moni
     scopes.length === 0 && !view.monitored
       ? [
           {
-            ...face(MENU_MONITOR, null),
+            ...face(MENU_MONITOR),
             item: "monitor" as const,
           },
         ]
@@ -423,12 +404,12 @@ export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): Moni
   }
 
   const unmonitor: MonitorMenuItem = {
-    ...face(MENU_UNMONITOR, null),
+    ...face(MENU_UNMONITOR),
     item: "unmonitor",
   };
 
   const secondary: MonitorMenuItem[] = SECONDARY_ACTIONS.map((action) => ({
-    ...face(SECONDARY_LABEL[action], null),
+    ...face(SECONDARY_LABEL[action]),
     item: "secondary" as const,
     action,
   }));
@@ -437,7 +418,7 @@ export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): Moni
 }
 
 /**
- * The route `item` is carried out at, or null where this build serves none.
+ * The route `item` is carried out at.
  *
  * A scope row is two different verbs depending on the state: on an unmonitored entity it is the
  * monitor gesture carrying that scope, and on a monitored one it changes the scope and leaves the
@@ -446,7 +427,7 @@ export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): Moni
  * @param item the menu item pressed
  * @param monitored whether the connected instance already monitors the entity
  */
-export function routeFor(item: MonitorMenuItem, monitored: boolean): MonitorActionRoute | null {
+export function routeFor(item: MonitorMenuItem, monitored: boolean): MonitorActionRoute {
   switch (item.item) {
     case "monitor":
       return MONITOR_ROUTE;
@@ -501,70 +482,76 @@ export interface BulkMonitorOffer {
 }
 
 /**
- * What the selection bar offers for a selection of `view`'s kind.
- *
- * Derived from {@link monitorMenu} and {@link routeFor}, so the overlay offers exactly the verbs
- * the entity menu can carry out.
- *
- * Only what is true of the connection decides the offer. A refusal the sampled entity earned is a
- * fact about that one entity, and a selection can hold a hundred others it is not true of, so it is
- * not read here. Nothing connected is the exception, because that is about the connection. The
- * entity's own monitored state is not read either, for the same reason.
- *
- * @param view what a read of one selected entity answered
+ * Which bulk verb each secondary action is carried out as, or null where the bulk route carries
+ * none. Total by type.
  */
-export function bulkMonitorActions(view: EntityMonitoringView): BulkMonitorOffer {
-  if (view.refusal === "notConfigured") {
+const SECONDARY_BULK_VERB: Record<SecondaryAction, BulkVerb | null> = {
+  addAllMissing: null,
+  reflectOwned: null,
+  searchAllMonitored: "searchAllMonitored",
+};
+
+/**
+ * What the selection bar offers for a selection of `kind`.
+ *
+ * Only what is true of the connection decides the offer. A selection can hold entities in every
+ * state, so no one entity's monitored state or refusal is read. The scope rows are the monitor
+ * verb: the bulk route carries no scope change.
+ *
+ * @param kind the entity kind of the selection
+ * @param configured whether an instance is connected
+ */
+export function bulkMonitorActions(
+  kind: WhisparrEntityKind,
+  configured: boolean,
+): BulkMonitorOffer {
+  if (!configured) {
     return { actions: [], reason: NO_INSTANCE_CONNECTED };
   }
-
-  const connection: EntityMonitoringView = { ...view, refusal: "none" };
-  const notYetMonitored = monitorMenu({ ...connection, monitored: false }, false);
-  if (!notYetMonitored.available) {
-    return { actions: [], reason: notYetMonitored.reason };
+  if (!MONITORABLE[kind]) {
+    return { actions: [], reason: null };
   }
 
-  const alreadyMonitored = monitorMenu({ ...connection, monitored: true }, false);
+  const monitor: BulkMonitorAction[] = OFFERS_A_SCOPE_PAIR[kind]
+    ? SCOPE_ORDER.map((scope) => ({
+        key: `scope:${scope}` as const,
+        label: SCOPE_LABEL[scope],
+        verb: "monitor" as const,
+        scope,
+        marksTheBackCatalogue: scope === "allScenes",
+      }))
+    : [
+        {
+          key: "monitor",
+          label: MENU_MONITOR,
+          verb: "monitor",
+          scope: null,
+          marksTheBackCatalogue: true,
+        },
+      ];
 
-  return {
-    actions: [
-      ...offered(notYetMonitored.items, false),
-      // The scope rows of a monitored entity are the scope-change verb, which the bulk route does
-      // not carry.
-      ...offered(
-        alreadyMonitored.items.filter((item) => item.item !== "scope"),
-        true,
-      ),
-    ],
-    reason: null,
+  const unmonitor: BulkMonitorAction = {
+    key: "unmonitor",
+    label: MENU_UNMONITOR,
+    verb: "unmonitor",
+    scope: null,
+    marksTheBackCatalogue: false,
   };
-}
 
-function offered(
-  items: readonly MonitorMenuItem[],
-  monitored: boolean,
-): readonly BulkMonitorAction[] {
-  return items.flatMap((item) => {
-    if (item.reason !== null) return [];
-    const route = routeFor(item, monitored);
-    const verb = route === null ? null : bulkVerbFor(route);
-    if (verb === null) return [];
-    return [
-      {
-        key: monitorMenuItemKey(item),
-        label: item.label,
-        verb,
-        scope: item.item === "scope" ? item.scope : null,
-        marksTheBackCatalogue: marksTheBackCatalogue(item),
-      },
-    ];
+  const secondary = SECONDARY_ACTIONS.flatMap((action): BulkMonitorAction[] => {
+    const verb = SECONDARY_BULK_VERB[action];
+    return verb === null
+      ? []
+      : [
+          {
+            key: `secondary:${action}`,
+            label: SECONDARY_LABEL[action],
+            verb,
+            scope: null,
+            marksTheBackCatalogue: false,
+          },
+        ];
   });
-}
 
-/** Which bulk verb one entity route is carried out as, or null where the bulk route carries none. */
-function bulkVerbFor(route: string): BulkVerb | null {
-  if (route === MONITOR_ROUTE) return "monitor";
-  if (route === UNMONITOR_ROUTE) return "unmonitor";
-  if (route === SEARCH_ALL_MONITORED_ROUTE) return "searchAllMonitored";
-  return null;
+  return { actions: [...monitor, unmonitor, ...secondary], reason: null };
 }

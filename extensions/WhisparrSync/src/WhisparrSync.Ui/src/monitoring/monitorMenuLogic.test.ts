@@ -7,6 +7,7 @@ import {
   MENU_MONITOR,
   MENU_UNMONITOR,
   MONITORING_COULD_NOT_BE_READ,
+  NO_INSTANCE_CONNECTED,
   REFLECT_OWNED_SKIPPED,
   REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE,
   REFLECT_OWNED_SKIPPED_RENAMING_ON,
@@ -27,7 +28,6 @@ import {
   reflectOwnedSkipIn,
   refusalNoticeFor,
   routeFor,
-  ENTITY_KINDS,
   MONITOR_REFUSAL_KINDS,
   SCOPE_ORDER,
   SECONDARY_ACTIONS,
@@ -37,6 +37,9 @@ import {
   type ReflectOwnedSkip,
   type SecondaryAction,
 } from "./monitorMenuLogic";
+
+// The kinds the menu is opened from. A tag has no Whisparr entry.
+const ENTITY_KINDS: readonly WhisparrEntityKind[] = ["studio", "performer"];
 
 function view(
   over: Partial<EntityMonitoringView> & { kind: WhisparrEntityKind },
@@ -64,7 +67,6 @@ function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
 
 describe("the item set is written down for every combination the wire enums allow", () => {
   it("names each wire enum's members against a hand-written count", () => {
-    expect(ENTITY_KINDS).toHaveLength(2);
     expect(SCOPE_ORDER).toHaveLength(2);
     expect(SECONDARY_ACTIONS).toHaveLength(3);
   });
@@ -413,17 +415,27 @@ describe("the verbs this build carries out", () => {
     expect(routeFor(addAllMissing, true)).toBe("add-all-missing");
   });
 
-  // The entity menu can carry the verb out, so the bar leaving it out is not the row being
-  // unavailable. What excludes it is that the bulk route declares no verb reaching it.
-  it("offers add all missing to no selection while carrying it out per entity", () => {
+  // The bulk route declares no verb reaching either, though the entity menu carries both out.
+  it("offers neither add all missing nor reflect owned to a selection", () => {
     for (const kind of ENTITY_KINDS) {
-      const offer = bulkMonitorActions(view({ kind }));
+      const offer = bulkMonitorActions(kind, true);
 
-      expect(routeFor(secondaryItem("addAllMissing"), true)).not.toBeNull();
       expect(
-        offer.actions.filter((action) => action.key.includes("addAllMissing")),
+        offer.actions.filter(
+          (action) =>
+            action.key === "secondary:addAllMissing" || action.key === "secondary:reflectOwned",
+        ),
         kind,
       ).toEqual([]);
+    }
+  });
+
+  it("offers a selection nothing and says why when no instance is connected", () => {
+    for (const kind of ENTITY_KINDS) {
+      expect(bulkMonitorActions(kind, false), kind).toEqual({
+        actions: [],
+        reason: NO_INSTANCE_CONNECTED,
+      });
     }
   });
 
@@ -431,10 +443,9 @@ describe("the verbs this build carries out", () => {
   // cursor lands on the way to a cheaper one.
   it("offers the search verb to a selection, after the rows that only set flags", () => {
     for (const kind of ENTITY_KINDS) {
-      const offer = bulkMonitorActions(view({ kind }));
+      const offer = bulkMonitorActions(kind, true);
       const keys = offer.actions.map((action) => action.key);
 
-      expect(routeFor(secondaryItem("searchAllMonitored"), true)).not.toBeNull();
       expect(keys.at(-1), kind).toBe("secondary:searchAllMonitored");
       expect(
         keys.filter((key) => key === "secondary:searchAllMonitored"),
@@ -477,7 +488,7 @@ describe("the choices that mark the back catalogue", () => {
   });
 
   it("carries the mark on every offered action", () => {
-    const offer = bulkMonitorActions(view({ kind: "studio" }));
+    const offer = bulkMonitorActions("studio", true);
 
     expect(
       offer.actions.map((action) => `${action.key}:${String(action.marksTheBackCatalogue)}`),
@@ -487,6 +498,12 @@ describe("the choices that mark the back catalogue", () => {
       "unmonitor:false",
       "secondary:searchAllMonitored:false",
     ]);
+
+    const performer = bulkMonitorActions("performer", true);
+
+    expect(
+      performer.actions.map((action) => `${action.key}:${String(action.marksTheBackCatalogue)}`),
+    ).toEqual(["monitor:true", "unmonitor:false", "secondary:searchAllMonitored:false"]);
   });
 });
 

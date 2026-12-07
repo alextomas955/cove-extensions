@@ -2,11 +2,11 @@
 // The overlay is mounted imperatively into the document rather than returned as a value, so a DOM
 // and the real mounter are both needed.
 import { test, expect, vi, afterEach, beforeEach } from "vitest";
-import { act } from "react";
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { callsTo, hostCalls, onRoute, resetHost, type HostCall } from "../common/lib/testHost";
 import { jsonResponse } from "../common/lib/testResponses";
-import { press as pressControl } from "../common/lib/testRender";
 import type { WhisparrConnectionOffer } from "../wire";
 
 // The host dialog resolves only inside a running Cove. The stand-in draws the same two buttons,
@@ -59,6 +59,7 @@ const {
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
   MENU_UNMONITOR,
+  NO_INSTANCE_CONNECTED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK,
@@ -73,20 +74,20 @@ function answering(offer: WhisparrConnectionOffer): void {
   onRoute("GET", OFFER, offer);
 }
 
-function buttons(): HTMLButtonElement[] {
-  return [...document.querySelectorAll("button")];
-}
-
 function labels(): string[] {
-  return buttons().map((button) => button.textContent);
+  return screen.getAllByRole("menuitem").map((row) => row.textContent);
 }
 
-async function press(label: string): Promise<void> {
-  const button = buttons().find((candidate) => candidate.textContent === label);
-  if (button === undefined) {
-    throw new Error(`no button reads "${label}"; the overlay offers ${JSON.stringify(labels())}`);
-  }
-  await pressControl(button);
+// A row of the choice the handler opens. Found rather than got: it mounts after the connection
+// read settles.
+async function choose(label: string): Promise<void> {
+  await userEvent.click(await screen.findByRole("menuitem", { name: label }));
+}
+
+// A button of the confirmation, which mounts once the choice has resolved.
+async function answerDialog(label: string): Promise<void> {
+  const dialog = await screen.findByRole("dialog");
+  await userEvent.click(within(dialog).getByRole("button", { name: label }));
 }
 
 // The handler's promise is returned wrapped. Returned bare, this async function would await it,
@@ -150,7 +151,7 @@ test("the read names the connection and no entity in the selection", async () =>
   answering(offerOf());
 
   const { running } = await open("studios", [7, 8, 9]);
-  await press(BULK_CANCEL);
+  await choose(BULK_CANCEL);
   await running;
 
   expect(hostCalls[0]).toMatchObject({ method: "GET", route: OFFER, body: undefined });
@@ -161,8 +162,8 @@ test("leaving without choosing returns the cancelled result and posts nothing", 
   answering(offerOf());
 
   const { running } = await open("studios", [7]);
-  expect(document.body.textContent).toContain(selectionMenuHeader(1));
-  await press(BULK_CANCEL);
+  expect(await screen.findByRole("menu", { name: selectionMenuHeader(1) })).toBeTruthy();
+  await choose(BULK_CANCEL);
 
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(posts()).toEqual([]);
@@ -173,8 +174,8 @@ test("the chosen verb and scope reach the body", async () => {
 
   const { running } = await open("studios", [7, 8]);
   // The confirm button carries the chosen row's label, so the same label is pressed twice.
-  await press(SCOPE_ALL_SCENES);
-  await press(SCOPE_ALL_SCENES);
+  await choose(SCOPE_ALL_SCENES);
+  await answerDialog(SCOPE_ALL_SCENES);
   await running;
 
   expect(posts().map((call) => call.body)).toEqual([
@@ -186,7 +187,7 @@ test("unmonitoring sends its own verb and no scope", async () => {
   answering(offerOf());
 
   const { running } = await open("studios", [7]);
-  await press(MENU_UNMONITOR);
+  await choose(MENU_UNMONITOR);
   await running;
 
   expect(posts().map((call) => call.body)).toEqual([
@@ -199,7 +200,7 @@ test("the posted body's keys are camelCase", async () => {
   answering(offerOf());
 
   const { running } = await open("studios", [7]);
-  await press(SCOPE_FUTURE_SCENES);
+  await choose(SCOPE_FUTURE_SCENES);
   await running;
 
   const [posted] = posts();
@@ -211,9 +212,9 @@ test("a failed connection read states the reason, offers nothing and posts nothi
 
   const { running } = await open("studios", [7]);
 
-  expect(document.body.textContent).toContain(BULK_ACTIONS_COULD_NOT_BE_OFFERED);
+  expect(await screen.findByText(BULK_ACTIONS_COULD_NOT_BE_OFFERED)).toBeTruthy();
   expect(labels()).toEqual([BULK_CLOSE]);
-  await press(BULK_CLOSE);
+  await choose(BULK_CLOSE);
 
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(posts()).toEqual([]);
@@ -226,6 +227,7 @@ test("offers the search row last and neither of the other two secondary actions"
 
   const { running } = await open("studios", [7]);
 
+  await screen.findByRole("menu");
   expect(labels()).toEqual([
     SCOPE_FUTURE_SCENES,
     SCOPE_ALL_SCENES,
@@ -233,7 +235,7 @@ test("offers the search row last and neither of the other two secondary actions"
     ACTION_SEARCH_ALL_MONITORED,
     BULK_CANCEL,
   ]);
-  await press(BULK_CANCEL);
+  await choose(BULK_CANCEL);
   await running;
 });
 
@@ -262,11 +264,11 @@ test("a selection over the bound is refused in this product's own sentence and r
   onRoute("POST", BULK, overTheBound);
 
   const { running } = await open("studios", [7, 8]);
-  await press(SCOPE_FUTURE_SCENES);
+  await choose(SCOPE_FUTURE_SCENES);
 
-  expect(document.body.textContent).toContain(bulkSelectionIsOverTheBoundSentence(1000));
+  expect(await screen.findByText(bulkSelectionIsOverTheBoundSentence(1000))).toBeTruthy();
   expect(labels()).toEqual([BULK_CLOSE]);
-  await press(BULK_CLOSE);
+  await choose(BULK_CLOSE);
 
   await expect(running).resolves.toEqual({ cancelled: true });
 });
@@ -276,14 +278,15 @@ test("no part of the refusal body reaches the sentence the reader is shown", asy
   onRoute("POST", BULK, aRefusalCarryingTheInstancesWords);
 
   const { running } = await open("studios", [7]);
-  await press(SCOPE_FUTURE_SCENES);
+  await choose(SCOPE_FUTURE_SCENES);
 
+  await screen.findByText(RUN_WAS_NOT_STARTED);
   const shown = document.body.textContent;
   expect(shown).toContain(RUN_WAS_NOT_STARTED);
   for (const word of ["InvalidOperationException", "Whisparr.Api.V3", "SOMETHING_ELSE", "500"]) {
     expect(shown, word).not.toContain(word);
   }
-  await press(BULK_CLOSE);
+  await choose(BULK_CLOSE);
   await running;
 });
 
@@ -292,8 +295,8 @@ test("any other refusal of the whole gesture returns the cancelled result", asyn
   onRoute("POST", BULK, aRefusalCarryingTheInstancesWords);
 
   const { running } = await open("studios", [7]);
-  await press(SCOPE_FUTURE_SCENES);
-  await press(BULK_CLOSE);
+  await choose(SCOPE_FUTURE_SCENES);
+  await choose(BULK_CLOSE);
 
   await expect(running).resolves.toEqual({ cancelled: true });
 });
@@ -302,7 +305,7 @@ test("a selection the route accepts returns the success result and opens no seco
   answering(offerOf());
 
   const { running } = await open("studios", [7]);
-  await press(SCOPE_FUTURE_SCENES);
+  await choose(SCOPE_FUTURE_SCENES);
 
   await expect(running).resolves.toEqual({});
   expect(document.body.textContent).toBe("");
@@ -312,14 +315,16 @@ test("choosing All Scenes posts nothing until the confirmation is answered", asy
   answering(offerOf());
 
   const { running } = await open("studios", [7, 8]);
-  await press(SCOPE_ALL_SCENES);
+  await choose(SCOPE_ALL_SCENES);
 
-  expect(document.body.textContent).toContain(ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
+  expect((await screen.findByRole("dialog")).textContent).toContain(
+    ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
+  );
   expect(document.body.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   expect(document.body.textContent).toContain("This covers 2 entities.");
   expect(posts()).toEqual([]);
 
-  await press(SCOPE_ALL_SCENES);
+  await answerDialog(SCOPE_ALL_SCENES);
   await running;
   expect(posts()).toHaveLength(1);
 });
@@ -328,8 +333,8 @@ test("cancelling the All-Scenes confirmation posts nothing at all", async () => 
   answering(offerOf());
 
   const { running } = await open("studios", [7, 8]);
-  await press(SCOPE_ALL_SCENES);
-  await press(BULK_CANCEL);
+  await choose(SCOPE_ALL_SCENES);
+  await answerDialog("Cancel");
 
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(posts()).toEqual([]);
@@ -339,13 +344,15 @@ test("choosing the search posts nothing until the confirmation is answered", asy
   answering(offerOf());
 
   const { running } = await open("studios", [7, 8]);
-  await press(ACTION_SEARCH_ALL_MONITORED);
+  await choose(ACTION_SEARCH_ALL_MONITORED);
 
-  expect(document.body.textContent).toContain(SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK);
+  expect((await screen.findByRole("dialog")).textContent).toContain(
+    SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK,
+  );
   expect(document.body.textContent).toContain("This covers 2 entities.");
   expect(posts()).toEqual([]);
 
-  await press(ACTION_SEARCH_ALL_MONITORED);
+  await answerDialog(ACTION_SEARCH_ALL_MONITORED);
   await running;
 
   expect(posts().map((call) => call.body)).toEqual([
@@ -357,8 +364,8 @@ test("cancelling the search confirmation posts nothing at all", async () => {
   answering(offerOf());
 
   const { running } = await open("studios", [7, 8]);
-  await press(ACTION_SEARCH_ALL_MONITORED);
-  await press(BULK_CANCEL);
+  await choose(ACTION_SEARCH_ALL_MONITORED);
+  await answerDialog("Cancel");
 
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(posts()).toEqual([]);
@@ -368,7 +375,7 @@ test("the narrower scope and the unmonitor row are posted with no confirmation a
   answering(offerOf());
 
   const { running } = await open("studios", [7]);
-  await press(SCOPE_FUTURE_SCENES);
+  await choose(SCOPE_FUTURE_SCENES);
   await running;
 
   expect(posts()).toHaveLength(1);
@@ -379,11 +386,9 @@ test("heads the panel with the product's name and the count, and draws no paragr
 
   const { running } = await open("studios", [7, 8, 9]);
 
-  expect(document.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe(
-    selectionMenuHeader(3),
-  );
-  expect(document.querySelectorAll('[role="menu"] p')).toHaveLength(0);
-  await press(BULK_CANCEL);
+  const menu = await screen.findByRole("menu", { name: selectionMenuHeader(3) });
+  expect(menu.querySelectorAll("p")).toHaveLength(0);
+  await choose(BULK_CANCEL);
   await running;
 });
 
@@ -392,10 +397,21 @@ test("states a refusal over the selection it was refused for", async () => {
 
   const { running } = await open("studios", [7, 8, 9]);
 
-  expect(document.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe(
-    selectionMenuHeader(3),
-  );
-  expect(document.body.textContent).toContain(BULK_ACTIONS_COULD_NOT_BE_OFFERED);
-  await press(BULK_CLOSE);
+  const menu = await screen.findByRole("menu", { name: selectionMenuHeader(3) });
+  expect(menu.textContent).toContain(BULK_ACTIONS_COULD_NOT_BE_OFFERED);
+  await choose(BULK_CLOSE);
   await running;
+});
+
+test("an instance not connected is stated, and nothing is offered", async () => {
+  answering(offerOf({ configured: false }));
+
+  const { running } = await open("performers", [7]);
+
+  expect(await screen.findByText(NO_INSTANCE_CONNECTED)).toBeTruthy();
+  expect(labels()).toEqual([BULK_CLOSE]);
+  await choose(BULK_CLOSE);
+
+  await expect(running).resolves.toEqual({ cancelled: true });
+  expect(posts()).toEqual([]);
 });

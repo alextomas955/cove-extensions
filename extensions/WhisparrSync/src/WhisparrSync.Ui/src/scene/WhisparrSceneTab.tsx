@@ -22,27 +22,19 @@ import {
   THE_STATUS_READ_DID_NOT_COMPLETE,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
-import {
-  deriveSceneControls,
-  sceneControls,
-  sceneReadRefusal,
-  type SceneVerb,
-} from "./sceneControlLogic";
-import type { SceneState } from "./sceneStore";
-import { useSceneDetail } from "./useSceneDetail";
+import { deriveSceneControls, sceneControls, sceneReadRefusal } from "./sceneControlLogic";
+import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
-  const { state, act } = useSceneDetail(entityId);
+  const scene = useSceneDetail(entityId);
   const couldNotBeRead = <StatusText kind="error">{WHISPARR_STATUS_COULD_NOT_BE_READ}</StatusText>;
 
   return (
     <div className="space-y-4">
       <AsyncRegion
-        state={deriveAsyncRegionState(state.read)}
+        state={deriveAsyncRegionState(scene.read)}
         outageNotice={<StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>}
-        content={
-          state.view === null ? null : <SceneSurface scene={state} view={state.view} act={act} />
-        }
+        content={scene.view === null ? null : <SceneSurface scene={scene} view={scene.view} />}
         // Unreachable: every successful read carries a view and sets `hasContent`. It is given
         // the failed node so that reaching it states something.
         empty={couldNotBeRead}
@@ -55,11 +47,9 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
 function SceneSurface({
   scene,
   view,
-  act,
 }: Readonly<{
-  scene: SceneState;
+  scene: SceneDetail;
   view: SceneDetailView;
-  act: (verb: SceneVerb) => void;
 }>) {
   const refusedRead = sceneReadRefusal(view.refusal);
   if (refusedRead.sentence !== null) {
@@ -114,7 +104,7 @@ function SceneSurface({
               <OptionallyDisabled
                 name={control.label}
                 onClick={() => {
-                  act(control.verb);
+                  scene.act(control.verb);
                 }}
                 variant={control.variant}
                 fill

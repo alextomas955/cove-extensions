@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { createElement } from "react";
 
-import { render } from "../common/lib/testRender";
+import { cleanup, render } from "@testing-library/react";
 import { KEY_IS_SET, KEY_NOT_STORED } from "../common/ui/copy";
 import {
   KEY_PILL_OFFSET_PX,
@@ -20,9 +20,11 @@ function field(storedKeyIsSet: boolean | null, value = "") {
   });
 }
 
-test("a stored key is reported on the field itself, and no part of a key is drawn", async () => {
+afterEach(cleanup);
+
+test("a stored key is reported on the field itself, and no part of a key is drawn", () => {
   const typed = "e2ewriteonly7c41b9a6d2f80e35a1c4";
-  const host = await render(field(true, typed));
+  const { container: host } = render(field(true, typed));
 
   const input = host.querySelector("input");
   expect(input?.type).toBe("password");
@@ -43,28 +45,28 @@ test("a stored key is reported on the field itself, and no part of a key is draw
   expect(host.textContent).not.toContain(typed.slice(0, 4));
 });
 
-test("no stored key is its own state, not the absence of the pill", async () => {
-  const host = await render(field(false));
+test("no stored key is its own state, not the absence of the pill", () => {
+  const { container: host } = render(field(false));
 
   expect(host.textContent).toContain(KEY_NOT_STORED);
 });
 
-test("stored values that have not arrived claim nothing about the key", async () => {
-  const host = await render(field(null));
+test("stored values that have not arrived claim nothing about the key", () => {
+  const { container: host } = render(field(null));
 
   expect(host.textContent).toBe("");
 });
 
-test("the field's right padding clears the pill it carries", async () => {
-  const host = await render(field(true));
+test("the field's right padding clears the pill it carries", () => {
+  const { container: host } = render(field(true));
 
   const input = host.querySelector("input");
   expect(input?.style.paddingRight).toBe(`${KEY_FIELD_PADDING_RIGHT_PX}px`);
   expect(KEY_FIELD_PADDING_RIGHT_PX).toBeGreaterThanOrEqual(KEY_PILL_WIDTH_PX + KEY_PILL_OFFSET_PX);
 });
 
-test("a press over the pill reaches the field under it", async () => {
-  const host = await render(field(true));
+test("a press over the pill reaches the field under it", () => {
+  const { container: host } = render(field(true));
 
   const pill = [...host.querySelectorAll("span")].find((span) => span.textContent === KEY_IS_SET);
   const positioned = pill?.closest(".absolute");
@@ -75,8 +77,8 @@ test("a press over the pill reaches the field under it", async () => {
   ).toBe(true);
 });
 
-test("the field refuses the credential a browser saved for this origin", async () => {
-  const host = await render(field(true));
+test("the field refuses the credential a browser saved for this origin", () => {
+  const { container: host } = render(field(true));
   const input = host.querySelector("input");
 
   // `off` is ignored on a password field, so the sign-in password gets filled in here and reads as

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { WhisparrSyncSettingsView } from "../wire";
 import {
   draftFor,
+  shownDraft,
   testsStoredConnection,
   unsavedFields,
   unsavedSummary,
@@ -173,5 +174,35 @@ describe("whether Test asks about the stored connection", () => {
 
     expect(testsStoredConnection(noKey, SAVED_DRAFT)).toBe(false);
     expect(testsStoredConnection(null, SAVED_DRAFT)).toBe(false);
+  });
+});
+
+describe("the draft the form shows", () => {
+  const typed = { address: "http://half-typed", apiKey: "", keyCleared: false };
+
+  it("is the stored values when nothing has been entered", () => {
+    expect(shownDraft(null, STORED).address).toBe("http://whisparr:6969");
+  });
+
+  // A first read can land while someone is mid-address. Overwriting the field would look like it
+  // clearing itself.
+  it("keeps what was entered before the stored values arrived", () => {
+    expect(shownDraft({ ...typed, upgradeBehavior: null }, STORED).address).toBe(
+      "http://half-typed",
+    );
+  });
+
+  // Null is "not read yet", which is what keeps the control disabled. A form touched before the
+  // read answers must still take the stored value, or the control never becomes usable.
+  it("takes the stored replacement behaviour when the edit has none", () => {
+    const stored = { ...STORED, upgradeBehavior: "replace" as const };
+
+    expect(shownDraft({ ...typed, upgradeBehavior: null }, stored).upgradeBehavior).toBe("replace");
+  });
+
+  it("keeps a replacement behaviour once one has been chosen", () => {
+    expect(shownDraft({ ...typed, upgradeBehavior: "replace" }, STORED).upgradeBehavior).toBe(
+      "replace",
+    );
   });
 });

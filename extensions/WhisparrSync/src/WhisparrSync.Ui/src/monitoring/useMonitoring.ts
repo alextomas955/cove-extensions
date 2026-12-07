@@ -4,38 +4,55 @@
  * Loading, answered and failed stay distinct all the way through, because a control that is still
  * reading must never paint the state it does not have yet.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddAllMissing,
-  whisparrSyncGetMonitoring,
+  whisparrSyncGetMissingPageQueryKey,
+  whisparrSyncGetMonitoringOptions,
+  whisparrSyncGetMonitoringQueryKey,
   whisparrSyncMonitor,
   whisparrSyncReflectOwned,
   whisparrSyncSearchAllMonitored,
   whisparrSyncSetMonitorScope,
   whisparrSyncUnmonitor,
+  type EntityMonitoringView,
   type MonitorEntityRequest,
+  type MonitorRefusalKind,
   type WhisparrEntityKind,
 } from "../wire";
-import {
-  announceEntityChanged,
-  isTheSameEntity,
-  onEntityChanged,
-} from "../common/lib/entityChanged";
+import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import {
   monitorRefusalIn,
   reflectOwnedSkipIn,
   type MonitorActionAnswer,
   type MonitorActionRoute,
+  type ReflectOwnedSkip,
 } from "./monitorMenuLogic";
-import {
-  createMonitoringStore,
-  type MonitoredEntity,
-  type MonitoringState,
-  type MonitoringStore,
-} from "./monitoringStore";
 
 export interface Monitoring {
-  readonly state: MonitoringState;
+  readonly read: AsyncRead;
+  /** Null before any read has answered. */
+  readonly view: EntityMonitoringView | null;
+  /** An action is in flight, so the control is not pressable again. */
+  readonly acting: boolean;
+  /**
+   * The last action produced no answer at all.
+   *
+   * Records that it produced none, never what the answer said. Whisparr can answer a refused add
+   * with a stack trace in the body, and a field holding that invites something to render it.
+   */
+  readonly actionFailed: boolean;
+  /** The reason the last action was answered and did nothing, or null. */
+  readonly actionSkip: ReflectOwnedSkip | null;
+  /**
+   * What the instance refused the last action for, or null.
+   *
+   * Held apart from the view's own refusal, and outranking it: the read route composes no add, so
+   * it can never answer the two add-defaults kinds, and the read that follows every action
+   * answers with no refusal.
+   */
+  readonly actionRefusal: MonitorRefusalKind | null;
   /**
    * Carries out one verb for this entity and then reads the state back.
    *
@@ -57,80 +74,61 @@ const MONITOR_ACTIONS = {
   (path: MonitoredEntity, body: MonitorEntityRequest) => Promise<{ data: MonitorActionAnswer }>
 >;
 
+interface MonitoredEntity {
+  readonly kind: WhisparrEntityKind;
+  readonly coveId: number;
+}
+
+interface MonitorAction {
+  readonly entity: MonitoredEntity;
+  readonly verb: MonitorActionRoute;
+  readonly body: MonitorEntityRequest;
+}
+
 export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitoring {
-  // One store per page lifetime. A lazy useState initializer rather than a useMemo, because a memo
-  // is a cache React may discard.
-  const [store] = useState<MonitoringStore>(() => createMonitoringStore());
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const queryClient = useQueryClient();
+  const query = useQuery(whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }));
 
-  const read = useCallback(
-    (entity: MonitoredEntity) => {
-      store.beginRead(entity);
-      whisparrSyncGetMonitoring({ path: entity, throwOnError: true })
-        .then(({ data: view }) => {
-          store.loaded(entity, view);
-        })
-        .catch(() => {
-          store.readFailed(entity);
-        });
+  const mutation = useMutation({
+    mutationFn: async ({ entity, verb, body }: MonitorAction) =>
+      (await MONITOR_ACTIONS[verb](entity, body)).data,
+    meta: OWN_FEEDBACK,
+    // The Missing tab beside this control lists what the reader does not own, and a verb here
+    // changes that list too.
+    onSuccess: (_answer, { entity }) => {
+      void queryClient.invalidateQueries({
+        queryKey: whisparrSyncGetMonitoringQueryKey({ path: entity }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: whisparrSyncGetMissingPageQueryKey({ path: entity }),
+      });
     },
-    [store],
-  );
+  });
 
-  const act = useCallback(
-    (verb: MonitorActionRoute, body: MonitorEntityRequest) => {
-      const entity: MonitoredEntity = { kind, coveId };
-      store.beginAction(entity);
-      MONITOR_ACTIONS[verb](entity, body)
-        .then(({ data: answered }) => {
-          // A refusal is read off the press rather than off the read that follows it. The read
-          // route composes no add, so it can never answer either add-defaults kind, and its fresh
-          // view overwrites this one. The state is still read back, because the instance decides
-          // what it now holds.
-          const refusal = monitorRefusalIn(answered);
-          const skipped = reflectOwnedSkipIn(answered);
-          if (refusal !== null && refusal !== "none") {
-            store.actionRefused(entity, refusal);
-          } else if (skipped !== null) {
-            store.actionSkipped(entity, skipped);
-          } else {
-            store.actionSucceeded(entity);
-          }
-          // Announced rather than read here: this control subscribes to the same entity, so the
-          // read happens once and the tab beside it, which lists what the reader does not own, is
-          // told at the same moment. Adding every missing scene empties that tab, and a scope
-          // change moves what it marks.
-          announceEntityChanged(entity);
-        })
-        .catch(() => {
-          store.actionFailed(entity);
-        });
+  // The host keeps this component across a navigation between two entity pages, so an action
+  // started on the first can settle after the second has mounted. Its outcome is not this entity's.
+  const own =
+    mutation.variables?.entity.kind === kind && mutation.variables.entity.coveId === coveId;
+
+  // A refusal is read off the press rather than off the read that follows it, because that read
+  // composes no add.
+  const answer = own && mutation.isSuccess ? mutation.data : null;
+  const refusal = monitorRefusalIn(answer);
+  const actionRefusal = refusal !== null && refusal !== "none" ? refusal : null;
+
+  return {
+    read: {
+      reading: query.isFetching,
+      failed: query.isError,
+      hasContent: query.data !== undefined,
     },
-    [store, kind, coveId],
-  );
-
-  // Read again whenever something else on this page acted on the same entity: the tab beside this
-  // control can add the entity to the instance, which is exactly what this control reports on.
-  useEffect(
-    () =>
-      onEntityChanged((announced) => {
-        if (isTheSameEntity(announced, { kind, coveId })) read({ kind, coveId });
-      }),
-    [read, kind, coveId],
-  );
-
-  // Keyed on the entity rather than a bare boolean. The host keeps this component across a
-  // navigation between two entity pages, so a bare boolean would suppress the second entity's read
-  // and leave its control blank for the whole visit.
-  const primed = useRef<string | null>(null);
-  useEffect(() => {
-    const entity: MonitoredEntity = { kind, coveId };
-    const key = `${kind}:${String(coveId)}`;
-    store.mounted(entity);
-    if (primed.current === key) return;
-    primed.current = key;
-    read(entity);
-  }, [store, read, kind, coveId]);
-
-  return { state, act };
+    view: query.data ?? null,
+    acting: own && mutation.isPending,
+    actionFailed: own && mutation.isError,
+    actionSkip: actionRefusal === null ? reflectOwnedSkipIn(answer) : null,
+    actionRefusal,
+    act: (verb, body) => {
+      mutation.mutate({ entity: { kind, coveId }, verb, body });
+    },
+  };
 }

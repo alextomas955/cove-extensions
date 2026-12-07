@@ -3,6 +3,7 @@
  *
  * Relative imports only, so this module runs with no environment.
  */
+import type { SyncPreviewView } from "../wire";
 import {
   ACTION_REFRESH,
   CONNECT_NOT_CONFIGURED,
@@ -44,19 +45,10 @@ export function countControl(counting: boolean, hasResult: boolean): CountContro
 }
 
 /**
- * The identified scenes the instance does not hold, the ones it does, and the ones carrying no
- * metadata id.
- *
- * Declared here rather than imported from the wire module, so this module stays free of every other
- * module. The read's own view satisfies it.
+ * The identified scenes the instance does not hold, the ones it does, the ones carrying no metadata
+ * id, and how many of the held entries it records no file against.
  */
-export interface SyncCounts {
-  readonly notYetThere: number;
-  readonly alreadyThere: number;
-  readonly skipped: number;
-  /** How many of the entries the instance holds it records no file against. */
-  readonly withNoFileRecorded: number;
-}
+export type SyncCounts = Omit<SyncPreviewView, "countedAt">;
 
 export interface SyncControlState {
   /** The page's own reason nothing here can act on the stored connection, or null. */

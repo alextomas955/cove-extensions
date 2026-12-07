@@ -1,23 +1,21 @@
 // @vitest-environment jsdom
 // A DOM is needed because what is under test is whether the notice reaches the screen, which the
-// pure module cannot show. The host's authenticated fetch and its shared primitives stand in,
-// because each resolves only inside a consuming bundle.
-import { beforeEach, expect, test, vi } from "vitest";
-import { act, createElement, type ReactNode } from "react";
+// pure module cannot show. The host's shared primitives stand in, because each resolves only inside
+// a consuming bundle.
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ReactNode } from "react";
+import { cleanup, render, screen } from "@testing-library/react";
 
 import { onRoute, resetHost } from "../common/lib/testHost";
-import { render } from "../common/lib/testRender";
+import { withQueryClient } from "../common/lib/testQueryClient";
 import type { MissingPageView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
-vi.mock("@cove-extensions/ui-shared", async () => {
-  const { createElement: h } = await import("react");
-  return {
-    Spinner: () => h("span", null, "reading"),
-    StatusText: ({ children }: { children?: ReactNode }) => h("span", null, children),
-  };
-});
+vi.mock("@cove-extensions/ui-shared", () => ({
+  Spinner: () => <span>reading</span>,
+  StatusText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+}));
 
 vi.mock("./hostComponents", () => ({
   ConfirmDialog: () => null,
@@ -36,6 +34,11 @@ const copy = await import("../common/ui/copy");
 
 beforeEach(() => {
   resetHost();
+});
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState({}, "", "/");
 });
 
 function page(overrides: Partial<MissingPageView>): MissingPageView {
@@ -59,26 +62,23 @@ function page(overrides: Partial<MissingPageView>): MissingPageView {
   };
 }
 
-async function tabOver(view: MissingPageView): Promise<HTMLElement> {
+function tabOver(view: MissingPageView) {
   onRoute("GET", "entity/studio/7/missing", view);
   window.history.replaceState({}, "", "/studios/7");
-  const tab = await render(createElement(WhisparrMissingTab, { entityId: 7 }));
-  // The generated client reads a reply across more microtask turns than one act flushes, and the
-  // scripted reply has settled by the next task.
-  await act(() => new Promise((resume) => setTimeout(resume, 0)));
-  return tab;
+  render(withQueryClient(<WhisparrMissingTab entityId={7} />));
 }
 
 // The selection bar keeps an empty live region for the refusal it may have to announce, so only
 // the regions carrying words are sentences the reader is being told.
-function sentences(tab: HTMLElement): string[] {
-  return [...tab.querySelectorAll('[role="status"]')]
+function sentences(): string[] {
+  return screen
+    .getAllByRole("status")
     .map((one) => one.textContent)
     .filter((one) => one !== "");
 }
 
 test("states both figures while Whisparr lists fewer than the source counts", async () => {
-  const tab = await tabOver(
+  tabOver(
     page({
       instanceCatalogueCount: 340,
       providerCatalogueCount: 1205,
@@ -88,13 +88,13 @@ test("states both figures while Whisparr lists fewer than the source counts", as
     }),
   );
 
-  expect(sentences(tab)).toContain(copy.catalogueStillArriving(340, 1205));
+  expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
 });
 
 // The range above the grid is the other sentence the tab states, and it renders either way, so a
 // tab that states it alone is one carrying no notice.
 test("states nothing where the source answered no figure", async () => {
-  const tab = await tabOver(
+  tabOver(
     page({
       instanceCatalogueCount: 340,
       providerCatalogueCount: null,
@@ -104,5 +104,6 @@ test("states nothing where the source answered no figure", async () => {
     }),
   );
 
-  expect(sentences(tab)).toEqual([copy.countLine(1, 12, 12, false)]);
+  await screen.findByText(copy.countLine(1, 12, 12, false));
+  expect(sentences()).toEqual([copy.countLine(1, 12, 12, false)]);
 });

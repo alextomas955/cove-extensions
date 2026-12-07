@@ -5,16 +5,17 @@
  * The status comes from what the last registration attempt recorded, not from asking Whisparr, so
  * opening the page cannot turn an outbound failure into an apparent absence.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
 
-import { onConnectionChanged } from "./connectionChangedStore";
-
 import {
-  whisparrSyncGetCallbackStatus,
-  whisparrSyncRegisterCallback,
+  whisparrSyncGetCallbackStatusOptions,
+  whisparrSyncGetCallbackStatusQueryKey,
+  whisparrSyncRegisterCallbackMutation,
   type CallbackView,
 } from "../wire";
+import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 
 export type CopyResult =
   { readonly status: "idle" } | { readonly status: "copied" } | { readonly status: "failed" };
@@ -38,68 +39,28 @@ function messageFor(err: unknown): string {
 }
 
 export function useRegistration(): UseRegistration {
-  const [view, setView] = useState<CallbackView | null>(null);
-  const [readFailed, setReadFailed] = useState(false);
-  const [address, setAddress] = useState("");
-  const [registering, setRegistering] = useState(false);
-  const [registerError, setRegisterError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const query = useQuery(whisparrSyncGetCallbackStatusOptions());
+  // Null until the field is edited. Once it is, a later answer must not type over it.
+  const [typed, setTyped] = useState<string | null>(null);
   const [copyResult, setCopyResult] = useState<CopyResult>({ status: "idle" });
+  const address = typed ?? query.data?.copyableAddress ?? "";
 
-  // Once the field has been edited, a later answer must not type over it.
-  const edited = useRef(false);
+  const registering = useMutation({
+    ...whisparrSyncRegisterCallbackMutation(),
+    meta: OWN_FEEDBACK,
+    onSuccess: (answer) => {
+      // The edit is stored, so the answer's address is authoritative again.
+      setTyped(null);
+      queryClient.setQueryData(whisparrSyncGetCallbackStatusQueryKey(), answer);
+    },
+  });
 
-  const take = useCallback((answer: CallbackView) => {
-    setView(answer);
-    setReadFailed(false);
-    if (!edited.current) {
-      setAddress(answer.copyableAddress);
-    }
-  }, []);
+  const register = () => {
+    registering.mutate({ body: { callbackAddress: address } });
+  };
 
-  const read = useCallback(() => {
-    whisparrSyncGetCallbackStatus({ throwOnError: true })
-      .then(({ data: answer }) => {
-        take(answer);
-      })
-      .catch(() => {
-        setReadFailed(true);
-      });
-  }, [take]);
-
-  // With no address stored this section refuses and names the setting to fill in, so a save is
-  // exactly what clears it. A typed address survives, because `take` leaves an edited one alone.
-  useEffect(() => onConnectionChanged(read), [read]);
-
-  const primed = useRef(false);
-  useEffect(() => {
-    if (primed.current) return;
-    primed.current = true;
-    read();
-  }, [read]);
-
-  const editAddress = useCallback((next: string) => {
-    edited.current = true;
-    setAddress(next);
-  }, []);
-
-  const register = useCallback(() => {
-    setRegistering(true);
-    setRegisterError(null);
-    whisparrSyncRegisterCallback({ body: { callbackAddress: address }, throwOnError: true })
-      .then(({ data: answer }) => {
-        // The edit is stored, so the answer's address is authoritative again.
-        edited.current = false;
-        take(answer);
-      })
-      .catch((err: unknown) => {
-        setRegisterError(messageFor(err));
-      })
-      .finally(() => {
-        setRegistering(false);
-      });
-  }, [address, take]);
-
-  const copy = useCallback(() => {
+  const copy = () => {
     // The DOM types declare the clipboard as always present, but a Cove reached over plain http is
     // not a secure context and has none, so the property access itself can throw. Only that access
     // sits in the try; the write states its own rejection path.
@@ -118,15 +79,15 @@ export function useRegistration(): UseRegistration {
       .catch(() => {
         setCopyResult({ status: "failed" });
       });
-  }, [address]);
+  };
 
   return {
-    view,
-    readFailed,
+    view: query.data ?? null,
+    readFailed: query.isError,
     address,
-    editAddress,
-    registering,
-    registerError,
+    editAddress: setTyped,
+    registering: registering.isPending,
+    registerError: registering.error === null ? null : messageFor(registering.error),
     register,
     copy,
     copyResult,

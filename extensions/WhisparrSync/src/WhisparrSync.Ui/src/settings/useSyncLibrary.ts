@@ -5,19 +5,22 @@
  * The mount read only returns counts the server already holds. Nothing counts and nothing syncs
  * on mount.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { whenRunEnds } from "../common/lib/runCompletion";
-import { onConnectionChanged } from "./connectionChangedStore";
+import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { runHasStopped, whenRunEnds } from "../common/lib/runCompletion";
 
 import {
   whisparrSyncGetJobStatus,
-  whisparrSyncGetSyncPreview,
-  whisparrSyncStartSyncPreview,
-  whisparrSyncStartSyncRun,
+  whisparrSyncGetJobStatusOptions,
+  whisparrSyncGetSyncPreviewOptions,
+  whisparrSyncGetSyncPreviewQueryKey,
+  whisparrSyncStartSyncPreviewMutation,
+  whisparrSyncStartSyncRunMutation,
   type SyncPreviewRead,
 } from "../wire";
-import { INITIAL_ASYNC_READ, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 
 // A constant rather than a stored preference. Remembering the choice would monitor a library on a
 // visit where nobody chose to.
@@ -26,6 +29,8 @@ const MONITOR_ALSO_ON_LOAD = false;
 // No client-side timeout beside this. The job's own failure is the terminal state, and a timer
 // that gave up first would report a failure the run had not had.
 const POLL_MS = 1500;
+
+const PREVIEW_KEY = whisparrSyncGetSyncPreviewQueryKey();
 
 export interface UseSyncLibrary {
   readonly read: SyncPreviewRead | null;
@@ -46,164 +51,127 @@ export interface UseSyncLibrary {
 }
 
 export function useSyncLibrary(): UseSyncLibrary {
-  const [read, setRead] = useState<SyncPreviewRead | null>(null);
-  const [preview, setPreview] = useState<AsyncRead>(INITIAL_ASYNC_READ);
-  const [counting, setCounting] = useState(false);
-  const [syncRunning, setSyncRunning] = useState(false);
+  const queryClient = useQueryClient();
+  const [countJob, setCountJob] = useState<string | null>(null);
+  const [countRefusedAt, setCountRefusedAt] = useState<number | null>(null);
   const [monitorAlso, setMonitorAlso] = useState(MONITOR_ALSO_ON_LOAD);
-  const [starting, setStarting] = useState(false);
   const [started, setStarted] = useState(false);
-  const [refused, setRefused] = useState(false);
 
-  // A ref, so the interval reads the live handle rather than one captured on a render.
-  const polling = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stopPolling = useCallback(() => {
-    if (polling.current !== null) {
-      clearInterval(polling.current);
-      polling.current = null;
-    }
-  }, []);
-
-  const readCounts = useCallback(
-    () =>
-      whisparrSyncGetSyncPreview({ throwOnError: true }).then(({ data: answer }) => {
-        setRead(answer);
-        setSyncRunning(answer.syncRunning);
-        setPreview({ reading: false, failed: false, hasContent: answer.view !== null });
-        return answer;
-      }),
-    [],
-  );
-
-  // Whether a run is in flight, without touching the counts on screen. The same read the counts
-  // come from, so the flag and the figures cannot disagree. A failed read leaves the flag as it
-  // was, because the server refuses a second run regardless.
-  const readRunning = useCallback(
-    () =>
-      whisparrSyncGetSyncPreview({ throwOnError: true }).then(({ data: answer }) => {
-        setSyncRunning(answer.syncRunning);
-      }),
-    [],
-  );
-
-  const failCount = useCallback(() => {
-    stopPolling();
-    setCounting(false);
-    setPreview((held) => ({ reading: false, failed: true, hasContent: held.hasContent }));
-  }, [stopPolling]);
-
-  // What a run would cover, and whether one can be started at all, both follow the connection.
-  useEffect(
-    () => onConnectionChanged(() => void readCounts().catch(() => undefined)),
-    [readCounts],
-  );
-
-  const primed = useRef(false);
-  useEffect(() => {
-    if (primed.current) return;
-    primed.current = true;
-    readCounts().catch(() => {
-      // The page's shared notice already says the settings could not be read. An empty preview is
-      // the correct state here, not a failed one.
-      setRead(null);
-      setPreview({ reading: false, failed: false, hasContent: false });
-    });
-  }, [readCounts]);
-
-  // Cleared on unmount as well as on a terminal state, so a page left mid-count stops asking.
-  useEffect(() => stopPolling, [stopPolling]);
-
-  const watch = useCallback(
-    (jobId: string) => {
-      stopPolling();
-      polling.current = setInterval(() => {
-        // Rides the count's tick rather than a timer of its own. A separate poll of the run would
-        // duplicate the job list.
-        readRunning().catch(() => undefined);
-
-        whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true })
-          .then(({ data: job }) => {
-            if (job.status === "pending" || job.status === "running") return;
-            stopPolling();
-            if (job.status !== "completed") {
-              failCount();
-              return;
-            }
-
-            readCounts()
-              .then(() => {
-                setCounting(false);
-              })
-              .catch(failCount);
-          })
-          .catch(() => {
-            // A job the server can no longer find is a count that did not finish.
-            failCount();
-          });
-      }, POLL_MS);
+  const jobQuery = useQuery({
+    ...whisparrSyncGetJobStatusOptions({ path: { jobId: countJob ?? "" } }),
+    // The read that sees the count complete also reads the counts again, so a failed re-read fails
+    // the count and the new counts arrive with its end.
+    queryFn: async ({ signal }) => {
+      const { data: job } = await whisparrSyncGetJobStatus({
+        path: { jobId: countJob ?? "" },
+        signal,
+        throwOnError: true,
+      });
+      if (job.status === "completed")
+        await queryClient.refetchQueries({ queryKey: PREVIEW_KEY }, { throwOnError: true });
+      return job;
     },
-    [failCount, readCounts, readRunning, stopPolling],
-  );
+    enabled: countJob !== null,
+    // A job the server can no longer find is a count that did not finish, at once.
+    retry: false,
+    // A stopped job's status does not change, and a job read again after the server let it go
+    // would report a count that had finished as one that failed.
+    staleTime: Infinity,
+    refetchInterval: (query) =>
+      query.state.status === "error" ||
+      (query.state.data !== undefined && runHasStopped(query.state.data.status))
+        ? false
+        : POLL_MS,
+  });
+
+  const { mutate: enqueueCount, isPending: enqueuingCount } = useMutation({
+    ...whisparrSyncStartSyncPreviewMutation(),
+    meta: OWN_FEEDBACK,
+  });
+
+  const job = jobQuery.data;
+  const jobStopped = jobQuery.isError || (job !== undefined && runHasStopped(job.status));
+  const counting = enqueuingCount || (countJob !== null && !jobStopped);
+
+  let countFailedAt = countRefusedAt;
+  if (countJob !== null && jobQuery.isError) countFailedAt = jobQuery.errorUpdatedAt;
+  else if (countJob !== null && jobStopped && job?.status !== "completed")
+    countFailedAt = jobQuery.dataUpdatedAt;
+
+  // The same read carries the counts and the run flag, so the two cannot disagree. Only a finished
+  // count changes the counts the server holds, so a read while one runs refreshes the flag alone. A
+  // failed read keeps the last answer, because the server refuses a second run regardless.
+  const previewQuery = useQuery({
+    ...whisparrSyncGetSyncPreviewOptions(),
+    refetchInterval: counting ? POLL_MS : false,
+  });
+  const { refetch: refetchPreview } = previewQuery;
 
   const count = useCallback(() => {
     if (counting) return;
-    setCounting(true);
-    setPreview((held) => ({ reading: true, failed: false, hasContent: held.hasContent }));
+    setCountJob(null);
+    setCountRefusedAt(null);
+    enqueueCount(
+      {},
+      {
+        onSuccess: (enqueued) => {
+          if (enqueued.jobId === null) setCountRefusedAt(Date.now());
+          else setCountJob(enqueued.jobId);
+        },
+        onError: () => {
+          setCountRefusedAt(Date.now());
+        },
+      },
+    );
+  }, [counting, enqueueCount]);
 
-    whisparrSyncStartSyncPreview({ throwOnError: true })
-      .then(({ data: started }) => {
-        if (started.jobId === null) {
-          failCount();
-          return;
-        }
-        watch(started.jobId);
-      })
-      .catch(() => {
-        failCount();
-      });
-  }, [counting, failCount, watch]);
+  const startRun = useMutation({ ...whisparrSyncStartSyncRunMutation(), meta: OWN_FEEDBACK });
+  const { mutate: enqueueRun, isPending: starting } = startRun;
 
   const sync = useCallback(() => {
     if (starting) return;
-    setStarting(true);
-    setRefused(false);
     setStarted(false);
+    enqueueRun(
+      { body: { alsoMonitor: monitorAlso } },
+      {
+        onSuccess: (enqueued) => {
+          if (enqueued.jobId === null) return;
+          setStarted(true);
+          void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
 
-    whisparrSyncStartSyncRun({ body: { alsoMonitor: monitorAlso }, throwOnError: true })
-      .then(({ data: enqueued }) => {
-        setStarting(false);
-        if (enqueued.jobId === null) {
-          setRefused(true);
-          return;
-        }
-        setStarted(true);
-        readRunning().catch(() => undefined);
+          // The run goes on after the enqueue answers. Without this the counts beside it, and the
+          // control's own state, stay at what they were before the run for as long as the page is
+          // open, so a reader is left unable to tell a long run from one that never started.
+          void whenRunEnds(enqueued.jobId).then(() => {
+            setStarted(false);
+            void refetchPreview();
+          });
+        },
+      },
+    );
+  }, [enqueueRun, monitorAlso, queryClient, refetchPreview, starting]);
 
-        // The run goes on after the enqueue answers. Without this the counts beside it, and the
-        // control's own state, stay at what they were before the run for as long as the page is
-        // open, so a reader is left unable to tell a long run from one that never started.
-        void whenRunEnds(enqueued.jobId).then(() => {
-          setStarted(false);
-          readCounts().catch(() => undefined);
-        });
-      })
-      .catch(() => {
-        setStarting(false);
-        setRefused(true);
-      });
-  }, [monitorAlso, readCounts, readRunning, starting]);
+  // The page's shared notice already says the settings could not be read, so a failed mount read
+  // leaves the preview empty rather than failed.
+  const read = previewQuery.data ?? null;
+  const preview: AsyncRead = {
+    reading: counting || previewQuery.isPending,
+    // A successful read of the counts after a failed count replaces it with what the server holds.
+    failed: countFailedAt !== null && countFailedAt > previewQuery.dataUpdatedAt,
+    hasContent: read !== null && read.view !== null,
+  };
 
   return {
     read,
     preview,
     counting,
     count,
-    syncRunning,
+    syncRunning: read?.syncRunning ?? false,
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
     starting,
     started,
-    refused,
+    refused: startRun.isError || startRun.data?.jobId === null,
     sync,
   };
 }

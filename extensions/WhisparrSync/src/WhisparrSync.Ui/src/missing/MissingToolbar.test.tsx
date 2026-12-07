@@ -1,0 +1,303 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test, vi } from "vitest";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { searchSettleDelayMs } from "./missingToolbarLogic";
+import { useMissingUrlState } from "./useMissingUrlState";
+import { ACTION_REFRESH, MISSING_MONITOR_ALL, MISSING_SORT_MENU } from "../common/ui/copy";
+import type { MissingFacetMenu, MissingPageView, MissingSortOption } from "../wire";
+
+vi.mock("./hostComponents", () => ({
+  ConfirmDialog: (props: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+    onCancel: () => void;
+  }) => (
+    <div role="dialog" aria-label={props.title}>
+      <p>{props.message}</p>
+      <button type="button" onClick={props.onConfirm}>
+        {props.confirmLabel}
+      </button>
+      <button type="button" onClick={props.onCancel}>
+        Cancel
+      </button>
+    </div>
+  ),
+}));
+
+const { MissingToolbar } = await import("./MissingToolbar");
+
+const SORTS: MissingSortOption[] = [{ value: "DATE-DESC", label: "Newest first" }];
+
+const PERFORMER: MissingFacetMenu = {
+  key: "performer",
+  label: "Performer",
+  reportedValueCount: 400,
+  values: [
+    { value: "p-1", label: "Ada Byron" },
+    { value: "p-2", label: "Grace Hopper" },
+  ],
+};
+
+const YEAR: MissingFacetMenu = {
+  key: "year",
+  label: "Year",
+  reportedValueCount: 2,
+  values: [
+    { value: "2024", label: "2024" },
+    { value: "2023", label: "2023" },
+  ],
+};
+
+function pageWith(facets: MissingFacetMenu[]): MissingPageView {
+  return {
+    cards: [],
+    catalogueSize: 0,
+    sizeIsLowerBound: false,
+    instanceCatalogueCount: 0,
+    providerCatalogueCount: null,
+    page: 1,
+    perPage: 40,
+    lastPage: 1,
+    rangeFrom: 0,
+    rangeTo: 0,
+    refusal: "none",
+    facets,
+    sorts: SORTS,
+    sortInForce: null,
+    providerName: "a source",
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
+
+function mountToolbar(
+  facets: MissingFacetMenu[],
+  over: {
+    kind?: "studio" | "performer" | "tag";
+    catalogueSize?: number;
+    view?: Partial<MissingPageView>;
+  } = {},
+  onMonitorAll: () => void = () => undefined,
+) {
+  return render(
+    <MissingToolbar
+      onRefresh={() => undefined}
+      onMonitorAll={onMonitorAll}
+      catalogue={{
+        kind: over.kind ?? "studio",
+        view: { ...pageWith(facets), catalogueSize: over.catalogueSize ?? 0, ...over.view },
+      }}
+    />,
+  );
+}
+
+/** The option a dropdown is settled on, which is what a reader sees on the closed control. */
+function valueShown(label: string): string | undefined {
+  const dropdown = screen.getByRole<HTMLSelectElement>("combobox", { name: label });
+  return dropdown.selectedOptions.item(0)?.textContent;
+}
+
+test("a dropdown offers the values the source handed it", () => {
+  mountToolbar([YEAR]);
+
+  const options = within(screen.getByRole("combobox", { name: "Year" }))
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+
+  expect(options).toContain("2024");
+  expect(options).toContain("2023");
+});
+
+test("the whole-catalogue control confirms with the catalogue's own figure before it sends", async () => {
+  const user = userEvent.setup();
+  const started: number[] = [];
+  mountToolbar([YEAR], { catalogueSize: 665 }, () => started.push(1));
+
+  await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
+
+  const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
+  expect(dialog.textContent).toContain("all 665 scenes a source lists here");
+  expect(dialog.textContent).toContain("downloads nothing by itself");
+  expect(started).toEqual([]);
+
+  await user.click(within(dialog).getByRole("button", { name: MISSING_MONITOR_ALL }));
+  expect(started).toEqual([1]);
+});
+
+test("cancelling the confirmation sends nothing", async () => {
+  const user = userEvent.setup();
+  const started: number[] = [];
+  mountToolbar([YEAR], { catalogueSize: 665 }, () => started.push(1));
+
+  await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
+  const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(started).toEqual([]);
+});
+
+test("a tag page draws no whole-catalogue control at all", () => {
+  const { container } = mountToolbar([YEAR], { kind: "tag" });
+
+  expect(screen.queryByRole("button", { name: MISSING_MONITOR_ALL })).toBeNull();
+  expect(container.textContent).not.toContain(MISSING_MONITOR_ALL);
+});
+
+function occurrences(text: string, needle: string): number {
+  let count = 0;
+  for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + needle.length)) {
+    count += 1;
+  }
+  return count;
+}
+
+test("the bar states the range once", () => {
+  const { container } = mountToolbar([YEAR], {
+    view: { rangeFrom: 41, rangeTo: 80, catalogueSize: 272 },
+  });
+
+  expect(occurrences(container.textContent, "41–80 of 272")).toBe(1);
+});
+
+test("an empty catalogue is given no range", () => {
+  const { container } = mountToolbar([YEAR]);
+
+  expect(container.textContent).not.toContain(" of ");
+});
+
+test("a facet control names what the facet covers while nothing is picked in it", () => {
+  mountToolbar([YEAR]);
+
+  expect(valueShown("Year")).toBe("All year");
+});
+
+test("a facet control names the value in force once one is picked", () => {
+  window.history.replaceState(null, "", "/?wsmFilters=year%3A2024");
+  mountToolbar([YEAR]);
+
+  expect(valueShown("Year")).toBe("2024");
+});
+
+test("the ordering control names the ordering in force", () => {
+  mountToolbar([YEAR], { view: { sortInForce: "DATE-DESC" } });
+
+  expect(valueShown(MISSING_SORT_MENU)).toBe("Newest first");
+});
+
+// jsdom applies no host stylesheet, so what a control draws is only readable from its classes.
+// Naming no utility keeps this true whatever Cove spells them.
+function fillUtilities(drawn: Element): string[] {
+  return [...drawn.classList].filter(
+    (name) => name.startsWith("bg-") || name.startsWith("shadow-"),
+  );
+}
+
+// Refresh and Monitor all read no value, so they take no fill of their own. A dropdown is a
+// field, and Cove fills one.
+test("the actions draw no fill of their own, and the dropdowns do", () => {
+  mountToolbar([YEAR], { catalogueSize: 665 });
+
+  for (const label of [ACTION_REFRESH, MISSING_MONITOR_ALL]) {
+    expect(
+      fillUtilities(screen.getByRole("button", { name: label })),
+      `${label} draws a fill`,
+    ).toEqual([]);
+  }
+
+  expect(
+    fillUtilities(screen.getByRole("combobox", { name: "Year" })).length,
+    "the facet control draws no fill",
+  ).toBeGreaterThan(0);
+});
+
+test("no year control is offered when the source provides no year facet", () => {
+  mountToolbar([PERFORMER]);
+
+  expect(screen.getByRole("combobox", { name: "Performer" })).toBeDefined();
+  expect(screen.queryByRole("combobox", { name: "Year" })).toBeNull();
+});
+
+test("a performer page offers an enabled whole-catalogue control", () => {
+  mountToolbar([PERFORMER], { kind: "performer" });
+
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: MISSING_MONITOR_ALL }).disabled,
+  ).toBe(false);
+});
+
+// Fake timers, so the settle delay costs no wall-clock time. Only the two the settle delay uses:
+// faking the whole set stops the test runner's own worker. They still advance with the wall clock,
+// because Testing Library waits a real zero-delay timeout after every user action.
+function typingWithFakeTimers() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+}
+
+function settle() {
+  act(() => {
+    vi.advanceTimersByTime(searchSettleDelayMs + 1);
+  });
+}
+
+// The reader clears the search from outside the box: `MissingTab` offers that on an empty result,
+// and the box must not write its own stale copy back after the settle delay.
+test("clearing the search from outside the box leaves it cleared after the settle delay", async () => {
+  const user = typingWithFakeTimers();
+  try {
+    let clear: (() => void) | null = null;
+    const Clearer = () => {
+      const [view, setView] = useMissingUrlState();
+      clear = () => {
+        setView({ ...view, q: "", page: 1 });
+      };
+      return null;
+    };
+
+    render(
+      <>
+        <Clearer />
+        <MissingToolbar onRefresh={() => undefined} onMonitorAll={() => undefined} />
+      </>,
+    );
+
+    const box = screen.getByRole<HTMLInputElement>("textbox");
+    await user.type(box, "harbor");
+    settle();
+    expect(window.location.search).toContain("harbor");
+
+    act(() => {
+      clear?.();
+    });
+    settle();
+
+    expect(window.location.search).not.toContain("harbor");
+    expect(box.value).toBe("");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// The control for the case above: the box is still the one that decides while a reader types.
+test("a typed search is still written once typing settles", async () => {
+  const user = typingWithFakeTimers();
+  try {
+    render(<MissingToolbar onRefresh={() => undefined} onMonitorAll={() => undefined} />);
+
+    const box = screen.getByRole<HTMLInputElement>("textbox");
+    await user.type(box, "harbor");
+    settle();
+
+    expect(window.location.search).toContain("harbor");
+    expect(box.value).toBe("harbor");
+  } finally {
+    vi.useRealTimers();
+  }
+});

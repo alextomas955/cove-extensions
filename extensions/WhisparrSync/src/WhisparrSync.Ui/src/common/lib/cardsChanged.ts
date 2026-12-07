@@ -4,6 +4,9 @@
  * A slice that acts announces; the slice that draws the badges listens. Neither imports the other,
  * which is the rule for two feature slices, and the announcement carries no answer of its own: what
  * the instance now holds is the listening slice's to read.
+ *
+ * Not the query cache: the badges read a POST route, which has no query key, and the selection-bar
+ * action handlers that announce a run execute outside React with no QueryClient to reach.
  */
 import type { LibraryCardKind } from "../../wire";
 import { whenRunEnds } from "./runCompletion";
