@@ -119,9 +119,9 @@ public sealed class FolderMappingOptionsTests
         var loaded = await new OptionsStore(store).LoadAsync(TestCt);
 
         Assert.Equal(WhisparrSyncOptions.Persisted(saved), WhisparrSyncOptions.Persisted(loaded));
-        Assert.Equal(2, loaded.Instance().OutboundRefusals.Count);
-        Assert.Equal(2, loaded.Instance().OutboundRefusals[0].PathsTried.Count);
-        Assert.Equal("/data", Assert.Single(loaded.Instance().OutboundMappings).InstanceRoot);
+        Assert.Equal(2, loaded.InstanceSettings.OutboundRefusals.Count);
+        Assert.Equal(2, loaded.InstanceSettings.OutboundRefusals[0].PathsTried.Count);
+        Assert.Equal("/data", Assert.Single(loaded.InstanceSettings.OutboundMappings).InstanceRoot);
     }
 
     [Fact]
@@ -148,8 +148,8 @@ public sealed class FolderMappingOptionsTests
 
         var loaded = await new OptionsStore(store).LoadAsync(TestCt);
 
-        Assert.Empty(loaded.Instance().OutboundRefusals);
-        Assert.Empty(loaded.Instance().OutboundMappings);
+        Assert.Empty(loaded.InstanceSettings.OutboundRefusals);
+        Assert.Empty(loaded.InstanceSettings.OutboundMappings);
     }
 
     // The outer non-null restore does not descend into a collection's elements.
@@ -167,7 +167,7 @@ public sealed class FolderMappingOptionsTests
 
         var loaded = await new OptionsStore(store).LoadAsync(TestCt);
 
-        Assert.Empty(Assert.Single(loaded.Instance().OutboundRefusals).PathsTried);
+        Assert.Empty(Assert.Single(loaded.InstanceSettings.OutboundRefusals).PathsTried);
     }
 
     [Fact]
@@ -281,23 +281,28 @@ public sealed class FolderMappingOptionsTests
         => new(coveRoot, refusal, tried);
 
     private static WhisparrSyncOptions Populated()
-        => new WhisparrSyncOptions().WithInstance(
-            outboundRefusals:
-            [
-                new OutboundRootRefusal
-                {
-                    Root = CoveRoot,
-                    Refusal = FolderAgreementRefusal.NothingResolved,
-                    PathsTried = ["/data/Blue Harbor/a.mp4", "/mnt/Blue Harbor/a.mp4"],
-                },
-                new OutboundRootRefusal
-                {
-                    Root = "/shared",
-                    Refusal = FolderAgreementRefusal.ProbeCouldNotBeRead,
-                },
-            ],
-            outboundMappings:
-            [
-                new OutboundRootMapping { CoveRoot = CoveRoot, InstanceRoot = "/data" },
-            ]);
+        => new()
+        {
+            InstanceSettings = new()
+            {
+                OutboundRefusals =
+                [
+                    new OutboundRootRefusal
+                    {
+                        Root = CoveRoot,
+                        Refusal = FolderAgreementRefusal.NothingResolved,
+                        PathsTried = ["/data/Blue Harbor/a.mp4", "/mnt/Blue Harbor/a.mp4"],
+                    },
+                    new OutboundRootRefusal
+                    {
+                        Root = "/shared",
+                        Refusal = FolderAgreementRefusal.ProbeCouldNotBeRead,
+                    },
+                ],
+                OutboundMappings =
+                [
+                    new OutboundRootMapping { CoveRoot = CoveRoot, InstanceRoot = "/data" },
+                ],
+            },
+        };
 }

@@ -704,7 +704,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     private async Task<ProviderSend> AskAsync(
         ResolvedProvider resolved, string collection, string query, CancellationToken ct)
     {
-        var attempts = WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Read);
+        var attempts = WhisparrRetryPolicy.ReadAttempts;
         var read = ProviderSend.Nothing;
         for (var attempt = 1; attempt <= attempts; attempt++)
         {

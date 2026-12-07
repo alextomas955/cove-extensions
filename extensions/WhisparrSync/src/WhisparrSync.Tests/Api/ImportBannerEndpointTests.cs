@@ -191,7 +191,8 @@ public sealed class ImportBannerEndpointTests
                 RecordsContained = 41,
                 LastContainedAtUtc = Contained,
             },
-        }.WithInstance(importRefusals: [RootWith("/whisparr-media", 2, 1)]));
+            InstanceSettings = new() { ImportRefusals = [RootWith("/whisparr-media", 2, 1)] },
+        });
 
         var view = ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt));
@@ -233,23 +234,26 @@ public sealed class ImportBannerEndpointTests
                 RecordsContained = 41,
                 LastContainedAtUtc = Contained,
             },
-        }.WithInstance(
-            importRefusals:
-            [
-                new ImportRootRefusals
-                {
-                    Root = "/whisparr-media",
-                    CountSinceLastSuccess = 2,
-                    NewestPaths =
-                    [
-                        new ImportRefusalEntry
-                        {
-                            Path = "/whisparr-media/a.mp4",
-                            Cause = ImportRefusalCause.NotFoundUnderAnyRoot,
-                        },
-                    ],
-                },
-            ]));
+            InstanceSettings = new()
+            {
+                ImportRefusals =
+                [
+                    new ImportRootRefusals
+                    {
+                        Root = "/whisparr-media",
+                        CountSinceLastSuccess = 2,
+                        NewestPaths =
+                        [
+                            new ImportRefusalEntry
+                            {
+                                Path = "/whisparr-media/a.mp4",
+                                Cause = ImportRefusalCause.NotFoundUnderAnyRoot,
+                            },
+                        ],
+                    },
+                ],
+            },
+        });
 
         var body = Serialize(ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt)));
@@ -293,7 +297,7 @@ public sealed class ImportBannerEndpointTests
 
     private static Task<(FakeStore Store, OptionsStore Options)> StoredAsync(
         params ImportRootRefusals[] refusals)
-        => StoredAsync(new WhisparrSyncOptions().WithInstance(importRefusals: [.. refusals]));
+        => StoredAsync(new WhisparrSyncOptions { InstanceSettings = new() { ImportRefusals = [.. refusals] } });
 
     private static async Task<(FakeStore Store, OptionsStore Options)> StoredAsync(
         WhisparrSyncOptions stored)

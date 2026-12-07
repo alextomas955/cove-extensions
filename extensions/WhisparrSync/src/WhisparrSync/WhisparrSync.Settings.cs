@@ -191,7 +191,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(options);
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var instance = stored.InstanceSettingsOrEmpty;
+        var instance = stored.InstanceSettings;
         return TypedResults.Ok(ImportBannerView.From(instance.ImportRefusals, stored.ImportHealth));
     }
 
@@ -209,7 +209,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(options);
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var instance = stored.InstanceSettingsOrEmpty;
+        var instance = stored.InstanceSettings;
         return TypedResults.Ok(
             FolderAgreementView.From(instance.OutboundRefusals, instance.OutboundMappings));
     }
@@ -260,7 +260,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotConfigured));
         }
 
-        var aimed = new FolderAddressTarget(target.Binding, target.Reads);
+        var aimed = new FolderAddressTarget(target.Binding, target.Instance);
         var addressed = await addressing
             .AddressAsync(aimed, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
 
@@ -283,18 +283,18 @@ public sealed partial class WhisparrSync
                 options,
                 stored => stored with
                 {
-                    InstanceSettings = stored.InstanceSettingsOrEmpty with
+                    InstanceSettings = stored.InstanceSettings with
                     {
                         OutboundMappings = OutboundRefusalProjector.WithMapping(
-                            stored.InstanceSettingsOrEmpty.OutboundMappings,
+                            stored.InstanceSettings.OutboundMappings,
                             coveRoot,
                             mapping),
                         OutboundRefusals = clearRefusal
                             ? OutboundRefusalProjector.Fold(
-                                stored.InstanceSettingsOrEmpty.OutboundRefusals,
+                                stored.InstanceSettings.OutboundRefusals,
                                 refused: null,
                                 [coveRoot])
-                            : stored.InstanceSettingsOrEmpty.OutboundRefusals,
+                            : stored.InstanceSettings.OutboundRefusals,
                     },
                 },
                 ct);

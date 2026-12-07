@@ -38,14 +38,6 @@ internal sealed class RecordingCredentialPort : ICredentialPort
         return this;
     }
 
-    public Task<string?> ReadAsync(CancellationToken ct)
-    {
-        Reads++;
-        return Task.FromResult(_key);
-    }
-
-    public Task<bool> HasKeyAsync(CancellationToken ct) => Task.FromResult(_key is not null);
-
     public Task<WhisparrStoredConnection?> ReadConnectionAsync(CancellationToken ct)
     {
         Reads++;

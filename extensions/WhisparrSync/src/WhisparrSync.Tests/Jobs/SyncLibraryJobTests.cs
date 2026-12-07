@@ -2,6 +2,7 @@ using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
@@ -127,7 +128,7 @@ public sealed class SyncLibraryJobTests
             progress,
             (_, _) => Task.FromResult<WhisparrResponse?>(Accepted));
 
-        var ending = Assert.Single(progress.Summaries);
+        var ending = progress.Summaries[^1];
         var reported = BulkJobStatus.From(Finished(ending));
 
         foreach (var forbidden in ForbiddenFragments)
@@ -180,6 +181,7 @@ public sealed class SyncLibraryJobTests
         Func<string, CancellationToken, Task<WhisparrResponse?>> register)
     {
         await using var provider = Scopes(StubLibraryIdentities.OfScenes(identifiers));
+        var links = new InMemoryTreeLinks();
 
         return await SyncLibraryJob.RunAsync(
             batch,
@@ -188,13 +190,24 @@ public sealed class SyncLibraryJobTests
                 new SyncLibraryAiming(
                     MetadataSource.StashDb,
                     (identity, _, ct) => Offered(register, identity, ct),
-                    Monitor: null)),
+                    Monitor: null,
+                    Link: null,
+                    RootOrder: [],
+                    OutOfReach: [],
+                    Tree: new TreeAiming(
+                        [], new TreeReconcileStep(links), links, (_, _, _) => AsyncEnumerable.Empty<string>()),
+                    Sweep: new TreeSweepStep(links, TimeProvider.System),
+                    Tally: new LinkTally(),
+                    Relocate: (_, _, _) => throw new InvalidOperationException("Nothing relocates here."))),
             progress,
             TestCt);
     }
 
     private static ServiceProvider Scopes(ILibrarySceneIdentityPort identities)
-        => new ServiceCollection().AddSingleton(identities).BuildServiceProvider();
+        => new ServiceCollection()
+            .AddSingleton(identities)
+            .AddSingleton<ICoveLibraryPort>(new RecordingLibrary(true, []))
+            .BuildServiceProvider();
 
     private static List<string> Identifiers(int count)
         => [.. Enumerable.Range(1, count).Select(n => $"{n:x8}-0000-4000-8000-000000000000")];

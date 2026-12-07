@@ -83,14 +83,8 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> AttachOwnedFilesAsync(JsonNode files, CancellationToken ct)
         => inner.AttachOwnedFilesAsync(files, ct);
 
-    public virtual Task<WhisparrResponse> ReadEntityPresenceAsync(WhisparrEntityKind kind, string foreignId, CancellationToken ct)
-        => inner.ReadEntityPresenceAsync(kind, foreignId, ct);
-
     public virtual Task<WhisparrResponse> ReadSceneByRemoteIdAsync(string remoteId, CancellationToken ct)
         => inner.ReadSceneByRemoteIdAsync(remoteId, ct);
-
-    public virtual Task<ScenesHeld> ReduceHeldScenesAsync(IReadOnlyCollection<string> foreignIds, CancellationToken ct)
-        => inner.ReduceHeldScenesAsync(foreignIds, ct);
 
     public virtual Task<SceneExclusionReading> ReduceExclusionsAsync(IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
         => inner.ReduceExclusionsAsync(providerSceneIds, ct);
@@ -104,10 +98,10 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
         => inner.RemoveSceneExclusionAsync(exclusionId, ct);
 
-    public virtual Task<WhisparrHeldCards> ReadHeldEntitiesAsync(WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct)
+    public virtual Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct)
         => inner.ReadHeldEntitiesAsync(kind, foreignIds, ct);
 
-    public virtual Task<WhisparrHeldCards> ReadHeldSceneCardsAsync(IReadOnlyList<string> foreignIds, CancellationToken ct)
+    public virtual Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(IReadOnlyList<string> foreignIds, CancellationToken ct)
         => inner.ReadHeldSceneCardsAsync(foreignIds, ct);
 
     public virtual Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(WhisparrEntityKind kind, string foreignId, CancellationToken ct)

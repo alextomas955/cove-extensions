@@ -6,9 +6,9 @@ namespace WhisparrSync.Whisparr;
 internal sealed partial class WhisparrInstance
 {
     // One of the two members that can make this instance acquire, the other being the per-scene
-    // search below, and the only ones whose invocation is recorded on its own. Their verb class has
-    // no retry entry: a second search is a second download. The command names an id array and
-    // carries every id in one, so each entity is searched once.
+    // search below, and the only ones whose invocation is recorded on its own. Both are sent once: a
+    // second search is a second download. The command names an id array and carries every id in
+    // one, so each entity is searched once.
     public Task<WhisparrResponse> SearchMonitoredAsync(
         WhisparrEntityKind kind, IReadOnlyList<int> entityIds, CancellationToken ct)
     {

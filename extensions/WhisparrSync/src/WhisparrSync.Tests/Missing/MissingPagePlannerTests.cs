@@ -718,7 +718,8 @@ public sealed class MissingPagePlannerTests
             performer is null ? [] : [new WhisparrCataloguePerformer(performer, performer, null)],
             tag is null ? [] : [tag],
             monitored,
-            HasFile: false);
+            HasFile: false,
+            InstanceSceneId: 0);
 
     // The source that does read a cover, named by the cases about the cover fill.
     private sealed class CoverReadingCatalogue(

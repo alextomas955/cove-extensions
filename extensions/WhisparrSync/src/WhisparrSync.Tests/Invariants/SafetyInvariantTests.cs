@@ -7,6 +7,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
+using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -72,11 +73,9 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.AttachOwnedFilesAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.SearchMonitoredAsync)] = WhisparrVerbClass.Grab,
             [nameof(IWhisparrClient.SearchSceneAsync)] = WhisparrVerbClass.Grab,
-            [nameof(IWhisparrClient.ReadEntityPresenceAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)] = WhisparrVerbClass.Read,
             // Answers only entries the instance holds. It composes no command name and starts
             // nothing.
-            [nameof(IWhisparrClient.ReduceHeldScenesAsync)] = WhisparrVerbClass.Read,
             // Lists what the instance already holds under one entity. It is the missing surface's
             // own source of scenes and registers nothing.
             [nameof(IWhisparrClient.ReadEntityCatalogueAsync)] = WhisparrVerbClass.Read,
@@ -240,19 +239,6 @@ public sealed class SafetyInvariantTests
     }
 
     [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NoAutoRetriedGrab)]
-    public void OnlyTheReadClassIsRetriedAndAnUnlistedClassGetsOneAttempt()
-    {
-        Assert.Equal(
-            [WhisparrVerbClass.Read],
-            Enum.GetValues<WhisparrVerbClass>()
-                .Where(verbClass => WhisparrRetryPolicy.AttemptsFor(verbClass) > WhisparrRetryPolicy.NoRetry));
-
-        Assert.Equal(
-            WhisparrRetryPolicy.NoRetry, WhisparrRetryPolicy.AttemptsFor(UnlistedVerbClass));
-    }
-
-    [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
     public async Task ReplayingOneDeliveryMutatesNoPathAndCreatesNothingTheSecondTime()
     {
@@ -296,11 +282,11 @@ public sealed class SafetyInvariantTests
 
         async Task<SyncLibraryRun> RunOnceAsync()
             => await SyncLibraryPlanner.RunAsync(
-                new SyncLibrarySource<string>(
+                new SyncLibrarySource(
                     Streamed,
-                    identity => identity,
-                    (identity, _) => { offered.Add(identity); return Task.FromResult(SyncRegistration.Offered(held.Add(identity) ? SceneAccepted : SceneAlreadyHeld)); },
-                    null),
+                    row => row.RemoteId!,
+                    (row, _) => { offered.Add(row.RemoteId!); return Task.FromResult(SyncRegistration.Offered(held.Add(row.RemoteId!) ? SceneAccepted : SceneAlreadyHeld)); }),
+                new SyncLibraryWalk(),
                 new RecordingJobProgress(),
                 TestCt);
 
@@ -365,13 +351,13 @@ public sealed class SafetyInvariantTests
     private static readonly string[] OfferedLibrary = [SyncScene, SecondSyncScene, ThirdSyncScene];
 
     // Streamed the way the run's own identifier port hands it over.
-    private static async IAsyncEnumerable<string> Streamed(
+    private static async IAsyncEnumerable<LibrarySceneInFolder> Streamed(
         [EnumeratorCancellation] CancellationToken ct)
     {
         foreach (var identity in OfferedLibrary)
         {
             ct.ThrowIfCancellationRequested();
-            yield return identity;
+            yield return new LibrarySceneInFolder(null, identity);
             await Task.Yield();
         }
     }
@@ -386,10 +372,6 @@ public sealed class SafetyInvariantTests
     private static WhisparrResponse SceneAlreadyHeld
         => RecordingWhisparrClient.Json(
             400, ProbeFixtures.Read("whisparr-v5-5.0.0.320-scene-add-already-held.json"));
-
-    // A class the retry table does not list, cast from a value the enum does not declare. That is
-    // how a class added without a table entry behaves.
-    private const WhisparrVerbClass UnlistedVerbClass = (WhisparrVerbClass)(-1);
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 

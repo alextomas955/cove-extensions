@@ -14,15 +14,8 @@ namespace WhisparrSync.Jobs;
 /// <remarks>Which instance the run offers to is resolved when the run starts, not from here.</remarks>
 public sealed record SyncLibraryBatch(bool AlsoMonitor);
 
-// Resolved when the run starts, not when it was enqueued: the instance can change the profile and
-// the root at any time.
-// Source is the metadata source the instance identifies scenes by, which the library's identifiers
-// are read in.
-// Link carries the same aim an entity's own reflect-owned run is given, or the reason the instance
-// refused one. A null Link means the run links nothing and states nothing about linking.
 // The scene pass's tree: the step that builds one entity's folder, the library roots a tree can sit
-// at the top of, and the entity's own files under one of them. Null where the pass builds no tree,
-// which leaves every scene registered the way it was before this product built folders.
+// at the top of, and the entity's own files under one of them.
 internal sealed record TreeAiming(
     IReadOnlyList<string> CoveRoots,
     TreeReconcileStep Build,
@@ -39,19 +32,22 @@ internal sealed record SceneInTree(EntityPlacement Placement, AddressedTree? Add
     internal static SceneInTree Nowhere { get; } = new(EntityPlacement.Nowhere, null);
 }
 
+// Resolved when the run starts, not when it was enqueued: the instance can change the profile and
+// the root at any time. Source is the metadata source the instance identifies scenes by, which the
+// library's identifiers are read in. Link carries the same aim an entity's own reflect-owned run is
+// given, or the reason the instance refused one; a null Link means the run links nothing. Relocate
+// moves where the instance records one entity to the folder this run built for it.
 internal sealed record SyncLibraryAiming(
     MetadataSource Source,
     Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>> RegisterScene,
     Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor,
-    ReflectOwnedAim? Link = null,
-    IReadOnlyList<string>? RootOrder = null,
-    IReadOnlyList<string>? OutOfReach = null,
-    TreeAiming? Tree = null,
-    TreeSweepStep? Sweep = null,
-    LinkTally? Tally = null,
-    // Where the instance records one entity, moved to the folder this run built for it. Null where
-    // the run builds no folder.
-    Func<string, EntityPlacement, CancellationToken, Task<TreeRelocation>>? Relocate = null);
+    ReflectOwnedAim? Link,
+    IReadOnlyList<string> RootOrder,
+    IReadOnlyList<string> OutOfReach,
+    TreeAiming Tree,
+    TreeSweepStep Sweep,
+    LinkTally Tally,
+    Func<string, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate);
 
 /// <summary>The figures a run's linking half gathers, carried across the whole walk.</summary>
 /// <remarks>
@@ -135,34 +131,25 @@ public static class SyncLibraryJob
             // Reachable roots are walked first, so a library whose other half is out of reach still
             // links something within the first folder rather than the last. Empty where nothing
             // links and no root needed probing: the walk then takes every folder in path order.
-            var rootOrder = aimed.RootOrder ?? [];
-
-            var registered = await RegisterAsync(aimed, identities, linking, rootOrder, progress, ct)
+            var registered = await RegisterAsync(
+                    aimed, identities, linking, aimed.RootOrder, progress, ct)
                 .ConfigureAwait(false);
 
             // Last, and apart from the pass that registers: a name is taken back on the strength
             // of no library file answering to it, which only a walk that reached the end of the
             // library establishes.
-            if (aimed.Sweep?.Over(
-                    services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
-                    registered.Outcome is not SyncLibraryRunOutcome.Cancelled,
-                    ct) is { } swept)
-            {
-                aimed.Tally?.Add(ReportedSweep(swept));
-            }
-
-            if (aimed.Tally is not { } tally)
-            {
-                return registered;
-            }
+            aimed.Tally.Add(ReportedSweep(aimed.Sweep.Over(
+                services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
+                registered.Outcome is not SyncLibraryRunOutcome.Cancelled,
+                ct)));
 
             progress.SetSummary(string.Join(
                 ' ',
                 SyncLibraryPlanner.SummaryOf(registered, aimed.Monitor is not null),
                 ReflectOwnedJob.SummaryOf(
                     aimed.Link?.Skipped is { } skipped
-                        ? tally.Total with { Skipped = skipped }
-                        : tally.Total)));
+                        ? aimed.Tally.Total with { Skipped = skipped }
+                        : aimed.Tally.Total)));
 
             return registered;
         });
@@ -175,7 +162,7 @@ public static class SyncLibraryJob
     private static async Task<FolderLinking?> LinkingThrough(
         IServiceProvider services, SyncLibraryAiming aimed, CancellationToken ct)
     {
-        if (aimed.Link?.Through is not { } aim || aimed.Tally is not { } tally)
+        if (aimed.Link?.Through is not { } aim)
         {
             return null;
         }
@@ -183,17 +170,18 @@ public static class SyncLibraryJob
         var instanceRoots = await services.GetRequiredService<IReportedRootPort>()
             .ReadAsync(ct).ConfigureAwait(false);
 
-        var outOfReach = aimed.OutOfReach ?? [];
         if (instanceRoots is null)
         {
-            tally.Add(
+            aimed.Tally.Add(
                 new ReflectOwnedRun(
                     ReflectOwnedRunOutcome.Completed, 0, 0, RootsCouldNotBeRead: true));
 
-            return new FolderLinking(aim, [], outOfReach, acts: false, aimed.Tree, tally);
+            return new FolderLinking(
+                aim, [], aimed.OutOfReach, acts: false, aimed.Tree, aimed.Tally);
         }
 
-        return new FolderLinking(aim, instanceRoots, outOfReach, acts: true, aimed.Tree, tally);
+        return new FolderLinking(
+            aim, instanceRoots, aimed.OutOfReach, acts: true, aimed.Tree, aimed.Tally);
     }
 
     // Carries the total across a walk rather than one per folder, so the run states one line
@@ -205,7 +193,7 @@ public static class SyncLibraryJob
         IReadOnlyList<string> instanceRoots,
         IReadOnlyList<string> outOfReach,
         bool acts,
-        TreeAiming? tree,
+        TreeAiming tree,
         LinkTally tally)
     {
         private readonly Dictionary<string, RegisteredScene> _registeredHere =
@@ -249,14 +237,14 @@ public static class SyncLibraryJob
                 null);
         }
 
-        // Null where the pass builds no tree, where the folder sits under no library root, where
-        // the build produced no folder, or where the instance cannot be told which path that folder
-        // is. Each leaves the caller registering the way it did before, rather than at a path one
-        // of the two systems does not hold.
+        // Null where the folder sits under no library root, where the build produced no folder, or
+        // where the instance cannot be told which path that folder is. Each leaves the caller
+        // registering the way it did before, rather than at a path one of the two systems does not
+        // hold.
         private async Task<SceneInTree?> InTreeAsync(
             string folder, string remoteId, CancellationToken ct)
         {
-            if (tree is null || RootHolding(folder, tree.CoveRoots) is not { } coveRoot)
+            if (RootHolding(folder, tree.CoveRoots) is not { } coveRoot)
             {
                 return null;
             }
@@ -315,7 +303,7 @@ public static class SyncLibraryJob
 
             var scene = new RegisteredScene(entityId, addressed.OnInstance);
             var identified = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
-            foreach (var name in TreeLinks().NamesIn(addressed.EntityFolder))
+            foreach (var name in tree.Links.NamesIn(addressed.EntityFolder))
             {
                 identified[name] = scene;
             }
@@ -325,11 +313,6 @@ public static class SyncLibraryJob
                     aim, instanceRoots, addressed.CoveRoot, addressed.OnInstance, identified, ct)
                     .ConfigureAwait(false));
         }
-
-        private ITreeLinkPort TreeLinks()
-            => tree?.Links
-                ?? throw new InvalidOperationException(
-                    "A folder in the tree was attached on a run that builds no tree.");
 
         // The most specific containing root. Roots nest, and a shallower one would answer for a
         // folder its own child root holds, putting the entity's tree on a drive its files are not
@@ -421,17 +404,17 @@ public static class SyncLibraryJob
         IJobProgress progress,
         CancellationToken ct)
         => await SyncLibraryPlanner.RunAsync(
-            new SyncLibrarySource<LibrarySceneInFolder>(
+            new SyncLibrarySource(
                 runCt => identities.SceneIdentitiesByFolder(aimed.Source, rootOrder, runCt),
                 row => row.RemoteId ?? string.Empty,
                 Registering(aimed, linking),
                 Monitoring(aimed)),
-            progress,
-            ct,
-            new SyncLibraryWalk<LibrarySceneInFolder>(
+            new SyncLibraryWalk(
                 Offers: row => row.RemoteId is not null,
                 FolderOf: row => row.Folder,
-                LinkFolder: linking is null ? null : linking.LinkAsync)).ConfigureAwait(false);
+                LinkFolder: linking is null ? null : linking.LinkAsync),
+            progress,
+            ct).ConfigureAwait(false);
 
     // The run acts on the identifier inside the row the folder walk yields; a row carrying
     // none is skipped as a folder rather than a scene. The instance's own id for what it just
@@ -461,13 +444,12 @@ public static class SyncLibraryJob
             // the new folder without reading it. A scene this run built no folder for is left
             // registered where it is. A scene that moved is reported as moved rather than as
             // already held.
-            if (aimed.Relocate is { } relocate
-                && placed.Addressed is not null
+            if (placed.Addressed is not null
                 && answered.Registration is SceneRegistration.AlreadyHeld)
             {
                 answered = Reported(
                     answered,
-                    await relocate(remoteId, placed.Placement, ct).ConfigureAwait(false));
+                    await aimed.Relocate(remoteId, placed.Placement, ct).ConfigureAwait(false));
             }
 
             // A scene in the tree attaches from its own folder in this run. One left outside it is
@@ -495,5 +477,4 @@ public static class SyncLibraryJob
         => row.RemoteId
             ?? throw new InvalidOperationException(
                 "A row naming a folder and no scene reached the offer.");
-
 }

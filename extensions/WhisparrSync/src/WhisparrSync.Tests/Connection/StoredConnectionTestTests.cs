@@ -493,12 +493,6 @@ public sealed class StoredConnectionTestTests
 
     private sealed class RawKeyPort(ICredentialPort inner, string key) : ICredentialPort
     {
-        public Task<string?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<string?>(key);
-
-        public Task<bool> HasKeyAsync(CancellationToken ct)
-            => inner.HasKeyAsync(ct);
-
         public async Task<WhisparrStoredConnection?> ReadConnectionAsync(CancellationToken ct)
         {
             var held = await inner.ReadConnectionAsync(ct);

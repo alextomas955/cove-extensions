@@ -17,96 +17,18 @@ public sealed class LibraryStatusPortTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
+    // The exclusion read comes first, because exclusion is tested before a state is derived. A read
+    // per card would put a request against a third party on every card of the page.
     [Fact]
-    public async Task AnUnresolvedIdentityIsNoReadingAndNoRequest()
+    public async Task APageOfScenesCostsOneExclusionReadAndOneBatchRead()
     {
-        var reading = new RecordingEntityReading(status: 200, body: Monitored);
+        var instance = new RecordingWhisparrClient();
 
-        var rows = await ReadAsync(reading, Nothing, [1, 2]);
+        var readings = await ReadScenesAsync(instance, SceneIdentities(1, 2, 3));
 
-        Assert.Equal(2, rows.Count);
-        Assert.All(rows, row => Assert.Null(row.Reading));
-        Assert.Equal(0, reading.Calls);
-    }
-
-    // An instance holding no entry is a different fact from an entry it holds and does not monitor.
-    [Fact]
-    public async Task AnAbsentEntityIsNotPresentAndNotMonitored()
-    {
-        var reading = new RecordingEntityReading(status: 404, body: "");
-
-        var rows = await ReadAsync(reading, Resolving, [1]);
-
-        Assert.Equal(new LibraryCardReading(false, false, false), rows[0].Reading);
-    }
-
-    [Fact]
-    public async Task AHeldAndMonitoredEntityIsPresentAndMonitored()
-    {
-        var reading = new RecordingEntityReading(status: 200, body: Monitored);
-
-        var rows = await ReadAsync(reading, Resolving, [1]);
-
-        Assert.Equal(new LibraryCardReading(false, true, true), rows[0].Reading);
-    }
-
-    [Fact]
-    public async Task AHeldAndUnmonitoredEntityIsPresentAndNotMonitored()
-    {
-        var reading = new RecordingEntityReading(status: 200, body: """{"monitored":false}""");
-
-        var rows = await ReadAsync(reading, Resolving, [1]);
-
-        Assert.Equal(new LibraryCardReading(false, true, false), rows[0].Reading);
-    }
-
-    // Both members stay unestablished, so the badge draws the unknown state rather than one of the
-    // four a reader would act on.
-    [Fact]
-    public async Task AnUnreadableAnswerEstablishesNeither()
-    {
-        var reading = new RecordingEntityReading(status: 500, body: "");
-
-        var rows = await ReadAsync(reading, Resolving, [1]);
-
-        Assert.Equal(new LibraryCardReading(false, null, null), rows[0].Reading);
-    }
-
-    [Fact]
-    public async Task AConnectionThatDroppedIsOneUnestablishedCardAndNoMore()
-    {
-        var reading = new RecordingEntityReading(status: 200, body: Monitored, throwOnCall: 1);
-
-        var rows = await ReadAsync(reading, Resolving, [1, 2]);
-
-        Assert.Equal(new LibraryCardReading(false, null, null), rows[0].Reading);
-        Assert.Equal(new LibraryCardReading(false, true, true), rows[1].Reading);
-    }
-
-    // Nothing grows with the library. A page costs at most one request per card it was given.
-    [Fact]
-    public async Task APageCostsAtMostOneRequestPerRequestedCard()
-    {
-        var reading = new RecordingEntityReading(status: 200, body: Monitored);
-        var requested = Enumerable.Range(1, 40).ToArray();
-
-        var rows = await ReadAsync(reading, Resolving, requested);
-
-        Assert.Equal(requested.Length, reading.Calls);
-        Assert.Equal(requested, rows.Select(row => row.CoveId));
-    }
-
-    // The exclusion read comes first, because exclusion is tested before a state is derived. One
-    // read per card would put a second request against a third party on every card of the page.
-    [Fact]
-    public async Task APageOfScenesCostsOneExclusionReadAndOneStatusReadPerIdentifier()
-    {
-        var reading = new RecordingSceneReading(status: 200, body: HeldAndMonitored);
-
-        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1, 2, 3));
-
-        Assert.Equal(1, reading.ExclusionReads);
-        Assert.Equal(3, reading.SceneReads);
+        Assert.Equal(
+            [nameof(IWhisparrClient.ReduceExclusionsAsync), nameof(IWhisparrClient.ReadHeldSceneCardsAsync)],
+            instance.Verbs);
         Assert.Equal([1, 2, 3], readings.Keys.Order());
     }
 
@@ -116,57 +38,12 @@ public sealed class LibraryStatusPortTests
     [Fact]
     public async Task AnExclusionListThatDidNotArriveDropsTheRead()
     {
-        var reading = new RecordingSceneReading(status: 200, body: HeldAndMonitored)
-        {
-            ExclusionListDoesNotArrive = true,
-        };
+        var instance = new RecordingWhisparrClient { ExclusionListDoesNotArrive = true };
 
         var answered = await new LibraryStatusPort(Nothing, NullLogger.Instance)
-            .ReadSceneCardsAsync(reading, Bound(), SceneIdentities(1), TestCt);
+            .ReadSceneCardsAsync(instance, Bound(), SceneIdentities(1), TestCt);
 
         Assert.True(answered.AnyReadDropped);
-    }
-
-    [Fact]
-    public async Task AHeldAndMonitoredSceneIsPresentAndMonitored()
-    {
-        var reading = new RecordingSceneReading(status: 200, body: HeldAndMonitored);
-
-        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1));
-
-        Assert.Equal(new LibraryCardReading(false, true, true), readings[1]);
-    }
-
-    // An empty list means the instance holds no entry. It also establishes that no file is held,
-    // because an instance holding no entry has nothing to hold a file for.
-    [Fact]
-    public async Task AnEmptyListIsAnAbsenceAndEstablishesNoFlag()
-    {
-        var reading = new RecordingSceneReading(status: 200, body: "[]");
-
-        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1));
-
-        Assert.Equal(new LibraryCardReading(false, false, null, false), readings[1]);
-    }
-
-    [Fact]
-    public async Task AHeldSceneWithAFileReadsAsInLibrary()
-    {
-        var reading = new RecordingSceneReading(status: 200, body: HeldWithAFile);
-
-        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1));
-
-        Assert.Equal(new LibraryCardReading(false, true, true, true), readings[1]);
-    }
-
-    [Fact]
-    public async Task AnUnreadableSceneAnswerEstablishesNeither()
-    {
-        var reading = new RecordingSceneReading(status: 500, body: "");
-
-        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1));
-
-        Assert.Equal(new LibraryCardReading(false, null, null), readings[1]);
     }
 
     // Exclusion and presence arrive from different reads and the badge tests exclusion first.
@@ -174,53 +51,43 @@ public sealed class LibraryStatusPortTests
     [Fact]
     public async Task AnExcludedSceneCarriesTheExclusionBesideAnAbsence()
     {
-        var reading = new RecordingSceneReading(status: 404, body: "");
+        var instance = new RecordingWhisparrClient();
+        instance.Excluded.Add(SceneIdentifier(1));
 
-        var readings = await ReadScenesAsync(
-            Excluding(reading, SceneIdentifier(1)), SceneIdentities(1));
+        var readings = await ReadScenesAsync(instance, SceneIdentities(1));
 
         Assert.Equal(new LibraryCardReading(true, false, null, false), readings[1]);
     }
 
+    // The exclusion read still answers for each card when the batch drops, so only the members the
+    // batch would have established are left unestablished.
     [Fact]
-    public async Task AConnectionThatDroppedIsOneUnestablishedSceneAndNoMore()
+    public async Task ADroppedSceneBatchLeavesEveryCardUnestablished()
     {
-        var reading = new RecordingSceneReading(
-            status: 200, body: HeldAndMonitored, throwOnCall: 1);
+        var instance = new RecordingWhisparrClient();
+        instance.Excluded.Add(SceneIdentifier(2));
+        instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldSceneCardsAsync));
 
-        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1, 2));
+        var answered = await new LibraryStatusPort(Nothing, NullLogger.Instance)
+            .ReadSceneCardsAsync(instance, Bound(), SceneIdentities(1, 2), TestCt);
 
-        Assert.Equal(new LibraryCardReading(false, null, null), readings[1]);
-        Assert.Equal(new LibraryCardReading(false, true, true), readings[2]);
+        Assert.True(answered.AnyReadDropped);
+        Assert.Equal(new LibraryCardReading(false, null, null), answered.Readings[1]);
+        Assert.Equal(new LibraryCardReading(true, null, null), answered.Readings[2]);
     }
 
     // An instance that accepts the connection and then hangs reaches the port as a cancellation
     // nobody asked for. Letting it escape would fail the whole page.
     [Fact]
-    public async Task AReadThatOutlivedTheClientsTimeoutIsOneUnestablishedCardAndNoMore()
+    public async Task ABatchThatOutlivedTheClientsTimeoutIsUnestablishedCards()
     {
-        var reading = new RecordingEntityReading(
-            status: 200, body: Monitored, throwOnCall: 1, failure: () => new TaskCanceledException());
+        var answered = await new LibraryStatusPort(Resolving, NullLogger.Instance)
+            .ReadEntityCardsAsync(
+                new TimingOut(), WhisparrEntityKind.Studio, Bound(), MetadataSource.StashDb, [1, 2], TestCt);
 
-        var rows = await ReadAsync(reading, Resolving, [1, 2]);
-
-        Assert.Equal(new LibraryCardReading(false, null, null), rows[0].Reading);
-        Assert.Equal(new LibraryCardReading(false, true, true), rows[1].Reading);
-    }
-
-    [Fact]
-    public async Task AReadThatOutlivedTheClientsTimeoutIsOneUnestablishedSceneAndNoMore()
-    {
-        var reading = new RecordingSceneReading(
-            status: 200,
-            body: HeldAndMonitored,
-            throwOnCall: 1,
-            failure: () => new TaskCanceledException());
-
-        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1, 2));
-
-        Assert.Equal(new LibraryCardReading(false, null, null), readings[1]);
-        Assert.Equal(new LibraryCardReading(false, true, true), readings[2]);
+        Assert.True(answered.AnyReadDropped);
+        Assert.All(
+            answered.Rows, row => Assert.Equal(new LibraryCardReading(false, null, null), row.Reading));
     }
 
     // A shutdown is not a verdict about the instance, so it leaves the port rather than reading as
@@ -230,13 +97,11 @@ public sealed class LibraryStatusPortTests
     {
         using var stopping = new CancellationTokenSource();
         await stopping.CancelAsync();
-        var reading = new RecordingEntityReading(status: 200, body: Monitored);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             async () => await new LibraryStatusPort(Resolving, NullLogger.Instance)
                 .ReadEntityCardsAsync(
-                    reading.AnswerAsync,
-                    NoEntityBatch(),
+                    new TimingOut(),
                     WhisparrEntityKind.Studio,
                     Bound(),
                     MetadataSource.StashDb,
@@ -249,19 +114,37 @@ public sealed class LibraryStatusPortTests
     {
         using var stopping = new CancellationTokenSource();
         await stopping.CancelAsync();
-        var reading = new RecordingSceneReading(status: 200, body: HeldAndMonitored);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             async () => await new LibraryStatusPort(Nothing, NullLogger.Instance)
-                .ReadSceneCardsAsync(reading, Bound(), SceneIdentities(1), stopping.Token));
+                .ReadSceneCardsAsync(
+                    new TimingOut(), Bound(), SceneIdentities(1), stopping.Token));
     }
 
-    private static string Monitored => """{"id":7,"monitored":true}""";
+    // One line per contained read, naming the failure and the host.
+    [Fact]
+    public async Task AContainedBatchLeavesOneLineNamingTheFailureAndTheHost()
+    {
+        var recorded = new RecordingLogger();
+        var instance = new RecordingWhisparrClient();
+        instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldEntitiesAsync));
 
-    // The per-scene route answers a list, of one row where the instance holds the scene.
-    private static string HeldAndMonitored => """[{"id":9,"monitored":true}]""";
+        await ReadEntitiesAsync(instance, [1, 2], recorded);
 
-    private static string HeldWithAFile => """[{"id":9,"monitored":true,"hasFile":true}]""";
+        Assert.Single(recorded.ContainedLines);
+        Assert.Contains("HttpRequestException", recorded.ContainedLines[0], StringComparison.Ordinal);
+        Assert.Contains(Address.Host, recorded.ContainedLines[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ABatchThatAnsweredLeavesNoLine()
+    {
+        var recorded = new RecordingLogger();
+
+        await ReadEntitiesAsync(new RecordingWhisparrClient(), [1, 2], recorded);
+
+        Assert.Empty(recorded.ContainedLines);
+    }
 
     private static string SceneIdentifier(int coveId) => $"scene-{coveId}";
 
@@ -274,89 +157,27 @@ public sealed class LibraryStatusPortTests
     // No entity is named at all, a library holding no usable link.
     private static IEntityIdentityPort Nothing => new FakeIdentities(IdentityResolution.Unmatched);
 
-    // One line per contained card. The count is bounded by the page size the route accepts.
-    [Fact]
-    public async Task AContainedCardLeavesOneLineNamingTheFailureAndTheHost()
-    {
-        var recorded = new RecordingLogger();
-        var reading = new RecordingEntityReading(status: 200, body: Monitored, throwOnCall: 1);
-
-        await ReadAsync(reading, Resolving, [1, 2], recorded);
-
-        Assert.Single(recorded.ContainedLines);
-        Assert.Contains("HttpRequestException", recorded.ContainedLines[0], StringComparison.Ordinal);
-        Assert.Contains(Instance.Host, recorded.ContainedLines[0], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ACardThatAnsweredLeavesNoLine()
-    {
-        var recorded = new RecordingLogger();
-        var reading = new RecordingEntityReading(status: 200, body: Monitored);
-
-        await ReadAsync(reading, Resolving, [1, 2], recorded);
-
-        Assert.Empty(recorded.ContainedLines);
-    }
-
-    [Fact]
-    public async Task AContainedSceneLeavesOneLineNamingTheFailureAndTheHost()
-    {
-        var recorded = new RecordingLogger();
-        var reading = new RecordingSceneReading(
-            status: 200, body: HeldAndMonitored, throwOnCall: 1);
-
-        await ReadScenesAsync(Excluding(reading), SceneIdentities(1, 2), recorded);
-
-        Assert.Single(recorded.ContainedLines);
-        Assert.Contains(Instance.Host, recorded.ContainedLines[0], StringComparison.Ordinal);
-    }
-
     // The instance every case reads from. Its host is what a contained line names.
     private static WhisparrBinding Bound()
-        => new(Instance, ApiKey);
+        => new(Address, "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e");
 
-    private static Uri Instance => new("http://whisparr.invalid");
+    private static Uri Address => new("http://whisparr.invalid");
 
-    private static string ApiKey => "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
-
-    // The batch cannot speak for the identifier, so every card is asked about on its own. What the
-    // batch path does instead has tests of its own.
-    private static RecordingWhisparrClient NoEntityBatch()
-    {
-        var instance = new RecordingWhisparrClient();
-        instance.BatchCannotSpeakFor.Add(ForeignId);
-        return instance;
-    }
-
-    private static async Task<IReadOnlyList<LibraryStatusRow>> ReadAsync(
-        RecordingEntityReading reading,
-        IEntityIdentityPort identities,
-        IReadOnlyList<int> coveIds,
-        ILogger? log = null)
-        => (await new LibraryStatusPort(identities, log ?? NullLogger.Instance)
+    private static async Task<IReadOnlyList<LibraryStatusRow>> ReadEntitiesAsync(
+        RecordingWhisparrClient instance, IReadOnlyList<int> coveIds, ILogger? log = null)
+        => (await new LibraryStatusPort(Resolving, log ?? NullLogger.Instance)
             .ReadEntityCardsAsync(
-                reading.AnswerAsync,
-                NoEntityBatch(),
+                instance,
                 WhisparrEntityKind.Studio,
                 Bound(),
                 MetadataSource.StashDb,
                 coveIds,
                 TestCt)).Rows;
 
-    private static RecordingSceneReading Excluding(
-        RecordingSceneReading reading, params string[] excluded)
-    {
-        reading.Excludes(excluded);
-        return reading;
-    }
-
     private static async Task<IReadOnlyDictionary<int, LibraryCardReading>> ReadScenesAsync(
-        RecordingSceneReading reading,
-        IReadOnlyList<LibraryCardIdentity> identities,
-        ILogger? log = null)
-        => (await new LibraryStatusPort(Nothing, log ?? NullLogger.Instance)
-            .ReadSceneCardsAsync(reading, Bound(), identities, TestCt)).Readings;
+        RecordingWhisparrClient instance, IReadOnlyList<LibraryCardIdentity> identities)
+        => (await new LibraryStatusPort(Nothing, NullLogger.Instance)
+            .ReadSceneCardsAsync(instance, Bound(), identities, TestCt)).Readings;
 
     private sealed class FakeIdentities(IdentityResolution answer) : IEntityIdentityPort
     {
@@ -365,58 +186,17 @@ public sealed class LibraryStatusPortTests
             => Task.FromResult(answer);
     }
 
-    // The batch answers for no scene on these pages, so every card reaches the per-scene read. The
-    // counts a case asserts come from one object and cannot describe two reads never used together.
-    private sealed class RecordingSceneReading(
-        int status, string body, int? throwOnCall = null, Func<Exception>? failure = null)
-        : DelegatingWhisparrClient(new RecordingWhisparrClient())
+    // An instance whose batch reads outlive the client's own timeout. That failure reaches the port
+    // as a cancellation, which only the token tells apart from a shutdown.
+    private sealed class TimingOut() : DelegatingWhisparrClient(new RecordingWhisparrClient())
     {
-        private IReadOnlySet<string> _excluded = new HashSet<string>(StringComparer.Ordinal);
+        public override Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
+            WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct)
+            => throw new TaskCanceledException();
 
-        public int SceneReads { get; private set; }
-
-        public int ExclusionReads { get; private set; }
-
-        public bool ExclusionListDoesNotArrive { get; init; }
-
-        public void Excludes(params string[] excluded)
-            => _excluded = new HashSet<string>(excluded, StringComparer.Ordinal);
-
-        public override Task<WhisparrHeldCards> ReadHeldSceneCardsAsync(
+        public override Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(
             IReadOnlyList<string> foreignIds, CancellationToken ct)
-            => Task.FromResult(
-                new WhisparrHeldCards(
-                    new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal),
-                    new HashSet<string>(foreignIds, StringComparer.Ordinal)));
-
-        public override Task<WhisparrResponse> ReadSceneByRemoteIdAsync(
-            string remoteId, CancellationToken ct)
-        {
-            ct.ThrowIfCancellationRequested();
-            SceneReads++;
-
-            return SceneReads == throwOnCall
-                ? throw (failure?.Invoke() ?? new HttpRequestException("nothing answered"))
-                : Task.FromResult(new WhisparrResponse(status, "application/json", body));
-        }
-
-        public override Task<SceneExclusionReading> ReduceExclusionsAsync(
-            IReadOnlyCollection<string> providerSceneIds,
-            CancellationToken ct)
-        {
-            ct.ThrowIfCancellationRequested();
-            ExclusionReads++;
-
-            if (ExclusionListDoesNotArrive)
-            {
-                return Task.FromResult(SceneExclusionReading.DidNotComplete);
-            }
-
-            return Task.FromResult(
-                SceneExclusionReading.Naming(
-                    new HashSet<string>(
-                        providerSceneIds.Where(_excluded.Contains), StringComparer.Ordinal)));
-        }
+            => throw new TaskCanceledException();
     }
 
     // Keeps the contained-request lines, by event id, as a sink would write them.
@@ -446,23 +226,6 @@ public sealed class LibraryStatusPortTests
             {
                 _lines.Add(formatter(state, exception));
             }
-        }
-    }
-
-    private sealed class RecordingEntityReading(
-        int status, string body, int? throwOnCall = null, Func<Exception>? failure = null)
-    {
-        public int Calls { get; private set; }
-
-        public Task<WhisparrResponse> AnswerAsync(string foreignId, CancellationToken ct)
-        {
-            ct.ThrowIfCancellationRequested();
-            Calls++;
-            Assert.Equal(ForeignId, foreignId);
-
-            return Calls == throwOnCall
-                ? throw (failure?.Invoke() ?? new HttpRequestException("nothing answered"))
-                : Task.FromResult(new WhisparrResponse(status, "application/json", body));
         }
     }
 }

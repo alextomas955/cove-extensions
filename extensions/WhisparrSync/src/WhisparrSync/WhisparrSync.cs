@@ -106,7 +106,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
             services.GetRequiredService<OptionsStore>()));
         services.AddScoped<IEntityFolderPort>(
             services => new EntityFolderPort(services.GetRequiredService<DbContext>()));
-        services.AddScoped<IEntitySceneIdentityPort>(services => new EntitySceneIdentityPort(
+        services.AddScoped(services => new EntitySceneIdentityPort(
             services.GetRequiredService<DbContext>(),
             services.GetRequiredService<OptionsStore>()));
 

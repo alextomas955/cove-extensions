@@ -153,7 +153,7 @@ public sealed partial class WhisparrSync
         => new(
             AddressingThrough(target, services.GetRequiredService<IFolderAddressPort>()),
             async (folder, readCt) => (await ContainedAsync(
-                    () => target.Reads.ListImportableFilesAsync(
+                    () => target.Instance.ListImportableFilesAsync(
                         folder, readCt),
                     target,
                     _log,
@@ -162,7 +162,7 @@ public sealed partial class WhisparrSync
                     ? ImportableListing.Listed(parsed.Body)
                     : ImportableListing.Refused,
             async (files, attachCt) => (await ContainedAsync(
-                    () => target.Reads.AttachOwnedFilesAsync(
+                    () => target.Instance.AttachOwnedFilesAsync(
                         files, attachCt),
                     target,
                     _log,
@@ -173,7 +173,7 @@ public sealed partial class WhisparrSync
     private static Func<string, CancellationToken, Task<AddressedFolder>> AddressingThrough(
         MonitoringTarget target, IFolderAddressPort addressing)
     {
-        var aimed = new FolderAddressTarget(target.Binding, target.Reads);
+        var aimed = new FolderAddressTarget(target.Binding, target.Instance);
 
         return (folder, addressCt) => addressing.AddressAsync(aimed, folder, addressCt);
     }
@@ -185,7 +185,7 @@ public sealed partial class WhisparrSync
         MonitoringTarget target, CancellationToken ct)
     {
         var linking = await ContainedAsync(
-            () => target.Reads.ReadHardlinkSettingAsync(ct),
+            () => target.Instance.ReadHardlinkSettingAsync(ct),
             target,
             _log,
             ct).ConfigureAwait(false);
@@ -196,7 +196,7 @@ public sealed partial class WhisparrSync
         }
 
         var naming = await ContainedAsync(
-            () => target.Reads.ReadNamingSettingsAsync(ct),
+            () => target.Instance.ReadNamingSettingsAsync(ct),
             target,
             _log,
             ct).ConfigureAwait(false);

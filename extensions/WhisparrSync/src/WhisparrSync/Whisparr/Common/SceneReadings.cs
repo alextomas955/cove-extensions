@@ -3,17 +3,6 @@ namespace WhisparrSync.Whisparr;
 /// <summary>One file a reading is asked about: where it is, and the entry it belongs to.</summary>
 public readonly record struct OwnedFilePlacement(string Path, int EntityId);
 
-/// <summary>
-/// Which of a set of scenes an instance holds, and which of those it records no file against.
-/// </summary>
-/// <remarks>
-/// <c>WithNoFileRecorded</c> is a subset of <c>Held</c>: an instance holding no row for a scene
-/// records nothing against it either, and reporting that scene in both sets would count it twice.
-/// Each caller's own spelling of an identifier is what is answered back in both sets.
-/// </remarks>
-public sealed record ScenesHeld(
-    IReadOnlySet<string> Held, IReadOnlySet<string> WithNoFileRecorded);
-
 /// <summary>Which of the scenes asked about the instance's list excludes, and whether it was read.</summary>
 /// <remarks>
 /// A list that did not arrive whole is held apart from one naming no exclusion. The two are

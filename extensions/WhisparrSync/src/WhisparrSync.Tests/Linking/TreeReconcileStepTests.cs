@@ -27,7 +27,6 @@ public sealed class TreeReconcileStepTests
         Assert.Equal(EntityFolder, built.EntityFolder);
         Assert.Equal(3, built.Linked);
         Assert.Equal(0, built.AlreadyThere);
-        Assert.Equal(3, built.LinksThere);
         Assert.Equal(files.Select(file => LinkNameOf(file.Identity, file.Path)), port.NamesIn(EntityFolder!));
     }
 

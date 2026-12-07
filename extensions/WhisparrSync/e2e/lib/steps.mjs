@@ -156,9 +156,9 @@ const REFUSALS = "ImportRefusals";
 const INSTANCE_SETTINGS = "InstanceSettings";
 const CONNECTION = "Connection";
 
-/** The stored instance settings, empty where the instance has never answered. */
+/** The stored instance settings, which every saved blob carries. */
 export function instanceSettings(options) {
-  return options?.[INSTANCE_SETTINGS] ?? {};
+  return options?.[INSTANCE_SETTINGS];
 }
 
 /** The stored connection, which carries the backstop mark, or undefined before one is saved. */

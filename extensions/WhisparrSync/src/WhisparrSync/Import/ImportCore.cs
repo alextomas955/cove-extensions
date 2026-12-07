@@ -330,7 +330,7 @@ internal sealed class ImportCore(
             stored => WithRefusals(
                 stored,
                 ImportRefusalProjector.Refuse(
-                    stored.InstanceSettingsOrEmpty.ImportRefusals, root, path, cause)),
+                    stored.InstanceSettings.ImportRefusals, root, path, cause)),
             ct).ConfigureAwait(false);
 
     // No member of the health aggregate is touched: the caller reached this without registering a
@@ -340,7 +340,7 @@ internal sealed class ImportCore(
             writing.Store,
             stored => WithRefusals(
                 stored,
-                ImportRefusalProjector.Succeed(stored.InstanceSettingsOrEmpty.ImportRefusals, root)),
+                ImportRefusalProjector.Succeed(stored.InstanceSettings.ImportRefusals, root)),
             ct).ConfigureAwait(false);
 
     // The instant is taken before the writing.Gate, so it records when the file was registered rather than
@@ -353,7 +353,7 @@ internal sealed class ImportCore(
             writing.Store,
             stored => WithRefusals(
                 stored,
-                ImportRefusalProjector.Succeed(stored.InstanceSettingsOrEmpty.ImportRefusals, root))
+                ImportRefusalProjector.Succeed(stored.InstanceSettings.ImportRefusals, root))
                 with
             {
                 ImportHealth = stored.ImportHealth with { LastWorkedAtUtc = workedAt },
@@ -365,6 +365,6 @@ internal sealed class ImportCore(
         WhisparrSyncOptions stored, List<ImportRootRefusals> refusals)
         => stored with
         {
-            InstanceSettings = stored.InstanceSettingsOrEmpty with { ImportRefusals = refusals },
+            InstanceSettings = stored.InstanceSettings with { ImportRefusals = refusals },
         };
 }

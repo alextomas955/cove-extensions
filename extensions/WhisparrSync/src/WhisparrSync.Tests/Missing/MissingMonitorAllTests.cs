@@ -30,7 +30,7 @@ public sealed class MissingMonitorAllTests
         [
             .. CatalogueSceneIds().Select(
                 id => new WhisparrCatalogueScene(
-                    id, id, null, null, null, null, [], [], Monitored: false, HasFile: false)),
+                    id, id, null, null, null, null, [], [], Monitored: false, HasFile: false, 0)),
         ];
         return host;
     }
@@ -117,8 +117,6 @@ public sealed class MissingMonitorAllTests
     {
         host.Client.Answering(
             nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadEntityPresenceAsync), MonitorHost.Json(200, "{}"));
     }
 
     private static async Task<List<string>> RunAndReadOfferedAsync(MonitorHost host)
@@ -193,7 +191,6 @@ public sealed class MissingMonitorAllTests
         await using var host = await HostOverAsync(PagedCatalogue());
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadEntityPresenceAsync), MonitorHost.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -214,7 +211,6 @@ public sealed class MissingMonitorAllTests
         await using var host = await HostOverAsync(PagedCatalogue());
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadEntityPresenceAsync), MonitorHost.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -231,7 +227,6 @@ public sealed class MissingMonitorAllTests
         await using var host = await HostOverAsync(PagedCatalogue());
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadEntityPresenceAsync), MonitorHost.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

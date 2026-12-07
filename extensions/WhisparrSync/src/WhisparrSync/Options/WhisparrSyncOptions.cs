@@ -404,6 +404,8 @@ public sealed record WhisparrSyncOptions
 
     internal const int StandardBackstopIntervalFloorSeconds = 30;
 
+    private readonly WhisparrSyncInstanceSettings _instanceSettings = new();
+
     /// <summary>The floor <paramref name="named"/> asks for, where it asks for a shorter one.</summary>
     /// <remarks>
     /// Takes the value rather than reading the variable, because the floor is read once into a static
@@ -458,17 +460,13 @@ public sealed record WhisparrSyncOptions
 
     public ImportHealthAggregate ImportHealth { get; init; } = new();
 
-    /// <summary>What the instance answered about its folders, or null when it never has.</summary>
-    public WhisparrSyncInstanceSettings? InstanceSettings { get; init; }
-
     /// <summary>What the instance answered about its folders, empty where it never has.</summary>
-    /// <remarks>
-    /// For a caller that only reads the entries. A caller that has to tell an instance which has
-    /// never answered from one whose folders all resolved reads <see cref="InstanceSettings"/> and
-    /// keeps the null.
-    /// </remarks>
-    [JsonIgnore]
-    public WhisparrSyncInstanceSettings InstanceSettingsOrEmpty => InstanceSettings ?? new();
+    /// <remarks>A stored blob carrying a null here reads as empty.</remarks>
+    public WhisparrSyncInstanceSettings InstanceSettings
+    {
+        get => _instanceSettings;
+        init => _instanceSettings = value ?? new();
+    }
 
     /// <summary>
     /// Shared serializer settings used by both save and load, so the round-trip is symmetric.

@@ -185,22 +185,7 @@ public sealed class SecondaryVerbTests
         var studio = Assert.IsType<JsonObject>(JsonNode.Parse(request.Body));
         Assert.Equal("StudiosSearch", studio["name"]!.GetValue<string>());
         Assert.Equal([4], Assert.IsType<JsonArray>(studio["studioIds"]).Select(id => id!.GetValue<int>()));
-
-        // The performer command names its own id array, and an undefined kind composes nothing
-        // rather than defaulting to the studio's shape.
-        var performer = WhisparrBodyProjector.SearchMonitored(WhisparrEntityKind.Performer, 1);
-        Assert.Equal("PerformersSearch", performer["name"]!.GetValue<string>());
-        Assert.Equal(
-            [1], Assert.IsType<JsonArray>(performer["performerIds"]).Select(id => id!.GetValue<int>()));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => WhisparrBodyProjector.SearchMonitored((WhisparrEntityKind)(-1), 1));
     }
-
-    // Read back through the policy a request goes through rather than off the table it reads.
-    [Fact]
-    public void TheGrabbingClassGetsOneAttempt()
-        => Assert.Equal(
-            WhisparrRetryPolicy.NoRetry, WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Grab));
 
     // Driven through the mounted route rather than through a projector: the function stating the
     // rule is private to the API, so a projector call would assert something no user reaches.

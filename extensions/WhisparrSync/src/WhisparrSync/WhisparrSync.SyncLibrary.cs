@@ -152,7 +152,7 @@ public sealed partial class WhisparrSync
 
             return target.Source is { } source
                 ? new SyncPreviewAiming(
-                    target.Binding.Instance, source, target.Reads.ReduceHeldScenesAsync)
+                    target.Binding.Instance, source, target.Instance.ReadHeldSceneCardsAsync)
                 : throw new InvalidOperationException(SourceNotRead);
         }
     }
@@ -305,7 +305,7 @@ public sealed partial class WhisparrSync
         => async (remoteId, intended, ct) =>
         {
             var held = await ContainedAsync(
-                () => target.Reads.ReadSceneByRemoteIdAsync(remoteId, ct),
+                () => target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct),
                 target,
                 _log,
                 ct).ConfigureAwait(false);
@@ -319,7 +319,7 @@ public sealed partial class WhisparrSync
                 row.Path,
                 intended,
                 (root, folder, moveCt) => ContainedAsync(
-                    () => target.Reads.MoveEntityFolderAsync(sceneId, root, folder, moveCt),
+                    () => target.Instance.MoveEntityFolderAsync(sceneId, root, folder, moveCt),
                     target,
                     _log,
                     moveCt),
@@ -389,7 +389,7 @@ public sealed partial class WhisparrSync
                 {
                     Identify = IdentifyingFilesIn(services, source),
                     ReadFile = (file, readCt) => ContainedAsync(
-                        () => target.Reads.ReadFileAsync(file, readCt), target, _log, readCt),
+                        () => target.Instance.ReadFileAsync(file, readCt), target, _log, readCt),
                 },
                 null)
             : new ReflectOwnedAim(null, decision.Reason);
@@ -398,7 +398,7 @@ public sealed partial class WhisparrSync
     private static Func<string, CancellationToken, Task<AddressedFolder>> AgreedRootThrough(
         MonitoringTarget target, IFolderAddressPort addressing)
     {
-        var aimed = new FolderAddressTarget(target.Binding, target.Reads);
+        var aimed = new FolderAddressTarget(target.Binding, target.Instance);
 
         return (coveRoot, ct) => addressing.AgreedRootAsync(aimed, coveRoot, ct);
     }
@@ -425,7 +425,7 @@ public sealed partial class WhisparrSync
         if (sceneId is null)
         {
             var held = await ContainedAsync(
-                () => target.Reads.ReadSceneByRemoteIdAsync(identity, ct),
+                () => target.Instance.ReadSceneByRemoteIdAsync(identity, ct),
                 target,
                 _log,
                 ct).ConfigureAwait(false);
@@ -436,7 +436,7 @@ public sealed partial class WhisparrSync
         // reading that claims less rather than more.
         return sceneId is { } named
             ? await ContainedAsync(
-                () => target.Reads.SetSceneMonitoredAsync(
+                () => target.Instance.SetSceneMonitoredAsync(
                     named,
                     monitored: true,
                     ct),

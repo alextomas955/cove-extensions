@@ -551,7 +551,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
         var body = new JsonObject { ["query"] = query, ["variables"] = variables };
 
-        var attempts = WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Read);
+        var attempts = WhisparrRetryPolicy.ReadAttempts;
         for (var attempt = 1; attempt <= attempts; attempt++)
         {
             var sent = await TrySendAsync(resolved, body, ct).ConfigureAwait(false);

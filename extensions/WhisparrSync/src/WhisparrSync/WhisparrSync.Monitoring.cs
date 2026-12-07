@@ -360,7 +360,7 @@ public sealed partial class WhisparrSync
         var monitored = MonitoringProjector.MonitoredIn(read.Body);
 
         var searched = await ContainedAsync(
-            () => target.Reads.SearchMonitoredAsync(
+            () => target.Instance.SearchMonitoredAsync(
                 entityKind, [entityId], ct),
             target,
             log,

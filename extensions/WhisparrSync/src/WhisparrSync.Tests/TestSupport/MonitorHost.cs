@@ -85,7 +85,7 @@ internal sealed class MonitorHost : IAsyncDisposable
 
     public ISampleFilePort SampleFiles { get; private set; } = null!;
 
-    public IEntitySceneIdentityPort SceneIdentities { get; private set; } = null!;
+    public EntitySceneIdentityPort SceneIdentities { get; private set; } = null!;
 
     public ILibraryCardIdentityPort CardIdentities { get; private set; } = null!;
 

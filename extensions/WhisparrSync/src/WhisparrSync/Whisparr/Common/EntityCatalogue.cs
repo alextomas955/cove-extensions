@@ -23,7 +23,7 @@ public sealed record WhisparrCatalogueScene(
     IReadOnlyList<string> Tags,
     bool Monitored,
     bool HasFile,
-    int InstanceSceneId = 0);
+    int InstanceSceneId);
 
 /// <summary>Why an entity's catalogue could not be read from the instance.</summary>
 public enum WhisparrCatalogueRefusal

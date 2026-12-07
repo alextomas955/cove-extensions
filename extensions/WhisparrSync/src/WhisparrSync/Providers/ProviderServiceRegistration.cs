@@ -2,6 +2,7 @@ using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
@@ -45,12 +46,16 @@ internal static class ProviderServiceRegistration
                 provider.GetService<ILogger<ThePornDbCatalogue>>() as ILogger
                     ?? NullLogger.Instance));
 
-        // One registration of the choice. The seam itself is not registered: a catalogue is
-        // asked for by source rather than injected, so no call site can hold one before the
-        // instance's source has been read.
-        services.AddScoped<ProviderCatalogueChoice>();
-        services.AddScoped<ProviderCatalogueSource>(
-            provider => provider.GetRequiredService<ProviderCatalogueChoice>().For);
+        // The seam itself is not registered: a catalogue is asked for by source rather than
+        // injected, so no call site can hold one before the instance's source has been read.
+        // Registered per scope, so both arms of one request answer against the same catalogue
+        // instances.
+        services.AddScoped<ProviderCatalogueSource>(provider =>
+        {
+            var stashDb = provider.GetRequiredService<StashDbCatalogue>();
+            var thePornDb = provider.GetRequiredService<ThePornDbCatalogue>();
+            return source => source == MetadataSource.ThePornDb ? thePornDb : stashDb;
+        });
 
         return services;
     }

@@ -97,14 +97,14 @@ public sealed partial class WhisparrSync
 
         // The catalogue named no row for this scene, which is what the add registers.
         var profiles = await ContainedAsync(
-            () => target.Reads.ReadQualityProfilesAsync(ct),
+            () => target.Instance.ReadQualityProfilesAsync(ct),
             target,
             log,
             ct).ConfigureAwait(false);
         var roots = profiles is null
             ? null
             : await ContainedAsync(
-                () => target.Reads.ReadRootFoldersAsync(ct),
+                () => target.Instance.ReadRootFoldersAsync(ct),
                 target,
                 log,
                 ct).ConfigureAwait(false);
@@ -127,7 +127,7 @@ public sealed partial class WhisparrSync
         }
 
         var added = await ContainedAsync(
-            () => target.Reads.AddSceneAsync(
+            () => target.Instance.AddSceneAsync(
                 providerSceneId, composeWith, ct),
             target,
             log,
@@ -193,7 +193,7 @@ public sealed partial class WhisparrSync
         }
 
         var marked = await ContainedAsync(
-            () => target.Reads.SetSceneMonitoredAsync(
+            () => target.Instance.SetSceneMonitoredAsync(
                 row.InstanceSceneId,
                 monitored: true,
                 ct),
@@ -235,7 +235,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityCatalogue answered;
         try
         {
-            answered = await target.Reads.ReadEntityCatalogueAsync(owning, foreignId, ct)
+            answered = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (failure is HttpRequestException or IOException)
@@ -286,7 +286,7 @@ public sealed partial class WhisparrSync
         }
 
         var answered = await ContainedAsync(
-            () => target.Reads.ReadSceneByRemoteIdAsync(
+            () => target.Instance.ReadSceneByRemoteIdAsync(
                 providerSceneId, ct),
             target,
             log,
@@ -315,7 +315,7 @@ public sealed partial class WhisparrSync
         }
 
         var searched = await ContainedAsync(
-            () => target.Reads.SearchSceneAsync(sceneId, ct),
+            () => target.Instance.SearchSceneAsync(sceneId, ct),
             target,
             log,
             ct).ConfigureAwait(false);
@@ -333,7 +333,7 @@ public sealed partial class WhisparrSync
         }
 
         var readBack = await ContainedAsync(
-            () => target.Reads.ReadCommandAsync(commandId, ct),
+            () => target.Instance.ReadCommandAsync(commandId, ct),
             target,
             log,
             ct).ConfigureAwait(false);

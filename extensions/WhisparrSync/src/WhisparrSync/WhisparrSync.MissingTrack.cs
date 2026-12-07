@@ -224,12 +224,12 @@ public sealed partial class WhisparrSync
         // The defaults the instance itself declares, read here rather than assumed: an add naming a
         // profile or a root the instance does not hold is refused by it.
         var profiles = await ReadOrNullAsync(
-            () => target.Reads.ReadQualityProfilesAsync(ct), "quality profile", target, log)
+            () => target.Instance.ReadQualityProfilesAsync(ct), "quality profile", target, log)
             .ConfigureAwait(false);
         var roots = profiles is null
             ? null
             : await ReadOrNullAsync(
-                () => target.Reads.ReadRootFoldersAsync(ct), "root folder", target, log)
+                () => target.Instance.ReadRootFoldersAsync(ct), "root folder", target, log)
                 .ConfigureAwait(false);
         if (profiles is null || roots is null)
         {
@@ -245,9 +245,9 @@ public sealed partial class WhisparrSync
         try
         {
             answered = entityKind == WhisparrEntityKind.Studio
-                ? await target.Reads.TrackStudioCatalogueAsync(foreignId, defaults, ct)
+                ? await target.Instance.TrackStudioCatalogueAsync(foreignId, defaults, ct)
                     .ConfigureAwait(false)
-                : await target.Reads.TrackPerformerCatalogueAsync(foreignId, defaults, ct)
+                : await target.Instance.TrackPerformerCatalogueAsync(foreignId, defaults, ct)
                     .ConfigureAwait(false);
         }
         catch (Exception failure) when (failure is HttpRequestException or IOException)

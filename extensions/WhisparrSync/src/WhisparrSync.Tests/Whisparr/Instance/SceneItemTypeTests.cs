@@ -22,15 +22,6 @@ public sealed class SceneItemTypeTests
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task TheHeldSceneReductionKeepsOnlyTheSceneRow()
-    {
-        var held = await Over().ReduceHeldScenesAsync(Asked, TestCt);
-
-        Assert.Equal([SceneItem], held.Held);
-        Assert.Equal([SceneItem], held.WithNoFileRecorded);
-    }
-
-    [Fact]
     public async Task AnEntitysCatalogueListsOnlyTheSceneRow()
     {
         var catalogue = await Over().ReadEntityCatalogueAsync(
@@ -45,7 +36,7 @@ public sealed class SceneItemTypeTests
     {
         var cards = await Over().ReadHeldSceneCardsAsync(Asked, TestCt);
 
-        Assert.Equal([SceneItem], cards.Held.Keys);
+        Assert.Equal([SceneItem], cards.Keys);
     }
 
     private static IWhisparrClient Over()

@@ -209,12 +209,8 @@ public sealed class SeamRouteAndCommandTests
         (nameof(IWhisparrClient.AttachOwnedFilesAsync),
             c => c.AttachOwnedFilesAsync(
                 new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt)),
-        (nameof(IWhisparrClient.ReadEntityPresenceAsync),
-            c => c.ReadEntityPresenceAsync(WhisparrEntityKind.Performer, "performer-1", TestCt)),
         (nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             c => c.ReadSceneByRemoteIdAsync("scene-1", TestCt)),
-        (nameof(IWhisparrClient.ReduceHeldScenesAsync),
-            c => c.ReduceHeldScenesAsync(["scene-1"], TestCt)),
         (nameof(IWhisparrClient.ReduceExclusionsAsync),
             c => c.ReduceExclusionsAsync(["scene-1"], TestCt)),
         (nameof(IWhisparrClient.FindSceneExclusionAsync),

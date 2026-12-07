@@ -65,8 +65,6 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     /// <summary>The exclusion list answers as one that did not arrive whole.</summary>
     public bool ExclusionListDoesNotArrive { get; set; }
 
-    public HashSet<string> HeldScenes { get; } = new(StringComparer.OrdinalIgnoreCase);
-
     public List<IReadOnlyCollection<string>> SceneBatchReads { get; } = [];
 
     // What the instance lists for each entity, which is what the missing surface is composed from.
@@ -81,9 +79,6 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public Dictionary<string, WhisparrHeldCard> HeldSceneCards { get; }
         = new(StringComparer.OrdinalIgnoreCase);
-
-    // Identifiers the batch cannot speak for at all, which the caller then asks about one at a time.
-    public HashSet<string> BatchCannotSpeakFor { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public List<string> ExclusionLookups { get; } = [];
 
@@ -159,7 +154,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public static WhisparrCatalogueScene CatalogueScene(
         string id, bool monitored = false, string? date = null)
-        => new(id, id, date, null, null, null, [], [], monitored, HasFile: false);
+        => new(id, id, date, null, null, null, [], [], monitored, HasFile: false, InstanceSceneId: 0);
 
     public static WhisparrResponse Json(int status, string body)
         => new(status, JsonContentType, body);
@@ -351,14 +346,6 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     public Task<WhisparrResponse> SearchSceneAsync(int sceneId, CancellationToken ct)
         => RecordActing(Call(nameof(SearchSceneAsync)) with { EntityId = sceneId });
 
-    public Task<WhisparrResponse> ReadEntityPresenceAsync(
-        WhisparrEntityKind kind, string foreignId, CancellationToken ct)
-    {
-        SceneStatuses.Add(new SceneStatusCall(kind, foreignId, null));
-        Verbs.Add(nameof(ReadEntityPresenceAsync));
-        return Task.FromResult(Answer(nameof(ReadEntityPresenceAsync)));
-    }
-
     public Task<WhisparrResponse> ReadSceneByRemoteIdAsync(string remoteId, CancellationToken ct)
     {
         SceneStatuses.Add(new SceneStatusCall(null, null, remoteId));
@@ -379,36 +366,23 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
                     providerSceneIds.Where(Excluded.Contains).ToHashSet(StringComparer.Ordinal)));
     }
 
-    public Task<ScenesHeld> ReduceHeldScenesAsync(
-        IReadOnlyCollection<string> foreignIds, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(foreignIds);
-        Verbs.Add(nameof(ReduceHeldScenesAsync));
-        ThrowIfUnreachable(nameof(ReduceHeldScenesAsync));
-
-        return Task.FromResult(
-            new ScenesHeld(
-                foreignIds.Where(HeldScenes.Contains).ToHashSet(StringComparer.Ordinal),
-                new HashSet<string>(StringComparer.Ordinal)));
-    }
-
-    public Task<WhisparrHeldCards> ReadHeldEntitiesAsync(
+    public Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
         WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(foreignIds);
         Verbs.Add(nameof(ReadHeldEntitiesAsync));
         ThrowIfUnreachable(nameof(ReadHeldEntitiesAsync));
-        return Task.FromResult(HeldAmong(foreignIds, HeldEntityCards));
+        return Task.FromResult<IReadOnlyDictionary<string, WhisparrHeldCard>>(HeldAmong(foreignIds, HeldEntityCards));
     }
 
-    public Task<WhisparrHeldCards> ReadHeldSceneCardsAsync(
+    public Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(
         IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(foreignIds);
         SceneBatchReads.Add([.. foreignIds]);
         Verbs.Add(nameof(ReadHeldSceneCardsAsync));
         ThrowIfUnreachable(nameof(ReadHeldSceneCardsAsync));
-        return Task.FromResult(HeldAmong(foreignIds, HeldSceneCards));
+        return Task.FromResult<IReadOnlyDictionary<string, WhisparrHeldCard>>(HeldAmong(foreignIds, HeldSceneCards));
     }
 
     public Task<WhisparrResponse> TrackStudioCatalogueAsync(
@@ -476,21 +450,19 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         return Task.FromResult(Answer(call.Verb));
     }
 
-    private WhisparrHeldCards HeldAmong(
+    private static Dictionary<string, WhisparrHeldCard> HeldAmong(
         IReadOnlyList<string> asked, Dictionary<string, WhisparrHeldCard> held)
     {
         var found = new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
         foreach (var id in asked)
         {
-            if (!BatchCannotSpeakFor.Contains(id) && held.TryGetValue(id, out var card))
+            if (held.TryGetValue(id, out var card))
             {
                 found[id] = card;
             }
         }
 
-        return new WhisparrHeldCards(
-            found,
-            new HashSet<string>(asked.Where(BatchCannotSpeakFor.Contains), StringComparer.Ordinal));
+        return found;
     }
 
     private void ThrowIfUnreachable(string verb)

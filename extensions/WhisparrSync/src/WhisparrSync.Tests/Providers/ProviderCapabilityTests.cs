@@ -1,5 +1,6 @@
 using System.Net;
 using Cove.Core.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
@@ -43,9 +44,18 @@ public sealed class ProviderCapabilityTests
     [InlineData(MetadataSource.StashDb, "StashDB")]
     [InlineData(MetadataSource.ThePornDb, "ThePornDB")]
     public void TheChosenCatalogueIsTheSourceTheInstanceReads(MetadataSource source, string named)
-        => Assert.Equal(
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(Configured("https://stashdb.org/graphql"));
+        services.AddScoped(_ => new OptionsStore(new FakeStore()));
+        services.AddMissingProviders();
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.Equal(
             named,
-            new ProviderCatalogueChoice(StashDb(), ThePornDb()).For(source).ProviderName);
+            scope.ServiceProvider.GetRequiredService<ProviderCatalogueSource>()(source).ProviderName);
+    }
 
     private static CoveConfiguration Configured(string endpoint)
     {

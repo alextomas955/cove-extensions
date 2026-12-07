@@ -110,16 +110,6 @@ internal static class MonitoringProjector
                 ? path
                 : null;
 
-    // Null means the answer named no root, which says nothing about where the instance has the
-    // entity. A caller leaves it alone rather than correcting a root read from nothing.
-    internal static string? RootFolderPathIn(string? body)
-        => AsObject(body) is { } entity
-            && entity["rootFolderPath"] is JsonValue named
-            && named.TryGetValue<string>(out var root)
-            && !string.IsNullOrWhiteSpace(root)
-                ? root
-                : null;
-
     // Null is not a scope. It says which one is in force is unknown, so a caller paints no state
     // rather than a default. An unmonitored entity answers null.
     internal static MonitorScope? ScopeIn(WhisparrEntityKind kind, bool monitored, string? body)

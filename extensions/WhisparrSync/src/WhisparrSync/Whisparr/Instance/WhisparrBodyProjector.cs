@@ -231,18 +231,8 @@ internal static class WhisparrBodyProjector
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };
 
-    // Composed only for a caller holding the grabbing role: this is a body that makes an instance
-    // acquire.
-    internal static JsonObject SearchMonitored(WhisparrEntityKind kind, int entityId)
-        => kind switch
-        {
-            WhisparrEntityKind.Studio => Command(StudiosSearchCommand, "studioIds", entityId),
-            WhisparrEntityKind.Performer => Command(PerformersSearchCommand, "performerIds", entityId),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "This is not an entity kind this product expresses."),
-        };
-
-    // One command naming every entity: the id member is an array and the instance iterates all of
+    // This body makes an instance acquire, and only SearchMonitoredAsync composes it. One command
+    // naming every entity: the id member is an array and the instance iterates all of
     // it. An id the instance does not hold fails the whole command and the answer names only the
     // first such id, so a caller composes this over entities it knows the instance holds.
     internal static JsonObject SearchAllMonitored(
@@ -256,8 +246,7 @@ internal static class WhisparrBodyProjector
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };
 
-    // Composed only for a caller holding the per-scene grabbing role: this is a body that makes an
-    // instance acquire.
+    // This body makes an instance acquire, and only SearchSceneAsync composes it.
     internal static JsonObject SearchScene(int sceneId)
         => Command(ScenesSearchCommand, SceneIdsProperty, sceneId);
 

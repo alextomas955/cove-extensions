@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Cove.Core.Interfaces;
 using WhisparrSync.Identity;
+using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -46,11 +47,12 @@ public sealed class SyncLibraryPlannerTests
         var ordered = new OrderedProgress(progress);
 
         var run = await SyncLibraryPlanner.RunAsync(
-            new SyncLibrarySource<string>(
-                ct => host.LibraryScenes.SceneIdentities(MetadataSource.StashDb, ct),
-                identity => identity,
-                instance.RegisterAsync,
-                null),
+            new SyncLibrarySource(
+                ct => host.LibraryScenes.SceneIdentities(MetadataSource.StashDb, ct)
+                    .Select(identity => new LibrarySceneInFolder(null, identity)),
+                Named,
+                instance.RegisterAsync),
+            new SyncLibraryWalk(),
             ordered,
             TestCt);
 
@@ -180,11 +182,11 @@ public sealed class SyncLibraryPlannerTests
         var ordered = new OrderedProgress(progress);
 
         var run = await SyncLibraryPlanner.RunAsync(
-            new SyncLibrarySource<string>(
+            new SyncLibrarySource(
                 ct => Streamed([FirstScene, SecondScene, ThirdScene], ct),
-                identity => identity,
-                instance.RegisterAsync,
-                null),
+                Named,
+                instance.RegisterAsync),
+            new SyncLibraryWalk(),
             ordered,
             stopping.Token);
 
@@ -236,11 +238,11 @@ public sealed class SyncLibraryPlannerTests
         var progress = new RecordingJobProgress();
 
         var run = await SyncLibraryPlanner.RunAsync(
-            new SyncLibrarySource<string>(
+            new SyncLibrarySource(
                 ct => Streamed([FirstScene, SecondScene], ct),
-                identity => identity,
-                instance.RegisterAsync,
-                null),
+                Named,
+                instance.RegisterAsync),
+            new SyncLibraryWalk(),
             progress,
             TestCt);
 
@@ -253,11 +255,12 @@ public sealed class SyncLibraryPlannerTests
         var asked = new Instance(_ => Accepted) { MonitorAnswers = _ => Monitored };
         var askedProgress = new RecordingJobProgress();
         await SyncLibraryPlanner.RunAsync(
-            new SyncLibrarySource<string>(
+            new SyncLibrarySource(
                 ct => Streamed([FirstScene], ct),
-                identity => identity,
+                Named,
                 asked.RegisterAsync,
                 asked.MonitorAsync),
+            new SyncLibraryWalk(),
             askedProgress,
             TestCt);
 
@@ -298,11 +301,11 @@ public sealed class SyncLibraryPlannerTests
         var ordered = new OrderedProgress(progress);
 
         var run = await SyncLibraryPlanner.RunAsync(
-            new SyncLibrarySource<string>(
+            new SyncLibrarySource(
                 ct => Streamed(identities, ct),
-                identity => identity,
-                new Instance(answers).RegisterAsync,
-                null),
+                Named,
+                new Instance(answers).RegisterAsync),
+            new SyncLibraryWalk(),
             ordered,
             TestCt);
 
@@ -311,21 +314,24 @@ public sealed class SyncLibraryPlannerTests
 
     private static Task<SyncLibraryRun> RunWith(Instance instance, string[] identities)
         => SyncLibraryPlanner.RunAsync(
-            new SyncLibrarySource<string>(
+            new SyncLibrarySource(
                 ct => Streamed(identities, ct),
-                identity => identity,
+                Named,
                 instance.RegisterAsync,
                 instance.MonitorAsync),
+            new SyncLibraryWalk(),
             new RecordingJobProgress(),
             TestCt);
 
-    private static async IAsyncEnumerable<string> Streamed(
+    private static string Named(LibrarySceneInFolder row) => row.RemoteId!;
+
+    private static async IAsyncEnumerable<LibrarySceneInFolder> Streamed(
         IEnumerable<string> identities, [EnumeratorCancellation] CancellationToken ct)
     {
         foreach (var identity in identities)
         {
             ct.ThrowIfCancellationRequested();
-            yield return identity;
+            yield return new LibrarySceneInFolder(null, identity);
         }
 
         await Task.CompletedTask;
@@ -348,9 +354,10 @@ public sealed class SyncLibraryPlannerTests
 
         public CancellationTokenSource? Stopping { get; init; }
 
-        public Task<SyncRegistration> RegisterAsync(string identity, CancellationToken ct)
+        public Task<SyncRegistration> RegisterAsync(LibrarySceneInFolder row, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
+            var identity = Named(row);
             Offered.Add(identity);
 
             if (Offered.Count == StopAfter)
@@ -362,9 +369,10 @@ public sealed class SyncLibraryPlannerTests
         }
 
         public Task<SceneMonitorTally> MonitorAsync(
-            string identity, SyncRegistration offered, CancellationToken ct)
+            LibrarySceneInFolder row, SyncRegistration offered, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
+            var identity = Named(row);
             MonitorAsked.Add(identity);
             MonitorHandedStatus.Add(offered.Answer?.StatusCode);
             return Task.FromResult(SceneMonitorTally.For(MonitorAnswers?.Invoke(identity)));

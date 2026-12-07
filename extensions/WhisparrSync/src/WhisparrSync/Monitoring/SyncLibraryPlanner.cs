@@ -1,6 +1,7 @@
 using System.Globalization;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
+using WhisparrSync.Library;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -80,11 +81,11 @@ internal sealed record SyncLibraryRun(
 // Monitor is called for an entry already held as well as one just registered, the choice meaning
 // monitor what I own. It takes the offer's own answer, so the instance's id costs no further
 // request, and answers a tally because one entry can carry any number of scenes.
-internal sealed record SyncLibrarySource<TIdentity>(
-    Func<CancellationToken, IAsyncEnumerable<TIdentity>> Identities,
-    Func<TIdentity, string> Named,
-    Func<TIdentity, CancellationToken, Task<SyncRegistration>> Register,
-    Func<TIdentity, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor = null);
+internal sealed record SyncLibrarySource(
+    Func<CancellationToken, IAsyncEnumerable<LibrarySceneInFolder>> Identities,
+    Func<LibrarySceneInFolder, string> Named,
+    Func<LibrarySceneInFolder, CancellationToken, Task<SyncRegistration>> Register,
+    Func<LibrarySceneInFolder, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor = null);
 
 // The linking half, and which rows the walk offers at all. A pass that links nothing passes none of
 // it.
@@ -93,14 +94,12 @@ internal sealed record SyncLibrarySource<TIdentity>(
 // registered. A row carrying nothing to register is a folder the walk placed no identifier under:
 // it takes no unit and is counted in no tally, because a reader is being told about their scenes
 // rather than about the shape of their directories.
-internal sealed record SyncLibraryWalk<TIdentity>(
-    Func<TIdentity, bool>? Offers = null,
-    Func<TIdentity, string?>? FolderOf = null,
+internal sealed record SyncLibraryWalk(
+    Func<LibrarySceneInFolder, bool>? Offers = null,
+    Func<LibrarySceneInFolder, string?>? FolderOf = null,
     Func<string, CancellationToken, Task>? LinkFolder = null)
 {
-    internal static SyncLibraryWalk<TIdentity> EveryRow { get; } = new();
-
-    internal bool Offered(TIdentity identity) => Offers is null || Offers(identity);
+    internal bool Offered(LibrarySceneInFolder identity) => Offers is null || Offers(identity);
 }
 
 // Each identifier is offered, counted and dropped, so nothing grows with the library. Whether an
@@ -118,16 +117,16 @@ internal static class SyncLibraryPlanner
     // the last unit is overwritten by the host's aggregate line. Each unit is completed and
     // disposed in one scope: the host clears a unit's state only on disposal, so a run disposing
     // none leaves an entry per scene in a host dictionary.
-    internal static async Task<SyncLibraryRun> RunAsync<TIdentity>(
-        SyncLibrarySource<TIdentity> source,
+    internal static async Task<SyncLibraryRun> RunAsync(
+        SyncLibrarySource source,
+        SyncLibraryWalk walk,
         IJobProgress progress,
-        CancellationToken ct,
-        SyncLibraryWalk<TIdentity>? walk = null)
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(progress);
+        ArgumentNullException.ThrowIfNull(walk);
 
-        var walking = walk ?? SyncLibraryWalk<TIdentity>.EveryRow;
         var monitors = source.Monitor is not null;
         var tally = new SyncLibraryTally();
 
@@ -135,7 +134,7 @@ internal static class SyncLibraryPlanner
         {
             ct.ThrowIfCancellationRequested();
 
-            var total = await CountAsync(source, walking, ct).ConfigureAwait(false);
+            var total = await CountAsync(source, walk, ct).ConfigureAwait(false);
 
             // Answered before anything is declared: the host returns immediately from its progress
             // refresh at a zero total, so a run declaring zero would derive no fraction and be
@@ -146,7 +145,7 @@ internal static class SyncLibraryPlanner
             }
 
             progress.DeclareUnitCount(total);
-            await OfferAsync(source, walking, total, tally, progress, ct)
+            await OfferAsync(source, walk, total, tally, progress, ct)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -161,8 +160,8 @@ internal static class SyncLibraryPlanner
             tally.Ended(SyncLibraryRunOutcome.Completed), monitors, progress);
     }
 
-    private static async Task<int> CountAsync<TIdentity>(
-        SyncLibrarySource<TIdentity> source, SyncLibraryWalk<TIdentity> walk, CancellationToken ct)
+    private static async Task<int> CountAsync(
+        SyncLibrarySource source, SyncLibraryWalk walk, CancellationToken ct)
     {
         var total = 0;
         await foreach (var counting in source.Identities(ct).WithCancellation(ct).ConfigureAwait(false))
@@ -176,15 +175,15 @@ internal static class SyncLibraryPlanner
         return total;
     }
 
-    private static async Task OfferAsync<TIdentity>(
-        SyncLibrarySource<TIdentity> source,
-        SyncLibraryWalk<TIdentity> walk,
+    private static async Task OfferAsync(
+        SyncLibrarySource source,
+        SyncLibraryWalk walk,
         int total,
         SyncLibraryTally tally,
         IJobProgress progress,
         CancellationToken ct)
     {
-        var folders = new FolderWalk<TIdentity>(walk);
+        var folders = new FolderWalk(walk);
         var offered = 0;
 
         await foreach (var identity in source.Identities(ct).WithCancellation(ct).ConfigureAwait(false))
@@ -223,13 +222,13 @@ internal static class SyncLibraryPlanner
     // The folder the walk is inside, linked as the walk leaves it and once more after the stream
     // ends so the last is not left out. A row naming no folder leaves the walk where it is: it is
     // an identifier the library holds no file for.
-    private sealed class FolderWalk<TIdentity>(SyncLibraryWalk<TIdentity> walk)
+    private sealed class FolderWalk(SyncLibraryWalk walk)
     {
         private string? _inside;
 
         private bool Links => walk.FolderOf is not null && walk.LinkFolder is not null;
 
-        internal async Task ArriveAsync(TIdentity identity, CancellationToken ct)
+        internal async Task ArriveAsync(LibrarySceneInFolder identity, CancellationToken ct)
         {
             if (!Links || walk.FolderOf!(identity) is not { } arrived)
             {
