@@ -32,10 +32,11 @@ import {
   type MonitorScopeChoice,
   type ReflectOwnedSkip,
   type SecondaryAction,
+  type SelectableKind,
 } from "./monitorMenuLogic";
 
 // The kinds the menu is opened from. A tag has no Whisparr entry.
-const ENTITY_KINDS: readonly WhisparrEntityKind[] = ["studio", "performer"];
+const ENTITY_KINDS: readonly SelectableKind[] = ["studio", "performer"];
 
 // What each kind must state beneath the control, transcribed by hand from `common/ui/copy.ts`.
 // Importing the constants would make this table agree with the record under test.

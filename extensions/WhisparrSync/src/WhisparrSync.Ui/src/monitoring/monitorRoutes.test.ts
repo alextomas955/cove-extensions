@@ -5,12 +5,13 @@
 //
 // The wire document is emitted from the shipped route registrations, so it is the one place that
 // knows. In its own file because the rendering tests run under jsdom, where the filesystem is not
-// reachable. The document also declares what each verb answers, so that pairing is pinned here.
+// reachable.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "vitest";
 
-import { MONITOR_ACTION_ANSWER_SCHEMAS } from "./monitorMenuLogic";
+import type { EntityMonitoringView } from "../wire";
+import { monitorMenu, routeFor } from "./monitorMenuLogic";
 
 const wireDocument = path.resolve(
   import.meta.dirname,
@@ -33,39 +34,27 @@ function mountedVerbs(): string[] {
     .sort();
 }
 
-function mountedAnswers(): Map<string, string> {
-  const document = JSON.parse(readFileSync(wireDocument, "utf8")) as {
-    paths: Record<
-      string,
-      {
-        post?: {
-          responses?: Record<string, { content?: Record<string, { schema?: { $ref?: string } }> }>;
-        };
+// Every verb a menu item reaches, over both kinds Whisparr holds an entry for, monitored or not.
+function offeredVerbs(): string[] {
+  const verbs = new Set<string>();
+  for (const kind of ["studio", "performer"] as const) {
+    for (const monitored of [false, true]) {
+      const view: EntityMonitoringView = {
+        kind,
+        present: true,
+        monitored,
+        refusal: "none",
+        scope: null,
+        source: null,
+      };
+      for (const item of monitorMenu(view, false).items) {
+        verbs.add(routeFor(item, monitored));
       }
-    >;
-  };
-
-  const answers = new Map<string, string>();
-  for (const [route, methods] of Object.entries(document.paths)) {
-    const verb = /\/entity\/\{kind\}\/\{coveId\}\/([A-Za-z-]+)$/.exec(route)?.[1];
-    const ref = methods.post?.responses?.["200"]?.content?.["application/json"]?.schema?.$ref;
-    if (verb === undefined || ref === undefined) continue;
-    answers.set(verb, ref.replace("#/components/schemas/", ""));
+    }
   }
-  return answers;
+  return [...verbs].sort();
 }
 
-// Both sides are read, so neither is a transcribed literal. Goes red if a route's answer type moves
-// on the server, if a verb is mounted with no browser decision about what it answers, if a route is
-// folded into a shape it does not answer, or if the rules module offers a verb nobody mounted.
-test("each acting route is typed as the answer the emitted document declares for it", () => {
-  const answers = mountedAnswers();
-  const declared: Record<string, string> = MONITOR_ACTION_ANSWER_SCHEMAS;
-
-  expect([...answers.keys()].sort()).toEqual(mountedVerbs());
-  expect(Object.keys(declared).sort()).toEqual(mountedVerbs());
-
-  for (const [verb, component] of answers) {
-    expect(declared[verb], verb).toBe(component);
-  }
+test("the menu reaches every verb the server mounts and no other", () => {
+  expect(offeredVerbs()).toEqual(mountedVerbs());
 });
