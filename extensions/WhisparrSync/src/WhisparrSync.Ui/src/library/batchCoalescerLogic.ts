@@ -1,5 +1,5 @@
 /**
- * Folds every key requested within one scheduler tick into as few fetches as the server answers for,
+ * Folds every key requested within one tick into as few fetches as the server answers for,
  * so a page of cards costs one request per answered page rather than one per card.
  *
  * Nothing is retained past the cards that asked for it: a key is held while at least one caller
@@ -47,13 +47,9 @@ export interface BatchCoalescer<V> {
  * the fetch began. The next fetch of the same flush, and the first fetch of a key requested while
  * one is in flight, are both told false. How many keys one page holds is the server's figure and is
  * never held here.
- * @param schedule defers the flush one tick; a test injects a manual scheduler in its place.
  */
 export function createBatchCoalescer<V>(
   fetchBatch: (keys: string[], noAnswersHeld: boolean) => Promise<FetchedBatch<V>>,
-  schedule: (flush: () => void) => void = (flush) => {
-    queueMicrotask(flush);
-  },
 ): BatchCoalescer<V> {
   const holders = new Map<string, number>();
   const values = new Map<string, V | null>();
@@ -107,7 +103,7 @@ export function createBatchCoalescer<V>(
         queued.add(key);
         if (!flushScheduled) {
           flushScheduled = true;
-          schedule(() => {
+          queueMicrotask(() => {
             void flush();
           });
         }
@@ -148,7 +144,7 @@ export function createBatchCoalescer<V>(
 
       if (!flushScheduled) {
         flushScheduled = true;
-        schedule(() => {
+        queueMicrotask(() => {
           void flush();
         });
       }
