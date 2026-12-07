@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -239,6 +240,34 @@ public sealed class ThePornDbCatalogueTests
             BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
 
         Assert.Null((await catalogue.ReadPageAsync(TagPage(), TestCt)).Page);
+    }
+
+    // One line per attempt a dropped connection cost, so a provider that cannot be reached is told
+    // apart from one that answered an empty catalogue.
+    [Fact]
+    public async Task ADroppedConnectionEmitsOneLinePerAttempt()
+    {
+        var log = new CapturingLogger<ThePornDbCatalogueTests>();
+        var (catalogue, handler) = CatalogueOver(
+            BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay(), log);
+
+        await catalogue.ReadPageAsync(TagPage(), TestCt);
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal([2140, 2140], log.Entries.Select(entry => entry.EventId));
+    }
+
+    [Fact]
+    public async Task AnAnswerThatIsNotJsonEmitsOneLinePerAttempt()
+    {
+        var log = new CapturingLogger<ThePornDbCatalogueTests>();
+        var (catalogue, handler) = CatalogueOver(
+            BodyRecordingHandler.Answering(HttpStatusCode.OK, "not json"), log);
+
+        await catalogue.ReadPageAsync(TagPage(), TestCt);
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal([2141, 2141], log.Entries.Select(entry => entry.EventId));
     }
 
     [Fact]
@@ -663,14 +692,14 @@ public sealed class ThePornDbCatalogueTests
         => CatalogueOver(BodyRecordingHandler.Answering(status, answer));
 
     private static (ThePornDbCatalogue Catalogue, BodyRecordingHandler Handler) CatalogueOver(
-        BodyRecordingHandler handler)
+        BodyRecordingHandler handler, ILogger? log = null)
     {
         var catalogue = new ThePornDbCatalogue(
             new HttpClient(handler),
             new ProviderEndpointPort(Configured()),
             new OptionsStore(new FakeStore()),
             new ProviderPacer(),
-            NullLogger.Instance);
+            log ?? NullLogger.Instance);
 
         return (catalogue, handler);
     }
