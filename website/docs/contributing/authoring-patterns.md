@@ -203,10 +203,12 @@ Query helpers over them. A hook calls `useQuery(renamerGetOptionsOptions())` or
 of its own - all six come from the document.
 
 The generated client takes its fetch from `src/common/lib/wireClient.ts`, which is hand-written and
-is where the host's authenticated `extensionFetch` is bound in. The generator refuses an extension
-that has no such module, because a client left on the global `fetch` carries no credential and
-every request answers 401. `src/common/lib/wireErrors.ts` registers the interceptor that turns a
-refused request into an `ApiError` carrying its status, which is what an error branch reads.
+lays `HOST_CLIENT_CONFIG` from `@cove-extensions/ui-shared/extensionRequest` over the generated
+defaults. That is where the host's authenticated `extensionFetch` is bound in. The generator refuses
+an extension that has no such module, because a client left on the global `fetch` carries no
+credential and every request answers 401. `src/common/lib/wireErrors.ts` registers the shared
+`hostErrorInterceptor`. It turns a refused request into an `ApiError` carrying its status, which is
+what an error branch reads.
 
 Every route carries a `.WithName()`, which is both its ASP.NET endpoint name and its `operationId`
 in that document. Endpoint names must be unique across the host process, which every installed
