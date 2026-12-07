@@ -84,6 +84,24 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(35, view.CatalogueSize);
     }
 
+    // A list still short of the source's count is the one the tab tells a reader to refresh, so a
+    // refresh reaches the instance rather than the held short list. A whole list stays held.
+    [Theory]
+    [InlineData(1205, 2)]
+    [InlineData(2, 1)]
+    public async Task ACatalogueShortOfTheSourceCountIsReadAgainOnTheNextPage(
+        int counted, int reads)
+    {
+        var catalogue = new RecordingCatalogue([]) { Counted = counted };
+        var instance = InstanceListing(ScenesNamed("a", "b"));
+        var planner = PlannerOver(catalogue);
+
+        await planner.PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
+        await planner.PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
+
+        Assert.Equal(reads, CatalogueReads(instance));
+    }
+
     // The figures state how large the entity's catalogue is on each side, so a source narrowed to
     // what one page shows would answer a number no reader could act on.
     [Fact]

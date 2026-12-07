@@ -91,6 +91,13 @@ internal sealed class MissingPagePlanner(
             .ReadCatalogueSizeAsync(WholeCatalogue(request.Kind, providerEntityId), ct)
             .ConfigureAwait(false);
 
+        // A list still short of the source's count is the one the tab tells a reader to refresh, so
+        // it is not held for the next ask.
+        if (counted is { } total && derived.Listed < total)
+        {
+            cache.Forget();
+        }
+
         var page = InstanceCatalogueLogic.PageOf(
             remaining,
             request.Page,
