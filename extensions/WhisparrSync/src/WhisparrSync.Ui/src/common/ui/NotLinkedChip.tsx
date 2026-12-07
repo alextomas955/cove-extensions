@@ -10,15 +10,19 @@
  */
 import { StatusPill } from "@cove-extensions/ui-shared";
 
-import { NOT_LINKED_REASON } from "./copy";
+import type { LibraryCardKind, MetadataSource } from "../../wire";
+import { notLinkedReason } from "./copy";
 import { StateGlyph } from "./StateGlyph";
 import { NOT_LINKED_MARKER } from "./stateVocabularyLogic";
 
-export function NotLinkedChip() {
+export function NotLinkedChip({
+  kind,
+  source,
+}: Readonly<{ kind: LibraryCardKind; source: MetadataSource | null }>) {
   return (
     <StatusPill
       variant={NOT_LINKED_MARKER.variant}
-      title={NOT_LINKED_REASON}
+      title={notLinkedReason(kind, source)}
       icon={<StateGlyph iconKey={NOT_LINKED_MARKER.iconKey} />}
     >
       {NOT_LINKED_MARKER.label}

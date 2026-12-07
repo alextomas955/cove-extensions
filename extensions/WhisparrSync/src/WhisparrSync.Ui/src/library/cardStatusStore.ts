@@ -13,6 +13,7 @@ import {
   whisparrSyncGetLibraryStatus,
   type LibraryCardKind,
   type LibraryCardReading,
+  type MetadataSource,
 } from "../wire";
 import {
   createBatchCoalescer,
@@ -23,6 +24,9 @@ import type { LibraryPageRefusal } from "./libraryRefusalLogic";
 
 const coalescers = new Map<LibraryCardKind, BatchCoalescer<LibraryCardReading>>();
 const refusals = new Map<LibraryCardKind, LibraryPageRefusal>();
+// The source each kind's cards were last looked up in, so a card with no reading can name the link
+// it lacks.
+const sources = new Map<LibraryCardKind, MetadataSource>();
 const listeners = new Set<() => void>();
 
 // The cards a run this browser started is still working through, keyed as the coalescers are.
@@ -68,6 +72,7 @@ async function readBatch(
     });
 
     recordRefusal(kind, view.refusal);
+    if (view.source != null) sources.set(kind, view.source);
     emit();
 
     return {
@@ -183,6 +188,11 @@ export function cardStatusRefusal(): LibraryPageRefusal {
     if (refusal !== "none") return refusal;
   }
   return "none";
+}
+
+/** The source the cards of `kind` were last looked up in, or null before any answer named one. */
+export function cardStatusSource(kind: LibraryCardKind): MetadataSource | null {
+  return sources.get(kind) ?? null;
 }
 
 /**

@@ -30,7 +30,7 @@ import {
   MENU_UNMONITOR,
   MONITORING_COULD_NOT_BE_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  CALLER_MAY_NOT_REACH_THIS_ENTITY,
+  callerMayNotReach,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
   REFLECT_OWNED_SKIPPED,
@@ -40,7 +40,7 @@ import {
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
-  SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
+  severalLinksFromTheInstanceSource,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import { membersOf } from "../common/lib/totalTableLogic";
@@ -115,17 +115,18 @@ export interface MonitorRefusal {
 const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
   none: { sentence: null, leavesNothingToOffer: false },
   notConfigured: { sentence: NO_INSTANCE_CONNECTED, leavesNothingToOffer: true },
+  // These three are stated against the entity and the source its answer named, by
+  // describeMonitorRefusal.
   callerMayNotReachThisEntity: {
-    sentence: CALLER_MAY_NOT_REACH_THIS_ENTITY,
+    sentence: callerMayNotReach("entity"),
     leavesNothingToOffer: true,
   },
-  // Stated against the entity and the source its answer named, by describeMonitorRefusal.
   noIdentityInThisNamespace: {
     sentence: noLinkFromTheInstanceSource("entity", null),
     leavesNothingToOffer: true,
   },
   severalIdentitiesInThisNamespace: {
-    sentence: SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
+    sentence: severalLinksFromTheInstanceSource("entity", null),
     leavesNothingToOffer: true,
   },
   noQualityProfile: { sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE, leavesNothingToOffer: false },
@@ -272,9 +273,19 @@ export function describeMonitorRefusal(
   kind: MonitorRefusalKind,
   about: Pick<EntityMonitoringView, "kind" | "source">,
 ): MonitorRefusal {
-  return kind === "noIdentityInThisNamespace"
-    ? { ...REFUSALS[kind], sentence: noLinkFromTheInstanceSource(about.kind, about.source) }
-    : REFUSALS[kind];
+  switch (kind) {
+    case "callerMayNotReachThisEntity":
+      return { ...REFUSALS[kind], sentence: callerMayNotReach(about.kind) };
+    case "noIdentityInThisNamespace":
+      return { ...REFUSALS[kind], sentence: noLinkFromTheInstanceSource(about.kind, about.source) };
+    case "severalIdentitiesInThisNamespace":
+      return {
+        ...REFUSALS[kind],
+        sentence: severalLinksFromTheInstanceSource(about.kind, about.source),
+      };
+    default:
+      return REFUSALS[kind];
+  }
 }
 
 /**

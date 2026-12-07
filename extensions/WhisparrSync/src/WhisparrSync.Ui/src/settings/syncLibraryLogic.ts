@@ -48,7 +48,7 @@ export function countControl(counting: boolean, hasResult: boolean): CountContro
  * The identified scenes the instance does not hold, the ones it does, the ones carrying no metadata
  * id, and how many of the held entries it records no file against.
  */
-export type SyncCounts = Omit<SyncPreviewView, "countedAt">;
+export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "source">;
 
 export interface SyncControlState {
   /** The page's own reason nothing here can act on the stored connection, or null. */

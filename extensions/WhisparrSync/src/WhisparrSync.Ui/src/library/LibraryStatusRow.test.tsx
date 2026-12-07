@@ -26,8 +26,8 @@ vi.mock("@cove-extensions/ui-shared", () => ({
   Spinner: () => <span>checking</span>,
   // The mark is rendered, not dropped: a stub that discards `icon` lets a pill that carries none
   // pass.
-  StatusPill: (props: { children: ReactNode; icon?: ReactNode }) => (
-    <span>
+  StatusPill: (props: { children: ReactNode; icon?: ReactNode; title?: string }) => (
+    <span title={props.title}>
       {props.icon}
       {props.children}
     </span>
@@ -66,6 +66,7 @@ function answering(readings: (LibraryCardReading | null)[]): void {
       rows: idsIn(call).map((coveId, index) => ({ coveId, reading: readings[index] ?? null })),
       refusal: "none",
       moreNotAnswered: false,
+      source: "stashDb",
     } satisfies LibraryStatusView),
   );
 }
@@ -238,12 +239,18 @@ test("the studio row draws no file figure, because no studio answer carries one"
 // A card carrying no id Whisparr could name is answered with nothing. Left out of every figure, the
 // row accounts for fewer cards than the page holds and a reader cannot tell that from a read that
 // went missing.
-test("the row counts the cards nothing could be asked about", async () => {
+test("the row counts the cards nothing could be asked about, and it and they name the link they lack", async () => {
   showBadges();
 
   await pageOf([{ excluded: false, present: true, monitored: true }, null, null]);
 
   expect(rowText()).toContain(`2${NOT_LINKED_MARKER.label}`);
+  // The row's figure and the two cards' chips.
+  expect(
+    screen.getAllByTitle(
+      "No usable StashDB link in Cove: none, or several that disagree. Your Whisparr finds scenes only by StashDB, so it was never asked. Fix the link in Cove first.",
+    ),
+  ).toHaveLength(3);
 });
 
 // A state drawn nowhere leaves the reader short of the page's own total with nothing naming the

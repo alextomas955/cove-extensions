@@ -128,10 +128,10 @@ until you press another control or open the scene again.
 
 Three reasons cover the whole tab rather than one control, and appear above the controls: no
 Whisparr instance is connected, Cove has no link for the scene from the metadata source your
-Whisparr uses, and Cove holds more than one conflicting link for the scene. The missing-link reason
-names the source, StashDB or ThePornDB, so you know which link to add. The last two are stated apart
-because they ask different things of you: the first needs a link added, the second needs the links
-that do not belong on the scene's page in Cove removed.
+Whisparr uses, and Cove holds more than one link from that source naming different scenes. Both
+link reasons name the source, StashDB or ThePornDB, so you know which link to look at. They are
+stated apart because they ask different things of you: the first needs a link added, the second
+needs the links that do not belong on the scene's page in Cove removed.
 
 **Nothing is said about your Whisparr's indexers.** Cove does not read your indexer list and disables
 no control for it. With no indexer configured, a search reaches your Whisparr and finds nothing, and

@@ -21,7 +21,7 @@ export function CardStatusBadge({
   coveId,
 }: Readonly<{ kind: LibraryCardKind; coveId: number }>) {
   const on = useLibraryStatusOn();
-  const { reading, settled, running, pageRefused } = useCardStatus(kind, coveId, on);
+  const { reading, settled, running, pageRefused, source } = useCardStatus(kind, coveId, on);
 
   const state: WhisparrEntityState | null = reading === null ? null : deriveState(reading);
 
@@ -50,7 +50,7 @@ export function CardStatusBadge({
             {chip === "working" ? (
               <WorkingChip />
             ) : chip === "notLinked" ? (
-              <NotLinkedChip />
+              <NotLinkedChip kind={kind} source={source} />
             ) : state === null ? null : (
               <StateChip state={state} />
             )}

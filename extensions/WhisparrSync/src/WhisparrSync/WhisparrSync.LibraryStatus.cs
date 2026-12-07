@@ -94,7 +94,8 @@ public sealed partial class WhisparrSync
                 card,
                 answered.Rows,
                 RefusalOver(answered.Rows, answered.AnyReadDropped),
-                asked.Count != request.CoveIds.Count));
+                asked.Count != request.CoveIds.Count,
+                source));
     }
 
     // Rows come back in the requested order, and a card the identity read answered nothing for

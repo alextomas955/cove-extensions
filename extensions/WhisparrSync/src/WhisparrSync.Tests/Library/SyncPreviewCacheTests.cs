@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
 
 namespace WhisparrSync.Tests.Library;
@@ -66,7 +67,7 @@ public sealed class SyncPreviewCacheTests
     }
 
     private static SyncPreviewView Counted(int notYetThere, int alreadyThere, int skipped)
-        => new(notYetThere, alreadyThere, skipped, 0, Start);
+        => new(notYetThere, alreadyThere, skipped, 0, Start, MetadataSource.StashDb);
 
     private sealed class SteppingClock(DateTimeOffset start) : TimeProvider
     {

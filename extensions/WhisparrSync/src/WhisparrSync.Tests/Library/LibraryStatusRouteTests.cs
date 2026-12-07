@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Cove.Core.Auth;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -115,6 +116,7 @@ public sealed class LibraryStatusRouteTests
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(unlinked)));
 
         Assert.Null(Assert.Single(view.Rows).Reading);
+        Assert.Equal(MetadataSource.StashDb, view.Source);
     }
 
     // The exclusion read is asked once for the whole set and the status read once per identified

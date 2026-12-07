@@ -8,8 +8,9 @@
  */
 import { useSyncExternalStore } from "react";
 
-import type { LibraryCardKind } from "../wire";
+import type { LibraryCardKind, MetadataSource } from "../wire";
 import {
+  cardStatusSource,
   cardStatusVersion,
   readAnsweredCardStatuses,
   registeredCardCountFor,
@@ -23,6 +24,8 @@ export interface LibraryTallyState {
   readonly registered: number;
   /** How many of them the read has answered for. */
   readonly answered: number;
+  /** The source the cards were looked up in, or null before an answer named one. */
+  readonly source: MetadataSource | null;
 }
 
 const NOTHING: LibraryTallyState = {
@@ -33,6 +36,7 @@ const NOTHING: LibraryTallyState = {
   },
   registered: 0,
   answered: 0,
+  source: null,
 };
 
 export function useLibraryTally(kind: LibraryCardKind, enabled: boolean): LibraryTallyState {
@@ -51,5 +55,6 @@ export function useLibraryTally(kind: LibraryCardKind, enabled: boolean): Librar
     tally: tallyReadings(answers),
     registered: registeredCardCountFor(kind),
     answered: answers.length,
+    source: cardStatusSource(kind),
   };
 }

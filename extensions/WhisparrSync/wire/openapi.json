@@ -3386,6 +3386,16 @@
           "moreNotAnswered": {
             "type": "boolean",
             "default": false
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataSource"
+              }
+            ]
           }
         }
       },
@@ -4178,7 +4188,8 @@
           "alreadyThere",
           "skipped",
           "withNoFileRecorded",
-          "countedAt"
+          "countedAt",
+          "source"
         ],
         "type": "object",
         "properties": {
@@ -4201,6 +4212,9 @@
           "countedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "source": {
+            "$ref": "#/components/schemas/MetadataSource"
           }
         }
       },

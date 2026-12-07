@@ -6,11 +6,12 @@
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
-import type { LibraryCardKind, LibraryCardReading } from "../wire";
+import type { LibraryCardKind, LibraryCardReading, MetadataSource } from "../wire";
 import {
   cardIsRunning,
   cardStatusRefusal,
   cardStatusSettled,
+  cardStatusSource,
   readCardStatus,
   requestCardStatus,
   subscribeCardStatus,
@@ -31,6 +32,8 @@ export interface CardStatus {
    * any card, and the reason is stated once for the page rather than on every card.
    */
   readonly pageRefused: boolean;
+  /** The source the card was looked up in, or null before an answer named one. */
+  readonly source: MetadataSource | null;
 }
 
 export function useCardStatus(kind: LibraryCardKind, coveId: number, enabled: boolean): CardStatus {
@@ -54,10 +57,12 @@ export function useCardStatus(kind: LibraryCardKind, coveId: number, enabled: bo
     enabled ? cardStatusRefusal() !== "none" : false,
   );
 
+  const source = useSyncExternalStore(subscribe, () => (enabled ? cardStatusSource(kind) : null));
+
   useEffect(() => {
     if (!enabled) return undefined;
     return requestCardStatus(kind, coveId);
   }, [enabled, kind, coveId]);
 
-  return { reading, settled, running, pageRefused };
+  return { reading, settled, running, pageRefused, source };
 }

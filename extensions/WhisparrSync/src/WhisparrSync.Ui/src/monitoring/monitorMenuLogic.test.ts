@@ -226,16 +226,27 @@ describe("one refusal, one sentence", () => {
     }
   });
 
-  it("names the entity and the source a missing link is from", () => {
-    const menu = monitorMenu(
-      view({ kind: "performer", refusal: "noIdentityInThisNamespace", source: "thePornDb" }),
-      false,
-    );
-
-    expect(menu.reason).toBe(
+  it.each([
+    [
+      "noIdentityInThisNamespace",
       "Cove has no ThePornDB link for this performer, and your Whisparr finds performers only by ThePornDB. Link it to ThePornDB in Cove first.",
-    );
-  });
+    ],
+    [
+      "severalIdentitiesInThisNamespace",
+      "This performer has more than one ThePornDB link, naming different performers. Keep the right one and remove the others, on its page in Cove.",
+    ],
+    [
+      "callerMayNotReachThisEntity",
+      "Your account can't see this performer, so Cove left it alone.",
+    ],
+  ] as const)(
+    "states %s against the entity and the source its answer named",
+    (refusal, sentence) => {
+      const menu = monitorMenu(view({ kind: "performer", refusal, source: "thePornDb" }), false);
+
+      expect(menu.reason).toBe(sentence);
+    },
+  );
 
   it("keeps the control usable for a refusal that was one attempt failing", () => {
     for (const kind of [
