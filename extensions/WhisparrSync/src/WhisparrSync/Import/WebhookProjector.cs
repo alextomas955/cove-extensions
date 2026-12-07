@@ -53,6 +53,12 @@ internal static class WebhookProjector
             return new WebhookReading(WebhookProjectionOutcome.Ignored, eventType, null);
         }
 
+        // The instance delivers its feature movies and jav items through this same event.
+        if (ObjectAt(body, "movie") is { } item && !WhisparrPayloadReader.IsSceneOrUntyped(item))
+        {
+            return new WebhookReading(WebhookProjectionOutcome.Ignored, eventType, null);
+        }
+
         var file = ObjectAt(body, "movieFile");
         if (file is null || ValueOf(file, "path") is not { } path)
         {

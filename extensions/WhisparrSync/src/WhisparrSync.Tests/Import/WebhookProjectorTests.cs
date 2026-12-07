@@ -56,6 +56,22 @@ public sealed class WebhookProjectorTests
         Assert.Null(reading.Candidate.RemoteId);
     }
 
+    // The instance's other item types, spelled as its ItemType enum names them. The capture itself
+    // reads "Scene" and projects, above.
+    [Theory]
+    [InlineData("Movie")]
+    [InlineData("Jav")]
+    public void ADownloadOfAnItemOtherThanASceneIsIgnored(string itemType)
+    {
+        var body = Captured();
+        ((JsonObject)body["movie"]!)["itemType"] = itemType;
+
+        var reading = WebhookProjector.Read(MetadataSource.StashDb, body);
+
+        Assert.Equal(WebhookProjectionOutcome.Ignored, reading.Outcome);
+        Assert.Null(reading.Candidate);
+    }
+
     // Only the import delivery has been captured, so these spellings are not claimed to be the ones an
     // instance sends. What is fixed here is the rule that decides them: an event type this product has
     // not measured is ignored rather than acted on, whatever it is called.

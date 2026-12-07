@@ -101,6 +101,12 @@ internal static class HistoryProjector
             return new HistoryReading(HistoryProjectionOutcome.Ignored, eventType, null);
         }
 
+        // The instance records its feature movie and jav imports under this same event.
+        if (record["movie"] is JsonObject item && !WhisparrPayloadReader.IsSceneOrUntyped(item))
+        {
+            return new HistoryReading(HistoryProjectionOutcome.Ignored, eventType, null);
+        }
+
         if (ValueOf(record["data"] as JsonObject, "importedPath") is not { } path)
         {
             return new HistoryReading(HistoryProjectionOutcome.NoReadablePath, eventType, null);

@@ -64,6 +64,21 @@ public sealed class HistoryProjectorTests
                 .Candidate?.RemoteId);
 
     [Theory]
+    [InlineData("scene", true)]
+    [InlineData("movie", false)]
+    [InlineData("jav", false)]
+    public void OnlyASceneImportProjects(string itemType, bool projects)
+    {
+        var reading = HistoryProjector.Read(
+            MetadataSource.StashDb,
+            Embedding(new JsonObject { ["foreignId"] = "87316", ["itemType"] = itemType }));
+
+        Assert.Equal(
+            projects ? HistoryProjectionOutcome.Projected : HistoryProjectionOutcome.Ignored,
+            reading.Outcome);
+    }
+
+    [Theory]
     [InlineData("grabbed")]
     [InlineData("downloadFailed")]
     [InlineData("movieFileDeleted")]
