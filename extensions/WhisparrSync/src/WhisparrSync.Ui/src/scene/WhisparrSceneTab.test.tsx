@@ -238,6 +238,19 @@ test.each([
   expect(control(copy.SCENE_EXCLUDE).disabled).toBe(false);
 });
 
+test("an add the instance cannot place is stated on screen, not only inside the control", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/add", () =>
+    jsonResponse(answer({ refusal: "noAgreedRootForThisEntity" })),
+  );
+  await mount(view({ present: false, monitored: null }));
+
+  await user.click(control(copy.SCENE_ADD));
+
+  const stated = await screen.findAllByText(copy.NO_AGREED_ROOT_FOR_THIS_ENTITY);
+  expect(stated.filter((one) => one.closest("button") === null)).toHaveLength(1);
+});
+
 test("a confirmed search is stated only until the next verb starts", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", () => jsonResponse(answer({ searchIsWithWhisparr: true })));
