@@ -55,10 +55,6 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
     }
 
-    // One literal, so the route's in-flight derivation and the type the host enqueues cannot drift
-    // apart.
-    internal const string SyncLibraryJobId = "sync-library";
-
     // Enqueued non-exclusive. The count creates nothing and changes nothing, and it must not queue
     // behind an unrelated run this extension made exclusive.
     internal async Task<Results<Ok<SyncEnqueued>, ForbiddenProblem>> EnqueueSyncPreviewAsync(
@@ -451,7 +447,7 @@ public sealed partial class WhisparrSync
     private JobInfo? SyncRunInFlight(IJobService jobs)
         => jobs.GetAllJobs().FirstOrDefault(job =>
             string.Equals(
-                job.Type, OwnJobTypePrefix + SyncLibraryJobId, StringComparison.Ordinal)
+                job.Type, OwnJobTypePrefix + SyncLibraryJob.JobId, StringComparison.Ordinal)
             && job.Status is JobStatus.Pending or JobStatus.Running);
 
     private static async Task<SyncRefusalKind> SyncRefusalFor(
