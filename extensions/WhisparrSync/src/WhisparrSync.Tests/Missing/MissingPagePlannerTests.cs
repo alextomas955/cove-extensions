@@ -182,6 +182,19 @@ public sealed class MissingPagePlannerTests
     }
 
     [Fact]
+    public async Task AnInstanceThatAnsweredNothingWithinTheBoundIsHeldApartTheSameWay()
+    {
+        var instance = new RecordingWhisparrClient();
+        instance.TimingOut.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
+
+        var view = await PlannerOver()
+            .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
+
+        Assert.Equal(MissingRefusalKind.WhisparrCatalogueNotRead, view.Refusal);
+        Assert.Empty(view.Cards);
+    }
+
+    [Fact]
     public async Task AnEmptyCatalogueIsAMeasurementAndNotARefusal()
     {
         var instance = InstanceListing([]);

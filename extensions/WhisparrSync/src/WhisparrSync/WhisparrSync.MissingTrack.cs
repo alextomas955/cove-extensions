@@ -224,12 +224,12 @@ public sealed partial class WhisparrSync
         // The defaults the instance itself declares, read here rather than assumed: an add naming a
         // profile or a root the instance does not hold is refused by it.
         var profiles = await ReadOrNullAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct), "quality profile", target, log)
+            () => target.Instance.ReadQualityProfilesAsync(ct), "quality profile", target, log, ct)
             .ConfigureAwait(false);
         var roots = profiles is null
             ? null
             : await ReadOrNullAsync(
-                () => target.Instance.ReadRootFoldersAsync(ct), "root folder", target, log)
+                () => target.Instance.ReadRootFoldersAsync(ct), "root folder", target, log, ct)
                 .ConfigureAwait(false);
         if (profiles is null || roots is null)
         {
@@ -250,7 +250,9 @@ public sealed partial class WhisparrSync
                 : await target.Instance.TrackPerformerCatalogueAsync(foreignId, defaults, ct)
                     .ConfigureAwait(false);
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException)
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
         {
             WhisparrSyncLog.TrackRequestContained(
                 log,
@@ -273,13 +275,19 @@ public sealed partial class WhisparrSync
     // A read that did not arrive answers null, so the caller reports it as nothing sent rather than
     // failing the request. The line names which read it was: one member serves both.
     private static async Task<WhisparrResponse?> ReadOrNullAsync(
-        Func<Task<WhisparrResponse>> read, string named, MonitoringTarget target, ILogger log)
+        Func<Task<WhisparrResponse>> read,
+        string named,
+        MonitoringTarget target,
+        ILogger log,
+        CancellationToken ct)
     {
         try
         {
             return await read().ConfigureAwait(false);
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException)
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
         {
             WhisparrSyncLog.AddDefaultsReadContained(
                 log,

@@ -91,6 +91,10 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     // answer, and this is the absence of one.
     public HashSet<string> Unreachable { get; } = new(StringComparer.Ordinal);
 
+    // An instance that accepted the connection and answered nothing within the bound. The shipped
+    // client raises TaskCanceledException for it, as HttpClient raises for its own timeout.
+    public HashSet<string> TimingOut { get; } = new(StringComparer.Ordinal);
+
     // What the instance reads for every file a case hands it. Both are non-zero, because zero is
     // what it answers for a path it could read nothing off.
     private const int QualityRead = 7;
@@ -470,6 +474,12 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         if (Unreachable.Contains(verb))
         {
             throw new HttpRequestException("nothing answered");
+        }
+
+        if (TimingOut.Contains(verb))
+        {
+            throw new TaskCanceledException(
+                "The request outlived the bound on one attempt.", new TimeoutException());
         }
     }
 

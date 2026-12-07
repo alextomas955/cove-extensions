@@ -160,6 +160,20 @@ public sealed class MissingSceneActionTests
     }
 
     [Fact]
+    public async Task ACatalogueReadThatAnsweredNothingWithinTheBoundReadsAsNotHavingReachedWhisparr()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.TimingOut.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
+        var studioId = await StudioIn(host);
+
+        var result = await ReadResultAsync(
+            await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
+
+        Assert.Equal(MissingSceneActionRefusal.DidNotReachWhisparr, result.Refusal);
+        Assert.Empty(host.Client.Acting);
+    }
+
+    [Fact]
     public async Task TheBodyTheInstanceReceivesAcquiresNothing()
     {
         // The catalogue is read first, and an instance holding no entry for the entity is what

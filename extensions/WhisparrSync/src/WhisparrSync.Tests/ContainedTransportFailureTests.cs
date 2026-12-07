@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests;
 
@@ -126,6 +127,24 @@ public sealed class ContainedTransportFailureTests
 
         Assert.Equal(MissingTrackOutcome.Added, result.Outcome);
         Assert.Empty(host.Log.Entries);
+    }
+
+    // An instance that answers nothing within the bound raises a cancellation rather than a request
+    // failure, so the filter has to name that as well.
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.TrackStudioCatalogueAsync))]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync))]
+    public async Task ATrackRequestWhoseCallTimesOutEmitsOneLineAndStartsNothing(string timingOut)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.TimingOut.Add(timingOut);
+        var studio = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var result = await TrackAsync(host, studio);
+
+        Assert.Equal(MissingTrackOutcome.NotStarted, result.Outcome);
+        Assert.Single(host.Log.Entries);
     }
 
     private static BodyRecordingHandler TrackAddStoppingPartWay()
