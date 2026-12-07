@@ -319,6 +319,52 @@ public sealed class MissingMonitorAllTests
             Assert.Single(progress.Reports).SubTask);
     }
 
+    // A page the instance's own list could not be read for is not a page with nothing missing on it.
+    [Fact]
+    public async Task ARunWhoseCatalogueCouldNotBeReadStopsAndIsRecordedAsFailed()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await HostOverAsync(PagedCatalogue());
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Equal(
+            "0 monitored, 0 already monitored, 0 refused, then stopped at a page that could not be read.",
+            Assert.Single(progress.Reports).SubTask);
+    }
+
+    // Without the exclusion list the page carries the scenes the reader excluded in Whisparr, so
+    // marking it would want them again.
+    [Fact]
+    public async Task ARunWhosePageCouldNotSubtractTheExclusionsMarksNothing()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client.ExclusionListDoesNotArrive = true;
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Empty(FlipsIn(host));
+        Assert.Equal(
+            "0 monitored, 0 already monitored, 0 refused, then stopped at a page that could not be read.",
+            Assert.Single(progress.Reports).SubTask);
+    }
+
     // The discriminating control: one marked scene keeps the same run a completion, so the answer
     // above is about the refusals rather than about the driver.
     [Fact]

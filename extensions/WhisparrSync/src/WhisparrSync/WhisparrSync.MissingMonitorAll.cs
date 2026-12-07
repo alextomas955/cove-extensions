@@ -99,7 +99,8 @@ public sealed partial class WhisparrSync
 
     // Cancellation is rethrown after the summary is written, so the host classifies the run as
     // cancelled while the reader is still told what it managed to mark. A run the instance refused
-    // outright throws for the same reason, behind the cancellation so a stop stays a stop.
+    // outright, or one that stopped at a page it could not read, throws for the same reason, behind
+    // the cancellation so a stop stays a stop.
     private async Task RunMissingMonitorAllAsync(
         IReadOnlyDictionary<string, string> parameters,
         IServiceScopeFactory scopes,
@@ -124,7 +125,8 @@ public sealed partial class WhisparrSync
         progress.Report(1d, summary);
         ct.ThrowIfCancellationRequested();
 
-        if (run.Outcome == MissingBulkRunOutcome.EverythingRefused)
+        if (run.Outcome is MissingBulkRunOutcome.EverythingRefused
+            or MissingBulkRunOutcome.StoppedAtAnUnreadPage)
         {
             throw new InvalidOperationException(summary);
         }
