@@ -321,7 +321,6 @@ public static class MonitoringBulkJob
                 or MonitorRefusalKind.CallerMayNotReachThisEntity
                 or MonitorRefusalKind.NoIdentityInThisNamespace
                 or MonitorRefusalKind.SeveralIdentitiesInThisNamespace
-                or MonitorRefusalKind.CapabilityAbsentOnThisGeneration
                 or MonitorRefusalKind.NoQualityProfile
                 or MonitorRefusalKind.NoRootFolder
                 or MonitorRefusalKind.NoAgreedRootForThisEntity

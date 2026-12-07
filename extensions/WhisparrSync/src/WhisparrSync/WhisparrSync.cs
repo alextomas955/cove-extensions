@@ -33,12 +33,6 @@ public sealed partial class WhisparrSync : FullExtensionBase
     // The generator binds to this field by its ILogger type.
     private ILogger _log = NullLogger.Instance;
 
-    // The stored generation's enum name, or null while none is established. Volatile because
-    // GetUIManifest runs on host threads other than the one a settings save answers on, and a
-    // string because volatile takes no nullable enum. Null registers every surface, so a load that
-    // could not be made removes none.
-    private volatile string? _selectedGeneration;
-
     private bool ConfigurationResolved => _coveConfig is not null;
 
     private bool ScanServiceResolved { get; set; }
@@ -56,28 +50,19 @@ public sealed partial class WhisparrSync : FullExtensionBase
         base.ConfigureServices(services, context);
 
         // Singletons: a registration per request would be a handler pool per request.
-        services.AddSingleton<Whisparr3Gateway>();
-        services.AddSingleton<Whisparr2Gateway>();
-
-        // The instance's own lookup, so a studio held under a provider's code costs no second
-        // request. Holds nothing between calls and takes the instance per call.
-        services.AddSingleton<ISiteNumberPort>(
-            provider => new InstanceSiteNumberPort(
-                provider.GetRequiredService<Whisparr2Gateway>()));
+        services.AddSingleton<WhisparrGateway>();
 
         // The host stands the AddHttpClient stack up before this call.
         services.AddHttpClient<WhisparrTransport>(WhisparrTransport.Configure)
             .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler)
             .AddTypedClient((http, provider) => new WhisparrTransport(
-                http, provider.GetRequiredService<Whisparr3Gateway>(), _log));
+                http, provider.GetRequiredService<WhisparrGateway>(), _log));
 
-        // Which generation is connected is a stored setting read per request, so an instance
-        // registered here would predate the connection it describes.
+        // The address and key are a stored setting read per request, so an instance registered here
+        // would predate the connection it describes.
         services.AddTransient<IWhisparrInstanceFactory>(services => new WhisparrInstanceFactory(
             services.GetRequiredService<WhisparrTransport>(),
-            services.GetRequiredService<Whisparr3Gateway>(),
-            services.GetRequiredService<Whisparr2Gateway>(),
-            services.GetRequiredService<ISiteNumberPort>(),
+            services.GetRequiredService<WhisparrGateway>(),
             _log));
 
         services.AddSingleton(TimeProvider.System);
@@ -86,7 +71,10 @@ public sealed partial class WhisparrSync : FullExtensionBase
             services.GetRequiredService<OptionsStore>(),
             services.GetRequiredService<ICredentialPort>(),
             services.GetRequiredService<IWhisparrInstanceFactory>(),
-            _log));
+            _log)
+        {
+            Sources = services.GetRequiredService<MetadataSourcePort>(),
+        });
         services.AddScoped(services => new BackgroundWork(
             services.GetRequiredService<IJobService>(),
             services.GetRequiredService<IServiceScopeFactory>()));
@@ -124,10 +112,11 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         // Singletons because each holds state spanning more than one request. Per scope the write
         // gate would serialise nothing, the registration gate would not close a window spanning two
-        // requests, the root cache would take a reading per delivered file, and the preview slot
+        // requests, a locked metadata source would be asked for again on every request, the root cache would take a reading per delivered file, and the preview slot
         // would be filled by a background run the later reader never sees.
         services.AddSingleton(_ => new OptionsWriteGate(_log));
         services.AddSingleton(_ => new RegistrationGate());
+        services.AddSingleton(_ => new MetadataSourcePort(_log));
         services.AddSingleton(services => new ReportedRootCache(services.GetRequiredService<TimeProvider>()));
         services.AddSingleton(services => new SyncPreviewCache(services.GetRequiredService<TimeProvider>()));
         services.AddScoped<IImportPathPort, ImportPathPort>();
@@ -198,38 +187,12 @@ public sealed partial class WhisparrSync : FullExtensionBase
             LogNoMetadataServerService();
         }
 
-        await ReadStoredGenerationAsync(services, ct).ConfigureAwait(false);
-
         await base.InitializeAsync(services, ct).ConfigureAwait(false);
     }
 
     // A factory over this instance: the host hands an extension its store through
-    // IStatefulExtension.SetStore and registers it in no container. Each load publishes the
-    // generation it established, which the manifest reads; it is built synchronously on a host
-    // thread and can read nothing else.
-    internal OptionsStore NewOptionsStore()
-        => new(Store, _log, generation => _selectedGeneration = generation);
-
-    // Reads the store once at load, so the manifest has a generation to register for. A store
-    // that could not be read leaves the generation unestablished and the extension still loads.
-    // Scoped for the reason CanObtain records.
-    private async Task ReadStoredGenerationAsync(IServiceProvider services, CancellationToken ct)
-    {
-        try
-        {
-            using var scope = services.GetRequiredService<IServiceScopeFactory>().CreateScope();
-            await scope.ServiceProvider
-                .GetRequiredService<OptionsStore>()
-                .LoadAsync(ct)
-                .ConfigureAwait(false);
-        }
-#pragma warning disable CA1031 // Load-time read: an unreadable store is the answer, not a fault.
-        catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
-        {
-            LogNoStoredGeneration();
-        }
-    }
+    // IStatefulExtension.SetStore and registers it in no container.
+    internal OptionsStore NewOptionsStore() => new(Store, _log);
 
     // The host copies its own scoped registrations into the extension container and builds it
     // with scope validation on, so resolving one from the provider handed to InitializeAsync throws

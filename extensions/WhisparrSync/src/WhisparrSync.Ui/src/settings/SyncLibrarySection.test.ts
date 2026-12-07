@@ -28,13 +28,10 @@ import {
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
-  SYNC_REGISTERS_THE_STUDIOS_YOU_OWN,
-  SYNC_SITE_SKIPPED_CANNOT_BE_REGISTERED,
   SYNC_SKIPPED_CANNOT_BE_REGISTERED,
   SYNC_SKIPPED_CANNOT_BE_IDENTIFIED,
 } from "../common/ui/copy";
 import { deriveAsyncRegionState, type AsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { syncSentences } from "./syncLibraryLogic";
 
 vi.mock("@cove-extensions/ui-shared", async () => {
   const { createElement: h } = await import("react");
@@ -118,7 +115,6 @@ const COUNTS: SyncPreviewView = {
   alreadyThere: 0,
   skipped: 1648,
   withNoFileRecorded: 0,
-  registers: "scenes",
   countedAt: new Date(NOW - 30 * 60_000).toISOString(),
 };
 
@@ -150,8 +146,6 @@ function section(overrides: {
     started: overrides.started ?? false,
     refused: overrides.refused ?? false,
     monitorAlso: overrides.monitorAlso ?? false,
-    // Derived from the counts given, the one way the page derives them.
-    sentences: syncSentences(overrides.counts?.registers ?? null),
     onMonitorAlso: overrides.onMonitorAlso ?? (() => undefined),
     onSync: overrides.onSync ?? (() => undefined),
   });
@@ -392,8 +386,6 @@ describe("every way a count can fail leaves the same failed state", () => {
 
 const CONTENT: AsyncRegionState = { status: "content", outage: false };
 
-const COUNTS_ON_THE_OTHER_GENERATION: SyncPreviewView = { ...COUNTS, registers: "sites" };
-
 const PAGE_COULD_NOT_READ_THE_CONNECTION =
   "Cove could not read the stored connection, so nothing here can act on it yet.";
 
@@ -465,16 +457,10 @@ describe("the monitor choice", () => {
     expect(hostCalls).toEqual([]);
   });
 
-  test("it reads the same on either generation", async () => {
-    const scenes = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
-    const sites = await renderNode(
-      section({ counts: COUNTS_ON_THE_OTHER_GENERATION, preview: CONTENT }),
-    );
+  test("it names itself and states what monitoring does not do by itself", async () => {
+    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
 
-    // One equality rather than two presence checks: what has to hold is that the two reads are the
-    // same, and a pair of separate checks would pass on two different renderings.
-    expect(monitorGroup(sites)).toEqual(monitorGroup(scenes));
-    expect(monitorGroup(scenes)).toEqual({
+    expect(monitorGroup(host)).toEqual({
       name: SYNC_ALSO_MONITOR,
       helper: MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
       disabled: false,
@@ -690,7 +676,6 @@ describe("nothing the host says about the run reaches a reader", () => {
         started: sync.started,
         refused: sync.refused,
         monitorAlso: sync.monitorAlso,
-        sentences: syncSentences(sync.read?.view?.registers ?? null),
         onMonitorAlso: sync.chooseMonitorAlso,
         onSync: sync.sync,
       });
@@ -721,70 +706,18 @@ describe("nothing the host says about the run reaches a reader", () => {
   });
 });
 
-describe("the section reads in the noun the run registers", () => {
-  test("a read answering sites states the studio sentences and none of the scene ones", async () => {
-    const host = await renderNode(
-      section({ counts: COUNTS_ON_THE_OTHER_GENERATION, preview: CONTENT }),
-    );
-
-    expect(host.textContent).toContain(SYNC_REGISTERS_THE_STUDIOS_YOU_OWN);
-    expect(host.textContent).toContain(SYNC_SITE_SKIPPED_CANNOT_BE_REGISTERED);
-    expect(host.textContent).not.toContain(SYNC_REGISTERS_THE_SCENES_YOU_OWN);
-    expect(host.textContent).not.toContain(SYNC_SKIPPED_CANNOT_BE_REGISTERED);
-  });
-
-  test("a read answering scenes states the scene sentences and none of the studio ones", async () => {
+describe("the section's own sentences", () => {
+  test("it states what a run registers and what a reader can do about the skipped row", async () => {
     const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
 
     expect(host.textContent).toContain(SYNC_REGISTERS_THE_SCENES_YOU_OWN);
     expect(host.textContent).toContain(SYNC_SKIPPED_CANNOT_BE_REGISTERED);
-    expect(host.textContent).not.toContain(SYNC_REGISTERS_THE_STUDIOS_YOU_OWN);
-    expect(host.textContent).not.toContain(SYNC_SITE_SKIPPED_CANNOT_BE_REGISTERED);
   });
 
-  // A site's published file count says whether it recorded any file, not whether every file the
-  // reader owns for it was handed over, so the studio run never says there is nothing left.
-  test("a fully held library leaves the studio control pressable and claims nothing", async () => {
-    const host = await renderNode(
-      section({
-        counts: { ...COUNTS_ON_THE_OTHER_GENERATION, notYetThere: 0, alreadyThere: 412 },
-        preview: CONTENT,
-      }),
-    );
+  test("the four count rows carry their labels in order", async () => {
+    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
 
-    expect(syncButton(host).disabled).toBe(false);
-    expect(syncButton(host).textContent).not.toContain(SYNC_NOTHING_LEFT_TO_SYNC);
-  });
-
-  test("the confirmation opened on a sites read carries the studio prose", async () => {
-    const host = await renderNode(
-      section({
-        counts: COUNTS_ON_THE_OTHER_GENERATION,
-        preview: CONTENT,
-        monitorAlso: true,
-      }),
-    );
-
-    await press(syncButton(host));
-
-    const opened = dialog();
-    expect(opened?.textContent).toContain("Offers 5,898 studios to Whisparr");
-    expect(opened?.textContent).toContain("The scenes you own on them are marked monitored.");
-    expect(opened?.textContent).toContain("downloads nothing.");
-    expect(opened?.textContent).not.toContain("scenes you own to Whisparr");
-  });
-
-  test("the four count rows carry the same labels whichever the read answers", async () => {
-    const scenes = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
-    const sites = await renderNode(
-      section({ counts: COUNTS_ON_THE_OTHER_GENERATION, preview: CONTENT }),
-    );
-
-    // Each row puts its noun in the value it states, so one label set serves either read.
-    expect(countRows(sites).map((row) => row.label)).toEqual(
-      countRows(scenes).map((row) => row.label),
-    );
-    expect(countRows(sites).map((row) => row.label)).toEqual([
+    expect(countRows(host).map((row) => row.label)).toEqual([
       SYNC_NOT_YET_IN_WHISPARR,
       SYNC_ALREADY_IN_WHISPARR,
       SYNC_NO_FILE_RECORDED,

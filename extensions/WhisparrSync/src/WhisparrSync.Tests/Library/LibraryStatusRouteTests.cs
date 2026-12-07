@@ -14,15 +14,8 @@ namespace WhisparrSync.Tests.Library;
 // send, or reachable by a caller the declaration excludes.
 public sealed class LibraryStatusRouteTests
 {
-    // An identifier a scene is stored under in v3's namespace.
+    // An identifier a scene is stored under in the StashDB namespace.
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
-
-    // The per-scene route answers a list, of one row where the instance holds the scene.
-
-    // The spelling this library holds v2's identity rows under.
-    private const string V2Endpoint = "theporndb.net/graphql";
-
-    private const string V2RemoteId = "5f7c1d90-2a3b-4c6d-8e91-0b2f4a6d8c13";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -158,7 +151,7 @@ public sealed class LibraryStatusRouteTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Excluded.Add(FirstScene);
         host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync), MonitorHost.Json(404, ""));
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(404, ""));
         var videoId = await host.SeedStudioSceneAsync(
             await host.SeedStudioAsync(null, null), MonitorHost.StoredEndpoint, FirstScene);
 
@@ -166,23 +159,6 @@ public sealed class LibraryStatusRouteTests
 
         Assert.Equal(
             new LibraryCardReading(true, false, null, false), Assert.Single(view.Rows).Reading);
-    }
-
-    [Fact]
-    public async Task AGenerationReadingNoSceneRecordRefusesRatherThanThrows()
-    {
-        Assert.DoesNotContain(
-            WhisparrCapability.ReadSceneStatus,
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V2));
-
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        var videoId = await host.SeedStudioSceneAsync(
-            await host.SeedStudioAsync(null, null), MonitorHost.StoredEndpoint, FirstScene);
-
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("video", Asking(videoId)));
-
-        Assert.Empty(view.Rows);
-        Assert.Equal(LibraryStatusRefusalKind.WhisparrCannotAnswerForThisKind, view.Refusal);
     }
 
     [Fact]
@@ -197,55 +173,15 @@ public sealed class LibraryStatusRouteTests
         Assert.Equal(LibraryStatusRefusalKind.NoInstanceConnected, view.Refusal);
     }
 
-    // The capability table is the evidence. A handler asking which generation is connected would
-    // answer the same refusal and would go on answering it after the generation gained the role.
+    // An answer that is not a list of entities establishes nothing. Read as an absence it would draw
+    // a badge saying the instance holds no such entity, on a body that named none.
     [Fact]
-    public async Task AGenerationRegisteringNoRoleForTheKindRefusesRatherThanThrows()
-    {
-        Assert.DoesNotContain(
-            WhisparrCapability.MonitorPerformer,
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V2));
-
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        var performer = await host.SeedPerformerAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("performer", Asking(performer)));
-
-        Assert.Empty(view.Rows);
-        Assert.Equal(LibraryStatusRefusalKind.WhisparrCannotAnswerForThisKind, view.Refusal);
-    }
-
-    // Driven by the lookup answer through the shipped client over a byte-level stub, so each case
-    // runs the real lookup and the real parse. A lookup naming no site the instance holds is the
-    // instance answering that it holds none, which the card states rather than leaving unestablished.
-    [Theory]
-    [InlineData("[]")]
-    [InlineData(
-        """[{"tvdbId":3372,"title":"Vixen","titleSlug":"vixen"},{"tvdbId":3373,"title":"Vixen 2","titleSlug":"vixen-2"}]""")]
-    public async Task AnIdentifierTheInstanceHoldsNoSiteUnderIsStatedAsHeldByNothing(string lookup)
+    public async Task AnAnswerThatIsNotAListOfEntitiesEstablishesNeitherMember()
     {
         await using var host = await MonitorHost.CreateAsync(
-            generation: WhisparrGeneration.V2,
-            bytes: BodyRecordingHandler.Answering(HttpStatusCode.OK, lookup));
-        var studioId = await host.SeedStudioAsync(V2Endpoint, V2RemoteId);
-
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
-
-        Assert.Equal(new LibraryCardReading(false, false, null), Assert.Single(view.Rows).Reading);
-        Assert.Equal(LibraryStatusRefusalKind.None, view.Refusal);
-    }
-
-    // An answer that is not a list of sites establishes nothing. Read as an absence it would draw a
-    // badge saying the instance holds no such site, on a body no instance spoke a site in.
-    [Fact]
-    public async Task AnAnswerThatIsNotAListOfSitesEstablishesNeitherMember()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            generation: WhisparrGeneration.V2,
             bytes: BodyRecordingHandler.Answering(
                 HttpStatusCode.OK, """{"message":"not a list"}"""));
-        var studioId = await host.SeedStudioAsync(V2Endpoint, V2RemoteId);
+        var studioId = await StudioIn(host);
 
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
 
@@ -319,12 +255,6 @@ public sealed class LibraryStatusRouteTests
         public Task<ProviderIdentityLookup> LookUpByNameAsync(
             WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
             => throw Reached();
-
-        public Task<int?> ResolveNumericSceneIdAsync(string providerSceneId, CancellationToken ct)
-            => throw Reached();
-
-        public Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(
-            string providerSiteId, CancellationToken ct) => throw Reached();
 
         public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
             WhisparrEntityKind kind, string providerEntityId, CancellationToken ct) => throw Reached();

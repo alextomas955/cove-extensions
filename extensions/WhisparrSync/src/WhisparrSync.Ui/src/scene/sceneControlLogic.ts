@@ -30,7 +30,6 @@ import {
   SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
   STOP_MONITORING_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
-  WHISPARR_KEEPS_NO_RECORD_OF_THESE,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
 
@@ -91,7 +90,6 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   noIdentityInThisNamespace: NO_IDENTITY_IN_THIS_NAMESPACE,
   severalIdentitiesInThisNamespace: SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
-  capabilityAbsentOnThisGeneration: WHISPARR_KEEPS_NO_RECORD_OF_THESE,
   didNotReachWhisparr: WHISPARR_STATUS_COULD_NOT_BE_READ,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: null,
@@ -111,7 +109,6 @@ const PLACE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, VerbRefusalPlace> = {
   noInstanceConnected: "sharedNotice",
   noIdentityInThisNamespace: "sharedNotice",
   severalIdentitiesInThisNamespace: "sharedNotice",
-  capabilityAbsentOnThisGeneration: "sharedNotice",
   didNotReachWhisparr: "statusLine",
   instanceRefused: "statusLine",
   instanceOffersNoQualityProfile: "add",
@@ -129,7 +126,6 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   noIdentityInThisNamespace: NO_IDENTITY_IN_THIS_NAMESPACE,
   severalIdentitiesInThisNamespace: SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
-  capabilityAbsentOnThisGeneration: WHISPARR_KEEPS_NO_RECORD_OF_THESE,
   didNotReachWhisparr: ACTION_DID_NOT_REACH_WHISPARR,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,

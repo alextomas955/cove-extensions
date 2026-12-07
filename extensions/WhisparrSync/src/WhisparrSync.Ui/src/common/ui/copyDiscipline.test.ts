@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import * as copy from "./copy";
 import { describeRefusal, REFUSAL_KINDS } from "./refusalLogic";
 
-// Whisparr's two generations carry different entity models. That split must not reach a user, so
-// none of these words may appear in shipped copy.
+// Whisparr's API models a scene as a movie. That model must not reach a user, so none of these
+// words may appear in shipped copy.
 const MODEL_SPLIT_VOCABULARY = ["movie", "series", "episode", "season"];
 
 // Phrasings the spec forbids outright. They name a generic failure where the product owes a
@@ -23,18 +23,6 @@ const FORBIDDEN_ANYWHERE = [
   "older version",
 ];
 
-// Phrasings that point the reader at a setting. Forbidden only for a capability the connected
-// generation lacks, where no setting would enable it. The not-configured kind's own affordance is
-// to name the setting, so it is not checked against this list.
-const FORBIDDEN_IN_A_CAPABILITY_GAP = [
-  "setting",
-  "settings",
-  "enable",
-  "turn on",
-  "configure",
-  "preferences",
-];
-
 // The kind whose sentence the surface writes, because its affordance is to name the surface's own
 // setting. Every other kind carries a specified sentence.
 const SENTENCE_SUPPLIED_BY_THE_SURFACE = ["notConfigured"];
@@ -49,9 +37,9 @@ function contains(sentence: string, phrase: string): boolean {
 }
 
 describe("neither metadata source is named in the copy", () => {
-  // Which source answers follows the connected generation, so a name written into a sentence is
-  // wrong on the other generation. The server names the source it read a page from, and the
-  // surface renders that; no sentence here may carry one.
+  // Which source answers follows the connected instance's own metadata source, so a name written
+  // into a sentence is wrong for an instance reading the other. The server names the source it read
+  // a page from, and the surface renders that; no sentence here may carry one.
   const SOURCE_NAMES = ["StashDB", "ThePornDB"];
 
   it("names neither source in any copy constant", () => {
@@ -63,7 +51,7 @@ describe("neither metadata source is named in the copy", () => {
   });
 });
 
-describe("the two generations' entity models never reach a user's eyes", () => {
+describe("Whisparr's own entity model never reaches a user's eyes", () => {
   it("keeps the model-split vocabulary out of every copy constant", () => {
     expect(CONSTANTS.length).toBeGreaterThan(0);
     for (const [name, sentence] of CONSTANTS) {
@@ -74,20 +62,12 @@ describe("the two generations' entity models never reach a user's eyes", () => {
   });
 });
 
-describe("a capability gap is never worded as a fault or a fix", () => {
+describe("no sentence names a generic failure or advises a different version", () => {
   it("keeps the forbidden phrasings out of every copy constant", () => {
     for (const [name, sentence] of CONSTANTS) {
       for (const phrase of FORBIDDEN_ANYWHERE) {
         expect(contains(sentence, phrase), `${name} says "${phrase}"`).toBe(false);
       }
-    }
-  });
-
-  it("points the reader at no setting for a capability the generation does not have", () => {
-    const sentence = describeRefusal("versionCapability").sentence;
-    expect(sentence).not.toBeNull();
-    for (const phrase of FORBIDDEN_IN_A_CAPABILITY_GAP) {
-      expect(contains(sentence ?? "", phrase), `the version gap says "${phrase}"`).toBe(false);
     }
   });
 });
@@ -193,20 +173,18 @@ describe("the selection count reads at zero, one and many", () => {
 });
 
 describe("the confirmation names what the choice covers and what it costs", () => {
-  it("names one entity at one, and both consequences where the choice cannot be taken back", () => {
-    const message = copy.allScenesConfirmation(1, true);
+  it("names one entity at one, what the choice costs, and that it cannot be taken back", () => {
+    const message = copy.allScenesConfirmation(1);
 
     expect(message).toContain("1 entity.");
     expect(message).toContain(copy.ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
     expect(message).toContain(copy.ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   });
 
-  it("names the count at many, and leaves out the door that is not one", () => {
-    const message = copy.allScenesConfirmation(12, false);
+  it("names the count at many", () => {
+    const message = copy.allScenesConfirmation(12);
 
     expect(message).toContain("12 entities.");
-    expect(message).toContain(copy.ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
-    expect(message).not.toContain(copy.ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   });
 
   it("names what the search covers and that it takes files in", () => {
@@ -219,67 +197,5 @@ describe("the confirmation names what the choice covers and what it costs", () =
 
     // The search writes no flag, so the scope's consequences must not appear.
     expect(message).not.toContain(copy.ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
-  });
-});
-
-// The sync sentences that must name one noun and not the other. A run registers scenes or studios,
-// and the monitor choice marks scenes either way, so a sentence rendered on both passes that names
-// either noun is wrong on one of them.
-//
-// Only the sentences making a claim are listed. The ones naming neither noun are the ordinary case
-// and are not enumerated: a roster of them would have to be edited for every sentence the section
-// gains, and it would report that edit rather than any defect.
-const RENDERED_BY_THE_SYNC_SECTION = {
-  // One declaration per noun: the scene one, then the studio one.
-  pairedByWhatTheRunRegisters: [
-    ["SYNC_REGISTERS_THE_SCENES_YOU_OWN", "SYNC_REGISTERS_THE_STUDIOS_YOU_OWN"],
-    ["SYNC_SKIPPED_CANNOT_BE_REGISTERED", "SYNC_SITE_SKIPPED_CANNOT_BE_REGISTERED"],
-    ["SYNC_NEEDS_A_COUNT_FIRST", "SYNC_SITE_NEEDS_A_COUNT_FIRST"],
-    ["SYNC_DOWNLOADS_NOTHING", "SYNC_SITE_DOWNLOADS_NOTHING"],
-    ["SYNC_OFFERS_ONE_SCENE", "SYNC_OFFERS_ONE_SITE"],
-  ],
-
-  // Rendered on the scene pass alone, so it names that noun and has no studio counterpart. The
-  // site pass states no such sentence: what the instance publishes per site does not say whether a
-  // site's files are all handed over, so its control never claims there is nothing left.
-  renderedOnTheScenePassAlone: ["SYNC_NOTHING_LEFT_TO_SYNC"],
-
-  // Names what monitoring reaches, which is a scene whatever the run registers.
-  namesWhatMonitoringReaches: [
-    "MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF",
-    "SYNC_SITE_ALSO_MONITORS_THE_SCENES_ON_THEM",
-  ],
-};
-
-function sentenceOf(name: string): string {
-  const found = CONSTANTS.find(([declared]) => declared === name);
-  if (found === undefined) throw new Error(`copy.ts declares no string constant ${name}`);
-  return found[1];
-}
-
-describe("a sync sentence names the noun its own pass registers", () => {
-  it("names both nouns in every pair, one apiece", () => {
-    for (const [scene, studio] of RENDERED_BY_THE_SYNC_SECTION.pairedByWhatTheRunRegisters) {
-      expect(contains(sentenceOf(scene), "scene"), `${scene} names no scene`).toBe(true);
-      expect(contains(sentenceOf(scene), "studio"), `${scene} names a studio`).toBe(false);
-      expect(contains(sentenceOf(studio), "studio"), `${studio} names no studio`).toBe(true);
-      expect(contains(sentenceOf(studio), "scene"), `${studio} names a scene`).toBe(false);
-    }
-  });
-
-  it("names a scene in what only the scene pass renders", () => {
-    for (const name of RENDERED_BY_THE_SYNC_SECTION.renderedOnTheScenePassAlone) {
-      expect(contains(sentenceOf(name), "scene"), `${name} names no scene`).toBe(true);
-      expect(contains(sentenceOf(name), "studio"), `${name} names a studio`).toBe(false);
-    }
-  });
-
-  it("names a scene wherever it says what monitoring reaches", () => {
-    for (const name of RENDERED_BY_THE_SYNC_SECTION.namesWhatMonitoringReaches) {
-      expect(contains(sentenceOf(name), "scene"), `${name} names no scene`).toBe(true);
-      expect(contains(sentenceOf(name), "studio"), `${name} says a studio is monitored`).toBe(
-        false,
-      );
-    }
   });
 });

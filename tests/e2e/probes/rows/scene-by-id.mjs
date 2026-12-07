@@ -1,14 +1,14 @@
-// Settles whether the pinned v3 build serves a scene by its own id, which is the call a consumer
+// Settles whether the pinned build serves a scene by its own id, which is the call a consumer
 // makes once it holds an id and nothing else.
 //
-// A scene is addressed as a MOVIE carrying `itemType: "scene"` - this generation publishes no
+// A scene is addressed as a MOVIE carrying `itemType: "scene"` - the build publishes no
 // `scene` area at all - so the route under test is the movie one.
 //
-// v3 answers an unmatched path with its single-page frontend rather than a miss, so a JSON body
+// The instance answers an unmatched path with its single-page frontend rather than a miss, so a JSON body
 // whose `id` is the one that was asked for is the weakest assertion that means anything here. The
 // same call against an id nothing holds is recorded beside it, so the record states what an absence
 // looks like on this build instead of leaving it to be assumed.
-const MOVIE_PATH = "/api/v3/movie";
+const MOVIE_PATH = "/api/v5/movie";
 
 // Above anything the history seed creates, so it addresses nothing on a freshly booted instance.
 const ABSENT_ID = 987_654_321;
@@ -28,7 +28,7 @@ const observeResponse = (response) => ({
  * instance, so every result below is a statement about the route.
  */
 async function resolveSeededId(ctx, api) {
-  const fromHistory = ctx.whisparr.v3.history?.readBack?.json?.records?.[0]?.movieId;
+  const fromHistory = ctx.whisparr.history?.readBack?.json?.records?.[0]?.movieId;
   if (typeof fromHistory === "number") {
     return { id: fromHistory, source: "history read-back", catalogue: null };
   }
@@ -49,19 +49,18 @@ async function resolveSeededId(ctx, api) {
 
 export const row = {
   id: "scene-by-id",
-  label:
-    "Does the pinned v3 build answer GET /api/v3/movie/{id} with the entity that was asked for",
+  label: "Does the pinned build answer GET /api/v5/movie/{id} with the entity that was asked for",
   requires: {
     // Whisparr containers join the Cove instance's own network, so a row asking for one asks for both.
     cove: true,
-    whisparr: ["v3"],
+    whisparr: true,
     seedHistory: true,
     support: [],
     network: false,
     live: false,
   },
   async run(ctx) {
-    const api = ctx.whisparr.apiFor("v3");
+    const api = ctx.whisparr.api;
     const { id, source, catalogue } = await resolveSeededId(ctx, api);
     if (id === null) {
       throw new Error(

@@ -48,18 +48,18 @@ public interface ILibraryCardIdentityPort
     /// carried with a blank, so a caller has nothing to send for it.
     /// </remarks>
     Task<IReadOnlyList<LibraryCardIdentity>> ResolveAsync(
-        IReadOnlyList<int> coveIds, WhisparrGeneration generation, CancellationToken ct);
+        IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct);
 
     /// <summary>
     /// What the one scene <paramref name="coveId"/> names is known by in
-    /// <paramref name="generation"/>'s namespace, or why it is known by nothing.
+    /// <paramref name="source"/>'s namespace, or why it is known by nothing.
     /// </summary>
     /// <remarks>
     /// Answered for a caller acting on one scene, which owes the reader the reason. A page read
     /// takes <see cref="ResolveAsync"/> instead, where an unresolved card is simply absent.
     /// </remarks>
     Task<SceneCardIdentity> ResolveOneAsync(
-        int coveId, WhisparrGeneration generation, CancellationToken ct);
+        int coveId, MetadataSource source, CancellationToken ct);
 }
 
 // Binds the base DbContext: this extension compiles against the host's entity assembly but not
@@ -74,7 +74,7 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
     : ILibraryCardIdentityPort
 {
     public async Task<IReadOnlyList<LibraryCardIdentity>> ResolveAsync(
-        IReadOnlyList<int> coveIds, WhisparrGeneration generation, CancellationToken ct)
+        IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(coveIds);
 
@@ -84,7 +84,7 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
             return [];
         }
 
-        var named = await NamedIn(wanted, generation, ct).ConfigureAwait(false);
+        var named = await NamedIn(wanted, source, ct).ConfigureAwait(false);
         var matched = named
             .Where(rows => rows.Value.Count == 1)
             .ToDictionary(rows => rows.Key, rows => rows.Value[0]);
@@ -96,14 +96,14 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
     }
 
     public async Task<SceneCardIdentity> ResolveOneAsync(
-        int coveId, WhisparrGeneration generation, CancellationToken ct)
+        int coveId, MetadataSource source, CancellationToken ct)
     {
         if (coveId < 1)
         {
             return SceneCardIdentity.Unmatched;
         }
 
-        var named = await NamedIn([coveId], generation, ct).ConfigureAwait(false);
+        var named = await NamedIn([coveId], source, ct).ConfigureAwait(false);
         if (!named.TryGetValue(coveId, out var carried) || carried.Count == 0)
         {
             return SceneCardIdentity.Unmatched;
@@ -117,10 +117,10 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
     // The distinct identifiers each video carries in the namespace, so a caller can tell a video
     // named by nothing from one named by several.
     private async Task<Dictionary<int, IReadOnlyList<string>>> NamedIn(
-        IReadOnlyList<int> wanted, WhisparrGeneration generation, CancellationToken ct)
+        IReadOnlyList<int> wanted, MetadataSource source, CancellationToken ct)
     {
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var namespaced = IdentityEndpoint.PreferredFor(generation, stored.MetadataProviderEndpoints);
+        var namespaced = IdentityEndpoint.PreferredFor(source, stored.MetadataProviderEndpoints);
 
         var carried = await db.Set<VideoRemoteId>()
             .AsNoTracking()

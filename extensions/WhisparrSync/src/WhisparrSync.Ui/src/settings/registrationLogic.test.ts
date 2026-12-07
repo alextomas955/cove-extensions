@@ -28,11 +28,9 @@ const REGISTERED = `${HOST}${ROUTE}`;
 
 function callback(overrides: Partial<CallbackView>): CallbackView {
   return {
-    generation: "v3",
     status: "notCheckedYet",
     copyableAddress: COPYABLE,
     registeredAddress: REGISTERED,
-    secretTravelsOutOfBand: true,
     lastEventSecretPosition: null,
     missingSetting: null,
     refusal: null,

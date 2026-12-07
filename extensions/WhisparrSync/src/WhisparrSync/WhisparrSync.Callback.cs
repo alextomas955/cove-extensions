@@ -13,9 +13,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -53,14 +53,14 @@ public sealed partial class WhisparrSync
 
     // Authenticated by a secret this product minted, the caller being another application rather
     // than a Cove user. Either position is accepted: an address pasted by hand has nowhere but the
-    // query to carry one. Neither generation signs a delivery, so the secret is the whole of the
+    // query to carry one. The instance signs no delivery, so the secret is the whole of the
     // authentication, and on a Cove with its own authentication disabled nothing else stands in
     // front of this route.
     //
     // Runs as System: the caller carries no principal, and Cove's query filters answer an anonymous
     // reader with zero rows and no error, reporting the stored secret as absent and refusing every
     // delivery. The body is read only after the secret matches, so an unauthenticated delivery
-    // reaches no allocation, no filesystem probe and no host call. The answer names no path and does
+    // reaches no allocation, no filesystem probe, no host call and no request to the instance. The answer names no path and does
     // not say whether a file was found, which would make this a filesystem probe.
     internal static async Task<Results<Ok<ImportAcknowledgement>, BadRequest, UnauthorizedHttpResult>> CallbackAsync(
         HttpContext http,
@@ -73,7 +73,6 @@ public sealed partial class WhisparrSync
 
         var presented = CallbackSecret.PresentedIn(
             http.Request.Headers[CallbackSecret.CustomHeaderName],
-            http.Request.Headers.Authorization,
             http.Request.Query[CallbackAddress.SecretQueryParameter]);
 
         var authenticated = presented is not null
@@ -95,16 +94,8 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        var generation = WebhookProjector.GenerationOf(http.Request.Headers.UserAgent);
-        if (generation is null)
-        {
-            return TypedResults.BadRequest();
-        }
-
-        // Read outside the scope: the projection is pure, and a body that produces no candidate must
-        // not open one.
-        var reading = WebhookProjector.Read(generation.Value, body);
-        if (reading.Outcome == WebhookProjectionOutcome.Unreadable)
+        // A body that names no event is refused before the instance is asked anything.
+        if (WebhookProjector.Read(null, body).Outcome == WebhookProjectionOutcome.Unreadable)
         {
             return TypedResults.BadRequest();
         }
@@ -115,13 +106,16 @@ public sealed partial class WhisparrSync
             await RecordSecretPositionAsync(
                 services.GetRequiredService<OptionsStore>(),
                 services.GetRequiredService<OptionsWriteGate>(),
-                generation.Value,
                 position,
                 ct).ConfigureAwait(false);
 
+            var reading = WebhookProjector.Read(
+                await DeliverySourceAsync(services.GetRequiredService<WhisparrAccess>(), ct)
+                    .ConfigureAwait(false),
+                body);
             if (reading.Outcome == WebhookProjectionOutcome.Ignored)
             {
-                NoteIgnoredEventType(log, generation.Value, reading.EventType);
+                NoteIgnoredEventType(log, reading.EventType);
                 return ImportEventOutcome.Ignored;
             }
 
@@ -131,7 +125,6 @@ public sealed partial class WhisparrSync
             {
                 WhisparrSyncLog.ImportRefused(
                     log,
-                    generation.Value,
                     ImportOutcome.RefusedUnreadablePayload,
                     ImportRefusalProjector.NoReportedRoot);
                 return ImportEventOutcome.Accepted;
@@ -146,11 +139,22 @@ public sealed partial class WhisparrSync
         return TypedResults.Ok(new ImportAcknowledgement(position, outcome));
     }
 
+    // The delivery names the scene under the member of the source the instance reads, so the source
+    // is read before the body is. Null where no connection is configured or the instance did not
+    // answer, and the file is then imported without an identifier.
+    private static async Task<MetadataSource?> DeliverySourceAsync(
+        WhisparrAccess whisparr, CancellationToken ct)
+        => await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
+            is { } binding
+                ? await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
+                    .ConfigureAwait(false)
+                : null;
+
     // Read into a buffer one byte longer than the cap, so a body past the cap is detected without
     // being materialised. A declared length over the cap is refused before the stream is touched.
     //
-    // Parsed as a node rather than bound to a record: one generation publishes no contract, and a
-    // record would assume a shape the other generation does not send.
+    // Parsed as a node rather than bound to a record: the body is an anonymous caller's, and a record
+    // would assume a shape the caller need not send.
     private static async Task<JsonObject?> ReadBoundedBodyAsync(HttpRequest request, CancellationToken ct)
     {
         if (request.ContentLength is > MaxCallbackBodyBytes)
@@ -183,7 +187,7 @@ public sealed partial class WhisparrSync
 
     // Once per distinct type rather than once per delivery: several of the triggers a registration
     // subscribes to fire per file.
-    private static void NoteIgnoredEventType(ILogger log, WhisparrGeneration generation, string? eventType)
+    private static void NoteIgnoredEventType(ILogger log, string? eventType)
     {
         if (eventType is null)
         {
@@ -195,20 +199,20 @@ public sealed partial class WhisparrSync
         var named = eventType.Length <= EventTypeChars ? eventType : eventType[..EventTypeChars];
 
         if (IgnoredEventTypes.Count >= IgnoredEventTypeCeiling
-            || !IgnoredEventTypes.TryAdd(generation + ":" + named, true))
+            || !IgnoredEventTypes.TryAdd(named, true))
         {
             return;
         }
 
-        WhisparrSyncLog.ImportEventTypeIgnored(log, generation, named);
+        WhisparrSyncLog.ImportEventTypeIgnored(log, named);
     }
 
-    // Long enough for every event type either generation declares, short enough that no single
+    // Long enough for every event type the instance declares, short enough that no single
     // delivery can write a page of caller-chosen text into the host's log.
     private const int EventTypeChars = 64;
 
-    // Without a ceiling a caller sets the size of the set: the event types the two generations
-    // declare are a fixed handful, but the string arrives in a request body. Past the ceiling the
+    // Without a ceiling a caller sets the size of the set: the event types the instance declares
+    // are a fixed handful, but the string arrives in a request body. Past the ceiling the
     // repeats stop being reported.
     private const int IgnoredEventTypeCeiling = 64;
 
@@ -256,7 +260,6 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false)
             : await options.LoadAsync(ct).ConfigureAwait(false);
 
-        var generation = stored.SelectedGeneration;
         var secret = await secrets.EnsureAsync(clock.GetUtcNow(), ct).ConfigureAwait(false);
         var host = CallbackAddress.ResolveHost(stored.CallbackHost, RequestHostOf(http));
 
@@ -265,7 +268,7 @@ public sealed partial class WhisparrSync
         // handing an empty pair to the port, so an unconfigured connection reaches nothing that
         // could make a request.
         var resolution = await OutboundPair
-            .ResolveAsync(credentials, generation, ct).ConfigureAwait(false);
+            .ResolveAsync(credentials, ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
             return TypedResults.Ok(
@@ -284,9 +287,7 @@ public sealed partial class WhisparrSync
         var outcome = await registrations.RunAsync(
             token => notifications.RegisterAsync(
                 binding,
-                TravelsOutOfBand(generation)
-                    ? CallbackAddress.WithoutSecret(host, extensionId)
-                    : CallbackAddress.WithSecret(host, extensionId, secret),
+                CallbackAddress.WithoutSecret(host, extensionId),
                 secret,
                 token),
             ct).ConfigureAwait(false);
@@ -302,16 +303,17 @@ public sealed partial class WhisparrSync
             async (_, readCt) =>
             {
                 var held = await credentials
-                    .ReadConnectionAsync(generation, readCt).ConfigureAwait(false);
+                    .ReadConnectionAsync(readCt).ConfigureAwait(false);
                 stillThere = ConnectionTester.IsSameAddress(
                     held?.Address, binding.BaseAddress.ToString());
             },
             fresh => stillThere
-                ? fresh.WithConnectionFor(
-                    generation,
-                    (fresh.ConnectionFor(generation) ?? new WhisparrSyncGenerationConnection())
+                ? fresh with
+                {
+                    Connection = (fresh.Connection ?? new WhisparrSyncConnection())
                         with
-                    { CallbackRegistration = outcome.Status })
+                    { CallbackRegistration = outcome.Status },
+                }
                 : fresh,
             ct).ConfigureAwait(false);
 
@@ -326,7 +328,7 @@ public sealed partial class WhisparrSync
                 !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
     }
 
-    // The status is the one a registration attempt recorded, per generation, and is not re-derived
+    // The status is the one a registration attempt recorded, and is not re-derived
     // by contacting Whisparr: opening the page would then make an outbound request whose failure is
     // indistinguishable from an absent registration.
     //
@@ -376,25 +378,16 @@ public sealed partial class WhisparrSync
         string? refusal,
         bool registrationIsSafe)
     {
-        var generation = stored.SelectedGeneration;
-        var connection = stored.ConnectionFor(generation);
+        var connection = stored.Connection;
         return new CallbackView(
-            generation,
             connection?.CallbackRegistration ?? RegistrationStatus.NotCheckedYet,
             CallbackAddress.WithSecret(host, extensionId, secret),
             CallbackAddress.WithoutSecret(host, extensionId),
-            TravelsOutOfBand(generation),
             connection?.LastCallbackSecretPosition,
             missing,
             refusal,
             registrationIsSafe);
     }
-
-    // Read off the declared capabilities rather than off an instance: the page states what the
-    // selected generation offers before any connection is made.
-    private static bool TravelsOutOfBand(WhisparrGeneration generation)
-        => GenerationCapabilities.CapabilitiesOf(generation)
-            .Contains(WhisparrCapability.OutOfBandCallbackSecret);
 
     // The host the browser reached Cove at, which Whisparr cannot necessarily reach. That is why the
     // address is editable.
@@ -403,13 +396,11 @@ public sealed partial class WhisparrSync
             CultureInfo.InvariantCulture,
             $"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}").TrimEnd('/');
 
-    // Recorded against the generation the delivery was read as, not the one the settings page has
-    // selected: the reading is the page's evidence that an instance is registered and delivering, so
-    // against another connection it would claim that of an instance which has not delivered.
+    // Written only onto a connection record that exists: the reading is the page's evidence that an
+    // instance is registered and delivering.
     internal static Task RecordSecretPositionAsync(
         OptionsStore options,
         OptionsWriteGate gate,
-        WhisparrGeneration generation,
         CallbackSecretPosition position,
         CancellationToken ct)
     {
@@ -417,9 +408,8 @@ public sealed partial class WhisparrSync
 
         return gate.MutateAsync(
             options,
-            stored => stored.ConnectionFor(generation) is { } connection
-                ? stored.WithConnectionFor(
-                    generation, connection with { LastCallbackSecretPosition = position })
+            stored => stored.Connection is { } connection
+                ? stored with { Connection = connection with { LastCallbackSecretPosition = position } }
                 : stored,
             ct);
     }

@@ -7,12 +7,7 @@
 import type { ConnectionTestView, UpgradeBehavior, WhisparrSyncSettingsView } from "../wire";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { INITIAL_ASYNC_READ } from "../common/ui/asyncRegionLogic";
-import {
-  afterAddressEdit,
-  NO_TRANSIENT_TEST,
-  type CardGeneration,
-  type TransientTest,
-} from "./connectLogic";
+import { afterAddressEdit, NO_TRANSIENT_TEST, type TransientTest } from "./connectLogic";
 import { draftFor, type SettingsDraft } from "./settingsDraftLogic";
 
 export type SaveState =
@@ -33,7 +28,6 @@ export interface SettingsPageState {
 
 /** What the form holds before anything has arrived to seed it. */
 const EMPTY_DRAFT: SettingsDraft = {
-  generation: "v3",
   address: "",
   apiKey: "",
   keyCleared: false,
@@ -57,7 +51,7 @@ export interface SettingsDraftStore {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => SettingsPageState;
   beginRead: () => void;
-  /** Takes one settings answer, and seeds the draft from the generation it names. */
+  /** Takes one settings answer, and seeds the draft from it. */
   loaded: (view: WhisparrSyncSettingsView) => void;
   readFailed: (message: string) => void;
   editAddress: (next: string) => void;
@@ -65,8 +59,6 @@ export interface SettingsDraftStore {
   /** Marks the stored key for removal by the next save, or takes that mark back. */
   clearStoredKey: (cleared: boolean) => void;
   editBehavior: (next: UpgradeBehavior) => void;
-  /** Drafts the other generation, showing that generation's stored address and no typed key. */
-  chooseGeneration: (generation: CardGeneration) => void;
   /** Returns every member of the draft to what is stored. */
   discard: () => void;
   beginTest: (address: string) => void;
@@ -115,7 +107,6 @@ export function createSettingsDraftStore(): SettingsDraftStore {
     },
 
     loaded(view) {
-      const generation = view.selectedGeneration;
       emit({
         ...state,
         read: { reading: false, failed: false, hasContent: true },
@@ -125,7 +116,7 @@ export function createSettingsDraftStore(): SettingsDraftStore {
           ? // A behaviour nobody has chosen is still unread rather than entered, and a control
             // left disabled would never become usable.
             { ...state.draft, upgradeBehavior: state.draft.upgradeBehavior ?? view.upgradeBehavior }
-          : draftFor(view, generation),
+          : draftFor(view),
       });
     },
 
@@ -161,27 +152,10 @@ export function createSettingsDraftStore(): SettingsDraftStore {
       edited({ ...state, draft: { ...state.draft, upgradeBehavior: next } });
     },
 
-    chooseGeneration(generation) {
-      if (generation === state.draft.generation) return;
-      // The address and the key are that generation's own. The replacement behaviour is not per
-      // generation, so it carries across.
-      edited({
-        ...state,
-        draft:
-          state.settings === null
-            ? { ...EMPTY_DRAFT, generation, upgradeBehavior: state.draft.upgradeBehavior }
-            : {
-                ...draftFor(state.settings, generation),
-                upgradeBehavior: state.draft.upgradeBehavior,
-              },
-        test: NO_TRANSIENT_TEST,
-      });
-    },
-
     discard() {
       const view = state.settings;
       if (view === null) return;
-      const restored = draftFor(view, view.selectedGeneration);
+      const restored = draftFor(view);
       touched = false;
       emit({
         ...state,
@@ -214,7 +188,7 @@ export function createSettingsDraftStore(): SettingsDraftStore {
         ...state,
         settings: view,
         read: { reading: false, failed: false, hasContent: true },
-        draft: draftFor(view, view.selectedGeneration),
+        draft: draftFor(view),
         save: { status: "saved" },
       });
     },

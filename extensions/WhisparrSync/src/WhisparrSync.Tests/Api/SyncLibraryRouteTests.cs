@@ -5,7 +5,6 @@ using System.Text;
 using Cove.Core.Auth;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Scene;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -16,12 +15,12 @@ namespace WhisparrSync.Tests.Api;
 // send, or reachable by a caller the declaration excludes.
 public sealed class SyncLibraryRouteTests
 {
-    private const string AcceptedFixture = "whisparr-v3-3.3.8.1097-scene-add-accepted.json";
+    private const string AcceptedFixture = "whisparr-v5-5.0.0.320-scene-add-accepted.json";
 
-    private const string AlreadyHeldFixture = "whisparr-v3-3.3.8.1097-scene-add-already-held.json";
+    private const string AlreadyHeldFixture = "whisparr-v5-5.0.0.320-scene-add-already-held.json";
 
     // The instance's own numeric scene id, as the accepted add fixture names it.
-    private const int AcceptedSceneId = 569;
+    private const int AcceptedSceneId = 1;
 
     private const int HeldSceneId = 412;
 
@@ -56,8 +55,7 @@ public sealed class SyncLibraryRouteTests
         Assert.False(job.Exclusive);
         Assert.StartsWith("ext:" + host.ExtensionId + ":", job.Type, StringComparison.Ordinal);
         Assert.EndsWith(SyncLibraryJob.JobId, job.Type, StringComparison.Ordinal);
-        // One title stands over both passes, and which one a run takes is settled after the enqueue,
-        // so it names neither generation's noun.
+        // The title is the job's own, and names no noun of what a run registers.
         Assert.NotEmpty(job.Description);
         Assert.DoesNotContain("scene", job.Description, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("site", job.Description, StringComparison.OrdinalIgnoreCase);
@@ -105,21 +103,6 @@ public sealed class SyncLibraryRouteTests
         Assert.Empty(host.Jobs.Enqueued);
     }
 
-    // Whisparr v2 is aimed at its own pass from the roles the target obtains, not from a version
-    // check. It registers no scene-status read and does register the site add, so the run is a site
-    // pass. A target obtaining neither role is what the keeps-no-scene-records refusal is for.
-    [Fact]
-    public async Task V2IsAimedAtItsOwnPassRatherThanRefused()
-    {
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-
-        var enqueued = await RunAsync(host);
-
-        Assert.Equal(SyncRefusalKind.None, enqueued.Refusal);
-        Assert.NotNull(enqueued.JobId);
-        Assert.Single(host.Jobs.Enqueued);
-    }
-
     // The seeded scene carrying no identifier in the connected namespace is not offered, because
     // there is nothing to name it by. The verb log covers every verb this product can issue, not
     // only the ones one interface declares.
@@ -139,7 +122,7 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             [FirstScene, SecondScene],
             host.Client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync))
+                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
                 .Select(call => call.ForeignId));
         Assert.Equal([2], progress.DeclaredUnitCounts);
         Assert.All(
@@ -159,13 +142,13 @@ public sealed class SyncLibraryRouteTests
         await using var host = await HoldingHost();
         host.Client
             .Answering(
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
                 MonitorHost.Json(201, ProbeFixtures.Read(AcceptedFixture)),
                 MonitorHost.Json(400, ProbeFixtures.Read(AlreadyHeldFixture)))
             .Answering(
-                nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
                 MonitorHost.Json(200, HeldRow))
-            .Answering(nameof(IWhisparrSceneMonitorActing.SetSceneMonitoredAsync), MonitorHost.Json(202, "{}"));
+            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(202, "{}"));
 
         var studioId = await host.SeedStudioAsync(null, null);
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
@@ -175,7 +158,7 @@ public sealed class SyncLibraryRouteTests
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         var monitored = host.Client.Acting
-            .Where(call => call.Verb == nameof(IWhisparrSceneMonitorActing.SetSceneMonitoredAsync))
+            .Where(call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync))
             .ToList();
 
         Assert.Equal([AcceptedSceneId, HeldSceneId], monitored.Select(call => call.EntityId));
@@ -193,7 +176,7 @@ public sealed class SyncLibraryRouteTests
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.DoesNotContain(
-            nameof(IWhisparrSceneMonitorActing.SetSceneMonitoredAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), host.Client.Verbs);
     }
 
     // One row of the shape the per-scene read answers for a scene the instance holds.
@@ -203,8 +186,7 @@ public sealed class SyncLibraryRouteTests
             $$"""[{"id":{{HeldSceneId}},"foreignId":"{{SecondScene}}","monitored":false}]""");
 
     // A host whose instance takes every scene it is offered.
-    // Registering a scene and linking its file are one gesture on this generation: a run that
-    // registered and stopped leaves every entry reading as missing while the reader owns the file.
+    // Registering a scene and linking its file are one gesture: a run that registered and stopped leaves every entry reading as missing while the reader owns the file.
     [Fact]
     public async Task TheRunLinksTheFilesItOwnsOnceItHasRegisteredThem()
     {
@@ -220,10 +202,10 @@ public sealed class SyncLibraryRouteTests
         // registered rather than to anything the instance matched.
         Assert.Contains(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrOwnedFileReading.ReadFileAsync));
+            call => call.Verb == nameof(IWhisparrClient.ReadFileAsync));
         Assert.Contains(
             host.Client.Acting,
-            call => call.Verb == nameof(RecordingWhisparrCore.AttachOwnedFilesAsync));
+            call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
     // The setting is the instance's, and with it off a matched file would be copied in full rather
@@ -242,11 +224,11 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             [FirstScene],
             host.Client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync))
+                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
                 .Select(call => call.ForeignId));
         Assert.DoesNotContain(
             host.Client.Acting,
-            call => call.Verb == nameof(RecordingWhisparrCore.AttachOwnedFilesAsync));
+            call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
     // The linking follows the walk out of each folder rather than the whole registration pass, so
@@ -269,7 +251,7 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             2,
             host.Client.Acting.Count(
-                call => call.Verb == nameof(RecordingWhisparrCore.AttachOwnedFilesAsync)));
+                call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync)));
     }
 
     private static async Task<MonitorHost> HoldingHost()
@@ -277,7 +259,7 @@ public sealed class SyncLibraryRouteTests
         var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
                 MonitorHost.Json(201, ProbeFixtures.Read(AcceptedFixture)))
             .AnsweringThatLinkingWouldCopy();
         return host;
@@ -288,16 +270,16 @@ public sealed class SyncLibraryRouteTests
         var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
                 MonitorHost.Json(201, ProbeFixtures.Read(AcceptedFixture)))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, setting))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrCore.LeavesNamesAlone))
+                nameof(IWhisparrClient.ReadNamingSettingsAsync),
+                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
-                nameof(RecordingWhisparrCore.AttachOwnedFilesAsync),
+                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync),
                 MonitorHost.Json(200, "{}"));
         return host;
     }

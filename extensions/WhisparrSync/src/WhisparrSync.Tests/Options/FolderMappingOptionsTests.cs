@@ -54,7 +54,7 @@ public sealed class FolderMappingOptionsTests
             [],
             [
                 Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/a.mp4"),
-                Refused("/shared", FolderAgreementRefusal.InstanceCannotBeAsked),
+                Refused("/shared", FolderAgreementRefusal.ProbeCouldNotBeRead),
             ],
             addressed: []);
 
@@ -143,7 +143,7 @@ public sealed class FolderMappingOptionsTests
         var store = new FakeStore();
         await store.SetAsync(
             OptionsStore.Key,
-            """{"instanceSettingsV3":{"outboundRefusals":null,"outboundMappings":null}}""",
+            """{"instanceSettings":{"outboundRefusals":null,"outboundMappings":null}}""",
             TestCt);
 
         var loaded = await new OptionsStore(store).LoadAsync(TestCt);
@@ -160,7 +160,7 @@ public sealed class FolderMappingOptionsTests
         await store.SetAsync(
             OptionsStore.Key,
             """
-            {"instanceSettingsV3":{"outboundRefusals":[
+            {"instanceSettings":{"outboundRefusals":[
               {"root":"/shared","refusal":"nothingResolved","pathsTried":null}]}}
             """,
             TestCt);
@@ -293,7 +293,7 @@ public sealed class FolderMappingOptionsTests
                 new OutboundRootRefusal
                 {
                     Root = "/shared",
-                    Refusal = FolderAgreementRefusal.InstanceCannotBeAsked,
+                    Refusal = FolderAgreementRefusal.ProbeCouldNotBeRead,
                 },
             ],
             outboundMappings:

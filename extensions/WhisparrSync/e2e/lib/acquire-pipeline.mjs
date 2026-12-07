@@ -1,30 +1,27 @@
 // Wires an indexer and a download client into a running Whisparr, and relaxes the two gates that
 // would refuse a hermetic fixture.
 //
-// Everything goes through Whisparr's own /api/v3. The indexer and download-client hosts are the
+// Everything goes through Whisparr's own /api/v5. The indexer and download-client hosts are the
 // container aliases, which is what Whisparr can reach over the shared network - never a mapped host
 // port, and never host.docker.internal.
 //
-// It also seeds the catalogue entry a grab lands on. A scene is one row on one generation and two
-// on the other, and each addresses a release search by a different entity, so the seeding is a
-// table here rather than a branch in the spec that grabs.
-import { randomInt, randomUUID } from "node:crypto";
+// It also seeds the catalogue entry a grab lands on.
+import { randomUUID } from "node:crypto";
 
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { dateSeededScene, SCENE_SITE, seedV2Scene } from "./seed-scene.mjs";
+import { dateSeededScene, SCENE_SITE } from "./seed-scene.mjs";
 
 const CATALOGUE_BUDGET_MS = 60_000;
 
 /**
  * Posts a schema-derived configuration, filling the named fields.
  *
- * Derived from the instance's own schema rather than written out here: each generation declares its
- * own field set, and a body assembled from a list in this file would be a second declaration of one
- * the instance already publishes.
+ * Derived from the instance's own schema rather than written out here: a body assembled from a list
+ * in this file would be a second declaration of a field set the instance already publishes.
  */
 async function addFromSchema(whisparrApi, resource, implementation, overrides, fieldValues) {
-  const schemas = await whisparrApi.get(`/api/v3/${resource}/schema`);
+  const schemas = await whisparrApi.get(`/api/v5/${resource}/schema`);
   const schema = (schemas.json ?? []).find((one) => one.implementation === implementation);
   if (!schema) {
     throw new Error(
@@ -32,7 +29,7 @@ async function addFromSchema(whisparrApi, resource, implementation, overrides, f
     );
   }
 
-  const created = await whisparrApi.post(`/api/v3/${resource}?forceSave=true`, {
+  const created = await whisparrApi.post(`/api/v5/${resource}?forceSave=true`, {
     ...schema,
     ...overrides,
     fields: schema.fields.map((field) =>
@@ -62,9 +59,9 @@ async function addFromSchema(whisparrApi, resource, implementation, overrides, f
  * shared group; here the instance is told to leave what it imports writable.
  */
 async function relaxQualityGates(whisparrApi) {
-  const media = await whisparrApi.get("/api/v3/config/mediamanagement");
+  const media = await whisparrApi.get("/api/v5/config/mediamanagement");
   if (media.ok) {
-    await whisparrApi.put("/api/v3/config/mediamanagement", {
+    await whisparrApi.put("/api/v5/config/mediamanagement", {
       ...media.json,
       enableMediaInfo: false,
       setPermissionsLinux: true,
@@ -72,10 +69,10 @@ async function relaxQualityGates(whisparrApi) {
     });
   }
 
-  const definitions = await whisparrApi.get("/api/v3/qualitydefinition");
+  const definitions = await whisparrApi.get("/api/v5/qualitydefinition");
   if (definitions.ok) {
     await whisparrApi.put(
-      "/api/v3/qualitydefinition/update",
+      "/api/v5/qualitydefinition/update",
       (definitions.json ?? []).map((definition) => ({
         ...definition,
         minSize: 0,
@@ -126,10 +123,7 @@ export async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit 
       useSsl: false,
       username: "admin",
       password: "",
-      // Both spellings. The two generations name the same field for their own entity, and only the
-      // one the schema declares is replaced, so the other is ignored rather than rejected.
       movieCategory: qbit.category,
-      tvCategory: qbit.category,
     },
   );
 
@@ -139,18 +133,10 @@ export async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit 
 }
 
 /**
- * How each generation is given one scene an indexer can answer for, and how a release for it is
- * asked for and grabbed.
- *
- * Seeded into the instance's datastore rather than added through its API: an add resolves the
- * foreign id against a hosted metadata service, which a sealed run does not reach.
- */
-/**
  * Declares `treeRoot` a root folder of the instance's, so an entry seeded under it stays under it.
  *
  * The seeder writes the entry's folder column as a path below the root it is given, and the column
- * has to be below a root the instance declares. Measured on a live instance of the newer
- * generation: an entry moved into the tree afterwards is recomposed under the root it came from,
+ * has to be below a root the instance declares. Measured on a live instance: an entry moved into the tree afterwards is recomposed under the root it came from,
  * and the completed download is then imported outside the tree. Declaring the root first is what
  * removes that recomposition, and it leaves the instance in the state the extension's own
  * registration leaves it in - an entry whose folder is inside the tree.
@@ -158,12 +144,12 @@ export async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit 
  * The directory has to be there and writable by the instance before this is called.
  */
 async function declareRootFolder(whisparrApi, path) {
-  const declared = await whisparrApi.get("/api/v3/rootfolder");
+  const declared = await whisparrApi.get("/api/v5/rootfolder");
   if ((declared.json ?? []).some((one) => one.path === path)) {
     return;
   }
 
-  const added = await whisparrApi.post("/api/v3/rootfolder", { path });
+  const added = await whisparrApi.post("/api/v5/rootfolder", { path });
   if (!added.ok) {
     throw new Error(
       `declareRootFolder: declaring ${path} answered ${added.status}: ${added.text?.slice(0, 400)}`,
@@ -171,88 +157,61 @@ async function declareRootFolder(whisparrApi, path) {
   }
 }
 
-const ACQUIRABLE = {
-  async v3({ whisparr, rootFolder, treeRoot, run }) {
-    const instance = whisparr.apiFor("v3");
-    const remoteId = randomUUID();
-    const seededUnder = treeRoot ?? rootFolder;
-    if (treeRoot !== undefined) {
-      await declareRootFolder(instance, treeRoot);
-    }
-    await whisparr.seedEntity("v3", {
-      kind: "scene",
-      foreignId: remoteId,
-      title: `Acquire ${run}`,
-      rootFolderPath: seededUnder,
-      monitored: true,
-    });
-
-    // The two facts this generation searches by. Without them the interactive search answers an
-    // empty list having asked no indexer anything, which reads exactly like an indexer that is not
-    // working.
-    await dateSeededScene(whisparr.v3.container, "v3", remoteId);
-
-    const rows = await pollUntil(
-      async () => (await instance.get("/api/v3/movie")).json,
-      (movies) => (movies ?? []).some((one) => one.foreignId === remoteId),
-      { timeoutMs: CATALOGUE_BUDGET_MS, label: "the seeded scene is a row the instance lists" },
-    );
-    const movie = rows.find((one) => one.foreignId === remoteId);
-    return {
-      entryId: movie.id,
-      folder: movie.path,
-      releaseQuery: `movieId=${String(movie.id)}`,
-      // The whole release resource back with the entity named on it. The controller parses the
-      // title to find one when none is given, and refuses a release whose title it cannot map.
-      // Naming it is what the interactive search does when a person picks a row.
-      grabFields: { movieId: movie.id },
-    };
-  },
-
-  async v2({ whisparr, rootFolder, treeRoot, run }) {
-    const instance = whisparr.apiFor("v2");
-    const siteId = randomInt(1, 1_000_001);
-    if (treeRoot !== undefined) {
-      await declareRootFolder(instance, treeRoot);
-    }
-    const seeded = await seedV2Scene(whisparr.v2.container, instance, {
-      siteId,
-      siteTitle: SCENE_SITE,
-      rootFolderPath: treeRoot ?? rootFolder,
-      sceneExternalId: randomUUID(),
-      sceneTitle: `Acquire ${run}`,
-    });
-
-    const rows = await pollUntil(
-      async () => (await instance.get("/api/v3/series")).json,
-      (sites) => (sites ?? []).some((one) => one.id === seeded.seriesId),
-      { timeoutMs: CATALOGUE_BUDGET_MS, label: "the seeded site is a row the instance lists" },
-    );
-    const site = rows.find((one) => one.id === seeded.seriesId);
-    return {
-      entryId: seeded.seriesId,
-      folder: site.path,
-      releaseQuery: `episodeId=${String(seeded.episodeId)}`,
-      grabFields: { episodeId: seeded.episodeId, seriesId: seeded.seriesId },
-    };
-  },
-};
-
 /**
- * Seeds one scene this generation's indexer query can answer for.
+ * Seeds one scene the instance's indexer query can answer for, and answers how a release for it is
+ * asked for and grabbed.
+ *
+ * Seeded into the instance's datastore rather than added through its API: an add resolves the
+ * foreign id against a hosted metadata service, which a sealed run does not reach.
  *
  * `treeRoot` seeds the entry under the tree instead of under the plain root folder, which is where
  * a completed download is then imported. Left out, the entry is seeded under `rootFolder`.
  *
- * @param {{ generation: "v2"|"v3", whisparr: object, rootFolder: string, treeRoot?: string, run: string }} options
+ * @param {{ whisparr: object, rootFolder: string, treeRoot?: string, run: string }} options
  * @returns {Promise<{ entryId: number, folder: string, releaseQuery: string, grabFields: object }>}
  */
-export async function seedAcquirableScene({ generation, whisparr, rootFolder, treeRoot, run }) {
-  if (!Object.hasOwn(ACQUIRABLE, generation)) {
-    throw new Error(
-      `seedAcquirableScene: no seed is written for the generation "${generation}"; written are ${Object.keys(ACQUIRABLE).join(", ")}.`,
-    );
+export async function seedAcquirableScene({ whisparr, rootFolder, treeRoot, run }) {
+  const instance = whisparr.api;
+  const remoteId = randomUUID();
+  const seededUnder = treeRoot ?? rootFolder;
+  if (treeRoot !== undefined) {
+    await declareRootFolder(instance, treeRoot);
   }
-  const seed = ACQUIRABLE[generation];
-  return seed({ whisparr, rootFolder, treeRoot, run });
+
+  // The instance builds a scene's query from a studio it holds under the scene's site title, and
+  // with none it asks no indexer: its default search settings never query by the scene's own title.
+  // Seeded before any search, because the instance caches its studio titles once read. The
+  // identifier is the one the dater writes onto the scene.
+  await whisparr.seedEntity({
+    kind: "studio",
+    foreignId: SCENE_SITE.toLowerCase().replaceAll(" ", ""),
+    title: SCENE_SITE,
+  });
+  await whisparr.seedEntity({
+    kind: "scene",
+    foreignId: remoteId,
+    title: `Acquire ${run}`,
+    rootFolderPath: seededUnder,
+    monitored: true,
+  });
+
+  // The two facts the instance searches by. Without them the interactive search answers an empty
+  // list having asked no indexer anything, which reads exactly like an indexer that is not working.
+  await dateSeededScene(whisparr.container, remoteId);
+
+  const rows = await pollUntil(
+    async () => (await instance.get("/api/v5/movie")).json,
+    (movies) => (movies ?? []).some((one) => one.foreignId === remoteId),
+    { timeoutMs: CATALOGUE_BUDGET_MS, label: "the seeded scene is a row the instance lists" },
+  );
+  const movie = rows.find((one) => one.foreignId === remoteId);
+  return {
+    entryId: movie.id,
+    folder: movie.path,
+    releaseQuery: `movieId=${String(movie.id)}`,
+    // The whole release resource back with the entity named on it. The controller parses the title
+    // to find one when none is given, and refuses a release whose title it cannot map. Naming it is
+    // what the interactive search does when a person picks a row.
+    grabFields: { movieId: movie.id },
+  };
 }

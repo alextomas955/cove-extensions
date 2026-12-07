@@ -1,6 +1,7 @@
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 
@@ -65,11 +66,11 @@ internal sealed class MissingIdentityResolver(
     internal async Task<ProviderIdentityLookup> ResolveAsync(
         WhisparrEntityKind kind,
         int coveId,
-        WhisparrGeneration generation,
+        MetadataSource source,
         CancellationToken ct)
     {
         var carried = await identities
-            .ResolveAsync(kind, coveId, generation, ct)
+            .ResolveAsync(kind, coveId, source, ct)
             .ConfigureAwait(false);
 
         if (carried.Refusal == MonitorRefusalKind.SeveralIdentitiesInThisNamespace)
@@ -88,8 +89,7 @@ internal sealed class MissingIdentityResolver(
             return ProviderIdentityLookup.Unmatched;
         }
 
-        var catalogue = await catalogues(ct).ConfigureAwait(false);
-        return await catalogue
+        return await catalogues(source)
             .LookUpByNameAsync(kind, named.Name, named.Aliases, ct)
             .ConfigureAwait(false);
     }

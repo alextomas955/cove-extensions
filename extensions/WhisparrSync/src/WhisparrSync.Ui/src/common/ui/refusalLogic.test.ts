@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CAP_UNAVAILABLE_ON_THIS_GENERATION } from "./copy";
 import { describeRefusal, REFUSAL_KINDS } from "./refusalLogic";
 
-describe("the four kinds are never collapsed", () => {
-  it("holds exactly the four", () => {
-    expect([...REFUSAL_KINDS].sort()).toEqual([
-      "notConfigured",
-      "nothingToDo",
-      "unreachable",
-      "versionCapability",
-    ]);
+describe("the three kinds are never collapsed", () => {
+  it("holds exactly the three", () => {
+    expect([...REFUSAL_KINDS].sort()).toEqual(["notConfigured", "nothingToDo", "unreachable"]);
   });
 
   it("gives no two kinds the same sentence", () => {
@@ -46,9 +40,5 @@ describe("what each kind offers", () => {
       (kind) => describeRefusal(kind).affordances.namesASetting,
     );
     expect(withSetting).toEqual(["notConfigured"]);
-  });
-
-  it("reads a version gap as the single-sourced sentence", () => {
-    expect(describeRefusal("versionCapability").sentence).toBe(CAP_UNAVAILABLE_ON_THIS_GENERATION);
   });
 });

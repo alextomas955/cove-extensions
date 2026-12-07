@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type {
-  EntityMonitoringView,
-  MonitorRefusalKind,
-  WhisparrCapability,
-  WhisparrEntityKind,
-  WhisparrGeneration,
-} from "../wire";
+import type { EntityMonitoringView, MonitorRefusalKind, WhisparrEntityKind } from "../wire";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
-  CAP_UNAVAILABLE_ON_THIS_GENERATION,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
   MENU_MONITOR,
@@ -23,9 +16,7 @@ import {
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import {
-  allScenesIsAOneWayDoor,
   bulkMonitorActions,
-  capabilityBehindAction,
   controlNotice,
   controlUnavailability,
   describeMonitorRefusal,
@@ -37,7 +28,6 @@ import {
   refusalNoticeFor,
   routeFor,
   ENTITY_KINDS,
-  GENERATIONS,
   MONITOR_REFUSAL_KINDS,
   SCOPE_ORDER,
   SECONDARY_ACTIONS,
@@ -48,45 +38,16 @@ import {
   type SecondaryAction,
 } from "./monitorMenuLogic";
 
-// The capabilities these tests grant a healthy entity, which are the ones this menu reads. A gap
-// is asserted by taking a member away from this list, never by adding one to a short list.
-const MENU_CAPABILITIES: WhisparrCapability[] = [
-  "outOfBandCallbackSecret",
-  "monitorStudio",
-  "monitorPerformer",
-  "registerMissingScenes",
-  "reflectOwnedFiles",
-  "searchMonitored",
-];
-
 function view(
   over: Partial<EntityMonitoringView> & { kind: WhisparrEntityKind },
 ): EntityMonitoringView {
   return {
-    generation: "v3",
     present: false,
     monitored: false,
     refusal: "none",
-    capabilities: MENU_CAPABILITIES,
     scope: null,
-    scopeChangeIsRetroactive: false,
     ...over,
   };
-}
-
-// What the view reports against the door the reader is shown, written out rather than computed from
-// the reported value. A case deriving the expectation would agree with a menu that had dropped the
-// fact altogether.
-const DOOR_BY_REPORTED_SCOPE_BEHAVIOUR: readonly (readonly [boolean | null, boolean])[] = [
-  // The scope change does not carry back, so the wider one cannot be withdrawn.
-  [false, true],
-  [true, false],
-  // The read named no instance, which settles the question neither way.
-  [null, false],
-];
-
-function withoutCapability(absent: WhisparrCapability): WhisparrCapability[] {
-  return MENU_CAPABILITIES.filter((capability) => capability !== absent);
 }
 
 function secondaries(items: readonly MonitorMenuItem[]): readonly SecondaryAction[] {
@@ -104,30 +65,25 @@ function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
 describe("the item set is written down for every combination the wire enums allow", () => {
   it("names each wire enum's members against a hand-written count", () => {
     expect(ENTITY_KINDS).toHaveLength(2);
-    expect(GENERATIONS).toHaveLength(2);
     expect(SCOPE_ORDER).toHaveLength(2);
     expect(SECONDARY_ACTIONS).toHaveLength(3);
   });
 
   it("offers no secondary action at all until the entity is monitored", () => {
-    for (const generation of GENERATIONS) {
-      for (const kind of ENTITY_KINDS) {
-        const menu = monitorMenu(view({ kind, generation, monitored: false }), false);
-        expect(secondaries(menu.items), `${generation} ${kind}`).toEqual([]);
-      }
+    for (const kind of ENTITY_KINDS) {
+      const menu = monitorMenu(view({ kind, monitored: false }), false);
+      expect(secondaries(menu.items), kind).toEqual([]);
     }
   });
 
   it("offers all three secondary actions on every monitored entity", () => {
-    for (const generation of GENERATIONS) {
-      for (const kind of ENTITY_KINDS) {
-        const menu = monitorMenu(view({ kind, generation, monitored: true }), false);
-        expect(secondaries(menu.items), `${generation} ${kind}`).toEqual([
-          "addAllMissing",
-          "reflectOwned",
-          "searchAllMonitored",
-        ]);
-      }
+    for (const kind of ENTITY_KINDS) {
+      const menu = monitorMenu(view({ kind, monitored: true }), false);
+      expect(secondaries(menu.items), kind).toEqual([
+        "addAllMissing",
+        "reflectOwned",
+        "searchAllMonitored",
+      ]);
     }
   });
 });
@@ -154,7 +110,7 @@ describe("the studio menu", () => {
   });
 
   it("names the three actions against hand-written literals", () => {
-    const menu = monitorMenu(view({ kind: "studio", generation: "v3", monitored: true }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
 
     expect(secondaries(menu.items)).toEqual([
       "addAllMissing",
@@ -177,28 +133,21 @@ describe("the studio menu", () => {
 });
 
 describe("the scope pair", () => {
-  it("reads the narrower scope first, whatever the generation and the state", () => {
-    for (const generation of GENERATIONS) {
-      for (const monitored of [false, true]) {
-        const menu = monitorMenu(view({ kind: "studio", generation, monitored }), false);
+  it("reads the narrower scope first, whatever the state", () => {
+    for (const monitored of [false, true]) {
+      const menu = monitorMenu(view({ kind: "studio", monitored }), false);
 
-        expect(scopeLabels(menu.items), `${generation} ${String(monitored)}`).toEqual([
-          SCOPE_FUTURE_SCENES,
-          SCOPE_ALL_SCENES,
-        ]);
-      }
+      expect(scopeLabels(menu.items), String(monitored)).toEqual([
+        SCOPE_FUTURE_SCENES,
+        SCOPE_ALL_SCENES,
+      ]);
     }
   });
 
-  it("pre-selects the narrower scope while the entity is not monitored, on both generations", () => {
-    for (const generation of GENERATIONS) {
-      const menu = monitorMenu(
-        view({ kind: "studio", generation, monitored: false, scope: null }),
-        false,
-      );
+  it("pre-selects the narrower scope while the entity is not monitored", () => {
+    const menu = monitorMenu(view({ kind: "studio", monitored: false, scope: null }), false);
 
-      expect(selectedScopes(menu.items), generation).toEqual([SCOPE_FUTURE_SCENES]);
-    }
+    expect(selectedScopes(menu.items)).toEqual([SCOPE_FUTURE_SCENES]);
   });
 
   it("marks the scope the read reported once the entity is monitored", () => {
@@ -216,19 +165,14 @@ describe("the scope pair", () => {
     expect(menu.items.every((item) => item.item !== "scope" || !item.selected)).toBe(true);
   });
 
-  it("names each option and nothing else, on either generation", () => {
-    for (const generation of GENERATIONS) {
-      const menu = monitorMenu(view({ kind: "studio", generation }), false);
-      const scopes = menu.items.filter((item) => item.item === "scope");
+  it("names each option and nothing else", () => {
+    const menu = monitorMenu(view({ kind: "studio" }), false);
+    const scopes = menu.items.filter((item) => item.item === "scope");
 
-      expect(
-        scopes.map((item) => Object.keys(item).toSorted()),
-        generation,
-      ).toEqual([
-        ["item", "label", "reason", "scope", "selected"],
-        ["item", "label", "reason", "scope", "selected"],
-      ]);
-    }
+    expect(scopes.map((item) => Object.keys(item).toSorted())).toEqual([
+      ["item", "label", "reason", "scope", "selected"],
+      ["item", "label", "reason", "scope", "selected"],
+    ]);
   });
 });
 
@@ -246,57 +190,14 @@ describe("a performer", () => {
 
     expect(monitor?.label).toBe(MENU_MONITOR);
   });
-
-  it("leaves the control itself unavailable, with the menu empty, where the generation cannot monitor one", () => {
-    const menu = monitorMenu(
-      view({
-        kind: "performer",
-        generation: "v2",
-        capabilities: withoutCapability("monitorPerformer"),
-      }),
-      false,
-    );
-
-    expect(menu.available).toBe(false);
-    expect(menu.reason).toBe(CAP_UNAVAILABLE_ON_THIS_GENERATION);
-    expect(menu.items).toEqual([]);
-  });
 });
 
-describe("a capability the connected generation does not hold", () => {
-  it("leaves add all missing present, disabled, and saying why", () => {
-    const menu = monitorMenu(
-      view({
-        kind: "studio",
-        monitored: true,
-        capabilities: withoutCapability("registerMissingScenes"),
-      }),
-      false,
-    );
-    const addAllMissing = menu.items.find(
-      (item) => item.item === "secondary" && item.action === "addAllMissing",
-    );
+describe("a tag", () => {
+  it("is offered nothing, because Whisparr holds no entry for one", () => {
+    const menu = monitorMenu(view({ kind: "tag" }), false);
 
-    expect(addAllMissing).toBeDefined();
-    expect(addAllMissing?.reason).toBe(CAP_UNAVAILABLE_ON_THIS_GENERATION);
-  });
-
-  it("applies the same rule to every secondary action, one at a time", () => {
-    for (const action of SECONDARY_ACTIONS) {
-      const menu = monitorMenu(
-        view({
-          kind: "studio",
-          monitored: true,
-          capabilities: withoutCapability(capabilityBehindAction(action)),
-        }),
-        false,
-      );
-      const item = menu.items.find(
-        (entry) => entry.item === "secondary" && entry.action === action,
-      );
-
-      expect(item?.reason, action).toBe(CAP_UNAVAILABLE_ON_THIS_GENERATION);
-    }
+    expect(menu.available).toBe(false);
+    expect(menu.items).toEqual([]);
   });
 });
 
@@ -320,20 +221,6 @@ describe("one refusal, one sentence", () => {
     }
   });
 
-  it("takes the server's kind over the browser's own reading of the held list", () => {
-    const menu = monitorMenu(
-      view({
-        kind: "performer",
-        refusal: "noIdentityInThisNamespace",
-        capabilities: withoutCapability("monitorPerformer"),
-      }),
-      false,
-    );
-
-    expect(menu.reason).toBe(describeMonitorRefusal("noIdentityInThisNamespace").sentence);
-    expect(menu.reason).not.toBe(CAP_UNAVAILABLE_ON_THIS_GENERATION);
-  });
-
   it("keeps the control usable for a refusal that was one attempt failing", () => {
     for (const kind of [
       "noQualityProfile",
@@ -351,7 +238,6 @@ describe("one refusal, one sentence", () => {
     for (const kind of [
       "notConfigured",
       "noIdentityInThisNamespace",
-      "capabilityAbsentOnThisGeneration",
     ] as const satisfies readonly MonitorRefusalKind[]) {
       const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false);
       expect(menu.available, kind).toBe(false);
@@ -370,7 +256,6 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   callerMayNotReachThisEntity: null,
   noIdentityInThisNamespace: null,
   severalIdentitiesInThisNamespace: null,
-  capabilityAbsentOnThisGeneration: null,
   noQualityProfile: "Whisparr has no quality profile. Add one there and try again.",
   noRootFolder: "Whisparr has no root folder. Add one there and try again.",
   noAgreedRootForThisEntity:
@@ -497,52 +382,31 @@ describe("an action already on its way", () => {
       }
     }
   });
-
-  it("keeps a permanent reason ahead of the transient one", () => {
-    const menu = monitorMenu(
-      view({
-        kind: "studio",
-        monitored: true,
-        capabilities: withoutCapability("searchMonitored"),
-      }),
-      true,
-    );
-    const search = menu.items.find(
-      (item) => item.item === "secondary" && item.action === "searchAllMonitored",
-    );
-
-    expect(search?.reason).toBe(CAP_UNAVAILABLE_ON_THIS_GENERATION);
-  });
 });
 
 describe("the verbs this build carries out", () => {
-  function secondaryItem(
-    action: SecondaryAction,
-    generation: WhisparrGeneration = "v3",
-  ): MonitorMenuItem {
-    const menu = monitorMenu(view({ kind: "studio", generation, monitored: true }), false);
+  function secondaryItem(action: SecondaryAction): MonitorMenuItem {
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
     const item = menu.items.find((entry) => entry.item === "secondary" && entry.action === action);
     if (item === undefined) throw new Error(`the menu offers no ${action} row`);
     return item;
   }
 
-  it("carries reflect owned out at its own route, on a generation holding the capability", () => {
+  it("carries reflect owned out at its own route", () => {
     const reflect = secondaryItem("reflectOwned");
 
     expect(reflect.reason).toBeNull();
     expect(routeFor(reflect, true)).toBe("reflect-owned");
   });
 
-  it("carries search all monitored out at its own route, on a generation holding it", () => {
-    for (const generation of GENERATIONS) {
-      const search = secondaryItem("searchAllMonitored", generation);
+  it("carries search all monitored out at its own route", () => {
+    const search = secondaryItem("searchAllMonitored");
 
-      expect(search.reason, generation).toBeNull();
-      expect(routeFor(search, true), generation).toBe("search-all-monitored");
-    }
+    expect(search.reason).toBeNull();
+    expect(routeFor(search, true)).toBe("search-all-monitored");
   });
 
-  it("carries add all missing out at its own route, on a generation holding the capability", () => {
+  it("carries add all missing out at its own route", () => {
     const addAllMissing = secondaryItem("addAllMissing");
 
     expect(addAllMissing.reason).toBeNull();
@@ -566,27 +430,17 @@ describe("the verbs this build carries out", () => {
   // The search is the one row here that makes Whisparr download, so it does not sit where the
   // cursor lands on the way to a cheaper one.
   it("offers the search verb to a selection, after the rows that only set flags", () => {
-    for (const generation of GENERATIONS) {
-      for (const kind of ENTITY_KINDS) {
-        const offer = bulkMonitorActions(view({ kind, generation }));
-        const keys = offer.actions.map((action) => action.key);
+    for (const kind of ENTITY_KINDS) {
+      const offer = bulkMonitorActions(view({ kind }));
+      const keys = offer.actions.map((action) => action.key);
 
-        expect(routeFor(secondaryItem("searchAllMonitored", generation), true)).not.toBeNull();
-        expect(keys.at(-1), `${generation} ${kind}`).toBe("secondary:searchAllMonitored");
-        expect(
-          keys.filter((key) => key === "secondary:searchAllMonitored"),
-          `${generation} ${kind}`,
-        ).toHaveLength(1);
-      }
+      expect(routeFor(secondaryItem("searchAllMonitored"), true)).not.toBeNull();
+      expect(keys.at(-1), kind).toBe("secondary:searchAllMonitored");
+      expect(
+        keys.filter((key) => key === "secondary:searchAllMonitored"),
+        kind,
+      ).toHaveLength(1);
     }
-  });
-
-  it("offers the search verb to no selection on a generation holding no search", () => {
-    const offer = bulkMonitorActions(
-      view({ kind: "studio", capabilities: ["monitorStudio", "monitorPerformer"] }),
-    );
-
-    expect(offer.actions.filter((action) => action.verb === "searchAllMonitored")).toEqual([]);
   });
 
   it("states one sentence per skip reason", () => {
@@ -601,19 +455,7 @@ describe("the verbs this build carries out", () => {
   });
 });
 
-describe("the choice that cannot be taken back", () => {
-  it("is a one-way door only where the view says a scope change leaves what is already monitored", () => {
-    for (const [reported, door] of DOOR_BY_REPORTED_SCOPE_BEHAVIOUR) {
-      expect(
-        allScenesIsAOneWayDoor(view({ kind: "studio", scopeChangeIsRetroactive: reported })),
-        String(reported),
-      ).toBe(door);
-    }
-
-    // No view at all is the control rendered before the first read answered.
-    expect(allScenesIsAOneWayDoor(null)).toBe(false);
-  });
-
+describe("the choices that mark the back catalogue", () => {
   it("marks the back catalogue at the wider scope and at the performer's one plain item", () => {
     const studio = monitorMenu(view({ kind: "studio" }), false);
     const marking = studio.items.filter(marksTheBackCatalogue);
@@ -634,30 +476,17 @@ describe("the choice that cannot be taken back", () => {
     expect(marking).toEqual([]);
   });
 
-  it("carries the door the view reports onto the offer", () => {
-    for (const [reported, door] of DOOR_BY_REPORTED_SCOPE_BEHAVIOUR) {
-      const offer = bulkMonitorActions(
-        view({ kind: "studio", scopeChangeIsRetroactive: reported }),
-      );
-
-      expect(offer.oneWayDoor, String(reported)).toBe(door);
-    }
-  });
-
   it("carries the mark on every offered action", () => {
-    for (const generation of GENERATIONS) {
-      const offer = bulkMonitorActions(view({ kind: "studio", generation }));
+    const offer = bulkMonitorActions(view({ kind: "studio" }));
 
-      expect(
-        offer.actions.map((action) => `${action.key}:${String(action.marksTheBackCatalogue)}`),
-        generation,
-      ).toEqual([
-        "scope:futureScenes:false",
-        "scope:allScenes:true",
-        "unmonitor:false",
-        "secondary:searchAllMonitored:false",
-      ]);
-    }
+    expect(
+      offer.actions.map((action) => `${action.key}:${String(action.marksTheBackCatalogue)}`),
+    ).toEqual([
+      "scope:futureScenes:false",
+      "scope:allScenes:true",
+      "unmonitor:false",
+      "secondary:searchAllMonitored:false",
+    ]);
   });
 });
 

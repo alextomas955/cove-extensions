@@ -53,13 +53,13 @@ public sealed record ConnectionObservation(
 /// Turns one connection observation into the kind that describes it.
 /// </summary>
 /// <remarks>
-/// The step order below is load-bearing. A rejected key answers with an empty content-type on both
-/// generations, so the status test runs before the content-type test. A wrong address answers 200 as
+/// The step order below is load-bearing. A rejected key answers with an empty content-type, so the
+/// status test runs before the content-type test. A wrong address answers 200 as
 /// a web page, so no step branches on a success status alone.
 /// </remarks>
 public static class ConnectionFailureClassifier
 {
-    // The value appName carries on both generations.
+    // The value appName carries on Whisparr.
     internal const string WhisparrAppName = "Whisparr";
 
     public static ConnectionFailureKind Classify(ConnectionObservation observation)
@@ -103,9 +103,9 @@ public static class ConnectionFailureClassifier
 
         // The detector owns the version-major reading, so the refusal and the success are decided
         // from one place.
-        return GenerationDetector.Detect(document).Generation is null
-            ? ConnectionFailureKind.VersionNotManaged
-            : ConnectionFailureKind.Connected;
+        return VersionDetector.Read(document).Managed
+            ? ConnectionFailureKind.Connected
+            : ConnectionFailureKind.VersionNotManaged;
     }
 
     // Parsed and compared on the media type alone: the measured values carry a charset parameter,

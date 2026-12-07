@@ -75,7 +75,7 @@ public static class CallbackAddress
 
     /// <summary>The address to register, which carries no secret.</summary>
     /// <remarks>
-    /// The secret travels out of band wherever the connected generation can carry it, because a query
+    /// The secret travels in a request header the registration sets, because a query
     /// string is written to the access log of every proxy on the delivery path.
     /// </remarks>
     /// <exception cref="ArgumentException">

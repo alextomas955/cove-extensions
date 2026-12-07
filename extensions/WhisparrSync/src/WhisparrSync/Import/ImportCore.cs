@@ -21,7 +21,7 @@ internal sealed class ImportCore(
 
         var reading = PathCandidateGuard.Read(
             candidate.ReportedPath,
-            await reportedRoots.ReadAsync(candidate.Generation, ct).ConfigureAwait(false) ?? [],
+            await reportedRoots.ReadAsync(ct).ConfigureAwait(false) ?? [],
             library.LibraryRoots);
 
         if (reading.Refusal is { } refusal)
@@ -50,7 +50,7 @@ internal sealed class ImportCore(
         if (HandedOverLinkGuard.NamesALinkComposedHere(
                 path, library.LibraryRoots, filesystem.Links.Identify))
         {
-            await ClearAsync(candidate.Generation, reading.RefusalRoot, ct).ConfigureAwait(false);
+            await ClearAsync(reading.RefusalRoot, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeldUnderTheReadersOwnName;
         }
 
@@ -116,7 +116,7 @@ internal sealed class ImportCore(
         }
 
         followUp.NoteImported(libraryPath, library);
-        await RecordImportedAsync(candidate.Generation, reading.RefusalRoot, ct).ConfigureAwait(false);
+        await RecordImportedAsync(reading.RefusalRoot, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
     }
 
@@ -138,14 +138,14 @@ internal sealed class ImportCore(
     private async Task<DeliveredIdentity?> IdentifyAsync(
         ImportCandidate candidate, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(candidate.RemoteId))
+        if (candidate.Source is not { } source || string.IsNullOrWhiteSpace(candidate.RemoteId))
         {
             return null;
         }
 
         var stored = await writing.Store.LoadAsync(ct).ConfigureAwait(false);
         var endpoint = IdentityEndpoint.Resolve(
-            candidate.Generation,
+            source,
             stored.MetadataProviderEndpoints,
             library.ConfiguredMetadataEndpoints);
 
@@ -265,7 +265,7 @@ internal sealed class ImportCore(
             // follow-up covers the item in case the delivery that registered it was interrupted
             // after the host committed and before it could be noted.
             followUp.NoteImported(path, library);
-            await ClearAsync(candidate.Generation, reading.RefusalRoot, ct).ConfigureAwait(false);
+            await ClearAsync(reading.RefusalRoot, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeld;
         }
 
@@ -309,11 +309,11 @@ internal sealed class ImportCore(
         ImportRefusalCause? cause,
         CancellationToken ct)
     {
-        WhisparrSyncLog.ImportRefused(log, candidate.Generation, outcome, reading.RefusalRoot);
+        WhisparrSyncLog.ImportRefused(log, outcome, reading.RefusalRoot);
 
         if (cause is { } recorded)
         {
-            await RecordAsync(candidate.Generation, reading.RefusalRoot, candidate.ReportedPath, recorded, ct)
+            await RecordAsync(reading.RefusalRoot, candidate.ReportedPath, recorded, ct)
                 .ConfigureAwait(false);
         }
 
@@ -321,7 +321,6 @@ internal sealed class ImportCore(
     }
 
     private async Task RecordAsync(
-        WhisparrGeneration generation,
         string root,
         string path,
         ImportRefusalCause cause,
@@ -330,38 +329,31 @@ internal sealed class ImportCore(
             writing.Store,
             stored => WithRefusals(
                 stored,
-                generation,
                 ImportRefusalProjector.Refuse(
-                    stored.InstanceSettingsOrEmptyFor(generation).ImportRefusals, root, path, cause)),
+                    stored.InstanceSettingsOrEmpty.ImportRefusals, root, path, cause)),
             ct).ConfigureAwait(false);
 
     // No member of the health aggregate is touched: the caller reached this without registering a
     // file, and a delivery whose file was already there is not an import.
-    private async Task ClearAsync(
-        WhisparrGeneration generation, string root, CancellationToken ct)
+    private async Task ClearAsync(string root, CancellationToken ct)
         => await writing.Gate.MutateAsync(
             writing.Store,
             stored => WithRefusals(
                 stored,
-                generation,
-                ImportRefusalProjector.Succeed(
-                    stored.InstanceSettingsOrEmptyFor(generation).ImportRefusals, root)),
+                ImportRefusalProjector.Succeed(stored.InstanceSettingsOrEmpty.ImportRefusals, root)),
             ct).ConfigureAwait(false);
 
     // The instant is taken before the writing.Gate, so it records when the file was registered rather than
     // when the lock came free. This is its only writer: the live channel imports with no pass
     // running, so a member the pass wrote would read as never against a working webhook.
-    private async Task RecordImportedAsync(
-        WhisparrGeneration generation, string root, CancellationToken ct)
+    private async Task RecordImportedAsync(string root, CancellationToken ct)
     {
         var workedAt = clock.GetUtcNow();
         await writing.Gate.MutateAsync(
             writing.Store,
             stored => WithRefusals(
                 stored,
-                generation,
-                ImportRefusalProjector.Succeed(
-                    stored.InstanceSettingsOrEmptyFor(generation).ImportRefusals, root))
+                ImportRefusalProjector.Succeed(stored.InstanceSettingsOrEmpty.ImportRefusals, root))
                 with
             {
                 ImportHealth = stored.ImportHealth with { LastWorkedAtUtc = workedAt },
@@ -370,10 +362,9 @@ internal sealed class ImportCore(
     }
 
     private static WhisparrSyncOptions WithRefusals(
-        WhisparrSyncOptions stored,
-        WhisparrGeneration generation,
-        List<ImportRootRefusals> refusals)
-        => stored.WithInstanceSettingsFor(
-            generation,
-            stored.InstanceSettingsOrEmptyFor(generation) with { ImportRefusals = refusals });
+        WhisparrSyncOptions stored, List<ImportRootRefusals> refusals)
+        => stored with
+        {
+            InstanceSettings = stored.InstanceSettingsOrEmpty with { ImportRefusals = refusals },
+        };
 }

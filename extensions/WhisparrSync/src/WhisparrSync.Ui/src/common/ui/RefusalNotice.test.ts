@@ -5,7 +5,7 @@ import { test, expect, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
 
 import { render } from "../lib/testRender";
-import { CAP_UNAVAILABLE_ON_THIS_GENERATION } from "./copy";
+import { WAITING_FOR_WHISPARR } from "./copy";
 
 // The shared primitives stand in because their `react` import resolves only inside a consuming
 // bundle.
@@ -25,7 +25,7 @@ vi.mock("@cove-extensions/ui-shared", async () => {
 const { RefusalNotice } = await import("./RefusalNotice");
 const { DisabledControl } = await import("./DisabledControl");
 
-const REASON = CAP_UNAVAILABLE_ON_THIS_GENERATION;
+const REASON = WAITING_FOR_WHISPARR;
 
 function screenWith(count: number) {
   const names = Array.from({ length: count }, (_, i) => `Control ${String(i + 1)}`);

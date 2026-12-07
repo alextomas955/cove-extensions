@@ -1,10 +1,8 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
-using V2Api = Whisparr2.Net.Api;
-using V3Api = Whisparr3.Net.Api;
+using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Tests.Whisparr;
 
@@ -13,7 +11,7 @@ namespace WhisparrSync.Tests.Whisparr;
 public sealed class GatewayBudgetTests
 {
     private const string SomeKey = "0123456789abcdef0123456789abcdef";
-    private const string SomeSiteIdentifier = "a30bc641-6afe-4c80-9c73-ecb68104a68d";
+    private const string SomeStudioIdentifier = "a30bc641-6afe-4c80-9c73-ecb68104a68d";
 
     private static readonly Uri SomeAddress = new("http://whisparr:6969");
     private static readonly TimeSpan LongerThanTheSlowAnswer = TimeSpan.FromSeconds(10);
@@ -22,29 +20,23 @@ public sealed class GatewayBudgetTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    // Both arms, over a gateway built the way ConfigureServices builds one. Driven on one arm alone
-    // this passed while the other discarded the budget and bounded every read at the per-item one.
-    [Theory]
-    [InlineData(WhisparrGeneration.V2)]
-    [InlineData(WhisparrGeneration.V3)]
-    public async Task AnAnswerSlowerThanTheTargetsBudgetIsGivenUpOn(WhisparrGeneration generation)
+    // Over a gateway built the way ConfigureServices builds one, so what bounds the send is the
+    // target's budget and nothing a case supplied.
+    [Fact]
+    public async Task AnAnswerSlowerThanTheTargetsBudgetIsGivenUpOn()
     {
-        using var arm = GatewayArm.For(generation, new SlowHandler(TheSlowAnswer));
+        using var gateway = new WhisparrGateway(() => new SlowHandler(TheSlowAnswer));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => arm.ReadAsync(ShorterThanTheSlowAnswer, TestCt));
+            () => ReadAsync(gateway, ShorterThanTheSlowAnswer));
     }
 
-    [Theory]
-    [InlineData(WhisparrGeneration.V2)]
-    [InlineData(WhisparrGeneration.V3)]
-    public async Task TheSameAnswerIsWaitedForWhereTheTargetAsksForLonger(
-        WhisparrGeneration generation)
+    [Fact]
+    public async Task TheSameAnswerIsWaitedForWhereTheTargetAsksForLonger()
     {
-        using var arm = GatewayArm.For(generation, new SlowHandler(TheSlowAnswer));
+        using var gateway = new WhisparrGateway(() => new SlowHandler(TheSlowAnswer));
 
-        Assert.Equal(
-            HttpStatusCode.OK, await arm.ReadAsync(LongerThanTheSlowAnswer, TestCt));
+        Assert.Equal(HttpStatusCode.OK, await ReadAsync(gateway, LongerThanTheSlowAnswer));
     }
 
     [Fact]
@@ -52,86 +44,51 @@ public sealed class GatewayBudgetTests
         => Assert.True(WhisparrTransport.LibraryReadTimeout > WhisparrTransport.RequestTimeout);
 
     // Driving the real timeout would mean waiting out the per-item budget, so the case records the
-    // budget each registration was built with, which is the value the request is bounded by.
+    // budget each registration was built with, which is the value the request is bounded by. The
+    // instance parses every entry in the folder before it answers.
     [Fact]
-    public async Task AskingWhichSitesAreHeldIsBudgetedForAReadOfEverythingHeld()
+    public async Task ListingAFoldersImportableFilesIsBudgetedForAReadOfEverythingInIt()
     {
         var builtWith = new List<TimeSpan>();
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        using var http = new HttpClient(handler);
-        WhisparrTransport.Configure(http);
-        var client = V2Over(http, handler, builtWith);
+        var client = RecordingBudgets(builtWith);
 
-        await ((IWhisparrHeldSiteReading)client)
-            .ReduceHeldSitesAsync([207], TestContext.Current.CancellationToken);
+        await client.ListImportableFilesAsync("/data/Tushy", TestCt);
 
         Assert.Contains(WhisparrTransport.LibraryReadTimeout, builtWith);
         Assert.DoesNotContain(WhisparrTransport.RequestTimeout, builtWith);
     }
 
-    // The lookup answers one site without the pass over every site the list route makes, so it is
-    // bounded as the per-item call it is. Budgeted for a read of everything held it would wait
-    // minutes on an instance that had already stopped answering.
+    // Budgeted for a read of everything held it would wait minutes on an instance that had already
+    // stopped answering.
     [Fact]
-    public async Task ReadingWhetherOneSiteIsHeldIsBudgetedAsAPerItemCall()
+    public async Task ReadingOneStudioIsBudgetedAsAPerItemCall()
     {
         var builtWith = new List<TimeSpan>();
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        using var http = new HttpClient(handler);
-        WhisparrTransport.Configure(http);
-        var client = V2Over(http, handler, builtWith);
+        var client = RecordingBudgets(builtWith);
 
-        await ((IWhisparrStudioActing)client).ReadStudioAsync(
-            SomeSiteIdentifier, TestContext.Current.CancellationToken);
+        await client.ReadStudioAsync(SomeStudioIdentifier, TestCt);
 
         Assert.Contains(WhisparrTransport.RequestTimeout, builtWith);
         Assert.DoesNotContain(WhisparrTransport.LibraryReadTimeout, builtWith);
     }
 
-    // The budget the v2 arm builds its client with is what a case reads off builtWith.
-    private static IWhisparrClient V2Over(
-        HttpClient http, HttpMessageHandler handler, List<TimeSpan> builtWith)
+    private static IWhisparrClient RecordingBudgets(List<TimeSpan> builtWith)
     {
-        var v3Gateway = new Whisparr3Gateway(() => handler, c => c.Timeout = http.Timeout);
+        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
+        var http = new HttpClient(handler);
+        WhisparrTransport.Configure(http);
+        var gateway = new WhisparrGateway(() => handler, c => builtWith.Add(c.Timeout));
         return new WhisparrInstanceFactory(
-                new WhisparrTransport(http, v3Gateway, NullLogger.Instance),
-                v3Gateway,
-                new Whisparr2Gateway(() => handler, c => builtWith.Add(c.Timeout)),
-                new TestSiteNumbers(),
+                new WhisparrTransport(http, gateway, NullLogger.Instance),
+                gateway,
                 NullLogger.Instance)
-            .Bound(new WhisparrBinding(WhisparrGeneration.V2, SomeAddress, SomeKey));
+            .Bound(new WhisparrBinding(SomeAddress, SomeKey));
     }
 
-    // One read per generation through a default-constructed gateway, so what bounds the send is the
-    // target's budget and nothing a case supplied.
-    private sealed class GatewayArm(IDisposable gateway, Func<TimeSpan, CancellationToken, Task<HttpStatusCode>> read)
-        : IDisposable
+    private static async Task<HttpStatusCode> ReadAsync(WhisparrGateway gateway, TimeSpan budget)
     {
-        public static GatewayArm For(WhisparrGeneration generation, HttpMessageHandler handler)
-        {
-            if (generation is WhisparrGeneration.V2)
-            {
-                var v2 = new Whisparr2Gateway(() => handler);
-                return new GatewayArm(v2, async (budget, ct) =>
-                {
-                    using var apis = v2.For(new Whisparr2Target(SomeAddress, SomeKey, budget));
-                    return (await apis.Api<V2Api.IHistoryApi>()
-                        .GetHistoryAsync(cancellationToken: ct)).StatusCode;
-                });
-            }
-
-            var v3 = new Whisparr3Gateway(() => handler);
-            return new GatewayArm(v3, async (budget, ct) =>
-            {
-                using var apis = v3.For(new Whisparr3Target(SomeAddress, SomeKey, budget));
-                return (await apis.Api<V3Api.IRootFolderApi>().GetRootfolderAsync(ct)).StatusCode;
-            });
-        }
-
-        public Task<HttpStatusCode> ReadAsync(TimeSpan budget, CancellationToken ct)
-            => read(budget, ct);
-
-        public void Dispose() => gateway.Dispose();
+        using var apis = gateway.For(new WhisparrTarget(SomeAddress, SomeKey, budget));
+        return (await apis.Api<WhisparrApi.IRootFolderApi>().GetRootfolderAsync(TestCt)).StatusCode;
     }
 
     private sealed class SlowHandler(TimeSpan delay) : HttpMessageHandler

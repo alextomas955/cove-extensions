@@ -1,7 +1,7 @@
 namespace WhisparrSync.Connection;
 
 /// <summary>
-/// The stored API key for one Whisparr generation, mapped to the extension-owned table in
+/// The stored Whisparr address and API key, mapped to the extension-owned table in
 /// <c>WhisparrSync.Data.cs</c> and created by <see cref="WhisparrCredentialSchema"/>'s migration.
 /// </summary>
 /// <remarks>
@@ -11,10 +11,10 @@ namespace WhisparrSync.Connection;
 public sealed class WhisparrCredentialEntity
 {
     /// <summary>
-    /// The generation this key belongs to, in the spelling <c>CredentialPort</c> stores. The primary
-    /// key, so there is at most one row per generation and a save replaces rather than appends.
+    /// The row's name, always <see cref="WhisparrCredentialSchema.ConnectionName"/>. The primary
+    /// key, so there is at most one row and a save replaces rather than appends.
     /// </summary>
-    public string Generation { get; set; } = "";
+    public string Name { get; set; } = "";
 
     /// <summary>The key as the operator supplied it.</summary>
     public string ApiKey { get; set; } = "";
@@ -47,7 +47,10 @@ public sealed class WhisparrCredentialEntity
 public static class WhisparrCredentialSchema
 {
     /// <summary>The table this extension owns. Nothing namespaces extension tables in the shared context.</summary>
-    public const string TableName = "whisparrsync_credentials";
+    public const string TableName = "whisparrsync_connection";
+
+    /// <summary>The name the one connection row is stored under. Persisted data, so it is frozen.</summary>
+    public const string ConnectionName = "connection";
 
     /// <summary>The migration's name, which is frozen, as is its SQL.</summary>
     /// <remarks>
@@ -55,7 +58,7 @@ public static class WhisparrCredentialSchema
     /// content now says. Editing these statements would reach a fresh install and never an existing
     /// one. A schema change is a new constant with a new name, added beside this one.
     /// </remarks>
-    public const string Migration001Name = "001_create_whisparrsync_credentials";
+    public const string Migration001Name = "001_create_whisparrsync_connection";
 
     /// <summary>
     /// The statement that creates the credential table. Create-if-absent, because the table can
@@ -68,12 +71,12 @@ public static class WhisparrCredentialSchema
     /// </remarks>
     public const string Migration001UpSql =
         """
-        CREATE TABLE IF NOT EXISTS whisparrsync_credentials (
-            generation           TEXT   NOT NULL,
+        CREATE TABLE IF NOT EXISTS whisparrsync_connection (
+            name                 TEXT   NOT NULL,
             api_key              TEXT   NOT NULL,
             address              TEXT   NOT NULL DEFAULT '',
             updated_at_utc_ticks BIGINT NOT NULL,
-            PRIMARY KEY (generation)
+            PRIMARY KEY (name)
         );
         """;
 }

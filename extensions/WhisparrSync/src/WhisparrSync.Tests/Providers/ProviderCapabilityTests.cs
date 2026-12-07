@@ -1,7 +1,7 @@
 using System.Net;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
@@ -38,60 +38,14 @@ public sealed class ProviderCapabilityTests
         Assert.IsNotAssignableFrom<IReadsSceneCover>(StashDb());
     }
 
-    // ThePornDB scene rows carry an _id beside the uuid Cove stores. StashDB names a scene by its
-    // uuid alone, so it answers no number and sends nothing to find one.
-    [Fact]
-    public async Task StashDbSendsNoRequestToResolveASceneToANumber()
-    {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}");
-        var catalogue = new StashDbCatalogue(
-            new HttpClient(handler),
-            new ProviderEndpointPort(Configured("https://stashdb.org/graphql")),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            NullLogger.Instance);
-
-        var resolved = await catalogue.ResolveNumericSceneIdAsync(
-            "2846feb8-f7da-4312-a3a7-a32d32d3b865", TestContext.Current.CancellationToken);
-
-        Assert.Null(resolved);
-        Assert.Empty(handler.Requests);
-    }
-
-    [Fact]
-    public async Task StashDbSendsNoRequestToResolveASiteToANumber()
-    {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}");
-        var catalogue = new StashDbCatalogue(
-            new HttpClient(handler),
-            new ProviderEndpointPort(Configured("https://stashdb.org/graphql")),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            NullLogger.Instance);
-
-        var resolved = await catalogue.ResolveNumericSiteIdAsync(
-            "2846feb8-f7da-4312-a3a7-a32d32d3b865", TestContext.Current.CancellationToken);
-
-        Assert.Equal(ProviderSiteNumber.NamesNone, resolved);
-        Assert.Empty(handler.Requests);
-    }
-
+    // The instance names the source it reads, and the catalogue a page is composed from follows it.
     [Theory]
-    [InlineData(WhisparrGeneration.V3, "StashDB")]
-    [InlineData(WhisparrGeneration.V2, "ThePornDB")]
-    public async Task TheSelectedCatalogueNamesTheSourceItsGenerationReadsFrom(
-        WhisparrGeneration generation, string named)
-    {
-        var options = new OptionsStore(new FakeStore());
-        await options.SaveAsync(
-            new WhisparrSyncOptions { SelectedGeneration = generation },
-            TestContext.Current.CancellationToken);
-
-        var chosen = await new ProviderCatalogueChoice(options, StashDb(), ThePornDb())
-            .ChooseAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(named, chosen.ProviderName);
-    }
+    [InlineData(MetadataSource.StashDb, "StashDB")]
+    [InlineData(MetadataSource.ThePornDb, "ThePornDB")]
+    public void TheChosenCatalogueIsTheSourceTheInstanceReads(MetadataSource source, string named)
+        => Assert.Equal(
+            named,
+            new ProviderCatalogueChoice(StashDb(), ThePornDb()).For(source).ProviderName);
 
     private static CoveConfiguration Configured(string endpoint)
     {

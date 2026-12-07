@@ -22,10 +22,9 @@ public interface IWhisparrNotificationPort
 {
     /// <summary>Registers <paramref name="callbackAddress"/>, creating or updating in place.</summary>
     /// <remarks>
-    /// The binding carries the generation, which selects the carrier the secret travels in where
-    /// that generation can carry one off the address. It is a parameter rather than held state:
-    /// which generation is connected is a stored setting, so an instance obtained ahead of the call
-    /// would be one bound before the connection it describes was known.
+    /// The secret travels in a request header the registration sets, never in the address. The
+    /// binding is a parameter rather than held state: the connection is a stored setting, so an
+    /// instance obtained ahead of the call would be one bound before that setting was read.
     /// </remarks>
     Task<CallbackRegistrationOutcome> RegisterAsync(
         WhisparrBinding binding, string callbackAddress, string secret, CancellationToken ct);
@@ -46,8 +45,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
 
     internal const string MethodField = "method";
 
-    // What this number names is not established; deliveries arrived on both v2 and v3 with the
-    // method field set to it.
+    // The schema's select value for POST.
     internal const int PostMethod = 1;
 
     internal const string WebhookImplementation = "Webhook";
@@ -58,8 +56,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
     internal const string DuplicateNameErrorCode = "PredicateValidator";
 
     // A trigger the instance raises on its own schedule says nothing about its library, so those are
-    // left off. Everything else the generation's own schema declares is subscribed, because v2 and
-    // v3 declare different trigger sets.
+    // left off. Everything else the instance's own schema declares is subscribed.
     private static bool IsSelfRaised(string flag)
         => flag.Contains("health", StringComparison.OrdinalIgnoreCase)
             || flag.Contains("applicationupdate", StringComparison.OrdinalIgnoreCase);
@@ -71,7 +68,6 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         ArgumentException.ThrowIfNullOrWhiteSpace(callbackAddress);
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
 
-        var generation = binding.Generation;
         var instance = instances.Bound(binding);
         var schema = await ReadWebhookSchemaAsync(instance, ct).ConfigureAwait(false);
         if (schema is null)
@@ -80,8 +76,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
                 RegistrationStatus.NotCheckedYet, null, false, "the instance declared no Webhook connection");
         }
 
-        // An instance declaring no carrier role registers the address and no field for a secret.
-        var carried = instance is IOutOfBandSecretRegistration carrier ? carrier.Carry(secret) : null;
+        var carried = WebhookSecretHeader.Carry(secret);
 
         var listed = await FindRegistrationAsync(instance, ct).ConfigureAwait(false);
         var created = listed is null;
@@ -105,7 +100,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
 
         if (refusal is not null)
         {
-            WhisparrSyncLog.CallbackRegistrationDidNotTake(log, generation, written.StatusCode);
+            WhisparrSyncLog.CallbackRegistrationDidNotTake(log, written.StatusCode);
         }
 
         return readBack with
@@ -159,9 +154,9 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
             .FirstOrDefault(entry => StringOf(entry, "name") == RegistrationName);
 
     // The implementation identifiers and the trigger flags are echoed from the schema entry the
-    // instance returned, never written as literals: v2 and v3 declare different values.
+    // instance returned, never written as literals.
     private static JsonObject CreateBody(
-        JsonObject schema, string callbackAddress, OutOfBandSecretField? carried)
+        JsonObject schema, string callbackAddress, OutOfBandSecretField carried)
     {
         var body = new JsonObject
         {
@@ -184,7 +179,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
     // Built from what the instance returned rather than from a fresh object, so fields that build
     // carries and this one does not survive the write.
     private static JsonObject UpdateBody(
-        JsonObject listed, string callbackAddress, OutOfBandSecretField? carried)
+        JsonObject listed, string callbackAddress, OutOfBandSecretField carried)
     {
         var body = (JsonObject)listed.DeepClone();
         var replacing = FieldsFor(callbackAddress, carried)
@@ -214,7 +209,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         return body;
     }
 
-    private static JsonArray FieldsFor(string callbackAddress, OutOfBandSecretField? carried)
+    private static JsonArray FieldsFor(string callbackAddress, OutOfBandSecretField carried)
     {
         var fields = new JsonArray
         {
@@ -222,7 +217,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
             new JsonObject { ["name"] = MethodField, ["value"] = PostMethod },
         };
 
-        foreach (var field in carried?.Fields ?? [])
+        foreach (var field in carried.Fields)
         {
             fields.Add(new JsonObject
             {
@@ -242,8 +237,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
                 && !member.Key.StartsWith("supports", StringComparison.OrdinalIgnoreCase))
             .Select(member => member.Key);
 
-    // Keyed on the named property and the error code and on nothing else: v2 and v3 carry different
-    // key sets and different orderings in the same refusal.
+    // Keyed on the named property and the error code and on nothing else.
     private static string? RefusalIn(WhisparrResponse answered)
     {
         var first = ParseArray(answered)?.OfType<JsonObject>().FirstOrDefault();
@@ -274,8 +268,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
             : throw new InvalidOperationException(
                 "A listed notification carried no id, so there is nothing to update in place.");
 
-    // Whisparr v2 publishes no contract, so a member's type is whatever it sent. A member of another
-    // kind reads as null rather than throwing.
+    // A member of another kind reads as null rather than throwing.
     private static string? StringOf(JsonObject entry, string name)
         => entry[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
@@ -284,8 +277,8 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
             .OfType<JsonObject>()
             .FirstOrDefault(field => StringOf(field, "name") == name)?["value"];
 
-    // The shape is parsed rather than the status read: Whisparr v2 publishes no contract, so every
-    // fact taken off it comes from what it sent.
+    // Read off the shape rather than the status: a list route and a validation refusal both answer
+    // an array, and any other answer reads as null.
     private static JsonArray? ParseArray(WhisparrResponse answered)
     {
         try

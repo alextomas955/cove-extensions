@@ -22,26 +22,19 @@ import {
 } from "./contract.mjs";
 
 /**
- * A client presenting what a delivering instance presents and nothing more: this generation's agent,
- * the shared secret where one is given, and no Cove credential - Whisparr holds none.
+ * A client presenting what a delivering instance presents and nothing more: the pinned build's
+ * agent, the shared secret where one is given, and no Cove credential - Whisparr holds none.
  *
  * The address is read through a getter rather than captured, for the reason createApiClient
  * documents: a restart re-mints the token and can republish the container on a different host port.
  *
  * @param {() => string} baseUrl
- * @param {"v2"|"v3"} generation
  * @param {{secret?: string, headers?: Record<string, string>}} presenting
  */
-export function whisparrCaller(baseUrl, generation, { secret, headers = {} } = {}) {
-  if (!Object.hasOwn(USER_AGENT, generation)) {
-    throw new Error(
-      `whisparrCaller: no agent is transcribed for "${generation}"; transcribed are ${Object.keys(USER_AGENT).join(", ")}.`,
-    );
-  }
-  const agent = USER_AGENT[generation];
+export function whisparrCaller(baseUrl, { secret, headers = {} } = {}) {
   return createApiClient(baseUrl, undefined, {
     headers: {
-      "User-Agent": agent,
+      "User-Agent": USER_AGENT,
       ...(secret === undefined ? {} : { [SECRET_HEADER]: secret }),
       ...headers,
     },
@@ -158,24 +151,24 @@ export async function storedOptions(api) {
 }
 
 // The members the backend serializes under, PascalCase to match the C# record and pinned by the
-// backend's own tests. A refusal names a root the connected instance declares, so it is held under
-// the generation that answered rather than shared by both.
+// backend's own tests.
 const REFUSALS = "ImportRefusals";
-const INSTANCE_SETTINGS = { v3: "InstanceSettingsV3", v2: "InstanceSettingsV2" };
-const SELECTED = "SelectedGeneration";
+const INSTANCE_SETTINGS = "InstanceSettings";
+const CONNECTION = "Connection";
 
-/** One generation's stored instance settings, empty where that generation has never answered. */
-export function instanceSettings(options, generation) {
-  const under = generation ?? options[SELECTED] ?? "v3";
-  return options[INSTANCE_SETTINGS[under]] ?? {};
+/** The stored instance settings, empty where the instance has never answered. */
+export function instanceSettings(options) {
+  return options?.[INSTANCE_SETTINGS] ?? {};
 }
 
-/**
- * The refusal aggregate the extension has stored for one generation, read through Cove's own bulk
- * data route. Defaults to the generation in use.
- */
-export async function importRefusals(api, generation) {
-  return instanceSettings(await storedOptions(api), generation)[REFUSALS] ?? [];
+/** The stored connection, which carries the backstop mark, or undefined before one is saved. */
+export function storedConnection(options) {
+  return options?.[CONNECTION];
+}
+
+/** The refusal aggregate the extension has stored, read through Cove's own bulk data route. */
+export async function importRefusals(api) {
+  return instanceSettings(await storedOptions(api))[REFUSALS] ?? [];
 }
 
 /** One root's stored refusal line, or undefined while that root has none. */
@@ -204,14 +197,8 @@ export async function restartWorker(api) {
   ).toBe(200);
 }
 
-/** Where each version carries the file it delivered, and where it carries that scene's identity. */
-const DELIVERY_SHAPE = {
-  v2: { file: "episodeFile", identity: (body) => body.episodes[0], member: "tvdbId" },
-  v3: { file: "movieFile", identity: (body) => body.movie, member: "stashId" },
-};
-
 /**
- * The delivery a real instance of `version` sent, with only what the caller names rewritten.
+ * The delivery a real instance sent, with only what the caller names rewritten.
  *
  * Every other member stays exactly what Whisparr delivers: a body assembled by hand would exercise a
  * shape nothing sends, which is what the capture exists to prevent.
@@ -219,29 +206,21 @@ const DELIVERY_SHAPE = {
  * `remoteId` replaces the identity the capture carries; `identified: false` removes it, which is how
  * a spec reaches the candidate that names no scene.
  */
-export function deliveryNaming(version, { path, size, remoteId, identified = true }) {
-  const shape = DELIVERY_SHAPE[version];
-  if (shape === undefined) {
-    throw new Error(
-      `deliveryNaming: no capture is declared for "${version}"; declared are ${Object.keys(DELIVERY_SHAPE).join(", ")}.`,
-    );
-  }
-
-  const body = JSON.parse(readFileSync(CAPTURED_DELIVERY[version], "utf8"));
-  body[shape.file].path = path;
-  body[shape.file].size = size;
+export function deliveryNaming({ path, size, remoteId, identified = true }) {
+  const body = JSON.parse(readFileSync(CAPTURED_DELIVERY, "utf8"));
+  body.movieFile.path = path;
+  body.movieFile.size = size;
 
   if (!identified) {
-    delete shape.identity(body)[shape.member];
+    delete body.movie.stashId;
   } else if (remoteId !== undefined) {
-    shape.identity(body)[shape.member] = remoteId;
+    body.movie.stashId = remoteId;
   }
   return body;
 }
 
-/** The identifier the captured delivery for `version` names, where that version carries it. */
-export function deliveredRemoteId(version) {
-  const shape = DELIVERY_SHAPE[version];
-  const body = JSON.parse(readFileSync(CAPTURED_DELIVERY[version], "utf8"));
-  return String(shape.identity(body)[shape.member]);
+/** The scene identifier the captured delivery names. */
+export function deliveredRemoteId() {
+  const body = JSON.parse(readFileSync(CAPTURED_DELIVERY, "utf8"));
+  return String(body.movie.stashId);
 }

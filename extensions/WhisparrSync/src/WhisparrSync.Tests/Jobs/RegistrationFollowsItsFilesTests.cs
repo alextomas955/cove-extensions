@@ -36,7 +36,7 @@ public sealed class RegistrationFollowsItsFilesTests
 
     private static string FolderOn(string root)
         => TreePathGuard.EntityFolderIn(
-            TreePathGuard.TreeRootUnder(root, WhisparrGeneration.V3)!, Scene)!;
+            TreePathGuard.TreeRootUnder(root)!, Scene)!;
 
     [Fact]
     public async Task AsceneWhoseFileChangedDriveIsRecordedOnTheDriveItIsOnNow()
@@ -51,7 +51,7 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Equal(FolderOn(DriveB), moved.EntityFolder);
     }
 
-    // The order is the safety invariant of this whole journey: both generations rewrite their own
+    // The order is the safety invariant of this whole journey: the instance rewrites its own
     // file records to the new folder without reading it, so a move sent before the links exist
     // leaves the instance reporting a file at a path nothing holds.
     [Fact]
@@ -99,8 +99,7 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Equal([onTheNewDrive], host.TreeLinks.Links.Values);
     }
 
-    // In the words the other pass already uses, so one act reads one way whichever generation is
-    // connected.
+    // In the words the registration pass already uses, so one act reads one way.
     [Fact]
     public async Task TheRunSaysHowManyRegistrationsFollowedTheirFiles()
     {
@@ -133,7 +132,7 @@ public sealed class RegistrationFollowsItsFilesTests
 
     private static IEnumerable<ActingCall> Moves(MonitorHost host)
         => host.Client.Acting.Where(
-            call => call.Verb == nameof(IWhisparrEntityRelocationActing.MoveEntityFolderAsync));
+            call => call.Verb == nameof(IWhisparrClient.MoveEntityFolderAsync));
 
     private static async Task<string> SeedSceneOnAsync(MonitorHost host, string root)
     {
@@ -147,7 +146,6 @@ public sealed class RegistrationFollowsItsFilesTests
         string recordedAt, WhisparrResponse? moveAnswer = null)
     {
         var host = await MonitorHost.CreateAsync(
-            generation: WhisparrGeneration.V3,
             libraryConfig: new CoveConfiguration
             {
                 CovePaths = [new CovePath { Path = DriveA }, new CovePath { Path = DriveB }],
@@ -157,24 +155,24 @@ public sealed class RegistrationFollowsItsFilesTests
         host.Client
             .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), MonitorHost.Json(200, TwoRoots))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, LinksIntoPlace))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrCore.LeavesNamesAlone))
+                nameof(IWhisparrClient.ReadNamingSettingsAsync),
+                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
-                nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"))
+                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"))
             .Answering(
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
                 MonitorHost.Json(400, AlreadyHeld))
             .Answering(
-                nameof(IWhisparrEntityRelocationActing.MoveEntityFolderAsync),
+                nameof(IWhisparrClient.MoveEntityFolderAsync),
                 moveAnswer ?? MonitorHost.Json(202, Accepted));
 
         // The row the per-scene read answers, which is the only thing that says where the instance
         // records a scene: an add for one it already holds is refused and says nothing about it.
         host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(
                 200,
                 $$"""[{"id":31,"monitored":true,"path":"{{recordedAt}}"}]"""));

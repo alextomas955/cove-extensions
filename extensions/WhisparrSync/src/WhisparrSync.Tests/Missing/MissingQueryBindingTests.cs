@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -15,6 +16,8 @@ namespace WhisparrSync.Tests.Missing;
 
 public sealed class MissingQueryBindingTests
 {
+    private const string ResolvedStudio = "a-studio";
+
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     // The query string is what a shared link carries, so each value has to reach the page a reader
@@ -107,8 +110,7 @@ public sealed class MissingQueryBindingTests
             new EntityRoute("studio", 7),
             new MissingNarrowing(1, perPage, null, null, null, null),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            WhisparrOver(
-                new RecordingWhisparrV3Client(new WhisparrResponse(200, "application/json", "[]"))),
+            WhisparrOver(new RecordingWhisparrClient()),
             new ProviderEndpointPort(null),
             PlannerOver(new RecordingCatalogue()),
             TestCt);
@@ -125,8 +127,7 @@ public sealed class MissingQueryBindingTests
             new EntityRoute("studio", 7),
             new MissingNarrowing(page, 40, null, null, null, null),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            WhisparrOver(
-                new RecordingWhisparrV3Client(new WhisparrResponse(200, "application/json", "[]"))),
+            WhisparrOver(new RecordingWhisparrClient()),
             new ProviderEndpointPort(null),
             PlannerOver(new RecordingCatalogue()),
             TestCt);
@@ -144,7 +145,7 @@ public sealed class MissingQueryBindingTests
             "tags",
             " ana ",
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            WhisparrOver(null!),
+            WhisparrOver(new RecordingWhisparrClient().ReadingStashDb()),
             PlannerOver(catalogue),
             TestCt);
 
@@ -204,19 +205,25 @@ public sealed class MissingQueryBindingTests
     private static WhisparrAccess WhisparrOver(IWhisparrClient client)
         => new(
             new OptionsStore(new FakeStore()),
-            new RecordingCredentialPort(),
+            new RecordingCredentialPort().Holding("http://whisparr:6969", "a-key"),
             new FixedInstanceFactory(client),
-            NullLogger.Instance);
+            NullLogger.Instance)
+        {
+            Sources = new MetadataSourcePort(NullLogger.Instance),
+        };
 
-    private static StubInstanceCatalogue Listing(params string[] ids)
-        => new(ids);
+    private static RecordingWhisparrClient Listing(params string[] ids)
+        => new RecordingWhisparrClient().Listing(ResolvedStudio, ids);
 
-    private static StubInstanceCatalogue Listing(params (string Id, string Date)[] dated)
-        => new([.. dated.Select(scene => StubInstanceCatalogue.Scene(scene.Id, date: scene.Date))]);
+    private static RecordingWhisparrClient Listing(params (string Id, string Date)[] dated)
+        => new RecordingWhisparrClient().Listing(
+            ResolvedStudio,
+            [.. dated.Select(scene => RecordingWhisparrClient.CatalogueScene(scene.Id, date: scene.Date))]);
 
     // One scene a performer is named on and one they are not, so a facet narrowing is observable.
-    private static StubInstanceCatalogue WithPerformers()
-        => new(
+    private static RecordingWhisparrClient WithPerformers()
+        => new RecordingWhisparrClient().Listing(
+            ResolvedStudio,
         [
             new WhisparrCatalogueScene(
                 "hers",
@@ -229,13 +236,13 @@ public sealed class MissingQueryBindingTests
                 [],
                 Monitored: false,
                 HasFile: false),
-            StubInstanceCatalogue.Scene("theirs"),
+            RecordingWhisparrClient.CatalogueScene("theirs"),
         ]);
 
     // The planner is driven directly rather than through the route, because the route resolves a
     // connection from stored options and the claim here is about what the query string becomes.
     private static async Task<MissingPageView> PlanOverAsync(
-        StubInstanceCatalogue instance,
+        RecordingWhisparrClient instance,
         int page = 1,
         int perPage = 40,
         string? sort = null,
@@ -254,10 +261,9 @@ public sealed class MissingQueryBindingTests
             MenusAlreadyHeld: false);
 
         var context = new MissingPageContext(
-            new WhisparrBinding(
-                WhisparrGeneration.V3, new Uri("http://whisparr.invalid:6969"), "0e2e0e2e0e2e0e2e"),
+            new WhisparrBinding(new Uri("http://whisparr.invalid:6969"), "0e2e0e2e0e2e0e2e"),
+            MetadataSource.StashDb,
             new ResolvedProvider("https://stashdb.org/graphql", "a-key", 240),
-            ExclusionReading: null,
             instance);
 
         return await PlannerOver(catalogue).PlanAsync(request, context, NullLogger.Instance, TestCt);
@@ -276,8 +282,8 @@ public sealed class MissingQueryBindingTests
     private sealed class StubIdentities : IEntityIdentityPort
     {
         public Task<IdentityResolution> ResolveAsync(
-            WhisparrEntityKind kind, int coveId, WhisparrGeneration generation, CancellationToken ct)
-            => Task.FromResult(IdentityResolution.At("a-studio"));
+            WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
+            => Task.FromResult(IdentityResolution.At(ResolvedStudio));
     }
 
     private sealed class StubOwned : IOwnedScenePort
@@ -324,17 +330,6 @@ public sealed class MissingQueryBindingTests
             IReadOnlyList<string> aliases,
             CancellationToken ct)
             => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-        // This stub names itself StashDB, which issues no number of its own for a scene, so the ask
-        // is recorded and answered null rather than answered with a number nothing measured.
-        public Task<int?> ResolveNumericSceneIdAsync(string providerSceneId, CancellationToken ct)
-        {
-            return Task.FromResult<int?>(null);
-        }
-
-        public Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(
-            string providerSiteId, CancellationToken ct)
-            => Task.FromResult(ProviderSiteNumber.NotReached);
 
         public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
             WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)

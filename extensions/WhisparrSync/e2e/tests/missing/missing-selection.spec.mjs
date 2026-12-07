@@ -57,7 +57,6 @@ const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-test.use({ generation: "v3" });
 
 const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
 const hostDetailTabs = (page) => page.getByRole("tablist").first();
@@ -143,7 +142,7 @@ test("missing selection: ticking a page, its shortcuts, and the run a press star
   // The instance is what lists a studio's scenes now, so one it does not hold lists none and
   // the tab states that instead of drawing a grid. Seeded under the identifier the library
   // carries, which is what the extension resolves the Cove studio to.
-  await whisparr.seedEntity("v3", {
+  await whisparr.seedEntity({
     kind: "studio",
     foreignId: studioRemoteId,
     title: studio.name,
@@ -157,7 +156,7 @@ test("missing selection: ticking a page, its shortcuts, and the run a press star
     { foreignId: `${studioRemoteId}-c`, title: `Catalogue Scene C ${studio.name}` },
   ];
   for (const scene of catalogue) {
-    await whisparr.seedEntity("v3", {
+    await whisparr.seedEntity({
       kind: "scene",
       foreignId: scene.foreignId,
       title: scene.title,

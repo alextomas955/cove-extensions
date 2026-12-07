@@ -20,8 +20,8 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
 import { EXTENSION_ID } from "../../lib/contract.mjs";
 
-const TABLE_NAME = "whisparrsync_credentials";
-const MIGRATION_NAME = "001_create_whisparrsync_credentials";
+const TABLE_NAME = "whisparrsync_connection";
+const MIGRATION_NAME = "001_create_whisparrsync_connection";
 
 // Transcribed from WhisparrSync.Data.cs's column names, in the order the query sorts them. Written
 // out by hand rather than derived, so a rename on either side has to be made in both places.
@@ -30,7 +30,7 @@ const MIGRATION_NAME = "001_create_whisparrsync_credentials";
 // options blob and the key from this table lets a caller pair them from either side of a save that
 // moved both. So the list states that every column an outbound request is built from is on the one
 // row this table holds.
-const COLUMNS = "address,api_key,generation,updated_at_utc_ticks";
+const COLUMNS = "address,api_key,name,updated_at_utc_ticks";
 
 const test = base.extend({
   isolatedHarness: isolatedCoveFixture(),

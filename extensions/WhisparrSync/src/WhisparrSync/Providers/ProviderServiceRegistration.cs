@@ -46,11 +46,11 @@ internal static class ProviderServiceRegistration
                     ?? NullLogger.Instance));
 
         // One registration of the choice. The seam itself is not registered: a catalogue is
-        // asked for by the source below rather than injected, so no call site can hold one before
-        // the stored choice has been read.
+        // asked for by source rather than injected, so no call site can hold one before the
+        // instance's source has been read.
         services.AddScoped<ProviderCatalogueChoice>();
         services.AddScoped<ProviderCatalogueSource>(
-            provider => provider.GetRequiredService<ProviderCatalogueChoice>().ChooseAsync);
+            provider => provider.GetRequiredService<ProviderCatalogueChoice>().For);
 
         return services;
     }

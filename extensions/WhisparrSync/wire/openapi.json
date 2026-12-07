@@ -2742,11 +2742,9 @@
       },
       "CallbackView": {
         "required": [
-          "generation",
           "status",
           "copyableAddress",
           "registeredAddress",
-          "secretTravelsOutOfBand",
           "lastEventSecretPosition",
           "missingSetting",
           "refusal",
@@ -2754,9 +2752,6 @@
         ],
         "type": "object",
         "properties": {
-          "generation": {
-            "$ref": "#/components/schemas/WhisparrGeneration"
-          },
           "status": {
             "$ref": "#/components/schemas/RegistrationStatus"
           },
@@ -2765,9 +2760,6 @@
           },
           "registeredAddress": {
             "type": "string"
-          },
-          "secretTravelsOutOfBand": {
-            "type": "boolean"
           },
           "lastEventSecretPosition": {
             "oneOf": [
@@ -2841,11 +2833,8 @@
       "ConnectionTestView": {
         "required": [
           "kind",
-          "generation",
-          "capabilities",
           "version",
           "branch",
-          "corroborated",
           "otherApplication",
           "address",
           "missingSetting"
@@ -2854,25 +2843,6 @@
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/ConnectionFailureKind"
-          },
-          "generation": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WhisparrGeneration"
-              }
-            ]
-          },
-          "capabilities": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/WhisparrCapability"
-            }
           },
           "version": {
             "type": [
@@ -2884,12 +2854,6 @@
             "type": [
               "null",
               "string"
-            ]
-          },
-          "corroborated": {
-            "type": [
-              "null",
-              "boolean"
             ]
           },
           "otherApplication": {
@@ -2949,28 +2913,15 @@
       "EntityMonitoringView": {
         "required": [
           "kind",
-          "generation",
           "present",
           "monitored",
           "refusal",
-          "capabilities",
-          "scope",
-          "scopeChangeIsRetroactive"
+          "scope"
         ],
         "type": "object",
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/WhisparrEntityKind"
-          },
-          "generation": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WhisparrGeneration"
-              }
-            ]
           },
           "present": {
             "type": [
@@ -2984,12 +2935,6 @@
           "refusal": {
             "$ref": "#/components/schemas/MonitorRefusalKind"
           },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WhisparrCapability"
-            }
-          },
           "scope": {
             "oneOf": [
               {
@@ -2998,12 +2943,6 @@
               {
                 "$ref": "#/components/schemas/MonitorScope"
               }
-            ]
-          },
-          "scopeChangeIsRetroactive": {
-            "type": [
-              "null",
-              "boolean"
             ]
           }
         }
@@ -3064,9 +3003,7 @@
           "nothingResolved",
           "moreThanOneResolved",
           "probeCouldNotBeRead",
-          "instanceCannotBeAsked",
           "folderUnderNoLibraryRoot",
-          "connectionChangedUnderTheProbe",
           null
         ]
       },
@@ -3367,7 +3304,6 @@
         "enum": [
           "none",
           "noInstanceConnected",
-          "whisparrCannotAnswerForThisKind",
           "instanceUnreachable"
         ]
       },
@@ -3579,8 +3515,7 @@
       },
       "MissingEntryOffer": {
         "required": [
-          "modes",
-          "scopeChangeIsRetroactive"
+          "modes"
         ],
         "type": "object",
         "properties": {
@@ -3589,12 +3524,6 @@
             "items": {
               "$ref": "#/components/schemas/MissingEntryMode"
             }
-          },
-          "scopeChangeIsRetroactive": {
-            "type": [
-              "null",
-              "boolean"
-            ]
           }
         }
       },
@@ -3765,7 +3694,10 @@
             ]
           },
           "providerName": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3800,8 +3732,7 @@
           "providerUnreachable",
           "entityNotInWhisparr",
           "whisparrCatalogueNotRead",
-          "whisparrExclusionsNotRead",
-          "whisparrKeepsNoSceneRecords"
+          "whisparrExclusionsNotRead"
         ]
       },
       "MissingSceneActionRefusal": {
@@ -3809,7 +3740,6 @@
           "none",
           "didNotReachWhisparr",
           "instanceRefused",
-          "capabilityAbsentOnThisGeneration",
           "instanceOffersNoQualityProfile",
           "instanceOffersNoRootFolder",
           "noAgreedRootForThisEntity",
@@ -3858,7 +3788,6 @@
         "enum": [
           "added",
           "noInstanceConnected",
-          "generationCannotTrackThisKind",
           "noIdentifier",
           "noAddDefaults",
           "noAgreedRootForThisEntity",
@@ -3957,7 +3886,6 @@
           "callerMayNotReachThisEntity",
           "noIdentityInThisNamespace",
           "severalIdentitiesInThisNamespace",
-          "capabilityAbsentOnThisGeneration",
           "noQualityProfile",
           "noRootFolder",
           "noAgreedRootForThisEntity",
@@ -4154,7 +4082,6 @@
           "noInstanceConnected",
           "noIdentityInThisNamespace",
           "severalIdentitiesInThisNamespace",
-          "capabilityAbsentOnThisGeneration",
           "didNotReachWhisparr",
           "instanceRefused",
           "instanceOffersNoQualityProfile",
@@ -4215,7 +4142,6 @@
           "alreadyThere",
           "skipped",
           "withNoFileRecorded",
-          "registers",
           "countedAt"
         ],
         "type": "object",
@@ -4236,9 +4162,6 @@
             "type": "integer",
             "format": "int32"
           },
-          "registers": {
-            "$ref": "#/components/schemas/SyncRegisters"
-          },
           "countedAt": {
             "type": "string",
             "format": "date-time"
@@ -4249,14 +4172,7 @@
         "enum": [
           "none",
           "noInstanceConnected",
-          "whisparrKeepsNoSceneRecords",
           "alreadyRunning"
-        ]
-      },
-      "SyncRegisters": {
-        "enum": [
-          "scenes",
-          "sites"
         ]
       },
       "SyncRunRequest": {
@@ -4276,63 +4192,14 @@
           "replace"
         ]
       },
-      "WhisparrCapability": {
-        "enum": [
-          "outOfBandCallbackSecret",
-          "monitorStudio",
-          "monitorPerformer",
-          "registerMissingScenes",
-          "reflectOwnedFiles",
-          "searchMonitored",
-          "readSceneStatus",
-          "readSceneExclusions",
-          "searchScene",
-          "monitorScene",
-          "excludeScene",
-          "registerOwnedSites",
-          "readSiteSceneRows",
-          "readHeldSites",
-          "readEntityCardsInBatch",
-          "readSceneCardsInBatch",
-          "trackStudioCatalogue",
-          "trackPerformerCatalogue",
-          "readEntityCatalogue",
-          "readInstanceFilesystem"
-        ]
-      },
       "WhisparrConnectionOffer": {
         "required": [
-          "generation",
-          "capabilities",
-          "configured",
-          "scopeChangeIsRetroactive"
+          "configured"
         ],
         "type": "object",
         "properties": {
-          "generation": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WhisparrGeneration"
-              }
-            ]
-          },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WhisparrCapability"
-            }
-          },
           "configured": {
             "type": "boolean"
-          },
-          "scopeChangeIsRetroactive": {
-            "type": [
-              "null",
-              "boolean"
-            ]
           }
         }
       },
@@ -4343,14 +4210,7 @@
           "tag"
         ]
       },
-      "WhisparrGeneration": {
-        "enum": [
-          "v3",
-          "v2",
-          null
-        ]
-      },
-      "WhisparrSyncGenerationSaveRequest": {
+      "WhisparrSyncConnectionSaveRequest": {
         "required": [
           "address",
           "keyWrite",
@@ -4375,7 +4235,7 @@
           }
         }
       },
-      "WhisparrSyncGenerationSettingsView": {
+      "WhisparrSyncConnectionSettingsView": {
         "required": [
           "address",
           "keyIsSet",
@@ -4415,32 +4275,17 @@
       },
       "WhisparrSyncSettingsSaveRequest": {
         "required": [
-          "selectedGeneration",
-          "v3",
-          "v2"
+          "connection"
         ],
         "type": "object",
         "properties": {
-          "selectedGeneration": {
-            "$ref": "#/components/schemas/WhisparrGeneration"
-          },
-          "v3": {
+          "connection": {
             "oneOf": [
               {
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/WhisparrSyncGenerationSaveRequest"
-              }
-            ]
-          },
-          "v2": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WhisparrSyncGenerationSaveRequest"
+                "$ref": "#/components/schemas/WhisparrSyncConnectionSaveRequest"
               }
             ]
           },
@@ -4458,21 +4303,13 @@
       },
       "WhisparrSyncSettingsView": {
         "required": [
-          "selectedGeneration",
-          "v3",
-          "v2",
+          "connection",
           "upgradeBehavior"
         ],
         "type": "object",
         "properties": {
-          "selectedGeneration": {
-            "$ref": "#/components/schemas/WhisparrGeneration"
-          },
-          "v3": {
-            "$ref": "#/components/schemas/WhisparrSyncGenerationSettingsView"
-          },
-          "v2": {
-            "$ref": "#/components/schemas/WhisparrSyncGenerationSettingsView"
+          "connection": {
+            "$ref": "#/components/schemas/WhisparrSyncConnectionSettingsView"
           },
           "upgradeBehavior": {
             "$ref": "#/components/schemas/UpgradeBehavior"

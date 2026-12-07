@@ -12,7 +12,6 @@ import {
   PROVIDER_UNREACHABLE,
   READ_IS_STALE,
   WHISPARR_EXCLUSIONS_NOT_READ,
-  WHISPARR_KEEPS_NO_SCENE_RECORDS,
 } from "../common/ui/copy";
 import type { MissingCard, MissingPageView, MissingRefusalKind } from "../wire";
 import {
@@ -209,28 +208,6 @@ describe("every situation the grid cannot show cards in says which one it is", (
   });
 });
 
-describe("the Whisparr that keeps no per-scene records", () => {
-  const permanent = deriveGridState(
-    situation({ view: pageOf([CARD], "whisparrKeepsNoSceneRecords") }),
-  );
-
-  it("keeps the whole catalogue on screen", () => {
-    expect(permanent).toBe("whisparrKeepsNoSceneRecords");
-    expect(describeGridState(permanent!).replacesTheGrid).toBe(false);
-  });
-
-  it("offers no retry, because asking again reads the same absence", () => {
-    expect(refreshIsOffered("whisparrKeepsNoSceneRecords")).toBe(false);
-    expect(emptyStateFor("whisparrKeepsNoSceneRecords")).toBe(WHISPARR_KEEPS_NO_SCENE_RECORDS);
-  });
-
-  it("states the empty reason instead when the page carries no card to have a status for", () => {
-    expect(deriveGridState(situation({ view: pageOf([], "whisparrKeepsNoSceneRecords") }))).toBe(
-      "nothingMissing",
-    );
-  });
-});
-
 describe("the exclusion list that did not arrive", () => {
   const stated = deriveGridState(situation({ view: pageOf([CARD], "whisparrExclusionsNotRead") }));
 
@@ -263,11 +240,7 @@ describe("the vocabulary itself", () => {
   // Named one by one rather than matched on the name: a kind is stated above the cards only when a
   // page of cards can exist alongside it, which is a fact about the kind and not about its spelling.
   it("never both replaces the grid and keeps cards", () => {
-    const statedAboveCards = new Set([
-      "readIsStale",
-      "whisparrKeepsNoSceneRecords",
-      "whisparrExclusionsNotRead",
-    ]);
+    const statedAboveCards = new Set(["readIsStale", "whisparrExclusionsNotRead"]);
 
     for (const kind of MISSING_GRID_STATE_KINDS) {
       const state = describeGridState(kind);

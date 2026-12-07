@@ -24,7 +24,7 @@ public sealed class BulkEndpointTests
     // The bound Renamer uses, which this route copies.
     private const int Cap = 1000;
 
-    // One listing row: a file under the outer declared root, matched to a site the instance holds
+    // One listing row: a file under the outer declared root, matched to a scene the instance holds
     // under the inner one.
     private const string InboxRowMatchedToAnotherRoot = """
         [{"path":"/config/library/inbox/scene.mp4","folderName":"inbox","size":41,
@@ -202,33 +202,11 @@ public sealed class BulkEndpointTests
         Assert.Equal("ext:" + host.ExtensionId + ":monitoring-bulk", enqueued.Type);
     }
 
-    // Whisparr v2 addresses no performer, so it holds no role to act through. The button is a
-    // manifest fact registered whatever the generation is, so availability is answered at run time.
-    [Fact]
-    public async Task AVerbTheConnectedGenerationCannotHonourIsRefusedPerEntityRatherThanFailingTheBatch()
-    {
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        var first = await host.SeedPerformerAsync(null, null);
-        var second = await host.SeedPerformerAsync(null, null);
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(BodyOf(Performers, "monitor", [first, second]));
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal(
-            [Unit(first), Unit(second)], progress.Units.Select(unit => unit.UnitId));
-        Assert.Equal(
-            [nameof(MonitorRefusalKind.CapabilityAbsentOnThisGeneration)],
-            progress.Units.Select(unit => unit.Message).Distinct());
-        Assert.Empty(host.Client.Acting);
-        Assert.Equal((1d, "0 applied, 2 refused."), Assert.Single(progress.Reports));
-    }
-
     [Fact]
     public async Task ASelectionCarryingOneEntityTwiceActsOnItOnce()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
         var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var progress = new RecordingJobProgress();
 
@@ -238,21 +216,21 @@ public sealed class BulkEndpointTests
         Assert.Equal([Unit(studio)], progress.Units.Select(unit => unit.UnitId));
         Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrStudioActing.AddMonitoredStudioAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
         Assert.Equal(
             (1d, "1 applied, 0 refused. No files were handed to Whisparr: its hard-link setting could not be read."),
             Assert.Single(progress.Reports));
     }
 
-    // The instance declares a root inside another one and holds the site under the inner one, while
+    // The instance declares a root inside another one and holds the scene under the inner one, while
     // the file sits under the outer. An import across the two copies the whole file.
     [Fact]
-    public async Task ASelectionWhoseFileAndSiteSitUnderDifferentRootsLinksNothingAndSaysWhy()
+    public async Task ASelectionWhoseFileAndSceneSitUnderDifferentRootsLinksNothingAndSaysWhy()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, """{"copyUsingHardlinks":true}"""))
             .AnsweringThatNamesAreLeftAlone()
             .Answering(
@@ -261,7 +239,7 @@ public sealed class BulkEndpointTests
                     200,
                     """[{"id":1,"path":"/config/library"},{"id":2,"path":"/config/library/rootB"}]"""))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync),
+                nameof(IWhisparrClient.ListImportableFilesAsync),
                 MonitorHost.Json(200, InboxRowMatchedToAnotherRoot));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
@@ -273,10 +251,10 @@ public sealed class BulkEndpointTests
 
         Assert.Equal(
             (1d, "1 applied, 0 refused. Some files were not handed to Whisparr: it holds their "
-                + "site under a different root from the files, and nothing was copied."),
+                + "scene under a different root from the files, and nothing was copied."),
             Assert.Single(progress.Reports));
         Assert.DoesNotContain(
-            nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.AttachOwnedFilesAsync), host.Client.Verbs);
     }
 
     // The instance declares one root and holds nothing under it, which is what a container with no
@@ -291,10 +269,10 @@ public sealed class BulkEndpointTests
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = coveRoot }] });
         host.Client
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, """{"copyUsingHardlinks":true}"""))
             .Answering(
-                nameof(IWhisparrInstanceFilesystemReading.ReadInstanceFolderAsync),
+                nameof(IWhisparrClient.ReadInstanceFolderAsync),
                 MonitorHost.Json(200, """{"parent":"/config/library/","directories":[],"files":[]}"""));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
@@ -307,17 +285,17 @@ public sealed class BulkEndpointTests
         Assert.Equal((1d, "0 applied, 1 refused."), Assert.Single(progress.Reports));
         Assert.DoesNotContain(
             host.Client.Verbs,
-            verb => verb is nameof(IWhisparrStudioActing.AddMonitoredStudioAsync)
-                or nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync));
+            verb => verb is nameof(IWhisparrClient.AddMonitoredStudioAsync)
+                or nameof(IWhisparrClient.ListImportableFilesAsync));
     }
 
     [Fact]
     public async Task TheUnmonitorVerbReachesTheUnmonitorPathAndNotTheAddOne()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(200, MonitorHost.AddedStudio));
         var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -326,11 +304,11 @@ public sealed class BulkEndpointTests
 
         Assert.Contains(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrStudioActing.SetStudioMonitoredAsync)
+            call => call.Verb == nameof(IWhisparrClient.SetStudioMonitoredAsync)
                 && call.Monitored == false);
         Assert.DoesNotContain(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrStudioActing.AddMonitoredStudioAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
     }
 
     private static string Unit(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);

@@ -9,8 +9,7 @@ import assert from "node:assert/strict";
 
 import { headerNames } from "./import-event-payloads.mjs";
 
-// Transcribed from the names the listener recorded on both generations, by hand from the probe
-// record. A set read back out of the row would agree with the row whatever either said.
+// Transcribed from the names the listener recorded, by hand from the probe record. A set read back out of the row would agree with the row whatever either said.
 const OBSERVED = {
   Host: "listener:8099",
   Connection: "close",

@@ -11,7 +11,6 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -66,20 +65,10 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null)
         {
             return TypedResults.Ok(
                 new MissingBulkEnqueued(null, MissingRefusalKind.NoInstanceConnected));
-        }
-
-        // A generation that neither adds a catalogue item nor flips a row it already holds has no
-        // implementation to hand over, so there is nothing to compose and no run to start. One that
-        // can do either is enough: the run picks between them per generation and per verb.
-        if (target.Reads is not (IWhisparrMissingSceneActing or IWhisparrSceneMonitorActing))
-        {
-            return TypedResults.Ok(
-                new MissingBulkEnqueued(null, MissingRefusalKind.WhisparrKeepsNoSceneRecords));
         }
 
         return TypedResults.Ok(
@@ -152,9 +141,9 @@ public sealed partial class WhisparrSync
 
     // Which marker one marking run uses, whether its scenes came from a selection or from a whole
     // catalogue. Marking is a flip of the row the instance already holds wherever its catalogue names
-    // one, on either generation. The add carries the scenes it names none of, and only a monitoring
-    // run on a generation that registers one has it to carry: a scene the instance holds no row for
-    // was never asked for, so an unmonitoring run leaves it alone.
+    // one. The add carries the scenes it names none of, and only a monitoring run carries it: a
+    // scene the instance holds no row for was never asked for, so an unmonitoring run leaves it
+    // alone.
     private async Task<Func<string, CancellationToken, Task<WhisparrResponse?>>?>
         ComposeSceneMarkAsync(
             WhisparrEntityKind? owningKind,
@@ -171,7 +160,6 @@ public sealed partial class WhisparrSync
         }
 
         var add = verb == MissingBulkVerb.Monitor
-            && target.Reads is IWhisparrMissingSceneActing
                 ? Offering(
                     await ComposeSceneAddAsync(owningKind, owningId, services, runCt)
                         .ConfigureAwait(false))
@@ -201,15 +189,13 @@ public sealed partial class WhisparrSync
             CancellationToken runCt)
     {
         // A run over no one entity has no catalogue to read the instance's own row ids from.
-        if (owningKind is not { } owning
-            || target.Reads is not IWhisparrSceneMonitorActing marking
-            || target.Reads is not IWhisparrEntityCatalogueReading reading)
+        if (owningKind is not { } owning || target.Source is not { } source)
         {
             return null;
         }
 
         var identity = await services.GetRequiredService<IEntityIdentityPort>()
-            .ResolveAsync(owning, owningId, target.Binding.Generation, runCt).ConfigureAwait(false);
+            .ResolveAsync(owning, owningId, source, runCt).ConfigureAwait(false);
         if (identity.ForeignId is not { Length: > 0 } foreignId)
         {
             return null;
@@ -218,7 +204,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityCatalogue catalogue;
         try
         {
-            catalogue = await reading.ReadEntityCatalogueAsync(owning, foreignId, runCt)
+            catalogue = await target.Reads.ReadEntityCatalogueAsync(owning, foreignId, runCt)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (failure is HttpRequestException or IOException)
@@ -244,7 +230,7 @@ public sealed partial class WhisparrSync
         var monitored = verb == MissingBulkVerb.Monitor;
         return (providerSceneId, markCt) => rows.TryGetValue(providerSceneId, out var rowId)
             ? ContainedAsync(
-                () => marking.SetSceneMonitoredAsync(
+                () => target.Reads.SetSceneMonitoredAsync(
                     rowId, monitored, markCt),
                 target,
                 _log,
@@ -272,8 +258,7 @@ public sealed partial class WhisparrSync
     {
         if (await ResolveTargetAsync(
                 services.GetRequiredService<WhisparrAccess>(),
-                runCt).ConfigureAwait(false) is not { } target
-            || target.Reads is not IWhisparrMissingSceneActing acting)
+                runCt).ConfigureAwait(false) is not { } target)
         {
             return null;
         }
@@ -323,7 +308,7 @@ public sealed partial class WhisparrSync
         // because a hard link cannot cross a filesystem and the import copies the bytes instead,
         // and the folder is one entity's own.
         return (providerSceneId, placement, markCt) => ContainedAsync(
-            () => acting.AddSceneAsync(providerSceneId, At(composeWith, placement), markCt),
+            () => target.Reads.AddSceneAsync(providerSceneId, At(composeWith, placement), markCt),
             target,
             _log,
             markCt);

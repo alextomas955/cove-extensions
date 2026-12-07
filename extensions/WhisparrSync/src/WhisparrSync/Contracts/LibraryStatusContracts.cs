@@ -31,12 +31,6 @@ public enum LibraryStatusRefusalKind
     /// <summary>No instance is configured, so no status could be read.</summary>
     NoInstanceConnected,
 
-    /// <summary>
-    /// The connected generation registers no role that answers for this card kind, so nothing was
-    /// sent. An absence rather than a decision: the instance was never asked.
-    /// </summary>
-    WhisparrCannotAnswerForThisKind,
-
     /// <summary>The instance was asked and no whole answer arrived.</summary>
     InstanceUnreachable,
 }

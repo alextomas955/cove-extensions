@@ -2,27 +2,23 @@
 import { expect, test } from "vitest";
 import { createElement } from "react";
 
-import { press, render } from "../common/lib/testRender";
+import { render } from "../common/lib/testRender";
 import {
   CONNECT_ADDRESS,
   CONNECT_API_KEY,
-  CONNECT_GENERATION,
   CONNECT_TEST,
   CONNECT_TESTING,
-  GENERATION_SELECTED,
-  GENERATION_V3_NAME,
   KEY_IS_SET,
   KEY_WILL_BE_REMOVED_ON_SAVE,
   NEW_KEY_WILL_BE_SAVED,
-  selectGenerationName,
   VERSION_NOT_VERIFIED_YET,
 } from "../common/ui/copy";
-import type { WhisparrSyncGenerationSettingsView, WhisparrSyncSettingsView } from "../wire";
+import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { ConnectionSection } from "./ConnectionSection";
-import type { CardGeneration, TransientTest } from "./connectLogic";
+import type { TransientTest } from "./connectLogic";
 import type { SettingsDraft } from "./settingsDraftLogic";
 
-const NEVER_VERIFIED: WhisparrSyncGenerationSettingsView = {
+const NEVER_VERIFIED: WhisparrSyncConnectionSettingsView = {
   address: "http://whisparr:6969",
   keyIsSet: true,
   recordedVersion: null,
@@ -30,29 +26,20 @@ const NEVER_VERIFIED: WhisparrSyncGenerationSettingsView = {
   lastReachableAtUtc: null,
 };
 
-const VERIFIED: WhisparrSyncGenerationSettingsView = {
+const VERIFIED: WhisparrSyncConnectionSettingsView = {
   ...NEVER_VERIFIED,
-  recordedVersion: "3.3.8.1097",
+  recordedVersion: "5.0.0.1450",
   versionVerifiedAtUtc: "2026-06-24T11:56:00Z",
   lastReachableAtUtc: "2026-06-24T11:56:00Z",
 };
 
-const NOTHING_STORED: WhisparrSyncGenerationSettingsView = {
-  address: "",
-  keyIsSet: false,
-  recordedVersion: null,
-  versionVerifiedAtUtc: null,
-  lastReachableAtUtc: null,
-};
-
-function settingsWith(v3: WhisparrSyncGenerationSettingsView): WhisparrSyncSettingsView {
-  return { selectedGeneration: "v3", upgradeBehavior: "add", v3, v2: NOTHING_STORED };
+function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrSyncSettingsView {
+  return { upgradeBehavior: "add", connection };
 }
 
 const NOW = Date.parse("2026-06-24T12:00:00Z");
 
 const NO_DRAFT: SettingsDraft = {
-  generation: "v3",
   address: "http://whisparr:6969",
   apiKey: "",
   keyCleared: false,
@@ -60,15 +47,13 @@ const NO_DRAFT: SettingsDraft = {
 };
 
 function section(overrides: {
-  stored?: WhisparrSyncGenerationSettingsView | null;
+  stored?: WhisparrSyncConnectionSettingsView | null;
   draft?: SettingsDraft;
   test?: TransientTest;
   sharedReason?: string;
-  onChooseGeneration?: (generation: CardGeneration) => void;
 }) {
   const stored = overrides.stored === undefined ? NEVER_VERIFIED : overrides.stored;
   return createElement(ConnectionSection, {
-    card: "v3",
     settings: stored === null ? null : settingsWith(stored),
     readFailed: false,
     draft: overrides.draft ?? NO_DRAFT,
@@ -79,35 +64,14 @@ function section(overrides: {
     onAddressChange: () => undefined,
     onKeyChange: () => undefined,
     onClearStoredKey: () => undefined,
-    onChooseGeneration: overrides.onChooseGeneration ?? (() => undefined),
     onTest: () => undefined,
   });
 }
 
-test("the section says which generation the form is editing, and offers the other one", async () => {
-  const chosen: CardGeneration[] = [];
-  const host = await render(
-    section({ onChooseGeneration: (generation) => chosen.push(generation) }),
-  );
-
-  const marked = [...host.querySelectorAll(".grid > *")].filter((option) =>
-    option.textContent.includes(GENERATION_SELECTED),
-  );
-  expect(marked, "the section marks no generation as the selected one").toHaveLength(1);
-  expect(marked[0].textContent).toContain(GENERATION_V3_NAME);
-
-  const select = [...host.querySelectorAll("button")].filter((button) =>
-    button.textContent.startsWith(selectGenerationName("")),
-  );
-  expect(select, "the section offers no control that selects the other generation").toHaveLength(1);
-  await press(select[0]);
-  expect(chosen).toEqual(["v2"]);
-});
-
 test("every field label in the section is an uppercase mono micro-label", async () => {
   const host = await render(section({}));
 
-  for (const text of [CONNECT_GENERATION, CONNECT_ADDRESS, CONNECT_API_KEY]) {
+  for (const text of [CONNECT_ADDRESS, CONNECT_API_KEY]) {
     const label = [...host.querySelectorAll("label, span")].find(
       (element) => element.textContent === text,
     );
@@ -116,6 +80,30 @@ test("every field label in the section is an uppercase mono micro-label", async 
       expect.arrayContaining(["uppercase", "font-mono", "text-xs", "tracking-wide"]),
     );
   }
+});
+
+test("a connected test names the version Whisparr reported, and nothing else", async () => {
+  const host = await render(
+    section({
+      test: {
+        phase: "answered",
+        address: "http://whisparr:6969",
+        result: {
+          kind: "connected",
+          version: "5.0.0.1450",
+          branch: "develop",
+          otherApplication: null,
+          address: "http://whisparr:6969",
+          missingSetting: null,
+        },
+      },
+    }),
+  );
+
+  const line = [...host.querySelectorAll("span")].find((span) =>
+    span.textContent.startsWith("Connected to"),
+  );
+  expect(line?.textContent).toBe("Connected to Whisparr 5.0.0.1450");
 });
 
 test("a version never verified does not read the same as one verified against an instance that has since failed", async () => {
@@ -130,7 +118,7 @@ test("a version never verified does not read the same as one verified against an
   expect(never.textContent).toContain("not verified yet");
   // A later failure does not blank the version or the instant it was read. Both were true when
   // they were taken.
-  expect(failing.textContent).toContain("3.3.8.1097");
+  expect(failing.textContent).toContain("5.0.0.1450");
   expect(failing.textContent).not.toContain("not verified yet");
 });
 
@@ -155,16 +143,12 @@ test("a pressed control reads as busy and cannot be pressed again", async () => 
 test("the key pill reports that a key is set without disclosing any of it", async () => {
   const set = await render(section({ stored: NEVER_VERIFIED }));
 
-  // The generation row states the same thing for each generation, so the pill is taken from
-  // outside it: the field's own report is what this asserts.
-  const grid = set.querySelector(".grid");
   const pill = [...set.querySelectorAll("span")].filter(
     (span) =>
       span.textContent === KEY_IS_SET &&
       // The innermost span carrying the wording: the pill holds a glyph, and the span positioning
       // it reports the same text.
-      span.querySelector("span") === null &&
-      grid?.contains(span) !== true,
+      span.querySelector("span") === null,
   );
   expect(pill, "the key field reported nothing about the stored key").toHaveLength(1);
 

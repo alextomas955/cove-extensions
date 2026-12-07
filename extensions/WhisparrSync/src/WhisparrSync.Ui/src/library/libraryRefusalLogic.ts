@@ -1,14 +1,12 @@
 /**
  * Why a library page could not be answered for, and the one sentence each reason states.
  *
- * Two of the server's reasons are settled before anything leaves Cove: nothing is connected, or the
- * connected instance keeps no record of this kind of card. A sentence about reaching Whisparr is
- * false for both.
+ * One of the server's reasons is settled before anything leaves Cove: nothing is connected. A
+ * sentence about reaching Whisparr is false for it.
  */
 import {
   NO_WHISPARR_CONNECTED,
   THE_STATUS_READ_DID_NOT_COMPLETE,
-  WHISPARR_KEEPS_NO_RECORD_OF_THESE,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
 import type { LibraryStatusRefusalKind } from "../wire";
@@ -26,7 +24,6 @@ export type LibraryPageRefusal = LibraryStatusRefusalKind | "statusCouldNotBeRea
 const REASONS: Record<LibraryPageRefusal, string | null> = {
   none: null,
   noInstanceConnected: NO_WHISPARR_CONNECTED,
-  whisparrCannotAnswerForThisKind: WHISPARR_KEEPS_NO_RECORD_OF_THESE,
   instanceUnreachable: WHISPARR_STATUS_COULD_NOT_BE_READ,
   statusCouldNotBeRead: THE_STATUS_READ_DID_NOT_COMPLETE,
 };
@@ -35,7 +32,6 @@ const REASONS: Record<LibraryPageRefusal, string | null> = {
 export const LIBRARY_PAGE_REFUSALS: readonly LibraryPageRefusal[] = [
   "none",
   "noInstanceConnected",
-  "whisparrCannotAnswerForThisKind",
   "instanceUnreachable",
   "statusCouldNotBeRead",
 ];

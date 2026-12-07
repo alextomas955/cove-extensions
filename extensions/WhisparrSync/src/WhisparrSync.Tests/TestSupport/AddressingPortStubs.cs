@@ -1,5 +1,4 @@
 using WhisparrSync.Addressing;
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -19,7 +18,7 @@ internal sealed class CountingInstanceRoots(IReadOnlyList<string> roots) : IRepo
 {
     public int Reads { get; private set; }
 
-    public Task<IReadOnlyList<string>?> ReadAsync(WhisparrGeneration generation, CancellationToken ct)
+    public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
     {
         Reads++;
         return Task.FromResult<IReadOnlyList<string>?>(roots);

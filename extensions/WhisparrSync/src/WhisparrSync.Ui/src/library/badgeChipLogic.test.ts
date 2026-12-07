@@ -17,7 +17,7 @@ test("a card the instance answered for draws that state", () => {
   expect(badgeChipFor({ ...AT_REST, state: "notAdded" })).toBe("state");
 });
 
-// The library holds no link this generation could name the entity by, so it was never asked. Drawn
+// The library holds no link Whisparr could name the entity by, so it was never asked. Drawn
 // blank, the card reads as one the product forgot.
 test("a settled read that answered no state says the entity is not linked", () => {
   expect(badgeChipFor(AT_REST)).toBe("notLinked");

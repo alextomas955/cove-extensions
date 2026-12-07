@@ -4,7 +4,7 @@ using Cove.Extensions.Shared;
 namespace WhisparrSync.Contracts;
 
 /// <summary>How much of an entity's catalogue a monitor covers.</summary>
-/// <remarks>Whisparr's own two names, spelled the same way on both generations.</remarks>
+/// <remarks>Whisparr's own two names.</remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MonitorScope
 {
@@ -17,8 +17,8 @@ public enum MonitorScope
 
 /// <summary>Which kind of entity a monitor names.</summary>
 /// <remarks>
-/// The two generations address these kinds in namespaces neither shares with the other, so the kind
-/// is carried beside an identifier rather than read out of one.
+/// The instance addresses each kind in a namespace of its own, so the kind is carried beside an
+/// identifier rather than read out of one.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum WhisparrEntityKind
@@ -180,8 +180,8 @@ public sealed record MonitorBulkRun(
 /// different, and several are indistinguishable under the wrong test.
 /// <para>
 /// The backend answers with a kind, and the sentence a user reads is a frontend constant, so nothing
-/// an instance said can reach the copy. That matters more here than elsewhere: this generation
-/// answers a refused add with a body carrying a full stack trace.
+/// an instance said can reach the copy. That matters more here than elsewhere: the instance can
+/// answer a refused add with a body carrying a full stack trace.
 /// </para>
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
@@ -204,18 +204,18 @@ public enum MonitorRefusalKind
     CallerMayNotReachThisEntity,
 
     /// <summary>
-    /// The entity carries no identifier in the connected generation's own namespace, so there is
+    /// The entity carries no identifier in the connected instance's own namespace, so there is
     /// nothing to name it by.
     /// </summary>
     /// <remarks>
-    /// One kind whether the library holds no link at all or holds one only in the other generation's
+    /// One kind whether the library holds no link at all or holds one only in another source's
     /// namespace. The namespace that counts is whichever the connected instance identifies entities
     /// in, and the sentence names the connected instance rather than a provider.
     /// </remarks>
     NoIdentityInThisNamespace,
 
     /// <summary>
-    /// The entity carries several different identifiers in the connected generation's namespace, so
+    /// The entity carries several different identifiers in the connected instance's namespace, so
     /// which one names it is undecided.
     /// </summary>
     /// <remarks>
@@ -225,9 +225,6 @@ public enum MonitorRefusalKind
     /// extension's stored credential at whichever entity the row order happened to name.
     /// </remarks>
     SeveralIdentitiesInThisNamespace,
-
-    /// <summary>The connected generation holds no capability that could honour this.</summary>
-    CapabilityAbsentOnThisGeneration,
 
     /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
     NoQualityProfile,
@@ -277,25 +274,14 @@ public enum MonitorRefusalKind
 /// <summary>What the connected instance can be asked to do, with no entity named.</summary>
 /// <remarks>
 /// The selection bar's menu is a statement about the connection rather than about any one entity:
-/// which gestures it offers follows the connected generation, and a selection can hold a hundred
-/// entities the sampled one's own state is not true of. So this carries the connection's facts
-/// alone, and is answered from stored settings without reaching the instance at all.
-/// <para>
-/// <c>Generation</c> null with <c>Configured</c> false is nothing connected. Capabilities are what
-/// the browser reads its menu from, rather than a generation table of its own, so a capability that
-/// is absent is refused in one place. <c>ScopeChangeIsRetroactive</c> is stated here for the same
-/// reason: the selection bar warns before a whole selection's back catalogue is marked wanted, and
-/// null is nothing connected rather than a claim either way.
-/// </para>
+/// a selection can hold a hundred entities the sampled one's own state is not true of. So this
+/// carries the connection's facts alone, and is answered from stored settings without reaching the
+/// instance at all.
 /// </remarks>
-public sealed record WhisparrConnectionOffer(
-    WhisparrGeneration? Generation,
-    IReadOnlyList<WhisparrCapability> Capabilities,
-    bool Configured,
-    bool? ScopeChangeIsRetroactive)
+public sealed record WhisparrConnectionOffer(bool Configured)
 {
     /// <summary>No address and key are stored, so the connection can be asked for nothing.</summary>
-    public static WhisparrConnectionOffer NotConfigured { get; } = new(null, [], false, null);
+    public static WhisparrConnectionOffer NotConfigured { get; } = new(false);
 }
 
 /// <summary>What one entity's monitoring looks like, as the entity page reads it.</summary>
@@ -310,43 +296,23 @@ public sealed record WhisparrConnectionOffer(
 /// <c>Present</c> null is distinct from false: false says the instance was asked and holds nothing,
 /// and null says nothing was established. <c>Scope</c> null is distinct from any particular scope:
 /// it says the answer this read carried named none, so the browser must mark no scope at all rather
-/// than fall back to a default. <c>Capabilities</c> is what the browser reads its menu from, rather
-/// than a generation table of its own, so a capability that is absent is refused in one place.
-/// <c>ScopeChangeIsRetroactive</c> null is distinct from false: false is a wider scope that cannot
-/// be taken back, and null is a read that named no instance and so settled the question neither
-/// way.
+/// than fall back to a default.
 /// </para>
 /// </remarks>
 public sealed record EntityMonitoringView(
     WhisparrEntityKind Kind,
-    WhisparrGeneration? Generation,
     bool? Present,
     bool Monitored,
     MonitorRefusalKind Refusal,
-    IReadOnlyList<WhisparrCapability> Capabilities,
-    MonitorScope? Scope,
-    bool? ScopeChangeIsRetroactive)
+    MonitorScope? Scope)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)
-        => new(kind, null, null, false, MonitorRefusalKind.NotConfigured, [], null, null);
+        => new(kind, null, false, MonitorRefusalKind.NotConfigured, null);
 
     /// <summary>A refusal naming <paramref name="refusal"/>, with the entity left unmonitored.</summary>
-    public static EntityMonitoringView Refused(
-        WhisparrEntityKind kind,
-        WhisparrGeneration generation,
-        IReadOnlyList<WhisparrCapability> capabilities,
-        MonitorRefusalKind refusal,
-        bool scopeChangeIsRetroactive)
-        => new(
-            kind,
-            generation,
-            null,
-            false,
-            refusal,
-            capabilities,
-            null,
-            scopeChangeIsRetroactive);
+    public static EntityMonitoringView Refused(WhisparrEntityKind kind, MonitorRefusalKind refusal)
+        => new(kind, null, false, refusal, null);
 
     /// <summary>The entity's state as the instance reports it.</summary>
     /// <remarks>
@@ -355,20 +321,6 @@ public sealed record EntityMonitoringView(
     /// answer that the instance holds the entity on the strength of nothing.
     /// </remarks>
     public static EntityMonitoringView State(
-        WhisparrEntityKind kind,
-        WhisparrGeneration generation,
-        IReadOnlyList<WhisparrCapability> capabilities,
-        bool? present,
-        bool monitored,
-        MonitorScope? scope,
-        bool scopeChangeIsRetroactive)
-        => new(
-            kind,
-            generation,
-            present,
-            monitored,
-            MonitorRefusalKind.None,
-            capabilities,
-            scope,
-            scopeChangeIsRetroactive);
+        WhisparrEntityKind kind, bool? present, bool monitored, MonitorScope? scope)
+        => new(kind, present, monitored, MonitorRefusalKind.None, scope);
 }

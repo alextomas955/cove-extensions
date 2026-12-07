@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
@@ -198,15 +199,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             ? null
             : Count(result);
     }
-
-    // StashDB names a scene and a site by uuid and by nothing else, so there is no number to
-    // resolve to and no request is sent.
-    public Task<int?> ResolveNumericSceneIdAsync(string providerSceneId, CancellationToken ct)
-        => Task.FromResult<int?>(null);
-
-    public Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(
-        string providerSiteId, CancellationToken ct)
-        => Task.FromResult(ProviderSiteNumber.NamesNone);
 
     // A studio and a tag are found exactly by the provider itself. A performer has no exact
     // find-by-name, so its search result is filtered here and several exact matches answer as
@@ -551,7 +543,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     {
         var stored = await _options.LoadAsync(ct).ConfigureAwait(false);
         var resolved = _endpoints.Resolve(
-            WhisparrGeneration.V3, stored.MetadataProviderEndpoints);
+            MetadataSource.StashDb, stored.MetadataProviderEndpoints);
         if (resolved is null)
         {
             return null;

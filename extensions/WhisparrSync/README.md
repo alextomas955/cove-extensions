@@ -1,10 +1,11 @@
 # Whisparr Sync
 
-A Cove extension (`com.alextomas955.whisparrsync`) that connects Cove to the Whisparr instance you
-configure, calling out to it over the network with an API key you supply and Cove holds server-side.
+A Cove extension (`com.alextomas955.whisparrsync`) that connects Cove to the Whisparr v5 instance
+you configure, calling out to it over the network with an API key you supply and Cove holds
+server-side.
 
-What exists today is a settings tab that tests a connection, reports which Whisparr generation
-answered, keeps each generation's connection separately, and registers Cove's import callback in the
+What exists today is a settings tab that tests a connection, reports the version the instance
+answered with, and registers Cove's import callback in the
 instance; the import path behind that callback, which brings a delivered file into the Cove library;
 and a Whisparr control on studio and performer pages and in their selection bars that monitors and
 unmonitors an entity on the connected instance, registers the scenes Cove holds that the instance's
@@ -23,9 +24,9 @@ the user's bandwidth and disk. Each is separately named. Three of the four act o
 a single scene; the fourth is the selection's own search row, which is bounded at 100 scenes in one
 run while the other selection rows are bounded at 1000.
 
-It also calls a second third party: it reads catalogue listings from the metadata source Cove is
-configured with, using the key Cove already holds for it, and the browser fetches cover images
-straight from that source.
+It also calls a second third party: it reads catalogue listings from the metadata source the
+connected Whisparr uses, StashDB or ThePornDB, using the key Cove already holds for it, and the
+browser fetches cover images straight from that source.
 
 ## Documentation
 

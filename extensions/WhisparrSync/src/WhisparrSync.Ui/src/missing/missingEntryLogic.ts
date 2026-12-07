@@ -2,13 +2,11 @@
  * Pure rules for the panel that adds an entity: which rows exist, what each one is called, and
  * which of them marks the back catalogue.
  *
- * Nothing here is decided from which generation is connected. The offer carries the modes the
- * connected instance can carry out for the entity, so a mode it cannot is absent rather than drawn
- * and refused on press.
+ * The offer carries the modes the connected instance can carry out for the entity, so a mode it
+ * cannot is absent rather than drawn and refused on press.
  */
 import {
   ADD_TO_WHISPARR_TRACK_ONLY,
-  CAP_UNAVAILABLE_ON_THIS_GENERATION,
   NO_INSTANCE_CONNECTED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -52,38 +50,23 @@ export interface MissingEntryChoice {
   readonly rows: readonly MissingEntryRow[];
   /** The one sentence saying why nothing is offered, or null when something is. */
   readonly reason: string | null;
-  /** Whether the wider scope cannot be taken back on the connected generation. */
-  readonly oneWayDoor: boolean;
 }
 
 /**
  * The rows `offer` leaves to choose from.
  *
- * An offer naming no mode is read apart two ways. A scope question settled neither way is an answer
- * that reached no instance; a settled one is an instance that declares no role reaching this
- * entity's kind.
+ * An offer naming no mode is nothing connected. The other empty offer is a tag's, and no tag page
+ * mounts this panel.
  *
  * @param offer what the entity's own offer read answered
  */
 export function missingEntryChoice(offer: MissingEntryOffer): MissingEntryChoice {
   const named = new Set(offer.modes);
-  const oneWayDoor = offer.scopeChangeIsRetroactive === false;
   const rows = ENTRY_MODE_ORDER.filter((mode) => named.has(mode)).map((mode) => ({
     mode,
     label: ENTRY_LABEL[mode],
     marksTheBackCatalogue: MARKS_THE_BACK_CATALOGUE[mode],
   }));
 
-  if (rows.length > 0) {
-    return { rows, reason: null, oneWayDoor };
-  }
-
-  return {
-    rows,
-    reason:
-      offer.scopeChangeIsRetroactive === null
-        ? NO_INSTANCE_CONNECTED
-        : CAP_UNAVAILABLE_ON_THIS_GENERATION,
-    oneWayDoor,
-  };
+  return { rows, reason: rows.length > 0 ? null : NO_INSTANCE_CONNECTED };
 }

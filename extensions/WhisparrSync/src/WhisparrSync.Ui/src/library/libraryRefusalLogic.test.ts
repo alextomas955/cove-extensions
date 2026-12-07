@@ -5,13 +5,12 @@ import { expect, test } from "vitest";
 import {
   NO_WHISPARR_CONNECTED,
   THE_STATUS_READ_DID_NOT_COMPLETE,
-  WHISPARR_KEEPS_NO_RECORD_OF_THESE,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
 import { libraryRefusalSentence, LIBRARY_PAGE_REFUSALS } from "./libraryRefusalLogic";
 
-// The reasons for which nothing left Cove, so no claim about Whisparr can be made either way.
-const NOTHING_WAS_ASKED = ["noInstanceConnected", "whisparrCannotAnswerForThisKind"] as const;
+// The reason for which nothing left Cove, so no claim about Whisparr can be made either way.
+const NOTHING_WAS_ASKED = ["noInstanceConnected"] as const;
 
 test("an answered page states nothing", () => {
   expect(libraryRefusalSentence("none")).toBeNull();
@@ -19,9 +18,6 @@ test("an answered page states nothing", () => {
 
 test("each reason states its own sentence", () => {
   expect(libraryRefusalSentence("noInstanceConnected")).toBe(NO_WHISPARR_CONNECTED);
-  expect(libraryRefusalSentence("whisparrCannotAnswerForThisKind")).toBe(
-    WHISPARR_KEEPS_NO_RECORD_OF_THESE,
-  );
   expect(libraryRefusalSentence("instanceUnreachable")).toBe(WHISPARR_STATUS_COULD_NOT_BE_READ);
   expect(libraryRefusalSentence("statusCouldNotBeRead")).toBe(THE_STATUS_READ_DID_NOT_COMPLETE);
 });

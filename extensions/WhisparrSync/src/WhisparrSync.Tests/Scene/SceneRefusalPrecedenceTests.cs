@@ -16,7 +16,7 @@ public sealed class SceneRefusalPrecedenceTests
 
     private const string Search = "search";
 
-    // The source v2 identifies against, which v3 reads as another namespace.
+    // The other source, which an instance reading StashDB reads as another namespace.
     private const string OtherEndpoint = "theporndb.net/graphql";
 
     [Fact]
@@ -25,25 +25,12 @@ public sealed class SceneRefusalPrecedenceTests
         await using var host = await MonitorHost.CreateAsync(apiKey: null);
         var coveId = await SeedSceneAsync(host, endpoint: null, remoteId: null);
         host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, "[]"));
 
         var result = await host.SceneActionAsync(coveId, Search);
 
         Assert.Equal(SceneRefusalKind.NoInstanceConnected, result.Refusal);
-        Assert.Empty(host.Client.SceneStatuses);
-    }
-
-    [Fact]
-    public async Task NoIdentityOutranksAnAbsentCapability()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            generation: WhisparrGeneration.V2);
-        var coveId = await SeedSceneAsync(host, endpoint: null, remoteId: null);
-
-        var result = await host.SceneActionAsync(coveId, Search);
-
-        Assert.Equal(SceneRefusalKind.NoIdentityInThisNamespace, result.Refusal);
         Assert.Empty(host.Client.SceneStatuses);
     }
 
@@ -72,28 +59,13 @@ public sealed class SceneRefusalPrecedenceTests
         var coveId = await SeedSceneAsync(host, MonitorHost.StoredEndpoint, SceneId);
         await host.AddSceneIdentityAsync(coveId, MonitorHost.StoredEndpoint, SceneId);
         host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, "[]"));
 
         var result = await host.SceneActionAsync(coveId, Search);
 
         Assert.NotEqual(SceneRefusalKind.SeveralIdentitiesInThisNamespace, result.Refusal);
         Assert.NotEqual(SceneRefusalKind.NoIdentityInThisNamespace, result.Refusal);
-    }
-
-    // Whisparr v2 keeps no scene records, so it registers neither the read nor the grab. The scene
-    // carries an identity in that generation's namespace, so the step above does not apply.
-    [Fact]
-    public async Task AnAbsentCapabilityOutranksNoEntry()
-    {
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        var coveId = await SeedSceneAsync(host, OtherEndpoint, SceneId);
-
-        var result = await host.SceneActionAsync(coveId, Search);
-
-        Assert.Equal(SceneRefusalKind.CapabilityAbsentOnThisGeneration, result.Refusal);
-        Assert.Empty(host.Client.SceneStatuses);
-        Assert.Empty(host.Client.Acting);
     }
 
     // An instance holding no entry holds no flag either, so a handler reading the flag first
@@ -104,7 +76,7 @@ public sealed class SceneRefusalPrecedenceTests
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, MonitorHost.StoredEndpoint, SceneId);
         host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, "[]"));
 
         var result = await host.SceneActionAsync(coveId, Search);
@@ -120,7 +92,7 @@ public sealed class SceneRefusalPrecedenceTests
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, MonitorHost.StoredEndpoint, SceneId);
         host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, """[{"id":812,"monitored":false}]"""));
 
         var result = await host.SceneActionAsync(coveId, Search);

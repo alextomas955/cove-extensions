@@ -8,7 +8,7 @@ Whisparr Sync adds a **Whisparr** tab to a scene's page in Cove. The tab says wh
 holds for that one scene and gives you four controls over it. A second surface, a Whisparr button in
 the videos selection bar, applies one of five actions to every scene you selected.
 
-Both need a Whisparr v3 (Eros) connection. Connect an instance first. See the
+Connect an instance first. See the
 [Settings reference](./settings.md).
 
 ## Where the tab is
@@ -18,9 +18,6 @@ In the row of tabs on a scene's own page, beside Cove's own tabs. It is named **
 **Nothing is asked of your Whisparr until you open the tab.** Opening a scene's page sends no
 request, and the extension puts nothing anywhere else on that page. The tab reads when you open it,
 and it reads again each time you open it.
-
-On a Whisparr v2 connection the tab is absent. See
-[What Whisparr v2 can do here](#what-whisparr-v2-can-do-here).
 
 ## What the tab says
 
@@ -85,8 +82,8 @@ Nothing is retried. One press is one request.
 ### There is no separate control for better files
 
 A monitored scene already takes better files up to its cutoff on its own. Search now is how you ask
-your Whisparr to look straight away. On Whisparr v3 (Eros) a
-search for a better file and a search for the scene are the same request, and the scene carries no
+your Whisparr to look straight away. In Whisparr a search for a better
+file and a search for the scene are the same request, and the scene carries no
 separate flag for one, so a second control would send the same thing under another name.
 
 ### Excluding is undone where you did it
@@ -183,9 +180,9 @@ counts:
 
 - **Succeeded** is a scene the verb was applied to.
 - **Failed** is a scene your Whisparr declined, or one the request did not reach it for.
-- **Skipped** is a scene passed over for a stated reason: no instance connected, no usable link, a
-  capability the connected generation lacks, your Whisparr offering no quality profile or no library
-  root, a scene it already holds, a scene it has no entry for, or a scene it is not monitoring.
+- **Skipped** is a scene passed over for a stated reason: no instance connected, no usable link,
+  your Whisparr offering no quality profile or no library root, a scene it already holds, a scene it
+  has no entry for, or a scene it is not monitoring.
 
 A scene selected twice is acted on once. The entry names no scene: it reports counts, so nothing it
 holds grows with the size of your selection.
@@ -205,23 +202,6 @@ per scene against every indexer your Whisparr has.
 **A selection over a limit sends nothing at all.** Cove refuses the whole gesture, states the limit
 that applied in the same overlay, and keeps your selection, so you can select fewer and repeat over
 the rest. No part of the selection is acted on.
-
-## What Whisparr v2 can do here
-
-On a Whisparr v2 connection neither surface exists. The Whisparr tab is absent from a scene's page,
-and a selection of scenes offers no Whisparr button. Neither is drawn disabled, and no empty box is
-left behind.
-
-Whisparr v2 keeps no per-scene records at all, so there is nothing for either surface to read or
-write there.
-
-**A studio or performer selection still offers a Whisparr button on Whisparr v2**, and that button
-explains what it cannot do. A scene selection offers nothing. The difference is deliberate: a
-generation that keeps no scene records has nothing to say about a scene, and the two other selections
-do have verbs that work there.
-
-Switching the connected generation on the settings tab takes effect on the next page load. Reload the
-page to see the change.
 
 ## Permissions
 

@@ -17,7 +17,6 @@ import { ImportBehaviorSection } from "./ImportBehaviorSection";
 import { ImportWebhookSection } from "./ImportWebhookSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { testsStoredConnection, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
-import { syncSentences } from "./syncLibraryLogic";
 import { useSettingsDraft } from "./useSettingsDraft";
 import type { SaveState } from "./settingsDraftStore";
 import { useFolderAgreement } from "./useFolderAgreement";
@@ -35,17 +34,8 @@ import { useRegistration } from "./useRegistration";
  * Tailwind token classes only, because the host's Tailwind JIT never scans this bundle.
  */
 export function WhisparrSyncPage() {
-  const {
-    state,
-    editAddress,
-    editKey,
-    clearStoredKey,
-    editBehavior,
-    chooseGeneration,
-    discard,
-    test,
-    save,
-  } = useSettingsDraft(reloadPage);
+  const { state, editAddress, editKey, clearStoredKey, editBehavior, discard, test, save } =
+    useSettingsDraft();
   const registration = useRegistration();
   const banner = useImportBanner();
   const agreement = useFolderAgreement();
@@ -79,7 +69,6 @@ export function WhisparrSyncPage() {
       )}
 
       <ConnectionSection
-        card={state.draft.generation}
         settings={state.settings}
         readFailed={state.read.failed}
         draft={state.draft}
@@ -90,7 +79,6 @@ export function WhisparrSyncPage() {
         onAddressChange={editAddress}
         onKeyChange={editKey}
         onClearStoredKey={clearStoredKey}
-        onChooseGeneration={chooseGeneration}
         onTest={test}
       />
 
@@ -126,7 +114,6 @@ export function WhisparrSyncPage() {
         started={sync.started}
         refused={sync.refused}
         monitorAlso={sync.monitorAlso}
-        sentences={syncSentences(sync.read?.view?.registers ?? null)}
         onMonitorAlso={sync.chooseMonitorAlso}
         onSync={sync.sync}
       />
@@ -163,7 +150,6 @@ function saveOutcome(save: SaveState): SaveOutcome {
 // arrived, so the bar is not drawn while the reason stands. Nor are the key controls, which are
 // drawn only for a stored key the same unread settings withhold.
 const CONTROLS_THE_SHARED_REASON_DISABLES = [
-  "the control that selects the other generation",
   "the connection test",
   "the callback registration",
   "the replacement-file choice",
@@ -175,11 +161,4 @@ function reasonNothingIsReadable(readError: string | null): string {
   return readError === null
     ? CONNECTION_IS_STILL_BEING_READ
     : NOTHING_CAN_ACT_ON_AN_UNREAD_CONNECTION;
-}
-
-// A generation change reloads the page rather than re-reading each surface: every surface reads
-// the connected generation's capabilities, and no single place knows to tell them all.
-// At module scope so the hook that calls it does not see a new function on each render.
-function reloadPage() {
-  window.location.reload();
 }

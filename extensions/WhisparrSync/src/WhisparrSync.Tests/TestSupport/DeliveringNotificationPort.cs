@@ -18,7 +18,7 @@ internal sealed class DeliveringNotificationPort(
         ArgumentNullException.ThrowIfNull(binding);
 
         await global::WhisparrSync.WhisparrSync.RecordSecretPositionAsync(
-            options, gate, binding.Generation, position, ct);
+            options, gate, position, ct);
         return new CallbackRegistrationOutcome(
             RegistrationStatus.Registered, callbackAddress, Created: true, Refusal: null);
     }

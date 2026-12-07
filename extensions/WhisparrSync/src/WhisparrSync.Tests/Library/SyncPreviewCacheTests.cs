@@ -10,15 +10,17 @@ public sealed class SyncPreviewCacheTests
     private static readonly DateTimeOffset Start =
         new(2026, 9, 10, 12, 0, 0, TimeSpan.Zero);
 
+    private const string Instance = "http://whisparr:6969/";
+
     [Fact]
     public void ACountJustTakenIsAnsweredWithItsThreeNumbers()
     {
         var clock = new SteppingClock(Start);
         var cache = new SyncPreviewCache(clock);
 
-        cache.Hold(WhisparrGeneration.V3, Counted(5898, 4, 1648));
+        cache.Hold(Instance, Counted(5898, 4, 1648));
 
-        var held = cache.Held(WhisparrGeneration.V3);
+        var held = cache.Held(Instance);
         Assert.NotNull(held);
         Assert.Equal(5898, held.NotYetThere);
         Assert.Equal(4, held.AlreadyThere);
@@ -30,11 +32,11 @@ public sealed class SyncPreviewCacheTests
     {
         var clock = new SteppingClock(Start);
         var cache = new SyncPreviewCache(clock);
-        cache.Hold(WhisparrGeneration.V3, Counted(1, 2, 3));
+        cache.Hold(Instance, Counted(1, 2, 3));
 
         clock.Advance(SyncPreviewCache.Lifetime - TimeSpan.FromSeconds(1));
 
-        Assert.NotNull(cache.Held(WhisparrGeneration.V3));
+        Assert.NotNull(cache.Held(Instance));
     }
 
     // Nothing, rather than the figures with a stale flag beside them. A caller handed both would
@@ -44,28 +46,27 @@ public sealed class SyncPreviewCacheTests
     {
         var clock = new SteppingClock(Start);
         var cache = new SyncPreviewCache(clock);
-        cache.Hold(WhisparrGeneration.V3, Counted(1, 2, 3));
+        cache.Hold(Instance, Counted(1, 2, 3));
 
         clock.Advance(SyncPreviewCache.Lifetime);
 
-        Assert.Null(cache.Held(WhisparrGeneration.V3));
+        Assert.Null(cache.Held(Instance));
     }
 
-    // The two generations compare against different namespaces and register different things, so a
-    // count taken against one is a wrong answer for the other, not an approximate one.
+    // A count taken against one instance is a wrong answer for another, not an approximate one.
     [Fact]
-    public void ACountIsAnsweredOnlyForTheGenerationItWasTakenAgainst()
+    public void ACountIsAnsweredOnlyForTheInstanceItWasTakenAgainst()
     {
         var cache = new SyncPreviewCache(new SteppingClock(Start));
 
-        cache.Hold(WhisparrGeneration.V3, Counted(1, 2, 3));
+        cache.Hold(Instance, Counted(1, 2, 3));
 
-        Assert.NotNull(cache.Held(WhisparrGeneration.V3));
-        Assert.Null(cache.Held(WhisparrGeneration.V2));
+        Assert.NotNull(cache.Held(Instance));
+        Assert.Null(cache.Held("http://another-whisparr:6969/"));
     }
 
     private static SyncPreviewView Counted(int notYetThere, int alreadyThere, int skipped)
-        => new(notYetThere, alreadyThere, skipped, 0, SyncRegisters.Scenes, Start);
+        => new(notYetThere, alreadyThere, skipped, 0, Start);
 
     private sealed class SteppingClock(DateTimeOffset start) : TimeProvider
     {

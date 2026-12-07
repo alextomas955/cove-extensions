@@ -46,7 +46,7 @@ public sealed class SceneSearchReadBackTests
         Assert.Equal(new SceneActionResult(SceneRefusalKind.None, true), result);
 
         var searched = Assert.Single(host.Client.Acting);
-        Assert.Equal(nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync), searched.Verb);
+        Assert.Equal(nameof(IWhisparrClient.SearchSceneAsync), searched.Verb);
         Assert.Equal(SceneOnTheInstance, searched.EntityId);
 
         var asked = Assert.Single(
@@ -64,7 +64,7 @@ public sealed class SceneSearchReadBackTests
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
         host.Client
             .Answering(
-                nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+                nameof(IWhisparrClient.SearchSceneAsync),
                 MonitorHost.Json(201, CommandRow(CommandOnTheInstance)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
@@ -82,7 +82,7 @@ public sealed class SceneSearchReadBackTests
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
-            nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+            nameof(IWhisparrClient.SearchSceneAsync),
             MonitorHost.Json(201, CommandRowWithNoReadableId));
 
         var result = await host.SceneActionAsync(coveId, Search);
@@ -98,7 +98,7 @@ public sealed class SceneSearchReadBackTests
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
-            nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+            nameof(IWhisparrClient.SearchSceneAsync),
             MonitorHost.Json(201, CommandRow(CommandOnTheInstance)));
         host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
 
@@ -121,8 +121,9 @@ public sealed class SceneSearchReadBackTests
 
         Assert.Equal(
             [
-                nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
-                nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+                nameof(IWhisparrClient.SearchSceneAsync),
                 nameof(IWhisparrClient.ReadCommandAsync),
             ],
             host.Client.Verbs);
@@ -154,7 +155,7 @@ public sealed class SceneSearchReadBackTests
         var studioId = await StudioIn(host);
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
-            nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+            nameof(IWhisparrClient.SearchSceneAsync),
             MonitorHost.Json(201, CommandRowWithNoReadableId));
 
         var result = await MissingSearchAsync(host, studioId);
@@ -170,7 +171,7 @@ public sealed class SceneSearchReadBackTests
         var studioId = await StudioIn(host);
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
-            nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+            nameof(IWhisparrClient.SearchSceneAsync),
             MonitorHost.Json(201, CommandRow(CommandOnTheInstance)));
         host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
 
@@ -191,7 +192,7 @@ public sealed class SceneSearchReadBackTests
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client
             .Answering(
-                nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+                nameof(IWhisparrClient.SearchSceneAsync),
                 MonitorHost.Json(201, CommandRow(CommandOnTheInstance)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
@@ -209,7 +210,7 @@ public sealed class SceneSearchReadBackTests
     private static void Confirming(MonitorHost host, int commandId)
         => host.Client
             .Answering(
-                nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+                nameof(IWhisparrClient.SearchSceneAsync),
                 MonitorHost.Json(201, CommandRow(commandId)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
@@ -217,7 +218,7 @@ public sealed class SceneSearchReadBackTests
 
     private static void SceneAnswering(MonitorHost host, string row)
         => host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, row));
 
     private static Task<int> StudioIn(MonitorHost host)

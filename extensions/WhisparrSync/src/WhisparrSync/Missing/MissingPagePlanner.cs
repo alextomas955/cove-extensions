@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 
@@ -22,11 +23,12 @@ internal sealed record MissingPageRequest(
 internal sealed record MissingFacetSearchRequest(
     WhisparrEntityKind Kind, int CoveId, string FacetKey, string Fragment);
 
+// Source is the metadata source the instance identifies scenes by, read once for the operation.
 internal sealed record MissingPageContext(
     WhisparrBinding Binding,
+    MetadataSource Source,
     ResolvedProvider? Provider,
-    IWhisparrSceneExclusionReading? ExclusionReading,
-    IWhisparrEntityCatalogueReading? CatalogueReading);
+    IWhisparrClient Instance);
 
 // A page is never topped back up: the provider's scenes arrive, the owned ones leave, and what
 // remains is what renders. Fetching more to fill the gap is unbounded where a reader owns most of
@@ -43,10 +45,7 @@ internal sealed class MissingPagePlanner(
     // a test can seed a catalogue several batches deep without seeding the production size.
     internal int OwnedQueryBatch { get; init; } = 500;
 
-    // Named by the catalogue the stored choice points at, so reading the name is the same read as
-    // choosing the catalogue.
-    internal async Task<string> ProviderNameAsync(CancellationToken ct)
-        => (await catalogues(ct).ConfigureAwait(false)).ProviderName;
+    internal string ProviderName(MetadataSource source) => catalogues(source).ProviderName;
 
     internal async Task<MissingPageView> PlanAsync(
         MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
@@ -56,7 +55,7 @@ internal sealed class MissingPagePlanner(
 
         // Chosen once for the whole plan. A page composed against two catalogues would carry one
         // source's scenes under the other's orderings.
-        var catalogue = await catalogues(ct).ConfigureAwait(false);
+        var catalogue = catalogues(context.Source);
 
         if (context.Provider is not { } provider)
         {
@@ -64,7 +63,7 @@ internal sealed class MissingPagePlanner(
         }
 
         var identity = await identities
-            .ResolveAsync(request.Kind, request.CoveId, context.Binding.Generation, ct)
+            .ResolveAsync(request.Kind, request.CoveId, context.Source, ct)
             .ConfigureAwait(false);
 
         // A lookup that did not reach the source states nothing about which entity it holds, so it
@@ -171,12 +170,7 @@ internal sealed class MissingPagePlanner(
         ILogger log,
         CancellationToken ct)
     {
-        if (context.CatalogueReading is not { } reading)
-        {
-            return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
-        }
-
-        if (cache.Held(context.Binding, kind, providerEntityId) is { } held)
+        if (cache.Held(context.Binding, context.Source, kind, providerEntityId) is { } held)
         {
             return WhisparrEntityCatalogue.Listing(held);
         }
@@ -184,7 +178,7 @@ internal sealed class MissingPagePlanner(
         WhisparrEntityCatalogue answered;
         try
         {
-            answered = await reading.ReadEntityCatalogueAsync(kind, providerEntityId, ct)
+            answered = await context.Instance.ReadEntityCatalogueAsync(kind, providerEntityId, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (failure is HttpRequestException or IOException)
@@ -195,7 +189,7 @@ internal sealed class MissingPagePlanner(
 
         if (answered.Scenes is { } scenes)
         {
-            cache.Hold(context.Binding, kind, providerEntityId, scenes);
+            cache.Hold(context.Binding, context.Source, kind, providerEntityId, scenes);
         }
 
         return answered;
@@ -246,9 +240,8 @@ internal sealed class MissingPagePlanner(
             return new MissingCountView(null);
         }
 
-
         var identity = await identities
-            .ResolveAsync(request.Kind, request.CoveId, context.Binding.Generation, ct)
+            .ResolveAsync(request.Kind, request.CoveId, context.Source, ct)
             .ConfigureAwait(false);
 
         if (identity.ProviderEntityId is not { Length: > 0 } providerEntityId)
@@ -328,12 +321,12 @@ internal sealed class MissingPagePlanner(
             Filters: new Dictionary<string, string>());
 
     internal async Task<MissingFacetSearchView> SearchFacetValuesAsync(
-        MissingFacetSearchRequest request, WhisparrGeneration generation, CancellationToken ct)
+        MissingFacetSearchRequest request, MetadataSource source, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         var identity = await identities
-            .ResolveAsync(request.Kind, request.CoveId, generation, ct)
+            .ResolveAsync(request.Kind, request.CoveId, source, ct)
             .ConfigureAwait(false);
 
         // No identifier is no catalogue to search, not a source that lists no matching value, so
@@ -343,8 +336,7 @@ internal sealed class MissingPagePlanner(
             return NoFacetValues(MissingFacetSearchOutcome.NoAnswer);
         }
 
-        var catalogue = await catalogues(ct).ConfigureAwait(false);
-        var answer = await catalogue
+        var answer = await catalogues(source)
             .SearchFacetValuesAsync(
                 request.Kind, providerEntityId, request.FacetKey, request.Fragment, ct)
             .ConfigureAwait(false);
@@ -366,12 +358,12 @@ internal sealed class MissingPagePlanner(
     internal static MissingFacetSearchView NoFacetValues(MissingFacetSearchOutcome outcome)
         => new([], 0, outcome);
 
-    // A generation holding no exclusion role keeps no scene exclusions, so no request is issued and
-    // the answer is a complete reading of none rather than one that did not arrive.
+    // Nothing kept is nothing to subtract, so no request is issued and the answer is a complete
+    // reading of none rather than one that did not arrive.
     private static async Task<SceneExclusionReading> ReadExcludedAsync(
         MissingPageContext context, List<WhisparrCatalogueScene> kept, CancellationToken ct)
     {
-        if (context.ExclusionReading is not { } reading || kept.Count == 0)
+        if (kept.Count == 0)
         {
             return SceneExclusionReading.Naming(new HashSet<string>(StringComparer.Ordinal));
         }
@@ -379,7 +371,7 @@ internal sealed class MissingPagePlanner(
         // The instance narrows its exclusion list by no parameter, so the read is the whole list.
         // It is consumed as it arrives and each row is reduced to whether it names one of this
         // page's own identifiers, so nothing kept here grows with what the instance holds.
-        return await reading
+        return await context.Instance
             .ReduceExclusionsAsync([.. kept.Select(scene => scene.ProviderSceneId)], ct)
             .ConfigureAwait(false);
     }

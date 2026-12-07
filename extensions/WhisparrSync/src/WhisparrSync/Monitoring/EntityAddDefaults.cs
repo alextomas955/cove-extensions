@@ -21,7 +21,6 @@ internal static class EntityAddDefaults
     internal static async Task<EntityAddDefaultsResolution> ComposeAsync(
         AddDefaults runWide,
         IReadOnlyList<string> coveRoots,
-        WhisparrGeneration generation,
         string? folderFor,
         Func<string, CancellationToken, Task<int>> countUnder,
         Func<string, CancellationToken, Task<AddressedFolder>> agreedRoot,
@@ -38,7 +37,7 @@ internal static class EntityAddDefaults
                 runWide with
                 {
                     RootFolderPath = agreed,
-                    EntityFolderPath = FolderUnder(agreed, generation, folderFor),
+                    EntityFolderPath = FolderUnder(agreed, folderFor),
                 },
                 MonitorRefusalKind.None,
                 root);
@@ -53,9 +52,9 @@ internal static class EntityAddDefaults
     // same two joins the folder on disk is built with, so the two cannot disagree about where the
     // entity's links are. No probe: the root agreed already, and everything below it is arithmetic.
     private static string? FolderUnder(
-        string instanceRoot, WhisparrGeneration generation, string? folderFor)
+        string instanceRoot, string? folderFor)
         => string.IsNullOrWhiteSpace(folderFor)
-            || TreePathGuard.TreeRootUnder(instanceRoot, generation) is not { } tree
+            || TreePathGuard.TreeRootUnder(instanceRoot) is not { } tree
                 ? null
                 : TreePathGuard.EntityFolderIn(tree, folderFor);
 }

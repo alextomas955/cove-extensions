@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { CAP_UNAVAILABLE_ON_THIS_GENERATION, NO_INSTANCE_CONNECTED } from "../common/ui/copy";
+import { NO_INSTANCE_CONNECTED } from "../common/ui/copy";
 import type { MissingEntryOffer } from "../wire";
 import { missingEntryChoice } from "./missingEntryLogic";
 
 const CONNECTED: MissingEntryOffer = {
   modes: ["trackOnly", "monitorNewReleases", "monitorAllScenes"],
-  scopeChangeIsRetroactive: false,
 };
 
 describe("the ways one entity can be added", () => {
@@ -56,27 +55,10 @@ describe("the ways one entity can be added", () => {
     expect(marking).toEqual(["monitorAllScenes"]);
   });
 
-  it("says no instance answered where the offer settled the scope question neither way", () => {
-    const choice = missingEntryChoice({ modes: [], scopeChangeIsRetroactive: null });
+  it("says no instance is connected where the offer names no mode", () => {
+    const choice = missingEntryChoice({ modes: [] });
 
     expect(choice.rows).toEqual([]);
     expect(choice.reason).toBe(NO_INSTANCE_CONNECTED);
-  });
-
-  it("says the connected instance reaches this entity through nothing", () => {
-    const choice = missingEntryChoice({ modes: [], scopeChangeIsRetroactive: true });
-
-    expect(choice.rows).toEqual([]);
-    expect(choice.reason).toBe(CAP_UNAVAILABLE_ON_THIS_GENERATION);
-  });
-
-  it("carries the one-way door from the connection the offer was read over", () => {
-    expect(missingEntryChoice(CONNECTED).oneWayDoor).toBe(true);
-    expect(missingEntryChoice({ ...CONNECTED, scopeChangeIsRetroactive: true }).oneWayDoor).toBe(
-      false,
-    );
-    expect(missingEntryChoice({ ...CONNECTED, scopeChangeIsRetroactive: null }).oneWayDoor).toBe(
-      false,
-    );
   });
 });

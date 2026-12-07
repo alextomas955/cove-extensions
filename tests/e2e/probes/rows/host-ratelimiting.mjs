@@ -27,7 +27,6 @@ export const row = {
     "Which rate-limiting assemblies the shipped Cove image provides, and under which framework",
   requires: {
     cove: true,
-    whisparr: [],
     seedHistory: false,
     support: [],
     network: false,

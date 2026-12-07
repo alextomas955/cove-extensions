@@ -8,7 +8,7 @@ namespace WhisparrSync.Tests.Missing;
 
 public sealed class SceneStatusPortTests
 {
-    private const string FixtureName = "whisparr-v3-3.4.0.1387-movie-by-stashid.json";
+    private const string FixtureName = "whisparr-v5-5.0.0.320-movie-by-stashid.json";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -20,7 +20,7 @@ public sealed class SceneStatusPortTests
         var handler = BodyRecordingHandler.Answering(
             System.Net.HttpStatusCode.OK, RecordedRow());
         using var http = new HttpClient(handler);
-        var client = (IWhisparrSceneStatusReading)TestWhisparrClient.Over(http, handler);
+        var client = TestWhisparrClient.Over(http, handler);
 
         await client.ReadSceneByRemoteIdAsync("a-scene", TestCt);
 

@@ -7,20 +7,14 @@ namespace WhisparrSync.Tests.Options;
 
 public sealed class WhisparrSyncOptionsTests
 {
-    // The addresses the credential rows hold for the two generations, which is where an address is
-    // stored. A save compares what it is given against these to decide whether the record beside
-    // them still describes the instance it was written against.
-    private const string V3Address = "http://v3-host:6969/";
-    private const string V2Address = "http://v2-host:6969/";
+    // The address the credential row holds, which is where an address is stored. A save compares
+    // what it is given against this to decide whether the record beside it still describes the
+    // instance it was written against.
+    private const string StoredAddress = "http://whisparr-host:6969/";
 
     [Fact]
-    public void ADefaultRecordHasNoConnectionForEitherGeneration()
-    {
-        var options = new WhisparrSyncOptions();
-
-        Assert.Null(options.V3);
-        Assert.Null(options.V2);
-    }
+    public void ADefaultRecordHasNoConnection()
+        => Assert.Null(new WhisparrSyncOptions().Connection);
 
     // Record equality compares a list by reference, so a round-trip's fresh list is the case a
     // default implementation would report as changed.
@@ -47,54 +41,15 @@ public sealed class WhisparrSyncOptionsTests
 
         await new OptionsStore(store).SaveAsync(Populated() with
         {
-            SelectedGeneration = WhisparrGeneration.V2,
             DefaultMonitorScope = MonitorScope.AllScenes,
             UpgradeBehavior = UpgradeBehavior.Replace,
         });
 
         var blob = await store.GetAsync(OptionsStore.Key);
-        Assert.Contains("\"v2\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"allScenes\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"replace\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"notFoundUnderAnyRoot\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"ambiguousCandidates\"", blob, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task WritingOneGenerationLeavesTheOtherUntouched()
-    {
-        var store = new FakeStore();
-        var options = new OptionsStore(store);
-        await options.SaveAsync(Populated());
-
-        var reloaded = await options.LoadAsync();
-        await options.SaveAsync(reloaded with
-        {
-            V3 = reloaded.V3! with { RecordedVersion = "3.3.9.1" },
-        });
-
-        var after = await options.LoadAsync();
-        Assert.Equal("2.2.0.231", after.V2?.RecordedVersion);
-        Assert.Equal(V2Watermark, after.V2?.BackstopWatermarkUtc);
-        Assert.Equal("3.3.9.1", after.V3?.RecordedVersion);
-    }
-
-    // Reading back the other generation's address would send a test at an instance the user did
-    // not name.
-    [Fact]
-    public async Task AGenerationNeverConfiguredReadsAsAbsent()
-    {
-        var store = new FakeStore();
-        var options = new OptionsStore(store);
-
-        await options.SaveAsync(new WhisparrSyncOptions
-        {
-            V3 = new WhisparrSyncGenerationConnection(),
-        });
-
-        var loaded = await options.LoadAsync();
-        Assert.Null(loaded.V2);
-        Assert.NotNull(loaded.V3);
     }
 
     // The two instants measure different things: when the version was read, and when the instance
@@ -108,20 +63,8 @@ public sealed class WhisparrSyncOptionsTests
 
         var loaded = await options.LoadAsync();
 
-        Assert.Equal(VerifiedAt, loaded.V3?.VersionVerifiedAtUtc);
-        Assert.Equal(ReachableAt, loaded.V3?.LastReachableAtUtc);
-    }
-
-    [Fact]
-    public async Task EachGenerationCarriesItsOwnWatermark()
-    {
-        var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(Populated());
-
-        var loaded = await new OptionsStore(store).LoadAsync();
-
-        Assert.Equal(V3Watermark, loaded.V3?.BackstopWatermarkUtc);
-        Assert.Equal(V2Watermark, loaded.V2?.BackstopWatermarkUtc);
+        Assert.Equal(VerifiedAt, loaded.Connection?.VersionVerifiedAtUtc);
+        Assert.Equal(ReachableAt, loaded.Connection?.LastReachableAtUtc);
     }
 
     // A key belongs to a table this record knows nothing about, so a save that rotates one leaves
@@ -135,26 +78,19 @@ public sealed class WhisparrSyncOptionsTests
         var rotated = SettingsProjector.Apply(
             stored,
             new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationSaveRequest(
-                    "http://v3-host:6969", KeyWriteSignal.Replace, "a-new-value"),
-                null),
-            V3Address,
-            V2Address);
+                new WhisparrSyncConnectionSaveRequest(
+                    "http://whisparr-host:6969", KeyWriteSignal.Replace, "a-new-value")),
+            StoredAddress);
 
         var moved = SettingsProjector.Apply(
             stored,
             new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationSaveRequest(
-                    "http://somewhere-else:6969", KeyWriteSignal.Keep, null),
-                null),
-            V3Address,
-            V2Address);
+                new WhisparrSyncConnectionSaveRequest(
+                    "http://somewhere-else:6969", KeyWriteSignal.Keep, null)),
+            StoredAddress);
 
-        Assert.Equal(V3Watermark, rotated.V3?.BackstopWatermarkUtc);
-        Assert.Null(moved.V3?.BackstopWatermarkUtc);
-        Assert.Equal(V2Watermark, moved.V2?.BackstopWatermarkUtc);
+        Assert.Equal(Watermark, rotated.Connection?.BackstopWatermarkUtc);
+        Assert.Null(moved.Connection?.BackstopWatermarkUtc);
     }
 
     [Fact]
@@ -173,9 +109,8 @@ public sealed class WhisparrSyncOptionsTests
             OptionsStore.Key,
             """
             {
-              "SelectedGeneration": "v3",
-              "V3": { "Address": "http://v3-host:6969/" },
-              "InstanceSettingsV3": {
+              "Connection": { "RecordedVersion": "5.0.0.320" },
+              "InstanceSettings": {
                 "ImportRefusals": [
                   {
                     "Root": "/whisparr-media",
@@ -194,7 +129,7 @@ public sealed class WhisparrSyncOptionsTests
         var loaded = await new OptionsStore(store).LoadAsync();
 
         Assert.NotEqual(new WhisparrSyncOptions(), loaded);
-        Assert.NotNull(loaded.V3);
+        Assert.NotNull(loaded.Connection);
         Assert.Equal(
             [
                 ImportRefusalCause.NotFoundUnderAnyRoot,
@@ -214,10 +149,8 @@ public sealed class WhisparrSyncOptionsTests
             OptionsStore.Key,
             """
             {
-              "SelectedGeneration": "v3",
-              "V3": {
-                "Address": "http://v3-host:6969/",
-                "RecordedVersion": "3.3.8.1097"
+              "Connection": {
+                "RecordedVersion": "5.0.0.320"
               },
               "PathTranslation": [
                 { "CovePrefix": "/media", "WhisparrPrefix": "/data" }
@@ -229,11 +162,11 @@ public sealed class WhisparrSyncOptionsTests
 
         var loaded = await new OptionsStore(store).LoadAsync();
 
-        Assert.NotNull(loaded.V3);
+        Assert.NotNull(loaded.Connection);
         Assert.Equal(MonitorScope.AllScenes, loaded.DefaultMonitorScope);
         Assert.Equal("https://media.example.com/cove", loaded.CallbackHost);
 
-        Assert.Null(loaded.V3?.BackstopWatermarkUtc);
+        Assert.Null(loaded.Connection.BackstopWatermarkUtc);
         Assert.Equal(UpgradeBehavior.Add, loaded.UpgradeBehavior);
         Assert.Equal(
             WhisparrSyncOptions.DefaultBackstopIntervalSeconds, loaded.BackstopIntervalSeconds);
@@ -254,8 +187,8 @@ public sealed class WhisparrSyncOptionsTests
     }
 
     // Choosing the narrow scope wrongly costs one more gesture. Choosing the wide one wrongly marks
-    // a whole back catalogue wanted, which spends indexer traffic and disk, and on v3 narrowing
-    // again does not undo it. So a word the enum does not declare fails the bind, which the store
+    // a whole back catalogue wanted, which spends indexer traffic and disk, and narrowing again does
+    // not undo it. So a word the enum does not declare fails the bind, which the store
     // reports so that nothing saves over the stored configuration. The default is the narrower
     // scope. Spellings only: the shared enum converter accepts a JSON number and admits an
     // undefined value, which is true of every enum this product stores.
@@ -386,7 +319,7 @@ public sealed class WhisparrSyncOptionsTests
             OptionsStore.Key,
             $$"""
             {
-              "InstanceSettingsV3": {
+              "InstanceSettings": {
                 "ImportRefusals": [
                   {
                     "Root": "/whisparr/media",
@@ -441,7 +374,7 @@ public sealed class WhisparrSyncOptionsTests
             OptionsStore.Key,
             """
             {
-              "InstanceSettingsV3": {
+              "InstanceSettings": {
                 "ImportRefusals": [
                   {
                     "Root": "/whisparr/media",
@@ -481,21 +414,21 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public void AReportedVersionIsShortenedWhereItIsStored()
     {
-        var maximum = WhisparrSyncGenerationConnection.RecordedVersionMaxLength;
-        var overLong = new WhisparrSyncGenerationConnection
+        var maximum = WhisparrSyncConnection.RecordedVersionMaxLength;
+        var overLong = new WhisparrSyncConnection
         {
             RecordedVersion = new string('x', maximum * 4),
         };
-        var atTheMaximum = new WhisparrSyncGenerationConnection
+        var atTheMaximum = new WhisparrSyncConnection
         {
             RecordedVersion = new string('y', maximum),
         };
-        var ordinary = new WhisparrSyncGenerationConnection { RecordedVersion = "3.3.8.1097" };
-        var neverRead = new WhisparrSyncGenerationConnection();
+        var ordinary = new WhisparrSyncConnection { RecordedVersion = "5.0.0.320" };
+        var neverRead = new WhisparrSyncConnection();
 
         Assert.Equal(maximum, overLong.RecordedVersion?.Length);
         Assert.Equal(maximum, atTheMaximum.RecordedVersion?.Length);
-        Assert.Equal("3.3.8.1097", ordinary.RecordedVersion);
+        Assert.Equal("5.0.0.320", ordinary.RecordedVersion);
         Assert.Null(neverRead.RecordedVersion);
     }
 
@@ -505,14 +438,12 @@ public sealed class WhisparrSyncOptionsTests
     public async Task AnOverLongStoredVersionLoadsShortened()
     {
         var store = new FakeStore();
-        var stored = new string('x', WhisparrSyncGenerationConnection.RecordedVersionMaxLength * 4);
+        var stored = new string('x', WhisparrSyncConnection.RecordedVersionMaxLength * 4);
         await store.SetAsync(
             OptionsStore.Key,
             $$"""
             {
-              "SelectedGeneration": "v3",
-              "V3": {
-                "Address": "http://v3-host:6969/",
+              "Connection": {
                 "RecordedVersion": "{{stored}}"
               }
             }
@@ -520,10 +451,10 @@ public sealed class WhisparrSyncOptionsTests
 
         var loaded = await new OptionsStore(store).LoadAsync();
 
-        var connection = loaded.ConnectionFor(WhisparrGeneration.V3);
+        var connection = loaded.Connection;
         Assert.NotNull(connection);
         Assert.Equal(
-            WhisparrSyncGenerationConnection.RecordedVersionMaxLength,
+            WhisparrSyncConnection.RecordedVersionMaxLength,
             connection.RecordedVersion?.Length);
     }
 
@@ -558,27 +489,18 @@ public sealed class WhisparrSyncOptionsTests
 
     private static readonly DateTimeOffset VerifiedAt = new(2026, 8, 30, 11, 22, 33, TimeSpan.Zero);
     private static readonly DateTimeOffset ReachableAt = new(2026, 8, 30, 12, 0, 0, TimeSpan.Zero);
-    private static readonly DateTimeOffset V3Watermark = new(2026, 8, 30, 10, 15, 0, TimeSpan.Zero);
-    private static readonly DateTimeOffset V2Watermark = new(2026, 8, 29, 22, 5, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Watermark = new(2026, 8, 30, 10, 15, 0, TimeSpan.Zero);
 
     private static WhisparrSyncOptions Populated() => new WhisparrSyncOptions
     {
-        SelectedGeneration = WhisparrGeneration.V3,
-        V3 = new WhisparrSyncGenerationConnection
+        Connection = new WhisparrSyncConnection
         {
-            RecordedVersion = "3.3.8.1097",
+            RecordedVersion = "5.0.0.320",
             VersionVerifiedAtUtc = VerifiedAt,
             LastReachableAtUtc = ReachableAt,
-            BackstopWatermarkUtc = V3Watermark,
+            BackstopWatermarkUtc = Watermark,
         },
-        V2 = new WhisparrSyncGenerationConnection
-        {
-            RecordedVersion = "2.2.0.231",
-            VersionVerifiedAtUtc = VerifiedAt,
-            LastReachableAtUtc = ReachableAt,
-            BackstopWatermarkUtc = V2Watermark,
-        },
-        MetadataProviderEndpoints = new MetadataProviderEndpoints { V3 = "http://provider.invalid/v3" },
+        MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
         CallbackHost = "https://media.example.com/cove",
         UpgradeBehavior = UpgradeBehavior.Add,
         BackstopIntervalSeconds = 600,

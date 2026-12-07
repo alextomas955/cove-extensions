@@ -3,10 +3,9 @@
 // Whisparr reaches it by its network alias; the test process reaches it on a mapped host port for
 // setup and assertions.
 //
-// VERSION PIN, DO NOT BUMP BLINDLY. This generation speaks the qBittorrent WebUI API through
-// `QBittorrentProxyV2`, which is incompatible with qBittorrent 5.x: v5 changed the add-torrent
-// response, and Whisparr reads a successful add as "Failed to connect to qBittorrent" even though the
-// torrent reached qBit. Stay on 4.6.x.
+// VERSION PIN. Pinned so a run is reproducible, not for compatibility: the pinned Whisparr completes
+// the acquire spec on this tag. A bump is proved by running that spec on the new
+// tag, which `QBIT_IMAGE` sets without an edit.
 //
 // AUTH. A test download client needs no real login, and the first run of an unconfigured qBit mints a
 // random password into its log. The config is written before the first start instead, with WebUI auth
@@ -18,7 +17,7 @@
 // hardlink cannot cross a device, so two copies of a directory would not do.
 import { GenericContainer, Wait } from "testcontainers";
 
-const IMAGE = process.env.QBIT_IMAGE ?? "ghcr.io/linuxserver/qbittorrent:4.6.7";
+const IMAGE = process.env.QBIT_IMAGE ?? "ghcr.io/linuxserver/qbittorrent:5.3.1";
 const QBIT_PORT = 8080;
 const ALIAS = "qbittorrent";
 

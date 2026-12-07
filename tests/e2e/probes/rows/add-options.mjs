@@ -1,38 +1,33 @@
-// Whether leaving the search-suppressing field out of an entity add starts a search, per generation
-// and per add path.
+// Whether leaving the search-suppressing field out of an entity add starts a search, per add path.
 //
 // An explicit false and an omission are different questions, and only the second decides whether a
 // caller that simply does not think about the field is safe. So every observation here is an add
 // actually performed, with the queue and the command roster read on both sides of it; a verdict is
 // never carried across from a neighbouring add.
 //
-// v3 has TWO structurally different flags. A movie carries the suppressing flag inside `addOptions`;
+// The instance has TWO structurally different flags. A movie carries the suppressing flag inside `addOptions`;
 // a performer and a studio each carry a top-level `searchOnAdd` and have no add-options schema at
 // all, so one rule does not cover both paths.
 //
-// v2 publishes no contract, so its property names are established from what the server echoes back
-// after an add: a property the model does not carry is dropped in deserialisation and is absent from
-// the echo, which is what tells a real spelling from a plausible one.
-//
-// The instances carry no indexer and no download client, so a search that does start reaches
+// The instance carries no indexer and no download client, so a search that does start reaches
 // nothing. That bounds what an absence of downloads would mean, which is why the roster and not the
 // filesystem is the observation.
 import { attemptUntil } from "../../lib/poll.mjs";
 import { byText } from "../lib/ordering.mjs";
 
-const QUEUE_PATH = "/api/v3/queue";
-const COMMAND_PATH = "/api/v3/command";
-const INDEXER_PATH = "/api/v3/indexer";
-const DOWNLOAD_CLIENT_PATH = "/api/v3/downloadclient";
-const QUALITY_PROFILE_PATH = "/api/v3/qualityprofile";
-const OPENAPI_PATH = "/docs/v3/openapi.json";
+const QUEUE_PATH = "/api/v5/queue";
+const COMMAND_PATH = "/api/v5/command";
+const INDEXER_PATH = "/api/v5/indexer";
+const DOWNLOAD_CLIENT_PATH = "/api/v5/downloadclient";
+const QUALITY_PROFILE_PATH = "/api/v5/qualityprofile";
+const OPENAPI_PATH = "/docs/v5/openapi.json";
 
-// The declarations a later phase would code against. They are read from the document the build
+// The declarations a consumer would code against. They are read from the document the build
 // publishes rather than transcribed, so a spelling here cannot drift from the build it describes.
 const DECLARED_SCHEMA = "AddMovieOptions";
 const DECLARED_ENUMS = ["MonitorTypes", "AddMovieMethod", "ItemType"];
 
-// A command whose name carries this is the observable form of a started search on both generations.
+// A command whose name carries this is the observable form of a started search.
 const SEARCH_COMMAND = /search/i;
 
 const TERMINAL_COMMAND_STATUSES = new Set(["completed", "failed", "aborted", "cancelled"]);
@@ -58,17 +53,6 @@ const PROFILE_INTERVAL_MS = 2_000;
 const SCENE_TERM = "brazzers";
 const STUDIO_TERM = "brazzers";
 const PERFORMER_TERM = "smith";
-const SERIES_TERM = "teen";
-
-// Sent as true, one at a time, because a flag left false is indistinguishable from a flag the model
-// does not have. `searchForMovie` is the v3 spelling, carried here as a cross-lineage control: v2 is
-// a different lineage, and a probe that only tried names v2 might plausibly use could not tell a
-// missing effect from a missing field.
-const V2_CANDIDATE_SPELLINGS = [
-  { name: "searchForMissingEpisodes", control: false },
-  { name: "searchForCutoffUnmetEpisodes", control: false },
-  { name: "searchForMovie", control: true },
-];
 
 const VERDICTS = "suppressed | search-started | unmeasured";
 
@@ -81,7 +65,7 @@ const joinNames = (names) => [...new Set(names)].sort(byText).join(" ");
  * indexer would make this row's writes acquisitive, and the point of the fixture is that they
  * cannot be.
  */
-async function acquisitionSurface(api, generation) {
+async function acquisitionSurface(api) {
   const indexers = await api.get(INDEXER_PATH);
   const downloadClients = await api.get(DOWNLOAD_CLIENT_PATH);
   const counts = {
@@ -90,7 +74,7 @@ async function acquisitionSurface(api, generation) {
   };
   if (counts.indexers !== 0 || counts.downloadClients !== 0) {
     throw new Error(
-      `add-options: ${generation} reported ${JSON.stringify(counts)} for ${INDEXER_PATH} and ${DOWNLOAD_CLIENT_PATH}. This row performs adds that may start a search, and it only does so against an instance that can reach nothing.`,
+      `add-options: the instance reported ${JSON.stringify(counts)} for ${INDEXER_PATH} and ${DOWNLOAD_CLIENT_PATH}. This row performs adds that may start a search, and it only does so against an instance that can reach nothing.`,
     );
   }
   return {
@@ -145,7 +129,7 @@ const queueTotal = async (api) => (await api.get(QUEUE_PATH)).json?.totalRecords
  * A freshly started instance answers this route before it has finished seeding its own defaults, so
  * a single read races the seed and reports an instance that has none.
  */
-async function firstQualityProfileId(api, generation) {
+async function firstQualityProfileId(api) {
   const { settled, value, note } = await attemptUntil(
     async (_signal, record) => {
       const profiles = await api.get(QUALITY_PROFILE_PATH);
@@ -161,7 +145,7 @@ async function firstQualityProfileId(api, generation) {
   );
   if (!settled) {
     throw new Error(
-      `add-options: GET ${QUALITY_PROFILE_PATH} on ${generation} last answered ${note}, so no add can name a profile.`,
+      `add-options: GET ${QUALITY_PROFILE_PATH} last answered ${note}, so no add can name a profile.`,
     );
   }
   return value;
@@ -175,7 +159,7 @@ async function firstQualityProfileId(api, generation) {
  * the instance refuses a burst with a temporary status, and one of those is not the same fact as a
  * service that cannot be reached at all.
  */
-async function lookupSubjects(api, path, generation, wanted) {
+async function lookupSubjects(api, path, wanted) {
   const { settled, value, note } = await attemptUntil(
     async (_signal, record) => {
       const response = await api.get(path);
@@ -191,7 +175,7 @@ async function lookupSubjects(api, path, generation, wanted) {
   );
   if (!settled) {
     throw new Error(
-      `add-options: GET ${path} on ${generation} last answered ${note}, and this row needs ${wanted}. Both generations proxy a lookup through the vendor's metadata service, so a short answer here is an unreachable or refusing service rather than a missing capability.`,
+      `add-options: GET ${path} last answered ${note}, and this row needs ${wanted}. The instance proxies a lookup through the vendor's metadata service, so a short answer here is an unreachable or refusing service rather than a missing capability.`,
     );
   }
   return value;
@@ -302,15 +286,15 @@ async function observeAdd({ api, path, body, request, echo }) {
   };
 }
 
-async function probeV3(ctx) {
-  const api = ctx.whisparr.apiFor("v3");
-  const rootFolderPath = ctx.whisparr.v3.rootFolder;
-  const qualityProfileId = await firstQualityProfileId(api, "v3");
-  const acquisition = await acquisitionSurface(api, "v3");
+async function probeInstance(ctx) {
+  const api = ctx.whisparr.api;
+  const rootFolderPath = ctx.whisparr.rootFolder;
+  const qualityProfileId = await firstQualityProfileId(api);
+  const acquisition = await acquisitionSurface(api);
   const declared = await declaredAddOptions(api);
 
-  const scenePath = `/api/v3/lookup/scene?term=${SCENE_TERM}`;
-  const scenes = await lookupSubjects(api, scenePath, "v3", 3);
+  const scenePath = `/api/v5/lookup/scene?term=${SCENE_TERM}`;
+  const scenes = await lookupSubjects(api, scenePath, 3);
   const movieBase = (index) => ({
     ...scenes[index].movie,
     qualityProfileId,
@@ -331,7 +315,7 @@ async function probeV3(ctx) {
 
   const explicitFalse = await observeAdd({
     api,
-    path: "/api/v3/movie",
+    path: "/api/v5/movie",
     body: { ...movieBase(0), addOptions: { searchForMovie: false } },
     request: { ...movieSubject(0), addOptions: "present", searchForMovie: "false" },
     echo: movieEcho,
@@ -339,7 +323,7 @@ async function probeV3(ctx) {
 
   const fieldOmitted = await observeAdd({
     api,
-    path: "/api/v3/movie",
+    path: "/api/v5/movie",
     body: { ...movieBase(1), addOptions: {} },
     request: { ...movieSubject(1), addOptions: "present", searchForMovie: "omitted" },
     echo: movieEcho,
@@ -347,7 +331,7 @@ async function probeV3(ctx) {
 
   const optionsOmitted = await observeAdd({
     api,
-    path: "/api/v3/movie",
+    path: "/api/v5/movie",
     body: movieBase(2),
     request: { ...movieSubject(2), addOptions: "omitted", searchForMovie: "omitted" },
     echo: movieEcho,
@@ -356,8 +340,8 @@ async function probeV3(ctx) {
   // A studio and a performer carry the whole of their catalogue's movies when they are monitored, so
   // both are added unmonitored: the flag under test is the top-level one, and monitoring is not
   // needed to observe it.
-  const studioPath = `/api/v3/lookup/studio?term=${STUDIO_TERM}`;
-  const studios = await lookupSubjects(api, studioPath, "v3", 1);
+  const studioPath = `/api/v5/lookup/studio?term=${STUDIO_TERM}`;
+  const studios = await lookupSubjects(api, studioPath, 1);
   const studioBody = {
     ...studios[0].studio,
     qualityProfileId,
@@ -368,7 +352,7 @@ async function probeV3(ctx) {
   delete studioBody.searchOnAdd;
   const studio = await observeAdd({
     api,
-    path: "/api/v3/studio",
+    path: "/api/v5/studio",
     body: studioBody,
     request: {
       source: studioPath,
@@ -381,8 +365,8 @@ async function probeV3(ctx) {
     echo: (created) => ({ searchOnAdd: created?.searchOnAdd ?? null }),
   });
 
-  const performerPath = `/api/v3/lookup/performer?term=${PERFORMER_TERM}`;
-  const performers = await lookupSubjects(api, performerPath, "v3", 1);
+  const performerPath = `/api/v5/lookup/performer?term=${PERFORMER_TERM}`;
+  const performers = await lookupSubjects(api, performerPath, 1);
   const performerBody = {
     ...performers[0].performer,
     qualityProfileId,
@@ -393,7 +377,7 @@ async function probeV3(ctx) {
   delete performerBody.searchOnAdd;
   const performer = await observeAdd({
     api,
-    path: "/api/v3/performer",
+    path: "/api/v5/performer",
     body: performerBody,
     request: {
       source: performerPath,
@@ -424,127 +408,41 @@ async function probeV3(ctx) {
   };
 }
 
-async function probeV2(ctx) {
-  const api = ctx.whisparr.apiFor("v2");
-  const rootFolderPath = ctx.whisparr.v2.rootFolder;
-  const qualityProfileId = await firstQualityProfileId(api, "v2");
-  const acquisition = await acquisitionSurface(api, "v2");
-
-  const seriesPath = `/api/v3/series/lookup?term=${SERIES_TERM}`;
-  const wanted = 1 + V2_CANDIDATE_SPELLINGS.length;
-  const subjects = await lookupSubjects(api, seriesPath, "v2", wanted);
-  const base = (index) => ({
-    ...subjects[index],
-    qualityProfileId,
-    rootFolderPath,
-    // Unmonitored throughout: a monitored series is refreshed into as many rows as its catalogue
-    // has, and this row's subject is the add-options handling rather than the catalogue.
-    monitored: false,
-  });
-  const echo = (created) => created?.addOptions ?? null;
-  const subject = (index) => ({
-    source: seriesPath,
-    index,
-    identityRecorded: false,
-    monitored: false,
-  });
-
-  const optionsOmitted = await observeAdd({
-    api,
-    path: "/api/v3/series",
-    body: base(0),
-    request: { ...subject(0), addOptions: "omitted" },
-    echo,
-  });
-
-  const spellings = {};
-  const echoedProperties = new Set();
-  for (const [offset, candidate] of V2_CANDIDATE_SPELLINGS.entries()) {
-    const observation = await observeAdd({
-      api,
-      path: "/api/v3/series",
-      body: { ...base(offset + 1), addOptions: { [candidate.name]: true } },
-      request: {
-        ...subject(offset + 1),
-        addOptions: "present",
-        [candidate.name]: "true",
-        ...(candidate.control
-          ? {
-              control:
-                "the other generation's spelling, sent to fix what a name the model lacks looks like",
-            }
-          : {}),
-      },
-      echo,
-    });
-    for (const property of Object.keys(observation.echo ?? {})) echoedProperties.add(property);
-    const carried = Object.hasOwn(observation.echo ?? {}, candidate.name);
-    const observableDifference = observation.verdict === "search-started";
-    spellings[candidate.name] = {
-      ...observation,
-      echoCarriesTheProperty: carried,
-      observableDifference,
-      // Confirmed means observed doing something, never merely accepted: an unknown property is
-      // dropped on the way in and the add answers exactly as a known one does.
-      spellingStatus: observableDifference ? "confirmed" : "unconfirmed",
-      ...(candidate.control ? { isControl: true } : {}),
-    };
-  }
-
-  return {
-    acquisition,
-    evidence:
-      "This generation publishes no contract, so the property names below are the ones the server echoed back after an add, and a spelling is called confirmed only where sending it changed what the instance did.",
-    addOptionsPropertiesEchoed: [...echoedProperties].sort(byText).join(" "),
-    optionsOmitted,
-    spellings,
-  };
-}
-
 export const row = {
   id: "add-options",
-  label: "What an omitted search-suppressing field does on each generation, and on each add path",
+  label: "What an omitted search-suppressing field does on each add path",
   requires: {
     // Whisparr containers join the Cove instance's own network, so a row asking for one asks for both.
     cove: true,
-    whisparr: ["v3", "v2"],
+    whisparr: true,
     seedHistory: false,
     support: [],
-    // Both generations refuse an add whose destination is not a registered library root.
+    // The instance refuses an add whose destination is not a registered library root.
     rootFolder: true,
-    // Every subject is found through a lookup, and both generations proxy those to the vendor.
+    // Every subject is found through a lookup, and the instance proxies those to the vendor.
     network: true,
     live: false,
   },
   async run(ctx) {
-    const v3 = await probeV3(ctx);
-    const v2 = await probeV2(ctx);
+    const observed = await probeInstance(ctx);
 
     const paths = {
-      "v3 movie, addOptions.searchForMovie explicitly false": v3.movie.explicitFalse.verdict,
-      "v3 movie, addOptions present and searchForMovie omitted": v3.movie.fieldOmitted.verdict,
-      "v3 movie, addOptions omitted": v3.movie.optionsOmitted.verdict,
-      "v3 studio, searchOnAdd omitted": v3.studio.searchOnAddOmitted.verdict,
-      "v3 performer, searchOnAdd omitted": v3.performer.searchOnAddOmitted.verdict,
-      "v2 series, addOptions omitted": v2.optionsOmitted.verdict,
-      ...Object.fromEntries(
-        Object.entries(v2.spellings).map(([name, observation]) => [
-          `v2 series, addOptions.${name} true`,
-          observation.verdict,
-        ]),
-      ),
+      "movie, addOptions.searchForMovie explicitly false": observed.movie.explicitFalse.verdict,
+      "movie, addOptions present and searchForMovie omitted": observed.movie.fieldOmitted.verdict,
+      "movie, addOptions omitted": observed.movie.optionsOmitted.verdict,
+      "studio, searchOnAdd omitted": observed.studio.searchOnAddOmitted.verdict,
+      "performer, searchOnAdd omitted": observed.performer.searchOnAddOmitted.verdict,
     };
     const anyUnmeasured = Object.values(paths).includes("unmeasured");
 
     return {
       method: {
         verb: "POST",
-        path: "/api/v3/movie, /api/v3/studio, /api/v3/performer (v3) and /api/v3/series (v2), each read back through /api/v3/queue and /api/v3/command",
+        path: "/api/v5/movie, /api/v5/studio and /api/v5/performer, each read back through /api/v5/queue and /api/v5/command",
         inputs: {
           sceneTerm: SCENE_TERM,
           studioTerm: STUDIO_TERM,
           performerTerm: PERFORMER_TERM,
-          seriesTerm: SERIES_TERM,
         },
       },
       verdict: anyUnmeasured ? "omission-defaults-partly-measured" : "omission-defaults-measured",
@@ -553,8 +451,7 @@ export const row = {
         perPathVerdicts: paths,
         derivation:
           "Each verdict comes from that add's own before-and-after read. None is carried across from another add, and an explicit false says nothing about an omission.",
-        v3,
-        v2,
+        ...observed,
       },
     };
   },

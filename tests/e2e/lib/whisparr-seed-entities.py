@@ -35,11 +35,12 @@ SCENE_METADATA_REQUIRED = {
     "Status": 0,
     "Runtime": 0,
     "Recommendations": "[]",
-    "ItemType": 0,
+    # The row's kind: 0 renders as a movie and 1 as a scene. The extension reads scene rows only.
+    "ItemType": 1,
 }
 
 # The two tables this harness seeds, and the columns each declares NOT NULL with no default. Read
-# off `sqlite_master` on the pinned v3 build rather than transcribed from a schema document: a
+# off `sqlite_master` on the pinned build rather than transcribed from a schema document: a
 # column this map omits is one the insert fails on, naming the column.
 #
 # `ForeignId` is the identifier the instance is addressed by and is UNIQUE, so two seeds under one
@@ -76,14 +77,9 @@ TABLES = {
 }
 
 
-# Where each generation keeps its catalogue, as the image lays it out. Chosen here rather than
-# passed in, so the caller holds no second copy of a path that belongs to this image.
-V3_DATABASE = "/config/whisparr3.db"
-V2_DATABASE = "/config/whisparr2.db"
-
-
-def database_for(generation: str) -> str:
-    return V2_DATABASE if generation == "v2" else V3_DATABASE
+# Where the image keeps its catalogue. Chosen here rather than passed in, so the caller holds no
+# second copy of a path that belongs to this image.
+DATABASE = "/config/whisparr5.db"
 
 
 def write_scene(connection, args) -> int:
@@ -135,7 +131,6 @@ def write_scene(connection, args) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--generation", required=True, choices=("v3", "v2"))
     parser.add_argument("--kind", required=True, choices=sorted([*TABLES, "scene"]))
     parser.add_argument("--foreign-id", required=True, help="the id the instance is addressed by")
     parser.add_argument("--title", required=True)
@@ -156,7 +151,7 @@ def main() -> None:
 
     if args.scenes:
         written = []
-        connection = sqlite3.connect(database_for(args.generation))
+        connection = sqlite3.connect(DATABASE)
         try:
             for one in json.loads(args.scenes):
                 args.foreign_id = one["foreignId"]
@@ -169,7 +164,7 @@ def main() -> None:
         return
 
     if args.kind == "scene":
-        connection = sqlite3.connect(database_for(args.generation))
+        connection = sqlite3.connect(DATABASE)
         try:
             row = write_scene(connection, args)
             connection.commit()
@@ -196,7 +191,7 @@ def main() -> None:
 
     placeholders = ", ".join("?" for _ in columns)
     names = ", ".join(f'"{column}"' for column in columns)
-    connection = sqlite3.connect(database_for(args.generation))
+    connection = sqlite3.connect(DATABASE)
     try:
         cursor = connection.execute(
             f'INSERT INTO "{shape["table"]}" ({names}, "Added") '

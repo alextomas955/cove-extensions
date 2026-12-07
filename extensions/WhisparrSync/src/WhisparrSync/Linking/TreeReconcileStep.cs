@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Linking;
 
@@ -69,7 +68,6 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
     /// <exception cref="ArgumentNullException"><paramref name="libraryFiles"/> is null.</exception>
     internal async Task<TreeBuild> BuildAsync(
         string coveRoot,
-        WhisparrGeneration generation,
         string remoteId,
         IAsyncEnumerable<string> libraryFiles,
         CancellationToken ct)
@@ -78,7 +76,7 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
         ArgumentNullException.ThrowIfNull(libraryFiles);
 
-        if (TreePathGuard.TreeRootUnder(coveRoot, generation) is not { } treeRoot
+        if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
             || TreePathGuard.EntityFolderIn(treeRoot, remoteId) is not { } entityFolder)
         {
             return TreeBuild.Nothing;

@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
@@ -18,9 +17,9 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     : ILibrarySceneIdentityPort
 {
     public async IAsyncEnumerable<string> SceneIdentities(
-        WhisparrGeneration generation, [EnumeratorCancellation] CancellationToken ct)
+        MetadataSource source, [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await NamespacedFor(generation, ct).ConfigureAwait(false);
+        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
 
         var carried = db.Set<VideoRemoteId>()
             .AsNoTracking()
@@ -50,12 +49,12 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     // library is.
     public async IAsyncEnumerable<LibraryFileIdentity> FileIdentitiesIn(
         string coveFolder,
-        WhisparrGeneration generation,
+        MetadataSource source,
         [EnumeratorCancellation] CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveFolder);
 
-        var namespaced = await NamespacedFor(generation, ct).ConfigureAwait(false);
+        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
 
         var carried = db.Set<VideoFile>()
             .AsNoTracking()
@@ -78,21 +77,21 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     }
 
     public IAsyncEnumerable<string> SceneFilePathsUnder(
-        string remoteId, WhisparrGeneration generation, string coveRoot, CancellationToken ct)
+        string remoteId, MetadataSource source, string coveRoot, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
-        return SceneFilesAsync(remoteId, generation, coveRoot, ct);
+        return SceneFilesAsync(remoteId, source, coveRoot, ct);
     }
 
     private async IAsyncEnumerable<string> SceneFilesAsync(
         string remoteId,
-        WhisparrGeneration generation,
+        MetadataSource source,
         string coveRoot,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await NamespacedFor(generation, ct).ConfigureAwait(false);
+        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
         var prefix = PathCandidateGuard.Normalize(coveRoot).TrimEnd('/') + "/";
 
         var carried = db.Set<VideoFile>()
@@ -110,8 +109,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
         {
             // The host's same-source rule cannot be expressed as a query, so a row carrying the
-            // identifier under another generation's namespace is dropped here rather than joined
-            // out. Without it one identifier would reach both generations' trees.
+            // identifier under another source's namespace is dropped here rather than joined out.
             if (EndpointMatchGuard.SameSource(row.Endpoint, namespaced))
             {
                 yield return row.Path;
@@ -128,18 +126,18 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     }
 
     public IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
-        WhisparrGeneration generation, IReadOnlyList<string> rootOrder, CancellationToken ct)
+        MetadataSource source, IReadOnlyList<string> rootOrder, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(rootOrder);
-        return ByFolderAsync(generation, rootOrder, ct);
+        return ByFolderAsync(source, rootOrder, ct);
     }
 
     private async IAsyncEnumerable<LibrarySceneInFolder> ByFolderAsync(
-        WhisparrGeneration generation,
+        MetadataSource source,
         IReadOnlyList<string> rootOrder,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await NamespacedFor(generation, ct).ConfigureAwait(false);
+        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
 
         // Offered before any folder, so an identifier the library holds no file for is registered
         // whatever the walk reaches afterwards. It links nothing: there is no folder to link.
@@ -290,9 +288,9 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     // same-source rule cannot be expressed as a query. The rows arrive ordered by video, so a video
     // already counted is recognised from the one before it and the walk holds one row at a time.
     public async Task<int> CountUnidentifiedAsync(
-        WhisparrGeneration generation, CancellationToken ct)
+        MetadataSource source, CancellationToken ct)
     {
-        var namespaced = await NamespacedFor(generation, ct).ConfigureAwait(false);
+        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
         var scenes = await db.Set<Video>().AsNoTracking().CountAsync(ct).ConfigureAwait(false);
 
         var carried = db.Set<VideoRemoteId>()
@@ -320,66 +318,9 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         return Math.Max(0, scenes - identified);
     }
 
-    public async IAsyncEnumerable<LibrarySiteIdentity> SiteIdentities(
-        WhisparrGeneration generation, [EnumeratorCancellation] CancellationToken ct)
-    {
-        var namespaced = await NamespacedFor(generation, ct).ConfigureAwait(false);
-
-        var carried = db.Set<StudioRemoteId>()
-            .AsNoTracking()
-            .Select(row => new { row.StudioId, row.Endpoint, row.RemoteId })
-            .Distinct()
-            .OrderBy(row => row.StudioId)
-            .ThenBy(row => row.Endpoint)
-            .ThenBy(row => row.RemoteId)
-            .AsAsyncEnumerable();
-
-        await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
-        {
-            if (EndpointMatchGuard.SameSource(row.Endpoint, namespaced)
-                && !string.IsNullOrWhiteSpace(row.RemoteId))
-            {
-                yield return new LibrarySiteIdentity(row.StudioId, row.RemoteId);
-            }
-        }
-    }
-
-    // Derived the way the scene count is. The rows arrive ordered by studio, so a studio already
-    // counted is recognised from the one before it and the walk holds one row at a time.
-    public async Task<int> CountUnidentifiedSitesAsync(
-        WhisparrGeneration generation, CancellationToken ct)
-    {
-        var namespaced = await NamespacedFor(generation, ct).ConfigureAwait(false);
-        var studios = await db.Set<Studio>().AsNoTracking().CountAsync(ct).ConfigureAwait(false);
-
-        var carried = db.Set<StudioRemoteId>()
-            .AsNoTracking()
-            .Select(row => new { row.StudioId, row.Endpoint, row.RemoteId })
-            .Distinct()
-            .OrderBy(row => row.StudioId)
-            .AsAsyncEnumerable();
-
-        var identified = 0;
-        int? counted = null;
-        await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
-        {
-            if (row.StudioId != counted
-                && EndpointMatchGuard.SameSource(row.Endpoint, namespaced)
-                && !string.IsNullOrWhiteSpace(row.RemoteId))
-            {
-                identified++;
-                counted = row.StudioId;
-            }
-        }
-
-        // Never below zero, for the reason the scene count is not: the two reads are separate
-        // statements, so a studio deleted between them would otherwise read as a negative number.
-        return Math.Max(0, studios - identified);
-    }
-
-    private async Task<string> NamespacedFor(WhisparrGeneration generation, CancellationToken ct)
+    private async Task<string> NamespacedFor(MetadataSource source, CancellationToken ct)
     {
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        return IdentityEndpoint.PreferredFor(generation, stored.MetadataProviderEndpoints);
+        return IdentityEndpoint.PreferredFor(source, stored.MetadataProviderEndpoints);
     }
 }

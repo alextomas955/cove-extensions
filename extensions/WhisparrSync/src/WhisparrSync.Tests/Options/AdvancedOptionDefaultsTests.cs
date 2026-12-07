@@ -22,8 +22,8 @@ public sealed class AdvancedOptionDefaultsTests
     {
         var endpoints = new WhisparrSyncOptions().MetadataProviderEndpoints;
 
-        Assert.Equal("", endpoints.V3);
-        Assert.Equal("", endpoints.V2);
+        Assert.Equal("", endpoints.StashDb);
+        Assert.Equal("", endpoints.ThePornDb);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class AdvancedOptionDefaultsTests
         var configured = (defaults with
         {
             DefaultMonitorScope = MonitorScope.AllScenes,
-            MetadataProviderEndpoints = new MetadataProviderEndpoints { V3 = "http://provider.invalid/v3" },
+            MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
             CallbackHost = "http://cove.example:8080",
             UpgradeBehavior = UpgradeBehavior.Replace,
             BackstopIntervalSeconds = 60,
@@ -111,21 +111,17 @@ public sealed class AdvancedOptionDefaultsTests
                 },
             ]);
 
-        AssertTheyMatch(defaults, SettingsProjector.Apply(defaults, save, null, null));
-        AssertTheyMatch(configured, SettingsProjector.Apply(configured, save, null, null));
+        AssertTheyMatch(defaults, SettingsProjector.Apply(defaults, save, null));
+        AssertTheyMatch(configured, SettingsProjector.Apply(configured, save, null));
     }
 
     public static TheoryData<WhisparrSyncSettingsSaveRequest> SavesThePageCanSubmit()
         => new(
-            new WhisparrSyncSettingsSaveRequest(WhisparrGeneration.V3, null, null),
+            new WhisparrSyncSettingsSaveRequest(null),
             new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, "k"),
-                null),
+                new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, "k")),
             new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V2,
-                null,
-                new WhisparrSyncGenerationSaveRequest("http://whisparr-v2:6969", KeyWriteSignal.Clear, null)));
+                new WhisparrSyncConnectionSaveRequest("http://whisparr-elsewhere:6969", KeyWriteSignal.Clear, null)));
 
     private static void AssertTheyMatch(WhisparrSyncOptions before, WhisparrSyncOptions after)
     {
@@ -135,13 +131,6 @@ public sealed class AdvancedOptionDefaultsTests
         Assert.Equal(before.UpgradeBehavior, after.UpgradeBehavior);
         Assert.Equal(before.BackstopIntervalSeconds, after.BackstopIntervalSeconds);
         Assert.Equal(before.ImportHealth, after.ImportHealth);
-        // Read per slot rather than through the selection: a save that moves the selection changes
-        // which instance is in view, and both slots have to survive it untouched.
-        Assert.Equal(
-            before.Instance(WhisparrGeneration.V3).ImportRefusals,
-            after.Instance(WhisparrGeneration.V3).ImportRefusals);
-        Assert.Equal(
-            before.Instance(WhisparrGeneration.V2).ImportRefusals,
-            after.Instance(WhisparrGeneration.V2).ImportRefusals);
+        Assert.Equal(before.Instance().ImportRefusals, after.Instance().ImportRefusals);
     }
 }

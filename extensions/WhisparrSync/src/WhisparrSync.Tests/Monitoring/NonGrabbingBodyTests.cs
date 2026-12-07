@@ -6,36 +6,29 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// One combination of generation, entity kind and scope that composes an add body.
-// SuppressionPaths holds every acquisition-suppressing member the resource this add names
-// declares, transcribed from that resource's own schema. The three resources an add can name
-// declare three different spellings.
+// One add body the seam composes, named by the member that sends it. SuppressionPaths holds every
+// acquisition-suppressing member the resource this add names declares, transcribed from that
+// resource's own schema.
 internal sealed record ComposedAdd(
-    WhisparrGeneration Generation,
+    string Member,
     WhisparrEntityKind Kind,
     MonitorScope? Scope,
     JsonObject Body,
     IReadOnlyList<string> SuppressionPaths);
 
-// Every add body this product can compose. The case list is derived from
-// GenerationCapabilities.CapabilitiesOf, so a combination registered later is covered rather than
-// missed; one with no case throws and the message says what to add. The name and path lists below
-// are transcribed by hand instead, because a list read out of the code it checks would agree with
-// that code whatever it said.
+// Every add body this product can compose, one case per add member of the seam and scope. The name
+// and path lists below are transcribed by hand, because a list read out of the code it checks would
+// agree with that code whatever it said.
 internal static class ComposedAdds
 {
-    // Transcribed from the two generations' own interface bundles.
+    // Every command name the instance runs as a release search.
     public static readonly string[] GrabbingCommandNames =
     [
         "StudiosSearch",
         "PerformersSearch",
         "MoviesSearch",
-        "SeriesSearch",
         "MissingMoviesSearch",
         "CutoffUnmetMoviesSearch",
-        "MissingEpisodeSearch",
-        "CutoffUnmetEpisodeSearch",
-        "EpisodeSearch",
     ];
 
     // Subtracted from the mounted set below, and a caller asserts the subtraction has exactly one
@@ -48,16 +41,7 @@ internal static class ComposedAdds
     // The one-entity path every entity verb hangs off, as the emitted document spells it.
     private const string EntityPathPrefix = "/entity/{kind}/{coveId}/";
 
-    // The enumeration filters on this rather than on whether a capability is registered: a grabbing
-    // capability leaking into a non-grabbing case list would assert that a grab body is
-    // non-grabbing.
-    public static readonly WhisparrCapability[] GrabbingCapabilities =
-        [WhisparrCapability.SearchMonitored, WhisparrCapability.SearchScene];
-
     private static readonly AddDefaults Defaults = new(4, "/config/library");
-
-    // For a generation that refuses a profile the other one accepts.
-    private static readonly AddDefaults V2Defaults = new(1, "/config/library");
 
     private static readonly DateTimeOffset Now = new(2026, 9, 2, 0, 0, 0, TimeSpan.Zero);
 
@@ -70,66 +54,90 @@ internal static class ComposedAdds
          "searchOnAdd":true,"addOptions":{"searchForMovie":true}}
         """;
 
-    public static IReadOnlyList<WhisparrGeneration> Generations { get; } =
-        [WhisparrGeneration.V3, WhisparrGeneration.V2];
+    // Transcribed from the studio and performer resources the instance declares. Neither declares
+    // an add-options member, so a body carrying one sends a member the instance discards.
+    public const string TopLevelSuppression = "searchOnAdd";
 
-    public static IReadOnlyList<ComposedAdd> On(WhisparrGeneration generation) =>
+    public const string SceneSuppression = "addOptions.searchForMovie";
+
+    // The set that lets an add be asserted against the spellings it does not declare: a body
+    // carrying one of those is composed for a schema other than the one it is being sent to.
+    public static readonly string[] EverySuppressionSpelling = [TopLevelSuppression, SceneSuppression];
+
+    public static IReadOnlyList<ComposedAdd> All() =>
     [
-        .. GenerationCapabilities.CapabilitiesOf(generation)
-            .Where(capability => !GrabbingCapabilities.Contains(capability))
-            .SelectMany(capability => CasesFor(generation, capability))
+        new ComposedAdd(
+            nameof(IWhisparrClient.AddMonitoredStudioAsync),
+            WhisparrEntityKind.Studio,
+            MonitorScope.FutureScenes,
+            ComposedBody.Of(WhisparrBodyProjector.AddStudio(
+                MonitorHost.StudioRemoteIdValue, MonitorScope.FutureScenes, Defaults, Now)),
+            [TopLevelSuppression]),
+        new ComposedAdd(
+            nameof(IWhisparrClient.AddMonitoredStudioAsync),
+            WhisparrEntityKind.Studio,
+            MonitorScope.AllScenes,
+            ComposedBody.Of(WhisparrBodyProjector.AddStudio(
+                MonitorHost.StudioRemoteIdValue, MonitorScope.AllScenes, Defaults, Now)),
+            [TopLevelSuppression]),
+
+        // One case and no scope: this product sets no date gate on a performer.
+        new ComposedAdd(
+            nameof(IWhisparrClient.AddMonitoredPerformerAsync),
+            WhisparrEntityKind.Performer,
+            null,
+            ComposedBody.Of(WhisparrBodyProjector.AddPerformer(
+                MonitorHost.PerformerRemoteIdValue, Defaults)),
+            [TopLevelSuppression]),
+
+        // One catalogue item registered per scene, with the monitor type covering that scene
+        // alone and the add method recording that a person asked for it.
+        new ComposedAdd(
+            nameof(IWhisparrClient.AddSceneAsync),
+            WhisparrEntityKind.Studio,
+            null,
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults)),
+            [SceneSuppression]),
+
+        // The add is the same shape for both kinds, and the route it goes to is what differs.
+        new ComposedAdd(
+            nameof(IWhisparrClient.TrackStudioCatalogueAsync),
+            WhisparrEntityKind.Studio,
+            null,
+            WhisparrBodyProjector.TrackEntity(MonitorHost.StudioRemoteIdValue, Defaults),
+            [TopLevelSuppression]),
+        new ComposedAdd(
+            nameof(IWhisparrClient.TrackPerformerCatalogueAsync),
+            WhisparrEntityKind.Performer,
+            null,
+            WhisparrBodyProjector.TrackEntity(MonitorHost.PerformerRemoteIdValue, Defaults),
+            [TopLevelSuppression]),
     ];
 
-    public static IReadOnlyList<ComposedAdd> All() => [.. Generations.SelectMany(On)];
-
-    // The refresh is composed on the scene-registration path, so it reaches the same command
-    // route a search would and is searched for a grabbing command name alongside the adds.
+    // The refreshes and the rescan reach the same command route a search would, so they are searched
+    // for a grabbing command name alongside the adds.
     public static IReadOnlyList<JsonObject> EveryNonGrabbingBody() =>
     [
         .. All().Select(added => added.Body),
-        ComposedBody.Of(V3BodyProjector.SetStudioMonitored(4, monitored: true)),
-        ComposedBody.Of(V3BodyProjector.SetStudioMonitored(4, monitored: false)),
-        ComposedBody.Of(V3BodyProjector.SetPerformerMonitored(11, monitored: true)),
-        ComposedBody.Of(V3BodyProjector.SetPerformerMonitored(11, monitored: false)),
-        ComposedBody.Of(V3BodyProjector.SceneMonitorPatch(monitored: true)),
-        ComposedBody.Of(V3BodyProjector.SceneMonitorPatch(monitored: false)),
-        ComposedBody.Of(V3BodyProjector.SceneExclusion(SceneForeignId)),
+        ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: true)),
+        ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: false)),
+        ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: true)),
+        ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: false)),
+        ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored: true)),
+        ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored: false)),
+        ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(SceneForeignId)),
         .. EveryScopeChange(),
-        V3BodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 4),
-        V3BodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 11),
-        V2BodyProjector.RefreshCatalogue(3),
+        WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 4),
+        WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 11),
+        WhisparrBodyProjector.RescanScene(9),
     ];
 
     // The one verb this product composes by cloning a whole instance response rather than field
     // for field, so its body carries members this product never wrote.
     public static IReadOnlyList<JsonObject> EveryScopeChange() =>
     [
-        V3BodyProjector.WithScope(Held(), MonitorScope.FutureScenes, Now),
-        V3BodyProjector.WithScope(Held(), MonitorScope.AllScenes, Now),
-    ];
-
-    // Transcribed from build 3.4.0.1387's own resources. Neither the studio nor the performer
-    // resource declares an add-options member, so a body carrying one sends a member the instance
-    // discards.
-    public const string TopLevelSuppression = "searchOnAdd";
-
-    public const string SceneSuppression = "addOptions.searchForMovie";
-
-    // Both, because that generation reads one for the back catalogue and one for the cutoff
-    // sweep, and a body setting either alone leaves the other at the instance's own default.
-    public static readonly string[] V2Suppression =
-    [
-        "addOptions.searchForMissingEpisodes",
-        "addOptions.searchForCutoffUnmetEpisodes",
-    ];
-
-    // The set that lets an add be asserted against the spellings it does not declare: a body
-    // carrying one of those is composed for a schema other than the one it is being sent to.
-    public static readonly string[] EverySuppressionSpelling =
-    [
-        TopLevelSuppression,
-        SceneSuppression,
-        .. V2Suppression,
+        WhisparrBodyProjector.WithScope(Held(), MonitorScope.FutureScenes, Now),
+        WhisparrBodyProjector.WithScope(Held(), MonitorScope.AllScenes, Now),
     ];
 
     // Absent and false read the same off a value, so a caller asserts on this being non-null
@@ -147,142 +155,6 @@ internal static class ComposedAdds
 
         return node;
     }
-
-    private static IReadOnlyList<ComposedAdd> CasesFor(
-        WhisparrGeneration generation, WhisparrCapability capability)
-        => (generation, capability) switch
-        {
-            // No catalogue item, so no add to enumerate. The scene monitor and the exclusion do
-            // compose a body; both are covered beside the flag flips above.
-            (_, WhisparrCapability.OutOfBandCallbackSecret) => [],
-            (_, WhisparrCapability.ReadSceneStatus) => [],
-            (_, WhisparrCapability.ReadSceneExclusions) => [],
-            (_, WhisparrCapability.MonitorScene) => [],
-            (_, WhisparrCapability.ExcludeScene) => [],
-            (_, WhisparrCapability.ReadSiteSceneRows) => [],
-            (_, WhisparrCapability.ReadHeldSites) => [],
-            (_, WhisparrCapability.ReadEntityCardsInBatch) => [],
-            (_, WhisparrCapability.ReadSceneCardsInBatch) => [],
-            (_, WhisparrCapability.ReadEntityCatalogue) => [],
-            (_, WhisparrCapability.ReadInstanceFilesystem) => [],
-
-            // The add is the same shape for both kinds here, and the route it goes to is what
-            // differs.
-            (WhisparrGeneration.V3, WhisparrCapability.TrackStudioCatalogue) =>
-            [
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Studio,
-                    Scope: null,
-                    V3BodyProjector.TrackEntity(MonitorHost.StudioRemoteIdValue, Defaults),
-                    [TopLevelSuppression]),
-            ],
-
-            (WhisparrGeneration.V3, WhisparrCapability.TrackPerformerCatalogue) =>
-            [
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Performer,
-                    Scope: null,
-                    V3BodyProjector.TrackEntity(MonitorHost.PerformerRemoteIdValue, Defaults),
-                    [TopLevelSuppression]),
-            ],
-
-            // This generation tracks a site through the presence-only add it already composes.
-            (WhisparrGeneration.V2, WhisparrCapability.TrackStudioCatalogue) =>
-            [
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Studio,
-                    Scope: null,
-                    ComposedBody.Of(V2BodyProjector.RegisterSite(3, Defaults)),
-                    V2Suppression),
-            ],
-
-            (WhisparrGeneration.V3, WhisparrCapability.MonitorStudio) =>
-            [
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Studio,
-                    MonitorScope.FutureScenes,
-                    ComposedBody.Of(V3BodyProjector.AddStudio(
-                        MonitorHost.StudioRemoteIdValue, MonitorScope.FutureScenes, Defaults, Now)),
-                    [TopLevelSuppression]),
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Studio,
-                    MonitorScope.AllScenes,
-                    ComposedBody.Of(V3BodyProjector.AddStudio(
-                        MonitorHost.StudioRemoteIdValue, MonitorScope.AllScenes, Defaults, Now)),
-                    [TopLevelSuppression]),
-            ],
-
-            // One case and no scope: the field a future-only scope is expressed through is on the
-            // studio resource and on no other, so this kind has no second combination to cover.
-            (WhisparrGeneration.V3, WhisparrCapability.MonitorPerformer) =>
-            [
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Performer,
-                    null,
-                    ComposedBody.Of(V3BodyProjector.AddPerformer(MonitorHost.PerformerRemoteIdValue, Defaults)),
-                    [TopLevelSuppression]),
-            ],
-
-            // One catalogue item registered per scene, with the monitor type covering that scene
-            // alone and the add method recording that a person asked for it.
-            (WhisparrGeneration.V3, WhisparrCapability.RegisterMissingScenes) =>
-            [
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Studio,
-                    null,
-                    ComposedBody.Of(V3BodyProjector.AddScene(SceneForeignId, Defaults)),
-                    [SceneSuppression]),
-            ],
-
-            // Attaches files the library already holds and adds no catalogue item.
-            (_, WhisparrCapability.ReflectOwnedFiles) => [],
-
-            // Whisparr v2 addresses a studio as a series, and its add is composed from the
-            // numeric identifier its own lookup answered with rather than from the one the library
-            // holds. The identifiers below are what that lookup was measured answering.
-            (WhisparrGeneration.V2, WhisparrCapability.MonitorStudio) =>
-            [
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Studio,
-                    MonitorScope.FutureScenes,
-                    ComposedV2Body.Of(V2BodyProjector.AddStudio(
-                        3372, MonitorScope.FutureScenes, V2Defaults)),
-                    V2Suppression),
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Studio,
-                    MonitorScope.AllScenes,
-                    ComposedV2Body.Of(V2BodyProjector.AddStudio(
-                        3372, MonitorScope.AllScenes, V2Defaults)),
-                    V2Suppression),
-            ],
-
-            // The presence-only add on the same generation, composed from the same resolved number
-            // its lookup answers with. It carries the same two suppression flags as the monitoring
-            // add and, unlike it, monitors nothing.
-            (WhisparrGeneration.V2, WhisparrCapability.RegisterOwnedSites) =>
-            [
-                new ComposedAdd(
-                    generation,
-                    WhisparrEntityKind.Studio,
-                    null,
-                    ComposedV2Body.Of(V2BodyProjector.RegisterSite(3372, V2Defaults)),
-                    V2Suppression),
-            ],
-
-            _ => throw new NotSupportedException(
-                $"{generation} holds {capability} and no composed add body for it is enumerated in "
-                    + $"{nameof(ComposedAdds)}. Add the combination's body beside the others so the "
-                    + "never-search assertions cover it."),
-        };
 
     public static JsonObject Held()
         => (JsonObject)JsonNode.Parse(HeldStudio)!;
@@ -331,78 +203,13 @@ internal static class ComposedAdds
     public static readonly string[] GrabbingSceneVerbs = ["search"];
 }
 
-// The behavioural half of the never-search guarantee, over every combination the registered
-// capabilities allow; the type-level half is in the invariant group. The guarantee is not that no
+// The behavioural half of the never-search guarantee, over every add body the seam composes; the
+// member-level half is in the invariant group. The guarantee is not that no
 // grabbing verb is reachable. It is that exactly one named gesture reaches exactly one, and every
 // other mounted verb reaches none.
 public sealed class NonGrabbingBodyTests
 {
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    // The counts are asserted exactly, so a monitoring capability registered for either generation
-    // fails this whether or not its case was added, and a case added without a registration does
-    // too.
-    [Fact]
-    public void TheCaseListIsDerivedFromTheRegisteredCapabilityTable()
-    {
-        Assert.Equal(6, ComposedAdds.On(WhisparrGeneration.V3).Count);
-        Assert.Equal(
-            [
-                WhisparrCapability.OutOfBandCallbackSecret,
-                WhisparrCapability.MonitorStudio,
-                WhisparrCapability.MonitorPerformer,
-                WhisparrCapability.RegisterMissingScenes,
-                WhisparrCapability.ReflectOwnedFiles,
-                WhisparrCapability.SearchMonitored,
-                WhisparrCapability.ReadSceneStatus,
-                WhisparrCapability.ReadSceneExclusions,
-                WhisparrCapability.SearchScene,
-                WhisparrCapability.MonitorScene,
-                WhisparrCapability.ExcludeScene,
-                WhisparrCapability.ReadEntityCardsInBatch,
-                WhisparrCapability.ReadSceneCardsInBatch,
-                WhisparrCapability.TrackStudioCatalogue,
-                WhisparrCapability.TrackPerformerCatalogue,
-                WhisparrCapability.ReadEntityCatalogue,
-                WhisparrCapability.ReadInstanceFilesystem,
-            ],
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V3));
-
-        Assert.Equal(4, ComposedAdds.On(WhisparrGeneration.V2).Count);
-        Assert.Equal(
-            [
-                WhisparrCapability.OutOfBandCallbackSecret,
-                WhisparrCapability.MonitorStudio,
-                WhisparrCapability.ReflectOwnedFiles,
-                WhisparrCapability.SearchMonitored,
-                WhisparrCapability.MonitorScene,
-                WhisparrCapability.RegisterOwnedSites,
-                WhisparrCapability.ReadSiteSceneRows,
-                WhisparrCapability.ReadHeldSites,
-                WhisparrCapability.ReadEntityCardsInBatch,
-                WhisparrCapability.TrackStudioCatalogue,
-                WhisparrCapability.ReadEntityCatalogue,
-                WhisparrCapability.ReadInstanceFilesystem,
-            ],
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V2));
-
-        Assert.Equal(10, ComposedAdds.All().Count);
-
-        // The filter is on the verb class rather than on the registration, so a grabbing capability
-        // contributes no case to a list of bodies asserted non-grabbing. The two generations
-        // differ: the entity search is registered on both and the per-scene search on v3 alone.
-        Assert.All(
-            ComposedAdds.Generations,
-            generation => Assert.Contains(
-                WhisparrCapability.SearchMonitored,
-                GenerationCapabilities.CapabilitiesOf(generation)));
-        Assert.Contains(
-            WhisparrCapability.SearchScene,
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V3));
-        Assert.DoesNotContain(
-            WhisparrCapability.SearchScene,
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V2));
-    }
 
     // A body carrying a spelling its resource does not declare is composed for another schema. The
     // instance discards it, so this product would be reading a suppression it never applied.
@@ -457,8 +264,8 @@ public sealed class NonGrabbingBodyTests
 
     // Absence and false are both admissible: the flag flips and the refreshes carry no such member
     // at all, and what is refused is one present and true. The adds are asserted present-and-false
-    // separately. Both generations' spellings are read over every body, because a body cloned from
-    // what an instance answered carries whatever that instance holds.
+    // separately. Every spelling is read over every body, because a body cloned from what an
+    // instance answered carries whatever that instance holds.
     [Fact]
     public void NoNonGrabbingBodyCarriesASuppressionSpellingSetTrue()
     {
@@ -475,6 +282,20 @@ public sealed class NonGrabbingBodyTests
                     true, ComposedAdds.At(body, path)?.GetValue<bool>())));
     }
 
+    // The adds are named here rather than gathered, beside the acting set the invariant group pins,
+    // so an add member left without a body case fails.
+    [Fact]
+    public void EveryAddMemberOfTheSeamHasABodyCase()
+        => Assert.Equal(
+            [
+                nameof(IWhisparrClient.AddMonitoredPerformerAsync),
+                nameof(IWhisparrClient.AddMonitoredStudioAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
+                nameof(IWhisparrClient.TrackPerformerCatalogueAsync),
+                nameof(IWhisparrClient.TrackStudioCatalogueAsync),
+            ],
+            ComposedAdds.All().Select(added => added.Member).Distinct().Order());
+
     // The resource carries the user's own flags, so a clone that left them alone would re-assert
     // them on a request this product originated. What the resource carried is asserted first, so a
     // fixture losing either spelling fails here rather than making the rest vacuous. Overwritten
@@ -483,7 +304,7 @@ public sealed class NonGrabbingBodyTests
     [Fact]
     public void AScopeChangeOverwritesBothSuppressionSpellingsOnWhatTheInstanceHeld()
     {
-        // What a v3 resource cloned back out can be carrying.
+        // What a resource cloned back out can be carrying.
         string[] paths = [ComposedAdds.TopLevelSuppression, ComposedAdds.SceneSuppression];
         var scopeChanges = ComposedAdds.EveryScopeChange();
 
@@ -511,7 +332,7 @@ public sealed class NonGrabbingBodyTests
     {
         foreach (var monitored in new[] { true, false })
         {
-            var body = ComposedBody.Of(V3BodyProjector.SceneMonitorPatch(monitored));
+            var body = ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored));
 
             Assert.Equal(["monitored"], body.Select(member => member.Key).ToList());
             Assert.Equal(monitored, body["monitored"]!.GetValue<bool>());
@@ -528,7 +349,7 @@ public sealed class NonGrabbingBodyTests
     [Fact]
     public void TheSceneExclusionBodyCarriesTheForeignIdAMovieTitleAndTheSceneType()
     {
-        var body = ComposedBody.Of(V3BodyProjector.SceneExclusion("9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b"));
+        var body = ComposedBody.Of(WhisparrBodyProjector.SceneExclusion("9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b"));
 
         Assert.Equal(
             ["foreignId", "movieTitle", "type"], body.Select(member => member.Key).Order().ToList());
@@ -590,15 +411,15 @@ public sealed class NonGrabbingBodyTests
         foreach (var verb in nonGrabbing)
         {
             await using var host = await MonitorHost.CreateAsync();
-            host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
-            host.Client.Answering(nameof(RecordingWhisparrCore.ListImportableFilesAsync), MonitorHost.Json(200, "{}"));
-            host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+            host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
+            host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), MonitorHost.Json(200, "{}"));
+            host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
             host.Client
                 .Answering(
-                    nameof(IWhisparrStudioActing.ReadStudioAsync),
+                    nameof(IWhisparrClient.ReadStudioAsync),
                     MonitorHost.Json(200, """{"id":9,"monitored":false}"""))
                 .Answering(
-                    nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                    nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                     MonitorHost.Json(200, """{"copyUsingHardlinks":true}"""))
                 .AnsweringThatNamesAreLeftAlone();
 
@@ -629,22 +450,6 @@ public sealed class NonGrabbingBodyTests
             recorded, sent => Invariants.OutboundSeam.VerbClassByMember[sent] == WhisparrVerbClass.Act);
     }
 
-    // An empty exclusion list would make the filter above a no-op and every Assert.All over it
-    // vacuous. Each member is asserted really held, so a capability nothing registers cannot stand
-    // in for a real one.
-    [Fact]
-    public void TheGrabbingCapabilityFilterIsNonEmptyAndEveryMemberIsReallyHeld()
-    {
-        Assert.NotEmpty(ComposedAdds.GrabbingCapabilities);
-        Assert.NotEmpty(ComposedAdds.GrabbingEntityVerbs);
-
-        Assert.All(
-            ComposedAdds.GrabbingCapabilities,
-            grabbing => Assert.Contains(
-                ComposedAdds.Generations,
-                generation => GenerationCapabilities.CapabilitiesOf(generation).Contains(grabbing)));
-    }
-
     // The same rule as the entity-verb case above, over the per-scene routes.
     [Fact]
     public async Task EveryMountedSceneVerbButTheSearchReachesNoGrabbingVerb()
@@ -666,7 +471,7 @@ public sealed class NonGrabbingBodyTests
         foreach (var verb in nonGrabbing)
         {
             await using var host = await MonitorHost.CreateAsync();
-            host.Client.Answering(nameof(RecordingWhisparrCore.AddSceneAsync), MonitorHost.Json(200, "{}"));
+            host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
             var studioId = await host.SeedStudioAsync(
                 MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

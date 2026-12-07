@@ -171,31 +171,11 @@ public sealed class FolderMappingRouteTests
         Assert.Empty((await host.Options.LoadAsync(TestCt)).Instance().OutboundMappings);
     }
 
-    // The probe runs against the generation that was selected when the save started. A switch
-    // committed while it was in flight would otherwise land a spelling verified on one generation
-    // in the other's settings, and clear that other generation's own refusal with it.
     [Fact]
-    public async Task ASaveWhoseGenerationChangedUnderTheProbeStoresNothingAndSaysWhy()
+    public async Task ASaveStoresTheProbedSpelling()
     {
         await using var host = await MonitorHost.CreateAsync(
-            folderAddressing: options => new SwitchingFolderAddresses(options),
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
-
-        var saved = await host.SaveFolderMappingAsync(CoveRoot, Mapping);
-
-        Assert.Equal(FolderMappingSaveOutcome.Refused, saved.Outcome);
-        Assert.Equal(FolderAgreementRefusal.ConnectionChangedUnderTheProbe, saved.Refusal);
-        var stored = await host.Options.LoadAsync(TestCt);
-        Assert.Empty(stored.InstanceSettingsOrEmptyFor(WhisparrGeneration.V2).OutboundMappings);
-        Assert.Empty(stored.InstanceSettingsOrEmptyFor(WhisparrGeneration.V3).OutboundMappings);
-    }
-
-    // The control for the case above: the same route over the same stub, with nothing switching.
-    [Fact]
-    public async Task ASaveWhoseGenerationDidNotChangeStoresTheProbedSpelling()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            folderAddressing: _ => new SwitchingFolderAddresses(null),
+            folderAddressing: _ => new AgreeingFolderAddresses(),
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
 
         var saved = await host.SaveFolderMappingAsync(CoveRoot, Mapping);
@@ -207,26 +187,17 @@ public sealed class FolderMappingRouteTests
                 .InstanceRoot);
     }
 
-    // Answers the supplied path as agreed, and where it holds an options store, selects the other
-    // generation first, as a settings save committed during the probe does.
-    private sealed class SwitchingFolderAddresses(OptionsStore? switching) : IFolderAddressPort
+    // Answers the supplied path as agreed.
+    private sealed class AgreeingFolderAddresses : IFolderAddressPort
     {
         public Task<AddressedFolder> AddressAsync(
             FolderAddressTarget target, string folder, CancellationToken ct)
             => throw new NotSupportedException();
 
-        public async Task<AddressedFolder> AddressAsync(
+        public Task<AddressedFolder> AddressAsync(
             FolderAddressTarget target, string coveRoot, string supplied, CancellationToken ct)
-        {
-            if (switching is { } options)
-            {
-                var stored = await options.LoadAsync(ct);
-                await options.SaveAsync(
-                    stored with { SelectedGeneration = WhisparrGeneration.V2 }, ct);
-            }
-
-            return new AddressedFolder(supplied, null, coveRoot, [supplied + "/scene.mp4"]);
-        }
+            => Task.FromResult(
+                new AddressedFolder(supplied, null, coveRoot, [supplied + "/scene.mp4"]));
 
         public Task<AddressedFolder> AgreedRootAsync(
             FolderAddressTarget target, string coveRoot, CancellationToken ct)

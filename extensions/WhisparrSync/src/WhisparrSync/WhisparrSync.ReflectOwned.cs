@@ -11,7 +11,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -58,7 +57,8 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(jobs);
 
         if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind))
+            || !Enum.IsDefined(entityKind)
+            || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -69,15 +69,14 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(Refusing(MonitorRefusalKind.NotConfigured));
         }
 
-        var identity = await identities.ResolveAsync(entityKind, coveId, target.Binding.Generation, ct)
+        var identity = await IdentityOfAsync(identities, entityKind, coveId, target, ct)
             .ConfigureAwait(false);
-        var acting = ReflectOwnedActingOn(target);
-        if (acting is null || identity.ForeignId is null)
+        if (identity.ForeignId is null)
         {
-            return TypedResults.Ok(Refusing(RefusalAmong(acting is null, identity.Refusal)));
+            return TypedResults.Ok(Refusing(identity.Refusal));
         }
 
-        var decision = await ReflectOwnedDecisionAsync(target, acting, ct).ConfigureAwait(false);
+        var decision = await ReflectOwnedDecisionAsync(target, ct).ConfigureAwait(false);
         if (!decision.Act)
         {
             return TypedResults.Ok(
@@ -117,18 +116,11 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        // The generation the run aimed at, not the one selected when it finishes: a selection change
-        // during a run would otherwise file what this instance established under the other one.
-        WhisparrGeneration? aimedAt = null;
-
         var run = await ReflectOwnedJob.RunAsync(
             ReflectOwnedJob.Decode(parameters), scopes, AimAsync, ct).ConfigureAwait(false);
 
-        if (aimedAt is { } generation)
-        {
-            await RecordRootReadingsAsync(
-                scopes, generation, run.AddressRefusals, run.AddressedRoots).ConfigureAwait(false);
-        }
+        await RecordRootReadingsAsync(scopes, run.AddressRefusals, run.AddressedRoots)
+            .ConfigureAwait(false);
 
         // The host's progress carries no summary field, so the run's one line rides the final
         // report's sub-task. Cancellation is rethrown after that write, so the host classifies the
@@ -136,8 +128,8 @@ public sealed partial class WhisparrSync
         progress.Report(1d, ReflectOwnedJob.SummaryOf(run));
         ct.ThrowIfCancellationRequested();
 
-        // A target or role that could not be resolved names no skip reason: pointing the reader at
-        // the instance's hard-link setting would name a value nobody read.
+        // A target that could not be resolved names no skip reason: pointing the reader at the
+        // instance's hard-link setting would name a value nobody read.
         async Task<ReflectOwnedAim> AimAsync(IServiceProvider services, CancellationToken runCt)
         {
             if (await ResolveTargetAsync(
@@ -147,38 +139,21 @@ public sealed partial class WhisparrSync
                 return new ReflectOwnedAim(null, null);
             }
 
-            aimedAt = target.Binding.Generation;
-
-            if (ReflectOwnedActingOn(target) is not { } acting)
-            {
-                return new ReflectOwnedAim(null, null);
-            }
-
-            var decision = await ReflectOwnedDecisionAsync(target, acting, runCt).ConfigureAwait(false);
+            var decision = await ReflectOwnedDecisionAsync(target, runCt).ConfigureAwait(false);
 
             return decision.Act
-                ? new ReflectOwnedAim(
-                    AimedAt(target, acting, services), null)
+                ? new ReflectOwnedAim(AimedAt(target, services), null)
                 : new ReflectOwnedAim(null, decision.Reason);
         }
     }
 
     // The one statement of the work, reached by the entity's own run and by a selection's
     // per-entity step alike, so a selection cannot behave differently from a click.
-    private ReflectOwnedAiming AimedAt(
-        MonitoringTarget target, IWhisparrReflectOwnedActing acting, IServiceProvider services)
-        => AimedAt(target, acting, services.GetRequiredService<IFolderAddressPort>()) with
-        {
-            SupplyEntries = SupplyingEntries(target, services),
-        };
-
-    private ReflectOwnedAiming AimedAt(
-        MonitoringTarget target, IWhisparrReflectOwnedActing acting, IFolderAddressPort addressing)
+    private ReflectOwnedAiming AimedAt(MonitoringTarget target, IServiceProvider services)
         => new(
-            target.Binding.Generation,
-            AddressingThrough(target, addressing),
+            AddressingThrough(target, services.GetRequiredService<IFolderAddressPort>()),
             async (folder, readCt) => (await ContainedAsync(
-                    () => acting.ListImportableFilesAsync(
+                    () => target.Reads.ListImportableFilesAsync(
                         folder, readCt),
                     target,
                     _log,
@@ -187,7 +162,7 @@ public sealed partial class WhisparrSync
                     ? ImportableListing.Listed(parsed.Body)
                     : ImportableListing.Refused,
             async (files, attachCt) => (await ContainedAsync(
-                    () => acting.AttachOwnedFilesAsync(
+                    () => target.Reads.AttachOwnedFilesAsync(
                         files, attachCt),
                     target,
                     _log,
@@ -195,57 +170,37 @@ public sealed partial class WhisparrSync
                 is { } attached
                 && MonitoringProjector.Accepted(attached) == MonitorRefusalKind.None);
 
-    // Where the connected generation holds no filesystem role, every folder answers that the
-    // instance cannot be asked. Handing over an unchecked path instead would read back, on a
-    // mismatched root, as a clean pass over an empty folder.
     private static Func<string, CancellationToken, Task<AddressedFolder>> AddressingThrough(
         MonitoringTarget target, IFolderAddressPort addressing)
     {
-        if (FilesystemReadingOn(target) is not { } role)
-        {
-            return (_, _) => Task.FromResult(
-                new AddressedFolder(
-                    null,
-                    FolderAgreementRefusal.InstanceCannotBeAsked,
-                    string.Empty,
-                    Array.Empty<string>()));
-        }
-
-        var aimed = new FolderAddressTarget(target.Binding, role);
+        var aimed = new FolderAddressTarget(target.Binding, target.Reads);
 
         return (folder, addressCt) => addressing.AddressAsync(aimed, folder, addressCt);
     }
-
-    private static IWhisparrInstanceFilesystemReading? FilesystemReadingOn(MonitoringTarget target)
-        => target.Reads as IWhisparrInstanceFilesystemReading;
-
-    private static IWhisparrReflectOwnedActing? ReflectOwnedActingOn(MonitoringTarget target)
-        => target.Reads as IWhisparrReflectOwnedActing;
 
     // Read on the route and again when the run starts. The two are minutes apart, and the pair
     // decides whether every matched file is linked, duplicated in full, or renamed out of the
     // folder it was linked into.
     private async Task<ReflectOwnedDecision> ReflectOwnedDecisionAsync(
-        MonitoringTarget target, IWhisparrReflectOwnedActing acting, CancellationToken ct)
+        MonitoringTarget target, CancellationToken ct)
     {
         var linking = await ContainedAsync(
-            () => acting.ReadHardlinkSettingAsync(ct),
+            () => target.Reads.ReadHardlinkSettingAsync(ct),
             target,
             _log,
             ct).ConfigureAwait(false);
 
         if (!ReflectOwnedPlanner.NeedsTheNamingReading(linking?.Body))
         {
-            return ReflectOwnedPlanner.Decide(target.Binding.Generation, linking?.Body, null);
+            return ReflectOwnedPlanner.Decide(linking?.Body, null);
         }
 
         var naming = await ContainedAsync(
-            () => acting.ReadNamingSettingsAsync(ct),
+            () => target.Reads.ReadNamingSettingsAsync(ct),
             target,
             _log,
             ct).ConfigureAwait(false);
 
-        return ReflectOwnedPlanner.Decide(
-            target.Binding.Generation, linking?.Body, naming?.Body);
+        return ReflectOwnedPlanner.Decide(linking?.Body, naming?.Body);
     }
 }

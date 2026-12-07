@@ -54,16 +54,15 @@ public static class WhisparrRetryPolicy
 
 /// <summary>What one Whisparr request answered with.</summary>
 /// <remarks>
-/// The content type is the header as received, unparsed. A rejected key answers with none on both
-/// generations, so an empty one is a real observation. The body is empty when there was none.
+/// The content type is the header as received, unparsed. A rejected key answers with none, so an
+/// empty one is a real observation. The body is empty when there was none.
 /// </remarks>
 public sealed record WhisparrResponse(int StatusCode, string? ContentType, string Body)
 {
     /// <summary>Why no entity was named, where a seam established that without an instance.</summary>
     /// <remarks>
-    /// A v2 site is addressed by a number the metadata source issues, so a site nothing could be
-    /// numbered for is refused before any request leaves and there is no status to classify. The
-    /// reason is stated here instead of inventing a status.
+    /// Set where a seam established the outcome itself rather than from the status, such as an
+    /// answer too large to hold. The reason is stated here instead of inventing a status.
     /// <para>
     /// <see cref="MonitorRefusalKind.None"/> on every answer that came from an instance, which is
     /// classified from its status.

@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
@@ -56,18 +57,6 @@ internal sealed class StubProviderCatalogue(
         Lookups.Add((kind, name, aliases));
         return Task.FromResult(lookup ?? ProviderIdentityLookup.Unmatched);
     }
-
-    // This stub names itself StashDB, which issues no number of its own for a scene. Answering one
-    // would let a case pass against a provider that cannot resolve one.
-    public Task<int?> ResolveNumericSceneIdAsync(string providerSceneId, CancellationToken ct)
-    {
-        return Task.FromResult<int?>(null);
-    }
-
-    // This stub names itself StashDB, which issues no number of its own for a site either.
-    public Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(
-        string providerSiteId, CancellationToken ct)
-        => Task.FromResult(ProviderSiteNumber.NotReached);
 
     public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
         WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
@@ -133,12 +122,7 @@ internal sealed class PagedProviderCatalogue(List<ProviderScene> scenes, int per
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
         => Task.FromResult(ProviderIdentityLookup.Unmatched);
 
-    public Task<int?> ResolveNumericSceneIdAsync(string providerSceneId, CancellationToken ct)
-        => Task.FromResult<int?>(null);
 
-    public Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(
-        string providerSiteId, CancellationToken ct)
-        => Task.FromResult(ProviderSiteNumber.NotReached);
 
     public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
         WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
@@ -156,7 +140,7 @@ internal sealed class PagedProviderCatalogue(List<ProviderScene> scenes, int per
 internal sealed class StubEntityIdentities(string? foreignId) : IEntityIdentityPort
 {
     public Task<IdentityResolution> ResolveAsync(
-        WhisparrEntityKind kind, int coveId, WhisparrGeneration generation, CancellationToken ct)
+        WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
         => Task.FromResult(
             foreignId is null ? IdentityResolution.Unmatched : IdentityResolution.At(foreignId));
 }

@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 
@@ -73,8 +72,8 @@ public sealed class TreeSweepStepTests
         Assert.DoesNotContain(port.Calls, call => call.Verb == "remove");
     }
 
-    // A tree root holds folders this extension never made: both generations import into a folder of
-    // their own naming, and a folder full of names nothing derived from a file is what that leaves.
+    // A tree root holds folders this extension never made: the instance imports into a folder of
+    // its own naming, and a folder full of names nothing derived from a file is what that leaves.
     [Fact]
     public void AFolderInTheTreeThisProductDidNotBuildKeepsEveryNameInIt()
     {
@@ -101,7 +100,7 @@ public sealed class TreeSweepStepTests
         port.Forget(LibraryFolder + "/scene.mp4");
 
         var swept = new TreeSweepStep(port, Clock).Over(
-            [CoveRoot], WhisparrGeneration.V3, libraryReadToTheEnd: false, TestCt);
+            [CoveRoot], libraryReadToTheEnd: false, TestCt);
 
         Assert.Equal(TreeSweep.Nothing, swept);
         Assert.DoesNotContain(port.Calls, call => call.Verb == "folders");
@@ -152,7 +151,7 @@ public sealed class TreeSweepStepTests
         port.Forget(there);
 
         var swept = new TreeSweepStep(port, Clock).Over(
-            [CoveRoot, OtherRoot], WhisparrGeneration.V3, libraryReadToTheEnd: true, TestCt);
+            [CoveRoot, OtherRoot], libraryReadToTheEnd: true, TestCt);
 
         Assert.Equal(2, swept.Removed);
         Assert.Empty(port.NamesIn(EntityFolder));
@@ -184,7 +183,7 @@ public sealed class TreeSweepStepTests
     }
 
     private static string TreeRoot
-        => TreePathGuard.TreeRootUnder(CoveRoot, WhisparrGeneration.V3)!;
+        => TreePathGuard.TreeRootUnder(CoveRoot)!;
 
     private static string EntityFolder => EntityFolderUnder(CoveRoot);
 
@@ -192,7 +191,7 @@ public sealed class TreeSweepStepTests
 
     private static string EntityFolderUnder(string coveRoot)
         => TreePathGuard.EntityFolderIn(
-            TreePathGuard.TreeRootUnder(coveRoot, WhisparrGeneration.V3)!, RemoteId)!;
+            TreePathGuard.TreeRootUnder(coveRoot)!, RemoteId)!;
 
     // One library file and the name this extension writes for it, which is the state every pass
     // before this one leaves behind. Answers the link's path.
@@ -212,7 +211,7 @@ public sealed class TreeSweepStepTests
 
     private static TreeSweep Sweep(RecordingTreeLinkPort port)
         => new TreeSweepStep(port, Clock).Over(
-            [CoveRoot], WhisparrGeneration.V3, libraryReadToTheEnd: true, TestCt);
+            [CoveRoot], libraryReadToTheEnd: true, TestCt);
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {

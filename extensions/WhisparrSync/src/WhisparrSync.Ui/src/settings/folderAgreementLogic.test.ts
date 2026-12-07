@@ -10,7 +10,6 @@ import {
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
   FOLDER_AGREEMENT_SETTLED,
-  FOLDER_INSTANCE_CANNOT_BE_ASKED,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NO_FILE_TO_PROBE_WITH,
   FOLDER_NOTHING_RESOLVED,
@@ -114,7 +113,6 @@ describe("each folder says what happened to it", () => {
 
     // An answer that could not be read is held apart from an answer of no.
     expect(describeFolderRefusal("probeCouldNotBeRead")).toBe(FOLDER_PROBE_COULD_NOT_BE_READ);
-    expect(describeFolderRefusal("instanceCannotBeAsked")).toBe(FOLDER_INSTANCE_CANNOT_BE_ASKED);
   });
 
   it("asks for a path for every refusal a stated one could settle", () => {
@@ -124,9 +122,7 @@ describe("each folder says what happened to it", () => {
 
     expect([...asking].sort()).toEqual(
       [
-        "connectionChangedUnderTheProbe",
         "folderUnderNoLibraryRoot",
-        "instanceCannotBeAsked",
         "instanceDeclaresNoRoot",
         "moreThanOneResolved",
         "nothingResolved",

@@ -1,6 +1,6 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Scene;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
 
@@ -44,14 +44,14 @@ public sealed class SceneExclusionRouteTests
     public async Task ExcludingASceneTheListDoesNotNameSendsTheSceneIdentifier()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AddSceneExclusionAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneExclusionAsync), MonitorHost.Json(200, "{}"));
         var coveId = await SeedSceneAsync(host);
 
         var result = await host.SceneActionAsync(coveId, Exclude);
 
         Assert.Equal(SceneRefusalKind.None, result.Refusal);
         var sent = Assert.Single(host.Client.Acting);
-        Assert.Equal(nameof(IWhisparrSceneExclusionActing.AddSceneExclusionAsync), sent.Verb);
+        Assert.Equal(nameof(IWhisparrClient.AddSceneExclusionAsync), sent.Verb);
         Assert.Equal(SceneId, sent.ForeignId);
     }
 
@@ -59,7 +59,7 @@ public sealed class SceneExclusionRouteTests
     public async Task RemovingAnExclusionTheListNamesSendsTheExclusionsOwnIdentifier()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.RemoveSceneExclusionAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.RemoveSceneExclusionAsync), MonitorHost.Json(200, "{}"));
         var coveId = await SeedSceneAsync(host);
         host.Client.ExclusionIdByScene[SceneId] = ExclusionOnTheInstance;
 
@@ -67,7 +67,7 @@ public sealed class SceneExclusionRouteTests
 
         Assert.Equal(SceneRefusalKind.None, result.Refusal);
         var sent = Assert.Single(host.Client.Acting);
-        Assert.Equal(nameof(IWhisparrSceneExclusionActing.RemoveSceneExclusionAsync), sent.Verb);
+        Assert.Equal(nameof(IWhisparrClient.RemoveSceneExclusionAsync), sent.Verb);
         Assert.Equal(ExclusionOnTheInstance, sent.EntityId);
         Assert.Null(sent.ForeignId);
         Assert.False(result.SearchIsWithWhisparr);
@@ -113,7 +113,7 @@ public sealed class SceneExclusionRouteTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(RecordingWhisparrCore.ReadSceneByRemoteIdAsync),
+            nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, SceneTheInstanceHolds));
         var coveId = await SeedSceneAsync(host);
         if (onTheList)
@@ -135,7 +135,7 @@ public sealed class SceneExclusionRouteTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(RecordingWhisparrCore.ReadSceneByRemoteIdAsync),
+            nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, SceneTheInstanceHolds));
         var coveId = await SeedSceneAsync(host);
         host.Client.ExclusionReadCompletes = false;

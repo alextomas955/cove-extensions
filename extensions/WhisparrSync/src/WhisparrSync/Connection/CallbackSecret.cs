@@ -24,14 +24,6 @@ public static class CallbackSecret
     /// <summary>The custom header this product's own callbacks are recognised by.</summary>
     public const string CustomHeaderName = "X-Cove-Whisparr-Sync-Secret";
 
-    /// <summary>The user name a Basic-auth registration carries beside the secret.</summary>
-    /// <remarks>
-    /// Fixed, and it carries no authority. The secret is the password half, which is the half a
-    /// Whisparr connection stores under a <c>password</c> privacy.
-    /// </remarks>
-    public const string BasicAuthUser = "cove-whisparr-sync";
-
-    private const string BasicScheme = "Basic ";
 
     /// <summary>A fresh secret, drawn from the cryptographic random source.</summary>
     /// <remarks>
@@ -67,56 +59,21 @@ public static class CallbackSecret
     /// The secret an inbound request presented, or null when it presented none.
     /// </summary>
     /// <remarks>
-    /// The custom header, Basic auth and the address are all accepted, because a hand-pasted address
-    /// has nowhere but the query string to carry a secret. An out-of-band position wins when a request
-    /// carries both, so a delivery is never classified by a query string an intermediary appended.
+    /// The custom header and the address are both accepted, because a hand-pasted address has nowhere
+    /// but the query string to carry a secret. The header wins when a request carries both, so a
+    /// delivery is never classified by a query string an intermediary appended.
     /// </remarks>
     public static PresentedCallbackSecret? PresentedIn(
-        string? customHeader, string? authorization, string? inAddress)
+        string? customHeader, string? inAddress)
     {
         if (!string.IsNullOrWhiteSpace(customHeader))
         {
             return new PresentedCallbackSecret(customHeader, CallbackSecretPosition.OutOfBand);
         }
 
-        if (BasicAuthPasswordIn(authorization) is { } password)
-        {
-            return new PresentedCallbackSecret(password, CallbackSecretPosition.OutOfBand);
-        }
-
         return string.IsNullOrWhiteSpace(inAddress)
             ? null
             : new PresentedCallbackSecret(inAddress, CallbackSecretPosition.Address);
-    }
-
-    // The secret is the password half. Split on the first colon: a password may contain one and a
-    // user name may not.
-    private static string? BasicAuthPasswordIn(string? authorization)
-    {
-        if (authorization is null
-            || !authorization.StartsWith(BasicScheme, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        byte[] raw;
-        try
-        {
-            raw = Convert.FromBase64String(authorization[BasicScheme.Length..].Trim());
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
-
-        var decoded = Encoding.UTF8.GetString(raw);
-        var separator = decoded.IndexOf(':', StringComparison.Ordinal);
-        if (separator < 0 || separator == decoded.Length - 1)
-        {
-            return null;
-        }
-
-        return decoded[(separator + 1)..];
     }
 }
 

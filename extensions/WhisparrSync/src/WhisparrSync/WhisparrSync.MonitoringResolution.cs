@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -13,20 +14,37 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    // The generation, the address and the key are read off the one binding rather than stored
-    // beside each other, so a caller cannot take a generation from one instance and an address from
-    // another. Reads is the instance bound to that same binding, and a caller reaching for a role
-    // tests it for the interface that role names.
+    // The address and the key are read off the one binding, and Reads is the instance bound to that
+    // same binding. Source is the metadata source that instance identifies scenes by, read once when
+    // the target is resolved, and null where the instance did not say: a verb resolving an identity
+    // refuses on it rather than guessing a namespace.
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
         IWhisparrClient Reads,
-        MonitorScope DefaultMonitorScope);
+        MonitorScope DefaultMonitorScope,
+        MetadataSource? Source);
+
+    // Whisparr keeps studios and performers and no tag, so a tag is refused at the route before any
+    // of the verbs below can be reached for one.
+    private static bool MonitorsKind(WhisparrEntityKind kind)
+        => kind is WhisparrEntityKind.Studio or WhisparrEntityKind.Performer;
+
+    // The identity a verb names the entity by, in the target's source. A target whose source was not
+    // read answers that the instance could not be asked, which every verb already reports.
+    private static async Task<Monitoring.IdentityResolution> IdentityOfAsync(
+        IEntityIdentityPort identities,
+        WhisparrEntityKind kind,
+        int coveId,
+        MonitoringTarget target,
+        CancellationToken ct)
+        => target.Source is { } source
+            ? await identities.ResolveAsync(kind, coveId, source, ct).ConfigureAwait(false)
+            : new Monitoring.IdentityResolution(null, MonitorRefusalKind.InstanceRefused);
 
     // Written outside the run's own cancellation. What a run established about a root holds whether
     // or not the run finished.
     private static async Task RecordRootReadingsAsync(
         IServiceScopeFactory scopes,
-        WhisparrGeneration generation,
         IReadOnlyList<FolderAddressRefusal>? refused,
         IReadOnlyList<string>? addressed)
     {
@@ -40,15 +58,14 @@ public sealed partial class WhisparrSync
 
         await services.GetRequiredService<OptionsWriteGate>().MutateAsync(
             services.GetRequiredService<OptionsStore>(),
-            stored => stored.WithInstanceSettingsFor(
-                generation,
-                stored.InstanceSettingsOrEmptyFor(generation) with
+            stored => stored with
+            {
+                InstanceSettings = stored.InstanceSettingsOrEmpty with
                 {
                     OutboundRefusals = OutboundRefusalProjector.Fold(
-                        stored.InstanceSettingsOrEmptyFor(generation).OutboundRefusals,
-                        refused,
-                        addressed),
-                }),
+                        stored.InstanceSettingsOrEmpty.OutboundRefusals, refused, addressed),
+                },
+            },
             CancellationToken.None).ConfigureAwait(false);
     }
 
@@ -63,12 +80,15 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(instances);
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var binding = await OutboundPair.ResolveAsync(stored, credentials, ct).ConfigureAwait(false);
+        var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
 
         return binding is null
             ? null
             : new MonitoringTarget(
-                binding, instances.Bound(binding), stored.DefaultMonitorScope);
+                binding,
+                instances.Bound(binding),
+                stored.DefaultMonitorScope,
+                await whisparr.Sources.ReadAsync(instances, binding, ct).ConfigureAwait(false));
     }
 
     private sealed record KindActing(
@@ -81,25 +101,25 @@ public sealed partial class WhisparrSync
         Func<int, bool, CancellationToken, Task<WhisparrResponse>> SetMonitored,
         Func<int, MonitorScope, CancellationToken, Task<WhisparrResponse>>? SetScope);
 
-    private static KindActing ActingOn(
-        IWhisparrStudioActing acting, string foreignId, MonitorScope scope)
+    private static KindActing StudioActingOn(
+        IWhisparrClient acting, string foreignId, MonitorScope scope)
         => new(
-            HeldOn(acting, foreignId),
+            StudioHeldOn(acting, foreignId),
             (defaults, addCt) => acting.AddMonitoredStudioAsync(foreignId, scope, defaults, addCt));
 
-    private static KindActing ActingOn(IWhisparrPerformerActing acting, string foreignId)
+    private static KindActing PerformerActingOn(IWhisparrClient acting, string foreignId)
         => new(
-            HeldOn(acting, foreignId),
+            PerformerHeldOn(acting, foreignId),
             (defaults, addCt) => acting.AddMonitoredPerformerAsync(foreignId, defaults, addCt));
 
-    private static HeldActing HeldOn(IWhisparrStudioActing acting, string foreignId)
+    private static HeldActing StudioHeldOn(IWhisparrClient acting, string foreignId)
         => new(
             readCt => acting.ReadStudioAsync(foreignId, readCt),
             (entityId, monitored, flipCt) => acting.SetStudioMonitoredAsync(
                 entityId, monitored, flipCt),
             (entityId, scope, scopeCt) => acting.SetStudioScopeAsync(entityId, scope, scopeCt));
 
-    private static HeldActing HeldOn(IWhisparrPerformerActing acting, string foreignId)
+    private static HeldActing PerformerHeldOn(IWhisparrClient acting, string foreignId)
         => new(
             readCt => acting.ReadPerformerAsync(foreignId, readCt),
             (entityId, monitored, flipCt) => acting.SetPerformerMonitoredAsync(
@@ -135,7 +155,6 @@ public sealed partial class WhisparrSync
 
             await RecordRootReadingsAsync(
                 scopes,
-                target.Binding.Generation,
                 [.. readings
                     .Where(reading => reading.Refusal is not null)
                     .Select(reading => new FolderAddressRefusal(
@@ -173,11 +192,9 @@ public sealed partial class WhisparrSync
         return EntityAddDefaults.ComposeAsync(
             runWide,
             services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
-            target.Binding.Generation,
 
-            // No folder. What this pass registers is a studio or a performer, whose add schema on
-            // one of the two generations declares no path member at all, so an entity monitored
-            // here is registered on its root as it always was.
+            // No folder. What this registers is a studio or a performer, which is registered on its
+            // root; folders are built for scenes.
             folderFor: null,
             (coveRoot, countCt) => countUnder(files, coveRoot, countCt),
             observe is null
@@ -191,43 +208,38 @@ public sealed partial class WhisparrSync
             ct);
     }
 
-    // A kind no arm names reads nothing, as a kind whose instance declares no acting role does.
-    private static Func<string, CancellationToken, Task<WhisparrResponse>>? ReadingEntity(
+    private static Func<string, CancellationToken, Task<WhisparrResponse>> ReadingEntity(
         WhisparrEntityKind kind, MonitoringTarget target)
         => kind switch
         {
-            WhisparrEntityKind.Studio when target.Reads is IWhisparrStudioActing acting
-                => (foreignId, readCt) => acting.ReadStudioAsync(foreignId, readCt),
-            WhisparrEntityKind.Performer when target.Reads is IWhisparrPerformerActing acting
-                => (foreignId, readCt) => acting.ReadPerformerAsync(foreignId, readCt),
-            _ => null,
+            WhisparrEntityKind.Studio
+                => (foreignId, readCt) => target.Reads.ReadStudioAsync(foreignId, readCt),
+            WhisparrEntityKind.Performer
+                => (foreignId, readCt) => target.Reads.ReadPerformerAsync(foreignId, readCt),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind), kind, "Whisparr keeps no entity of this kind."),
         };
 
-    private static Func<string, KindActing>? ActingFor(
+    private static Func<string, KindActing> ActingFor(
         WhisparrEntityKind kind, MonitoringTarget target, MonitorScope scope)
         => kind switch
         {
-            WhisparrEntityKind.Studio when target.Reads is IWhisparrStudioActing acting
-                => foreignId => ActingOn(acting, foreignId, scope),
-            WhisparrEntityKind.Performer when target.Reads is IWhisparrPerformerActing acting
-                => foreignId => ActingOn(acting, foreignId),
-            _ => null,
+            WhisparrEntityKind.Studio
+                => foreignId => StudioActingOn(target.Reads, foreignId, scope),
+            WhisparrEntityKind.Performer
+                => foreignId => PerformerActingOn(target.Reads, foreignId),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind), kind, "Whisparr keeps no entity of this kind."),
         };
 
-    // The only place the search role is obtained. An instance declaring no search hands over no
-    // implementation, so the refusal is at the caller rather than inside a member that declines.
-    private static IWhisparrSearchGrabbing? SearchGrabbingOn(MonitoringTarget target)
-        => target.Reads as IWhisparrSearchGrabbing;
-
-    private static Func<string, HeldActing>? HeldActingFor(
+    private static Func<string, HeldActing> HeldActingFor(
         WhisparrEntityKind kind, MonitoringTarget target)
         => kind switch
         {
-            WhisparrEntityKind.Studio when target.Reads is IWhisparrStudioActing acting
-                => foreignId => HeldOn(acting, foreignId),
-            WhisparrEntityKind.Performer when target.Reads is IWhisparrPerformerActing acting
-                => foreignId => HeldOn(acting, foreignId),
-            _ => null,
+            WhisparrEntityKind.Studio => foreignId => StudioHeldOn(target.Reads, foreignId),
+            WhisparrEntityKind.Performer => foreignId => PerformerHeldOn(target.Reads, foreignId),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind), kind, "Whisparr keeps no entity of this kind."),
         };
 
     // A failure is contained rather than propagated, because the route's declared results hold no
@@ -252,10 +264,7 @@ public sealed partial class WhisparrSync
             when (failure is HttpRequestException or IOException or TaskCanceledException)
         {
             WhisparrSyncLog.MonitoringRequestContained(
-                log,
-                target.Binding.Generation,
-                WhisparrSyncLog.Classify(failure),
-                target.Binding.BaseAddress.Host);
+                log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
             return null;
         }
     }

@@ -13,8 +13,8 @@ public sealed partial class WhisparrSync
         modelBuilder.Entity<WhisparrCredentialEntity>(credential =>
         {
             credential.ToTable(WhisparrCredentialSchema.TableName);
-            credential.HasKey(c => c.Generation);
-            credential.Property(c => c.Generation).HasColumnName("generation");
+            credential.HasKey(c => c.Name);
+            credential.Property(c => c.Name).HasColumnName("name");
             credential.Property(c => c.ApiKey).HasColumnName("api_key");
             credential.Property(c => c.Address).HasColumnName("address");
             credential.Property(c => c.UpdatedAtUtcTicks).HasColumnName("updated_at_utc_ticks");

@@ -8,31 +8,10 @@ Every Whisparr Sync setting, grouped by the section it appears in on the **Whisp
 tab (Settings → Extensions → Whisparr Sync), in the order the page shows them. Defaults are what a
 fresh install uses.
 
-Each generation keeps its own settings. Everything under **Connection** below belongs to the
-generation in use rather than to the extension as a whole, as do the folder paths the page settles
-with your instance.
-
 ## Connection
 
-The Whisparr instance Cove keeps in step with.
-
-### Whisparr generation
-
-A row of two options at the top of the section, one per generation. Each shows the address stored for
-that generation and whether a key is held for it.
-
-| Option             | What it is                                        |
-| ------------------ | ------------------------------------------------- |
-| Whisparr v3 (Eros) | Whisparr v3. The generation a fresh install uses. |
-| Whisparr v2        | Whisparr v2.                                      |
-
-The option Cove is acting on is marked **Selected**. The other carries a control naming it, such as
-**Select Whisparr v2**. Pressing that control drafts the change: it fills the fields below from that
-generation's stored values and the save bar states that the generation is not saved yet. Nothing has
-moved until you save, which is why the option is not marked in use before then.
-
-Saving a generation change reloads the page, because every surface reads the connected generation's
-capabilities.
+The Whisparr instance Cove keeps in step with. Whisparr Sync works with Whisparr v5 only. Whisparr
+v5 has no release channel yet, so use a develop build.
 
 ### Fields
 
@@ -64,16 +43,12 @@ _Key will be removed when you save_.
 | Control          | What it does                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Test connection  | Asks the instance who it is and reports the answer. When a key is already stored and you have changed nothing, it tests the **stored** connection, and that is the only test allowed to update the two recorded lines. When you have edited the address or typed a key, it tests that pair and records nothing, because the instance it reaches may not be the stored one. |
-| Save changes     | In the bar at the foot of the page, present only while something is unsaved. Stores the address, the key if you typed one or cleared it, the generation you selected, and the replacement-file behaviour. **Discard** beside it returns every field to what is stored.                                                                                                     |
+| Save changes     | In the bar at the foot of the page, present only while something is unsaved. Stores the address, the key if you typed one or cleared it, and the replacement-file behaviour. **Discard** beside it returns every field to what is stored.                                                                                                                                  |
 | Clear stored key | Marks the stored key for removal. It is removed when you save, not when you press this.                                                                                                                                                                                                                                                                                    |
 | Keep stored key  | Undoes **Clear stored key** before you save.                                                                                                                                                                                                                                                                                                                               |
 
 Editing the address clears a test result, because the result described the address that was in the
 field when it ran. Trailing slashes and letter case do not count as an edit.
-
-If a test reaches the **other** generation, the page names the version it found and stops. Nothing is
-saved and the other generation's stored connection is untouched; select that generation to configure
-it there.
 
 ### What a failed test says
 
@@ -101,7 +76,7 @@ when you register, so it survives a page refresh.
 
 The address shown carries the callback secret, because that is the form you would paste into Whisparr
 by hand. The address **Register in Whisparr** writes carries no secret at all: the secret goes in a
-request header on v3 and as Basic authentication on v2.
+request header.
 
 ### Controls
 
@@ -117,7 +92,7 @@ a second.
 
 | The page says                                              | What it means                                                                                                 |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Cove has not checked this instance for its callback yet.   | Nothing has asked this generation. Not the same as absent.                                                    |
+| Cove has not checked this instance for its callback yet.   | Nothing has asked this instance. Not the same as absent.                                                      |
 | Cove's callback is not registered on this instance.        | Cove looked, and the callback is not there.                                                                   |
 | Registered, but no import has reached Cove through it yet. | The registration is there. Nothing has arrived through it, which is what a wrong callback address looks like. |
 | Registered, and imports are reaching Cove through it.      | Deliveries are arriving.                                                                                      |
@@ -138,17 +113,17 @@ Three options exist in Whisparr Sync's stored settings and have **no control on 
 They are listed here because they are part of what the extension stores, not because you can set them
 from the page.
 
-| Option                      | What it is for                                                                            | Default                                  | Read today                  |
-| --------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------- |
-| Callback host               | The host the callback address is built on before a registration exists.                   | Blank - derived from the request host    | Yes                         |
-| Metadata provider endpoints | Which metadata provider configured in Cove counts as the identity source, per generation. | Blank - each provider's standard address | Yes, by the import path     |
-| Default monitor scope       | The scope used when a caller does not ask for one. Both scopes are non-grabbing.          | Future Scenes                            | Yes, by both monitor routes |
+| Option                      | What it is for                                                                     | Default                                  | Read today                  |
+| --------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------- |
+| Callback host               | The host the callback address is built on before a registration exists.            | Blank - derived from the request host    | Yes                         |
+| Metadata provider endpoints | The address of StashDB and of ThePornDB in Cove, where it is not the standard one. | Blank - each provider's standard address | Yes, by the import path     |
+| Default monitor scope       | The scope used when a caller does not ask for one. Both scopes are non-grabbing.   | Future Scenes                            | Yes, by both monitor routes |
 
 **Callback host** you never type directly: it is written for you from the callback address you edit,
 which is what makes that edit survive a refresh.
 
-**Metadata provider endpoints** decides which provider an imported scene's identity is stamped
-against. Leave it blank unless you run more than one provider for the same generation.
+**Metadata provider endpoints** tells Cove where to find the metadata source your Whisparr uses.
+Leave it blank unless Cove reaches that source at a non-standard address.
 
 **Default monitor scope** is the scope a monitor request is carried out at when it names none. Both
 the single-entity route and the bulk one read this same stored value, so a selection cannot behave

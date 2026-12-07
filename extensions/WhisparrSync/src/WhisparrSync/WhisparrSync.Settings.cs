@@ -120,7 +120,7 @@ public sealed partial class WhisparrSync
             ? TypedResults.Ok(await ProjectSettingsAsync(options, credentials, ct).ConfigureAwait(false))
             : new ForbiddenProblem();
 
-    internal async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> SaveSettingsAsync(
+    internal static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
         ICurrentPrincipalAccessor principal,
         OptionsStore options,
@@ -145,46 +145,31 @@ public sealed partial class WhisparrSync
         // pair or the other and never the new key beside the instance the old address named. The
         // blob that follows carries the same address for the page to read.
         //
-        // Both rows and the blob move under one hold of the options gate, and the addresses are
-        // read off the load taken inside it. Written outside, two saves could interleave their
-        // rows and leave one generation from each while the blob described only one of them.
+        // The row and the blob move under one hold of the options gate, and the address is read off
+        // the load taken inside it. Written outside, two saves could interleave and leave the row
+        // naming one instance while the blob described another.
         var now = clock.GetUtcNow();
-        string? v3Before = null;
-        string? v2Before = null;
+        string? addressBefore = null;
         var persisted = await gate
             .MutateAfterAsync(
                 options,
                 async (_, writeCt) =>
                 {
-                    // The addresses this save replaces, read inside the gate. They decide whether
-                    // the blob's record still describes the instance it was written against, so a
-                    // read taken before the gate could clear a record the save did not move.
-                    v3Before = await AddressStoredForAsync(
-                        credentials, WhisparrGeneration.V3, writeCt).ConfigureAwait(false);
-                    v2Before = await AddressStoredForAsync(
-                        credentials, WhisparrGeneration.V2, writeCt).ConfigureAwait(false);
+                    // The address this save replaces, read inside the gate. It decides whether the
+                    // blob's record still describes the instance it was written against, so a read
+                    // taken before the gate could clear a record the save did not move.
+                    addressBefore = (await credentials.ReadConnectionAsync(writeCt)
+                        .ConfigureAwait(false))?.Address;
 
                     await credentials.ApplyAsync(
-                        [
-                            new CredentialApply(
-                                WhisparrGeneration.V3,
-                                SettingsProjector.CredentialWriteFor(request.V3),
-                                SettingsProjector.AddressFor(request.V3, v3Before)),
-                            new CredentialApply(
-                                WhisparrGeneration.V2,
-                                SettingsProjector.CredentialWriteFor(request.V2),
-                                SettingsProjector.AddressFor(request.V2, v2Before)),
-                        ],
+                        SettingsProjector.CredentialWriteFor(request.Connection),
+                        SettingsProjector.AddressFor(request.Connection, addressBefore),
                         now,
                         writeCt).ConfigureAwait(false);
                 },
-                stored => SettingsProjector.Apply(stored, request, v3Before, v2Before),
+                stored => SettingsProjector.Apply(stored, request, addressBefore),
                 ct)
             .ConfigureAwait(false);
-
-        // After both writes: the manifest reads this, and a value refreshed between them would name
-        // a generation only one of the two stores had been given.
-        _selectedGeneration = persisted.SelectedGeneration.ToString();
 
         return TypedResults.Ok(
             await ProjectSettingsAsync(persisted, credentials, ct).ConfigureAwait(false));
@@ -206,9 +191,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(options);
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        // The banner reports the instance in use. The other generation's refusals name roots this
-        // one does not declare.
-        var instance = stored.InstanceSettingsOrEmptyFor(stored.SelectedGeneration);
+        var instance = stored.InstanceSettingsOrEmpty;
         return TypedResults.Ok(ImportBannerView.From(instance.ImportRefusals, stored.ImportHealth));
     }
 
@@ -226,7 +209,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(options);
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var instance = stored.InstanceSettingsOrEmptyFor(stored.SelectedGeneration);
+        var instance = stored.InstanceSettingsOrEmpty;
         return TypedResults.Ok(
             FolderAgreementView.From(instance.OutboundRefusals, instance.OutboundMappings));
     }
@@ -267,7 +250,7 @@ public sealed partial class WhisparrSync
 
         if (string.IsNullOrWhiteSpace(request.InstancePath))
         {
-            await StoreAsync(mapping: null, clearRefusal: false, probed: null).ConfigureAwait(false);
+            await StoreAsync(mapping: null, clearRefusal: false).ConfigureAwait(false);
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.Removed));
         }
 
@@ -277,15 +260,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotConfigured));
         }
 
-        if (FilesystemReadingOn(target) is not { } role)
-        {
-            return TypedResults.Ok(
-                Answering(
-                    FolderMappingSaveOutcome.Refused,
-                    FolderAgreementRefusal.InstanceCannotBeAsked));
-        }
-
-        var aimed = new FolderAddressTarget(target.Binding, role);
+        var aimed = new FolderAddressTarget(target.Binding, target.Reads);
         var addressed = await addressing
             .AddressAsync(aimed, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
 
@@ -298,56 +273,31 @@ public sealed partial class WhisparrSync
 
         // The spelling the probe verified rather than the one that was typed, so what is stored is
         // what the instance answered to.
-        if (!await StoreAsync(agreed, clearRefusal: true, target.Binding.Generation)
-                .ConfigureAwait(false))
-        {
-            return TypedResults.Ok(
-                Answering(
-                    FolderMappingSaveOutcome.Refused,
-                    FolderAgreementRefusal.ConnectionChangedUnderTheProbe,
-                    addressed.Tried));
-        }
+        await StoreAsync(agreed, clearRefusal: true).ConfigureAwait(false);
 
         return TypedResults.Ok(
             Answering(FolderMappingSaveOutcome.Stored, refusal: null, addressed.Tried));
 
-        // False where the generation the probe ran against is no longer the selected one, which is
-        // read inside the gate rather than before it: a save committed while the probe was in
-        // flight may have moved it.
-        async Task<bool> StoreAsync(
-            string? mapping, bool clearRefusal, WhisparrGeneration? probed)
-        {
-            var landed = false;
-            await gate.MutateAsync(
+        Task StoreAsync(string? mapping, bool clearRefusal)
+            => gate.MutateAsync(
                 options,
-                stored =>
+                stored => stored with
                 {
-                    if (probed is { } generation && stored.SelectedGeneration != generation)
+                    InstanceSettings = stored.InstanceSettingsOrEmpty with
                     {
-                        return stored;
-                    }
-
-                    landed = true;
-                    return stored.WithInstanceSettingsFor(
-                        stored.SelectedGeneration,
-                        stored.InstanceSettingsOrEmptyFor(stored.SelectedGeneration) with
-                        {
-                            OutboundMappings = OutboundRefusalProjector.WithMapping(
-                                stored.InstanceSettingsOrEmptyFor(stored.SelectedGeneration).OutboundMappings,
-                                coveRoot,
-                                mapping),
-                            OutboundRefusals = clearRefusal
-                                ? OutboundRefusalProjector.Fold(
-                                    stored.InstanceSettingsOrEmptyFor(stored.SelectedGeneration).OutboundRefusals,
-                                    refused: null,
-                                    [coveRoot])
-                                : stored.InstanceSettingsOrEmptyFor(stored.SelectedGeneration).OutboundRefusals,
-                        });
+                        OutboundMappings = OutboundRefusalProjector.WithMapping(
+                            stored.InstanceSettingsOrEmpty.OutboundMappings,
+                            coveRoot,
+                            mapping),
+                        OutboundRefusals = clearRefusal
+                            ? OutboundRefusalProjector.Fold(
+                                stored.InstanceSettingsOrEmpty.OutboundRefusals,
+                                refused: null,
+                                [coveRoot])
+                            : stored.InstanceSettingsOrEmpty.OutboundRefusals,
+                    },
                 },
-                ct).ConfigureAwait(false);
-
-            return landed;
-        }
+                ct);
 
         static FolderMappingSaveResult Answering(
             FolderMappingSaveOutcome outcome,
@@ -377,12 +327,6 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(credentials);
 
         return SettingsProjector.ToView(
-            stored,
-            await credentials.ReadConnectionAsync(WhisparrGeneration.V3, ct).ConfigureAwait(false),
-            await credentials.ReadConnectionAsync(WhisparrGeneration.V2, ct).ConfigureAwait(false));
+            stored, await credentials.ReadConnectionAsync(ct).ConfigureAwait(false));
     }
-
-    private static async Task<string?> AddressStoredForAsync(
-        ICredentialPort credentials, WhisparrGeneration generation, CancellationToken ct)
-        => (await credentials.ReadConnectionAsync(generation, ct).ConfigureAwait(false))?.Address;
 }

@@ -15,7 +15,7 @@ namespace WhisparrSync.Monitoring;
 internal sealed class EntityIdentityPort(DbContext db, OptionsStore options) : IEntityIdentityPort
 {
     public async Task<IdentityResolution> ResolveAsync(
-        WhisparrEntityKind kind, int coveId, WhisparrGeneration generation, CancellationToken ct)
+        WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
     {
         var rows = CarriedBy(kind, coveId);
         if (coveId < 1)
@@ -24,7 +24,7 @@ internal sealed class EntityIdentityPort(DbContext db, OptionsStore options) : I
         }
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var namespaced = IdentityEndpoint.PreferredFor(generation, stored.MetadataProviderEndpoints);
+        var namespaced = IdentityEndpoint.PreferredFor(source, stored.MetadataProviderEndpoints);
 
         var carried = await rows.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
 

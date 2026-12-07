@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Library;
@@ -18,12 +20,12 @@ public sealed class LibraryStatusBatchTests
     [Fact]
     public async Task APageOfEntityCardsCostsOneRead()
     {
-        var batch = new RecordingEntityBatch(Answering(Held));
+        var instance = Holding(Held);
         var perCard = new CountingRead();
 
-        var rows = await ReadEntitiesAsync(batch, perCard, [1, 2, 3]);
+        var rows = await ReadEntitiesAsync(instance, perCard, [1, 2, 3]);
 
-        Assert.Equal(1, batch.Calls);
+        Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
         Assert.Equal(0, perCard.Calls);
         Assert.Equal(3, rows.Count);
     }
@@ -31,9 +33,7 @@ public sealed class LibraryStatusBatchTests
     [Fact]
     public async Task AnEntityTheBatchNamesIsPresentAndCarriesItsMonitoredFlag()
     {
-        var batch = new RecordingEntityBatch(Answering(Held, monitored: true));
-
-        var rows = await ReadEntitiesAsync(batch, new CountingRead(), [1]);
+        var rows = await ReadEntitiesAsync(Holding(Held, monitored: true), new CountingRead(), [1]);
 
         Assert.Equal(new LibraryCardReading(false, true, true), rows[0].Reading);
     }
@@ -43,9 +43,7 @@ public sealed class LibraryStatusBatchTests
     [Fact]
     public async Task AnEntityTheBatchDoesNotNameIsAbsent()
     {
-        var batch = new RecordingEntityBatch(WhisparrHeldCards.Empty);
-
-        var rows = await ReadEntitiesAsync(batch, new CountingRead(), [1]);
+        var rows = await ReadEntitiesAsync(new RecordingWhisparrClient(), new CountingRead(), [1]);
 
         Assert.Equal(new LibraryCardReading(false, false, null), rows[0].Reading);
     }
@@ -55,15 +53,13 @@ public sealed class LibraryStatusBatchTests
     [Fact]
     public async Task AnIdentifierTheBatchCannotSpeakForIsAskedAboutOnItsOwn()
     {
-        var batch = new RecordingEntityBatch(
-            new WhisparrHeldCards(
-                new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal),
-                new HashSet<string>([Held], StringComparer.Ordinal)));
+        var instance = new RecordingWhisparrClient();
+        instance.BatchCannotSpeakFor.Add(Held);
         var perCard = new CountingRead(status: 200, body: """{"monitored":true}""");
 
-        var rows = await ReadEntitiesAsync(batch, perCard, [1]);
+        var rows = await ReadEntitiesAsync(instance, perCard, [1]);
 
-        Assert.Equal(1, batch.Calls);
+        Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
         Assert.Equal(1, perCard.Calls);
         Assert.Equal(new LibraryCardReading(false, true, true), rows[0].Reading);
     }
@@ -73,15 +69,17 @@ public sealed class LibraryStatusBatchTests
     [Fact]
     public async Task AContainedBatchLeavesNoPerCardReadsBehindIt()
     {
-        var batch = new RecordingEntityBatch(failure: () => new HttpRequestException("dropped"));
+        var instance = new RecordingWhisparrClient();
+        instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldEntitiesAsync));
         var perCard = new CountingRead();
 
         var read = await new LibraryStatusPort(Resolving, NullLogger.Instance)
             .ReadEntityCardsAsync(
                 perCard.AnswerAsync,
-                batch,
+                instance,
                 WhisparrEntityKind.Studio,
-                Bound(WhisparrGeneration.V3),
+                Bound(),
+                MetadataSource.StashDb,
                 [1, 2],
                 TestCt);
 
@@ -93,75 +91,64 @@ public sealed class LibraryStatusBatchTests
     [Fact]
     public async Task ACardNamingNoIdentifierCostsNothingAndIsNotAsked()
     {
-        var batch = new RecordingEntityBatch(WhisparrHeldCards.Empty);
+        var instance = new RecordingWhisparrClient();
 
         var read = await new LibraryStatusPort(Unmatched, NullLogger.Instance)
             .ReadEntityCardsAsync(
                 new CountingRead().AnswerAsync,
-                batch,
+                instance,
                 WhisparrEntityKind.Studio,
-                Bound(WhisparrGeneration.V3),
+                Bound(),
+                MetadataSource.StashDb,
                 [1],
                 TestCt);
 
-        Assert.Equal(0, batch.Calls);
+        Assert.Empty(instance.Verbs);
         Assert.Null(read.Rows[0].Reading);
     }
 
+    // The recorder refuses a per-scene read it was given no answer for, so the batch answering for
+    // the whole page is what keeps every card off that route.
     [Fact]
     public async Task APageOfSceneCardsCostsOneReadAndKeepsTheFileFlag()
     {
-        var batch = new RecordingSceneBatch(
-            new WhisparrHeldCards(
-                new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal)
-                {
-                    [Held] = new WhisparrHeldCard(true, true),
-                },
-                new HashSet<string>(StringComparer.Ordinal)));
+        var instance = new RecordingWhisparrClient();
+        instance.HeldSceneCards[Held] = new WhisparrHeldCard(true, true);
 
-        var readings = await ReadScenesAsync(batch, [Held, Absent]);
+        var readings = (await new LibraryStatusPort(Unmatched, NullLogger.Instance)
+            .ReadSceneCardsAsync(
+                instance,
+                Bound(),
+                [new LibraryCardIdentity(1, Held), new LibraryCardIdentity(2, Absent)],
+                TestCt)).Readings;
 
-        Assert.Equal(1, batch.Calls);
+        Assert.Single(instance.SceneBatchReads);
+        Assert.DoesNotContain(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), instance.Verbs);
         Assert.Equal(new LibraryCardReading(false, true, true, true), readings[1]);
         Assert.Equal(new LibraryCardReading(false, false, null, false), readings[2]);
     }
 
-    private static WhisparrHeldCards Answering(string foreignId, bool monitored = false)
-        => new(
-            new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal)
-            {
-                [foreignId] = new WhisparrHeldCard(monitored, null),
-            },
-            new HashSet<string>(StringComparer.Ordinal));
+    private static RecordingWhisparrClient Holding(string foreignId, bool monitored = false)
+    {
+        var instance = new RecordingWhisparrClient();
+        instance.HeldEntityCards[foreignId] = new WhisparrHeldCard(monitored, null);
+        return instance;
+    }
 
     private static async Task<IReadOnlyList<LibraryStatusRow>> ReadEntitiesAsync(
-        RecordingEntityBatch batch, CountingRead perCard, IReadOnlyList<int> coveIds)
+        RecordingWhisparrClient instance, CountingRead perCard, IReadOnlyList<int> coveIds)
         => (await new LibraryStatusPort(Resolving, NullLogger.Instance)
             .ReadEntityCardsAsync(
                 perCard.AnswerAsync,
-                batch,
+                instance,
                 WhisparrEntityKind.Studio,
-                Bound(WhisparrGeneration.V3),
+                Bound(),
+                MetadataSource.StashDb,
                 coveIds,
                 TestCt)).Rows;
 
-    private static async Task<IReadOnlyDictionary<int, LibraryCardReading>> ReadScenesAsync(
-        RecordingSceneBatch batch, IReadOnlyList<string> remoteIds)
-        => (await new LibraryStatusPort(Unmatched, NullLogger.Instance)
-            .ReadSceneCardsAsync(
-                new RefusingSceneReading(),
-                exclusions: null,
-                batch,
-                Bound(WhisparrGeneration.V3),
-                [.. remoteIds.Select((id, index) => new LibraryCardIdentity(index + 1, id))],
-                TestCt)).Readings;
-
-    private static WhisparrBinding Bound(WhisparrGeneration generation)
-        => new(generation, Instance, ApiKey);
-
-    private static Uri Instance => new("http://whisparr.invalid");
-
-    private static string ApiKey => "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
+    private static WhisparrBinding Bound()
+        => new(new Uri("http://whisparr.invalid"), "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e");
 
     private static IEntityIdentityPort Resolving => new FixedIdentities(IdentityResolution.At(Held));
 
@@ -170,60 +157,8 @@ public sealed class LibraryStatusBatchTests
     private sealed class FixedIdentities(IdentityResolution answer) : IEntityIdentityPort
     {
         public Task<IdentityResolution> ResolveAsync(
-            WhisparrEntityKind kind, int coveId, WhisparrGeneration generation, CancellationToken ct)
+            WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
             => Task.FromResult(answer);
-    }
-
-    private sealed class RecordingEntityBatch(
-        WhisparrHeldCards? answer = null, Func<Exception>? failure = null)
-        : IWhisparrEntityBatchReading
-    {
-        public int Calls { get; private set; }
-
-        public Task<WhisparrHeldCards> ReadHeldEntitiesAsync(
-            WhisparrEntityKind kind,
-            IReadOnlyList<string> foreignIds,
-            CancellationToken ct)
-        {
-            Calls++;
-            return failure is null
-                ? Task.FromResult(answer!)
-                : Task.FromException<WhisparrHeldCards>(failure());
-        }
-    }
-
-    private sealed class RecordingSceneBatch(WhisparrHeldCards answer) : IWhisparrSceneBatchReading
-    {
-        public int Calls { get; private set; }
-
-        public Task<WhisparrHeldCards> ReadHeldSceneCardsAsync(
-            IReadOnlyList<string> foreignIds, CancellationToken ct)
-        {
-            Calls++;
-            return Task.FromResult(answer);
-        }
-    }
-
-    // The batch answers for every scene on these pages, so a per-scene read is a defect and refuses
-    // rather than answering something a case could pass on.
-    private sealed class RefusingSceneReading : IWhisparrSceneStatusReading
-    {
-        public Task<WhisparrResponse> ReadEntityPresenceAsync(
-            WhisparrEntityKind kind,
-            string foreignId,
-            CancellationToken ct)
-            => throw new InvalidOperationException("The scene card path probes no entity.");
-
-        public Task<WhisparrResponse> ReadSceneByRemoteIdAsync(
-            string remoteId, CancellationToken ct)
-            => throw new InvalidOperationException(
-                "The batch answered for this page, so no scene is read on its own.");
-
-        public Task<ScenesHeld> ReduceHeldScenesAsync(
-            IReadOnlyCollection<string> foreignIds,
-            CancellationToken ct)
-            => throw new InvalidOperationException(
-                "The card path reads statuses, not which of a set the instance holds.");
     }
 
     private sealed class CountingRead(int status = 200, string body = "[]")

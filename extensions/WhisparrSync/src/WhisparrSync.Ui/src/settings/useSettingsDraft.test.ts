@@ -11,30 +11,22 @@ const { onConnectionChanged } = await import("./connectionChangedStore");
 const { press, render } = await import("../common/lib/testRender");
 
 const STORED = {
-  selectedGeneration: "v3",
   upgradeBehavior: "add",
-  v3: {
-    address: "http://whisparr-v3:6969",
+  connection: {
+    address: "http://whisparr:6969",
     keyIsSet: true,
-    recordedVersion: null,
-    versionVerifiedAtUtc: null,
-    lastReachableAtUtc: null,
-  },
-  v2: {
-    address: "",
-    keyIsSet: false,
     recordedVersion: null,
     versionVerifiedAtUtc: null,
     lastReachableAtUtc: null,
   },
 };
 
-const CONNECTED = { kind: "connected", generation: "v3", version: "3.6.2.1727", capabilities: [] };
+const CONNECTED = { kind: "connected", version: "5.0.0.1450" };
 
 // Two controls, so a test of the stored connection and a test of a typed address are both reachable
 // through the hook's own surface rather than through a page of sections.
 function Harness() {
-  const { state, editAddress, test: runTest } = useSettingsDraft(() => undefined);
+  const { state, editAddress, test: runTest } = useSettingsDraft();
   return createElement("div", null, [
     createElement(
       "button",

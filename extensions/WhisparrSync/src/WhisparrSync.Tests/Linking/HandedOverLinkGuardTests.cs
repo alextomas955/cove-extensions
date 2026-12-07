@@ -8,7 +8,7 @@ namespace WhisparrSync.Tests.Linking;
 public sealed class HandedOverLinkGuardTests
 {
     private const string CoveRoot = "/data";
-    private const string EntityFolder = CoveRoot + "/.wsync-v3/tt1234567";
+    private const string EntityFolder = CoveRoot + "/.wsync/tt1234567";
 
     private static readonly string[] CoveRoots = [CoveRoot];
 

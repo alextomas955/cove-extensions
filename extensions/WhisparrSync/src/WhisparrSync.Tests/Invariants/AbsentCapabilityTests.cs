@@ -1,89 +1,75 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
-using WhisparrSync.Scene;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Invariants;
 
-// These tests state which requests the declared surface can express and which it cannot. They
-// assert on the seam's declared members, the verb-class vocabulary and the declared routes, never
-// on a log of calls: an empty log against a call nobody could place agrees with itself whatever the
-// code does. For the same reason the sets below are transcribed by hand rather than gathered from
-// the code they check.
+// These tests state which requests the declared surface can express and which it cannot. The sets
+// below are transcribed by hand rather than gathered from the code they check, and the routes and
+// commands are observed by driving every member of the seam over a recording handler.
 public sealed class AbsentCapabilityTests
 {
     // The routes this product composes itself, transcribed by hand from the seam's own constants.
-    // The exclusions route string is also composed by the generated client for the two exclusion
-    // writes, so it appears in both sets.
     private static readonly string[] DeclaredRoutes =
     [
-        "api/v3/notification",
-        "api/v3/studio",
-        "api/v3/performer",
-        "api/v3/exclusions",
-        "api/v3/movie",
+        "api/v5/notification",
+        "api/v5/studio",
+        "api/v5/performer",
+        "api/v5/exclusions",
+        "api/v5/movie",
     ];
 
-    // The routes the generated client composes on this product's behalf. That client declares an
-    // operation for every route Whisparr serves, so a gathered set would name hundreds this product
-    // never calls. Both generations serve the same route strings, and a recorded path carries no
-    // generation, so one set covers the two.
-    private static readonly string[] GeneratedRoutes =
+    // Every route a member of the seam sends on, transcribed from one drive of every member. The
+    // generated client declares an operation for every route Whisparr serves, so a gathered set
+    // would name many this product never calls.
+    private static readonly string[] SentRoutes =
     [
-        "api/v3/command",
-        "api/v3/config/mediamanagement",
-        "api/v3/episode",
-        "api/v3/episode/monitor",
-        "api/v3/exclusions",
-        "api/v3/filesystem",
-        "api/v3/history",
-        "api/v3/manualimport",
-        "api/v3/movie",
-        "api/v3/notification",
-        "api/v3/notification/schema",
-        "api/v3/performer",
-        "api/v3/performer/editor",
-        "api/v3/qualityprofile",
-        "api/v3/rootfolder",
-        "api/v3/seasonpass",
-        "api/v3/series",
-        "api/v3/series/editor",
-        "api/v3/studio",
-        "api/v3/studio/editor",
-        "api/v3/system/status",
+        "api/v5/command",
+        "api/v5/config/mediamanagement",
+        "api/v5/config/metadatasource",
+        "api/v5/config/naming",
+        "api/v5/exclusions",
+        "api/v5/filesystem",
+        "api/v5/history",
+        "api/v5/manualimport",
+        "api/v5/movie",
+        "api/v5/movie/list",
+        "api/v5/notification",
+        "api/v5/notification/schema",
+        "api/v5/performer",
+        "api/v5/performer/editor",
+        "api/v5/qualityprofile",
+        "api/v5/rootfolder",
+        "api/v5/studio",
+        "api/v5/studio/editor",
+        "api/v5/studio/list",
+        "api/v5/system/status",
     ];
 
     // The acting members are named here rather than gathered, so a member that could add something
-    // and was not written down fails. Keeping them off the read-and-configure interface lets a
-    // reader of that interface hold it without holding an add.
+    // and was not written down fails.
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.EveryAddIsNonGrabbing)]
     public void EveryMemberThatCanAddToAnInstanceIsAnActingMember()
-    {
-        Assert.Equal(
+        => Assert.Equal(
             [
-                nameof(IWhisparrPerformerActing.AddMonitoredPerformerAsync),
-                nameof(IWhisparrStudioActing.AddMonitoredStudioAsync),
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
-                nameof(IWhisparrSceneExclusionActing.AddSceneExclusionAsync),
-                nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync),
-                nameof(IWhisparrEntityRelocationActing.MoveEntityFolderAsync),
-                nameof(IWhisparrMissingSceneActing.RefreshCatalogueAsync),
-                nameof(IWhisparrSiteRegistrationActing.RefreshSiteCatalogueAsync),
-                nameof(IWhisparrSiteRegistrationActing.RegisterSiteAsync),
-                nameof(IWhisparrSceneExclusionActing.RemoveSceneExclusionAsync),
-                nameof(IWhisparrPerformerActing.SetPerformerMonitoredAsync),
-                nameof(IWhisparrSceneMonitorActing.SetSceneMonitoredAsync),
-                nameof(IWhisparrStudioActing.SetStudioMonitoredAsync),
-                nameof(IWhisparrStudioActing.SetStudioScopeAsync),
+                nameof(IWhisparrClient.AddMonitoredPerformerAsync),
+                nameof(IWhisparrClient.AddMonitoredStudioAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
+                nameof(IWhisparrClient.AddSceneExclusionAsync),
+                nameof(IWhisparrClient.AttachOwnedFilesAsync),
+                nameof(IWhisparrClient.MoveEntityFolderAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
+                nameof(IWhisparrClient.RemoveSceneExclusionAsync),
+                nameof(IWhisparrClient.SetPerformerMonitoredAsync),
+                nameof(IWhisparrClient.SetSceneMonitoredAsync),
+                nameof(IWhisparrClient.SetStudioMonitoredAsync),
+                nameof(IWhisparrClient.SetStudioScopeAsync),
+                nameof(IWhisparrClient.TrackPerformerCatalogueAsync),
+                nameof(IWhisparrClient.TrackStudioCatalogueAsync),
             ],
             OutboundSeam.MembersOf(WhisparrVerbClass.Act));
-
-        Assert.DoesNotContain(
-            typeof(IWhisparrClient).GetMethods().Select(method => method.Name),
-            name => OutboundSeam.VerbClassByMember[name] == WhisparrVerbClass.Act);
-    }
 
     // Exact equality both times. A fifth verb class fails here rather than being classed by whoever
     // added it, and a route the client can issue that nobody transcribed fails here rather than
@@ -104,27 +90,37 @@ public sealed class AbsentCapabilityTests
         Assert.Equal(DeclaredRoutes.Order().ToList(), RoutesDeclaredByTheSeam().Order().ToList());
     }
 
+    // The drive table names every member once, so a member added to the seam and left out of it fails
+    // here before the two drives below can miss it.
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
+    public void TheDriveReachesEveryMemberOfTheSeam()
+        => Assert.Equal(
+            typeof(IWhisparrClient).GetMethods().Select(method => method.Name).Order().ToList(),
+            Drives.Select(drive => drive.Member).Order().ToList());
+
     // Driven rather than read off a constant, because the generated client composes the route and
     // only a request it made shows what it composed. The equality runs both directions: a member
     // reaching a route nobody wrote down fails, and so does a transcribed route no call drives.
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
-    public async Task EveryRouteTheGeneratedClientSendsOnWasTranscribed()
+    public async Task EveryRouteTheSeamSendsOnWasTranscribed()
     {
         var handler = BodyRecordingHandler.AnsweringByPath(AnswerFor);
-
-        // v2's site paths send nothing at all for an identifier no site number is established for,
-        // so the drive below reaches none of that generation's site routes without this.
         using var http = new HttpClient(handler);
-        var instances = TestWhisparrClient.FactoryOver(
-            http, handler, siteNumbers: TestSiteNumbers.Numbering("studio-1", 3372));
+        var instance = TestWhisparrClient.Over(http, handler);
 
-        await DriveEveryGeneratedRouteAsync(
-            instances, TestWhisparrClient.TransportOver(http, handler));
+        // The status read runs before any instance is bound, so it sits on the transport. Driven
+        // here all the same: its route is one this product sends on.
+        await TestWhisparrClient.TransportOver(http, handler)
+            .ReadStatusAsync(TestWhisparrClient.Instance, TestWhisparrClient.ApiKey, TestCt);
+        foreach (var drive in Drives)
+        {
+            await drive.Call(instance);
+        }
 
-        Assert.NotEmpty(handler.Requests);
         Assert.Equal(
-            GeneratedRoutes.Order().ToList(),
+            SentRoutes.Order().ToList(),
             handler.Requests
                 .Select(request => TranscribedRouteFor(request.Path))
                 .Distinct()
@@ -132,10 +128,129 @@ public sealed class AbsentCapabilityTests
                 .ToList());
     }
 
-    // The site-row read raises where its answer is not a list of rows, so that one route answers a
-    // list. Empty is enough: the case is about which route was reached.
+    // Every member is driven on a handler of its own and every command it posts is read back by name.
+    // A search command is one whose name asks the instance to look for a release, which is what makes
+    // it a grab; a member that sent one and is not on this list would download on a path no user
+    // named as a search.
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
+    public async Task OnlyTheTwoSearchMembersSendASearchCommand()
+    {
+        var searching = new List<string>();
+        var anyCommand = false;
+        foreach (var drive in Drives)
+        {
+            var handler = BodyRecordingHandler.AnsweringByPath(AnswerFor);
+            using var http = new HttpClient(handler);
+            await drive.Call(TestWhisparrClient.Over(http, handler));
+
+            var commands = handler.Requests
+                .Where(request => request.Method == HttpMethod.Post
+                    && request.Path.EndsWith("/command", StringComparison.Ordinal))
+                .Select(request => JsonNode.Parse(request.Body)?["name"]?.GetValue<string>())
+                .ToList();
+            anyCommand |= commands.Count > 0;
+            if (commands.Any(name => name?.EndsWith("Search", StringComparison.Ordinal) == true))
+            {
+                searching.Add(drive.Member);
+            }
+        }
+
+        // The positive control: a drive that posted no command at all would leave the list empty.
+        Assert.True(anyCommand);
+        Assert.Equal(
+            [nameof(IWhisparrClient.SearchMonitoredAsync), nameof(IWhisparrClient.SearchSceneAsync)],
+            searching.Order());
+    }
+
+    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    private static AddDefaults Defaults => new(4, "/config/library");
+
+    // One call per member, with arguments that reach the request each member composes.
+    private static IReadOnlyList<(string Member, Func<IWhisparrClient, Task> Call)> Drives { get; } =
+    [
+        (nameof(IWhisparrClient.ReadNotificationSchemaAsync), c => c.ReadNotificationSchemaAsync(TestCt)),
+        (nameof(IWhisparrClient.ListNotificationsAsync), c => c.ListNotificationsAsync(TestCt)),
+        (nameof(IWhisparrClient.ReadRootFoldersAsync), c => c.ReadRootFoldersAsync(TestCt)),
+        (nameof(IWhisparrClient.ReadMetadataSourceAsync), c => c.ReadMetadataSourceAsync(TestCt)),
+        (nameof(IWhisparrClient.ReadQualityProfilesAsync), c => c.ReadQualityProfilesAsync(TestCt)),
+        (nameof(IWhisparrClient.ReadHistoryAsync), c => c.ReadHistoryAsync(1, 10, TestCt)),
+        (nameof(IWhisparrClient.ReadCommandAsync), c => c.ReadCommandAsync(8123, TestCt)),
+        (nameof(IWhisparrClient.CreateNotificationAsync),
+            c => c.CreateNotificationAsync(new JsonObject(), TestCt)),
+        (nameof(IWhisparrClient.UpdateNotificationAsync),
+            c => c.UpdateNotificationAsync(3, new JsonObject(), TestCt)),
+        (nameof(IWhisparrClient.ReadStudioAsync), c => c.ReadStudioAsync("studio-1", TestCt)),
+        (nameof(IWhisparrClient.AddMonitoredStudioAsync),
+            c => c.AddMonitoredStudioAsync("studio-1", MonitorScope.AllScenes, Defaults, TestCt)),
+        (nameof(IWhisparrClient.SetStudioMonitoredAsync),
+            c => c.SetStudioMonitoredAsync(4, monitored: true, TestCt)),
+        (nameof(IWhisparrClient.SetStudioScopeAsync),
+            c => c.SetStudioScopeAsync(4, MonitorScope.AllScenes, TestCt)),
+        (nameof(IWhisparrClient.ReadPerformerAsync), c => c.ReadPerformerAsync("performer-1", TestCt)),
+        (nameof(IWhisparrClient.AddMonitoredPerformerAsync),
+            c => c.AddMonitoredPerformerAsync("performer-1", Defaults, TestCt)),
+        (nameof(IWhisparrClient.SetPerformerMonitoredAsync),
+            c => c.SetPerformerMonitoredAsync(11, monitored: true, TestCt)),
+        (nameof(IWhisparrClient.AddSceneAsync), c => c.AddSceneAsync("scene-1", Defaults, TestCt)),
+        (nameof(IWhisparrClient.RefreshCatalogueAsync),
+            c => c.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 4, TestCt)),
+        (nameof(IWhisparrClient.MoveEntityFolderAsync),
+            c => c.MoveEntityFolderAsync(9, "/config/library", "/config/library/tushy", TestCt)),
+        (nameof(IWhisparrClient.ReadInstanceFolderAsync),
+            c => c.ReadInstanceFolderAsync("/config/library/", TestCt)),
+        (nameof(IWhisparrClient.ReadFileAsync),
+            c => c.ReadFileAsync(new OwnedFilePlacement("/config/library/a.mp4", 9), TestCt)),
+        (nameof(IWhisparrClient.ReadHardlinkSettingAsync), c => c.ReadHardlinkSettingAsync(TestCt)),
+        (nameof(IWhisparrClient.ReadNamingSettingsAsync), c => c.ReadNamingSettingsAsync(TestCt)),
+        (nameof(IWhisparrClient.ListImportableFilesAsync),
+            c => c.ListImportableFilesAsync("/config/library", TestCt)),
+        (nameof(IWhisparrClient.AttachOwnedFilesAsync),
+            c => c.AttachOwnedFilesAsync(
+                new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt)),
+        (nameof(IWhisparrClient.ReadEntityPresenceAsync),
+            c => c.ReadEntityPresenceAsync(WhisparrEntityKind.Performer, "performer-1", TestCt)),
+        (nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+            c => c.ReadSceneByRemoteIdAsync("scene-1", TestCt)),
+        (nameof(IWhisparrClient.ReduceHeldScenesAsync),
+            c => c.ReduceHeldScenesAsync(["scene-1"], TestCt)),
+        (nameof(IWhisparrClient.ReduceExclusionsAsync),
+            c => c.ReduceExclusionsAsync(["scene-1"], TestCt)),
+        (nameof(IWhisparrClient.FindSceneExclusionAsync),
+            c => c.FindSceneExclusionAsync("scene-1", TestCt)),
+        (nameof(IWhisparrClient.AddSceneExclusionAsync),
+            c => c.AddSceneExclusionAsync("scene-1", TestCt)),
+        (nameof(IWhisparrClient.RemoveSceneExclusionAsync),
+            c => c.RemoveSceneExclusionAsync(12, TestCt)),
+        (nameof(IWhisparrClient.ReadHeldEntitiesAsync),
+            c => c.ReadHeldEntitiesAsync(WhisparrEntityKind.Studio, ["studio-1"], TestCt)),
+        (nameof(IWhisparrClient.ReadHeldSceneCardsAsync),
+            c => c.ReadHeldSceneCardsAsync(["scene-1"], TestCt)),
+        (nameof(IWhisparrClient.ReadEntityCatalogueAsync),
+            c => c.ReadEntityCatalogueAsync(WhisparrEntityKind.Studio, "studio-1", TestCt)),
+        (nameof(IWhisparrClient.TrackStudioCatalogueAsync),
+            c => c.TrackStudioCatalogueAsync("studio-1", Defaults, TestCt)),
+        (nameof(IWhisparrClient.TrackPerformerCatalogueAsync),
+            c => c.TrackPerformerCatalogueAsync("performer-1", Defaults, TestCt)),
+        (nameof(IWhisparrClient.SetSceneMonitoredAsync),
+            c => c.SetSceneMonitoredAsync(41, monitored: true, TestCt)),
+        (nameof(IWhisparrClient.SearchMonitoredAsync),
+            c => c.SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], TestCt)),
+        (nameof(IWhisparrClient.SearchSceneAsync), c => c.SearchSceneAsync(41, TestCt)),
+    ];
+
+    // A list route answers a list and every other route an object. Neither carries rows, so each
+    // member composes its request and reads back an empty answer.
     private static string AnswerFor(string path)
-        => path.EndsWith("/episode", StringComparison.Ordinal) ? "[]" : "{}";
+        => path.EndsWith("/movie", StringComparison.Ordinal)
+            || path.EndsWith("/exclusions", StringComparison.Ordinal)
+            || path.EndsWith("/studio", StringComparison.Ordinal)
+            || path.EndsWith("/performer", StringComparison.Ordinal)
+            || path.EndsWith("/manualimport", StringComparison.Ordinal)
+            || path.EndsWith("/list", StringComparison.Ordinal)
+                ? "[]"
+                : "{}";
 
     // A route naming one entity carries its identifier as a further segment, so the transcribed
     // route is a whole-segment prefix of what was sent. The longest match wins: several transcribed
@@ -144,87 +259,14 @@ public sealed class AbsentCapabilityTests
     private static string TranscribedRouteFor(string path)
     {
         var sent = path.TrimStart('/');
-        return GeneratedRoutes
+        return SentRoutes
             .Where(route => string.Equals(sent, route, StringComparison.Ordinal)
                 || sent.StartsWith(route + "/", StringComparison.Ordinal))
             .OrderByDescending(route => route.Length)
             .FirstOrDefault() ?? sent;
     }
 
-    // One call per generated operation this product names, driven through the seam rather than
-    // through the generated client, so a member rewired to another operation is what fails. Both
-    // instances are driven, because each declares the members its own generation holds.
-    private static async Task DriveEveryGeneratedRouteAsync(
-        WhisparrInstanceFactory instances, WhisparrTransport transport)
-    {
-        var address = new Uri("http://whisparr:6969");
-        const string key = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
-        var defaults = new AddDefaults(4, "/config/library");
-        var ct = TestContext.Current.CancellationToken;
-
-        var v3 = instances.Bound(new WhisparrBinding(WhisparrGeneration.V3, address, key));
-        var v2 = instances.Bound(new WhisparrBinding(WhisparrGeneration.V2, address, key));
-
-        // The status read runs before a generation is known, so it sits on the transport rather than
-        // on either instance. Driven here all the same: its route is one this product sends on.
-        await transport.ReadStatusAsync(address, key, ct);
-
-        await v3.ReadNotificationSchemaAsync(ct);
-        await v3.ListNotificationsAsync(ct);
-        await v3.ReadRootFoldersAsync(ct);
-        await v3.ReadQualityProfilesAsync(ct);
-        await v3.ReadHistoryAsync(1, 10, ct);
-        await v3.ReadCommandAsync(8123, ct);
-
-        var v3Studio = (IWhisparrStudioActing)v3;
-        var v3Scene = (IWhisparrSceneStatusReading)v3;
-        await ((IWhisparrInstanceFilesystemReading)v3).ReadInstanceFolderAsync("/config/library/", ct);
-        await v3Studio.ReadStudioAsync("studio-1", ct);
-        await v3Studio.AddMonitoredStudioAsync("studio-1", MonitorScope.AllScenes, defaults, ct);
-        await v3Studio.SetStudioMonitoredAsync(4, monitored: true, ct);
-        await v3Scene.ReadEntityPresenceAsync(WhisparrEntityKind.Studio, "studio-1", ct);
-
-        var v3Performer = (IWhisparrPerformerActing)v3;
-        await v3Performer.ReadPerformerAsync("performer-1", ct);
-        await v3Performer.AddMonitoredPerformerAsync("performer-1", defaults, ct);
-        await v3Performer.SetPerformerMonitoredAsync(11, monitored: true, ct);
-        await v3Scene.ReadEntityPresenceAsync(WhisparrEntityKind.Performer, "performer-1", ct);
-
-        var v3Missing = (IWhisparrMissingSceneActing)v3;
-        await v3Missing.AddSceneAsync("scene-1", defaults, ct);
-        await v3Scene.ReadSceneByRemoteIdAsync("scene-1", ct);
-        await v3Missing.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 4, ct);
-        await ((IWhisparrSceneMonitorActing)v3).SetSceneMonitoredAsync(41, monitored: true, ct);
-
-        var v3Exclusions = (IWhisparrSceneExclusionActing)v3;
-        await v3Exclusions.AddSceneExclusionAsync("scene-1", ct);
-        await v3Exclusions.RemoveSceneExclusionAsync(12, ct);
-
-        var v3Reflect = (IWhisparrReflectOwnedActing)v3;
-        await v3Reflect.ReadHardlinkSettingAsync(ct);
-        await v3Reflect.ListImportableFilesAsync("/config/library", ct);
-        await v3Reflect.AttachOwnedFilesAsync(
-            new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), ct);
-
-        await ((IWhisparrSearchGrabbing)v3).SearchMonitoredAsync(
-            WhisparrEntityKind.Studio, [4], ct);
-
-        // The scope change is driven on v2 only. v3 reads and replaces the resource through the
-        // hand-composed date gate, whose route belongs to DeclaredRoutes.
-        var v2Studio = (IWhisparrStudioActing)v2;
-        await v2.ReadHistoryAsync(1, 10, ct);
-        await v2Studio.ReadStudioAsync("studio-1", ct);
-        await v2Studio.AddMonitoredStudioAsync("studio-1", MonitorScope.AllScenes, defaults, ct);
-        await v2Studio.SetStudioMonitoredAsync(4, monitored: true, ct);
-        await v2Studio.SetStudioScopeAsync(4, MonitorScope.AllScenes, ct);
-        await ((IWhisparrSearchGrabbing)v2).SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], ct);
-        await ((IWhisparrSceneMonitorActing)v2).SetSceneMonitoredAsync(41, monitored: true, ct);
-        await ((IWhisparrSiteSceneReading)v2).ReduceSiteSceneRowsAsync(1, [1363738], ct);
-        await ((IWhisparrInstanceFilesystemReading)v2).ReadInstanceFolderAsync("/config/library/", ct);
-    }
-
     private static IEnumerable<string> RoutesDeclaredByTheSeam()
         => OutboundSeamTypes.DeclaredLiterals()
             .Where(value => value.StartsWith("api/", StringComparison.Ordinal));
-
 }

@@ -1,6 +1,5 @@
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -18,21 +17,11 @@ internal sealed class RecordingConnectionTester(ConnectionTestView answer) : IWh
 
     public static RecordingConnectionTester Connected(string version)
         => new(new ConnectionTestView(
-            ConnectionFailureKind.Connected,
-            WhisparrGeneration.V3,
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V3),
-            version,
-            "master",
-            true,
-            null,
-            null,
-            null));
+            ConnectionFailureKind.Connected, version, "develop", null, null, null));
 
     public static RecordingConnectionTester KeyRejected()
-        => new(new ConnectionTestView(
-            ConnectionFailureKind.KeyRejected, null, null, null, null, null, null, null, null));
+        => new(new ConnectionTestView(ConnectionFailureKind.KeyRejected, null, null, null, null, null));
 
     public static RecordingConnectionTester Unreachable()
-        => new(new ConnectionTestView(
-            ConnectionFailureKind.Unreachable, null, null, null, null, null, null, null, null));
+        => new(new ConnectionTestView(ConnectionFailureKind.Unreachable, null, null, null, null, null));
 }

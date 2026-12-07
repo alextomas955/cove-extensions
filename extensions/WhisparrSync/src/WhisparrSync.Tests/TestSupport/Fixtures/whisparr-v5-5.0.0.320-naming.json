@@ -1,0 +1,17 @@
+{
+  "renameMovies": false,
+  "renameScenes": false,
+  "replaceIllegalCharacters": true,
+  "colonReplacementFormat": "smart",
+  "standardMovieFormat": "{Movie Title} {(Release Year)} {[Quality Title]}",
+  "movieFolderFormat": "movies/{Studio CleanNetwork}/{Studio CleanTitle}/{Movie Title} {(Release Year)}",
+  "standardSceneFormat": "{Studio CleanTitleSlug} - {Release-Date} - {Scene CleanTitle} {[Quality Title]}",
+  "sceneFolderFormat": "scenes/{Studio CleanNetwork}/{Studio CleanTitle}/{Release Date} - {Scene CleanTitle} {[Scene ForeignId]}",
+  "renameJav": true,
+  "standardJavFormat": "{Scene Code} - {Scene CleanTitle} {[Quality Title]}",
+  "javFolderFormat": "jav/{Studio CleanTitle}/{Scene Code}",
+  "sceneImportFolderFormat": "import/",
+  "maxFolderPathLength": 255,
+  "maxFilePathLength": 255,
+  "id": 1
+}

@@ -1,7 +1,5 @@
 using System.Net;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
@@ -9,47 +7,36 @@ namespace WhisparrSync.Tests.Whisparr;
 // the route and escapes the query, so the only source for what leaves is a request it made.
 public sealed class InstanceFolderReadTests
 {
-    // The shape both generations answer a directory listing with.
+    // The shape the instance answers a directory listing with.
     private const string Listing = """
         {"parent":"/data/","directories":[],"files":[{"path":"/data/a.mp4","size":41}]}
         """;
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    [Theory]
-    [InlineData(WhisparrGeneration.V3)]
-    [InlineData(WhisparrGeneration.V2)]
-    public async Task AskingForADirectoryCarriesItAndAsksForFiles(WhisparrGeneration generation)
+    [Fact]
+    public async Task AskingForADirectoryCarriesItAndAsksForFiles()
     {
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, Listing);
-        var client = TestWhisparrClient.Over(handler, generation: generation);
+        var client = TestWhisparrClient.Over(handler);
 
-        await Role(client).ReadInstanceFolderAsync("/data/Blue Harbor/", TestCt);
+        await client.ReadInstanceFolderAsync("/data/Blue Harbor/", TestCt);
 
-        Assert.Equal("/api/v3/filesystem", Assert.Single(handler.Requests).Path);
+        Assert.Equal("/api/v5/filesystem", Assert.Single(handler.Requests).Path);
         var target = Assert.Single(handler.Targets);
         Assert.Contains("path=%2fdata%2fBlue+Harbor%2f", target, StringComparison.Ordinal);
         Assert.Contains("includeFiles=true", target, StringComparison.Ordinal);
-
-        // The cast in Role() already fails where the generation does not hold the role; the
-        // capability is declared beside it.
-        Assert.Contains(
-            WhisparrCapability.ReadInstanceFilesystem,
-            GenerationCapabilities.CapabilitiesOf(generation));
     }
 
     // Without the trailing separator the instance treats the spelling as a partial name and
     // describes the parent instead.
-    [Theory]
-    [InlineData(WhisparrGeneration.V3)]
-    [InlineData(WhisparrGeneration.V2)]
-    public async Task ADirectoryWithNoTrailingSeparatorIsStillSentAsThatDirectory(
-        WhisparrGeneration generation)
+    [Fact]
+    public async Task ADirectoryWithNoTrailingSeparatorIsStillSentAsThatDirectory()
     {
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, Listing);
-        var client = TestWhisparrClient.Over(handler, generation: generation);
+        var client = TestWhisparrClient.Over(handler);
 
-        await Role(client).ReadInstanceFolderAsync("/data/Blue Harbor", TestCt);
+        await client.ReadInstanceFolderAsync("/data/Blue Harbor", TestCt);
 
         Assert.Contains(
             "path=%2fdata%2fBlue+Harbor%2f", Assert.Single(handler.Targets), StringComparison.Ordinal);
@@ -62,11 +49,8 @@ public sealed class InstanceFolderReadTests
         var client = TestWhisparrClient.Over(handler);
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => Role(client).ReadInstanceFolderAsync("  ", TestCt));
+            () => client.ReadInstanceFolderAsync("  ", TestCt));
 
         Assert.Empty(handler.Requests);
     }
-
-    private static IWhisparrInstanceFilesystemReading Role(IWhisparrClient client)
-        => (IWhisparrInstanceFilesystemReading)client;
 }

@@ -4,15 +4,7 @@ import type { WhisparrSyncSettingsView } from "../wire";
 import { createSettingsDraftStore, INITIAL_SETTINGS_STATE } from "./settingsDraftStore";
 
 const NOTHING_STORED: WhisparrSyncSettingsView = {
-  selectedGeneration: "v3",
-  v3: {
-    address: "",
-    keyIsSet: false,
-    recordedVersion: null,
-    versionVerifiedAtUtc: null,
-    lastReachableAtUtc: null,
-  },
-  v2: {
+  connection: {
     address: "",
     keyIsSet: false,
     recordedVersion: null,
@@ -45,18 +37,18 @@ describe("a read that answers after the operator has started typing", () => {
     store.editAddress("http://half-typed");
     store.loaded({
       ...NOTHING_STORED,
-      v3: { ...NOTHING_STORED.v3, address: "http://stored:6969" },
+      connection: { ...NOTHING_STORED.connection, address: "http://stored:6969" },
     });
 
     expect(store.getSnapshot().draft.address).toBe("http://half-typed");
-    expect(store.getSnapshot().settings?.v3.address).toBe("http://stored:6969");
+    expect(store.getSnapshot().settings?.connection.address).toBe("http://stored:6969");
   });
 
   it("seeds the form from the answer when nothing has been entered", () => {
     const store = createSettingsDraftStore();
     store.loaded({
       ...NOTHING_STORED,
-      v3: { ...NOTHING_STORED.v3, address: "http://stored:6969" },
+      connection: { ...NOTHING_STORED.connection, address: "http://stored:6969" },
     });
 
     expect(store.getSnapshot().draft.address).toBe("http://stored:6969");
@@ -81,16 +73,13 @@ describe("what an address edit does to the result on screen", () => {
     const store = createSettingsDraftStore();
     store.loaded({
       ...NOTHING_STORED,
-      v3: { ...NOTHING_STORED.v3, address: "http://whisparr:6969" },
+      connection: { ...NOTHING_STORED.connection, address: "http://whisparr:6969" },
     });
     store.beginTest("http://whisparr:6969");
     store.answered("http://whisparr:6969", {
       kind: "connected",
-      generation: "v3",
-      capabilities: null,
-      version: "3.3.8.1097",
+      version: "5.0.0.1450",
       branch: "master",
-      corroborated: true,
       otherApplication: null,
       address: "http://whisparr:6969",
       missingSetting: null,
@@ -125,17 +114,14 @@ describe("the result an answer that lands late describes", () => {
     const store = createSettingsDraftStore();
     store.loaded({
       ...NOTHING_STORED,
-      v3: { ...NOTHING_STORED.v3, address: "http://whisparr:6969" },
+      connection: { ...NOTHING_STORED.connection, address: "http://whisparr:6969" },
     });
     store.beginTest("http://whisparr:6969");
     store.editAddress("http://elsewhere:6969");
     store.answered("http://whisparr:6969", {
       kind: "unreachable",
-      generation: null,
-      capabilities: null,
       version: null,
       branch: null,
-      corroborated: null,
       otherApplication: null,
       address: "http://whisparr:6969",
       missingSetting: null,
@@ -167,88 +153,6 @@ describe("the two contradictory things a user can ask of a stored key", () => {
   });
 });
 
-describe("choosing the other generation", () => {
-  function bothStored() {
-    const store = createSettingsDraftStore();
-    store.loaded({
-      selectedGeneration: "v3",
-      v3: { ...NOTHING_STORED.v3, address: "http://three:6969", keyIsSet: true },
-      v2: { ...NOTHING_STORED.v2, address: "http://two:6969" },
-      upgradeBehavior: "add",
-    });
-    return store;
-  }
-
-  it("shows the other generation's stored values and never the first's", () => {
-    const store = bothStored();
-    store.chooseGeneration("v2");
-
-    expect(store.getSnapshot().draft.generation).toBe("v2");
-    expect(store.getSnapshot().draft.address).toBe("http://two:6969");
-  });
-
-  // No dialog and no save. The form is re-seeded from the card being shown, so an unsaved edit is
-  // dropped rather than carried onto the other generation.
-  it("discards an unsaved edit silently", () => {
-    const store = bothStored();
-    store.editAddress("http://edited-but-never-saved:6969");
-    store.editKey("a-key-never-saved");
-    store.chooseGeneration("v2");
-
-    expect(store.getSnapshot().draft).toEqual({
-      generation: "v2",
-      address: "http://two:6969",
-      apiKey: "",
-      keyCleared: false,
-      upgradeBehavior: "add",
-    });
-  });
-
-  // The replacement behaviour is one setting for the page, not one per generation.
-  it("leaves an unsaved replacement behaviour alone", () => {
-    const store = bothStored();
-    store.editBehavior("replace");
-    store.chooseGeneration("v2");
-
-    expect(store.getSnapshot().draft.upgradeBehavior).toBe("replace");
-  });
-
-  it("retires a result taken against the generation being left", () => {
-    const store = bothStored();
-    store.beginTest("http://three:6969");
-    store.answered("http://three:6969", {
-      kind: "connected",
-      generation: "v3",
-      capabilities: null,
-      version: "3.3.8.1097",
-      branch: "master",
-      corroborated: true,
-      otherApplication: null,
-      address: "http://three:6969",
-      missingSetting: null,
-    });
-    store.chooseGeneration("v2");
-
-    expect(store.getSnapshot().test.phase).toBe("none");
-  });
-
-  it("changes nothing when it is already the one drafted", () => {
-    const store = bothStored();
-    store.editAddress("http://edited:6969");
-    store.chooseGeneration("v3");
-
-    expect(store.getSnapshot().draft.address).toBe("http://edited:6969");
-  });
-
-  // Only a save changes which generation is in use. Switching moves what is being edited.
-  it("leaves the stored selection alone", () => {
-    const store = bothStored();
-    store.chooseGeneration("v2");
-
-    expect(store.getSnapshot().settings?.selectedGeneration).toBe("v3");
-  });
-});
-
 describe("a save that failed", () => {
   it("returns the control to its prior state and says why", () => {
     const store = createSettingsDraftStore();
@@ -264,15 +168,12 @@ describe("discarding", () => {
   function edited() {
     const store = createSettingsDraftStore();
     store.loaded({
-      selectedGeneration: "v3",
-      v3: { ...NOTHING_STORED.v3, address: "http://three:6969", keyIsSet: true },
-      v2: { ...NOTHING_STORED.v2, address: "http://two:6969" },
+      connection: { ...NOTHING_STORED.connection, address: "http://three:6969", keyIsSet: true },
       upgradeBehavior: "add",
     });
     store.editAddress("http://edited:6969");
     store.editKey("a-key-never-saved");
     store.editBehavior("replace");
-    store.chooseGeneration("v2");
     return store;
   }
 
@@ -281,7 +182,6 @@ describe("discarding", () => {
     store.discard();
 
     expect(store.getSnapshot().draft).toEqual({
-      generation: "v3",
       address: "http://three:6969",
       apiKey: "",
       keyCleared: false,
@@ -301,7 +201,7 @@ describe("discarding", () => {
     const store = edited();
     store.discard();
 
-    expect(store.getSnapshot().settings?.v3.address).toBe("http://three:6969");
+    expect(store.getSnapshot().settings?.connection.address).toBe("http://three:6969");
   });
 });
 
@@ -328,9 +228,6 @@ describe("what an edit does to the outcome of the last save", () => {
       },
       (store: ReturnType<typeof saved>) => {
         store.editBehavior("replace");
-      },
-      (store: ReturnType<typeof saved>) => {
-        store.chooseGeneration("v2");
       },
     ]) {
       const store = saved();

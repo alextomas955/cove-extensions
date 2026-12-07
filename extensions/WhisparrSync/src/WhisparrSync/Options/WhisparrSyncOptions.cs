@@ -35,26 +35,19 @@ public enum UpgradeBehavior
     Replace,
 }
 
-/// <summary>
-/// One generation's stored connection. Absent for a generation that has never been configured.
-/// </summary>
+/// <summary>What this extension has learnt about the connected instance, beside the connection.</summary>
 /// <remarks>
-/// Each generation carries its own instance, because selecting the other generation and coming back
-/// has to return this one unchanged.
+/// The address is not here. It is stored once, in the credential row an outbound request is built
+/// from, so the settings page and the request cannot describe different instances. Every member
+/// below describes whichever instance that row named when it was written, and a save that moves the
+/// address clears them.
 /// <para>
 /// <see cref="VersionVerifiedAtUtc"/> is as old as the test that produced the version reading, while
 /// <see cref="LastReachableAtUtc"/> is as recent as the last answer of any kind. Neither is derived
 /// from the other.
 /// </para>
 /// </remarks>
-/// <summary>What this extension has learnt about one generation's instance, beside the connection.</summary>
-/// <remarks>
-/// The address is not here. It is stored once, in the credential row an outbound request is built
-/// from, so the settings page and the request cannot describe different instances. Every member
-/// below describes whichever instance that row named when it was written, and a save that moves the
-/// address clears them.
-/// </remarks>
-public sealed record WhisparrSyncGenerationConnection
+public sealed record WhisparrSyncConnection
 {
     /// <summary>The longest reported version string this keeps.</summary>
     public const int RecordedVersionMaxLength = 64;
@@ -80,8 +73,7 @@ public sealed record WhisparrSyncGenerationConnection
     /// <summary>Whether this product's callback is registered here, as of the last check.</summary>
     /// <remarks>
     /// Moved off <see cref="RegistrationStatus.NotCheckedYet"/> only by a read of this instance's own
-    /// notification list, so a generation the user has never checked does not borrow the other
-    /// generation's answer.
+    /// notification list.
     /// </remarks>
     public RegistrationStatus CallbackRegistration { get; init; } = RegistrationStatus.NotCheckedYet;
 
@@ -106,37 +98,33 @@ public sealed record WhisparrSyncGenerationConnection
     public DateTimeOffset? BackstopWatermarkUtc { get; init; }
 }
 
-/// <summary>What one generation's instance answered about the folders it holds.</summary>
+/// <summary>What the connected instance answered about the folders it holds.</summary>
 /// <remarks>
-/// Every member here is keyed on a path the connected instance declares, and the two generations
-/// declare different roots. A folder one instance was shown to hold says nothing about the other, so
-/// an answer is kept under the generation that gave it.
-/// <para>
-/// Held in a nullable slot per generation. Null means that generation has never answered, which is a
-/// different state from one whose folders all resolved and left nothing outstanding.
-/// </para>
+/// Every member here is keyed on a path the connected instance declares. Held in a nullable slot:
+/// null means the instance has never answered, which is a different state from one whose folders
+/// all resolved and left nothing outstanding.
 /// </remarks>
-public sealed record WhisparrSyncGenerationInstanceSettings
+public sealed record WhisparrSyncInstanceSettings
 {
     private readonly List<OutboundRootMapping> _outboundMappings = [];
     private readonly List<OutboundRootRefusal> _outboundRefusals = [];
     private readonly List<ImportRootRefusals> _importRefusals = [];
 
-    /// <summary>The paths an operator stated for this generation, one per Cove library root.</summary>
+    /// <summary>The paths an operator stated for the instance, one per Cove library root.</summary>
     public List<OutboundRootMapping> OutboundMappings
     {
         get => _outboundMappings;
         init => _outboundMappings = value ?? [];
     }
 
-    /// <summary>The Cove library roots this generation established no path for.</summary>
+    /// <summary>The Cove library roots the instance established no path for.</summary>
     public List<OutboundRootRefusal> OutboundRefusals
     {
         get => _outboundRefusals;
         init => _outboundRefusals = value ?? [];
     }
 
-    /// <summary>The roots of this generation whose imports Cove could not open.</summary>
+    /// <summary>The instance roots whose imports Cove could not open.</summary>
     public List<ImportRootRefusals> ImportRefusals
     {
         get => _importRefusals;
@@ -144,18 +132,16 @@ public sealed record WhisparrSyncGenerationInstanceSettings
     }
 }
 
-/// <summary>
-/// Which metadata provider configured in Cove counts as the identity source, per generation.
-/// </summary>
+/// <summary>The address of each metadata source configured in Cove, where it is not the standard one.</summary>
 /// <remarks>
-/// A blank slot means the provider's standard address. Only a Cove whose provider sits at a
+/// A blank slot means the source's standard address. Only a Cove whose provider sits at a
 /// non-standard address needs one filled in.
 /// </remarks>
 public sealed record MetadataProviderEndpoints
 {
-    public string V3 { get; init; } = "";
+    public string StashDb { get; init; } = "";
 
-    public string V2 { get; init; } = "";
+    public string ThePornDb { get; init; } = "";
 }
 
 /// <summary>The import channel's health, as state rather than as a journal.</summary>
@@ -430,14 +416,8 @@ public sealed record WhisparrSyncOptions
                 ? seconds
                 : StandardBackstopIntervalFloorSeconds;
 
-    /// <summary>The generation the settings page is acting on.</summary>
-    public WhisparrGeneration SelectedGeneration { get; init; } = WhisparrGeneration.V3;
-
-    /// <summary>The v3 connection, or null when v3 has never been configured.</summary>
-    public WhisparrSyncGenerationConnection? V3 { get; init; }
-
-    /// <summary>The v2 connection, or null when v2 has never been configured.</summary>
-    public WhisparrSyncGenerationConnection? V2 { get; init; }
+    /// <summary>The connection, or null when none has ever been configured.</summary>
+    public WhisparrSyncConnection? Connection { get; init; }
 
     /// <summary>The monitor scope used when a caller does not specify one.</summary>
     /// <remarks>
@@ -446,8 +426,8 @@ public sealed record WhisparrSyncOptions
     /// </remarks>
     public MonitorScope DefaultMonitorScope { get; init; } = MonitorScope.FutureScenes;
 
-    /// <summary>Which metadata provider counts as the identity source, per generation.</summary>
-    /// <remarks>Both slots blank by default, meaning each provider's standard address.</remarks>
+    /// <summary>Where each metadata source is configured in Cove.</summary>
+    /// <remarks>Both slots blank by default, meaning each source's standard address.</remarks>
     public MetadataProviderEndpoints MetadataProviderEndpoints { get; init; } = new();
 
     /// <summary>The host the callback address is built on before a registration exists.</summary>
@@ -478,75 +458,17 @@ public sealed record WhisparrSyncOptions
 
     public ImportHealthAggregate ImportHealth { get; init; } = new();
 
-    /// <summary>What v3 answered about the folders it holds, or null when it never has.</summary>
-    public WhisparrSyncGenerationInstanceSettings? InstanceSettingsV3 { get; init; }
+    /// <summary>What the instance answered about its folders, or null when it never has.</summary>
+    public WhisparrSyncInstanceSettings? InstanceSettings { get; init; }
 
-    /// <summary>What v2 answered about the folders it holds, or null when it never has.</summary>
-    public WhisparrSyncGenerationInstanceSettings? InstanceSettingsV2 { get; init; }
-
-    /// <summary>
-    /// What <paramref name="generation"/> answered about its folders, or null when it never has.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="generation"/> is not one this record carries a slot for.
-    /// </exception>
-    public WhisparrSyncGenerationInstanceSettings? InstanceSettingsFor(WhisparrGeneration generation)
-        => generation switch
-        {
-            WhisparrGeneration.V3 => InstanceSettingsV3,
-            WhisparrGeneration.V2 => InstanceSettingsV2,
-            _ => throw new ArgumentOutOfRangeException(nameof(generation), generation, null),
-        };
-
-    /// <summary>
-    /// What <paramref name="generation"/> answered about its folders, empty where it never has.
-    /// </summary>
+    /// <summary>What the instance answered about its folders, empty where it never has.</summary>
     /// <remarks>
-    /// For a caller that only reads the entries. A caller that has to tell a generation which has
-    /// never answered from one whose folders all resolved reads <see cref="InstanceSettingsFor"/>
-    /// and keeps the null.
+    /// For a caller that only reads the entries. A caller that has to tell an instance which has
+    /// never answered from one whose folders all resolved reads <see cref="InstanceSettings"/> and
+    /// keeps the null.
     /// </remarks>
-    public WhisparrSyncGenerationInstanceSettings InstanceSettingsOrEmptyFor(
-        WhisparrGeneration generation)
-        => InstanceSettingsFor(generation) ?? new WhisparrSyncGenerationInstanceSettings();
-
-    /// <summary>This record with <paramref name="generation"/>'s instance settings replaced.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="generation"/> is not one this record carries a slot for.
-    /// </exception>
-    public WhisparrSyncOptions WithInstanceSettingsFor(
-        WhisparrGeneration generation, WhisparrSyncGenerationInstanceSettings settings)
-        => generation switch
-        {
-            WhisparrGeneration.V3 => this with { InstanceSettingsV3 = settings },
-            WhisparrGeneration.V2 => this with { InstanceSettingsV2 = settings },
-            _ => throw new ArgumentOutOfRangeException(nameof(generation), generation, null),
-        };
-
-    /// <summary>The connection stored for <paramref name="generation"/>, or null when none is.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="generation"/> is not one this record carries a slot for.
-    /// </exception>
-    public WhisparrSyncGenerationConnection? ConnectionFor(WhisparrGeneration generation)
-        => generation switch
-        {
-            WhisparrGeneration.V3 => V3,
-            WhisparrGeneration.V2 => V2,
-            _ => throw new ArgumentOutOfRangeException(nameof(generation), generation, null),
-        };
-
-    /// <summary>This record with <paramref name="generation"/>'s connection replaced.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="generation"/> is not one this record carries a slot for.
-    /// </exception>
-    public WhisparrSyncOptions WithConnectionFor(
-        WhisparrGeneration generation, WhisparrSyncGenerationConnection connection)
-        => generation switch
-        {
-            WhisparrGeneration.V3 => this with { V3 = connection },
-            WhisparrGeneration.V2 => this with { V2 = connection },
-            _ => throw new ArgumentOutOfRangeException(nameof(generation), generation, null),
-        };
+    [JsonIgnore]
+    public WhisparrSyncInstanceSettings InstanceSettingsOrEmpty => InstanceSettings ?? new();
 
     /// <summary>
     /// Shared serializer settings used by both save and load, so the round-trip is symmetric.

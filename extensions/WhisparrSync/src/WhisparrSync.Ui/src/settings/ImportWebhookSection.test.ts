@@ -15,11 +15,9 @@ import type { CallbackView } from "../wire";
 import { ImportWebhookSection } from "./ImportWebhookSection";
 
 const REGISTERED: CallbackView = {
-  generation: "v3",
   status: "registered",
   copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
   registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
-  secretTravelsOutOfBand: true,
   lastEventSecretPosition: "outOfBand",
   missingSetting: null,
   refusal: null,

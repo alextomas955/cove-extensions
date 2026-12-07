@@ -1,9 +1,9 @@
-// The whole settings page against a live Cove with both Whisparr generations running: the
-// generation row, the callback edit, the save bar and the reload.
+// The whole settings page against a live Cove with a Whisparr instance running: the connection, the
+// callback edit, the save bar and the reload.
 //
 // One test rather than several. The settings this writes are instance-global, so splitting the
 // sequence into separate tests would either share one Cove between them - making the order they run
-// in part of what is asserted - or pay for a second container pair to say the same thing.
+// in part of what is asserted - or pay for a second container stack to say the same thing.
 //
 // Its own Cove, for the same reason. The worker-shared harness is read by sibling spec files, and a
 // saved connection would leak into theirs.
@@ -16,34 +16,33 @@ import { CALLBACK_STATUS_ROUTE, EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/c
 import { isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const PANEL_PATH = "/settings/whisparr-sync";
-const STATUS_PATH = "/api/v3/system/status";
+const STATUS_PATH = "/api/v5/system/status";
 
 // The connection card's own heading, transcribed by hand from the shipped copy.
 const CONNECTION_TITLE = "Connection";
+
+// An address of the right shape that a save stores without testing it. The step that saves it puts
+// the real address back afterwards.
+const OTHER_ADDRESS = "http://whisparr-moved:6969";
 
 // A cold container serving the extension bundle for the first time is slow rather than broken and
 // raises no signal to wait on.
 const ATTEMPT_BUDGET_MS = 60_000;
 const ATTEMPTS = 3;
 
-// The generation row names each option for the generation it is, and its control for the generation
-// it selects.
-const GENERATION_LABELS = { v3: "Whisparr v3 (Eros)", v2: "Whisparr v2" };
-
 const test = base.extend({
   isolatedHarness: isolatedCoveFixture(),
 
-  // Both generations, on the isolated Cove's own network. Started here rather than through the
-  // shared `whisparr` fixture, which binds to the worker harness this spec deliberately does not use.
-  whisparrPair: async ({ isolatedHarness }, use) => {
-    const instances = await startWhisparr({
+  // On the isolated Cove's own network. Started here rather than through the shared `whisparr`
+  // fixture, which binds to the worker harness this spec deliberately does not use.
+  whisparr: async ({ isolatedHarness }, use) => {
+    const instance = await startWhisparr({
       network: isolatedHarness.container.getNetworkNames()[0],
-      generations: ["v3", "v2"],
     });
     try {
-      await use(instances);
+      await use(instance);
     } finally {
-      await instances.stop();
+      await instance.stop();
     }
   },
 
@@ -52,8 +51,8 @@ const test = base.extend({
   },
 });
 
-// Twelve minutes: this starts a Cove, a Postgres and two Whisparr containers before it asserts
-// anything, and each is a cold boot.
+// Twelve minutes: this starts a Cove, a Postgres and a Whisparr container before it asserts anything,
+// and each is a cold boot.
 test.setTimeout(12 * 60_000);
 
 /**
@@ -88,8 +87,6 @@ async function openPanel(page, baseUrl) {
     saveButton: page.getByRole("button", { name: "Save changes" }),
     discardButton: page.getByRole("button", { name: "Discard" }),
     saveBar: saveBarIn(page),
-    selectV3: page.getByRole("button", { name: `Select ${GENERATION_LABELS.v3}` }),
-    selectV2: page.getByRole("button", { name: `Select ${GENERATION_LABELS.v2}` }),
     registerButton: page.getByRole("button", { name: "Register in Whisparr" }),
     // The name carries the reason the control names when it is unavailable, so it is matched from
     // the front rather than whole.
@@ -119,20 +116,10 @@ function saveBarIn(page) {
     .last();
 }
 
-/**
- * The option the generation row marks as the generation the form holds.
- *
- * The mark is a word inside that option. Every ancestor of it matches too, so the innermost is
- * taken: the line holding the generation's own name beside the mark.
- */
-function draftedGenerationIn(page) {
-  return connectionSection(page).locator("div").filter({ hasText: "Selected" }).last();
-}
-
 /** The version an instance reports about itself, asked directly rather than through the extension. */
-async function reportedVersion(whisparr, generation) {
-  const status = await whisparr.apiFor(generation).get(STATUS_PATH);
-  expect(status.status, `the ${generation} fixture did not answer ${STATUS_PATH}`).toBe(200);
+async function reportedVersion(whisparr) {
+  const status = await whisparr.api.get(STATUS_PATH);
+  expect(status.status, `the fixture did not answer ${STATUS_PATH}`).toBe(200);
   return status.json.version;
 }
 
@@ -163,11 +150,11 @@ const readMarker = (page) =>
       throw cause;
     });
 
-test("both generations are configured independently, and only a generation change reloads", async ({
+test("the connection, the callback address and the replacement behaviour save independently, and no save reloads", async ({
   page,
   baseUrl,
   isolatedHarness,
-  whisparrPair,
+  whisparr,
 }) => {
   const owner = createApiClient(
     () => baseUrl,
@@ -179,20 +166,18 @@ test("both generations are configured independently, and only a generation chang
     return read.json;
   };
 
-  const v3Version = await reportedVersion(whisparrPair, "v3");
-  const v2Version = await reportedVersion(whisparrPair, "v2");
-  const v3Address = whisparrPair.v3.internalBaseUrl;
-  const v2Address = whisparrPair.v2.internalBaseUrl;
+  const version = await reportedVersion(whisparr);
+  const address = whisparr.internalBaseUrl;
 
   const panel = await openPanel(page, baseUrl);
 
-  await test.step("connecting on one generation leaves the other generation's stored values untouched", async () => {
-    await panel.addressField.fill(v3Address);
-    await panel.keyField.fill(whisparrPair.apiKey);
+  await test.step("connecting stores the address and the key", async () => {
+    await panel.addressField.fill(address);
+    await panel.keyField.fill(whisparr.apiKey);
     await panel.testButton.click();
     await expect(
-      page.getByText(`Connected to Whisparr ${v3Version}`, { exact: false }),
-      `the panel never reported ${v3Version} for ${v3Address}`,
+      page.getByText(`Connected to Whisparr ${version}`, { exact: false }),
+      `the panel never reported ${version} for ${address}`,
     ).toBeVisible({ timeout: ATTEMPT_BUDGET_MS });
 
     await panel.saveButton.click();
@@ -201,18 +186,8 @@ test("both generations are configured independently, and only a generation chang
     });
 
     const stored = await storedSettings();
-    expect(stored.selectedGeneration).toBe("v3");
-    expect(stored.v3.address).toBe(v3Address);
-    expect(stored.v3.keyIsSet).toBe(true);
-    // The discriminating half: the other generation was never named by that save, and a page that
-    // wrote one form to both would show here and nowhere else.
-    expect(
-      stored.v2.address,
-      "saving one generation also wrote the other generation's address",
-    ).toBe("");
-    expect(stored.v2.keyIsSet, "saving one generation also wrote the other generation's key").toBe(
-      false,
-    );
+    expect(stored.connection.address).toBe(address);
+    expect(stored.connection.keyIsSet).toBe(true);
   });
 
   await test.step("testing the connection as stored records the version the two lines report", async () => {
@@ -223,66 +198,16 @@ test("both generations are configured independently, and only a generation chang
     await panel.testButton.click();
 
     await expect(
-      page.getByText(`Whisparr reported ${v3Version} · verified`, { exact: false }),
+      page.getByText(`Whisparr reported ${version} · verified`, { exact: false }),
       "a test against the stored address did not record the version the recorded line reports",
     ).toHaveCount(1, { timeout: ATTEMPT_BUDGET_MS });
     // The second line, which measures something else and is never merged into the first.
     await expect(page.getByText("Whisparr last reachable", { exact: false })).toBeVisible();
-    // The page states the recorded version for the generation the form holds and for no other, so
-    // the other generation's reading is read back through the settings route.
     const stored = await storedSettings();
     expect(
-      stored.v3.recordedVersion,
+      stored.connection.recordedVersion,
       "the test against the stored address recorded no version",
-    ).toBe(v3Version);
-    expect(
-      stored.v2.recordedVersion,
-      "verifying one generation recorded a version for the other",
-    ).toBeNull();
-  });
-
-  await test.step("a test that reaches the other generation names the version and writes nothing", async () => {
-    await panel.addressField.fill(v2Address);
-    // A key typed with it: an address the form has changed is tested as a pair, because the stored
-    // key belongs to a different address and the browser has no copy of it to send anyway.
-    await panel.keyField.fill(whisparrPair.apiKey);
-    await panel.testButton.click();
-
-    await expect(
-      page.getByText(`answered as Whisparr v2 ${v2Version}`, { exact: false }),
-      `the panel did not name the ${v2Version} instance the v3 connection reached`,
-    ).toBeVisible({ timeout: ATTEMPT_BUDGET_MS });
-    await expect(page.getByText("Nothing was saved", { exact: false })).toBeVisible();
-
-    const stored = await storedSettings();
-    expect(stored.selectedGeneration, "a cross-generation detection changed the selection").toBe(
-      "v3",
-    );
-    expect(stored.v2.address, "a cross-generation detection stored the other connection").toBe("");
-    expect(stored.v3.address, "a cross-generation detection overwrote the tested connection").toBe(
-      v3Address,
-    );
-  });
-
-  await test.step("selecting the other generation reseeds the form from what is stored for it", async () => {
-    // The v2 address is still in the field from the step above, entered against v3 and never saved.
-    await expect(panel.addressField).toHaveValue(v2Address);
-    await panel.selectV2.click();
-
-    await expect(
-      panel.addressField,
-      "selecting the other generation carried the unsaved edit across",
-    ).toHaveValue("");
-    await expect(
-      panel.keyField,
-      "selecting the other generation carried the unsaved key across",
-    ).toHaveValue("");
-
-    await panel.selectV3.click();
-    await expect(
-      panel.addressField,
-      "selecting back showed the discarded edit rather than what is stored",
-    ).toHaveValue(v3Address);
+    ).toBe(version);
   });
 
   await test.step("a callback address edit survives a reload", async () => {
@@ -322,7 +247,7 @@ test("both generations are configured independently, and only a generation chang
 
   await test.step("a save that changes only the connection does not reload", async () => {
     const after = await openPanel(page, baseUrl);
-    await expect(after.addressField).toHaveValue(v3Address, { timeout: ATTEMPT_BUDGET_MS });
+    await expect(after.addressField).toHaveValue(address, { timeout: ATTEMPT_BUDGET_MS });
 
     // This load holds what is stored and has reported no save of its own, so there is nothing to
     // offer and no bar at all. That is what a control saying it had nothing to save has become.
@@ -332,9 +257,9 @@ test("both generations are configured independently, and only a generation chang
     ).toHaveCount(0);
 
     // A trailing slash would not do: that is not an edit, so nothing would become unsaved and the
-    // step would assert nothing. Re-entering the key is a real write on the same generation.
+    // step would assert nothing. Re-entering the key is a real write.
     await plantMarker(page);
-    await after.keyField.fill(whisparrPair.apiKey);
+    await after.keyField.fill(whisparr.apiKey);
     await expect(after.saveBar).toBeVisible();
     await expect(
       page.getByText("The API key is not saved yet.", { exact: true }),
@@ -346,32 +271,7 @@ test("both generations are configured independently, and only a generation chang
       timeout: ATTEMPT_BUDGET_MS,
     });
 
-    expect(await readMarker(page), "a save that changed no generation reloaded the page").toBe(1);
-  });
-
-  await test.step("a save that changes the generation reloads", async () => {
-    const after = await openPanel(page, baseUrl);
-    await after.selectV2.click();
-    await after.addressField.fill(v2Address);
-    await after.keyField.fill(whisparrPair.apiKey);
-
-    await plantMarker(page);
-    await after.saveButton.click();
-
-    await expect
-      .poll(() => readMarker(page), {
-        message: "a save that changed the generation did not reload the page",
-        timeout: ATTEMPT_BUDGET_MS,
-      })
-      .toBeUndefined();
-
-    const stored = await storedSettings();
-    expect(stored.selectedGeneration).toBe("v2");
-    expect(stored.v2.address).toBe(v2Address);
-    expect(
-      stored.v3.address,
-      "changing generation discarded the other generation's connection",
-    ).toBe(v3Address);
+    expect(await readMarker(page), "a save of the connection reloaded the page").toBe(1);
   });
 
   await test.step("a save of the replacement behaviour alone writes neither connection", async () => {
@@ -392,24 +292,25 @@ test("both generations are configured independently, and only a generation chang
     expect(stored.upgradeBehavior, "the behaviour the save named was not stored").toBe(
       otherBehavior,
     );
-    // One form holds both connections and this setting, so a save of the setting alone is where a
-    // write of either stored connection alongside it would show.
-    expect(stored.v3.address, "a behaviour save wrote the v3 address").toBe(before.v3.address);
-    expect(stored.v2.address, "a behaviour save wrote the v2 address").toBe(before.v2.address);
-    expect(stored.v3.keyIsSet, "a behaviour save wrote the v3 key").toBe(before.v3.keyIsSet);
-    expect(stored.v2.keyIsSet, "a behaviour save wrote the v2 key").toBe(before.v2.keyIsSet);
+    // One form holds the connection and this setting, so a save of the setting alone is where a write
+    // of the stored connection alongside it would show.
+    expect(stored.connection.address, "a behaviour save wrote the address").toBe(
+      before.connection.address,
+    );
+    expect(stored.connection.keyIsSet, "a behaviour save wrote the key").toBe(
+      before.connection.keyIsSet,
+    );
   });
 
   await test.step("an address save with the key field blank leaves the stored key set", async () => {
     const after = await openPanel(page, baseUrl);
     const before = await storedSettings();
-    expect(before.selectedGeneration).toBe("v2");
-    expect(before.v2.keyIsSet, "there is no stored key for this step to keep").toBe(true);
+    expect(before.connection.keyIsSet, "there is no stored key for this step to keep").toBe(true);
     // The stored key is never handed back, so the field is blank on every load. Saving from here is
     // what asks for it to be kept.
     await expect(after.keyField).toHaveValue("");
 
-    await after.addressField.fill(v3Address);
+    await after.addressField.fill(OTHER_ADDRESS);
     // The bar drops its report of the last save at the first edit, so the sentence below is this
     // save's and not the one before it.
     await expect(
@@ -421,12 +322,14 @@ test("both generations are configured independently, and only a generation chang
     });
 
     const moved = await storedSettings();
-    expect(moved.v2.address, "the address the save named was not stored").toBe(v3Address);
-    expect(moved.v2.keyIsSet, "a blank key field cleared the stored key").toBe(true);
+    expect(moved.connection.address, "the address the save named was not stored").toBe(
+      OTHER_ADDRESS,
+    );
+    expect(moved.connection.keyIsSet, "a blank key field cleared the stored key").toBe(true);
 
     // Back to the address the steps above stored, which says the same thing a second time and
     // leaves the settings as this spec found them.
-    await after.addressField.fill(v2Address);
+    await after.addressField.fill(address);
     await expect(
       page.getByText("The Whisparr address is not saved yet.", { exact: true }),
     ).toBeVisible();
@@ -436,38 +339,31 @@ test("both generations are configured independently, and only a generation chang
     });
 
     const restored = await storedSettings();
-    expect(restored.v2.address, "the address was not put back").toBe(v2Address);
-    expect(restored.v2.keyIsSet, "a blank key field cleared the stored key").toBe(true);
+    expect(restored.connection.address, "the address was not put back").toBe(address);
+    expect(restored.connection.keyIsSet, "a blank key field cleared the stored key").toBe(true);
   });
 
-  await test.step("discarding an unsaved generation change puts the stored generation back", async () => {
+  await test.step("discarding an unsaved address edit puts the stored address back", async () => {
     const after = await openPanel(page, baseUrl);
-    await expect(draftedGenerationIn(page)).toContainText(GENERATION_LABELS.v2);
+    await expect(after.addressField).toHaveValue(address, { timeout: ATTEMPT_BUDGET_MS });
 
-    await after.selectV3.click();
-    await expect(draftedGenerationIn(page)).toContainText(GENERATION_LABELS.v3);
-    await expect(after.addressField).toHaveValue(v3Address);
-    // The control names the generation it drafts, and the bar says what is outstanding.
+    await after.addressField.fill(OTHER_ADDRESS);
     await expect(
-      page.getByText(
-        "The Whisparr generation is not saved yet. Saving changes the generation Cove uses and reloads the page.",
-        { exact: true },
-      ),
-      "the bar did not name the generation as the unsaved change",
+      page.getByText("The Whisparr address is not saved yet.", { exact: true }),
+      "the bar did not name the address as the unsaved change",
     ).toBeVisible();
 
     await after.discardButton.click();
     await expect(
-      draftedGenerationIn(page),
-      "discarding left the row on the generation that was never saved",
-    ).toContainText(GENERATION_LABELS.v2);
-    await expect(after.addressField).toHaveValue(v2Address);
+      after.addressField,
+      "discarding left the unsaved address in the field",
+    ).toHaveValue(address);
     await expect(after.saveBar).toHaveCount(0);
   });
 
   await test.step("the page's last control is reachable at full scroll while the bar is shown", async () => {
     const after = await openPanel(page, baseUrl);
-    await after.keyField.fill(whisparrPair.apiKey);
+    await after.keyField.fill(whisparr.apiKey);
     await expect(after.saveBar).toBeVisible();
 
     // Every scrollable ancestor to its end. The bar is fixed to the foot of the viewport, so the

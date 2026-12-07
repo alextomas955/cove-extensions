@@ -51,7 +51,6 @@ export {
   extensionRoute,
   SETTLE_DWELL_MS,
   STASHDB_ENDPOINT,
-  THEPORNDB_ENDPOINT,
   WHISPARR_ROOT,
 } from "./contract.mjs";
 
@@ -61,16 +60,13 @@ export {
  * The address is the instance's IN-NETWORK one: the request under test leaves Cove's own process,
  * and a Cove container has no route to the host-published port a test process uses.
  */
-export async function connectWhisparr(api, whisparr, generation) {
-  const credential = {
-    address: whisparr[generation].internalBaseUrl,
-    keyWrite: "replace",
-    apiKey: whisparr.apiKey,
-  };
+export async function connectWhisparr(api, whisparr) {
   const saved = await api.put(extensionRoute("settings"), {
-    selectedGeneration: generation,
-    v3: generation === "v3" ? credential : null,
-    v2: generation === "v2" ? credential : null,
+    connection: {
+      address: whisparr.internalBaseUrl,
+      keyWrite: "replace",
+      apiKey: whisparr.apiKey,
+    },
   });
   if (saved.status !== 200) {
     throw new Error(
@@ -81,10 +77,10 @@ export async function connectWhisparr(api, whisparr, generation) {
 }
 
 /**
- * Creates one Cove studio, optionally carrying the identity rows the connected generation reads.
+ * Creates one Cove studio, optionally carrying the identity rows the connected instance reads.
  *
- * A studio created with no `remoteIds` is the ordinary case rather than a rare one: roughly a tenth
- * of the owner's studios carry no id in the v3 namespace.
+ * A studio created with no `remoteIds` is the ordinary case rather than a rare one: a real library
+ * holds studios that carry no id from the instance's scene source.
  */
 export async function seedCoveStudio(api, { name, remoteIds = [] }) {
   return created(await api.post("/api/studios", { name, remoteIds }), "POST /api/studios");
@@ -96,7 +92,7 @@ export async function seedCovePerformer(api, { name, remoteIds = [] }) {
 }
 
 /**
- * Creates one Cove video, optionally carrying the identity rows the connected generation reads.
+ * Creates one Cove video, optionally carrying the identity rows the connected instance reads.
  *
  * No file: a video carries its identity rows whether or not the library holds a file for it, and the
  * card a status is drawn on is the one the grid draws from the video.
@@ -129,7 +125,7 @@ function created(response, what) {
 }
 
 /**
- * What a started search looks like on the roster, on both generations.
+ * What a started search looks like on the roster.
  *
  * A pattern rather than the command names, so a spec asserting on it names no verb that downloads.
  * Written here rather than in each spec that reads a roster: a spec that copied it would be free to
@@ -166,8 +162,8 @@ async function instanceRead(api, route, expected, holds) {
  * command whose name says it searches.
  */
 export async function whisparrActivity(api) {
-  const commands = await instanceRead(api, "/api/v3/command", "roster", Array.isArray);
-  const queue = await instanceRead(api, "/api/v3/queue", "queue", (json) =>
+  const commands = await instanceRead(api, "/api/v5/command", "roster", Array.isArray);
+  const queue = await instanceRead(api, "/api/v5/queue", "queue", (json) =>
     Number.isInteger(json?.totalRecords),
   );
   return {
@@ -184,13 +180,91 @@ export async function whisparrActivity(api) {
  * no assertion in either spec would notice.
  */
 export async function whisparrAcquisitionSurface(api) {
-  const indexers = await instanceRead(api, "/api/v3/indexer", "list", Array.isArray);
-  const clients = await instanceRead(api, "/api/v3/downloadclient", "list", Array.isArray);
+  const indexers = await instanceRead(api, "/api/v5/indexer", "list", Array.isArray);
+  const clients = await instanceRead(api, "/api/v5/downloadclient", "list", Array.isArray);
   return { indexers: indexers.length, downloadClients: clients.length };
 }
 
 /** One entity as the instance holds it right now, or null where it holds none. */
 export async function whisparrEntity(api, kind, foreignId) {
-  const read = await api.get(`/api/v3/${kind}/${encodeURIComponent(foreignId)}`);
+  const read = await api.get(`/api/v5/${kind}/${encodeURIComponent(foreignId)}`);
   return read.status === 200 ? read.json : null;
+}
+
+const isList = Array.isArray;
+const isHistoryPage = (json) =>
+  Array.isArray(json?.records) && Number.isInteger(json?.totalRecords);
+const historyRoute = (pageSize) =>
+  `/api/v5/history?page=1&pageSize=${String(pageSize)}&sortKey=date&sortDirection=descending`;
+
+/**
+ * What the instance renders an import as. Transcribed rather than read off the instance: the walk
+ * selects on this string, so a reader deriving it would select on whatever the walk selects on.
+ */
+const IMPORTED_EVENT_TYPE = "downloadFolderImported";
+
+/** The instance's own file rows for the catalogue entry an owned file lands on. */
+export const ownedFileRows = (api, entryId) =>
+  instanceRead(api, `/api/v5/moviefile?movieId=${String(entryId)}`, "list", isList);
+
+/** Where the instance itself says it keeps the entry, read off its own row. */
+export async function entryPath(api, entryId) {
+  return (await api.get(`/api/v5/movie/${String(entryId)}`)).json?.path;
+}
+
+/**
+ * Whether the catalogue entry itself reads as holding a file.
+ *
+ * A separate fact from the file rows: a file can be registered and attached to nothing, which leaves
+ * the entry still reading as one the instance holds no file for. The size it reports on disk is a
+ * read of the file rather than of the row that points at one.
+ */
+export async function ownedEntryHoldsFile(api, entryId) {
+  const entry = await instanceRead(
+    api,
+    `/api/v5/movie/${String(entryId)}`,
+    "catalogue entry reporting a size",
+    (json) => Number.isInteger(json?.sizeOnDisk),
+  );
+  return entry.sizeOnDisk > 0;
+}
+
+/** The one scene identifier the instance itself declares, read off a route this extension never calls. */
+export async function declaredSceneIdentifier(api) {
+  const movies = await instanceRead(api, "/api/v5/movie", "list", isList);
+  const declared = movies.map((movie) => movie.stashId).filter(Boolean);
+  if (declared.length !== 1) {
+    throw new Error(
+      `whisparr instance: /api/v5/movie declares ${String(declared.length)} scene identifier(s), so there is nothing single for a channel to agree on: ${JSON.stringify(declared)}`,
+    );
+  }
+  return String(declared[0]);
+}
+
+/** The history records the instance answers with, newest first. */
+export async function historyRows(api, { pageSize = 50 } = {}) {
+  return (await instanceRead(api, historyRoute(pageSize), "history page", isHistoryPage)).records;
+}
+
+/** What the instance itself holds: how many notifications, and how many history records. */
+export async function instanceState(api) {
+  const notifications = await instanceRead(api, "/api/v5/notification", "list", isList);
+  const page = await instanceRead(api, historyRoute(1), "history page", isHistoryPage);
+  return { notifications: notifications.length, historyRecords: page.totalRecords };
+}
+
+/**
+ * The stored event type integer the instance renders an import under, read off what its seeded
+ * history rendered. A row seeded under another number is one the walk correctly ignores.
+ */
+export function historyEventTypeId(whisparr) {
+  const rendered = whisparr.history?.eventTypeNames ?? {};
+  const found = Object.entries(rendered).find(([, name]) => name === IMPORTED_EVENT_TYPE);
+  const id = Number(found?.[0]);
+  if (!Number.isInteger(id)) {
+    throw new Error(
+      `whisparr instance: no seeded row rendered as ${IMPORTED_EVENT_TYPE}; the instance rendered ${JSON.stringify(rendered)}`,
+    );
+  }
+  return id;
 }

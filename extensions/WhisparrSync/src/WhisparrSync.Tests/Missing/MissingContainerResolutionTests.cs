@@ -2,6 +2,7 @@ using Cove.Core.Interfaces;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -52,7 +53,7 @@ public sealed class MissingContainerResolutionTests : IAsyncLifetime
     }
 
     // One choice per request. Transient, each reader inside a request would start the
-    // stored-generation read again and two arms of one request could answer against different
+    // source read again and two arms of one request could answer against different
     // sources. Singleton, a host reconfigured between requests would keep the source the container
     // was built with.
     [Fact]
@@ -73,14 +74,14 @@ public sealed class MissingContainerResolutionTests : IAsyncLifetime
     // The choice a source answers with is the one its own scope holds, so a catalogue read in one
     // arm of a request is the catalogue the other arm reads from.
     [Fact]
-    public async Task ASourceAnswersTheCatalogueItsOwnScopeChose()
+    public void ASourceAnswersTheCatalogueItsOwnScopeChose()
     {
         using var provider = BuildProvider();
         using var scope = provider.CreateScope();
         var source = scope.ServiceProvider.GetRequiredService<ProviderCatalogueSource>();
 
-        var first = await source(TestContext.Current.CancellationToken);
-        var second = await source(TestContext.Current.CancellationToken);
+        var first = source(MetadataSource.StashDb);
+        var second = source(MetadataSource.StashDb);
 
         Assert.Same(first, second);
     }

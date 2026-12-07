@@ -23,7 +23,7 @@ import { GenericContainer, Wait } from "testcontainers";
 import { createApiClient } from "../../lib/apiClient.mjs";
 import { resolveCoveImage, startHarness } from "../../lib/harness.mjs";
 import { resolveExtensionPaths } from "../../lib/resolve-extension.mjs";
-import { whisparrImage } from "../../lib/whisparr-images.mjs";
+import { WHISPARR_IMAGE } from "../../lib/whisparr-images.mjs";
 import { byText } from "../lib/ordering.mjs";
 
 // The compose service name, which is also the hostname a container on that network addresses, and
@@ -142,7 +142,7 @@ function parseCallerOutput(output) {
  */
 async function startCaller(network) {
   return (
-    new GenericContainer(whisparrImage("v3"))
+    new GenericContainer(WHISPARR_IMAGE)
       .withNetworkMode(network)
       .withEntrypoint(["sh", "-c", `echo ${CALLER_READY_LINE}; tail -f /dev/null`])
       // A line the container prints, rather than an elapsed time: a sleep is either short enough to
@@ -259,7 +259,6 @@ export const row = {
     cove: true,
     // No Whisparr instance is involved: the subject is a Cove route and the store behind it. The
     // in-network caller this row starts for itself is a container running nothing.
-    whisparr: [],
     seedHistory: false,
     support: [],
     rootFolder: false,

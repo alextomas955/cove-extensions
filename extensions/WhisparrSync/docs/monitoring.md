@@ -14,9 +14,7 @@ Connect an instance first. See the [Settings reference](./settings.md).
 
 In the row of buttons beside the entity's name, at the left of the row, before Cove's own controls.
 
-The button carries Whisparr's own mark instead of a word, in full colour, and the mark is the
-connected generation's own: purple for Whisparr v3 (Eros), pink for Whisparr v2. Changing which
-generation Cove uses changes the colour of the button. That is expected.
+The button carries Whisparr's own mark instead of a word, in full colour.
 
 The button reads the state from Whisparr each time you open the page. While that read is on its way
 the button is an empty outline and cannot be pressed. Once Whisparr answers:
@@ -43,8 +41,7 @@ the setting it carries.
 | Monitor - new releases only                 | Future Scenes    | A date gate set to the moment you press it. |
 | Monitor - all scenes (queue back-catalogue) | All Scenes       | No date gate.                               |
 
-Whisparr's own two names are what the **Default monitor scope** setting is spelled with, and they are
-the same on both generations.
+Whisparr's own two names are what the **Default monitor scope** setting is spelled with.
 
 **Future Scenes is the default.** It is the option the menu marks, and it is what a request naming
 no scope is treated as.
@@ -55,13 +52,12 @@ Each row draws a glyph and its own name and nothing else. Three things to know b
   scope you choose. What the date gate governs is what a later catalogue read adds.
 - **All Scenes marks the back catalogue wanted.** Every scene Whisparr already lists for the studio
   becomes wanted, which spends indexer traffic and disk.
-- **On Whisparr v3 (Eros), All Scenes is a one-way door.** Changing the scope back to Future Scenes
-  does not undo it: a scene that is already wanted stays wanted. On Whisparr v2 a scope change is
-  retroactive and does rewrite the flags.
+- **All Scenes is a one-way door.** Changing the scope back to Future Scenes does not undo it: a
+  scene that is already wanted stays wanted.
 
 **All Scenes asks you to confirm.** Choosing it opens a confirmation that states how many entities
 the choice covers and what it costs: that it marks every scene Whisparr already lists as wanted,
-and, on Whisparr v3 (Eros), that changing the scope back does not undo it. Nothing is sent until you
+and that changing the scope back does not undo it. Nothing is sent until you
 confirm, and cancelling changes nothing.
 
 Neither scope starts a search. Whisparr acquires what it wants on its own schedule, which is why
@@ -75,11 +71,9 @@ They carry out the same gesture as the rows here, confirmation included. See
 ### A performer
 
 The menu offers one item, **Monitor**, and no scope. Whisparr expresses no future-only
-option for a performer on either generation, so monitoring a performer covers every scene Whisparr
+option for a performer, so monitoring a performer covers every scene Whisparr
 lists for it. That item asks you to confirm for the same reason All Scenes does, and states the same
 cost.
-
-Monitoring a performer needs Whisparr v3 (Eros). On Whisparr v2 the button is disabled and says so.
 
 ## Turn monitoring off
 
@@ -97,12 +91,14 @@ itself. Whisparr Sync has no control that does it.
 The two scope rows stay in the menu once monitoring is on. Choosing one there changes the scope and
 leaves the monitor flag alone.
 
-On Whisparr v3 (Eros) the marked row is the scope the studio is actually set to, read from
-Whisparr's own answer each time the page is opened.
+The marked row is the scope the studio is actually set to, read from Whisparr's own answer each
+time the page is opened.
 
-On Whisparr v2 that answer does not carry a scope, so **no row is marked**. An unmarked pair there
-is not a fault and not a scope of zero: Cove marks none because Whisparr's answer names none, and
-choosing a row still applies that scope.
+**Changing to All Scenes later does not bring back older scenes.** While a studio is at Future
+Scenes, Whisparr does not add a scene released before the date. It adds an exclusion for that scene
+instead, with the reason "studio after date". Those exclusions stay when you change the scope to All
+Scenes, so the older scenes stay out. To get them, remove those exclusions in Whisparr and refresh
+the studio there.
 
 While the studio is not monitored yet, the rows are the monitor gesture rather than a report, and
 Future Scenes is pre-selected as the cheaper of the two.
@@ -141,9 +137,6 @@ The work runs in the background. Its progress and its result appear in Cove's jo
 with a line saying how many were registered, how many Whisparr already held and how many it refused.
 Nothing on the entity page changes while it runs.
 
-Whisparr v3 (Eros) only: no route on Whisparr v2 adds a catalogue item at all, so the row is
-disabled there and says so.
-
 ### Reflect owned
 
 Cove gives each file you already own a second name in a folder it keeps for that entry, inside your
@@ -167,7 +160,7 @@ Whisparr has hard links on and renaming off.
 - With hard links **on** and renaming **off**, Whisparr is asked to take the files in, one of the
   entity's folders at a time.
 - With the hard-link setting **off**, nothing is sent. Every matched file would otherwise be copied
-  in full and use disk twice, and neither Whisparr generation offers a mode that only links.
+  in full and use disk twice, and Whisparr offers no mode that only links.
 - With renaming **on**, nothing is sent either. Whisparr moves what it takes in out of the folder it
   was handed and names it by its own rules, which would undo the linking as it went.
 - When either setting **cannot be read**, nothing is sent, and the reason names which of the two it
@@ -200,14 +193,13 @@ its settings, and its own screens are where the result appears.
 
 Cove decides the reason in this order and shows one reason, not several.
 
-| What you see                                                                       | What it means                                                                                                                                                               |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No Whisparr instance is connected.                                                 | Nothing is configured. Connect an instance on the Whisparr Sync settings tab.                                                                                               |
-| Currently available on Whisparr v3 (Eros)                                          | The connected generation cannot do this. It is the whole button for a performer on Whisparr v2, and it is the row for a single item whose capability that generation lacks. |
-| Cove holds no link for this entity that the connected Whisparr can identify it by. | The entity carries no identifier in the connected generation's namespace, or it carries one that the connected instance's own metadata source does not know.                |
-| Cove holds more than one conflicting link for this entity.                         | Cove holds two links from the same source naming different entities, so neither can be chosen. Remove the ones that do not belong on the entity's page in Cove.             |
-| Cove could not read what Whisparr monitors for this.                               | The read failed. The button says so rather than falling back to its unmonitored appearance, because not knowing is a different fact from Whisparr monitoring nothing.       |
-| Waiting for Whisparr to answer the last thing you asked for.                       | A gesture is still on its way. Every item is disabled until it settles.                                                                                                     |
+| What you see                                                                       | What it means                                                                                                                                                         |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No Whisparr instance is connected.                                                 | Nothing is configured. Connect an instance on the Whisparr Sync settings tab.                                                                                         |
+| Cove holds no link for this entity that the connected Whisparr can identify it by. | The entity carries no identifier from the metadata source your Whisparr uses, or it carries one that the source does not know.                                        |
+| Cove holds more than one conflicting link for this entity.                         | Cove holds two links from the same source naming different entities, so neither can be chosen. Remove the ones that do not belong on the entity's page in Cove.       |
+| Cove could not read what Whisparr monitors for this.                               | The read failed. The button says so rather than falling back to its unmonitored appearance, because not knowing is a different fact from Whisparr monitoring nothing. |
+| Waiting for Whisparr to answer the last thing you asked for.                       | A gesture is still on its way. Every item is disabled until it settles.                                                                                               |
 
 ### What a refused press states
 
@@ -216,7 +208,7 @@ can be monitored here at all. A reason that leaves nothing to offer disables the
 in the control's own name. A reason that leaves the menu open speaks in a sentence beneath the
 control.
 
-The six reasons above are the first kind. They are read when the page opens, so the control is
+The five reasons above are the first kind. They are read when the page opens, so the control is
 already disabled and already carrying its reason before you press anything.
 
 Six more reasons are the second kind. Each of them is one attempt not finishing rather than the
@@ -257,24 +249,11 @@ monitored.
 
 This applies to monitoring, unmonitoring and changing a scope as much as to the three items above.
 
-**About the link:** Whisparr v3 (Eros) identifies against StashDB and Whisparr v2 against
-ThePornDB, so which link an entity needs depends on which generation Cove uses. Studio and performer
-pages already show the entity's link chips, so you can see there which links Cove holds. If you run
-your own metadata provider address, set it under **Metadata provider endpoints** in the
-[Settings reference](./settings.md).
-
-## What each generation can do
-
-|                      | Whisparr v3 (Eros) | Whisparr v2 |
-| -------------------- | ------------------ | ----------- |
-| Monitor a studio     | Yes                | Yes         |
-| Monitor a performer  | Yes                | No          |
-| Add all missing      | Yes                | No          |
-| Reflect owned        | Yes                | Yes         |
-| Search all monitored | Yes                | Yes         |
-
-Each row is what the connected generation can honour. A row a generation cannot honour is shown
-disabled and carries its reason.
+**About the link:** Whisparr identifies against one metadata source, StashDB or ThePornDB, which you
+choose in Whisparr. So which link an entity needs depends on the source your Whisparr uses. Studio
+and performer pages already show the entity's link chips, so you can see there which links Cove
+holds. If you run your own metadata provider address, set it under **Metadata provider endpoints**
+in the [Settings reference](./settings.md).
 
 ## Monitor a whole selection
 
@@ -298,10 +277,10 @@ What you choose runs as one background job. Its progress and its result for each
 Cove's job list, and it ends with Cove's own count of those results. An entity Whisparr now monitors
 counts as succeeded. An entity Whisparr declined counts as failed, and so does one whose answer was
 larger than the extension reads at once, and so does one whose change Whisparr accepted and does not
-report. An entity passed over for a stated reason counts as skipped: no Whisparr instance connected, no usable link, several conflicting links, a capability the
-connected generation lacks, Whisparr offering no quality profile or no library root, or Whisparr no
-longer holding the entry.
-Nothing on the page you are looking at changes when it finishes.
+report. An entity passed over for a stated reason counts as skipped: no Whisparr instance connected,
+no usable link, several conflicting links, Whisparr offering no quality profile or no library root,
+or Whisparr no longer holding the entry. Nothing on the page you are looking at changes when it
+finishes.
 
 An entity counts as succeeded only when Whisparr, read again after the change, says it monitors it.
 An accepted request that left the entity unmonitored counts as failed.

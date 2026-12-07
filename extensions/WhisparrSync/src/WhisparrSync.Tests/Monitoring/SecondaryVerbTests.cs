@@ -8,11 +8,10 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// No search is executed here. Both fixture instances report no indexer and no download client, so a
-// search that did start could find nothing. The grabbing verb is asserted on the body it composes
-// and on the role's reachability. The command payloads are transcribed from the two interface
-// bundles, and the array-versus-scalar split is the subject: a cross-lineage payload is accepted
-// and does nothing.
+// No search is executed here. The fixture instance reports no indexer and no download client, so a
+// search that did start could find nothing. The grabbing verb is asserted on the body it composes.
+// A command payload naming an id member the command does not declare is accepted and does nothing,
+// so the id member each command binds is the subject.
 public sealed class SecondaryVerbTests
 {
     private const string SceneForeignId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
@@ -26,7 +25,7 @@ public sealed class SecondaryVerbTests
     [Fact]
     public void TheSceneAddSuppressesAcquisitionAndNamesTheSceneOnlyMonitorTypeAndTheManualAddMethod()
     {
-        var body = ComposedBody.Of(V3BodyProjector.AddScene(SceneForeignId, Defaults));
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults));
         var addOptions = Assert.IsType<JsonObject>(body["addOptions"]);
 
         Assert.True(addOptions.ContainsKey("searchForMovie"));
@@ -43,7 +42,7 @@ public sealed class SecondaryVerbTests
     [Fact]
     public void EveryComposedSceneAddCarriesTheRootTheTagsAndAUsableProfile()
     {
-        var body = ComposedBody.Of(V3BodyProjector.AddScene(SceneForeignId, Defaults));
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults));
 
         Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
         Assert.Equal("/config/library", body["rootFolderPath"]!.GetValue<string>());
@@ -51,99 +50,25 @@ public sealed class SecondaryVerbTests
         Assert.Equal(4, body["qualityProfileId"]!.GetValue<int>());
         Assert.True(body["monitored"]!.GetValue<bool>());
 
-        // The one guard on this generation: it accepts a zero profile, echoes it back, and the scene
-        // then monitors and can never acquire anything.
+        // The instance accepts a zero profile and echoes it back, and the scene then monitors and can
+        // never acquire anything.
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ComposedBody.Of(V3BodyProjector.AddScene(SceneForeignId, new AddDefaults(0, "/config/library"))));
+            () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, new AddDefaults(0, "/config/library"))));
     }
 
-    // The split is real and silent: a cross-lineage payload is answered as created and does nothing,
-    // so what is asserted is the composed body rather than any status.
+    // A payload naming the wrong id member is answered as created and does nothing, so what is
+    // asserted is the composed body rather than any status.
     [Fact]
-    public void TheRefreshCommandComposesAnArrayOnV3AndAScalarOnV2()
+    public void TheRefreshCommandNamesTheIdArrayOfItsKind()
     {
-        var studio = V3BodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 1);
-        var performer = V3BodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 1);
-        var series = V2BodyProjector.RefreshCatalogue(1);
+        var studio = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 1);
+        var performer = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 1);
 
         Assert.Equal("RefreshStudios", studio["name"]!.GetValue<string>());
         Assert.Equal([1], Assert.IsType<JsonArray>(studio["studioIds"]).Select(id => id!.GetValue<int>()));
         Assert.Equal("RefreshPerformers", performer["name"]!.GetValue<string>());
         Assert.Equal(
             [1], Assert.IsType<JsonArray>(performer["performerIds"]).Select(id => id!.GetValue<int>()));
-
-        Assert.Equal("RefreshSeries", series["name"]!.GetValue<string>());
-        Assert.Null(series["seriesId"] as JsonArray);
-        Assert.Equal(1, series["seriesId"]!.GetValue<int>());
-
-        // Neither generation's own spelling appears in the other's body.
-        Assert.DoesNotContain("seriesId", studio.ToJsonString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("seriesId", performer.ToJsonString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("studioIds", series.ToJsonString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("performerIds", series.ToJsonString(), StringComparison.Ordinal);
-    }
-
-    // No v2 route adds a catalogue item at all, so the capability is absent rather than expressed
-    // differently. Redefining it there as a catalogue refresh would read as an action that did
-    // nothing.
-    [Fact]
-    public void V2DeclaresNoSceneRegistrationRole()
-    {
-        Assert.DoesNotContain(
-            typeof(IWhisparrMissingSceneActing), typeof(WhisparrV2Instance).GetInterfaces());
-        Assert.DoesNotContain(
-            WhisparrCapability.RegisterMissingScenes,
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V2));
-    }
-
-    [Fact]
-    public void V3DeclaresTheSceneRegistrationRole()
-    {
-        Assert.Contains(
-            typeof(IWhisparrMissingSceneActing), typeof(WhisparrV3Instance).GetInterfaces());
-        Assert.Contains(
-            WhisparrCapability.RegisterMissingScenes,
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V3));
-    }
-
-    // Neither generation offers an import mode that only links, so the two cases the verb decides
-    // between are identical on each. The role is asserted off each instance rather than off a
-    // runtime table, and the declared capability array is asserted to agree. v2 was measured
-    // serving all three of the routes this role sends on, at 2.2.0.231.
-    [Fact]
-    public void BothGenerationsDeclareTheReflectOwnedRole()
-    {
-        Assert.Contains(
-            typeof(IWhisparrReflectOwnedActing), typeof(WhisparrV3Instance).GetInterfaces());
-        Assert.Contains(
-            typeof(IWhisparrReflectOwnedActing), typeof(WhisparrV2Instance).GetInterfaces());
-
-        foreach (var generation in new[] { WhisparrGeneration.V3, WhisparrGeneration.V2 })
-        {
-            Assert.Contains(
-                WhisparrCapability.ReflectOwnedFiles,
-                GenerationCapabilities.CapabilitiesOf(generation));
-        }
-    }
-
-    // The same three routes on the generation whose own client composes them. A v2 instance holding
-    // no arm for this role would have sent nothing at all.
-    [Fact]
-    public async Task V2ReachesTheSameThreeReflectOwnedRoutes()
-    {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        using var http = new HttpClient(handler);
-        var acting = (IWhisparrReflectOwnedActing)TestWhisparrClient.Over(
-            http, handler, generation: WhisparrGeneration.V2);
-
-        await acting.ReadHardlinkSettingAsync(TestCt);
-        await acting.ListImportableFilesAsync("/config/library/Vixen & Co", TestCt);
-        await acting.AttachOwnedFilesAsync(
-            new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt);
-
-        Assert.Equal(
-            ["/api/v3/config/mediamanagement", "/api/v3/manualimport", "/api/v3/command"],
-            handler.Requests.Select(request => request.Path));
     }
 
     // Every index rather than the last: a grab issued before the adds would be just as acquiring.
@@ -172,10 +97,10 @@ public sealed class SecondaryVerbTests
         Assert.Equal(
             2,
             client.Acting.Count(
-                call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync)));
+                call => call.Verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.Single(
             client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.RefreshCatalogueAsync));
+            call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
     }
 
     // Read off a stub below the client rather than off the role double.
@@ -186,13 +111,13 @@ public sealed class SecondaryVerbTests
         using var http = new HttpClient(handler);
         var client = TestWhisparrClient.Over(http, handler);
 
-        await ((IWhisparrMissingSceneActing)client).AddSceneAsync(SceneForeignId, Defaults, TestCt);
-        await ((IWhisparrMissingSceneActing)client).RefreshCatalogueAsync(WhisparrEntityKind.Studio, 11, TestCt);
+        await client.AddSceneAsync(SceneForeignId, Defaults, TestCt);
+        await client.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 11, TestCt);
 
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
-        Assert.Equal("/api/v3/movie", handler.Requests[0].Path);
-        Assert.Equal("/api/v3/command", handler.Requests[1].Path);
+        Assert.Equal("/api/v5/movie", handler.Requests[0].Path);
+        Assert.Equal("/api/v5/command", handler.Requests[1].Path);
 
         var add = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[0].Body));
         Assert.Equal(
@@ -222,127 +147,60 @@ public sealed class SecondaryVerbTests
         using var http = new HttpClient(handler);
         var client = TestWhisparrClient.Over(http, handler);
 
-        await ((IWhisparrReflectOwnedActing)client).ReadHardlinkSettingAsync(TestCt);
-        await ((IWhisparrReflectOwnedActing)client).ListImportableFilesAsync("/config/library/Vixen & Co", TestCt);
-        await ((IWhisparrReflectOwnedActing)client).AttachOwnedFilesAsync(new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt);
+        await client.ReadHardlinkSettingAsync(TestCt);
+        await client.ListImportableFilesAsync("/config/library/Vixen & Co", TestCt);
+        await client.AttachOwnedFilesAsync(new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt);
 
-        Assert.Equal("/api/v3/config/mediamanagement", handler.Requests[0].Path);
+        Assert.Equal("/api/v5/config/mediamanagement", handler.Requests[0].Path);
         Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
 
         // The separator, the space and the ampersand are all escaped, so a directory name carrying
         // one names no other route and starts no second query value. The instance was measured
         // resolving this spelling and the percent-encoded-space spelling to the same folder, so the
         // pin is on escaping having happened rather than on which of the two forms it produced.
-        Assert.Equal("/api/v3/manualimport", handler.Requests[1].Path);
+        Assert.Equal("/api/v5/manualimport", handler.Requests[1].Path);
         Assert.Contains(
             "folder=%2fconfig%2flibrary%2fVixen+%26+Co", handler.Targets[1], StringComparison.Ordinal);
 
-        Assert.Equal("/api/v3/command", handler.Requests[2].Path);
+        Assert.Equal("/api/v5/command", handler.Requests[2].Path);
         Assert.Equal(HttpMethod.Post, handler.Requests[2].Method);
         var attach = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[2].Body));
         Assert.Equal("ManualImport", attach["name"]!.GetValue<string>());
         Assert.Equal("copy", attach["importMode"]!.GetValue<string>());
     }
 
+    // Read off a stub below the client. A payload naming the wrong id member is answered as created
+    // and does nothing, so a status says nothing about whether the right shape was sent.
     [Fact]
-    public void V2SearchNamesItsCommandWithAScalarIdAndNoArrayReachesIt()
-    {
-        var series = V2BodyProjector.SearchMonitored(1);
-
-        Assert.Equal("SeriesSearch", series["name"]!.GetValue<string>());
-        Assert.Null(series["seriesId"] as JsonArray);
-        Assert.Equal(1, series["seriesId"]!.GetValue<int>());
-        Assert.DoesNotContain("[", series.ToJsonString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("studioIds", series.ToJsonString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("performerIds", series.ToJsonString(), StringComparison.Ordinal);
-    }
-
-    // Read off a stub below the client. A cross-lineage payload is answered as created and does
-    // nothing, so a status says nothing about whether the right shape was sent.
-    [Fact]
-    public async Task EachGenerationsSearchBodyIsChosenInsideTheSeam()
+    public async Task TheSearchBodyIsComposedInsideTheSeam()
     {
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.Created, EmptyEntity);
         using var http = new HttpClient(handler);
-        var v3Grabbing = (IWhisparrSearchGrabbing)TestWhisparrClient.Over(http, handler);
-        var v2Grabbing = (IWhisparrSearchGrabbing)TestWhisparrClient.Over(
-            http, handler, generation: WhisparrGeneration.V2);
+        var grabbing = TestWhisparrClient.Over(http, handler);
 
-        await v3Grabbing.SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], TestCt);
-        await v2Grabbing.SearchMonitoredAsync(WhisparrEntityKind.Studio, [3], TestCt);
+        await grabbing.SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], TestCt);
 
-        Assert.All(handler.Requests, request => Assert.Equal("/api/v3/command", request.Path));
-
-        var v3 = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[0].Body));
-        Assert.Equal("StudiosSearch", v3["name"]!.GetValue<string>());
-        Assert.Equal([4], Assert.IsType<JsonArray>(v3["studioIds"]).Select(id => id!.GetValue<int>()));
-
-        var v2 = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[1].Body));
-        Assert.Equal("SeriesSearch", v2["name"]!.GetValue<string>());
-        Assert.Equal(3, v2["seriesId"]!.GetValue<int>());
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("/api/v5/command", request.Path);
+        var studio = Assert.IsType<JsonObject>(JsonNode.Parse(request.Body));
+        Assert.Equal("StudiosSearch", studio["name"]!.GetValue<string>());
+        Assert.Equal([4], Assert.IsType<JsonArray>(studio["studioIds"]).Select(id => id!.GetValue<int>()));
 
         // The performer command names its own id array, and an undefined kind composes nothing
         // rather than defaulting to the studio's shape.
-        var performer = V3BodyProjector.SearchMonitored(WhisparrEntityKind.Performer, 1);
+        var performer = WhisparrBodyProjector.SearchMonitored(WhisparrEntityKind.Performer, 1);
         Assert.Equal("PerformersSearch", performer["name"]!.GetValue<string>());
         Assert.Equal(
             [1], Assert.IsType<JsonArray>(performer["performerIds"]).Select(id => id!.GetValue<int>()));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => V3BodyProjector.SearchMonitored((WhisparrEntityKind)(-1), 1));
-
-        // A lineage this product does not manage composes nothing rather than defaulting to either
-        // generation's shape: there is no instance for it, so no grabbing role can be obtained.
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => TestWhisparrClient.Over(
-                http, handler, generation: (WhisparrGeneration)(-1)));
+            () => WhisparrBodyProjector.SearchMonitored((WhisparrEntityKind)(-1), 1));
     }
 
-    // Both managed generations declare the role, so absence is not what keeps a monitoring path
-    // from grabbing. A lineage this product does not manage declares nothing at all.
+    // Read back through the policy a request goes through rather than off the table it reads.
     [Fact]
-    public void TheSearchVerbIsReachedThroughItsOwnRoleAndAnUnmanagedLineageDeclaresNone()
-    {
-        var client = Recorder();
-
-        foreach (var instance in new[] { typeof(WhisparrV3Instance), typeof(WhisparrV2Instance) })
-        {
-            Assert.Contains(typeof(IWhisparrSearchGrabbing), instance.GetInterfaces());
-        }
-
-        foreach (var generation in new[] { WhisparrGeneration.V3, WhisparrGeneration.V2 })
-        {
-            Assert.Contains(
-                WhisparrCapability.SearchMonitored,
-                GenerationCapabilities.CapabilitiesOf(generation));
-        }
-
-        Assert.Empty(GenerationCapabilities.CapabilitiesOf((WhisparrGeneration)(-1)));
-        Assert.Empty(client.Verbs);
-    }
-
-    // Read back through the policy a request goes through rather than off the table it reads, with a
-    // live implementation standing behind each declaration.
-    [Fact]
-    public void TheGrabbingClassGetsOneAttemptOverALiveImplementation()
-    {
-        Assert.Equal(
+    public void TheGrabbingClassGetsOneAttempt()
+        => Assert.Equal(
             WhisparrRetryPolicy.NoRetry, WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Grab));
-        Assert.Equal(
-            [
-                nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync),
-                nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
-            ],
-            OutboundSeam.MembersOf(WhisparrVerbClass.Grab));
-        Assert.Contains(typeof(IWhisparrSearchGrabbing), typeof(WhisparrV3Instance).GetInterfaces());
-        Assert.Contains(
-            typeof(IWhisparrSceneSearchGrabbing), typeof(WhisparrV3Instance).GetInterfaces());
-
-        // The separation is stronger on the generation that keeps no scene record: the per-scene
-        // search is physically absent from that instance rather than absent from a lookup table.
-        Assert.Contains(typeof(IWhisparrSearchGrabbing), typeof(WhisparrV2Instance).GetInterfaces());
-        Assert.DoesNotContain(
-            typeof(IWhisparrSceneSearchGrabbing), typeof(WhisparrV2Instance).GetInterfaces());
-    }
 
     // Driven through the mounted route rather than through a projector: the function stating the
     // rule is private to the API, so a projector call would assert something no user reaches.
@@ -360,7 +218,7 @@ public sealed class SecondaryVerbTests
 
         Assert.Equal(MonitorRefusalKind.InstanceHoldsNoSuchEntity, view.Refusal);
         Assert.DoesNotContain(
-            nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.SearchMonitoredAsync), host.Client.Verbs);
     }
 
     // The expected kind is written out rather than read off the other route, so the two are pinned
@@ -380,19 +238,19 @@ public sealed class SecondaryVerbTests
 
     private const string EmptyEntity = """{"id":1}""";
 
+    private static RecordingWhisparrClient Recorder()
+        => new RecordingWhisparrClient()
+            .Answering(nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":11}"""))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, """{"id":11}"""));
 
     // The instance answers the held read as not holding the entity. The stored 404 is the instance's
     // own answer rather than one this product composed, which is what makes the reading a fact read
     // off the wire.
-    private static RecordingWhisparrV3Client Recorder()
-        => new(RecordingWhisparrCore.Json(201, """{"id":11}"""));
-
     private static async Task<MonitorHost> AbsentEntityHost()
     {
         var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync), MonitorHost.Json(404, EmptyEntity));
+            nameof(IWhisparrClient.ReadStudioAsync), MonitorHost.Json(404, EmptyEntity));
         return host;
     }
-
 }

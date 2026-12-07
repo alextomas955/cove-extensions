@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
@@ -26,14 +27,16 @@ public sealed class MissingKindCoverageTests
         var catalogue = new StubProviderCatalogue(ScenesNamed("one", "two"));
         var names = new StubEntityNames();
 
-        var instance = new StubInstanceCatalogue("one", "two");
+        var instance = new RecordingWhisparrClient().Listing("an-entity", "one", "two");
 
         var view = await PlannerOver(catalogue, identity: "an-entity", names: names)
             .PlanAsync(Request(kind), Context(instance), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.None, view.Refusal);
         Assert.Equal(2, view.Cards.Count);
-        Assert.Equal(1, instance.Reads);
+        Assert.Equal(
+            [nameof(IWhisparrClient.ReadEntityCatalogueAsync), nameof(IWhisparrClient.ReduceExclusionsAsync)],
+            instance.Verbs);
 
         // The library already named it, so the name lookup is not the step that answered.
         Assert.Empty(names.Reads);
@@ -48,7 +51,7 @@ public sealed class MissingKindCoverageTests
         var names = new StubEntityNames(new EntityName("Vixen", ["Vixen Media"]));
 
         var view = await PlannerOver(catalogue, identity: null, names: names)
-            .PlanAsync(Request(kind), Context(new StubInstanceCatalogue("one")), NullLogger.Instance, TestCt);
+            .PlanAsync(Request(kind), Context(new RecordingWhisparrClient().Listing("looked-up", "one")), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.None, view.Refusal);
         Assert.Single(view.Cards);
@@ -100,12 +103,12 @@ public sealed class MissingKindCoverageTests
             Filters: new Dictionary<string, string>(),
             MenusAlreadyHeld: true);
 
-    private static MissingPageContext Context(StubInstanceCatalogue? instance = null)
+    private static MissingPageContext Context(RecordingWhisparrClient? instance = null)
         => new(
-            new WhisparrBinding(WhisparrGeneration.V3, SomeInstance, SomeKey),
+            new WhisparrBinding(SomeInstance, SomeKey),
+            MetadataSource.StashDb,
             new ResolvedProvider(StashDb, "a-key", 240),
-            ExclusionReading: null,
-            instance ?? new StubInstanceCatalogue());
+            instance ?? new RecordingWhisparrClient());
 
     private static MissingPagePlanner PlannerOver(
         StubProviderCatalogue catalogue, string? identity, StubEntityNames names)

@@ -23,7 +23,7 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureKind.Unreachable,
             ConnectionFailureClassifier.Classify(ConnectionObservation.TransportFailed(failure)));
 
-    // Both Whisparr generations answer a rejected key with 401 and an empty content-type, so a
+    // Whisparr answers a rejected key with 401 and an empty content-type, so a
     // table that tested content type before status would read this input as not the API.
     [Theory]
     [InlineData(null)]
@@ -41,9 +41,9 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(403, contentType: null, document: null)));
 
-    // A wrong address, and an unknown path at the site root, both answer 200 text/html on either
-    // build, so a status test cannot reach this. An empty content-type on a non-401 lands here too,
-    // the measured shape of a 404 under /api/v3.
+    // A wrong address, and an unknown path at the site root, both answer 200 text/html, so a
+    // status test cannot reach this. An empty content-type on a non-401 lands here too,
+    // the measured shape of a 404 under /api/v5.
     [Theory]
     [InlineData(200, "text/html")]
     [InlineData(200, "text/html; charset=utf-8")]
@@ -109,26 +109,28 @@ public sealed class ConnectionFailureClassifierTests
     public void Step5_ThisProductsOwnName_PassesThrough(string appName)
         => Assert.Equal(
             ConnectionFailureKind.Connected,
-            ConnectionFailureClassifier.Classify(Answered(Document("3.3.8.1097", "eros", appName))));
+            ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.320", "develop", appName))));
 
     [Theory]
     [InlineData("1.0.0.1")]
+    [InlineData("2.2.0.231")]
+    [InlineData("3.3.8.1097")]
     [InlineData("4.0.0.1")]
+    [InlineData("6.0.0.1")]
     [InlineData("not-a-version")]
     public void Step6_AMajorThisProductDoesNotManage_IsVersionNotManaged(string version)
         => Assert.Equal(
             ConnectionFailureKind.VersionNotManaged,
-            ConnectionFailureClassifier.Classify(Answered(Document(version, "eros", "Whisparr"))));
+            ConnectionFailureClassifier.Classify(Answered(Document(version, "develop", "Whisparr"))));
 
-    // Both rows carry the same branch because the classifier reads the version major and nothing
-    // else. A disagreeing branch is the detector's finding, not a reason to refuse.
+    // The classifier reads the version major and nothing else, so a branch is not a reason to refuse.
     [Theory]
-    [InlineData("3.3.8.1097")]
-    [InlineData("2.2.0.231")]
-    public void Step7_AManagedMajor_IsConnected(string version)
+    [InlineData("5.0.0.320", "develop")]
+    [InlineData("5.0.0.320", "main")]
+    public void Step7_AManagedMajor_IsConnected(string version, string branch)
         => Assert.Equal(
             ConnectionFailureKind.Connected,
-            ConnectionFailureClassifier.Classify(Answered(Document(version, "eros", "Whisparr"))));
+            ConnectionFailureClassifier.Classify(Answered(Document(version, branch, "Whisparr"))));
 
     // The measured content types, including the form with no space after the semicolon, which a
     // comparison against the raw header string would miss.
@@ -157,8 +159,8 @@ public sealed class ConnectionFailureClassifierTests
                 ConnectionObservation.TransportFailed(ConnectionTransportFailure.NoResponse)),
             ConnectionFailureClassifier.Classify(ConnectionObservation.Answered(401, null, null)),
             ConnectionFailureClassifier.Classify(ConnectionObservation.Answered(200, "text/html", null)),
-            ConnectionFailureClassifier.Classify(Answered(Document("9.0.0.1", "eros", "Whisparr"))),
-            ConnectionFailureClassifier.Classify(Answered(Document("3.3.8.1097", "eros", "Whisparr"))),
+            ConnectionFailureClassifier.Classify(Answered(Document("9.0.0.1", "develop", "Whisparr"))),
+            ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.320", "develop", "Whisparr"))),
         };
 
         Assert.Equal(Enum.GetValues<ConnectionFailureKind>().Order(), reached.Order());
@@ -168,5 +170,5 @@ public sealed class ConnectionFailureClassifierTests
         => ConnectionObservation.Answered(200, JsonContentType, document);
 
     private static WhisparrStatusDocument Document(string version, string branch, string appName)
-        => new(version, branch, appName, true, true, true, true);
+        => new(version, branch, appName);
 }

@@ -1,4 +1,4 @@
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
@@ -8,7 +8,7 @@ public sealed class LibrarySceneIdentityPortTests
     // A different spelling from the stored one, naming the same source.
     private const string StandardStashDbAddress = "https://stashdb.org/graphql";
 
-    // A spelling belonging to the other generation's namespace.
+    // A spelling belonging to the other source's namespace.
     private const string OtherNamespaceEndpoint = "theporndb.net/graphql";
 
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
@@ -67,7 +67,7 @@ public sealed class LibrarySceneIdentityPortTests
 
         var carried = new List<string>();
         await foreach (var row in host.LibraryScenes.SceneIdentitiesByFolder(
-            WhisparrGeneration.V3, ["/library"], TestCt))
+            MetadataSource.StashDb, ["/library"], TestCt))
         {
             if (row.RemoteId is { } remoteId)
             {
@@ -85,7 +85,7 @@ public sealed class LibrarySceneIdentityPortTests
     {
         var folders = new List<string>();
         await foreach (var row in host.LibraryScenes.SceneIdentitiesByFolder(
-            WhisparrGeneration.V3, rootOrder, TestCt))
+            MetadataSource.StashDb, rootOrder, TestCt))
         {
             if (row.Folder is { } folder && !folders.Contains(folder, StringComparer.Ordinal))
             {
@@ -196,7 +196,7 @@ public sealed class LibrarySceneIdentityPortTests
     {
         var answered = new List<string>();
         await foreach (var identity in host.LibraryScenes
-            .SceneIdentities(WhisparrGeneration.V3, TestCt)
+            .SceneIdentities(MetadataSource.StashDb, TestCt)
             .WithCancellation(TestCt))
         {
             answered.Add(identity);
@@ -207,5 +207,5 @@ public sealed class LibrarySceneIdentityPortTests
     }
 
     private static Task<int> UnidentifiedAsync(MonitorHost host)
-        => host.LibraryScenes.CountUnidentifiedAsync(WhisparrGeneration.V3, TestCt);
+        => host.LibraryScenes.CountUnidentifiedAsync(MetadataSource.StashDb, TestCt);
 }

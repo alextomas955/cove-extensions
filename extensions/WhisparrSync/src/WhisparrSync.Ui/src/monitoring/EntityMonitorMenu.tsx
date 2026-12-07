@@ -2,7 +2,7 @@
  * The menu the entity control opens: every monitoring choice for one entity, and nothing else.
  *
  * Presentational. Every value arrives as a prop and the item set arrives already decided, so this
- * module computes nothing about capabilities or scopes and runs with no host and no network.
+ * module computes nothing about items or scopes and runs with no host and no network.
  *
  * No count is drawn. Whisparr's catalogue count is unstable while a refresh runs, so a number here
  * would be wrong through no fault of this product.

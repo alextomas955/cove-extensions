@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   ACTION_REFRESH,
   CONNECT_NOT_CONFIGURED,
-  SYNC_ALSO_LINKS_WHAT_YOU_OWN,
   SYNC_ALREADY_RUNNING,
   SYNC_COUNT,
   SYNC_DOWNLOADS_NOTHING,
@@ -11,26 +10,15 @@ import {
   SYNC_IS_STARTING,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
-  SYNC_REGISTERS_THE_SCENES_YOU_OWN,
-  SYNC_REGISTERS_THE_STUDIOS_YOU_OWN,
-  SYNC_SITE_ALSO_LINKS_WHAT_YOU_OWN,
-  SYNC_SITE_DOWNLOADS_NOTHING,
-  SYNC_SITE_NEEDS_A_COUNT_FIRST,
-  SYNC_SITE_SKIPPED_CANNOT_BE_REGISTERED,
-  SYNC_SKIPPED_CANNOT_BE_REGISTERED,
 } from "../common/ui/copy";
 import {
   countControl,
   monitorToggleReason,
   syncConfirmation,
   syncDisabledReason,
-  syncSentences,
   type SyncControlState,
   type SyncCounts,
 } from "./syncLibraryLogic";
-
-const SCENES = syncSentences("scenes");
-const SITES = syncSentences("sites");
 
 describe("the count control's name and its one reason", () => {
   // A failed count is not a reason to dim the control, or the reader has nothing to retry with, so
@@ -79,25 +67,24 @@ const PRESSABLE: SyncControlState = {
   starting: false,
   counts: LIBRARY,
   monitorAlso: false,
-  sentences: SCENES,
 };
 
 describe("the confirmation names the figures and the consequence", () => {
   // Transcribed by hand. One composed from the module's own clauses would always agree with it.
   it("names what it covers and what it skips, and that it monitors nothing", () => {
-    expect(syncConfirmation(LIBRARY, false, SCENES)).toBe(
+    expect(syncConfirmation(LIBRARY, false)).toBe(
       "Offers 5,898 scenes to Whisparr, skipping 1,648 it can't identify. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
     );
   });
 
   it("names what monitoring does, and what it does not do by itself", () => {
-    expect(syncConfirmation(LIBRARY, true, SCENES)).toBe(
+    expect(syncConfirmation(LIBRARY, true)).toBe(
       "Offers 5,898 scenes to Whisparr, skipping 1,648 it can't identify. Each is marked monitored. Monitoring a scene downloads nothing by itself. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
     );
   });
 
   it("reads as one scene at one, and drops the skip clause where nothing is skipped", () => {
-    expect(syncConfirmation(ONE_SCENE, false, SCENES)).toBe(
+    expect(syncConfirmation(ONE_SCENE, false)).toBe(
       "Offers 1 scene to Whisparr. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
     );
   });
@@ -107,7 +94,6 @@ describe("the confirmation names the figures and the consequence", () => {
       syncConfirmation(
         { notYetThere: 4, alreadyThere: 0, skipped: 1, withNoFileRecorded: 0 },
         false,
-        SCENES,
       ),
     ).toBe(
       "Offers 4 scenes to Whisparr, skipping 1 it can't identify. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
@@ -116,120 +102,38 @@ describe("the confirmation names the figures and the consequence", () => {
 
   // This clause has to hold at every size, so three assertions rather than one loop over sizes.
   it("says registering downloads nothing where nothing is offered", () => {
-    expect(syncConfirmation(NOTHING, false, SCENES)).toContain(SYNC_DOWNLOADS_NOTHING);
+    expect(syncConfirmation(NOTHING, false)).toContain(SYNC_DOWNLOADS_NOTHING);
   });
 
   it("says registering downloads nothing at one scene", () => {
-    expect(syncConfirmation(ONE_SCENE, true, SCENES)).toContain(SYNC_DOWNLOADS_NOTHING);
+    expect(syncConfirmation(ONE_SCENE, true)).toContain(SYNC_DOWNLOADS_NOTHING);
   });
 
   it("says registering downloads nothing at library scale", () => {
-    expect(syncConfirmation(LIBRARY, true, SCENES)).toContain(SYNC_DOWNLOADS_NOTHING);
+    expect(syncConfirmation(LIBRARY, true)).toContain(SYNC_DOWNLOADS_NOTHING);
   });
 
   // Transcribed by hand, as the pins beside it are.
   it("names what is still to hand over ahead of what the run does", () => {
-    expect(syncConfirmation(FULLY_HELD_WITH_FILES_OUTSTANDING, false, SCENES)).toBe(
+    expect(syncConfirmation(FULLY_HELD_WITH_FILES_OUTSTANDING, false)).toBe(
       "Offers 5,898 scenes to Whisparr, skipping 1,648 it can't identify. 7 of those have no file in Whisparr yet. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
     );
   });
 
   it("reads as a singular sentence at one", () => {
-    expect(syncConfirmation({ ...FULLY_HELD, withNoFileRecorded: 1 }, false, SCENES)).toContain(
+    expect(syncConfirmation({ ...FULLY_HELD, withNoFileRecorded: 1 }, false)).toContain(
       "1 of those has no file in Whisparr yet.",
     );
   });
 
   it("leaves the clause out where the instance records a file for everything it holds", () => {
-    expect(syncConfirmation(FULLY_HELD, false, SCENES)).not.toContain("with no file recorded");
+    expect(syncConfirmation(FULLY_HELD, false)).not.toContain("with no file recorded");
   });
 
   it("names no figure to offer where nothing was counted", () => {
-    expect(syncConfirmation(NOTHING, false, SCENES)).toBe(
+    expect(syncConfirmation(NOTHING, false)).toBe(
       "Offers 0 scenes to Whisparr. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
     );
-  });
-});
-
-const STUDIOS: SyncCounts = {
-  notYetThere: 405,
-  alreadyThere: 7,
-  skipped: 12,
-  withNoFileRecorded: 0,
-};
-const ONE_STUDIO: SyncCounts = {
-  notYetThere: 1,
-  alreadyThere: 0,
-  skipped: 0,
-  withNoFileRecorded: 0,
-};
-
-describe("the confirmation reads in studios where the run registers studios", () => {
-  // Transcribed by hand, as the scene set's own pins are.
-  it("names what it covers and what it skips, and that it monitors nothing", () => {
-    expect(syncConfirmation(STUDIOS, false, SITES)).toBe(
-      "Offers 412 studios to Whisparr, skipping 12 it can't identify. Nothing is monitored. Each then gets a folder of second names for your files, costing no disk and moving nothing. Handing those over needs Whisparr's hard links on and renaming off. Registering a studio downloads nothing.",
-    );
-  });
-
-  // Monitoring marks scenes, not studios. The studios are registered and the scenes on them
-  // carry the flag.
-  it("names the scenes monitoring reaches on those studios", () => {
-    expect(syncConfirmation(STUDIOS, true, SITES)).toBe(
-      "Offers 412 studios to Whisparr, skipping 12 it can't identify. The scenes you own on them are marked monitored. Monitoring a scene downloads nothing by itself. Each then gets a folder of second names for your files, costing no disk and moving nothing. Handing those over needs Whisparr's hard links on and renaming off. Registering a studio downloads nothing.",
-    );
-  });
-
-  it("reads as one studio at one, and drops the skip clause where nothing is skipped", () => {
-    expect(syncConfirmation(ONE_STUDIO, false, SITES)).toBe(
-      "Offers 1 studio to Whisparr. Nothing is monitored. Each then gets a folder of second names for your files, costing no disk and moving nothing. Handing those over needs Whisparr's hard links on and renaming off. Registering a studio downloads nothing.",
-    );
-  });
-
-  it("names no figure to offer where nothing was counted", () => {
-    expect(syncConfirmation(NOTHING, false, SITES)).toBe(
-      "Offers 0 studios to Whisparr. Nothing is monitored. Each then gets a folder of second names for your files, costing no disk and moving nothing. Handing those over needs Whisparr's hard links on and renaming off. Registering a studio downloads nothing.",
-    );
-  });
-
-  it("says registering downloads nothing where nothing is offered", () => {
-    expect(syncConfirmation(NOTHING, false, SITES)).toContain(SYNC_SITE_DOWNLOADS_NOTHING);
-  });
-
-  it("says registering downloads nothing at one studio", () => {
-    expect(syncConfirmation(ONE_STUDIO, true, SITES)).toContain(SYNC_SITE_DOWNLOADS_NOTHING);
-  });
-
-  it("says registering downloads nothing at library scale", () => {
-    expect(syncConfirmation(STUDIOS, true, SITES)).toContain(SYNC_SITE_DOWNLOADS_NOTHING);
-  });
-});
-
-describe("the set is chosen by what the read says the run registers", () => {
-  it("states studios where the read says sites", () => {
-    expect(syncSentences("sites").description).toBe(SYNC_REGISTERS_THE_STUDIOS_YOU_OWN);
-    expect(syncSentences("sites").skippedRemedy).toBe(SYNC_SITE_SKIPPED_CANNOT_BE_REGISTERED);
-    expect(syncSentences("sites").needsACountFirst).toBe(SYNC_SITE_NEEDS_A_COUNT_FIRST);
-    expect(syncSentences("sites").nothingLeftToSync).toBeNull();
-  });
-
-  it("states scenes where the read says scenes", () => {
-    expect(syncSentences("scenes").description).toBe(SYNC_REGISTERS_THE_SCENES_YOU_OWN);
-    expect(syncSentences("scenes").skippedRemedy).toBe(SYNC_SKIPPED_CANNOT_BE_REGISTERED);
-    expect(syncSentences("scenes").needsACountFirst).toBe(SYNC_NEEDS_A_COUNT_FIRST);
-    expect(syncSentences("scenes").nothingLeftToSync).toBe(SYNC_NOTHING_LEFT_TO_SYNC);
-  });
-
-  // Each run does something different with the files, and both sets say what theirs does. An
-  // empty sentence leaves a reader on one generation told nothing about their own files.
-  it("states a linking sentence on both sets, and a different one on each", () => {
-    expect(syncSentences("sites").alsoLinks).toBe(SYNC_SITE_ALSO_LINKS_WHAT_YOU_OWN);
-    expect(syncSentences("scenes").alsoLinks).toBe(SYNC_ALSO_LINKS_WHAT_YOU_OWN);
-  });
-
-  // Before any read has answered there is nothing to choose on, so the scene set stands.
-  it("states scenes before any read has answered", () => {
-    expect(syncSentences(null)).toEqual(syncSentences("scenes"));
   });
 });
 
@@ -296,29 +200,6 @@ describe("the sync control states one reason at a time", () => {
         monitorAlso: false,
       }),
     ).toBeNull();
-  });
-
-  it("says the same in studios where the run registers studios", () => {
-    expect(
-      syncDisabledReason({
-        ...PRESSABLE,
-        sentences: SITES,
-        counts: FULLY_HELD_WITH_FILES_OUTSTANDING,
-      }),
-    ).toBeNull();
-  });
-
-  it("states its reasons in studios where the run registers studios", () => {
-    expect(syncDisabledReason({ ...PRESSABLE, sentences: SITES, counts: null })).toBe(
-      SYNC_SITE_NEEDS_A_COUNT_FIRST,
-    );
-  });
-
-  // What the instance publishes per site is whether it recorded any file, so a site holding five of
-  // the reader's files with one recorded reads as done. Closing the control on that figure leaves
-  // files that were never handed over, with nothing saying so.
-  it("stays available on the site pass however the figures read", () => {
-    expect(syncDisabledReason({ ...PRESSABLE, sentences: SITES, counts: FULLY_HELD })).toBeNull();
   });
 });
 

@@ -2,8 +2,8 @@
 // worker because creating a network raises a host address event, and no browser exists yet.
 //
 // One network per parallel slot, not one for the whole run. A network is a DNS namespace, and the
-// fixtures reach each other by name: `stashdb.org` for the metadata stub, `metadata-stub`, the
-// indexer and the download client. Those names are fixed on purpose - the stub answering to
+// fixtures reach each other by name: `stashdb.org` for the metadata stub, the indexer and the
+// download client. Those names are fixed on purpose - the stub answering to
 // `stashdb.org` is how the product's own configured endpoint resolves to it - so on one shared
 // namespace every worker's stub answered to the same name and the daemon handed out whichever it
 // liked. A worker then reached another worker's stub, instance or Cove, and the spec waited out its

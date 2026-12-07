@@ -20,7 +20,7 @@
 //     week was incorrect" and drops the item. Wed = 2025-01-01.
 //   - the release must carry a caps-mapped category (2000/6000), not a bare subcategory, or it is
 //     filtered out as "no results in the configured categories".
-//   - this generation parses a scene release as "Site - Date - Title", so the title needs that shape.
+//   - the instance parses a scene release as "Site - Date - Title", so the title needs that shape.
 //   - the indexer must be provisioned with enableInteractiveSearch true; the schema default is false
 //     and an interactive search then reports "0 active indexers".
 import { GenericContainer, Wait } from "testcontainers";

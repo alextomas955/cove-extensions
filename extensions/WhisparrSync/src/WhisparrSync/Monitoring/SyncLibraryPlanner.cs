@@ -5,13 +5,11 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
-// The classification travels with the answer rather than being derived here, because the two
-// passes establish it from different requests: the scene pass reads it off the add's own refusal,
-// the site pass off the read that precedes the add.
+// The classification travels with the answer rather than being derived here: it is read off the
+// add's own refusal.
 //
 // InstanceId is read off the answer the offer already has, so reaching the entry afterwards costs
-// no further request. Root is null on the scene pass, which registers a scene under a site the
-// instance already placed.
+// no further request. Root is null where the offer composed no root of its own.
 internal sealed record SyncRegistration(
     SceneRegistration Registration,
     WhisparrResponse? Answer,
@@ -25,12 +23,9 @@ internal sealed record SyncRegistration(
             MonitoringProjector.EntityIdIn(answered?.Body));
 }
 
-// Counts only: one entry can carry any number of scenes, so a member listing them would grow with
-// the library. The three failures are counted apart because a reader acts on them differently:
-// Unnumbered is a scene the provider names no number for, Unresolved one the instance holds no row
-// for or would not answer about, Refused the instance declining to flag a row it holds.
-internal readonly record struct SceneMonitorTally(
-    int Monitored, int Unnumbered, int Unresolved, int Refused)
+// Counts only, so nothing here grows with the library. Refused is the instance declining to flag a
+// row it holds.
+internal readonly record struct SceneMonitorTally(int Monitored, int Refused)
 {
     internal static SceneMonitorTally Nothing => default;
 
@@ -40,17 +35,11 @@ internal readonly record struct SceneMonitorTally(
         => answer is not null
             && answer.Refusal is MonitorRefusalKind.None
             && MonitoringProjector.AcceptedStatus(answer.StatusCode) is MonitorRefusalKind.None
-                ? new SceneMonitorTally(1, 0, 0, 0)
-                : new SceneMonitorTally(0, 0, 0, 1);
-
-    internal int NotMonitored => Unnumbered + Unresolved + Refused;
+                ? new SceneMonitorTally(1, 0)
+                : new SceneMonitorTally(0, 1);
 
     internal SceneMonitorTally Plus(SceneMonitorTally other)
-        => new(
-            Monitored + other.Monitored,
-            Unnumbered + other.Unnumbered,
-            Unresolved + other.Unresolved,
-            Refused + other.Refused);
+        => new(Monitored + other.Monitored, Refused + other.Refused);
 }
 
 internal enum SyncLibraryRunOutcome
@@ -75,8 +64,6 @@ internal sealed record SyncLibraryRun(
     int Refused,
     int Monitored,
     int MonitorRefused,
-    int Unnumbered,
-    int Unresolved,
     int Offered,
     int Moved,
     int SplitAcrossRoots,
@@ -132,7 +119,6 @@ internal static class SyncLibraryPlanner
     // disposed in one scope: the host clears a unit's state only on disposal, so a run disposing
     // none leaves an entry per scene in a host dictionary.
     internal static async Task<SyncLibraryRun> RunAsync<TIdentity>(
-        SyncRegisters registers,
         SyncLibrarySource<TIdentity> source,
         IJobProgress progress,
         CancellationToken ct,
@@ -156,11 +142,11 @@ internal static class SyncLibraryPlanner
             // given no ending.
             if (total == 0)
             {
-                return Ending(Nothing, monitors, registers, progress);
+                return Ending(Nothing, monitors, progress);
             }
 
             progress.DeclareUnitCount(total);
-            await OfferAsync(registers, source, walking, total, tally, progress, ct)
+            await OfferAsync(source, walking, total, tally, progress, ct)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -168,11 +154,11 @@ internal static class SyncLibraryPlanner
             // Cancelled rather than failed: what was registered before the stop is in the instance's
             // catalogue and there is nothing to undo.
             return Ending(
-                tally.Ended(SyncLibraryRunOutcome.Cancelled), monitors, registers, progress);
+                tally.Ended(SyncLibraryRunOutcome.Cancelled), monitors, progress);
         }
 
         return Ending(
-            tally.Ended(SyncLibraryRunOutcome.Completed), monitors, registers, progress);
+            tally.Ended(SyncLibraryRunOutcome.Completed), monitors, progress);
     }
 
     private static async Task<int> CountAsync<TIdentity>(
@@ -191,7 +177,6 @@ internal static class SyncLibraryPlanner
     }
 
     private static async Task OfferAsync<TIdentity>(
-        SyncRegisters registers,
         SyncLibrarySource<TIdentity> source,
         SyncLibraryWalk<TIdentity> walk,
         int total,
@@ -213,7 +198,7 @@ internal static class SyncLibraryPlanner
             }
 
             offered++;
-            var line = LineFor(offered, total, registers);
+            var line = LineFor(offered, total);
             using var unit = progress.StartUnit(source.Named(identity), line);
 
             var answered = await source.Register(identity, ct).ConfigureAwait(false);
@@ -322,8 +307,6 @@ internal static class SyncLibraryPlanner
                 _refused,
                 _monitoring.Monitored,
                 _monitoring.Refused,
-                _monitoring.Unnumbered,
-                _monitoring.Unresolved,
                 Offered,
                 _moved,
                 _splitAcrossRoots,
@@ -359,38 +342,30 @@ internal static class SyncLibraryPlanner
     // Composed under the invariant culture with a grouped format, so one figure reads the same
     // everywhere, including beside the browser's own grouping. No word for a batch, chunk, unit or
     // slice appears here or in the summary: a reader could take any for a number of entries.
-    internal static string LineFor(int offered, int total, SyncRegisters registers)
-        => string.Create(
-            CultureInfo.InvariantCulture, $"{Singular(registers)} {offered:N0} of {total:N0}");
+    internal static string LineFor(int offered, int total)
+        => string.Create(CultureInfo.InvariantCulture, $"Scene {offered:N0} of {total:N0}");
 
     // Counts, not a list of scenes. Registered, already held and refused are stated apart as
     // different facts. Monitoring is named only where it was asked for, so a run with the choice
     // off says nothing about a flag it never set.
-    internal static string SummaryOf(SyncLibraryRun run, bool monitoring, SyncRegisters registers)
+    internal static string SummaryOf(SyncLibraryRun run, bool monitoring)
     {
         ArgumentNullException.ThrowIfNull(run);
 
         if (run.Outcome == SyncLibraryRunOutcome.NothingToRegister)
         {
-            return registers switch
-            {
-                SyncRegisters.Sites =>
-                    "No studio in the library carries an identifier this Whisparr names sites by.",
-                _ => "No scene in the library carries an identifier this Whisparr names scenes by.",
-            };
+            return "No scene in the library carries an identifier this Whisparr names scenes by.";
         }
 
         var ending = run.Outcome == SyncLibraryRunOutcome.Cancelled ? ", then stopped" : string.Empty;
-        var registered = run.Registered == 1
-            ? Singular(registers).ToLowerInvariant()
-            : Plural(registers);
+        var registered = run.Registered == 1 ? "scene" : "scenes";
 
         return string.Create(
             CultureInfo.InvariantCulture,
             $"{run.Registered:N0} {registered} registered, {run.AlreadyHeld:N0} already in "
                 + $"Whisparr{Relocated(run)}, {run.Refused:N0} refused{Unagreed(run)}"
-                + $"{Monitoring(run, monitoring, registers)}{ending}.")
-            + Split(run, registers);
+                + $"{Monitoring(run, monitoring)}{ending}.")
+            + Split(run);
     }
 
     // Stated beside the other figures rather than inside the refused one: these entries are spread
@@ -405,16 +380,14 @@ internal static class SyncLibraryPlanner
     // Absent where nothing was split. Only the library roots are named, and the line says the files
     // were left where they are: a reader told an entry moved could otherwise take it that the files
     // moved with it.
-    private static string Split(SyncLibraryRun run, SyncRegisters registers)
+    private static string Split(SyncLibraryRun run)
     {
         if (run.SplitAcrossRoots == 0 || run.RootsLeftBehind.Count == 0)
         {
             return string.Empty;
         }
 
-        var entries = run.SplitAcrossRoots == 1
-            ? Singular(registers).ToLowerInvariant() + " has"
-            : Plural(registers) + " have";
+        var entries = run.SplitAcrossRoots == 1 ? "scene has" : "scenes have";
         var files = run.FilesLeftElsewhere == 1
             ? "file was left where it is"
             : "files were left where they are";
@@ -435,61 +408,33 @@ internal static class SyncLibraryPlanner
                 CultureInfo.InvariantCulture,
                 $", {run.Moved:N0} moved to the root holding their files");
 
-    // Throws rather than defaulting: a default noun would state the wrong one to a reader.
-    private static string Singular(SyncRegisters registers) => registers switch
-    {
-        SyncRegisters.Scenes => "Scene",
-        SyncRegisters.Sites => "Site",
-        _ => throw new ArgumentOutOfRangeException(
-            nameof(registers), registers, "This is not something this product registers."),
-    };
-
-    private static string Plural(SyncRegisters registers) => registers switch
-    {
-        SyncRegisters.Scenes => "scenes",
-        SyncRegisters.Sites => "sites",
-        _ => throw new ArgumentOutOfRangeException(
-            nameof(registers), registers, "This is not something this product registers."),
-    };
-
     internal static SyncLibraryRun Nothing { get; } =
-        new(SyncLibraryRunOutcome.NothingToRegister, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, []);
+        new(SyncLibraryRunOutcome.NothingToRegister, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, []);
 
     private static SyncLibraryRun Ending(
-        SyncLibraryRun run, bool monitoring, SyncRegisters registers, IJobProgress progress)
+        SyncLibraryRun run, bool monitoring, IJobProgress progress)
     {
-        progress.SetSummary(SummaryOf(run, monitoring, registers));
+        progress.SetSummary(SummaryOf(run, monitoring));
         return run;
     }
 
-    // Monitoring counts scenes on both passes. The scene pass leaves the noun implicit, every other
-    // figure already being in it; the site pass states it, a bare figure between two counts of
-    // sites reading as a third. The could-not figure covers every way a scene was not flagged, a
-    // reader being told how many of their scenes are unwatched.
-    private static string Monitoring(SyncLibraryRun run, bool monitoring, SyncRegisters registers)
+    // The noun is left implicit, every other figure already being in scenes. The could-not figure
+    // is every scene the instance declined to flag, a reader being told how many are unwatched.
+    private static string Monitoring(SyncLibraryRun run, bool monitoring)
     {
         if (!monitoring)
         {
             return string.Empty;
         }
 
-        var notMonitored = run.MonitorRefused + run.Unnumbered + run.Unresolved;
-        var couldNot = notMonitored == 0
+        var couldNot = run.MonitorRefused == 0
             ? string.Empty
             : string.Create(
-                CultureInfo.InvariantCulture,
-                $", {notMonitored:N0}{Scenes(notMonitored, registers)} not monitored");
+                CultureInfo.InvariantCulture, $", {run.MonitorRefused:N0} not monitored");
 
         return string.Create(
-            CultureInfo.InvariantCulture,
-            $", {run.Monitored:N0}{Scenes(run.Monitored, registers)} monitored{couldNot}");
+            CultureInfo.InvariantCulture, $", {run.Monitored:N0} monitored{couldNot}");
     }
-
-    private static string Scenes(int counted, SyncRegisters registers) => registers switch
-    {
-        SyncRegisters.Scenes => string.Empty,
-        _ => counted == 1 ? " scene" : " scenes",
-    };
 
     // A scene the instance already held is skipped rather than succeeded: nothing changed, and the
     // host's aggregate counts the two apart. An entry this run moved succeeded, because the run did

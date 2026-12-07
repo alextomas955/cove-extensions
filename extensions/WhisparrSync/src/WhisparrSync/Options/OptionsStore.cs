@@ -18,8 +18,7 @@ public sealed record OptionsLoad(WhisparrSyncOptions Options, bool Bound);
 /// </summary>
 public sealed class OptionsStore(
     IExtensionStore store,
-    ILogger? logger = null,
-    Action<string?>? publishGeneration = null)
+    ILogger? logger = null)
     : ExtensionOptionsStore<WhisparrSyncOptions>(
         store,
         WhisparrSyncOptions.JsonOptions,
@@ -39,11 +38,4 @@ public sealed class OptionsStore(
         var read = await LoadReportedAsync(ct).ConfigureAwait(false);
         return new OptionsLoad(read.Options, read.Bound);
     }
-
-    // Publishes the generation each load establishes, or null where nothing was: a blob the model
-    // could not bind establishes nothing, since its options are manufactured defaults. Covers a
-    // caller that writes the store through the host's own extension-data route without reaching
-    // this extension's save.
-    protected override void OnLoaded(WhisparrSyncOptions options, bool bound)
-        => publishGeneration?.Invoke(bound ? options.SelectedGeneration.ToString() : null);
 }

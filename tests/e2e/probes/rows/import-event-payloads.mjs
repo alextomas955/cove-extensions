@@ -1,11 +1,11 @@
-// What each Whisparr generation sends when it IMPORTS a file, taken from a delivery it really made.
+// What the Whisparr instance sends when it IMPORTS a file, taken from a delivery it really made.
 //
 // Row 3 captured the `Test` delivery, which is the one that arrives on save and therefore the only
 // one anyone has seen. Everything a consumer of the import event reads - the path, the root folder,
 // the size, the remote identifier - lives in a body no run has ever produced, so a handler written
 // against Row 3 is a handler written against the wrong event.
 //
-// Three questions, answered per generation and recorded whatever the answer is: what an import body
+// Three questions, recorded whatever the answer is: what an import body
 // looks like, which literal `eventType` string it carries, and whether it names the instance's own
 // root folder. The third is the first input to resolving a reported path against a Cove library, so
 // its absence changes a design rather than a detail.
@@ -22,13 +22,13 @@ import { APP_USER } from "../../lib/whisparr-images.mjs";
 import { writeCompanion } from "../lib/record.mjs";
 import { byText } from "../lib/ordering.mjs";
 
-const SCHEMA_PATH = "/api/v3/notification/schema";
-const NOTIFICATION_PATH = "/api/v3/notification";
-const COMMAND_PATH = "/api/v3/command";
-const MANUAL_IMPORT_PATH = "/api/v3/manualimport";
-const QUALITY_PROFILE_PATH = "/api/v3/qualityprofile";
-const INDEXER_PATH = "/api/v3/indexer";
-const DOWNLOAD_CLIENT_PATH = "/api/v3/downloadclient";
+const SCHEMA_PATH = "/api/v5/notification/schema";
+const NOTIFICATION_PATH = "/api/v5/notification";
+const COMMAND_PATH = "/api/v5/command";
+const MANUAL_IMPORT_PATH = "/api/v5/manualimport";
+const QUALITY_PROFILE_PATH = "/api/v5/qualityprofile";
+const INDEXER_PATH = "/api/v5/indexer";
+const DOWNLOAD_CLIENT_PATH = "/api/v5/downloadclient";
 
 // Obviously synthetic, and it authorises nothing. A capture is written to a record that outlives the
 // run, so nothing resembling a credential may enter the request in the first place.
@@ -60,8 +60,6 @@ const LOOKUP_TIMEOUT_MS = 90_000;
 const LOOKUP_INTERVAL_MS = 5_000;
 const PROFILE_TIMEOUT_MS = 60_000;
 const PROFILE_INTERVAL_MS = 2_000;
-const REFRESH_TIMEOUT_MS = 120_000;
-const REFRESH_INTERVAL_MS = 3_000;
 
 const TERMINAL_COMMAND_STATUSES = new Set(["completed", "failed", "aborted", "cancelled"]);
 
@@ -69,7 +67,6 @@ const TERMINAL_COMMAND_STATUSES = new Set(["completed", "failed", "aborted", "ca
 // nothing a lookup returns about its subject is recorded: the row needs a subject to import against,
 // not a subject to publish.
 const SCENE_TERM = "brazzers";
-const SERIES_TERM = "teen";
 
 // Long enough for a representative value, short enough that no single field can carry a page of
 // third-party text into the record.
@@ -144,7 +141,7 @@ const enabledTriggers = (webhook) =>
     triggerFlagNames(webhook).map((name) => [name, !/health|applicationupdate/i.test(name)]),
   );
 
-async function registerListener(api, listener, generation) {
+async function registerListener(api, listener) {
   const schema = await api.get(SCHEMA_PATH);
   const webhook = schema.json?.find?.((entry) => entry.implementation === "Webhook");
   if (webhook === undefined) {
@@ -156,10 +153,10 @@ async function registerListener(api, listener, generation) {
   }
 
   const triggers = enabledTriggers(webhook);
-  const path = `/row15/${generation}?s=${SYNTHETIC_URL_SECRET}`;
+  const path = `/row15?s=${SYNTHETIC_URL_SECRET}`;
   const created = await api.post(NOTIFICATION_PATH, {
     ...triggers,
-    name: `cove-probe-row15-${generation}`,
+    name: "cove-probe-row15",
     implementation: webhook.implementation,
     implementationName: webhook.implementationName,
     configContract: webhook.configContract,
@@ -191,7 +188,7 @@ async function registerListener(api, listener, generation) {
  * Throws rather than recording a non-empty surface: this row adds a monitored entity, and a search
  * that reached a configured indexer would make the add acquisitive.
  */
-async function acquisitionSurface(api, generation) {
+async function acquisitionSurface(api) {
   const indexers = await api.get(INDEXER_PATH);
   const downloadClients = await api.get(DOWNLOAD_CLIENT_PATH);
   const counts = {
@@ -200,14 +197,14 @@ async function acquisitionSurface(api, generation) {
   };
   if (counts.indexers !== 0 || counts.downloadClients !== 0) {
     throw new Error(
-      `import-event-payloads: ${generation} reported ${JSON.stringify(counts)} for ${INDEXER_PATH} and ${DOWNLOAD_CLIENT_PATH}. This row adds a monitored entity, and it only does so against an instance that can reach nothing.`,
+      `import-event-payloads: the instance reported ${JSON.stringify(counts)} for ${INDEXER_PATH} and ${DOWNLOAD_CLIENT_PATH}. This row adds a monitored entity, and it only does so against an instance that can reach nothing.`,
     );
   }
   return counts;
 }
 
 /** A profile an add can name, polled because a fresh instance seeds its defaults after it answers. */
-async function firstQualityProfileId(api, generation) {
+async function firstQualityProfileId(api) {
   const { settled, value, note } = await attemptUntil(
     async (_signal, record) => {
       const profiles = await api.get(QUALITY_PROFILE_PATH);
@@ -223,14 +220,14 @@ async function firstQualityProfileId(api, generation) {
   );
   if (!settled) {
     throw new Error(
-      `import-event-payloads: GET ${QUALITY_PROFILE_PATH} on ${generation} last answered ${note}, so no add can name a profile.`,
+      `import-event-payloads: GET ${QUALITY_PROFILE_PATH} last answered ${note}, so no add can name a profile.`,
     );
   }
   return value;
 }
 
 /** The lookup results a subject is taken from, refusing an answer too short to use. */
-async function lookupSubjects(api, path, generation, wanted) {
+async function lookupSubjects(api, path, wanted) {
   const { settled, value, note } = await attemptUntil(
     async (_signal, record) => {
       const response = await api.get(path);
@@ -246,7 +243,7 @@ async function lookupSubjects(api, path, generation, wanted) {
   );
   if (!settled) {
     throw new Error(
-      `import-event-payloads: GET ${path} on ${generation} last answered ${note}, and this row needs ${wanted}. Both generations proxy a lookup through the vendor's metadata service, so a short answer here is an unreachable or refusing service rather than a missing capability.`,
+      `import-event-payloads: GET ${path} last answered ${note}, and this row needs ${wanted}. The instance proxies a lookup through the vendor's metadata service, so a short answer here is an unreachable or refusing service rather than a missing capability.`,
     );
   }
   return value;
@@ -316,12 +313,12 @@ async function manualImportCandidates(api, folder) {
  * Returns null rather than throwing when none arrives: an import that produced no delivery is one of
  * this row's possible answers, and it has to reach the record rather than end the run.
  */
-async function awaitImportDelivery(listener, generation) {
+async function awaitImportDelivery(listener) {
   try {
     const captures = await listener.waitForCaptures(1, {
       timeoutMs: CAPTURE_TIMEOUT_MS,
       match: (delivery) => {
-        if (!delivery.path.startsWith(`/row15/${generation}`)) return false;
+        if (!delivery.path.startsWith("/row15")) return false;
         try {
           return JSON.parse(delivery.body).eventType !== TEST_EVENT_TYPE;
         } catch {
@@ -379,7 +376,7 @@ function pathReading(body) {
 }
 
 /** The capture, described. `null` in, an explicit not-obtained marker out. */
-function describeDelivery(capture, ctx, generation) {
+function describeDelivery(capture, ctx) {
   if (capture === null) {
     return {
       obtained: false,
@@ -421,24 +418,24 @@ function describeDelivery(capture, ctx, generation) {
         ? null
         : writeCompanion(
             ctx.outDir,
-            `webhook-import-payload-${generation}-${ctx.builds.whisparr[generation].version}.json`,
+            `webhook-import-payload-${ctx.builds.whisparr.version}.json`,
             capture.body,
           ),
   };
 }
 
-async function driveV3(ctx, listener) {
-  const api = ctx.whisparr.apiFor("v3");
-  const acquisition = await acquisitionSurface(api, "v3");
-  const registration = await registerListener(api, listener, "v3");
-  const qualityProfileId = await firstQualityProfileId(api, "v3");
+async function driveImport(ctx, listener) {
+  const api = ctx.whisparr.api;
+  const acquisition = await acquisitionSurface(api);
+  const registration = await registerListener(api, listener);
+  const qualityProfileId = await firstQualityProfileId(api);
 
-  const scenePath = `/api/v3/lookup/scene?term=${SCENE_TERM}`;
-  const [subject] = await lookupSubjects(api, scenePath, "v3", 1);
-  const created = await api.post("/api/v3/movie", {
+  const scenePath = `/api/v5/lookup/scene?term=${SCENE_TERM}`;
+  const [subject] = await lookupSubjects(api, scenePath, 1);
+  const created = await api.post("/api/v5/movie", {
     ...subject.movie,
     qualityProfileId,
-    rootFolderPath: ctx.whisparr.v3.rootFolder,
+    rootFolderPath: ctx.whisparr.rootFolder,
     monitored: true,
     addOptions: { searchForMovie: false },
   });
@@ -447,13 +444,13 @@ async function driveV3(ctx, listener) {
       acquisition,
       registration,
       entity: { added: false, status: created.status, why: created.text.slice(0, 400) },
-      delivery: describeDelivery(null, ctx, "v3"),
+      delivery: describeDelivery(null, ctx),
     };
   }
 
   const movieId = created.json.id;
   const placed = await placeMediaFile(
-    ctx.whisparr.v3.container,
+    ctx.whisparr.container,
     "Cove.Probe.Row15.2024.1080p.WEB-DL.mp4",
   );
   const candidates = await manualImportCandidates(api, SOURCE_FOLDER);
@@ -475,11 +472,11 @@ async function driveV3(ctx, listener) {
         },
       ],
     },
-    "import-event-payloads v3 ManualImport",
+    "import-event-payloads ManualImport",
   );
 
-  const capture = await awaitImportDelivery(listener, "v3");
-  const readBack = await api.get(`/api/v3/movie/${movieId}`);
+  const capture = await awaitImportDelivery(listener);
+  const readBack = await api.get(`/api/v5/movie/${movieId}`);
 
   return {
     acquisition,
@@ -488,7 +485,7 @@ async function driveV3(ctx, listener) {
       added: true,
       // A lookup result describes a real production. Nothing identifying it is recorded.
       identityRecorded: false,
-      rootFolderPath: ctx.whisparr.v3.rootFolder,
+      rootFolderPath: ctx.whisparr.rootFolder,
       hasFileAfterImport: readBack.json?.hasFile ?? null,
     },
     placedFile: placed,
@@ -500,181 +497,60 @@ async function driveV3(ctx, listener) {
       ...(candidates.why === undefined ? {} : { why: candidates.why }),
     },
     command,
-    delivery: describeDelivery(capture, ctx, "v3"),
+    delivery: describeDelivery(capture, ctx),
   };
-}
-
-async function driveV2(ctx, listener) {
-  const api = ctx.whisparr.apiFor("v2");
-  const acquisition = await acquisitionSurface(api, "v2");
-  const registration = await registerListener(api, listener, "v2");
-  const qualityProfileId = await firstQualityProfileId(api, "v2");
-
-  const seriesPath = `/api/v3/series/lookup?term=${SERIES_TERM}`;
-  const [subject] = await lookupSubjects(api, seriesPath, "v2", 1);
-  const created = await api.post("/api/v3/series", {
-    ...subject,
-    qualityProfileId,
-    rootFolderPath: ctx.whisparr.v2.rootFolder,
-    // Monitored, unlike the add-options row: an unmonitored site is not refreshed into the scene
-    // rows an import has to attach to, and there is nothing to import against without one.
-    monitored: true,
-    addOptions: { searchForMissingEpisodes: false },
-  });
-  if (created.status !== 201) {
-    return {
-      acquisition,
-      registration,
-      entity: { added: false, status: created.status, why: created.text.slice(0, 400) },
-      delivery: describeDelivery(null, ctx, "v2"),
-    };
-  }
-
-  const seriesId = created.json.id;
-  const episodes = await awaitEpisodes(api, seriesId);
-  const placed = await placeMediaFile(
-    ctx.whisparr.v2.container,
-    "Cove.Probe.Row15.S01E01.1080p.WEB-DL.mp4",
-  );
-  const candidates = await manualImportCandidates(api, SOURCE_FOLDER);
-  const candidate = candidates.items[0];
-
-  const command =
-    episodes.length === 0
-      ? {
-          name: "ManualImport",
-          accepted: false,
-          why: "The added site was refreshed into no scene rows, so no import could name one.",
-        }
-      : await runCommandToCompletion(
-          api,
-          {
-            name: "ManualImport",
-            importMode: "copy",
-            files: [
-              {
-                path: placed.path,
-                seriesId,
-                episodeIds: [episodes[0].id],
-                quality: candidate?.quality ?? null,
-                languages: candidate?.languages ?? null,
-                releaseGroup: candidate?.releaseGroup ?? null,
-              },
-            ],
-          },
-          "import-event-payloads v2 ManualImport",
-        );
-
-  const capture = episodes.length === 0 ? null : await awaitImportDelivery(listener, "v2");
-
-  return {
-    acquisition,
-    registration,
-    entity: {
-      added: true,
-      identityRecorded: false,
-      rootFolderPath: ctx.whisparr.v2.rootFolder,
-      episodeCount: episodes.length,
-    },
-    placedFile: placed,
-    manualImport: {
-      status: candidates.status,
-      candidateCount: candidates.count,
-      candidateKeys: candidate === undefined ? null : Object.keys(candidate),
-      candidateRejections: candidate?.rejections ?? null,
-      ...(candidates.why === undefined ? {} : { why: candidates.why }),
-    },
-    command,
-    delivery: describeDelivery(capture, ctx, "v2"),
-  };
-}
-
-/**
- * The scene rows a site add was refreshed into, polled.
- *
- * The add returns before the refresh that creates them has run, so a single read finds none and an
- * import then has nothing to attach to.
- */
-async function awaitEpisodes(api, seriesId) {
-  const { settled, value } = await attemptUntil(
-    async (_signal, record) => {
-      const response = await api.get(`/api/v3/episode?seriesId=${seriesId}`);
-      const rows = Array.isArray(response.json) ? response.json : [];
-      record(`${response.status} with ${rows.length} row(s)`);
-      return rows.length > 0 ? { value: rows } : null;
-    },
-    {
-      timeoutMs: REFRESH_TIMEOUT_MS,
-      intervalMs: REFRESH_INTERVAL_MS,
-      label: "import-event-payloads awaitEpisodes",
-    },
-  );
-  return settled ? value : [];
 }
 
 export const row = {
   id: "import-event-payloads",
-  label: "What each Whisparr generation sends when it imports a file, captured verbatim",
+  label: "What the Whisparr instance sends when it imports a file, captured verbatim",
   requires: {
     // Whisparr and the listener both join the Cove instance's own network, so a row asking for
     // either asks for cove too.
     cove: true,
-    whisparr: ["v3", "v2"],
+    whisparr: true,
     seedHistory: false,
     support: ["webhook-listener"],
-    // Both generations refuse an add whose destination is not a registered library root, and an
+    // The instance refuses an add whose destination is not a registered library root, and an
     // import has to have somewhere to import to.
     rootFolder: true,
-    // Every subject is found through a lookup, and both generations proxy those to the vendor.
+    // Every subject is found through a lookup, and the instance proxies those to the vendor.
     network: true,
     live: false,
   },
   async run(ctx) {
     const listener = ctx.support["webhook-listener"];
-    const v3 = await driveV3(ctx, listener);
-    const v2 = await driveV2(ctx, listener);
-
-    const obtained = [v3, v2].filter((generation) => generation.delivery.obtained).length;
+    const observed = await driveImport(ctx, listener);
 
     return {
       method: {
         verb: "POST",
         path: `${NOTIFICATION_PATH} then an entity add, a placed file and ${COMMAND_PATH} ManualImport, with the listener's own capture`,
         inputs: {
-          listener: listener.url("/row15/<generation>"),
+          listener: listener.url("/row15"),
           urlSecret: SYNTHETIC_URL_SECRET,
           sourceFolder: SOURCE_FOLDER,
           sceneTerm: SCENE_TERM,
-          seriesTerm: SERIES_TERM,
         },
       },
-      verdict:
-        obtained === 2
-          ? "import-payloads-captured"
-          : obtained === 1
-            ? "import-payload-captured-on-one-generation"
-            : "no-import-payload-obtained",
+      verdict: observed.delivery.obtained
+        ? "import-payload-captured"
+        : "no-import-payload-obtained",
       observed: {
         questions: {
           statement:
-            "Three questions, answered per generation. An answer this run could not obtain is recorded as not-obtained with what the step answered, never left absent and never synthesised.",
-          bodyShape: {
-            v3: v3.delivery.obtained ? v3.delivery.topLevelKeys : null,
-            v2: v2.delivery.obtained ? v2.delivery.topLevelKeys : null,
-          },
+            "Three questions. An answer this run could not obtain is recorded as not-obtained with what the step answered, never left absent and never synthesised.",
+          bodyShape: observed.delivery.obtained ? observed.delivery.topLevelKeys : null,
           eventTypeString: {
             note: "The literal string the BODY carries, which is a different vocabulary from the trigger-flag name that subscribed to it.",
-            v3: v3.delivery.eventType,
-            v2: v2.delivery.eventType,
+            value: observed.delivery.eventType,
           },
           rootFolderInTheBody: {
             note: "Present-or-absent, and where. This is the first input to resolving a reported path against a Cove library root, so an absence changes the ingest design rather than a detail of it.",
-            v3: v3.delivery.rootFolder,
-            v2: v2.delivery.rootFolder,
+            reading: observed.delivery.rootFolder,
           },
         },
-        v3,
-        v2,
+        ...observed,
       },
     };
   },

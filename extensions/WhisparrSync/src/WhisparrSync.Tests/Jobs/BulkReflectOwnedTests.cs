@@ -20,7 +20,7 @@ public sealed class BulkReflectOwnedTests
     public async Task AThreeStudioSelectionLinksEachStudiosOwnFolders()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
         var progress = new RecordingJobProgress();
 
@@ -35,7 +35,7 @@ public sealed class BulkReflectOwnedTests
     public async Task AThreeStudioSelectionProducesExactlyOneEnqueue()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
 
         await host.PostBulkAsync(MonitorBody(seeded.Ids));
@@ -49,7 +49,7 @@ public sealed class BulkReflectOwnedTests
     public async Task TheHardLinkSettingIsReadOnceForTheWholeSelection()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
 
         await host.PostBulkAsync(MonitorBody(seeded.Ids));
@@ -57,7 +57,7 @@ public sealed class BulkReflectOwnedTests
 
         Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync));
+            call => call.Verb == nameof(IWhisparrClient.ReadHardlinkSettingAsync));
     }
 
     // A skipped link step is a condition of a step the caller did not ask for, so the monitor the
@@ -74,7 +74,7 @@ public sealed class BulkReflectOwnedTests
 
         Assert.Empty(FoldersRead(host));
         Assert.DoesNotContain(
-            host.Client.Verbs, verb => verb == nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync));
+            host.Client.Verbs, verb => verb == nameof(IWhisparrClient.AttachOwnedFilesAsync));
         Assert.Equal(
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
             progress.Units.Select(unit => unit.Outcome));
@@ -84,7 +84,7 @@ public sealed class BulkReflectOwnedTests
     public async Task AnEntityWhoseMonitorWasRefusedHasNoLinkStepRunForIt()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
         var seeded = await SeedAsync(host, 1);
         var unidentified = await host.SeedStudioAsync(null, null);
         await host.SeedStudioFileAsync(unidentified, "/library/unidentified");
@@ -99,7 +99,7 @@ public sealed class BulkReflectOwnedTests
     public async Task AnUnmonitorSelectionRunsNoLinkStepOfAnyKind()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         var seeded = await SeedAsync(host, 2);
 
         await host.PostBulkAsync(BodyOf("unmonitor", seeded.Ids));
@@ -108,9 +108,9 @@ public sealed class BulkReflectOwnedTests
         Assert.DoesNotContain(
             host.Client.Verbs,
             verb => verb
-                is nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync)
-                or nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync)
-                or nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync));
+                is nameof(IWhisparrClient.ReadHardlinkSettingAsync)
+                or nameof(IWhisparrClient.ListImportableFilesAsync)
+                or nameof(IWhisparrClient.AttachOwnedFilesAsync));
     }
 
     // Files already linked are on the instance and there is nothing to undo.
@@ -118,7 +118,7 @@ public sealed class BulkReflectOwnedTests
     public async Task AStoppedSelectionKeepsWhatItLinkedAndReachesNoLaterEntity()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
         var kept = new RecordingJobProgress();
         using var stopping = new CancellationTokenSource();
@@ -141,7 +141,7 @@ public sealed class BulkReflectOwnedTests
     public async Task TheRunsOwnSummaryReportsTheLinkWorkApartFromTheMonitorOutcomes()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
         var progress = new RecordingJobProgress();
 
@@ -170,7 +170,7 @@ public sealed class BulkReflectOwnedTests
     public async Task AnUnmonitorSelectionsSummaryNamesNoLinkWorkAtAll()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         var seeded = await SeedAsync(host, 2);
         var progress = new RecordingJobProgress();
 
@@ -185,13 +185,13 @@ public sealed class BulkReflectOwnedTests
         var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, setting))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrCore.LeavesNamesAlone))
+                nameof(IWhisparrClient.ReadNamingSettingsAsync),
+                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync),
+                nameof(IWhisparrClient.ListImportableFilesAsync),
                 MonitorHost.Json(200, Attachable));
         return host;
     }
@@ -216,7 +216,7 @@ public sealed class BulkReflectOwnedTests
 
     private static string[] FoldersRead(MonitorHost host)
         => [.. host.Client.Acting
-            .Where(call => call.Verb == nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync))
+            .Where(call => call.Verb == nameof(IWhisparrClient.ListImportableFilesAsync))
             .Select(call => call.Folder)
             .OfType<string>()];
 

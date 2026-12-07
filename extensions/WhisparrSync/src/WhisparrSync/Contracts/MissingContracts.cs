@@ -37,9 +37,6 @@ public enum MissingTrackOutcome
     /// <summary>No instance is configured, so nothing was sent.</summary>
     NoInstanceConnected,
 
-    /// <summary>The connected generation addresses no entity of this kind.</summary>
-    GenerationCannotTrackThisKind,
-
     /// <summary>The library names no identifier the instance could be told about.</summary>
     NoIdentifier,
 
@@ -104,19 +101,13 @@ public sealed record MissingEntryRequest(MissingEntryMode Mode = MissingEntryMod
 /// <summary>Which ways the connected instance can be asked to add one entity.</summary>
 /// <remarks>
 /// A mode the connection cannot carry out for this entity's kind is absent from <c>Modes</c> rather
-/// than present and refused on press. An empty list is nothing connected, or an instance declaring
-/// no role that reaches the kind.
-/// <para>
-/// <c>ScopeChangeIsRetroactive</c> carries the meaning it has on
-/// <see cref="EntityMonitoringView"/>: false is a wider scope that cannot be taken back, and null is
-/// an answer that named no instance and so settles the question neither way.
-/// </para>
+/// than present and refused on press. An empty list is nothing connected, or a kind Whisparr keeps
+/// no record of, which is a tag.
 /// </remarks>
-public sealed record MissingEntryOffer(
-    IReadOnlyList<MissingEntryMode> Modes, bool? ScopeChangeIsRetroactive)
+public sealed record MissingEntryOffer(IReadOnlyList<MissingEntryMode> Modes)
 {
     /// <summary>No address and key are stored, so the entity can be added no way at all.</summary>
-    public static MissingEntryOffer NotConfigured { get; } = new([], null);
+    public static MissingEntryOffer NotConfigured { get; } = new([]);
 }
 
 /// <summary>Why the whole catalogue surface cannot answer, or that it can.</summary>
@@ -134,7 +125,7 @@ public enum MissingRefusalKind
     /// <summary>No instance is configured, so no status could be read.</summary>
     NoInstanceConnected,
 
-    /// <summary>The host names no metadata source for the connected generation.</summary>
+    /// <summary>The host names no metadata source the connected instance identifies scenes by.</summary>
     NoMetadataProviderConfigured,
 
     /// <summary>
@@ -173,16 +164,6 @@ public enum MissingRefusalKind
     /// what is wrong with it. Clears on a retry, which the surface offers.
     /// </remarks>
     WhisparrExclusionsNotRead,
-
-    /// <summary>
-    /// The catalogue was read and the instance keeps no per-scene records, so every card carries an
-    /// unknown status.
-    /// </summary>
-    /// <remarks>
-    /// Its own kind because nothing clears it: a retry would read the same absence, so a reader is
-    /// offered no retry here.
-    /// </remarks>
-    WhisparrKeepsNoSceneRecords,
 }
 
 /// <summary>Why one card's verb did not take, or that it did.</summary>
@@ -201,12 +182,6 @@ public enum MissingSceneActionRefusal
 
     /// <summary>The instance answered, and would not do it.</summary>
     InstanceRefused,
-
-    /// <summary>
-    /// The connected generation registers no role for the verb, so nothing was sent. An absence
-    /// rather than a decision: the instance was never asked.
-    /// </summary>
-    CapabilityAbsentOnThisGeneration,
 
     /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
     InstanceOffersNoQualityProfile,
@@ -350,7 +325,8 @@ public sealed record MissingSortOption(string Value, string Label);
 /// <c>SortInForce</c> is the ordering this page was read under, which is the provider's own where
 /// the caller named none, and is null only on a refused page.
 /// <c>ProviderName</c> is carried on the page rather than held by the surface, because which source
-/// answers follows the connected generation.
+/// answers is the connected instance's choice. It is null on a page refused before the instance said
+/// which source it reads.
 /// </para>
 /// </remarks>
 public sealed record MissingPageView(
@@ -368,7 +344,7 @@ public sealed record MissingPageView(
     IReadOnlyList<MissingFacetMenu> Facets,
     IReadOnlyList<MissingSortOption> Sorts,
     string? SortInForce,
-    string ProviderName);
+    string? ProviderName);
 
 /// <summary>How large one entity's catalogue is, as the tab badge reads it.</summary>
 /// <remarks>

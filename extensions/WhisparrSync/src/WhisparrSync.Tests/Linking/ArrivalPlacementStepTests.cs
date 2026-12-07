@@ -9,7 +9,7 @@ namespace WhisparrSync.Tests.Linking;
 public sealed class ArrivalPlacementStepTests
 {
     private const string CoveRoot = "/data";
-    private const string EntityFolder = CoveRoot + "/.wsync-v3/tt1234567";
+    private const string EntityFolder = CoveRoot + "/.wsync/tt1234567";
     private const string Arrival = EntityFolder + "/Scene.2026.mp4";
 
     private const string ItemFolder = CoveRoot + "/per-studio/Wicked";

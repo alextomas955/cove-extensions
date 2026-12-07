@@ -89,12 +89,11 @@ export function MissingEntryDialog({
     ) : (
       <ConfirmDialog
         open
-        // Red where the choice cannot be undone and accent where it can, rather than the host's
-        // default of always red.
-        destructive={choice.oneWayDoor}
+        // Red, because narrowing the scope afterwards does not take the wider one back.
+        destructive
         title={confirming.label}
         confirmLabel={confirming.label}
-        message={allScenesConfirmation(ONE_ENTITY, choice.oneWayDoor)}
+        message={allScenesConfirmation(ONE_ENTITY)}
         onConfirm={() => {
           onChoose(confirming.mode);
         }}

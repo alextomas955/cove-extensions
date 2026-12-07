@@ -2,9 +2,6 @@
  * Pure rules for the entity monitor menu: which items exist at all, which of them can be pressed,
  * and what each one is called.
  *
- * Nothing here is decided from a table of what a generation can do. The view carries the
- * capabilities the connected instance holds, so a capability registered later needs no edit here.
- *
  * Every row is labelled from the menu set rather than from the scene tab's, because the menu above
  * the rows is already headed with the product's name.
  */
@@ -16,16 +13,13 @@ import type {
   MonitorScope,
   ReflectOwnedEnqueued,
   ReflectOwnedSkipReason,
-  WhisparrCapability,
   WhisparrEntityKind,
-  WhisparrGeneration,
 } from "../wire";
 import {
   ACTION_ADD_ALL_MISSING,
   ACTION_DID_NOT_REACH_WHISPARR,
   ACTION_REFLECT_OWNED,
   ACTION_SEARCH_ALL_MONITORED,
-  CAP_UNAVAILABLE_ON_THIS_GENERATION,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_DID_NOT_REPORT_THE_CHANGE,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
@@ -54,20 +48,16 @@ import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 /** A scope a caller can actually choose. The wire type admits null, which is "take the default". */
 export type MonitorScopeChoice = NonNullable<MonitorScope>;
 
-/** A generation something can be connected to. The wire type admits null, which is "none". */
-export type ConnectedGeneration = NonNullable<WhisparrGeneration>;
-
 /** A reason the server can name. The wire type admits null, which is "nothing was skipped". */
 export type ReflectOwnedSkip = NonNullable<ReflectOwnedSkipReason>;
 
 /**
  * The items that appear only once the entity is monitored.
  *
- * Read off the values of {@link ITEM_BEHIND_CAPABILITY}, which is the one place the tie between a
- * capability and an item is written. An action added there has to be classified in every table
- * keyed by this type before the build passes.
+ * An action added here has to be classified in every table keyed by this type before the build
+ * passes.
  */
-export type SecondaryAction = NonNullable<(typeof ITEM_BEHIND_CAPABILITY)[WhisparrCapability]>;
+export type SecondaryAction = "addAllMissing" | "reflectOwned" | "searchAllMonitored";
 
 /**
  * What every row carries, however it is pressed.
@@ -134,10 +124,6 @@ const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
     sentence: SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
     leavesNothingToOffer: true,
   },
-  capabilityAbsentOnThisGeneration: {
-    sentence: CAP_UNAVAILABLE_ON_THIS_GENERATION,
-    leavesNothingToOffer: true,
-  },
   noQualityProfile: { sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE, leavesNothingToOffer: false },
   noRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, leavesNothingToOffer: false },
   noAgreedRootForThisEntity: {
@@ -160,92 +146,28 @@ const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
 };
 
 /**
- * Which capability monitoring each kind of entity needs, or null where nothing monitors one.
+ * Which kinds Whisparr can monitor.
  *
- * Total by type, so an entity kind added to the wire enum fails this build. Null is a kind Whisparr
- * monitors through no capability, which leaves this menu nothing to offer for it.
+ * Total by type, so an entity kind added to the wire enum fails this build. Whisparr holds no entry
+ * for a tag, so no tag page mounts this menu and the server refuses every monitor route for one.
  */
-const MONITOR_CAPABILITY: Record<WhisparrEntityKind, WhisparrCapability | null> = {
-  studio: "monitorStudio",
-  performer: "monitorPerformer",
-  tag: null,
+const MONITORABLE: Record<WhisparrEntityKind, boolean> = {
+  studio: true,
+  performer: true,
+  tag: false,
 };
 
 /**
  * Which kinds express a narrower scope, and so are offered the pair rather than one plain toggle.
  *
- * Total by type. A performer expresses no date gate on either generation, so monitoring one is
- * All-Scenes behaviour and a pair would offer a choice that does not exist.
+ * Total by type. A performer expresses no date gate, so monitoring one is All-Scenes behaviour and
+ * a pair would offer a choice that does not exist.
  */
 const OFFERS_A_SCOPE_PAIR: Record<WhisparrEntityKind, boolean> = {
   studio: true,
   performer: false,
   tag: false,
 };
-
-/**
- * The generations something can be connected to.
- *
- * Total by type, so a generation added to the wire enum fails this build. It carries no values:
- * nothing in this menu is decided from which generation is connected, and the member set is all
- * its readers want.
- */
-const CONNECTED_GENERATIONS: Record<ConnectedGeneration, null> = {
-  v3: null,
-  v2: null,
-};
-
-/**
- * Which item of this menu each capability gates, or null where it gates none.
- *
- * Total by type, so a capability added to the wire enum fails this build. It is also the one
- * declaration of the tie: {@link SecondaryAction} is read off these values and the reverse lookup
- * is derived, so no second copy can disagree with it. Two capabilities naming one action would make
- * that reverse ambiguous, which is why each action is named once.
- */
-const ITEM_BEHIND_CAPABILITY = {
-  outOfBandCallbackSecret: null,
-  monitorStudio: null,
-  monitorPerformer: null,
-  registerMissingScenes: "addAllMissing",
-  reflectOwnedFiles: "reflectOwned",
-  searchMonitored: "searchAllMonitored",
-  // Reads, so this menu offers nothing for them.
-  readEntityCardsInBatch: null,
-  readSceneCardsInBatch: null,
-  readEntityCatalogue: null,
-
-  readSceneStatus: null,
-  readSceneExclusions: null,
-
-  // The catalogue tab offers this add beside the reason it clears, so the menu carries none.
-  trackStudioCatalogue: null,
-  trackPerformerCatalogue: null,
-  // Offered on a catalogue card rather than in this menu.
-  searchScene: null,
-  // Offered on one scene's own surface rather than in this menu.
-  monitorScene: null,
-  excludeScene: null,
-  // Reached from the library sync section on the settings page, which acts on the whole library
-  // rather than on the studio this menu is opened from.
-  registerOwnedSites: null,
-  // A read, so this menu offers nothing for it.
-  readSiteSceneRows: null,
-  readHeldSites: null,
-  readInstanceFilesystem: null,
-} as const satisfies Record<WhisparrCapability, string | null>;
-
-/**
- * The capability each secondary action needs, the other direction of {@link ITEM_BEHIND_CAPABILITY}.
- *
- * Derived, so it cannot say anything the table does not. Every member of {@link SecondaryAction}
- * comes from a row of that table, so every member has an entry here.
- */
-const CAPABILITY_BEHIND_ITEM = Object.fromEntries(
-  Object.entries(ITEM_BEHIND_CAPABILITY)
-    .filter(([, action]) => action !== null)
-    .map(([capability, action]) => [action, capability]),
-) as Record<SecondaryAction, WhisparrCapability>;
 
 /** What each secondary action is called. */
 const SECONDARY_LABEL: Record<SecondaryAction, string> = {
@@ -340,28 +262,13 @@ const DEFAULT_SCOPE: MonitorScopeChoice = "futureScenes";
 export const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
 
 /** The entity kinds this menu is opened from, so a caller covering them cannot miss one. */
-export const ENTITY_KINDS: readonly WhisparrEntityKind[] = membersOf(MONITOR_CAPABILITY).filter(
-  (kind) => MONITOR_CAPABILITY[kind] !== null,
+export const ENTITY_KINDS: readonly WhisparrEntityKind[] = membersOf(MONITORABLE).filter(
+  (kind) => MONITORABLE[kind],
 );
-
-/** The generations something can be connected to. */
-export const GENERATIONS: readonly ConnectedGeneration[] = membersOf(CONNECTED_GENERATIONS);
 
 /** How `kind` reads, and whether it leaves anything to offer. */
 export function describeMonitorRefusal(kind: MonitorRefusalKind): MonitorRefusal {
   return REFUSALS[kind];
-}
-
-/**
- * Whether the wider scope cannot be taken back on the connection `view` was read over.
- *
- * The server states this on the view, because it is a fact about how the connected generation
- * behaves rather than about how this menu renders. A null answer is a read that named no instance,
- * which settles the question neither way, so it reads as not a one-way door and no extra sentence
- * is added.
- */
-export function allScenesIsAOneWayDoor(view: EntityMonitoringView | null): boolean {
-  return view?.scopeChangeIsRetroactive === false;
 }
 
 /**
@@ -372,11 +279,6 @@ export function allScenesIsAOneWayDoor(view: EntityMonitoringView | null): boole
  */
 export function marksTheBackCatalogue(item: MonitorMenuItem): boolean {
   return item.item === "monitor" || (item.item === "scope" && item.scope === "allScenes");
-}
-
-/** Which capability `action` needs the connected generation to hold. */
-export function capabilityBehindAction(action: SecondaryAction): WhisparrCapability {
-  return CAPABILITY_BEHIND_ITEM[action];
 }
 
 /** What `reason` states at the control when reflect owned linked nothing. */
@@ -477,15 +379,10 @@ export function controlUnavailability(
  */
 export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): MonitorMenu {
   const refusal = describeMonitorRefusal(view.refusal);
-  const held = new Set(view.capabilities);
-  const monitorCapability = MONITOR_CAPABILITY[view.kind];
-  const cannotMonitorThisKind = monitorCapability === null || !held.has(monitorCapability);
 
-  // One sentence, and the server's kind chooses it. The held list answers only where the server
-  // named nothing.
-  const reason =
-    refusal.sentence ?? (cannotMonitorThisKind ? CAP_UNAVAILABLE_ON_THIS_GENERATION : null);
-  const available = !refusal.leavesNothingToOffer && !cannotMonitorThisKind;
+  // One sentence, and the server's kind chooses it.
+  const reason = refusal.sentence;
+  const available = !refusal.leavesNothingToOffer && MONITORABLE[view.kind];
   if (!available) {
     return { available, reason, items: [] };
   }
@@ -531,10 +428,7 @@ export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): Moni
   };
 
   const secondary: MonitorMenuItem[] = SECONDARY_ACTIONS.map((action) => ({
-    ...face(
-      SECONDARY_LABEL[action],
-      held.has(capabilityBehindAction(action)) ? null : CAP_UNAVAILABLE_ON_THIS_GENERATION,
-    ),
+    ...face(SECONDARY_LABEL[action], null),
     item: "secondary" as const,
     action,
   }));
@@ -604,8 +498,6 @@ export interface BulkMonitorOffer {
   readonly actions: readonly BulkMonitorAction[];
   /** The one sentence to state when nothing can be offered, or null when something can. */
   readonly reason: string | null;
-  /** Whether the wider scope cannot be taken back on the connected generation. */
-  readonly oneWayDoor: boolean;
 }
 
 /**
@@ -622,15 +514,14 @@ export interface BulkMonitorOffer {
  * @param view what a read of one selected entity answered
  */
 export function bulkMonitorActions(view: EntityMonitoringView): BulkMonitorOffer {
-  const oneWayDoor = allScenesIsAOneWayDoor(view);
   if (view.refusal === "notConfigured") {
-    return { actions: [], reason: NO_INSTANCE_CONNECTED, oneWayDoor };
+    return { actions: [], reason: NO_INSTANCE_CONNECTED };
   }
 
   const connection: EntityMonitoringView = { ...view, refusal: "none" };
   const notYetMonitored = monitorMenu({ ...connection, monitored: false }, false);
   if (!notYetMonitored.available) {
-    return { actions: [], reason: notYetMonitored.reason, oneWayDoor };
+    return { actions: [], reason: notYetMonitored.reason };
   }
 
   const alreadyMonitored = monitorMenu({ ...connection, monitored: true }, false);
@@ -646,7 +537,6 @@ export function bulkMonitorActions(view: EntityMonitoringView): BulkMonitorOffer
       ),
     ],
     reason: null,
-    oneWayDoor,
   };
 }
 

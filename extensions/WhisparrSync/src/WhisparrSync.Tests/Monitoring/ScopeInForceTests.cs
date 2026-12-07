@@ -9,18 +9,15 @@ namespace WhisparrSync.Tests.Monitoring;
 // either said. Nothing here reads the date gate's value, only whether the member is there.
 public sealed class ScopeInForceTests
 {
-    private const string DateGateSetFixture = "whisparr-v3-3.3.8.1097-studio-read-after-date-set.json";
+    private const string DateGateSetFixture = "whisparr-v5-5.0.0.320-studio-read-after-date-set.json";
     private const string DateGateAbsentFixture =
-        "whisparr-v3-3.3.8.1097-studio-read-after-date-absent.json";
+        "whisparr-v5-5.0.0.320-studio-read-after-date-absent.json";
 
     // A held studio body carrying the gate, in the spelling the read answered it in.
     private static string DateGateSet => ProbeFixtures.Read(DateGateSetFixture);
 
-    // The same studio added without the gate, so the member is not there at all.
+    // The same studio added without the gate, which the instance answers as a null member.
     private static string DateGateAbsent => ProbeFixtures.Read(DateGateAbsentFixture);
-
-    // The spelling this library holds v2's identity rows under.
-    private const string V2Endpoint = "theporndb.net/graphql";
 
     public static TheoryData<string?> BodiesThatReportNothing
     {
@@ -43,7 +40,7 @@ public sealed class ScopeInForceTests
         Assert.Equal(
             MonitorScope.FutureScenes,
             MonitoringProjector.ScopeIn(
-                WhisparrEntityKind.Studio, WhisparrGeneration.V3, monitored: true, DateGateSet));
+                WhisparrEntityKind.Studio, monitored: true, DateGateSet));
     }
 
     [Fact]
@@ -52,53 +49,38 @@ public sealed class ScopeInForceTests
         Assert.Equal(
             MonitorScope.AllScenes,
             MonitoringProjector.ScopeIn(
-                WhisparrEntityKind.Studio, WhisparrGeneration.V3, monitored: true, DateGateAbsent));
+                WhisparrEntityKind.Studio, monitored: true, DateGateAbsent));
     }
 
-    // A gate present but null is the same absence as no member at all: the instance's own help text
-    // says that value is ignored.
+    // No member at all is the same absence as the null the instance answers: its own help text says
+    // an empty value is ignored.
     [Fact]
-    public void ADateGateExplicitlySetToNothingReadsAsTheWiderScope()
+    public void ABodyWithNoDateGateMemberReadsAsTheWiderScope()
     {
         Assert.Equal(
             MonitorScope.AllScenes,
             MonitoringProjector.ScopeIn(
                 WhisparrEntityKind.Studio,
-                WhisparrGeneration.V3,
                 monitored: true,
-                """{"id":1,"monitored":true,"afterDate":null}"""));
+                """{"id":1,"monitored":true}"""));
     }
 
     [Fact]
-    public void APerformerReportsNoScopeOnEitherGeneration()
-    {
-        foreach (var generation in new[] { WhisparrGeneration.V3, WhisparrGeneration.V2 })
-        {
-            Assert.Null(MonitoringProjector.ScopeIn(
-                WhisparrEntityKind.Performer, generation, monitored: true, DateGateSet));
-            Assert.Null(MonitoringProjector.ScopeIn(
-                WhisparrEntityKind.Performer, generation, monitored: true, DateGateAbsent));
-        }
-    }
-
-    // What v2 answers a studio read with was never measured, so there is nothing to read even for a
-    // body carrying v3's member.
-    [Fact]
-    public void V2ReportsNoScopeForAStudio()
+    public void APerformerReportsNoScope()
     {
         Assert.Null(MonitoringProjector.ScopeIn(
-            WhisparrEntityKind.Studio, WhisparrGeneration.V2, monitored: true, DateGateSet));
+            WhisparrEntityKind.Performer, monitored: true, DateGateSet));
         Assert.Null(MonitoringProjector.ScopeIn(
-            WhisparrEntityKind.Studio, WhisparrGeneration.V2, monitored: true, DateGateAbsent));
+            WhisparrEntityKind.Performer, monitored: true, DateGateAbsent));
     }
 
     [Fact]
     public void AnUnmonitoredStudioReportsNoScopeWhateverItsBodyCarries()
     {
         Assert.Null(MonitoringProjector.ScopeIn(
-            WhisparrEntityKind.Studio, WhisparrGeneration.V3, monitored: false, DateGateSet));
+            WhisparrEntityKind.Studio, monitored: false, DateGateSet));
         Assert.Null(MonitoringProjector.ScopeIn(
-            WhisparrEntityKind.Studio, WhisparrGeneration.V3, monitored: false, DateGateAbsent));
+            WhisparrEntityKind.Studio, monitored: false, DateGateAbsent));
     }
 
     [Theory]
@@ -106,7 +88,7 @@ public sealed class ScopeInForceTests
     public void ABodyThatReportsNothingIsAnsweredWithNoScope(string? body)
     {
         Assert.Null(MonitoringProjector.ScopeIn(
-            WhisparrEntityKind.Studio, WhisparrGeneration.V3, monitored: true, body));
+            WhisparrEntityKind.Studio, monitored: true, body));
     }
 
     // Driven through the mounted route, because every other case here calls the projection. The
@@ -127,18 +109,4 @@ public sealed class ScopeInForceTests
         Assert.Equal(MonitorScope.AllScenes, view.Scope);
     }
 
-    // v2 reports no scope for a studio at all, so null says the read carried none and is distinct
-    // from every particular scope.
-    [Fact]
-    public async Task AnActingRoutesAnswerCarriesNoScopeWhereItsReadNamedNone()
-    {
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        var studioId = await host.SeedStudioAsync(V2Endpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorRawAsync(studioId, """{"scope":"futureScenes"}""");
-
-        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
-        Assert.True(view.Monitored);
-        Assert.Null(view.Scope);
-    }
 }

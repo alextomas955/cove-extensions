@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gives a seeded scene the facts its instance needs to search for it and to announce it.
 
-This generation searches for a scene by its SITE and its DATE, not by its title. A catalogue row
+The instance searches for a scene by its SITE and its DATE, not by its title. A catalogue row
 carrying neither produces no query at all: the interactive search answers an empty list, the indexer
 is never asked, and nothing names the reason.
 
@@ -17,20 +17,19 @@ import argparse
 import json
 import sqlite3
 
+# Where the image keeps its catalogue. Stated here rather than passed in from a caller that would
+# hold a second copy of a fact about the image this runs inside.
+DATABASE = "/config/whisparr5.db"
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    # The generation, not a path. Where each generation keeps its catalogue is a fact about the
-    # image this runs inside, so it is stated here rather than passed in from a caller that would
-    # hold a second copy of it.
-    parser.add_argument("--generation", required=True, choices=["v2", "v3"])
     parser.add_argument("--foreign-id", required=True)
     parser.add_argument("--release-date", required=True, help="ISO-8601, the date the search uses")
     parser.add_argument("--studio-title", required=True, help="the site the search names")
     args = parser.parse_args()
 
-    database = "/config/whisparr2.db" if args.generation == "v2" else "/config/whisparr3.db"
-    connection = sqlite3.connect(database)
+    connection = sqlite3.connect(DATABASE)
     try:
         declared = {
             row[1] for row in connection.execute("PRAGMA table_info(MovieMetadata)").fetchall()
@@ -45,9 +44,8 @@ def main():
         # "Nullable object must have a value" while building the payload. The import still completes,
         # so what is lost is only the notification, and nothing says so anywhere a caller can see.
         #
-        # This build carries no InCinemas, PhysicalRelease or DigitalRelease: it replaced them with
-        # this pair. A name from the other lineage is skipped here rather than written, which is why
-        # the declared set is printed.
+        # A name the build does not declare is skipped here rather than written, which is why the
+        # declared set is printed.
         wanted = {
             "ReleaseDate": args.release_date,
             "ReleaseDateUtc": f"{args.release_date} 00:00:00",

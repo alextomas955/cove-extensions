@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
@@ -173,26 +174,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return answered is null ? null : Number(Meta(answered.Value), "total") ?? 0;
     }
 
-    // The scene route answers one row for the uuid Cove stores, and that row carries this
-    // provider's own `_id` beside it.
-    public async Task<int?> ResolveNumericSceneIdAsync(
-        string providerSceneId, CancellationToken ct)
-    {
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
-        {
-            return null;
-        }
-
-        var numeric = await NumericIdAsync(resolved, ScenesRoute, providerSceneId, "_id", ct)
-            .ConfigureAwait(false);
-
-        return numeric is not null
-            && int.TryParse(numeric, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
-                ? id
-                : null;
-    }
-
     // The scene route answers one row for the identifier Cove stores, carrying several pictures.
     // `background` is the widescreen one, served from the provider's own store; `image` is the same
     // shape but addresses the studio's site, which refuses some; `poster` is tall, so a card crops
@@ -242,31 +223,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         }
 
         return null;
-    }
-
-    // The site route answers one row for the uuid Cove stores, carrying this provider's own `id`
-    // beside it. A status the provider stated is its answer about the site; anything else, a rate
-    // limiter included, established nothing and is answered as not reached.
-    public async Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(
-        string providerSiteId, CancellationToken ct)
-    {
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
-        {
-            return ProviderSiteNumber.NotReached;
-        }
-
-        var (send, entity) = await EntityAsync(resolved, SitesRoute, providerSiteId, ct)
-            .ConfigureAwait(false);
-
-        if (entity is null)
-        {
-            return send.WasDefinite ? ProviderSiteNumber.NamesNone : ProviderSiteNumber.NotReached;
-        }
-
-        return Number(entity.Value, "id") is int number and > 0
-            ? ProviderSiteNumber.Numbered(number)
-            : ProviderSiteNumber.NotReached;
     }
 
     // Each search route matches on a substring and orders by relevance, so the exact filter is this
@@ -562,7 +518,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     private async Task<ResolvedProvider?> ResolveProviderAsync(CancellationToken ct)
     {
         var stored = await _options.LoadAsync(ct).ConfigureAwait(false);
-        return _endpoints.Resolve(WhisparrGeneration.V2, stored.MetadataProviderEndpoints);
+        return _endpoints.Resolve(MetadataSource.ThePornDb, stored.MetadataProviderEndpoints);
     }
 
     // Null where the entity has no identifier the scene route accepts, which is an answer about this

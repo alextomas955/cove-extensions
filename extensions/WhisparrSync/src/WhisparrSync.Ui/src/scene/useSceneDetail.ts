@@ -54,7 +54,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
       store.beginAction(coveId);
       SCENE_VERBS[verb]({ path: { coveId }, throwOnError: true })
         .then(({ data: answered }) => {
-          // Only the refusal member and the confirmation are read: one generation answers a
+          // Only the refusal member and the confirmation are read: Whisparr can answer a
           // refused verb with a body carrying a full stack trace.
           store.actionSettled(coveId, {
             refusal: sceneVerbRefusalIn(answered) ?? "none",

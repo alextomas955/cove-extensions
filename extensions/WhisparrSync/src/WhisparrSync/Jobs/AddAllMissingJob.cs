@@ -2,6 +2,7 @@ using System.Globalization;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
@@ -14,7 +15,7 @@ public sealed record AddAllMissingBatch(WhisparrEntityKind? Kind, int CoveId);
 // Resolved when the run starts, not when it was enqueued: the instance can change the profile and
 // the root at any time.
 internal sealed record AddAllMissingAiming(
-    WhisparrGeneration Generation,
+    MetadataSource Source,
     Func<string, CancellationToken, Task<WhisparrResponse?>> Register,
     Func<CancellationToken, Task> RefreshCatalogue);
 
@@ -84,7 +85,7 @@ public static class AddAllMissingJob
 
             return await AddAllMissingPlanner.RunAsync(
                 services.GetRequiredService<IEntitySceneIdentityPort>()
-                    .SceneIdentitiesFor(kind, batch.CoveId, aimed.Generation, ct),
+                    .SceneIdentitiesFor(kind, batch.CoveId, aimed.Source, ct),
                 aimed.Register,
                 aimed.RefreshCatalogue,
                 ct).ConfigureAwait(false);

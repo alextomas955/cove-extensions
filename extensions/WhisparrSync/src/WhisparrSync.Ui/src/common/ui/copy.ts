@@ -29,10 +29,6 @@ export const WHISPARR_STATUS_COULD_NOT_BE_READ =
 /** Nothing is connected, so nothing was asked, said once for the page on the control that asked. */
 export const NO_WHISPARR_CONNECTED = "No Whisparr is connected, so no card can show a status.";
 
-/** The connected Whisparr keeps no record of the cards on this page, so it was not asked. */
-export const WHISPARR_KEEPS_NO_RECORD_OF_THESE =
-  "This Whisparr keeps no record of these, so no card can show a status.";
-
 /** The status request itself never answered, said once for the page on the control that made it. */
 export const THE_STATUS_READ_DID_NOT_COMPLETE =
   "The status check didn't finish, so no card can show a status.";
@@ -194,9 +190,6 @@ export const INSTANCE_HOLDS_NO_SUCH_ENTRY =
 export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
   "Whisparr took the change but doesn't report it. Reload for its current state.";
 
-/** The version-gap sentence, for a capability the connected generation does not have. */
-export const CAP_UNAVAILABLE_ON_THIS_GENERATION = "Currently available on Whisparr v3 (Eros)";
-
 /**
  * A search asked for on an entity Whisparr does not hold. A true statement, not a failure, so it
  * renders differently from a failed request.
@@ -326,9 +319,6 @@ export const WHISPARR_EXCLUSIONS_NOT_READ =
   "Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. " +
   "Try again shortly.";
 
-/** The connected generation addresses no entity of this kind, so it can track none. */
-export const WHISPARR_CANNOT_TRACK_THIS_KIND = "This Whisparr doesn't hold entries of this kind.";
-
 /** The instance declares no profile or no root, so no add could be composed. */
 export const WHISPARR_HOLDS_NO_ADD_DEFAULTS =
   "Whisparr has no quality profile or library root. Set both in Whisparr first.";
@@ -343,10 +333,6 @@ export const NO_TITLES_MATCH = "No titles match that search.";
 /** A filtered catalogue that matched nothing. */
 export const NO_SCENES_MATCH_THESE_FILTERS =
   "No scenes match these filters. Clear them to see the whole catalogue.";
-
-/** The connected Whisparr holds no per-scene records at all. */
-export const WHISPARR_KEEPS_NO_SCENE_RECORDS =
-  "This Whisparr keeps no per-scene records, so these have no status. The catalogue is still complete.";
 
 /**
  * What a surface says while a run this browser started is still working through something.
@@ -549,13 +535,12 @@ export function entitiesCovered(n: number): string {
  * What the confirmation in front of the wider scope states.
  *
  * @param count how many entities the choice covers
- * @param oneWayDoor whether a later scope change leaves what the wider scope already monitored
  */
-export function allScenesConfirmation(count: number, oneWayDoor: boolean): string {
+export function allScenesConfirmation(count: number): string {
   return [
     entitiesCovered(count),
     ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
-    ...(oneWayDoor ? [ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE] : []),
+    ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
   ].join(" ");
 }
 
@@ -689,14 +674,6 @@ export const FOLDER_NO_FILE_TO_PROBE_WITH =
 /** The instance was asked and its answer could not be read, which is not an answer of no. */
 export const FOLDER_PROBE_COULD_NOT_BE_READ =
   "Whisparr did not answer when Cove asked about this folder.";
-
-/** The connected instance offers no way to ask what it holds. */
-export const FOLDER_INSTANCE_CANNOT_BE_ASKED =
-  "The Whisparr Cove is connected to offers it no way to ask what it holds.";
-
-/** The connection moved while Cove was asking the instance about the folder. */
-export const FOLDER_CONNECTION_CHANGED_UNDER_THE_PROBE =
-  "The Whisparr connection changed while Cove was checking. Nothing was saved; try again.";
 
 /** The folder sits under none of the host's own library folders. */
 export const FOLDER_UNDER_NO_LIBRARY_ROOT =
@@ -925,7 +902,7 @@ export const CONNECT_NEEDS_AN_ADDRESS_FIRST = "Enter the Whisparr address first.
 export const CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS =
   "Enter the Whisparr API key to test this address.";
 
-/** While what is stored for this generation is being read. */
+/** While what is stored is being read. */
 export const CONNECT_READING_THE_STORED_CONNECTION = "Reading the stored connection…";
 
 /** The read of what is stored failed, so the recorded lines state nothing. */
@@ -945,8 +922,7 @@ export const CONNECT_ADDRESS_PLACEHOLDER = "http://whisparr:6969";
 export const CONNECT_API_KEY = "API key";
 
 /** What leaving the key field blank does. */
-export const CONNECT_API_KEY_HELPER =
-  "Leave blank to keep the key already stored for this generation.";
+export const CONNECT_API_KEY_HELPER = "Leave blank to keep the stored key.";
 
 /** The control that drops the stored key at the next save. */
 export const CONNECT_CLEAR_STORED_KEY = "Clear stored key";
@@ -985,70 +961,22 @@ export function connectTestDidNotRunSentence(message: string): string {
 }
 
 /**
- * The address answered as the generation the form is not editing, so nothing was saved and the
- * other generation's own form is where that address belongs.
- *
- * @param detected the generation that answered, as the reader sees it named
- * @param version the version that instance reported, read off its own answer
- * @param drafted the generation the form is editing, as the reader sees it named
- */
-export function connectOtherGenerationSentence(
-  detected: string,
-  version: string | null,
-  drafted: string,
-): string {
-  return `That address answered as ${detected} ${version ?? ""}, not ${drafted}. Nothing was saved - select ${detected} above to configure it there.`;
-}
-
-/**
- * The instance answered as the generation the form is editing.
+ * The instance answered.
  *
  * The version is the instance's own string, unformatted. Reformatting it would report a version no
  * instance runs.
  *
  * @param version the version the instance reported
- * @param generation the generation it answered as
  */
-export function connectedSentence(version: string | null, generation: string | null): string {
-  return `Connected to Whisparr ${version ?? ""} (${generation ?? ""})`;
+export function connectedSentence(version: string | null): string {
+  return `Connected to Whisparr ${version ?? ""}`;
 }
 
-/** That a key is held for a generation. Never any part of the key itself. */
+/** That a key is held. Never any part of the key itself. */
 export const KEY_IS_SET = "Key is set";
 
 /** @see KEY_IS_SET */
 export const KEY_NOT_STORED = "Key not stored";
-
-/** Which of the two Whisparr generations the form edits. */
-export const CONNECT_GENERATION = "Whisparr generation";
-
-/** That the two generations are configured apart, and what choosing one here costs. */
-export const CONNECT_GENERATION_HELPER =
-  "Each generation keeps its own address and key. Saving moves Cove to the one selected here.";
-
-/** The word marking the generation the form holds, so the mark is not a colour alone. */
-export const GENERATION_SELECTED = "Selected";
-
-/**
- * The control that puts the other generation into the form.
- *
- * @param label the generation it selects, as the reader sees it named
- */
-export function selectGenerationName(label: string): string {
-  return `Select ${label}`;
-}
-
-/** What an option's address line reads before the stored values arrive. */
-export const GENERATION_ADDRESS_NOT_READ_YET = "Not read yet";
-
-/** What it reads once they have arrived and hold no address. */
-export const GENERATION_NO_ADDRESS_STORED = "No address stored";
-
-/** The newer generation's name, declared once so two surfaces cannot name it differently. */
-export const GENERATION_V3_NAME = "Whisparr v3 (Eros)";
-
-/** @see GENERATION_V3_NAME */
-export const GENERATION_V2_NAME = "Whisparr v2";
 
 /** The recorded-version line while no version has ever been read off the instance. */
 export const VERSION_NOT_VERIFIED_YET = "Whisparr version not verified yet";
@@ -1082,21 +1010,14 @@ export function lastReachableSentence(when: string): string {
 /** What the bar at the foot of the settings page heads its summary of the edits with. */
 export const UNSAVED_CHANGES = "Unsaved changes";
 
-/** The four names the save bar calls an unsaved field by, each named as its own control is. */
-export const FIELD_NAME_GENERATION = "the Whisparr generation";
-
-/** @see FIELD_NAME_GENERATION */
+/** The three names the save bar calls an unsaved field by, each named as its own control is. */
 export const FIELD_NAME_ADDRESS = "the Whisparr address";
 
-/** @see FIELD_NAME_GENERATION */
+/** @see FIELD_NAME_ADDRESS */
 export const FIELD_NAME_API_KEY = "the API key";
 
-/** @see FIELD_NAME_GENERATION */
+/** @see FIELD_NAME_ADDRESS */
 export const FIELD_NAME_UPGRADE_BEHAVIOR = "the replacement-file behaviour";
-
-/** Said whenever the generation is unsaved, because saving it reloads the page. */
-export const SAVING_THE_GENERATION_RELOADS =
-  "Saving changes the generation Cove uses and reloads the page.";
 
 /**
  * Which fields the save bar reports unsaved.
@@ -1158,21 +1079,12 @@ export const SYNC_SKIPPED_CANNOT_BE_REGISTERED =
   "A scene needs a metadata id to register. Identify more of your library and count again.";
 
 /**
- * The same, where the run registers the studios a library covers rather than its scenes.
- *
- * @see SYNC_SKIPPED_CANNOT_BE_REGISTERED
- */
-export const SYNC_SITE_SKIPPED_CANNOT_BE_REGISTERED =
-  "A studio needs a metadata id, and the source must name a site for it. Identify more of your library and count again.";
-
-/**
  * When the figures above were taken, and what to do about the ones the run skips.
  *
  * @param when how long ago the count was taken, as the page words an age
- * @param remedy what a reader can do about the skipped row, resolved from what the run registers
  */
-export function syncCountedSentence(when: string, remedy: string): string {
-  return `Counted ${when}. ${remedy}`;
+export function syncCountedSentence(when: string): string {
+  return `Counted ${when}. ${SYNC_SKIPPED_CANNOT_BE_REGISTERED}`;
 }
 
 /** While the count runs. */
@@ -1195,28 +1107,12 @@ export const SYNC_LIBRARY = "Sync library to Whisparr";
 export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
   "Tell Whisparr about the scenes you already own, and link your files to what it holds.";
 
-/**
- * The same, where the run registers the studios a library covers rather than its scenes.
- *
- * @see SYNC_REGISTERS_THE_SCENES_YOU_OWN
- */
-export const SYNC_REGISTERS_THE_STUDIOS_YOU_OWN =
-  "Register the studios in your library, so Whisparr knows about them.";
-
 /** The monitor choice, made at press time rather than stored. */
 export const SYNC_ALSO_MONITOR = "Also monitor what it syncs";
 
 /** Why the sync control cannot be pressed before a count exists. */
 export const SYNC_NEEDS_A_COUNT_FIRST =
   "Count what would sync first, so this can say how many scenes it will offer.";
-
-/**
- * The same, where the run registers the studios a library covers rather than its scenes.
- *
- * @see SYNC_NEEDS_A_COUNT_FIRST
- */
-export const SYNC_SITE_NEEDS_A_COUNT_FIRST =
-  "Count what would sync first, so this can say how many studios it will offer.";
 
 /**
  * Why there is nothing for the sync control to do.
@@ -1242,22 +1138,8 @@ export const SYNC_RUNS_IN_THE_JOB_DRAWER =
 /** The reason the confirmation exists, stated at every size. */
 export const SYNC_DOWNLOADS_NOTHING = "Registering a scene downloads nothing.";
 
-/**
- * The same, where the run registers the studios a library covers rather than its scenes.
- *
- * @see SYNC_DOWNLOADS_NOTHING
- */
-export const SYNC_SITE_DOWNLOADS_NOTHING = "Registering a studio downloads nothing.";
-
 /** What the confirmation covers where the run offers one scene. */
 export const SYNC_OFFERS_ONE_SCENE = "Offers 1 scene to Whisparr";
-
-/**
- * The same, where the run registers the studios a library covers rather than its scenes.
- *
- * @see SYNC_OFFERS_ONE_SCENE
- */
-export const SYNC_OFFERS_ONE_SITE = "Offers 1 studio to Whisparr";
 
 /**
  * What the confirmation covers at any size but one.
@@ -1269,20 +1151,9 @@ export function syncOffersScenes(grouped: string): string {
 }
 
 /**
- * The same, where the run registers the studios a library covers rather than its scenes.
- *
- * @param grouped the figure, already grouped
- * @see syncOffersScenes
- */
-export function syncOffersSites(grouped: string): string {
-  return `Offers ${grouped} studios to Whisparr`;
-}
-
-/**
  * What the confirmation says about the entries the run passes over, where the count found one.
  *
- * Follows what the run covers rather than standing alone, so it opens on a comma. Names no noun,
- * so one declaration serves whichever the run registers.
+ * Follows what the run covers rather than standing alone, so it opens on a comma.
  */
 export const SYNC_SKIPS_ONE = ", skipping 1 it can't identify";
 
@@ -1298,7 +1169,7 @@ export function syncSkipsMany(grouped: string): string {
 
 /**
  * What the run still has to hand over, stated where the count found any. The verb follows the
- * count; the figure carries no noun, so the same sentence serves whichever noun the run registers.
+ * count.
  *
  * Names where the figure was counted rather than saying "of them". It follows the clause about
  * what the run skips, so "them" read as the skipped ones, which is the opposite set.
@@ -1310,21 +1181,14 @@ export function syncStillToHandOver(grouped: string, count: number): string {
   return `${grouped} of those ${count === 1 ? "has" : "have"} no file in Whisparr yet.`;
 }
 
-/** What the monitor choice adds to the run, where the run registers scenes. */
+/** What the monitor choice adds to the run. */
 export const SYNC_ALSO_MONITORS_EACH = "Each is marked monitored.";
 
-/**
- * What the monitor choice adds to the run where it registers studios: the scenes the reader owns on
- * each of them, which is what gets marked there rather than the studios themselves.
- */
-export const SYNC_SITE_ALSO_MONITORS_THE_SCENES_ON_THEM =
-  "The scenes you own on them are marked monitored.";
-
-/** What the run does about monitoring with the choice off, whatever it registers. */
+/** What the run does about monitoring with the choice off. */
 export const SYNC_MONITORS_NOTHING = "Nothing is monitored.";
 
 /**
- * What the run does with the files after it has registered, on the generation whose run links.
+ * What the run does with the files after it has registered.
  *
  * States the mechanism and both its preconditions, as the per-entity control does. Both settings
  * are the instance's: with hard links off every matched file would be copied in full rather than
@@ -1334,17 +1198,6 @@ export const SYNC_MONITORS_NOTHING = "Nothing is monitored.";
  */
 export const SYNC_ALSO_LINKS_WHAT_YOU_OWN =
   "Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off.";
-
-/**
- * What the run does with the files after it has registered, on the generation that builds the
- * folders itself.
- *
- * The second names are Cove's own act and no setting of Whisparr's is a precondition for them.
- * Handing the folder over is a separate act with the same two preconditions the other generation's
- * linking has, so the settings are named on that half alone.
- */
-export const SYNC_SITE_ALSO_LINKS_WHAT_YOU_OWN =
-  "Each then gets a folder of second names for your files, costing no disk and moving nothing. Handing those over needs Whisparr's hard links on and renaming off.";
 
 /** An age under a minute, which every surface that states one reads the same way. */
 export const JUST_NOW = "just now";

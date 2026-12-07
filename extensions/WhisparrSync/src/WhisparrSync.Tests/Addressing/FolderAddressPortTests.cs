@@ -188,8 +188,8 @@ public sealed class FolderAddressPortTests
 
     private static FolderAddressTarget Target(BodyRecordingHandler handler)
         => new(
-            new WhisparrBinding(WhisparrGeneration.V3, Address, Key),
-            (IWhisparrInstanceFilesystemReading)TestWhisparrClient.Over(handler));
+            new WhisparrBinding(Address, Key),
+            TestWhisparrClient.Over(handler));
 
     private static (IFolderAddressPort Port, BodyRecordingHandler Handler) Over(
         string listing,

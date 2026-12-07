@@ -40,10 +40,9 @@ internal sealed record TreeRelocation(RelocationAct Act, WhisparrResponse? Answe
 /// </summary>
 /// <remarks>
 /// The order is the whole of this: the folder and its links exist before the move is sent, and the
-/// name left on the old drive is taken back afterwards by the pass that sweeps the tree. Both
-/// generations rewrite their own file records to the new folder without reading it, so a move sent
-/// before the links exist leaves the instance reporting a file at a path nothing holds, measured on
-/// each of them across two drives.
+/// name left on the old drive is taken back afterwards by the pass that sweeps the tree. The
+/// instance rewrites its own file records to the new folder without reading it, so a move sent
+/// before the links exist leaves the instance reporting a file at a path nothing holds.
 /// <para>
 /// This issues no removal. A name whose library file moved to another drive is one no library file
 /// answers to any more, which is what the sweep decides from.
@@ -59,10 +58,11 @@ internal static class TreeRelocationStep
     internal static async Task<TreeRelocation> RelocateAsync(
         string? registeredAt,
         EntityPlacement intended,
-        Func<string, string?, CancellationToken, Task<WhisparrResponse?>>? relocate,
+        Func<string, string?, CancellationToken, Task<WhisparrResponse?>> relocate,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(intended);
+        ArgumentNullException.ThrowIfNull(relocate);
 
         if (registeredAt is not { } heldAt || intended.RootFolderPath is not { } root)
         {
@@ -72,17 +72,6 @@ internal static class TreeRelocationStep
         if (SamePlace(heldAt, intended.EntityFolderPath ?? root))
         {
             return TreeRelocation.AlreadyThere;
-        }
-
-        // A generation registering no relocation role refuses here rather than at the transport.
-        if (relocate is null)
-        {
-            return new TreeRelocation(
-                RelocationAct.Declined,
-                new WhisparrResponse(0, null, string.Empty)
-                {
-                    Refusal = MonitorRefusalKind.CapabilityAbsentOnThisGeneration,
-                });
         }
 
         var moved = await relocate(root, intended.EntityFolderPath, ct).ConfigureAwait(false);

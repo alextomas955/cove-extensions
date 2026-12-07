@@ -1,7 +1,7 @@
 // The scene tab on a video detail page, in a real containerized host.
 //
 // The tab states what the instance holds, and its four controls are pressed against a real
-// instance. What v2 draws in its place is the subject of scene-tab.v2.spec.mjs.
+// instance.
 //
 // Nothing below the browser can see the whole path this tab needs. Four strings bind it across two
 // repositories: the manifest's page type, its tab key, its component name and the key the bundle
@@ -97,7 +97,6 @@ const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-test.use({ generation: "v3" });
 
 /** The tab, by the only name the host draws it under. */
 const whisparrTab = (page) => page.getByRole("tab", { name: TAB_LABEL, exact: true }).first();
@@ -116,7 +115,7 @@ const hostDetailTabs = (page) => page.getByRole("tablist").first();
 async function seedScene(coveApi, whisparr, { label, monitored, qualityProfileId }) {
   const remoteId = randomUUID();
 
-  const onInstance = await whisparr.seedEntity("v3", {
+  const onInstance = await whisparr.seedEntity({
     kind: "scene",
     foreignId: remoteId,
     title: `Whisparr ${label}`,
@@ -146,11 +145,11 @@ async function seedScene(coveApi, whisparr, { label, monitored, qualityProfileId
  * tab that painted an optimistic state disagrees with this rather than agreeing with itself.
  */
 async function stateOnInstance(api, remoteId) {
-  const exclusions = await api.get("/api/v3/exclusions");
+  const exclusions = await api.get("/api/v5/exclusions");
   const rows = Array.isArray(exclusions.json) ? exclusions.json : [];
   if (rows.some((row) => row.foreignId === remoteId)) return EXCLUDED;
 
-  const held = await api.get(`/api/v3/movie?stashId=${encodeURIComponent(remoteId)}`);
+  const held = await api.get(`/api/v5/movie?stashId=${encodeURIComponent(remoteId)}`);
   const row = Array.isArray(held.json) ? held.json[0] : held.json;
   if (row === undefined || row === null) return NOT_ADDED;
   return typeof row.monitored === "boolean"
@@ -245,7 +244,7 @@ function profileNamed(template, profileName, groupName) {
  * name the instance shortened would make the measurement agree with itself.
  */
 async function expectProfileNames(api, id, profileName, groupName) {
-  const held = await api.get(`/api/v3/qualityprofile/${String(id)}`);
+  const held = await api.get(`/api/v5/qualityprofile/${String(id)}`);
   expect(held.json?.name, "the instance holds a profile name other than the one it was sent").toBe(
     profileName,
   );
@@ -258,7 +257,7 @@ async function expectProfileNames(api, id, profileName, groupName) {
 
 /** Puts a quality profile carrying the two names on the instance, and answers with its id. */
 async function seedProfile(api, { profileName, groupName }) {
-  const profiles = await api.get("/api/v3/qualityprofile");
+  const profiles = await api.get("/api/v5/qualityprofile");
   expect(
     profiles.status,
     `GET the instance's quality profiles answered ${String(profiles.status)}`,
@@ -271,7 +270,7 @@ async function seedProfile(api, { profileName, groupName }) {
 
   const body = profileNamed(template, profileName, groupName);
   delete body.id;
-  const made = await api.post("/api/v3/qualityprofile", body);
+  const made = await api.post("/api/v5/qualityprofile", body);
   expect(
     made.status,
     `the instance refused a quality profile named "${profileName}": ${String(made.status)} ${made.text.slice(0, 300)}`,
@@ -282,10 +281,10 @@ async function seedProfile(api, { profileName, groupName }) {
 
 /** Renames a profile the instance holds, and the group its cutoff resolves to. */
 async function renameProfile(api, id, { profileName, groupName }) {
-  const held = await api.get(`/api/v3/qualityprofile/${String(id)}`);
+  const held = await api.get(`/api/v5/qualityprofile/${String(id)}`);
   expect(held.status, `GET the profile to rename answered ${String(held.status)}`).toBe(200);
   const answered = await api.put(
-    `/api/v3/qualityprofile/${String(id)}`,
+    `/api/v5/qualityprofile/${String(id)}`,
     profileNamed(held.json, profileName, groupName),
   );
   expect(
@@ -460,7 +459,7 @@ async function factBlockOnPage(page, baseUrl, path, expected, what) {
  * One scene's whole movie resource, as the instance holds it.
  */
 async function sceneResource(api, remoteId, what) {
-  const held = await api.get(`/api/v3/movie?stashId=${encodeURIComponent(remoteId)}`);
+  const held = await api.get(`/api/v5/movie?stashId=${encodeURIComponent(remoteId)}`);
   expect(held.status, `${what}: the instance answered ${String(held.status)}`).toBe(200);
   const row = Array.isArray(held.json) ? held.json[0] : held.json;
   expect(row, `${what}: the instance holds no row for this scene`).toBeDefined();
@@ -551,7 +550,7 @@ test.describe("scene tab", () => {
     // the page it is on, so two pages cannot tell a block widened by a value from a block sitting
     // in a wider column. Same video, same tab, same two viewports, and the instance's answer is
     // the only thing that differs.
-    const instance = whisparr.apiFor("v3");
+    const instance = whisparr.api;
     const profileId = await seedProfile(instance, {
       profileName: SHORT_PROFILE_NAME,
       groupName: SHORT_CUTOFF_GROUP_NAME,
@@ -591,7 +590,7 @@ test.describe("scene tab", () => {
     // The Quality row's own value is out of a reader's reach: it is the name of the file's
     // quality, and the instance's quality vocabulary is fixed. Asserted so a build that made it
     // unbounded is not left measured by a value that no longer bounds it.
-    const vocabulary = await instance.get("/api/v3/qualitydefinition");
+    const vocabulary = await instance.get("/api/v5/qualitydefinition");
     const longestQualityName = (vocabulary.json ?? [])
       .map((definition) => definition.quality?.name ?? "")
       .reduce((longest, name) => (name.length > longest.length ? name : longest), "");
@@ -637,7 +636,7 @@ test.describe("scene tab", () => {
       await dialog.dismiss();
     });
 
-    const instance = whisparr.apiFor("v3");
+    const instance = whisparr.api;
 
     // CASE 1. Add, on a scene the instance holds no entry for. The Cove video carries an identity
     // row and the instance carries nothing for it, which is the only state the add control is

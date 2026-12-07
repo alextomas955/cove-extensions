@@ -12,7 +12,7 @@ namespace WhisparrSync.Tests.Monitoring;
 // composed below the seam a call site can see.
 public sealed class ReflectOwnedNeverTransfersTests
 {
-    // Both Whisparr generations offer exactly these two import modes. "copy" links when it can;
+    // Whisparr offers exactly these two import modes. "copy" links when it can;
     // "move" takes the file out of the library.
     private const string Linking = "copy";
 
@@ -106,7 +106,7 @@ public sealed class ReflectOwnedNeverTransfersTests
     }
 
     [Fact]
-    public async Task TheHardLinkSettingBeingOffCostsOneReadAndNothingElse()
+    public async Task TheHardLinkSettingBeingOffCostsOneSettingReadAndNothingElse()
     {
         var bytes = BodyRecordingHandler.Answering(HttpStatusCode.OK, CopiesInstead);
         await using var host = await MonitorHost.CreateAsync(bytes: bytes);
@@ -116,9 +116,9 @@ public sealed class ReflectOwnedNeverTransfersTests
         var answered = await host.ReflectOwnedViewAsync("studio", studioId);
 
         Assert.Equal(ReflectOwnedSkipReason.HardLinksOff, answered.Skipped);
-        var only = Assert.Single(bytes.Requests);
-        Assert.Equal(HttpMethod.Get, only.Method);
-        Assert.EndsWith("/config/mediamanagement", only.Path, StringComparison.Ordinal);
+        Assert.Equal(
+            [(HttpMethod.Get, "/api/v5/config/metadatasource"), (HttpMethod.Get, "/api/v5/config/mediamanagement")],
+            bytes.Requests.Select(sent => (sent.Method, sent.Path)));
     }
 
     // Asserted by reflection over the request contract, so a folder or profile member added later
@@ -141,16 +141,16 @@ public sealed class ReflectOwnedNeverTransfersTests
     public async Task TheAutomaticRunAddsNoReadToTheClickThatStartsIt()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, LinksIntoPlace))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrCore.LeavesNamesAlone))
+                nameof(IWhisparrClient.ReadNamingSettingsAsync),
+                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
-                nameof(IWhisparrStudioActing.ReadStudioAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
                 MonitorHost.Json(200, """{"id":9,"monitored":false}"""),
                 MonitorHost.Json(200, """{"id":9,"monitored":true}"""));
         var studioId = await SeededStudio(host);
@@ -164,8 +164,8 @@ public sealed class ReflectOwnedNeverTransfersTests
             {
                 nameof(IWhisparrClient.ReadQualityProfilesAsync),
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
-                nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync),
-                nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync),
+                nameof(IWhisparrClient.ListImportableFilesAsync),
+                nameof(IWhisparrClient.AttachOwnedFilesAsync),
             },
             verb => Assert.DoesNotContain(verb, host.Client.Verbs));
     }
@@ -182,7 +182,7 @@ public sealed class ReflectOwnedNeverTransfersTests
                 var setting when setting.EndsWith("/config/mediamanagement", StringComparison.Ordinal)
                     => LinksIntoPlace,
                 var naming when naming.EndsWith("/config/naming", StringComparison.Ordinal)
-                    => RecordingWhisparrCore.LeavesNamesAlone,
+                    => RecordingWhisparrClient.LeavesNamesAlone,
 
                 // No root, so these cases stay about the loop rather than about which root a site
                 // sits under.

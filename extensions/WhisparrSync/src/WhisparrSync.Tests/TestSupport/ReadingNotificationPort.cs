@@ -16,7 +16,7 @@ internal sealed class ReadingNotificationPort : IWhisparrNotificationPort
         _failure = failure;
     }
 
-    internal List<WhisparrGeneration> Reads { get; } = [];
+    internal List<WhisparrBinding> Reads { get; } = [];
 
     internal static ReadingNotificationPort Answering(RegistrationStatus status)
         => new(status, null);
@@ -32,7 +32,7 @@ internal sealed class ReadingNotificationPort : IWhisparrNotificationPort
     public Task<CallbackRegistrationOutcome> ReadAsync(WhisparrBinding binding, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(binding);
-        Reads.Add(binding.Generation);
+        Reads.Add(binding);
 
         return _failure is not null
             ? Task.FromException<CallbackRegistrationOutcome>(_failure)

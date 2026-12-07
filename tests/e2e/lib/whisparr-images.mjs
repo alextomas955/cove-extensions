@@ -1,53 +1,25 @@
-// The one site the Whisparr fixture images are declared. The fixture module, the smoke and any probe
+// The one site the Whisparr fixture image is declared. The fixture module, the smoke and any probe
 // all resolve their reference through here, so a version bump is one deliberate edit rather than a
-// search - and a bump is what obliges a re-run of the measurements taken against these builds.
+// search - and a bump is what obliges a re-run of the measurements taken against this build.
 //
-// A floating tag is refused: `latest` is a v2 image, so a floating reference is free to select the
-// wrong GENERATION, which is the one axis these fixtures exist to tell apart.
-
-// The registry host is part of it: a reference missing one resolves to Docker Hub, which is a real
-// registry nobody named.
-const REPOSITORY = "ghcr.io/hotio/whisparr";
-
-// The release channel only. The same repository also carries develop- and nightly-channel builds,
-// which move under a reader.
-const TAGS = Object.freeze({
-  v3: "v3-3.6.2-release.1727",
-  v2: "v2-2.2.0-release.231",
-});
+// Whisparr v5 publishes no release channel, so the pin is a develop build named by its digest. A
+// tag is refused: a develop tag moves under a reader, and a digest is the only reference that names
+// one build for good.
 
 /**
- * The user both images run the app as.
+ * The Whisparr image every fixture starts. The connection spec asserts the version it reports.
  *
- * `exec` runs as ROOT unless told otherwise, so anything a fixture creates inside one of these
- * containers belongs to root by default - and the app then cannot write it, which it reports as a
- * refusal naming a user rather than a permission.
+ * The registry host is part of it: a reference missing one resolves to Docker Hub, which is a real
+ * registry nobody named.
+ */
+export const WHISPARR_IMAGE =
+  "ghcr.io/whisparr/whisparr@sha256:6b9a600793c40fcf946b9e39063567edd45636592ef01025919def1a78ea68be";
+
+/**
+ * The user the image runs the app as.
+ *
+ * `exec` runs as ROOT unless told otherwise, so anything a fixture creates inside the container
+ * belongs to root by default - and the app then cannot write it, which it reports as a refusal
+ * naming a user rather than a permission.
  */
 export const APP_USER = "1000:1000";
-
-/** Complete references, composed from the single repository above so the two cannot drift apart. */
-export const WHISPARR_IMAGES = Object.freeze(
-  Object.fromEntries(
-    Object.entries(TAGS).map(([generation, tag]) => [generation, `${REPOSITORY}:${tag}`]),
-  ),
-);
-
-/**
- * The complete image reference for a Whisparr generation.
- *
- * Throws rather than answering undefined on an unknown generation: an undefined reference reaches
- * the daemon as a pull of nothing, and the failure that follows names neither the caller nor the
- * typo that caused it.
- *
- * @param {"v3"|"v2"} generation
- * @returns {string}
- */
-export function whisparrImage(generation) {
-  if (!Object.hasOwn(WHISPARR_IMAGES, generation)) {
-    throw new Error(
-      `whisparrImage: unknown generation "${generation}"; declared generations are ${Object.keys(WHISPARR_IMAGES).join(", ")}.`,
-    );
-  }
-  const image = WHISPARR_IMAGES[generation];
-  return image;
-}

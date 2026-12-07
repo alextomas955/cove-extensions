@@ -60,7 +60,6 @@ const test = base.extend({
 });
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-test.use({ generation: "v3" });
 
 const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
 const hostDetailTabs = (page) => page.getByRole("tablist").first();
@@ -134,7 +133,7 @@ test("the grid never blanks between reads, and the pager offers no page that rep
   // The instance is what lists a studio's scenes now, so one it does not hold lists none and
   // the tab states that instead of drawing a grid. Seeded under the identifier the library
   // carries, which is what the extension resolves the Cove studio to.
-  await whisparr.seedEntity("v3", {
+  await whisparr.seedEntity({
     kind: "studio",
     foreignId: BRAZZERS_EXXTRA,
     title: studio.name,
@@ -152,7 +151,7 @@ test("the grid never blanks between reads, and the pager offers no page that rep
   }));
   // Written in one run. Seeded one at a time, a catalogue this size costs a file copy and a process
   // start per scene, which is longer than this test is allowed to take.
-  const seeded = await whisparr.seedScenes("v3", {
+  const seeded = await whisparr.seedScenes({
     scenes: catalogue,
     studioForeignId: BRAZZERS_EXXTRA,
     studioTitle: studio.name,

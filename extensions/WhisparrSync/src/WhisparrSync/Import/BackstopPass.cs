@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
@@ -21,13 +21,17 @@ internal sealed class BackstopPass(
     public async Task<BackstopPassResult> RunAsync(CancellationToken ct)
     {
         var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
-        var generation = stored.SelectedGeneration;
-        var connection = stored.ConnectionFor(generation);
-        var binding = await OutboundPair.ResolveAsync(stored, whisparr.Credentials, ct).ConfigureAwait(false);
+        var connection = stored.Connection;
+        var binding = await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false);
         if (binding is null)
         {
             return new BackstopPassResult(BackstopPassOutcome.NotConfigured, null, 0, 0, 0, 0, 0);
         }
+
+        // Every record is identified in the source the instance reads, so a pass that cannot learn
+        // it reads nothing and leaves the mark where it was.
+        var source = await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
+            .ConfigureAwait(false);
 
         // The identity the walk is recorded under is the one it contacted, not the one the blob
         // describes, so the two cannot disagree. It is captured before the walk rather than read
@@ -38,8 +42,10 @@ internal sealed class BackstopPass(
         // The mark is a position in the history of the instance this record was written against, and
         // a save that moves the address clears the record it wrote. So a mark that is here belongs
         // to the instance the row now names, and no comparison is made at this point.
-        var walk = await WalkAsync(binding, connection?.BackstopWatermarkUtc, ct)
-            .ConfigureAwait(false);
+        var walk = source is { } read
+            ? await WalkAsync(binding, read, connection?.BackstopWatermarkUtc, ct)
+                .ConfigureAwait(false)
+            : new BackstopPassResult(BackstopPassOutcome.RefusedUnreachable, null, 0, 0, 0, 0, 0);
 
         // A refused pass leaves the mark where it was. Moving it over pages the walk declined to
         // read would skip those records for good.
@@ -49,7 +55,6 @@ internal sealed class BackstopPass(
             // another first connect. Records before this mark are never replayed, so the
             // position-lost flag is raised in the same fold that clears the failures.
             await RecordWalkedAsync(
-                generation,
                 walkedAddress,
                 walk.Watermark ?? clock.GetUtcNow(),
                 positionLost: true,
@@ -63,13 +68,13 @@ internal sealed class BackstopPass(
             // against and read the instance, which is what the health half reports; the mark stays
             // where it was.
             await RecordWalkedAsync(
-                generation, walkedAddress, walk.Watermark, positionLost: false, walk.Contained, ct)
+                walkedAddress, walk.Watermark, positionLost: false, walk.Contained, ct)
                 .ConfigureAwait(false);
         }
         else if (IsRefusal(walk.Outcome))
         {
             WhisparrSyncLog.BackstopPassRefused(
-                whisparr.Log, generation, walk.Outcome, binding.BaseAddress.Host);
+                whisparr.Log, walk.Outcome, binding.BaseAddress.Host);
             await RecordFailureAsync(walk.Outcome, ct).ConfigureAwait(false);
         }
 
@@ -86,6 +91,7 @@ internal sealed class BackstopPass(
     // Nothing held across an iteration grows with the walk: counters, instants, and one page's ids.
     private async Task<BackstopPassResult> WalkAsync(
         WhisparrBinding binding,
+        MetadataSource source,
         DateTimeOffset? mark,
         CancellationToken ct)
     {
@@ -117,7 +123,7 @@ internal sealed class BackstopPass(
                 return Ended(BackstopPassOutcome.RefusedPageOrder);
             }
 
-            await IngestPageAsync(binding, records, reading, tally, ct).ConfigureAwait(false);
+            await IngestPageAsync(source, records, reading, tally, ct).ConfigureAwait(false);
 
             if (!reading.Continue || records.Count < PageSize)
             {
@@ -184,7 +190,7 @@ internal sealed class BackstopPass(
     }
 
     private async Task IngestPageAsync(
-        WhisparrBinding binding,
+        MetadataSource source,
         JsonArray records,
         WatermarkReading reading,
         WalkTally tally,
@@ -193,10 +199,10 @@ internal sealed class BackstopPass(
         for (var index = reading.Skip; index < reading.Skip + reading.Take; index++)
         {
             tally.Taken++;
-            switch (HistoryProjector.Read(binding.Generation, records[index] as JsonObject))
+            switch (HistoryProjector.Read(source, records[index] as JsonObject))
             {
                 case { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate }:
-                    await IngestRecordAsync(binding, candidate, tally, ct).ConfigureAwait(false);
+                    await IngestRecordAsync(candidate, tally, ct).ConfigureAwait(false);
                     break;
 
                 case { Outcome: HistoryProjectionOutcome.NoReadablePath }:
@@ -213,7 +219,7 @@ internal sealed class BackstopPass(
     // walk that ends in a throw leaves the mark where it was, so every later pass reads the same
     // page and throws again.
     private async Task IngestRecordAsync(
-        WhisparrBinding binding, ImportCandidate candidate, WalkTally tally, CancellationToken ct)
+        ImportCandidate candidate, WalkTally tally, CancellationToken ct)
     {
         try
         {
@@ -231,8 +237,7 @@ internal sealed class BackstopPass(
 #pragma warning disable CA1031 // The point of the guard is that no failure ends the walk.
         catch (Exception failure)
         {
-            WhisparrSyncLog.BackstopRecordContained(
-                whisparr.Log, binding.Generation, WhisparrSyncLog.Classify(failure));
+            WhisparrSyncLog.BackstopRecordContained(whisparr.Log, WhisparrSyncLog.Classify(failure));
             tally.Contained++;
         }
 #pragma warning restore CA1031
@@ -258,7 +263,6 @@ internal sealed class BackstopPass(
     // would then name a position in a different instance's history; the health half is written
     // either way.
     private async Task RecordWalkedAsync(
-        WhisparrGeneration generation,
         string walkedAddress,
         DateTimeOffset? mark,
         bool positionLost,
@@ -272,10 +276,10 @@ internal sealed class BackstopPass(
             async (_, readCt) =>
             {
                 var held = await whisparr.Credentials
-                    .ReadConnectionAsync(generation, readCt).ConfigureAwait(false);
+                    .ReadConnectionAsync(readCt).ConfigureAwait(false);
                 stillThere = ConnectionTester.IsSameAddress(held?.Address, walkedAddress);
             },
-            stored => Marked(stored, generation, stillThere, mark) with
+            stored => Marked(stored, stillThere, mark) with
             {
                 ImportHealth = stored.ImportHealth with
                 {
@@ -289,20 +293,20 @@ internal sealed class BackstopPass(
             ct).ConfigureAwait(false);
     }
 
-    // Folded onto a record made here where the blob holds none. A generation with no record is one
+    // Folded onto a record made here where the blob holds none. A blob with no record is one
     // nothing has been learnt about yet, and refusing the mark over that would leave every pass a
     // first connect, each writing a mark that the next one could not find.
     private static WhisparrSyncOptions Marked(
         WhisparrSyncOptions stored,
-        WhisparrGeneration generation,
         bool stillThere,
         DateTimeOffset? mark)
         => mark is { } reached && stillThere
-            ? stored.WithConnectionFor(
-                generation,
-                (stored.ConnectionFor(generation) ?? new WhisparrSyncGenerationConnection())
+            ? stored with
+            {
+                Connection = (stored.Connection ?? new WhisparrSyncConnection())
                     with
-                { BackstopWatermarkUtc = reached })
+                { BackstopWatermarkUtc = reached },
+            }
             : stored;
 
     private async Task RecordFailureAsync(BackstopPassOutcome outcome, CancellationToken ct)

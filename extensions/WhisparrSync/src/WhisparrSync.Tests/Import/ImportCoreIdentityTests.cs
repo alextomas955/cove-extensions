@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -15,17 +15,18 @@ public sealed class ImportCoreIdentityTests
     private const string RemoteId = "e1a5c0d2-0000-4000-8000-000000000003";
     private const long ReportedSize = 10;
 
-    // Transcribed by hand from the sources this product identifies against, per generation. The stamp
-    // falls back to these when the host is configured with no source, which is its default.
+    // Transcribed by hand from the sources this product identifies against, one per source the
+    // instance can read. The stamp falls back to these when the host is configured with no source,
+    // which is its default.
     [Theory]
-    [InlineData(WhisparrGeneration.V3, "https://stashdb.org/graphql")]
-    [InlineData(WhisparrGeneration.V2, "https://theporndb.net/graphql")]
+    [InlineData(MetadataSource.StashDb, "https://stashdb.org/graphql")]
+    [InlineData(MetadataSource.ThePornDb, "https://theporndb.net/graphql")]
     public async Task WithNoConfiguredSourceTheStampFallsBackToTheProvidersStandardAddress(
-        WhisparrGeneration generation, string expected)
+        MetadataSource source, string expected)
     {
         var ingest = new Ingest();
 
-        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(generation: generation));
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(source: source));
 
         Assert.Equal((1, expected, RemoteId), Assert.Single(ingest.Library.Stamped));
     }
@@ -153,7 +154,7 @@ public sealed class ImportCoreIdentityTests
         public StubPaths Paths { get; } = new() { Present = { [VerifiedPath] = ReportedSize } };
 
         public Task<ImportOutcome> DeliverAsync(
-            WhisparrGeneration generation = WhisparrGeneration.V3,
+            MetadataSource source = MetadataSource.StashDb,
             string? remoteId = RemoteId)
             => new ImportCore(
                     new StubReportedRoots(WhisparrRoot),
@@ -165,14 +166,13 @@ public sealed class ImportCoreIdentityTests
                     log ?? NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(
-                        generation, "Download", ReportedPath, ReportedSize, remoteId),
+                        source, "Download", ReportedPath, ReportedSize, remoteId),
                     TestContext.Current.CancellationToken);
     }
 
     private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
     {
-        public Task<IReadOnlyList<string>?> ReadAsync(
-            WhisparrGeneration generation, CancellationToken ct)
+        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 

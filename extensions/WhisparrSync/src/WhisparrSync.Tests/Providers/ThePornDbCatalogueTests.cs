@@ -258,7 +258,7 @@ public sealed class ThePornDbCatalogueTests
     {
         var (catalogue, handler) = CatalogueOver(Recorded(PageFixture));
         var identity = new ProviderEndpointPort(Configured())
-            .Resolve(WhisparrGeneration.V2, new MetadataProviderEndpoints())!;
+            .Resolve(MetadataSource.ThePornDb, new MetadataProviderEndpoints())!;
 
         await catalogue.ReadPageAsync(TagPage(), TestCt);
 
@@ -511,10 +511,6 @@ public sealed class ThePornDbCatalogueTests
             .DeepClone()
             .ToJsonString();
 
-    private static int RecordedSiteNumber()
-        => JsonNode.Parse(ProbeFixtures.Read(LookupFixture))!["cases"]!["siteByUuid"]!["response"]!
-            ["data"]!["id"]!.GetValue<int>();
-
     private static ProviderCatalogueRequest TagPage(
         int perPage = 40, IReadOnlyDictionary<string, string>? filters = null)
         => new(
@@ -551,130 +547,6 @@ public sealed class ThePornDbCatalogueTests
             });
 
         return config;
-    }
-
-    // The row comes from the recorded page, which carries both identifiers as the provider served
-    // them, wrapped the way the single-scene route wraps one row.
-    [Fact]
-    public async Task AStoredSceneIdentifierResolvesToTheProvidersOwnNumber()
-    {
-        var row = Response(PageFixture)["data"]!.AsArray()[0]!;
-        var storedId = row["id"]!.GetValue<string>();
-        var expected = row["_id"]!.GetValue<int>();
-        var (catalogue, handler) = CatalogueOver(SingleScene(row));
-
-        var resolved = await catalogue.ResolveNumericSceneIdAsync(storedId, TestCt);
-
-        Assert.Equal(expected, resolved);
-        Assert.Single(handler.Requests);
-        Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
-        Assert.EndsWith($"/scenes/{storedId}", handler.Requests[0].Path, StringComparison.Ordinal);
-    }
-
-    // Zero would be a number v2 then looks a row up by.
-    [Fact]
-    public async Task AnAnswerCarryingNoNumberResolvesToNothing()
-    {
-        var row = Response(PageFixture)["data"]!.AsArray()[0]!.DeepClone();
-        var storedId = row["id"]!.GetValue<string>();
-        row.AsObject().Remove("_id");
-        var (catalogue, _) = CatalogueOver(SingleScene(row));
-
-        Assert.Null(await catalogue.ResolveNumericSceneIdAsync(storedId, TestCt));
-    }
-
-    // The row is a recording, so the number asserted is the one the provider really issued.
-    [Fact]
-    public async Task AStoredSiteIdentifierResolvesToTheProvidersOwnNumber()
-    {
-        var (catalogue, handler) = CatalogueOver(HttpStatusCode.OK, RecordedSite());
-
-        var resolved = await catalogue.ResolveNumericSiteIdAsync(StudioUuid, TestCt);
-
-        Assert.Equal(RecordedSiteNumber(), resolved.Number);
-        Assert.True(resolved.WasReached);
-        Assert.Single(handler.Requests);
-        Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
-        Assert.EndsWith($"/sites/{StudioUuid}", handler.Requests[0].Path, StringComparison.Ordinal);
-    }
-
-    // Naming no such site is the provider's own answer, so a second attempt collects it again.
-    [Fact]
-    public async Task ASiteTheProviderNamesNoneForIsStatedAsThat()
-    {
-        var (catalogue, handler) = CatalogueOver(HttpStatusCode.NotFound, "{}");
-
-        var resolved = await catalogue.ResolveNumericSiteIdAsync(StudioUuid, TestCt);
-
-        Assert.Equal(ProviderSiteNumber.NamesNone, resolved);
-        Assert.Single(handler.Requests);
-    }
-
-    // Counted together, a site nothing is known about would be reported as one the provider has no
-    // number for.
-    [Theory]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.TooManyRequests)]
-    public async Task AReadThatNeverArrivedIsHeldApartFromASiteTheProviderNamesNoneFor(
-        HttpStatusCode status)
-    {
-        var (catalogue, _) = CatalogueOver(status, "{}");
-
-        var resolved = await catalogue.ResolveNumericSiteIdAsync(StudioUuid, TestCt);
-
-        Assert.Equal(ProviderSiteNumber.NotReached, resolved);
-        Assert.NotEqual(ProviderSiteNumber.NamesNone, resolved);
-        Assert.False(resolved.WasReached);
-    }
-
-    [Fact]
-    public async Task AConnectionThatFailsResolvesToAReadThatNeverArrived()
-    {
-        var (catalogue, _) = CatalogueOver(
-            BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
-
-        Assert.Equal(
-            ProviderSiteNumber.NotReached,
-            await catalogue.ResolveNumericSiteIdAsync(StudioUuid, TestCt));
-    }
-
-    // A rate limiter is not the provider answering about the site.
-    [Fact]
-    public async Task ARateLimitedReadIsIssuedAgainAndTheSecondAnswerSettlesIt()
-    {
-        var (catalogue, handler) = CatalogueOver(
-            BodyRecordingHandler.AnsweringInTurn(
-                (HttpStatusCode.TooManyRequests, "{}"), (HttpStatusCode.OK, RecordedSite())));
-
-        var resolved = await catalogue.ResolveNumericSiteIdAsync(StudioUuid, TestCt);
-
-        Assert.Equal(RecordedSiteNumber(), resolved.Number);
-        Assert.Equal(2, handler.Requests.Count);
-    }
-
-    [Fact]
-    public async Task ARateLimitedReadOnEveryAttemptIsStillAReadThatNeverArrived()
-    {
-        var (catalogue, handler) = CatalogueOver(HttpStatusCode.TooManyRequests, "{}");
-
-        var resolved = await catalogue.ResolveNumericSiteIdAsync(StudioUuid, TestCt);
-
-        Assert.Equal(ProviderSiteNumber.NotReached, resolved);
-        Assert.Equal(2, handler.Requests.Count);
-    }
-
-    // Zero is no identifier on this provider, so it is not a number to carry across.
-    [Theory]
-    [InlineData("{}")]
-    [InlineData("{\"data\":{}}")]
-    [InlineData("{\"data\":{\"id\":0}}")]
-    public async Task AnAnswerCarryingNoUsableNumberIsAReadThatEstablishedNothing(string answered)
-    {
-        var (catalogue, _) = CatalogueOver(HttpStatusCode.OK, answered);
-
-        Assert.Equal(
-            ProviderSiteNumber.NotReached,
-            await catalogue.ResolveNumericSiteIdAsync(StudioUuid, TestCt));
     }
 
     // The picture fields and the status are the whole subject of these, so the answers are written
@@ -751,9 +623,6 @@ public sealed class ThePornDbCatalogueTests
 
         Assert.Null(await catalogue.ReadSceneCoverAsync(SceneUuid, TestCt));
     }
-
-    private static string SingleScene(JsonNode row)
-        => new JsonObject { ["data"] = row.DeepClone() }.ToJsonString();
 
     // A signed-in reader following this path is shown the scene. The whole site is behind a
     // sign-in, so a signed-out one is sent to the sign-in page instead.

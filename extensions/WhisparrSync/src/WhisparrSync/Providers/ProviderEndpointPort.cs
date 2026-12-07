@@ -1,11 +1,10 @@
 using Cove.Core.Interfaces;
-using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Providers;
 
-/// <summary>The metadata provider one generation reads its catalogue from.</summary>
+/// <summary>The metadata provider a catalogue is read from.</summary>
 /// <remarks>
 /// IdentityEndpoint is the configured spelling identity rows are written under, not the address the
 /// provider's own API is served at.
@@ -29,7 +28,7 @@ internal sealed class ProviderEndpointPort(CoveConfiguration? config)
     // Matched on the source, not on the string: the host resolves an endpoint to a source by
     // registrable domain, so two spellings of one provider are one source.
     internal ResolvedProvider? Resolve(
-        WhisparrGeneration generation, MetadataProviderEndpoints preferred)
+        MetadataSource source, MetadataProviderEndpoints preferred)
     {
         ArgumentNullException.ThrowIfNull(preferred);
 
@@ -40,7 +39,7 @@ internal sealed class ProviderEndpointPort(CoveConfiguration? config)
         }
 
         var identityEndpoint = IdentityEndpoint.Resolve(
-            generation, preferred, [.. servers.Select(server => server.Endpoint)]);
+            source, preferred, [.. servers.Select(server => server.Endpoint)]);
 
         var matched = servers.FirstOrDefault(
             server => EndpointMatchGuard.SameSource(server.Endpoint, identityEndpoint));

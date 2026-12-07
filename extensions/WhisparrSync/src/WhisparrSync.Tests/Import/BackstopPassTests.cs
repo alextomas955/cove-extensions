@@ -22,8 +22,7 @@ public sealed class BackstopPassTests
     private const string ApiKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
     private const string ImportedPath = "/whisparr-media/scene.mp4";
 
-    // Digits only, so either lineage's spelling can carry it.
-    private const string SceneIdentifier = "4149372";
+    private const string SceneIdentifier = "4b1c3e2a-9d8f-4e6b-a1c2-3d4e5f607182";
 
     private const int NewestRecordId = 1000;
 
@@ -41,7 +40,7 @@ public sealed class BackstopPassTests
 
         Assert.Equal(BackstopPassOutcome.FirstConnect, result.Outcome);
         Assert.Empty(pass.Core.Ingested);
-        Assert.Equal(Noon, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
         Assert.Equal(1, result.PagesRead);
         Assert.Equal(0, result.RecordsTaken);
     }
@@ -56,7 +55,7 @@ public sealed class BackstopPassTests
 
         await pass.RunAsync();
 
-        Assert.Equal(Pass.Now, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(Pass.Now, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // Five pages exist and the mark sits inside the third. A walk that read to the end would ask for
@@ -83,7 +82,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(Noon, result.Watermark);
-        Assert.Equal(Noon, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     [Fact]
@@ -96,7 +95,7 @@ public sealed class BackstopPassTests
         await pass.RunAsync();
 
         Assert.Empty(pass.Core.Ingested);
-        Assert.Equal(mark, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // A save that moves the address starts a new instance's history. Writing the instant read from the
@@ -113,14 +112,14 @@ public sealed class BackstopPassTests
 
         var stored = await pass.StoredAsync();
         Assert.Equal(Noon, result.Watermark);
-        Assert.Null(stored.V3?.BackstopWatermarkUtc);
+        Assert.Null(stored.Connection?.BackstopWatermarkUtc);
     }
 
     // A connection this reader has just configured has a record holding nothing, and on an upgrade
     // it may have no record at all. The first pass has to leave a mark either way: a pass that could
     // not write one would be a first connect again on the next run, and every run after it.
     [Fact]
-    public async Task AFirstPassOverAGenerationWithNoRecordStillLeavesTheMark()
+    public async Task AFirstPassWithNoStoredConnectionRecordStillLeavesTheMark()
     {
         var pass = new Pass(mark: null);
         pass.WithoutTheStoredRecord();
@@ -129,7 +128,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.FirstConnect, result.Outcome);
-        Assert.NotNull((await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.NotNull((await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // The address is stored once, in the row an outbound request is built from, so a mark that is
@@ -146,7 +145,7 @@ public sealed class BackstopPassTests
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
         Assert.Equal(3, pass.Core.Ingested.Count);
-        Assert.Equal(Noon, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // The failure streak is built first, so its reset is an observation rather than the value an
@@ -165,7 +164,7 @@ public sealed class BackstopPassTests
 
         var stored = await pass.StoredAsync();
         Assert.Equal(BackstopPassOutcome.Walked, walked.Outcome);
-        Assert.Null(stored.V3?.BackstopWatermarkUtc);
+        Assert.Null(stored.Connection?.BackstopWatermarkUtc);
         Assert.Equal(0, stored.ImportHealth.ConsecutiveFailures);
         Assert.Equal("", stored.ImportHealth.LastError);
         Assert.False(stored.ImportHealth.BackstopPositionLost);
@@ -184,7 +183,7 @@ public sealed class BackstopPassTests
 
         var stored = await pass.StoredAsync();
         Assert.Equal(UpgradeBehavior.Replace, stored.UpgradeBehavior);
-        Assert.Equal(Noon, stored.V3?.BackstopWatermarkUtc);
+        Assert.Equal(Noon, stored.Connection?.BackstopWatermarkUtc);
     }
 
     // The host's enqueue deduplicates nothing and defaults to exclusive, so one scan per record would
@@ -216,36 +215,36 @@ public sealed class BackstopPassTests
         Assert.Empty(pass.Library.Scans);
     }
 
-    // The identifier the candidate carries lives on the entity that argument asks for, so a walk asking
-    // the other lineage's spelling would read a page with no entity on it.
-    [Theory]
-    [InlineData(WhisparrGeneration.V3)]
-    [InlineData(WhisparrGeneration.V2)]
-    public async Task TheWalkAsksForTheConnectedLineagesEntity(WhisparrGeneration generation)
-    {
-        var pass = new Pass(mark: Noon.AddMinutes(-5), generation: generation);
-        pass.Answering(Page(Descending(3)));
-
-        await pass.RunAsync();
-
-        Assert.All(pass.Client.Histories, call => Assert.Equal(generation, call.Generation));
-        Assert.NotEmpty(pass.Client.Histories);
-    }
-
     // This is what lets an arrival through this channel re-point onto the item a webhook arrival for
     // the same scene would have found.
-    [Theory]
-    [InlineData(WhisparrGeneration.V3)]
-    [InlineData(WhisparrGeneration.V2)]
-    public async Task ARecordNamingASceneReachesTheCoreCarryingItsIdentifier(
-        WhisparrGeneration generation)
+    [Fact]
+    public async Task ARecordNamingASceneReachesTheCoreCarryingItsIdentifier()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5), generation: generation);
-        pass.Answering(PageNamingAScene(generation));
+        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        pass.Answering(PageNamingAScene());
 
         await pass.RunAsync();
 
         Assert.Equal(SceneIdentifier, Assert.Single(pass.Core.Ingested).RemoteId);
+    }
+
+    // Every record is identified in the source the instance reads, so a pass that could not learn it
+    // would import every record under no identifier. It reads no history and the mark stays put.
+    [Fact]
+    public async Task AnInstanceNamingNoSourceIsReadForNoHistoryAndKeepsTheMark()
+    {
+        var mark = Noon.AddMinutes(-5);
+        var pass = new Pass(mark);
+        pass.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync),
+            RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"somewhereElse"}"""));
+        pass.Answering(Page(Descending(3)));
+
+        var result = await pass.RunAsync();
+
+        Assert.Equal(BackstopPassOutcome.RefusedUnreachable, result.Outcome);
+        Assert.Empty(pass.Client.Histories);
+        Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // Control for the case above: a file an instance never matched is still one to register.
@@ -285,7 +284,7 @@ public sealed class BackstopPassTests
         Assert.Equal(BackstopPassOutcome.RefusedPageOrder, result.Outcome);
         Assert.Empty(pass.Core.Ingested);
         Assert.Null(result.Watermark);
-        Assert.Equal(mark, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // The last-failed instant is left where it was. It records that a failure happened, and a later
@@ -371,7 +370,7 @@ public sealed class BackstopPassTests
 
         Assert.Equal(BackstopPassOutcome.RefusedPageOrder, result.Outcome);
         Assert.Equal(2, result.PagesRead);
-        Assert.Equal(mark, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // The same page answered again is the one shape a walk cannot read its way out of, and the records
@@ -387,7 +386,7 @@ public sealed class BackstopPassTests
 
         Assert.Equal(BackstopPassOutcome.RefusedPageOrder, result.Outcome);
         Assert.Equal(2, result.PagesRead);
-        Assert.Equal(mark, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // The route is offset-paged, so records arriving mid-walk push the window back and the next page
@@ -404,7 +403,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
-        Assert.Equal(Noon, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
         Assert.Equal(
             [.. History(0, 61).Select(record => PathOf(record.Id))],
             pass.Core.Ingested.Select(candidate => candidate.ReportedPath));
@@ -459,7 +458,7 @@ public sealed class BackstopPassTests
     public async Task AnAnswerThatIsNotAPageRefusesThePass(string body)
     {
         var pass = new Pass(mark: Noon.AddMinutes(-30));
-        pass.Answering(RecordingWhisparrCore.Json(200, body));
+        pass.Answering(RecordingWhisparrClient.Json(200, body));
 
         var result = await pass.RunAsync();
 
@@ -486,8 +485,8 @@ public sealed class BackstopPassTests
         Assert.Equal(2, result.Imported);
         Assert.Equal(1, result.Contained);
         Assert.Equal(Noon, result.Watermark);
-        Assert.Equal(Noon, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
-        Assert.NotEqual(mark, (await pass.StoredAsync()).V3?.BackstopWatermarkUtc);
+        Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
+        Assert.NotEqual(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // The pages were read either way, which is what the mark records; leaving it behind would make
@@ -507,7 +506,7 @@ public sealed class BackstopPassTests
         Assert.Equal(0, result.Imported);
         Assert.Equal(3, result.Contained);
         var stored = await pass.StoredAsync();
-        Assert.Equal(Noon, stored.V3?.BackstopWatermarkUtc);
+        Assert.Equal(Noon, stored.Connection?.BackstopWatermarkUtc);
         Assert.Equal(3, stored.ImportHealth.RecordsContained);
         Assert.Equal(Pass.Now, stored.ImportHealth.LastContainedAtUtc);
         Assert.Empty(pass.Library.Scans);
@@ -580,7 +579,7 @@ public sealed class BackstopPassTests
     }
 
     [Fact]
-    public async Task AnUnconfiguredGenerationMakesNoRequest()
+    public async Task AnUnconfiguredConnectionMakesNoRequest()
     {
         var pass = new Pass(mark: null, address: "");
 
@@ -593,18 +592,21 @@ public sealed class BackstopPassTests
     // Asserted as the set of verbs the pass did use rather than as a list of the ones it avoided: a verb
     // added to the seam and then called here is a failure rather than an omission from a list.
     [Fact]
-    public async Task TheWholePassMakesOnlyHistoryReads()
+    public async Task TheWholePassMakesOnlyTheSourceReadAndHistoryReads()
     {
         var pass = new Pass(mark: Noon.AddMinutes(-125));
         pass.Answering(FullPage(0), FullPage(1), FullPage(2));
 
         await pass.RunAsync();
 
-        Assert.NotEmpty(pass.Client.Verbs);
-        Assert.All(
-            pass.Client.Verbs,
-            verb => Assert.Equal(nameof(IWhisparrClient.ReadHistoryAsync), verb));
-        Assert.Empty(pass.Client.Notifications);
+        Assert.Equal(nameof(IWhisparrClient.ReadMetadataSourceAsync), pass.Client.Verbs[0]);
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadHistoryAsync),
+                nameof(IWhisparrClient.ReadHistoryAsync),
+                nameof(IWhisparrClient.ReadHistoryAsync),
+            ],
+            pass.Client.Verbs.Skip(1));
     }
 
     // The walk may be linear in time. What it hands back must not be, and neither may what it holds
@@ -658,10 +660,7 @@ public sealed class BackstopPassTests
     private static string Serialized(BackstopPassResult result) => JsonSerializer.Serialize(result);
 
     private static WhisparrSyncSettingsSaveRequest Aiming(string address)
-        => new(
-            WhisparrGeneration.V3,
-            new WhisparrSyncGenerationSaveRequest(address, KeyWriteSignal.Keep, null),
-            null);
+        => new(new WhisparrSyncConnectionSaveRequest(address, KeyWriteSignal.Keep, null));
 
     private static DateTimeOffset[] Descending(int count)
         => [.. Enumerable.Range(0, count).Select(index => Noon.AddMinutes(-index))];
@@ -694,7 +693,7 @@ public sealed class BackstopPassTests
                 });
         }
 
-        return RecordingWhisparrCore.Json(
+        return RecordingWhisparrClient.Json(
             200, new JsonObject { ["records"] = page }.ToJsonString());
     }
 
@@ -722,25 +721,23 @@ public sealed class BackstopPassTests
                 });
         }
 
-        return RecordingWhisparrCore.Json(
+        return RecordingWhisparrClient.Json(
             200, new JsonObject { ["records"] = records }.ToJsonString());
     }
 
-    private static WhisparrResponse PageNamingAScene(WhisparrGeneration generation)
+    // The record embeds the movie it imported, whose foreign id is the identifier in the source the
+    // instance reads.
+    private static WhisparrResponse PageNamingAScene()
     {
-        var (entity, member) = generation == WhisparrGeneration.V3
-            ? ("movie", "stashId")
-            : ("episode", "tvdbId");
-
         var record = new JsonObject
         {
             ["eventType"] = HistoryProjector.ImportedEventType,
             ["date"] = Noon.ToString("O"),
             ["data"] = new JsonObject { ["importedPath"] = ImportedPath },
-            [entity] = new JsonObject { [member] = SceneIdentifier },
+            ["movie"] = new JsonObject { ["foreignId"] = SceneIdentifier },
         };
 
-        return RecordingWhisparrCore.Json(
+        return RecordingWhisparrClient.Json(
             200, new JsonObject { ["records"] = new JsonArray(record) }.ToJsonString());
     }
 
@@ -761,7 +758,7 @@ public sealed class BackstopPassTests
                 });
         }
 
-        return RecordingWhisparrCore.Json(
+        return RecordingWhisparrClient.Json(
             200, new JsonObject { ["records"] = records }.ToJsonString());
     }
 
@@ -779,45 +776,33 @@ public sealed class BackstopPassTests
         public Pass(
             DateTimeOffset? mark,
             string address = Address,
-            WhisparrGeneration generation = WhisparrGeneration.V3,
             int? requestBudget = null,
             string? rowAddress = null)
         {
             _requestBudget = requestBudget;
-            Generation = generation;
-            _credentials = new RecordingCredentialPort()
-                .Holding(generation, rowAddress ?? address, ApiKey);
+            _credentials = new RecordingCredentialPort().Holding(rowAddress ?? address, ApiKey);
             // A case that leaves the address empty is one where nothing is sent, so the recorder
             // answers for the address the fixture normally carries.
-            Client = new RecordingWhisparrV3Client(
-                RecordingWhisparrCore.Json(200, """{"records":[]}"""),
-                new WhisparrBinding(
-                    generation,
-                    new Uri(string.IsNullOrWhiteSpace(address) ? Address : address),
-                    ApiKey));
+            Client = new RecordingWhisparrClient(
+                    new WhisparrBinding(
+                        new Uri(string.IsNullOrWhiteSpace(address) ? Address : address), ApiKey))
+                .ReadingStashDb();
             _options = new OptionsStore(Store);
             _options
                 .SaveAsync(
-                    new WhisparrSyncOptions { SelectedGeneration = generation }.WithConnectionFor(
-                        generation,
-                        new WhisparrSyncGenerationConnection
-                        {
-                            BackstopWatermarkUtc = mark,
-                        }),
+                    new WhisparrSyncOptions
+                    {
+                        Connection = new WhisparrSyncConnection { BackstopWatermarkUtc = mark },
+                    },
                     TestContext.Current.CancellationToken)
                 .GetAwaiter()
                 .GetResult();
         }
 
-
-        public WhisparrGeneration Generation { get; }
-
-        // The blob as an upgrade from a state that held no record for this generation leaves it.
+        // The blob as a save that wrote the credential row and no connection record leaves it.
         public void WithoutTheStoredRecord()
             => _options
-                .SaveAsync(
-                    new WhisparrSyncOptions { SelectedGeneration = Generation },
-                    TestContext.Current.CancellationToken)
+                .SaveAsync(new WhisparrSyncOptions(), TestContext.Current.CancellationToken)
                 .GetAwaiter()
                 .GetResult();
 
@@ -825,7 +810,7 @@ public sealed class BackstopPassTests
 
         public OptionsWriteGate Gate { get; } = new();
 
-        public RecordingWhisparrCore Client { get; }
+        public RecordingWhisparrClient Client { get; }
 
         public FollowUpScanCoalescer FollowUp { get; } = new(new FixedClock(Now), NullLogger.Instance);
 
@@ -853,7 +838,10 @@ public sealed class BackstopPassTests
                         _options,
                         _credentials,
                         Instances,
-                        NullLogger.Instance),
+                        NullLogger.Instance)
+                    {
+                        Sources = new MetadataSourcePort(NullLogger.Instance),
+                    },
                     Gate,
                     Core,
                     new FixedClock(Now),
@@ -884,40 +872,25 @@ public sealed class BackstopPassTests
                 _options,
                 async (_, writeCt) =>
                 {
-                    before = (await _credentials.ReadConnectionAsync(Generation, writeCt))?.Address;
+                    before = (await _credentials.ReadConnectionAsync(writeCt))?.Address;
                     await _credentials.ApplyAsync(
-                        [
-                            new CredentialApply(
-                                Generation,
-                                SettingsProjector.CredentialWriteFor(SaveFor(save)),
-                                SettingsProjector.AddressFor(SaveFor(save), before)),
-                        ],
+                        SettingsProjector.CredentialWriteFor(save.Connection),
+                        SettingsProjector.AddressFor(save.Connection, before),
                         Now,
                         writeCt);
                 },
-                stored => SettingsProjector.Apply(
-                    stored,
-                    save,
-                    Generation == WhisparrGeneration.V3 ? before : null,
-                    Generation == WhisparrGeneration.V2 ? before : null),
+                stored => SettingsProjector.Apply(stored, save, before),
                 ct);
-
-            WhisparrSyncGenerationSaveRequest? SaveFor(WhisparrSyncSettingsSaveRequest request)
-                => Generation == WhisparrGeneration.V3 ? request.V3 : request.V2;
         }
     }
 
-    // The other verbs raise: a pass makes history reads and nothing else, so a call reaching one of them
-    // is a change to what a pass does rather than a gap here.
-    private sealed class SavingClient(IWhisparrClient inner, Func<Task> save) : IWhisparrClient
+    private sealed class SavingClient(IWhisparrClient inner, Func<Task> save)
+        : DelegatingWhisparrClient(inner)
     {
         private bool _committed;
 
-
-        public async Task<WhisparrResponse> ReadHistoryAsync(
-            int page,
-            int pageSize,
-            CancellationToken ct)
+        public override async Task<WhisparrResponse> ReadHistoryAsync(
+            int page, int pageSize, CancellationToken ct)
         {
             if (!_committed)
             {
@@ -925,32 +898,8 @@ public sealed class BackstopPassTests
                 await save().ConfigureAwait(false);
             }
 
-            return await inner.ReadHistoryAsync(page, pageSize, ct).ConfigureAwait(false);
+            return await base.ReadHistoryAsync(page, pageSize, ct).ConfigureAwait(false);
         }
-
-        public Task<WhisparrResponse> ReadNotificationSchemaAsync(CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<WhisparrResponse> ListNotificationsAsync(CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<WhisparrResponse> ReadRootFoldersAsync(CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<WhisparrResponse> ReadQualityProfilesAsync(CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<WhisparrResponse> ReadCommandAsync(
-            int commandId, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<WhisparrResponse> CreateNotificationAsync(
-            JsonNode body, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<WhisparrResponse> UpdateNotificationAsync(
-            int id, JsonNode body, CancellationToken ct)
-            => throw new NotSupportedException();
     }
 
     // It notes each import into the coalescer as the real core does.
@@ -983,15 +932,13 @@ public sealed class BackstopPassTests
     // The raise is of a kind the walk classifies as neither unreachable nor cancelled, so it leaves the
     // pass instead of being recorded as a refusal. That is what makes a non-terminating walk a failing
     // case rather than a hanging one.
-    private sealed class BoundedClient(RecordingWhisparrCore inner, int budget) : IWhisparrClient
+    private sealed class BoundedClient(IWhisparrClient inner, int budget)
+        : DelegatingWhisparrClient(inner)
     {
         private int _reads;
 
-
-        public Task<WhisparrResponse> ReadHistoryAsync(
-            int page,
-            int pageSize,
-            CancellationToken ct)
+        public override Task<WhisparrResponse> ReadHistoryAsync(
+            int page, int pageSize, CancellationToken ct)
         {
             _reads++;
             return _reads > budget
@@ -999,32 +946,8 @@ public sealed class BackstopPassTests
                     string.Create(
                         CultureInfo.InvariantCulture,
                         $"The walk asked for more than {budget} pages."))
-                : inner.ReadHistoryAsync(page, pageSize, ct);
+                : base.ReadHistoryAsync(page, pageSize, ct);
         }
-
-        public Task<WhisparrResponse> ReadNotificationSchemaAsync(CancellationToken ct)
-            => inner.ReadNotificationSchemaAsync(ct);
-
-        public Task<WhisparrResponse> ListNotificationsAsync(CancellationToken ct)
-            => inner.ListNotificationsAsync(ct);
-
-        public Task<WhisparrResponse> ReadRootFoldersAsync(CancellationToken ct)
-            => inner.ReadRootFoldersAsync(ct);
-
-        public Task<WhisparrResponse> ReadQualityProfilesAsync(CancellationToken ct)
-            => inner.ReadQualityProfilesAsync(ct);
-
-        public Task<WhisparrResponse> ReadCommandAsync(
-            int commandId, CancellationToken ct)
-            => inner.ReadCommandAsync(commandId, ct);
-
-        public Task<WhisparrResponse> CreateNotificationAsync(
-            JsonNode body, CancellationToken ct)
-            => inner.CreateNotificationAsync(body, ct);
-
-        public Task<WhisparrResponse> UpdateNotificationAsync(
-            int id, JsonNode body, CancellationToken ct)
-            => inner.UpdateNotificationAsync(id, body, ct);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

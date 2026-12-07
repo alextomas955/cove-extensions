@@ -22,7 +22,7 @@ public sealed class EntityIdentityPortTests
     private const string SecondIdentifier = "11111111-2222-3333-4444-555555555555";
 
     // Four different member names rather than one, because a handler binding any of them would
-    // pass a single-name assertion. Each is a spelling one generation or the other uses.
+    // pass a single-name assertion. Each is a spelling a caller could send.
     private const string BodyCarryingFourIdentifiers = """
         {
           "scope": "futureScenes",
@@ -54,7 +54,7 @@ public sealed class EntityIdentityPortTests
             call => Assert.Equal(MonitorHost.StudioRemoteIdValue, call.ForeignId));
 
         var add = host.Client.Acting.Single(
-            call => call.Verb == nameof(IWhisparrStudioActing.AddMonitoredStudioAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
         Assert.Equal(MonitorHost.StudioRemoteIdValue, add.ForeignId);
     }
 
@@ -65,10 +65,10 @@ public sealed class EntityIdentityPortTests
     public async Task EveryActionRouteSendsWhenTheEntityCarriesOneIdentity(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(200, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
@@ -84,7 +84,7 @@ public sealed class EntityIdentityPortTests
 
     [Theory]
     [MemberData(nameof(ActionVerbs))]
-    public async Task AnEntityWithNoIdentityRowRefusesBeforeAnythingIsSent(string verb)
+    public async Task AnEntityWithNoIdentityRowRefusesHavingReadOnlyTheSource(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedStudioAsync(endpoint: null, remoteId: null);
@@ -92,14 +92,14 @@ public sealed class EntityIdentityPortTests
         var view = await host.ActRawAsync("studio", studioId, verb, ScopedBody);
 
         Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, view.Refusal);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
     }
 
     // The same refusal kind as no row at all: the namespace that counts is whichever the connected
     // instance identifies entities in.
     [Theory]
     [MemberData(nameof(ActionVerbs))]
-    public async Task AnEntityIdentifiedOnlyInTheOtherNamespaceRefusesBeforeAnythingIsSent(string verb)
+    public async Task AnEntityIdentifiedOnlyInTheOtherNamespaceRefusesHavingReadOnlyTheSource(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedStudioAsync(OtherNamespace, MonitorHost.StudioRemoteIdValue);
@@ -107,14 +107,14 @@ public sealed class EntityIdentityPortTests
         var view = await host.ActRawAsync("studio", studioId, verb, ScopedBody);
 
         Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, view.Refusal);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
     }
 
     // The two spellings are one source under the host rule, so both rows match and which one would
     // be sent depends on row order.
     [Theory]
     [MemberData(nameof(ActionVerbs))]
-    public async Task AnEntityCarryingTwoDisagreeingIdentitiesRefusesBeforeAnythingIsSent(string verb)
+    public async Task AnEntityCarryingTwoDisagreeingIdentitiesRefusesHavingReadOnlyTheSource(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedStudioAsync(
@@ -124,7 +124,7 @@ public sealed class EntityIdentityPortTests
         var view = await host.ActRawAsync("studio", studioId, verb, ScopedBody);
 
         Assert.Equal(MonitorRefusalKind.SeveralIdentitiesInThisNamespace, view.Refusal);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
     }
 
     // The refusal above is about disagreement, not about row count.
@@ -141,7 +141,7 @@ public sealed class EntityIdentityPortTests
 
         Assert.Equal(MonitorRefusalKind.None, view.Refusal);
         var add = host.Client.Acting.Single(
-            call => call.Verb == nameof(IWhisparrStudioActing.AddMonitoredStudioAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
         Assert.Equal(MonitorHost.StudioRemoteIdValue, add.ForeignId);
     }
 
@@ -154,7 +154,7 @@ public sealed class EntityIdentityPortTests
         var tagId = await host.SeedTagAsync(endpoint: null, remoteId: null);
 
         var resolved = await host.Identities.ResolveAsync(
-            WhisparrEntityKind.Tag, tagId, WhisparrGeneration.V3, TestContext.Current.CancellationToken);
+            WhisparrEntityKind.Tag, tagId, MetadataSource.StashDb, TestContext.Current.CancellationToken);
 
         Assert.Equal(IdentityResolution.Unmatched, resolved);
     }
@@ -166,7 +166,7 @@ public sealed class EntityIdentityPortTests
         var tagId = await host.SeedTagAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var resolved = await host.Identities.ResolveAsync(
-            WhisparrEntityKind.Tag, tagId, WhisparrGeneration.V3, TestContext.Current.CancellationToken);
+            WhisparrEntityKind.Tag, tagId, MetadataSource.StashDb, TestContext.Current.CancellationToken);
 
         Assert.Equal(IdentityResolution.At(MonitorHost.StudioRemoteIdValue), resolved);
     }
@@ -179,7 +179,7 @@ public sealed class EntityIdentityPortTests
         await host.AddTagIdentityAsync(tagId, SameSourceOtherSpelling, SecondIdentifier);
 
         var resolved = await host.Identities.ResolveAsync(
-            WhisparrEntityKind.Tag, tagId, WhisparrGeneration.V3, TestContext.Current.CancellationToken);
+            WhisparrEntityKind.Tag, tagId, MetadataSource.StashDb, TestContext.Current.CancellationToken);
 
         Assert.Equal(IdentityResolution.Ambiguous, resolved);
     }
@@ -246,9 +246,9 @@ public sealed class EntityIdentityPortTests
     public async Task UnmonitoringAMonitoredStudioSendsTheFlagFalseOnce()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(200, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
@@ -258,7 +258,7 @@ public sealed class EntityIdentityPortTests
         Assert.Equal(MonitorRefusalKind.None, view.Refusal);
         Assert.False(view.Monitored);
         var flip = host.Client.Acting.Single(
-            call => call.Verb == nameof(IWhisparrStudioActing.SetStudioMonitoredAsync));
+            call => call.Verb == nameof(IWhisparrClient.SetStudioMonitoredAsync));
         Assert.False(flip.Monitored);
         Assert.Equal(1, flip.EntityId);
     }
@@ -275,7 +275,7 @@ public sealed class EntityIdentityPortTests
         Assert.Equal(MonitorRefusalKind.None, view.Refusal);
         Assert.False(view.Monitored);
         Assert.DoesNotContain(
-            nameof(IWhisparrStudioActing.SetStudioMonitoredAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.SetStudioMonitoredAsync), host.Client.Verbs);
     }
 
     // Widening a scope is not the same gesture as monitoring, so the flag answered is the one the
@@ -284,9 +284,9 @@ public sealed class EntityIdentityPortTests
     public async Task AScopeChangeSendsTheScopeAskedForAndLeavesTheFlagAsTheInstanceReportsIt()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(200, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
@@ -296,7 +296,7 @@ public sealed class EntityIdentityPortTests
         Assert.Equal(MonitorRefusalKind.None, view.Refusal);
         Assert.True(view.Monitored);
         var scoped = host.Client.Acting.Single(
-            call => call.Verb == nameof(IWhisparrStudioActing.SetStudioScopeAsync));
+            call => call.Verb == nameof(IWhisparrClient.SetStudioScopeAsync));
         Assert.Equal(MonitorScope.AllScenes, scoped.Scope);
         Assert.Equal(1, scoped.EntityId);
     }

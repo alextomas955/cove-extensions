@@ -10,7 +10,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -96,15 +95,12 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        var context = await ResolveMissingContextAsync(
+        var (context, refusal) = await ResolveMissingContextAsync(
                 whisparr, endpoints, ct)
             .ConfigureAwait(false);
         if (context is null)
         {
-            return TypedResults.Ok(
-                await RefusedPageAsync(
-                        readPage, readPerPage, MissingRefusalKind.NoInstanceConnected, planner, ct)
-                    .ConfigureAwait(false));
+            return TypedResults.Ok(RefusedPage(readPage, readPerPage, refusal, providerName: null));
         }
 
         var request = new MissingPageRequest(
@@ -125,9 +121,11 @@ public sealed partial class WhisparrSync
         {
             WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(
-                await RefusedPageAsync(
-                        readPage, readPerPage, MissingRefusalKind.ProviderUnreachable, planner, ct)
-                    .ConfigureAwait(false));
+                RefusedPage(
+                    readPage,
+                    readPerPage,
+                    MissingRefusalKind.ProviderUnreachable,
+                    planner.ProviderName(context.Source)));
         }
     }
 
@@ -159,7 +157,7 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        var context = await ResolveMissingContextAsync(
+        var (context, _) = await ResolveMissingContextAsync(
                 whisparr, endpoints, ct)
             .ConfigureAwait(false);
         if (context is null)
@@ -188,7 +186,8 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // A read of the metadata source alone. It asks the connected instance nothing.
+    // A read of the metadata source alone. The connected instance is asked only which source it
+    // reads.
     internal static async Task<Results<Ok<MissingFacetSearchView>, BadRequest, ForbiddenProblem>>
         ReadMissingFacetValuesAsync(
             EntityRoute route,
@@ -202,7 +201,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(whisparr);
         ArgumentNullException.ThrowIfNull(planner);
         var (_, coveId) = route;
-        var (options, _, _, log) = whisparr;
+        var (_, credentials, instances, log) = whisparr;
 
         if (!HasReadPermission(principal))
         {
@@ -221,15 +220,23 @@ public sealed partial class WhisparrSync
                 MissingPagePlanner.NoFacetValues(MissingFacetSearchOutcome.FragmentTooShort));
         }
 
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-
         try
         {
+            var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
+            var source = binding is null
+                ? null
+                : await whisparr.Sources.ReadAsync(instances, binding, ct).ConfigureAwait(false);
+            if (source is not { } read)
+            {
+                return TypedResults.Ok(
+                    MissingPagePlanner.NoFacetValues(MissingFacetSearchOutcome.NoAnswer));
+            }
+
             return TypedResults.Ok(
                 await planner
                     .SearchFacetValuesAsync(
                         new MissingFacetSearchRequest(entityKind, coveId, facetKey, fragment),
-                        stored.SelectedGeneration,
+                        read,
                         ct)
                     .ConfigureAwait(false));
         }
@@ -250,13 +257,13 @@ public sealed partial class WhisparrSync
 
     private const int MissingPerPage = 40;
 
-    // Null where the connection or the provider is absent. A generation holding no status role
-    // gives a null reading, stated downstream as a status no retry can establish. One holding no
-    // exclusion role subtracts nothing, because it keeps no scene records and so no exclusions.
-    private static async Task<MissingPageContext?> ResolveMissingContextAsync(
-        WhisparrAccess whisparr,
-        ProviderEndpointPort endpoints,
-        CancellationToken ct)
+    // Null beside the refusal where no connection is configured, or where the instance did not say
+    // which metadata source it reads: without the source no identifier can be resolved.
+    private static async Task<(MissingPageContext? Context, MissingRefusalKind Refusal)>
+        ResolveMissingContextAsync(
+            WhisparrAccess whisparr,
+            ProviderEndpointPort endpoints,
+            CancellationToken ct)
     {
         var (options, credentials, instances, _) = whisparr;
 
@@ -264,30 +271,30 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(credentials);
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var binding = await OutboundPair.ResolveAsync(stored, credentials, ct).ConfigureAwait(false);
+        var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
         if (binding is null)
         {
-            return null;
+            return (null, MissingRefusalKind.NoInstanceConnected);
         }
 
-        var instance = instances.Bound(binding);
-        var exclusions = instance as IWhisparrSceneExclusionReading;
-        var catalogue = instance as IWhisparrEntityCatalogueReading;
+        if (await whisparr.Sources.ReadAsync(instances, binding, ct).ConfigureAwait(false)
+            is not { } source)
+        {
+            return (null, MissingRefusalKind.WhisparrCatalogueNotRead);
+        }
 
-        return new MissingPageContext(
-            binding,
-            endpoints.Resolve(binding.Generation, stored.MetadataProviderEndpoints),
-            exclusions,
-            catalogue);
+        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
+        return (
+            new MissingPageContext(
+                binding,
+                source,
+                endpoints.Resolve(source, stored.MetadataProviderEndpoints),
+                instances.Bound(binding)),
+            MissingRefusalKind.None);
     }
 
-    private static async Task<MissingPageView> RefusedPageAsync(
-        int page,
-        int perPage,
-        MissingRefusalKind refusal,
-        MissingPagePlanner planner,
-        CancellationToken ct)
+    private static MissingPageView RefusedPage(
+        int page, int perPage, MissingRefusalKind refusal, string? providerName)
         => new(
             Cards: [],
             CatalogueSize: 0,
@@ -303,7 +310,7 @@ public sealed partial class WhisparrSync
             Facets: [],
             Sorts: [],
             SortInForce: null,
-            await planner.ProviderNameAsync(ct).ConfigureAwait(false));
+            providerName);
 
     private static string? Blank(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value;

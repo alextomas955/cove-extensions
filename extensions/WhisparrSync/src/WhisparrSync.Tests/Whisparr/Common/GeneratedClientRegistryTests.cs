@@ -13,7 +13,7 @@ public sealed class GeneratedClientRegistryTests
     // genuine hang ends the run rather than blocking it.
     private static readonly TimeSpan Held = TimeSpan.FromSeconds(30);
 
-    private static readonly Whisparr3Target SomePair =
+    private static readonly WhisparrTarget SomePair =
         new(new Uri("http://whisparr:6969"), "0123456789abcdef0123456789abcdef");
 
     // A reach that read an undisposed registry and is still registering when disposal starts. The
@@ -26,7 +26,7 @@ public sealed class GeneratedClientRegistryTests
         using var registering = new ManualResetEventSlim();
         using var released = new ManualResetEventSlim();
         ProviderProbe? built = null;
-        var registry = new GeneratedClientRegistry<Whisparr3Target>(_ =>
+        var registry = new GeneratedClientRegistry<WhisparrTarget>(_ =>
         {
             registering.Set();
             released.Wait(Held);
@@ -38,7 +38,7 @@ public sealed class GeneratedClientRegistryTests
             return provider;
         });
 
-        GeneratedClientRegistry<Whisparr3Target>.Lease? reached = null;
+        GeneratedClientRegistry<WhisparrTarget>.Lease? reached = null;
         ObjectDisposedException? refused = null;
         var reaching = Task.Run(() =>
         {

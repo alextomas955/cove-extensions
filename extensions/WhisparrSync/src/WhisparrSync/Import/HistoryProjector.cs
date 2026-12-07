@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -19,7 +19,7 @@ internal sealed record HistoryReading(
     HistoryProjectionOutcome Outcome, string? EventType, ImportCandidate? Candidate);
 
 // Pure. Every member is read defensively off the JSON and an absent member, or one of another type,
-// reads as absent: one generation publishes no contract, so the shape comes from parsing.
+// reads as absent: the shape comes from parsing, not from a published contract.
 // The history surface spells event types in camelCase where the webhook surface spells the same
 // events in PascalCase. The two vocabularies are separate.
 internal static class HistoryProjector
@@ -89,7 +89,7 @@ internal static class HistoryProjector
         return ids;
     }
 
-    internal static HistoryReading Read(WhisparrGeneration generation, JsonObject? record)
+    internal static HistoryReading Read(MetadataSource source, JsonObject? record)
     {
         if (record is null || ValueOf(record, "eventType") is not { } eventType)
         {
@@ -112,11 +112,11 @@ internal static class HistoryProjector
             HistoryProjectionOutcome.Projected,
             eventType,
             new ImportCandidate(
-                generation,
+                source,
                 eventType,
                 path,
                 null,
-                WhisparrInstanceFactory.ReadingFor(generation).HistoryRemoteId(record)));
+                WhisparrPayloadReader.HistoryRemoteId(record)));
     }
 
     private static DateTimeOffset? InstantOf(JsonObject? record)

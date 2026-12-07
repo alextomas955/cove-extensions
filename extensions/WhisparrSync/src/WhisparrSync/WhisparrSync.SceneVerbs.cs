@@ -8,13 +8,12 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    // Composes v3's scene add with the acquisition-suppressing flag set, so the instance is asked
+    // Composes the scene add with the acquisition-suppressing flag set, so the instance is asked
     // to look for nothing.
     internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         AddSceneAsync(
@@ -57,7 +56,7 @@ public sealed partial class WhisparrSync
     {
         var (_, _, _, log) = whisparr;
 
-        var (ground, refusal) = await GroundSceneVerbAsync<IWhisparrMissingSceneActing>(
+        var (ground, refusal) = await GroundSceneVerbAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
         if (ground is null)
         {
@@ -106,7 +105,7 @@ public sealed partial class WhisparrSync
         }
 
         var added = await ContainedAsync(
-            () => ground.Acting.AddSceneAsync(
+            () => ground.Resolved.Target.Reads.AddSceneAsync(
                 ground.Resolved.RemoteId, composeWith, ct),
             target,
             log,
@@ -223,7 +222,7 @@ public sealed partial class WhisparrSync
         }
 
         var excluded = await ContainedAsync(
-            () => ground.Acting.AddSceneExclusionAsync(
+            () => ground.Resolved.Target.Reads.AddSceneExclusionAsync(
                 ground.Resolved.RemoteId,
                 ct),
             ground.Resolved.Target,
@@ -271,7 +270,7 @@ public sealed partial class WhisparrSync
         }
 
         var removed = await ContainedAsync(
-            () => ground.Acting.RemoveSceneExclusionAsync(
+            () => ground.Resolved.Target.Reads.RemoveSceneExclusionAsync(
                 exclusionId,
                 ct),
             ground.Resolved.Target,
@@ -320,7 +319,7 @@ public sealed partial class WhisparrSync
     {
         var (_, _, _, log) = whisparr;
 
-        var (ground, refusal) = await GroundSceneVerbAsync<IWhisparrSceneSearchGrabbing>(
+        var (ground, refusal) = await GroundSceneVerbAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
         if (ground is null)
         {
@@ -344,7 +343,7 @@ public sealed partial class WhisparrSync
 
         var target = ground.Resolved.Target;
         var posted = await ContainedAsync(
-            () => ground.Acting.SearchSceneAsync(
+            () => ground.Resolved.Target.Reads.SearchSceneAsync(
                 sceneId, ct),
             target,
             log,

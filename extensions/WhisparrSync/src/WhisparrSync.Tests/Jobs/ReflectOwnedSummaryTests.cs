@@ -114,9 +114,6 @@ public sealed class ReflectOwnedSummaryTests
         FolderAgreementRefusal.InstanceDeclaresNoRoot,
         "Whisparr declares no root folder to build a path under.")]
     [InlineData(
-        FolderAgreementRefusal.InstanceCannotBeAsked,
-        "Whisparr could not be asked what it holds.")]
-    [InlineData(
         FolderAgreementRefusal.NoFileToProbeWith,
         "Cove holds no file under it to establish Whisparr's spelling of it from.")]
     [InlineData(
@@ -155,18 +152,6 @@ public sealed class ReflectOwnedSummaryTests
             "2 recorded by Whisparr,", ReflectOwnedJob.SummaryOf(Run(2, 0)), StringComparison.Ordinal);
 
     [Fact]
-    public void ARunOnAnInstanceThatCannotBeAskedNamesNoLibraryRoot()
-    {
-        var line = ReflectOwnedJob.SummaryOf(Run(
-            0,
-            0,
-            new FolderAddressRefusal(
-                string.Empty, FolderAgreementRefusal.InstanceCannotBeAsked, [])));
-
-        Assert.Equal("Nothing could be handed to Whisparr: Whisparr could not be asked what it holds.", line);
-    }
-
-    [Fact]
     public void AStoppedRunThatAddressedNothingStillSaysItWasStopped()
     {
         var run = new ReflectOwnedRun(
@@ -186,7 +171,7 @@ public sealed class ReflectOwnedSummaryTests
         var line = ReflectOwnedJob.SummaryOf(LeftUnderAnotherRoot(0, 0, 3));
 
         Assert.Equal(
-            "Some files were not handed to Whisparr: it holds their site under a different "
+            "Some files were not handed to Whisparr: it holds their scene under a different "
                 + "root from the files, and nothing was copied.",
             line);
         Assert.DoesNotContain("0 recorded", line, StringComparison.Ordinal);
@@ -196,7 +181,7 @@ public sealed class ReflectOwnedSummaryTests
     public void ARunThatLinkedSomeAndLeftOthersUnderAnotherRootReportsBoth()
         => Assert.Equal(
             "2 recorded by Whisparr, 1 refused. Some files were not handed to Whisparr: it "
-                + "holds their site under a different root from the files, and nothing was copied.",
+                + "holds their scene under a different root from the files, and nothing was copied.",
             ReflectOwnedJob.SummaryOf(LeftUnderAnotherRoot(2, 1, 4)));
 
     [Fact]
@@ -212,7 +197,7 @@ public sealed class ReflectOwnedSummaryTests
     public void ARunWithBothReasonsReportsTheRootItCouldNotAddressAndThenWhatItLeftOut()
         => Assert.Equal(
             Under + "Whisparr holds nothing at " + Tried + ". "
-                + "Some files were not handed to Whisparr: it holds their site under a "
+                + "Some files were not handed to Whisparr: it holds their scene under a "
                 + "different root from the files, and nothing was copied.",
             ReflectOwnedJob.SummaryOf(
                 new ReflectOwnedRun(

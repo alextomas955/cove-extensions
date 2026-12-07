@@ -1,4 +1,4 @@
-// One Cove installation per test, with one Whisparr generation connected to it, addressed by both
+// One Cove installation per test, with one Whisparr instance connected to it, addressed by both
 // the browser and the API client.
 //
 // Why both overrides. The `page` fixture resolves its address through `baseUrl`, and the shared
@@ -6,24 +6,16 @@
 // leaves the browser and the client on different Cove instances, and both answer, so a spec reads
 // one database and asserts against another.
 //
-// Why the generation is an option. Which generation is connected is a global extension setting, so
-// two executions of one scenario cannot share an installation. An option is also the only thing a
-// fixture can read: a variable a spec's own loop closes over is invisible to the fixture that has to
-// decide which container to start.
-//
 // WHY NOT THE `whisparr` FIXTURE. It destructures the worker harness, so naming it starts a second
 // Cove pair beside the isolated one. This file calls startWhisparr directly instead.
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { createApiClient } from "@cove-extensions/e2e";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
 import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
-import { adapterFor } from "./generation-adapter.mjs";
-import { startMetadataStub } from "./metadata-stub.mjs";
 import { configureProviderStub, startProviderStub, STASHDB_STUB_SERVER } from "./provider-stub.mjs";
-import { startThePornDbStub, THEPORNDB_STUB_SERVER } from "./theporndb-stub.mjs";
-import { SCENE_RELEASE_DATE, seedV2Scene } from "./seed-scene.mjs";
+import { SCENE_RELEASE_DATE } from "./seed-scene.mjs";
 import {
   connectWhisparr,
   seedCoveStudio,
@@ -81,12 +73,6 @@ export function cleanupStack() {
   };
 }
 
-/** The instance's own row for a site, which is where a v2 monitored flag is really read. */
-export async function siteRow(whisparrApi, seriesId) {
-  const listed = await whisparrApi.get("/api/v3/series");
-  return (listed.json ?? []).find((one) => one.id === seriesId);
-}
-
 /** One title for the pair the fixture seeds, so the Cove row and the instance row name one studio. */
 const studioTitle = (run) => `Cove E2E Studio ${run}`;
 
@@ -107,10 +93,7 @@ const layoutTitle = (run, index) => `Cove E2E Layout ${run} ${String(index)}`;
 const layoutFolderIn = (root, layout) =>
   layout.folder === null ? `${root}/media` : `${root}/media/${layout.folder}`;
 
-/**
- * What one seeded file is called: the layout's own name where it states one, and otherwise the
- * caller's spelling for the generation being seeded.
- */
+/** What one seeded file is called: the layout's own name where it states one, else the caller's. */
 function layoutFileName(layout, index, file, named) {
   if (layout.names === null) return named;
 
@@ -172,280 +155,125 @@ async function ownFile({
 }
 
 /**
- * How each generation's instance is brought up and its catalogue put in front of the extension.
+ * Brings the instance up and puts its catalogue in front of the extension.
  *
- * A seeder starts the instance and seeds its catalogue, and hands back the identity Cove has to
- * carry plus the read that answers what the instance now holds. It never presses anything: the
- * gesture under test belongs to the spec, and evidence read off a route this product owns would
- * hold against a route that answered and wrote nothing. The spellings and state reads the two
- * generations differ over live in generation-adapter.mjs, exposed below as `adapter`.
+ * It starts the instance and seeds its catalogue, and hands back the identity Cove has to carry plus
+ * the read that answers what the instance now holds. It never presses anything: the gesture under
+ * test belongs to the spec, and evidence read off a route this product owns would hold against a
+ * route that answered and wrote nothing.
  */
-const SEEDERS = {
-  v3: {
-    async seedInstance({ network, run, cleanup, media }) {
-      const whisparr = await startWhisparr({
-        network,
-        generations: ["v3"],
-        ...media.start,
-      });
-      cleanup.push("the v3 instance", () => whisparr.stop());
+async function seedInstance({ network, run, cleanup, media }) {
+  const whisparr = await startWhisparr({ network, ...media.start });
+  cleanup.push("the Whisparr instance", () => whisparr.stop());
 
-      const foreignId = `cove-e2e-studio-${run}`;
-      await whisparr.seedEntity("v3", {
-        kind: "studio",
-        foreignId,
-        title: studioTitle(run),
-      });
+  const foreignId = `cove-e2e-studio-${run}`;
+  await whisparr.seedEntity({
+    kind: "studio",
+    foreignId,
+    title: studioTitle(run),
+  });
 
+  return {
+    whisparr,
+    remoteId: foreignId,
+    monitored: async (instance) => (await whisparrEntity(instance, "studio", foreignId))?.monitored,
+
+    // The catalogue entry the file has to land on. The instance attaches a file to an entry it
+    // already holds, so with none for this scene it matches the file to nothing and reports a
+    // clean pass having attached none.
+    async ownMedia({ api, isolatedCove, instanceMount, studio }) {
+      const sceneRemoteId = `cove-e2e-owned-scene-${run}`;
+      const scene = await whisparr.seedEntity({
+        kind: "scene",
+        foreignId: sceneRemoteId,
+        title: `Cove E2E Owned Scene ${run}`,
+        monitored: true,
+      });
+      const own = (destName) =>
+        ownFile({
+          api,
+          isolatedCove,
+          instanceContainer: whisparr.container,
+          instanceMount,
+          studio,
+          destDir: scene.path,
+          destName,
+          identity: { endpoint: STASHDB_ENDPOINT, remoteId: sceneRemoteId },
+        });
+      const video = await own(`Cove E2E Owned Scene ${run} 1080p WEBDL.mp4`);
       return {
-        whisparr,
-        remoteId: foreignId,
-        monitored: async (instance) =>
-          (await whisparrEntity(instance, "studio", foreignId))?.monitored,
-
-        // The catalogue entry the file has to land on. The instance attaches a file to an entry it
-        // already holds, so with none for this scene it matches the file to nothing and reports a
-        // clean pass having attached none.
-        async ownMedia({ api, isolatedCove, instanceMount, studio }) {
-          const sceneRemoteId = `cove-e2e-owned-scene-${run}`;
-          const scene = await whisparr.seedEntity("v3", {
-            kind: "scene",
-            foreignId: sceneRemoteId,
-            title: `Cove E2E Owned Scene ${run}`,
-            monitored: true,
-          });
-          const own = (destName) =>
-            ownFile({
-              api,
-              isolatedCove,
-              instanceContainer: whisparr.v3.container,
-              instanceMount,
-              studio,
-              destDir: scene.path,
-              destName,
-              identity: { endpoint: STASHDB_ENDPOINT, remoteId: sceneRemoteId },
-            });
-          const video = await own(`Cove E2E Owned Scene ${run} 1080p WEBDL.mp4`);
-          return {
-            entryId: scene.id,
-            folder: scene.path,
-            registeredAs: sceneRemoteId,
-            video,
-            ownAnother: () => own(`Cove E2E Owned Scene ${run} again 720p WEBDL.mp4`),
-          };
-        },
-
-        // One catalogue row per entity, one studio in Cove naming it, and its files where the
-        // layout puts them. This generation registers the scene rather than the studio above it, so
-        // the identity that decides which entity a file belongs to is the one carried on the file.
-        async ownLayout({ api, isolatedCove, instanceMount, identityEndpoint, layout }) {
-          const onInstance = instanceMount ?? isolatedCove.sharedPath;
-          const folder = layoutFolderIn(isolatedCove.sharedPath, layout);
-          await isolatedCove.container.exec(["mkdir", "-p", folder], { user: "root" });
-
-          const entities = [];
-          for (let index = 0; index < LAYOUT_ENTITIES; index += 1) {
-            const sceneRemoteId = `cove-e2e-layout-scene-${run}-${String(index)}`;
-            const scene = await whisparr.seedEntity("v3", {
-              kind: "scene",
-              foreignId: sceneRemoteId,
-              title: layoutTitle(run, index),
-              monitored: true,
-            });
-            const studio = await seedCoveStudio(api, {
-              name: layoutTitle(run, index),
-              remoteIds: [
-                {
-                  endpoint: identityEndpoint,
-                  remoteId: `cove-e2e-layout-studio-${run}-${String(index)}`,
-                },
-              ],
-            });
-
-            const files = [];
-            for (let file = 0; file < LAYOUT_FILES; file += 1) {
-              const name = layoutFileName(
-                layout,
-                index,
-                file,
-                `${layoutTitle(run, index)} - ${SCENE_RELEASE_DATE} - Owned ${String(file)} 1080p WEBDL.mp4`,
-              );
-              const video = await ownFile({
-                api,
-                isolatedCove,
-                instanceContainer: whisparr.v3.container,
-                instanceMount,
-                studio,
-                destDir: layoutFolderIn(onInstance, layout),
-                destName: name,
-                identity: { endpoint: STASHDB_ENDPOINT, remoteId: sceneRemoteId },
-              });
-              files.push({ name, video });
-            }
-
-            entities.push({
-              entryId: scene.id,
-              registeredAs: sceneRemoteId,
-              studio,
-              files,
-            });
-          }
-
-          return { folder, entities };
-        },
+        entryId: scene.id,
+        folder: scene.path,
+        registeredAs: sceneRemoteId,
+        video,
+        ownAnother: () => own(`Cove E2E Owned Scene ${run} again 720p WEBDL.mp4`),
       };
     },
-  },
 
-  v2: {
-    async seedInstance({ network, run, cleanup, media, layout }) {
-      const siteId = randomInt(1, 500_001);
+    // One catalogue row per entity, one studio in Cove naming it, and its files where the
+    // layout puts them. The instance registers the scene rather than the studio above it, so
+    // the identity that decides which entity a file belongs to is the one carried on the file.
+    async ownLayout({ api, isolatedCove, instanceMount, layout }) {
+      const onInstance = instanceMount ?? isolatedCove.sharedPath;
+      const folder = layoutFolderIn(isolatedCove.sharedPath, layout);
+      await isolatedCove.container.exec(["mkdir", "-p", folder], { user: "root" });
 
-      // A layout's own sites are settled here rather than where its files are seeded, for the same
-      // reason the stub starts first: a site the stub does not carry is one the instance resolves
-      // nothing for, and this generation registers the site rather than the scene under it.
-      const layoutSites =
-        layout === null
-          ? []
-          : Array.from({ length: LAYOUT_ENTITIES }, (_, index) => ({
-              tvdbId: siteId + 1 + index,
-              title: layoutTitle(run, index),
-            }));
+      const entities = [];
+      for (let index = 0; index < LAYOUT_ENTITIES; index += 1) {
+        const sceneRemoteId = `cove-e2e-layout-scene-${run}-${String(index)}`;
+        const scene = await whisparr.seedEntity({
+          kind: "scene",
+          foreignId: sceneRemoteId,
+          title: layoutTitle(run, index),
+          monitored: true,
+        });
+        const studio = await seedCoveStudio(api, {
+          name: layoutTitle(run, index),
+          remoteIds: [
+            {
+              endpoint: STASHDB_ENDPOINT,
+              remoteId: `cove-e2e-layout-studio-${run}-${String(index)}`,
+            },
+          ],
+        });
 
-      // Started before the instance: the element naming it is read out of the config at startup and
-      // never again. Without it every identifier resolves against a hosted service no sealed run
-      // reaches, and the entity read answers that the instance refused.
-      const metadata = await startMetadataStub({
-        networkName: network,
-        sites: [
-          { tvdbId: siteId, title: studioTitle(run), titleSlug: String(siteId) },
-          ...layoutSites.map((site) => ({ ...site, titleSlug: String(site.tvdbId) })),
-        ],
-      });
-      cleanup.push("the v2 metadata stub", () => metadata.stop());
-
-      const whisparr = await startWhisparr({
-        network,
-        generations: ["v2"],
-        metadataUrl: metadata.urlFromWhisparr,
-        ...media.start,
-      });
-      cleanup.push("the v2 instance", () => whisparr.stop());
-
-      const seeded = await seedV2Scene(whisparr.v2.container, whisparr.apiFor("v2"), {
-        siteId,
-        siteTitle: studioTitle(run),
-        rootFolderPath: whisparr.v2.rootFolder,
-        sceneExternalId: randomUUID(),
-        sceneTitle: `Scene ${run}`,
-        monitored: false,
-      });
-
-      return {
-        whisparr,
-        metadata,
-        remoteId: String(siteId),
-        monitored: async (instance) => (await siteRow(instance, seeded.seriesId))?.monitored,
-
-        // Under the site's own folder, and named in the shape this generation parses a release in -
-        // "Site - Date - Title" with a quality the parse recognises. A name it cannot parse lists as
-        // a row matched to nothing, which this product excludes, and the run then reports a clean
-        // pass that attached nothing.
-        async ownMedia({ api, isolatedCove, instanceMount, studio }) {
-          const instance = whisparr.apiFor("v2");
-          const site = await siteRow(instance, seeded.seriesId);
-          const own = (destName) =>
-            ownFile({
-              api,
-              isolatedCove,
-              instanceContainer: whisparr.v2.container,
-              instanceMount,
-              studio,
-              destDir: site.path,
-              destName,
-            });
-          const video = await own(
-            `${site.title} - ${SCENE_RELEASE_DATE} - Owned ${run} 1080p WEBDL.mp4`,
+        const files = [];
+        for (let file = 0; file < LAYOUT_FILES; file += 1) {
+          const name = layoutFileName(
+            layout,
+            index,
+            file,
+            `${layoutTitle(run, index)} - ${SCENE_RELEASE_DATE} - Owned ${String(file)} 1080p WEBDL.mp4`,
           );
-          return {
-            entryId: seeded.seriesId,
-            folder: site.path,
-            registeredAs: String(siteId),
-            video,
-            ownAnother: () =>
-              own(`${site.title} - ${SCENE_RELEASE_DATE} - Owned ${run} again 720p WEBDL.mp4`),
-          };
-        },
+          const video = await ownFile({
+            api,
+            isolatedCove,
+            instanceContainer: whisparr.container,
+            instanceMount,
+            studio,
+            destDir: layoutFolderIn(onInstance, layout),
+            destName: name,
+            identity: { endpoint: STASHDB_ENDPOINT, remoteId: sceneRemoteId },
+          });
+          files.push({ name, video });
+        }
 
-        // One site per entity, one studio in Cove naming it, and its files where the layout puts
-        // them. This generation registers the site, so the identity that decides which entity a
-        // file belongs to is the one carried on the studio above it.
-        async ownLayout({ api, isolatedCove, instanceMount, identityEndpoint, layout }) {
-          const instance = whisparr.apiFor("v2");
-          const onInstance = instanceMount ?? isolatedCove.sharedPath;
-          const folder = layoutFolderIn(isolatedCove.sharedPath, layout);
-          await isolatedCove.container.exec(["mkdir", "-p", folder], { user: "root" });
+        entities.push({
+          entryId: scene.id,
+          registeredAs: sceneRemoteId,
+          studio,
+          files,
+        });
+      }
 
-          const entities = [];
-          for (const [index, site] of layoutSites.entries()) {
-            const seededSite = await seedV2Scene(whisparr.v2.container, instance, {
-              siteId: site.tvdbId,
-              siteTitle: site.title,
-              rootFolderPath: whisparr.v2.rootFolder,
-              sceneExternalId: randomUUID(),
-              sceneTitle: `${site.title} scene`,
-              monitored: false,
-            });
-            const studio = await seedCoveStudio(api, {
-              name: site.title,
-              remoteIds: [{ endpoint: identityEndpoint, remoteId: String(site.tvdbId) }],
-            });
-
-            const files = [];
-            for (let file = 0; file < LAYOUT_FILES; file += 1) {
-              const name = layoutFileName(
-                layout,
-                index,
-                file,
-                `${site.title} - ${SCENE_RELEASE_DATE} - Owned ${String(file)} 1080p WEBDL.mp4`,
-              );
-              const video = await ownFile({
-                api,
-                isolatedCove,
-                instanceContainer: whisparr.v2.container,
-                instanceMount,
-                studio,
-                destDir: layoutFolderIn(onInstance, layout),
-                destName: name,
-              });
-              files.push({ name, video });
-            }
-
-            entities.push({
-              entryId: seededSite.seriesId,
-              registeredAs: String(site.tvdbId),
-              studio,
-              files,
-            });
-          }
-
-          return { folder, entities };
-        },
-      };
+      return { folder, entities };
     },
-  },
-};
+  };
+}
 
-/**
- * The metadata services a spec can have stood in for, by the name each is registered under.
- *
- * One entry per source rather than one stub serving both: the host resolves a server to a source on
- * its registrable domain, so a single container answering to two names would be two servers of one
- * source and the product would read only the first.
- */
+/** The metadata services a spec can have stood in for, by the name each is registered under. */
 const PROVIDER_STUBS = {
   stashdb: { start: startProviderStub, server: STASHDB_STUB_SERVER },
-  theporndb: { start: startThePornDbStub, server: THEPORNDB_STUB_SERVER },
 };
 
 /**
@@ -509,8 +337,6 @@ function mediaFor({ ownedMedia, instanceMount, libraryLayout }, isolatedCove) {
 }
 
 export const test = base.extend({
-  generation: ["v3", { option: true }],
-
   // Off by default: only a spec driving a verb over a file the library owns needs the volume, and
   // the mount is not free for the specs that do not.
   ownedMedia: [false, { option: true }],
@@ -546,46 +372,39 @@ export const test = base.extend({
   },
 
   /**
-   * The installation with one instance of `generation` connected to it, and one Cove studio that
-   * instance can identify, held in its catalogue and not monitored.
+   * The installation with one Whisparr instance connected to it, and one Cove studio that instance
+   * can identify, held in its catalogue and not monitored.
    *
    * Separate from `isolatedCove` so a spec needing only the installation names that one and pays for
    * no instance: Playwright builds fixtures lazily, by name.
    */
   connected: async (
-    { isolatedCove, api, generation, ownedMedia, instanceMount, libraryLayout, providers },
+    { isolatedCove, api, ownedMedia, instanceMount, libraryLayout, providers },
     use,
   ) => {
-    const seeder = SEEDERS[generation];
-    if (seeder === undefined) {
-      throw new Error(`connected: no seeder is written for the generation "${generation}".`);
-    }
-
     const cleanup = cleanupStack();
     try {
       const run = randomUUID().slice(0, 8);
       // Before the connection, so the extension's first read already resolves the source.
       const provider = await standInForProviders(providers, { api, isolatedCove, cleanup });
-      const adapter = adapterFor(generation);
-      const seeded = await seeder.seedInstance({
+      const seeded = await seedInstance({
         network: isolatedCove.container.getNetworkNames()[0],
         run,
         cleanup,
         media: mediaFor({ ownedMedia, instanceMount, libraryLayout }, isolatedCove),
         layout: libraryLayout,
       });
-      const instance = seeded.whisparr.apiFor(generation);
+      const instance = seeded.whisparr.api;
 
       const studioName = studioTitle(run);
       const studio = await seedCoveStudio(api, {
         name: studioName,
-        remoteIds: [{ endpoint: adapter.identityEndpoint, remoteId: seeded.remoteId }],
+        remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: seeded.remoteId }],
       });
 
       // Before the connection, so the extension's first read of the library already sees it.
-      // `registeredAs` is the identifier of the entity THIS generation registers for that file: a
-      // scene on one, the site above it on the other. A spec addressing what the product built for
-      // that entity needs the identifier the product named it by, and the two differ.
+      // `registeredAs` is the identifier of the scene the instance registers for that file, which a
+      // spec addressing what the product built for that entity names it by.
       const owned = ownedMedia
         ? await seeded.ownMedia({ api, isolatedCove, instanceMount, studio })
         : null;
@@ -599,19 +418,15 @@ export const test = base.extend({
               api,
               isolatedCove,
               instanceMount,
-              identityEndpoint: adapter.identityEndpoint,
               layout: libraryLayout,
             });
 
-      await connectWhisparr(api, seeded.whisparr, generation);
+      await connectWhisparr(api, seeded.whisparr);
 
       await use({
-        adapter,
         api,
-        generation,
         instance,
         layout,
-        metadata: seeded.metadata ?? null,
         owned,
         provider,
         remoteId: seeded.remoteId,
@@ -638,7 +453,6 @@ export {
   seedCoveVideo,
   SETTLE_DWELL_MS,
   STASHDB_ENDPOINT,
-  THEPORNDB_ENDPOINT,
   whisparrAcquisitionSurface,
   whisparrActivity,
   whisparrEntity,

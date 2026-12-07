@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
@@ -15,8 +16,8 @@ public sealed class ImportCoreArrivalTests
     private const string WhisparrRoot = "/whisparr-media";
     private const string CoveRoot = "/data";
 
-    private const string ReportedArrival = WhisparrRoot + "/.wsync-v3/tt1234567/Scene.2026.mp4";
-    private const string ArrivalInTheTree = CoveRoot + "/.wsync-v3/tt1234567/Scene.2026.mp4";
+    private const string ReportedArrival = WhisparrRoot + "/.wsync/tt1234567/Scene.2026.mp4";
+    private const string ArrivalInTheTree = CoveRoot + "/.wsync/tt1234567/Scene.2026.mp4";
     private const string PlacedInTheLibrary = CoveRoot + "/Scene.2026.mp4";
 
     private const string ReportedOrdinaryPath = WhisparrRoot + "/per-studio/Scene.2026.mp4";
@@ -28,8 +29,8 @@ public sealed class ImportCoreArrivalTests
     // one rather than read back off it.
     private const string ReadersOwnName = CoveRoot + "/per-studio/a scene the reader named.mp4";
     private const string HandoverName = "38-200000007e4eb.mp4";
-    private const string ReportedHandover = WhisparrRoot + "/.wsync-v3/tt1234567/" + HandoverName;
-    private const string HandoverInTheTree = CoveRoot + "/.wsync-v3/tt1234567/" + HandoverName;
+    private const string ReportedHandover = WhisparrRoot + "/.wsync/tt1234567/" + HandoverName;
+    private const string HandoverInTheTree = CoveRoot + "/.wsync/tt1234567/" + HandoverName;
 
     private const string RemoteId = "e1a5c0d2-0000-4000-8000-000000000004";
     private const long ReportedSize = 10;
@@ -199,7 +200,7 @@ public sealed class ImportCoreArrivalTests
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(
-                        WhisparrGeneration.V3, "Download", reportedPath, ReportedSize, RemoteId),
+                        MetadataSource.StashDb, "Download", reportedPath, ReportedSize, RemoteId),
                     TestContext.Current.CancellationToken);
     }
 
@@ -210,8 +211,7 @@ public sealed class ImportCoreArrivalTests
 
     private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
     {
-        public Task<IReadOnlyList<string>?> ReadAsync(
-            WhisparrGeneration generation, CancellationToken ct)
+        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 

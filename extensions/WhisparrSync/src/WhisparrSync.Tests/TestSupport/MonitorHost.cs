@@ -43,7 +43,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     // identity.
     public const string StoredEndpoint = "stashdb.org/graphql";
 
-    public const string StoredAddress = "http://whisparr-v3:6969";
+    public const string StoredAddress = "http://whisparr:6969";
 
     public const string StoredKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
@@ -69,7 +69,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     private SqliteConnection _connection = null!;
     private int _seeded;
 
-    public RecordingWhisparrCore Client { get; private set; } = null!;
+    public RecordingWhisparrClient Client { get; private set; } = null!;
 
     public OptionsStore Options { get; private set; } = null!;
 
@@ -98,6 +98,10 @@ internal sealed class MonitorHost : IAsyncDisposable
     public BodyRecordingHandler? Bytes { get; private set; }
 
     public RecordingJobService Jobs { get; } = new();
+
+    // Held per host, as the shipped registration holds one per process, so a locked answer read by
+    // one request is the one every later request in the case reads.
+    public MetadataSourcePort Sources { get; } = new(NullLogger.Instance);
 
     public RecordingAuthorizationService Authz { get; } = new();
 
@@ -135,13 +139,11 @@ internal sealed class MonitorHost : IAsyncDisposable
     public static async Task<MonitorHost> CreateAsync(
         FakePrincipalAccessor? principal = null,
         string? apiKey = StoredKey,
-        WhisparrGeneration generation = WhisparrGeneration.V3,
         BodyRecordingHandler? bytes = null,
         MonitorScope defaultScope = MonitorScope.FutureScenes,
         IProviderCatalogue? catalogue = null,
         CoveConfiguration? metadataConfig = null,
         CoveConfiguration? libraryConfig = null,
-        ISiteNumberPort? siteNumbers = null,
         bool foldersAddressThemselves = false,
         Func<OptionsStore, IFolderAddressPort>? folderAddressing = null)
     {
@@ -152,28 +154,30 @@ internal sealed class MonitorHost : IAsyncDisposable
         // acting on the add between the two reads, and it is what the monitor path's own read-back
         // then classifies the outcome from. A single answer would describe an instance that took the
         // add and never held the entity, which is the refused case rather than the ordinary one.
-        host.Client = Recorder(generation)
+        // The metadata source answers locked on StashDB, which is the source the stored identities
+        // below are written under.
+        host.Client = new RecordingWhisparrClient()
+            .ReadingStashDb()
             .Answering(nameof(IWhisparrClient.ReadQualityProfilesAsync), Json(200, UnsortedProfiles))
             .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), Json(200, OneRootFolder))
             .Answering(
-                nameof(IWhisparrStudioActing.ReadStudioAsync), Json(404, ""), Json(200, AddedStudio))
-            .Answering(nameof(IWhisparrStudioActing.AddMonitoredStudioAsync), Json(201, AddedStudio))
+                nameof(IWhisparrClient.ReadStudioAsync), Json(404, ""), Json(200, AddedStudio))
+            .Answering(nameof(IWhisparrClient.AddMonitoredStudioAsync), Json(201, AddedStudio))
             .Answering(
-                nameof(IWhisparrPerformerActing.ReadPerformerAsync),
+                nameof(IWhisparrClient.ReadPerformerAsync),
                 Json(404, ""),
                 Json(200, AddedPerformer))
             .Answering(
-                nameof(IWhisparrPerformerActing.AddMonitoredPerformerAsync),
+                nameof(IWhisparrClient.AddMonitoredPerformerAsync),
                 Json(201, AddedPerformer));
 
         var options = new OptionsStore(new FakeStore());
         await options.SaveAsync(
             new WhisparrSyncOptions
             {
-                SelectedGeneration = generation,
                 DefaultMonitorScope = defaultScope,
-            }.WithConnectionFor(
-                generation, new WhisparrSyncGenerationConnection()),
+                Connection = new WhisparrSyncConnection(),
+            },
             TestCt);
 
         // The address goes in beside the key, which is what a save writes. A row holding the key
@@ -181,7 +185,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         var credentials = new RecordingCredentialPort();
         if (apiKey is not null)
         {
-            credentials.Holding(generation, StoredAddress, apiKey);
+            credentials.Holding(StoredAddress, apiKey);
         }
 
         var builder = WebApplication.CreateSlimBuilder();
@@ -205,7 +209,7 @@ internal sealed class MonitorHost : IAsyncDisposable
             host.Bytes = bytes;
             host._http = new HttpClient(bytes);
             builder.Services.AddSingleton<IWhisparrInstanceFactory>(
-                TestWhisparrClient.FactoryOver(host._http, bytes, siteNumbers: siteNumbers));
+                TestWhisparrClient.FactoryOver(host._http, bytes));
         }
 
         builder.Services.AddSingleton<IJobService>(host.Jobs);
@@ -310,7 +314,10 @@ internal sealed class MonitorHost : IAsyncDisposable
                 options,
                 credentials,
                 services.GetRequiredService<IWhisparrInstanceFactory>(),
-                host.Log));
+                host.Log)
+            {
+                Sources = host.Sources,
+            });
         builder.Services.AddSingleton(
             services => new BackgroundWork(
                 services.GetRequiredService<IJobService>(),
@@ -345,14 +352,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     }
 
     public static WhisparrResponse Json(int status, string body)
-        => RecordingWhisparrCore.Json(status, body);
-
-    // A case naming no generation drives v3, which most do. The recorder declares exactly the roles
-    // that generation's instance declares, so a v2 case cannot reach a role v2 does not hold.
-    private static RecordingWhisparrCore Recorder(WhisparrGeneration generation)
-        => generation == WhisparrGeneration.V2
-            ? new RecordingWhisparrV2Client(Json(200, "{}")) { RequireConfiguredResponses = true }
-            : new RecordingWhisparrV3Client(Json(200, "{}")) { RequireConfiguredResponses = true };
+        => RecordingWhisparrClient.Json(status, body);
 
     public string RouteFor(string kind, int coveId, string verb)
         => string.Create(CultureInfo.InvariantCulture, $"{RouteBase}/entity/{kind}/{coveId}/{verb}");
@@ -861,12 +861,7 @@ internal sealed class InertProviderCatalogue : IProviderCatalogue
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
         => Task.FromResult(ProviderIdentityLookup.Unmatched);
 
-    public Task<int?> ResolveNumericSceneIdAsync(string providerSceneId, CancellationToken ct)
-        => Task.FromResult<int?>(null);
 
-    public Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(
-        string providerSiteId, CancellationToken ct)
-        => Task.FromResult(ProviderSiteNumber.NotReached);
 
     public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
         WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)

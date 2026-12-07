@@ -41,7 +41,6 @@ const HOST_LOCATION_CHANGE = "cove-locationchange";
 const OFFER_NOT_READ: MissingEntryChoice = {
   rows: [],
   reason: MONITORING_COULD_NOT_BE_READ,
-  oneWayDoor: false,
 };
 
 // The toggle is not one of the keys the host deletes on a tab change, and it renders above this

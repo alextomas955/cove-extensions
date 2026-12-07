@@ -17,7 +17,7 @@ public interface IConnectionTestRunner
     /// </remarks>
     Task<ConnectionTestView> TestTransientAsync(string? address, string? apiKey, CancellationToken ct);
 
-    /// <summary>Tests the stored connection of the generation the settings currently select.</summary>
+    /// <summary>Tests the stored connection.</summary>
     /// <remarks>
     /// The only path that records a version reading, and only on a success, because it is the one
     /// call that knows the instance it reached is the stored one. It is also the only path that
@@ -52,15 +52,13 @@ internal sealed class ConnectionTestRunner(
         var stillThere = false;
         await gate.MutateAfterAsync(
             options,
-            async (loaded, readCt) =>
+            async (_, readCt) =>
             {
-                var held = await credentials
-                    .ReadConnectionAsync(loaded.SelectedGeneration, readCt).ConfigureAwait(false);
+                var held = await credentials.ReadConnectionAsync(readCt).ConfigureAwait(false);
                 stillThere = ConnectionTester.IsSameAddress(held?.Address, address);
             },
-            stored => stillThere && stored.ConnectionFor(stored.SelectedGeneration) is { } connection
-                ? stored.WithConnectionFor(
-                    stored.SelectedGeneration, connection with { LastReachableAtUtc = reachableAt })
+            stored => stillThere && stored.Connection is { } connection
+                ? stored with { Connection = connection with { LastReachableAtUtc = reachableAt } }
                 : stored,
             ct).ConfigureAwait(false);
         return view;
@@ -68,16 +66,12 @@ internal sealed class ConnectionTestRunner(
 
     public async Task<ConnectionTestView> TestStoredAsync(CancellationToken ct)
     {
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var generation = stored.SelectedGeneration;
-
         // Resolved the way every outbound request is, so this reports on the instance a request
         // would reach. A probe of the options address would answer for a connection nothing sends
         // to once a save has moved the row the key sits in. The refusal for an unconfigured
         // connection comes from the same resolution, so nothing here could make a request without
         // both settings.
-        var resolution = await OutboundPair
-            .ResolveAsync(credentials, generation, ct).ConfigureAwait(false);
+        var resolution = await OutboundPair.ResolveAsync(credentials, ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
             return ConnectionTestView.NotConfigured(
@@ -113,20 +107,17 @@ internal sealed class ConnectionTestRunner(
             options,
             async (_, readCt) =>
             {
-                var held = await credentials
-                    .ReadConnectionAsync(generation, readCt).ConfigureAwait(false);
+                var held = await credentials.ReadConnectionAsync(readCt).ConfigureAwait(false);
                 stillThere = ConnectionTester.IsSameAddress(
                     held?.Address, binding.BaseAddress.ToString());
             },
             fresh => stillThere
-                ? fresh.WithConnectionFor(
-                    generation,
-                    Recording(fresh.ConnectionFor(generation) ?? new WhisparrSyncGenerationConnection()))
+                ? fresh with { Connection = Recording(fresh.Connection ?? new WhisparrSyncConnection()) }
                 : fresh,
             ct).ConfigureAwait(false);
         return view;
 
-        WhisparrSyncGenerationConnection Recording(WhisparrSyncGenerationConnection current)
+        WhisparrSyncConnection Recording(WhisparrSyncConnection current)
             => connected
                 ? current with
                 {
@@ -155,7 +146,6 @@ internal sealed class ConnectionTestRunner(
         {
             WhisparrSyncLog.RegistrationReadContained(
                 log,
-                binding.Generation,
                 WhisparrSyncLog.Classify(failure),
                 binding.BaseAddress.Host);
             return RegistrationStatus.NotCheckedYet;

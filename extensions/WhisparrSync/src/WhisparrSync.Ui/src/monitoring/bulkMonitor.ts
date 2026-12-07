@@ -51,8 +51,8 @@ export async function monitorSelected(
     return { cancelled: true };
   }
 
-  // Read of the connection, naming no entity: which gestures this menu offers follows the
-  // connected generation, and the sampled entity's own state is never read from it.
+  // Read of the connection, naming no entity: the sampled entity's own state is never read from
+  // it.
   const offer = await offeredFor(kind);
 
   const chosen = await presentOverlay<BulkMonitorAction>((finish) =>
@@ -68,7 +68,7 @@ export async function monitorSelected(
     return { cancelled: true };
   }
 
-  const confirmation = confirmationFor(chosen, offer, payload.entityIds.length);
+  const confirmation = confirmationFor(chosen, payload.entityIds.length);
   if (confirmation !== null && !(await confirmed(chosen, confirmation))) {
     return { cancelled: true };
   }
@@ -109,13 +109,9 @@ const CARD_KIND_OF_ENTITY: Record<WhisparrEntityKind, LibraryCardKind> = {
 
 // Only the two rows that spend something the reader cannot take back are confirmed: the wider
 // scope marks a whole back catalogue wanted, and the search downloads.
-function confirmationFor(
-  action: BulkMonitorAction,
-  offer: BulkMonitorOffer,
-  selected: number,
-): string | null {
+function confirmationFor(action: BulkMonitorAction, selected: number): string | null {
   if (action.marksTheBackCatalogue) {
-    return allScenesConfirmation(selected, offer.oneWayDoor);
+    return allScenesConfirmation(selected);
   }
 
   return action.verb === "searchAllMonitored" ? searchAllMonitoredConfirmation(selected) : null;
@@ -165,8 +161,8 @@ async function offeredFor(kind: WhisparrEntityKind): Promise<BulkMonitorOffer> {
     const { data: connection } = await whisparrSyncGetConnectionOffer({ throwOnError: true });
     return bulkMonitorActions(asMonitoringView(kind, connection));
   } catch {
-    // Nothing was read, so nothing is known about the connected generation either.
-    return { actions: [], reason: BULK_ACTIONS_COULD_NOT_BE_OFFERED, oneWayDoor: false };
+    // Nothing was read, so nothing is known about the connection either.
+    return { actions: [], reason: BULK_ACTIONS_COULD_NOT_BE_OFFERED };
   }
 }
 
@@ -182,12 +178,9 @@ function asMonitoringView(
 ): EntityMonitoringView {
   return {
     kind,
-    generation: connection.generation,
-    capabilities: connection.capabilities,
     present: null,
     monitored: false,
     refusal: connection.configured ? "none" : "notConfigured",
     scope: null,
-    scopeChangeIsRetroactive: connection.scopeChangeIsRetroactive,
   };
 }

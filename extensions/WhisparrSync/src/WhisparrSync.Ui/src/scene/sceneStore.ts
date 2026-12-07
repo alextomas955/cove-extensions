@@ -18,7 +18,7 @@ export interface SceneState {
   /** A verb is in flight, so no control on the tab is pressable. */
   readonly acting: boolean;
   /**
-   * The last verb produced no answer at all. It holds no answer body: one generation answers a
+   * The last verb produced no answer at all. It holds no answer body: Whisparr can answer a
    * refused verb with a body carrying a full stack trace.
    */
   readonly actionFailed: boolean;
