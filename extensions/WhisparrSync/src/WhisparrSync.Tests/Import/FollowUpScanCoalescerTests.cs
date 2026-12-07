@@ -215,7 +215,7 @@ public sealed class FollowUpScanCoalescerTests
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(
-                        MetadataSource.StashDb, "Download", reportedPath, ReportedSize, null),
+                        MetadataSource.StashDb, reportedPath, ReportedSize, null),
                     TestContext.Current.CancellationToken);
     }
 

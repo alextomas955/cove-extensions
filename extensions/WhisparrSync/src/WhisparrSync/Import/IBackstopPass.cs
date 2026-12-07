@@ -17,16 +17,10 @@ internal enum BackstopPassOutcome
     RefusedUnreachable,
 }
 
-// A fixed member set: counts and instants, never rows, so the answer's size does not grow with how
-// much history the walk read. Contained counts records the ingest could not take at all, apart from
-// WithoutCandidate, which counts records that named no readable path.
+// Contained counts records the ingest could not take at all.
 internal sealed record BackstopPassResult(
     BackstopPassOutcome Outcome,
     DateTimeOffset? Watermark,
-    int PagesRead,
-    int RecordsTaken,
-    int Imported,
-    int WithoutCandidate,
     int Contained);
 
 // One walk back through a Whisparr instance's import history. It reads and only reads: no method it

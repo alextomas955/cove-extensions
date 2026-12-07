@@ -29,9 +29,9 @@ internal static class WatermarkGuard
         DateTimeOffset? mark,
         DateTimeOffset? newest,
         DateTimeOffset? previousPageOldest,
-        DateTimeOffset? previousPageNewest = null,
-        IReadOnlyList<string>? ids = null,
-        IReadOnlyList<string>? previousPageIds = null)
+        DateTimeOffset? previousPageNewest,
+        IReadOnlyList<string>? ids,
+        IReadOnlyList<string>? previousPageIds)
     {
         ArgumentNullException.ThrowIfNull(instants);
 

@@ -182,7 +182,7 @@ public sealed class SafetyInvariantTests
 
         var pass = await ingest.BackstopAsync();
         Assert.Equal(BackstopPassOutcome.Walked, pass.Outcome);
-        Assert.Equal(1, pass.Imported);
+        Assert.Contains("/data/backstop.mp4", ingest.Library.Imported.Select(one => one.Path));
 
         Assert.NotEmpty(ingest.Client.Verbs);
         Assert.All(
@@ -474,7 +474,7 @@ public sealed class SafetyInvariantTests
         public Task<ImportOutcome> DeliverAsync(string reportedPath, string? remoteId = null)
             => Core().IngestAsync(
                 new ImportCandidate(
-                    MetadataSource.StashDb, "Download", reportedPath, FileSize, remoteId),
+                    MetadataSource.StashDb, reportedPath, FileSize, remoteId),
                 TestCt);
 
         // The one gate every write in a case goes through, as the container has it.

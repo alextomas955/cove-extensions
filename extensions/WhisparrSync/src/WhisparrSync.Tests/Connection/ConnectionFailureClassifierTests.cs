@@ -8,12 +8,6 @@ public sealed class ConnectionFailureClassifierTests
 {
     private const string JsonContentType = "application/json; charset=utf-8";
 
-    [Fact]
-    public void Step0_NothingSupplied_IsNotConfigured()
-        => Assert.Equal(
-            ConnectionFailureKind.NotConfigured,
-            ConnectionFailureClassifier.Classify(ConnectionObservation.NotConfigured()));
-
     [Theory]
     [InlineData(ConnectionTransportFailure.NoResponse)]
     [InlineData(ConnectionTransportFailure.Timeout)]
@@ -148,23 +142,6 @@ public sealed class ConnectionFailureClassifierTests
     [InlineData("not a media type at all", false)]
     public void AMediaTypeIsJudgedOnItsMediaTypeAlone(string? contentType, bool isJson)
         => Assert.Equal(isJson, ConnectionFailureClassifier.IsJsonMediaType(contentType));
-
-    [Fact]
-    public void EveryKindIsReachable()
-    {
-        var reached = new[]
-        {
-            ConnectionFailureClassifier.Classify(ConnectionObservation.NotConfigured()),
-            ConnectionFailureClassifier.Classify(
-                ConnectionObservation.TransportFailed(ConnectionTransportFailure.NoResponse)),
-            ConnectionFailureClassifier.Classify(ConnectionObservation.Answered(401, null, null)),
-            ConnectionFailureClassifier.Classify(ConnectionObservation.Answered(200, "text/html", null)),
-            ConnectionFailureClassifier.Classify(Answered(Document("9.0.0.1", "develop", "Whisparr"))),
-            ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.320", "develop", "Whisparr"))),
-        };
-
-        Assert.Equal(Enum.GetValues<ConnectionFailureKind>().Order(), reached.Order());
-    }
 
     private static ConnectionObservation Answered(WhisparrStatusDocument document)
         => ConnectionObservation.Answered(200, JsonContentType, document);

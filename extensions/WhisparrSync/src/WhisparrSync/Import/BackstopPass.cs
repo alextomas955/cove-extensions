@@ -23,7 +23,7 @@ internal sealed class BackstopPass(
         var (connection, binding) = await MarkAndBindingAsync(ct).ConfigureAwait(false);
         if (binding is null)
         {
-            return new BackstopPassResult(BackstopPassOutcome.NotConfigured, null, 0, 0, 0, 0, 0);
+            return new BackstopPassResult(BackstopPassOutcome.NotConfigured, null, 0);
         }
 
         // Every record is identified in the source the instance reads, so a pass that cannot learn
@@ -43,7 +43,7 @@ internal sealed class BackstopPass(
         var walk = source is { } read
             ? await WalkAsync(binding, read, connection?.BackstopWatermarkUtc, ct)
                 .ConfigureAwait(false)
-            : new BackstopPassResult(BackstopPassOutcome.RefusedUnreachable, null, 0, 0, 0, 0, 0);
+            : new BackstopPassResult(BackstopPassOutcome.RefusedUnreachable, null, 0);
 
         // A refused pass leaves the mark where it was. Moving it over pages the walk declined to
         // read would skip those records for good.
@@ -112,7 +112,7 @@ internal sealed class BackstopPass(
         CancellationToken ct)
     {
         var instance = whisparr.Instances.Bound(binding);
-        var tally = new WalkTally();
+        var contained = 0;
         var page = 1;
         DateTimeOffset? newest = null;
         DateTimeOffset? previousPageOldest = null;
@@ -139,7 +139,7 @@ internal sealed class BackstopPass(
                 return Ended(BackstopPassOutcome.RefusedPageOrder);
             }
 
-            await IngestPageAsync(source, records, reading, tally, ct).ConfigureAwait(false);
+            contained += await IngestPageAsync(source, records, reading, ct).ConfigureAwait(false);
 
             if (!reading.Continue || records.Count < PageSize)
             {
@@ -154,14 +154,7 @@ internal sealed class BackstopPass(
         }
 
         BackstopPassResult Ended(BackstopPassOutcome outcome)
-            => new(
-                outcome,
-                IsRefusal(outcome) ? null : newest,
-                page,
-                tally.Taken,
-                tally.Imported,
-                tally.WithoutCandidate,
-                tally.Contained);
+            => new(outcome, IsRefusal(outcome) ? null : newest, contained);
     }
 
     // One page of history, or the refusal that stands in its place. Records and Instants are both
@@ -205,45 +198,36 @@ internal sealed class BackstopPass(
         }
     }
 
-    private async Task IngestPageAsync(
+    // Answers how many of the page's records the ingest could not take.
+    private async Task<int> IngestPageAsync(
         MetadataSource source,
         JsonArray records,
         WatermarkReading reading,
-        WalkTally tally,
         CancellationToken ct)
     {
+        var contained = 0;
         for (var index = reading.Skip; index < reading.Skip + reading.Take; index++)
         {
-            tally.Taken++;
-            switch (HistoryProjector.Read(source, records[index] as JsonObject))
+            if (HistoryProjector.Read(source, records[index] as JsonObject)
+                is { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate }
+                && !await IngestRecordAsync(candidate, ct).ConfigureAwait(false))
             {
-                case { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate }:
-                    await IngestRecordAsync(candidate, tally, ct).ConfigureAwait(false);
-                    break;
-
-                case { Outcome: HistoryProjectionOutcome.NoReadablePath }:
-                    tally.WithoutCandidate++;
-                    break;
-
-                default:
-                    break;
+                contained++;
             }
         }
+
+        return contained;
     }
 
     // Guarded per record: one record the ingest cannot take must not stop the mark being written. A
     // walk that ends in a throw leaves the mark where it was, so every later pass reads the same
-    // page and throws again.
-    private async Task IngestRecordAsync(
-        ImportCandidate candidate, WalkTally tally, CancellationToken ct)
+    // page and throws again. False where the ingest could not take the record.
+    private async Task<bool> IngestRecordAsync(ImportCandidate candidate, CancellationToken ct)
     {
         try
         {
-            if (await core.IngestAsync(candidate, ct).ConfigureAwait(false)
-                == ImportOutcome.Imported)
-            {
-                tally.Imported++;
-            }
+            await core.IngestAsync(candidate, ct).ConfigureAwait(false);
+            return true;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -254,21 +238,9 @@ internal sealed class BackstopPass(
         catch (Exception failure)
         {
             WhisparrSyncLog.BackstopRecordContained(whisparr.Log, WhisparrSyncLog.Classify(failure));
-            tally.Contained++;
+            return false;
         }
 #pragma warning restore CA1031
-    }
-
-    // Counters only, so nothing here grows with the walk.
-    private sealed class WalkTally
-    {
-        internal int Taken { get; set; }
-
-        internal int Imported { get; set; }
-
-        internal int WithoutCandidate { get; set; }
-
-        internal int Contained { get; set; }
     }
 
     // One fold, so the mark and the health cannot be written against two readings of the blob, and

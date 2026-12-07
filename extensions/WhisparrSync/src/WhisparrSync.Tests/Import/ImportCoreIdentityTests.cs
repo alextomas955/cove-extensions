@@ -166,7 +166,7 @@ public sealed class ImportCoreIdentityTests
                     log ?? NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(
-                        source, "Download", ReportedPath, ReportedSize, remoteId),
+                        source, ReportedPath, ReportedSize, remoteId),
                     TestContext.Current.CancellationToken);
     }
 

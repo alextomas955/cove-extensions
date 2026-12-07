@@ -247,7 +247,7 @@ public sealed class ImportCoreIdempotencyTests
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(
-                        MetadataSource.StashDb, "Download", reportedPath, ReportedSize, remoteId),
+                        MetadataSource.StashDb, reportedPath, ReportedSize, remoteId),
                     TestContext.Current.CancellationToken);
     }
 

@@ -41,8 +41,7 @@ public sealed class BackstopPassTests
         Assert.Equal(BackstopPassOutcome.FirstConnect, result.Outcome);
         Assert.Empty(pass.Core.Ingested);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
-        Assert.Equal(1, result.PagesRead);
-        Assert.Equal(0, result.RecordsTaken);
+        Assert.Equal([1], pass.Client.Histories.Select(call => call.Page));
     }
 
     // Without a mark written here, every later pass would be another first connect and the backstop
@@ -66,11 +65,10 @@ public sealed class BackstopPassTests
         var pass = new Pass(mark: Noon.AddMinutes(-125));
         pass.Answering(FullPage(0), FullPage(1), FullPage(2), FullPage(3), FullPage(4));
 
-        var result = await pass.RunAsync();
+        await pass.RunAsync();
 
         Assert.Equal([1, 2, 3], pass.Client.Histories.Select(call => call.Page));
-        Assert.Equal(3, result.PagesRead);
-        Assert.Equal((2 * BackstopPass.PageSize) + 26, result.RecordsTaken);
+        Assert.Equal((2 * BackstopPass.PageSize) + 26, pass.Core.Ingested.Count);
     }
 
     [Fact]
@@ -352,7 +350,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.RefusedPageOrder, result.Outcome);
-        Assert.Equal(2, result.PagesRead);
+        Assert.Equal(2, pass.Client.Histories.Count);
     }
 
     // A repeated page starts newer than the previous one ended unless every record carries the same
@@ -369,7 +367,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.RefusedPageOrder, result.Outcome);
-        Assert.Equal(2, result.PagesRead);
+        Assert.Equal(2, pass.Client.Histories.Count);
         Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
@@ -385,7 +383,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.RefusedPageOrder, result.Outcome);
-        Assert.Equal(2, result.PagesRead);
+        Assert.Equal(2, pass.Client.Histories.Count);
         Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
@@ -424,7 +422,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
-        Assert.Equal(2 * BackstopPass.PageSize, result.RecordsTaken);
+        Assert.Equal(2 * BackstopPass.PageSize, pass.Core.Ingested.Count);
     }
 
     // The streak tells one bad pass from a channel that is stuck. Past the point where it has said
@@ -481,8 +479,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
-        Assert.Equal(3, result.RecordsTaken);
-        Assert.Equal(2, result.Imported);
+        Assert.Equal(3, pass.Core.Ingested.Count);
         Assert.Equal(1, result.Contained);
         Assert.Equal(Noon, result.Watermark);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
@@ -503,7 +500,6 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
-        Assert.Equal(0, result.Imported);
         Assert.Equal(3, result.Contained);
         var stored = await pass.StoredAsync();
         Assert.Equal(Noon, stored.Connection?.BackstopWatermarkUtc);
@@ -522,7 +518,7 @@ public sealed class BackstopPassTests
 
         var result = await pass.RunAsync();
 
-        Assert.Equal(3, result.Imported);
+        Assert.Equal(3, pass.Core.Ingested.Count);
         Assert.Equal(0, result.Contained);
         var health = (await pass.StoredAsync()).ImportHealth;
         Assert.Equal(0, health.RecordsContained);
@@ -567,14 +563,14 @@ public sealed class BackstopPassTests
     }
 
     [Fact]
-    public async Task ARecordWithNoReadablePathIsCounted()
+    public async Task ARecordWithNoReadablePathIsPassedOver()
     {
         var pass = new Pass(mark: Noon.AddMinutes(-1));
         pass.Answering(Page([Noon], path: null));
 
         var result = await pass.RunAsync();
 
-        Assert.Equal(1, result.WithoutCandidate);
+        Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
         Assert.Empty(pass.Core.Ingested);
     }
 
@@ -630,11 +626,9 @@ public sealed class BackstopPassTests
         few.Answering(Page(Descending(3)));
         var overThree = await few.RunAsync();
 
-        Assert.Equal(20 * BackstopPass.PageSize, overAThousand.RecordsTaken);
-        Assert.Equal(3, overThree.RecordsTaken);
-        Assert.Equal(
-            Serialized(overThree with { RecordsTaken = 0, Imported = 0, PagesRead = 0 }),
-            Serialized(overAThousand with { RecordsTaken = 0, Imported = 0, PagesRead = 0 }));
+        Assert.Equal(20 * BackstopPass.PageSize, many.Core.Ingested.Count);
+        Assert.Equal(3, few.Core.Ingested.Count);
+        Assert.Equal(Serialized(overThree), Serialized(overAThousand));
     }
 
     // The structural half of the assertion above: a pass that accumulated records would answer with the
