@@ -148,12 +148,11 @@ internal sealed partial class WhisparrInstance
             return true;
         }
         catch (Exception failure)
-            when (failure is HttpRequestException or IOException or JsonException)
+            when (failure is HttpRequestException or IOException or JsonException
+                || (failure is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            return false;
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
+            WhisparrSyncLog.ExclusionsReadContained(
+                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
             return false;
         }
     }

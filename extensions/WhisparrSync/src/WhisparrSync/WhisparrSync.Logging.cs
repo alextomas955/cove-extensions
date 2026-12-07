@@ -240,6 +240,14 @@ internal static partial class WhisparrSyncLog
         string failure,
         string host);
 
+    [LoggerMessage(
+        EventId = 2138, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the exclusion list read from Whisparr at {Host} was contained ({Failure}); no exclusion was found")]
+    internal static partial void ExclusionsReadContained(
+        ILogger logger,
+        string failure,
+        string host);
+
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
     // caller or from a remote instance.
