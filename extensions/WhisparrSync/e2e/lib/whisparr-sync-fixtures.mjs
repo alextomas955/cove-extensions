@@ -42,6 +42,7 @@ import {
   BACKSTOP_FLOOR_VARIABLE,
   BACKSTOP_INTERVAL_FLOOR_SECONDS,
   extensionRoute,
+  STASHDB_ENDPOINT,
 } from "./contract.mjs";
 
 // Re-exported so a spec has one import site for everything the fixtures module offers. The values
@@ -84,6 +85,41 @@ export async function connectWhisparr(api, whisparr) {
  */
 export async function seedCoveStudio(api, { name, remoteIds = [] }) {
   return created(await api.post("/api/studios", { name, remoteIds }), "POST /api/studios");
+}
+
+/**
+ * Creates one Cove studio carrying `remoteId`, and puts that studio and `sceneCount` scenes under it
+ * on the connected instance.
+ *
+ * The instance is what lists a studio's scenes, so a studio it does not hold lists none, and one it
+ * holds with no works answers an empty catalogue. The tab draws the same blank region for both.
+ *
+ * @returns {Promise<{studio: object, catalogue: {foreignId: string, title: string}[]}>}
+ */
+export async function seedHeldStudio(api, whisparr, { name, remoteId, sceneCount }) {
+  const studio = await seedCoveStudio(api, {
+    name,
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }],
+  });
+  await whisparr.seedEntity({ kind: "studio", foreignId: remoteId, title: studio.name });
+
+  const catalogue = Array.from({ length: sceneCount }, (_, index) => {
+    const letter = String.fromCodePoint(65 + index);
+    return {
+      foreignId: `${remoteId}-${letter.toLowerCase()}`,
+      title: `Catalogue Scene ${letter} ${studio.name}`,
+    };
+  });
+  for (const scene of catalogue) {
+    await whisparr.seedEntity({
+      kind: "scene",
+      foreignId: scene.foreignId,
+      title: scene.title,
+      studioForeignId: remoteId,
+      studioTitle: studio.name,
+    });
+  }
+  return { studio, catalogue };
 }
 
 /** @see seedCoveStudio */
