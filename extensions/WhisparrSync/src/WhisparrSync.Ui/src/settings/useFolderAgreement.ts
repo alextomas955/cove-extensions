@@ -7,16 +7,17 @@
  * withdrawing the path again is one press. The save answer stays, as the only confirmation the
  * store worked.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
-
-import { onConnectionChanged } from "./connectionChangedStore";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
-  whisparrSyncGetFolderMappings,
-  whisparrSyncSaveFolderMappings,
+  whisparrSyncGetFolderMappingsOptions,
+  whisparrSyncGetFolderMappingsQueryKey,
+  whisparrSyncSaveFolderMappingsMutation,
   type FolderAgreementView,
 } from "../wire";
-import { INITIAL_ASYNC_READ, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { saveSettled, type FolderSaveAnswer } from "./folderAgreementLogic";
 
 export interface UseFolderAgreement {
@@ -35,74 +36,52 @@ export interface UseFolderAgreement {
 }
 
 export function useFolderAgreement(): UseFolderAgreement {
-  const [view, setView] = useState<FolderAgreementView | null>(null);
-  const [read, setRead] = useState<AsyncRead>(INITIAL_ASYNC_READ);
+  const queryClient = useQueryClient();
+  const query = useQuery(whisparrSyncGetFolderMappingsOptions());
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, FolderSaveAnswer>>({});
 
-  const load = useCallback(() => {
-    whisparrSyncGetFolderMappings({ throwOnError: true })
-      .then(({ data: answer }) => {
-        setView(answer);
-        setRead({ reading: false, failed: false, hasContent: answer.roots.length > 0 });
-      })
-      .catch(() => {
-        setRead((held) => ({ reading: false, failed: true, hasContent: held.hasContent }));
-      });
-  }, []);
-
-  // With no instance stored every folder answers that it cannot be asked, and a connection is
-  // what makes the probe behind these lines possible at all.
-  useEffect(() => onConnectionChanged(load), [load]);
-
-  const primed = useRef(false);
-  useEffect(() => {
-    if (primed.current) return;
-    primed.current = true;
-    load();
-  }, [load]);
-
-  const editPath = useCallback((root: string, next: string) => {
-    setDrafts((held) => ({ ...held, [root]: next }));
-  }, []);
-
-  const put = useCallback(
-    (root: string, instancePath: string) => {
-      if (saving !== null) return;
-      setSaving(root);
-
-      whisparrSyncSaveFolderMappings({ body: { coveRoot: root, instancePath }, throwOnError: true })
-        .then(({ data: result }) => {
-          const answer: FolderSaveAnswer = { kind: "answered", result };
-          setSaving(null);
-          setAnswers((held) => ({ ...held, [root]: answer }));
-          if (saveSettled(answer)) {
-            setDrafts((held) => ({ ...held, [root]: "" }));
-            load();
-          }
-        })
-        .catch(() => {
-          setSaving(null);
-          setAnswers((held) => ({ ...held, [root]: { kind: "didNotReach" } }));
-        });
+  const putting = useMutation({
+    ...whisparrSyncSaveFolderMappingsMutation(),
+    meta: OWN_FEEDBACK,
+    onSuccess: (result, { body }) => {
+      const answer: FolderSaveAnswer = { kind: "answered", result };
+      setAnswers((held) => ({ ...held, [body.coveRoot]: answer }));
+      if (saveSettled(answer)) {
+        setDrafts((held) => ({ ...held, [body.coveRoot]: "" }));
+        // Not returned, so the row's save ends before the re-read does.
+        void queryClient.invalidateQueries({ queryKey: whisparrSyncGetFolderMappingsQueryKey() });
+      }
     },
-    [load, saving],
-  );
+    onError: (_err, { body }) => {
+      setAnswers((held) => ({ ...held, [body.coveRoot]: { kind: "didNotReach" } }));
+    },
+  });
 
-  const save = useCallback(
-    (root: string) => {
+  const put = (root: string, instancePath: string) => {
+    if (putting.isPending) return;
+    putting.mutate({ body: { coveRoot: root, instancePath } });
+  };
+
+  return {
+    // Only the first read shows as reading. A re-read keeps what is on screen until it answers.
+    read: {
+      reading: query.isPending,
+      failed: query.isError,
+      hasContent: (query.data?.roots.length ?? 0) > 0,
+    },
+    view: query.data ?? null,
+    drafts,
+    saving: putting.isPending ? putting.variables.body.coveRoot : null,
+    answers,
+    editPath: (root, next) => {
+      setDrafts((held) => ({ ...held, [root]: next }));
+    },
+    save: (root) => {
       put(root, drafts[root] ?? "");
     },
-    [drafts, put],
-  );
-
-  const withdraw = useCallback(
-    (root: string) => {
+    withdraw: (root) => {
       put(root, "");
     },
-    [put],
-  );
-
-  return { read, view, drafts, saving, answers, editPath, save, withdraw };
+  };
 }

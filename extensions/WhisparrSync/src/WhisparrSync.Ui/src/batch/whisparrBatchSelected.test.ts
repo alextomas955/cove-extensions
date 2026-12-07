@@ -2,11 +2,11 @@
 // A DOM is needed because the overlay is mounted imperatively into the document rather than
 // returned as a value.
 import { test, expect, vi, afterEach, beforeEach } from "vitest";
-import { act } from "react";
+import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { callsTo, onRoute, resetHost, type HostCall } from "../common/lib/testHost";
 import { jsonResponse } from "../common/lib/testResponses";
-import { press as pressControl } from "../common/lib/testRender";
 
 let opened = 0;
 
@@ -56,6 +56,7 @@ const { sceneBatchSelected } = await import("./whisparrBatchSelected");
 const {
   batchSearchIsOverTheBoundSentence,
   BULK_CANCEL,
+  BULK_CLOSE,
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
   MENU_ADD,
@@ -66,20 +67,12 @@ const {
   selectionMenuHeader,
 } = await import("../common/ui/copy");
 
-function buttons(): HTMLButtonElement[] {
-  return [...document.querySelectorAll("button")];
-}
-
 function labels(): string[] {
-  return buttons().map((button) => button.textContent);
+  return screen.getAllByRole("menuitem").map((item) => item.textContent);
 }
 
 async function press(label: string): Promise<void> {
-  const button = buttons().find((candidate) => candidate.textContent === label);
-  if (button === undefined) {
-    throw new Error(`no button reads "${label}"; the overlay offers ${JSON.stringify(labels())}`);
-  }
-  await pressControl(button);
+  await userEvent.click(screen.getByRole("menuitem", { name: label }));
 }
 
 // The handler's promise is returned wrapped. Returned bare, this async function would await it,
@@ -89,12 +82,12 @@ async function open(
   entityIds: number[],
 ): Promise<{ running: Promise<unknown> }> {
   let started: Promise<unknown> | undefined;
-  await act(() => {
+  act(() => {
     started = sceneBatchSelected(null, { entityType, entityIds });
-    return Promise.resolve();
   });
 
   if (started === undefined) throw new Error("the handler never started");
+  await screen.findByRole("menu");
   return { running: started };
 }
 
@@ -103,8 +96,9 @@ async function refusedWith(reply: () => Promise<Response>): Promise<string> {
 
   const { running } = await open("video", [1, 2]);
   await press(SCENE_SEARCH);
-  const stated = document.body.textContent;
-  await press("Close");
+  await screen.findByRole("menuitem", { name: BULK_CLOSE });
+  const stated = screen.getByRole("menu").textContent;
+  await press(BULK_CLOSE);
   await expect(running).resolves.toEqual({ cancelled: true });
 
   return stated;
@@ -150,10 +144,8 @@ test("offers the five rows in their fixed order, headed by the count", async () 
     MENU_EXCLUDE,
     BULK_CANCEL,
   ]);
-  expect(document.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe(
-    selectionMenuHeader(2),
-  );
-  expect(document.querySelectorAll('[role="menu"] p')).toHaveLength(0);
+  expect(screen.getByRole("menu", { name: selectionMenuHeader(2) })).toBeDefined();
+  expect(screen.queryAllByRole("paragraph")).toHaveLength(0);
 
   await press(BULK_CANCEL);
   await running;

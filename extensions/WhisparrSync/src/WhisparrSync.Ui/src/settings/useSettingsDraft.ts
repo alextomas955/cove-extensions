@@ -1,132 +1,203 @@
 /**
  * The settings page's data layer: the only place that reads the settings, writes them, or asks for
  * a connection test.
+ *
+ * The unsaved edit is local state: `edit`, null until the user changes something. The form shows
+ * the edit when there is one and the stored settings otherwise, so a read that lands after someone
+ * started typing never types over them.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
-  whisparrSyncGetSettings,
-  whisparrSyncSaveSettings,
-  whisparrSyncTestConnection,
+  whisparrSyncGetCallbackStatusQueryKey,
+  whisparrSyncGetFolderMappingsQueryKey,
+  whisparrSyncGetSettingsOptions,
+  whisparrSyncGetSettingsQueryKey,
+  whisparrSyncGetSyncPreviewQueryKey,
+  whisparrSyncSaveSettingsMutation,
+  whisparrSyncTestConnectionMutation,
   type UpgradeBehavior,
+  type WhisparrSyncSettingsView,
 } from "../wire";
-import { announceConnectionChanged } from "./connectionChangedStore";
-import { testsStoredConnection, writeRequestFor } from "./settingsDraftLogic";
+import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { afterAddressEdit, NO_TRANSIENT_TEST, type TransientTest } from "./connectLogic";
 import {
-  createSettingsDraftStore,
-  type SettingsDraftStore,
-  type SettingsPageState,
-} from "./settingsDraftStore";
+  draftFor,
+  shownDraft,
+  testsStoredConnection,
+  writeRequestFor,
+  type SettingsDraft,
+} from "./settingsDraftLogic";
 
 function messageFor(err: unknown): string {
   return err instanceof ApiError ? `${String(err.status)} ${err.body}` : String(err);
 }
 
+// The sections that read something the stored connection decides: whether an instance can be asked
+// at all, what its callback registration says, and what a library sync would cover.
+const READ_UNDER_THE_CONNECTION = [
+  whisparrSyncGetCallbackStatusQueryKey(),
+  whisparrSyncGetFolderMappingsQueryKey(),
+  whisparrSyncGetSyncPreviewQueryKey(),
+];
+
+export type SaveState =
+  | { readonly status: "idle" }
+  | { readonly status: "saving" }
+  | { readonly status: "saved" }
+  | { readonly status: "failed"; readonly message: string };
+
 export interface UseSettingsDraft {
-  readonly state: SettingsPageState;
+  /** Null before the first read answers, so "nothing has answered yet" is not "nothing is stored". */
+  readonly settings: WhisparrSyncSettingsView | null;
+  /** The last completed read failed, and no read is in flight. */
+  readonly readFailed: boolean;
+  readonly readError: string | null;
+  readonly draft: SettingsDraft;
+  readonly test: TransientTest;
+  readonly save: SaveState;
   readonly editAddress: (next: string) => void;
   readonly editKey: (next: string) => void;
+  /** Marks the stored key for removal by the next save, or takes that mark back. */
   readonly clearStoredKey: (cleared: boolean) => void;
   readonly editBehavior: (next: UpgradeBehavior) => void;
+  /** Returns every member of the draft to what is stored. */
   readonly discard: () => void;
   /** Tests the address and key the form holds. A test started while another is in flight supersedes it. */
-  readonly test: () => void;
+  readonly runTest: () => void;
   /** Saves what is unsaved. */
-  readonly save: () => void;
+  readonly saveDraft: () => void;
 }
 
 export function useSettingsDraft(): UseSettingsDraft {
-  // A lazy useState initializer rather than useMemo: React may discard a memo, and a test result
-  // that vanished on a re-render would read as the click never registering.
-  const [store] = useState<SettingsDraftStore>(() => createSettingsDraftStore());
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const queryClient = useQueryClient();
+  const query = useQuery(whisparrSyncGetSettingsOptions());
+  const settings = query.data ?? null;
 
-  // A ref, not state: a token recreated on render would let a superseded response commit over a
-  // later one.
-  const issued = useRef(0);
+  const [edit, setEdit] = useState<SettingsDraft | null>(null);
+  const [test, setTest] = useState<TransientTest>(NO_TRANSIENT_TEST);
+  const draft = shownDraft(edit, settings);
 
-  const read = useCallback(() => {
-    store.beginRead();
-    whisparrSyncGetSettings({ throwOnError: true })
-      .then(({ data: view }) => {
-        store.loaded(view);
-      })
-      .catch((err: unknown) => {
-        store.readFailed(messageFor(err));
-      });
-  }, [store]);
+  const readAgainUnderTheConnection = () => {
+    for (const queryKey of READ_UNDER_THE_CONNECTION) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
 
-  const primed = useRef(false);
-  useEffect(() => {
-    if (primed.current) return;
-    primed.current = true;
-    read();
-  }, [read]);
+  const saving = useMutation({
+    ...whisparrSyncSaveSettingsMutation(),
+    meta: OWN_FEEDBACK,
+    onSuccess: (view, { body }) => {
+      // What was entered is now what is stored, so the answer is the authority again.
+      queryClient.setQueryData(whisparrSyncGetSettingsQueryKey(), view);
+      setEdit(null);
+      // A save that did not write the connection leaves every other section reading what it read.
+      if (body.connection !== null) readAgainUnderTheConnection();
+    },
+  });
 
-  const test = useCallback(() => {
-    const { draft, settings } = store.getSnapshot();
+  const testing = useMutation({ ...whisparrSyncTestConnectionMutation(), meta: OWN_FEEDBACK });
+
+  // An edit and a report of the last save cannot stand together: the bar would say the settings
+  // were saved while holding something that is not. A save in flight keeps its own report.
+  const change = (next: SettingsDraft) => {
+    setEdit(next);
+    if (!saving.isPending) saving.reset();
+  };
+
+  const editAddress = (next: string) => {
+    change({ ...draft, address: next });
+    setTest((held) => afterAddressEdit(held, draft.address, next));
+  };
+
+  // Typing a key takes back a pending removal. The two requests contradict each other, so the later
+  // one wins.
+  const editKey = (next: string) => {
+    change({ ...draft, apiKey: next, keyCleared: false });
+  };
+
+  const clearStoredKey = (cleared: boolean) => {
+    change({ ...draft, keyCleared: cleared, apiKey: "" });
+  };
+
+  const editBehavior = (next: UpgradeBehavior) => {
+    change({ ...draft, upgradeBehavior: next });
+  };
+
+  const discard = () => {
+    if (settings === null) return;
+    setEdit(null);
+    setTest((held) => afterAddressEdit(held, draft.address, draftFor(settings).address));
+    if (!saving.isPending) saving.reset();
+  };
+
+  const runTest = () => {
     const asksAboutStored = testsStoredConnection(settings, draft);
-
-    issued.current += 1;
-    const token = issued.current;
-    // Captured now rather than when the answer lands, so the result names the address that was
-    // in the field when the test ran.
+    // Captured now rather than when the answer lands, so the result names the address that was in
+    // the field when the test ran.
     const address = draft.address;
-    store.beginTest(address);
+    setTest({ phase: "running", address });
 
-    // Sending both as null asks about the stored connection. A pair is sent only when the form
-    // holds one, because the browser never has the stored key.
+    // Sending both as null asks about the stored connection. A pair is sent only when the form holds
+    // one, because the browser never has the stored key.
     const asked = asksAboutStored
       ? { address: null, apiKey: null }
       : { address, apiKey: draft.apiKey };
 
-    whisparrSyncTestConnection({ body: asked, throwOnError: true })
-      .then(({ data: result }) => {
-        if (token !== issued.current) return;
-        store.answered(address, result);
-        // Only a test against the stored address records a version, and it is also the only call
-        // that re-reads the callback registration off the instance. Re-read both rather than derive
-        // them here, because what was written is the server's answer.
-        if (asksAboutStored) {
-          read();
-          announceConnectionChanged();
-        }
-      })
-      .catch((err: unknown) => {
-        if (token !== issued.current) return;
-        store.testFailed(address, messageFor(err));
-      });
-  }, [store, read]);
+    // Callbacks passed to `mutate` run for the latest call only, so a superseded test reports
+    // nothing.
+    testing.mutate(
+      { body: asked },
+      {
+        onSuccess: (result) => {
+          setTest({ phase: "answered", address, result });
+          // Only a test against the stored address records a version, and it is also the only call
+          // that re-reads the callback registration off the instance.
+          if (asksAboutStored) {
+            void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSettingsQueryKey() });
+            readAgainUnderTheConnection();
+          }
+        },
+        onError: (err) => {
+          setTest({ phase: "failed", address, message: messageFor(err) });
+        },
+      },
+    );
+  };
 
-  const save = useCallback(() => {
-    const { draft, settings } = store.getSnapshot();
-    const request = writeRequestFor(settings, draft);
-    const writesTheConnection = request.connection !== null;
-    store.beginSave();
+  const saveDraft = () => {
+    saving.mutate({ body: writeRequestFor(settings, draft) });
+  };
 
-    whisparrSyncSaveSettings({ body: request, throwOnError: true })
-      .then(({ data: view }) => {
-        store.saved(view);
-
-        // Every other section of this page read once, several of them under a connection this save
-        // has just changed. A save that did not write the connection leaves them all reading what
-        // they already read.
-        if (writesTheConnection) announceConnectionChanged();
-      })
-      .catch((err: unknown) => {
-        store.saveFailed(messageFor(err));
-      });
-  }, [store]);
+  // A read in flight is not yet a failure, whatever the one before it came to.
+  const readFailed = query.isError && !query.isFetching;
 
   return {
-    state,
-    editAddress: store.editAddress,
-    editKey: store.editKey,
-    clearStoredKey: store.clearStoredKey,
-    editBehavior: store.editBehavior,
-    discard: store.discard,
+    settings,
+    readFailed,
+    readError: readFailed ? messageFor(query.error) : null,
+    draft,
     test,
-    save,
+    save: saveStateOf(saving),
+    editAddress,
+    editKey,
+    clearStoredKey,
+    editBehavior,
+    discard,
+    runTest,
+    saveDraft,
   };
+}
+
+function saveStateOf(saving: {
+  isPending: boolean;
+  isSuccess: boolean;
+  error: unknown;
+}): SaveState {
+  if (saving.isPending) return { status: "saving" };
+  if (saving.isSuccess) return { status: "saved" };
+  if (saving.error !== null) return { status: "failed", message: messageFor(saving.error) };
+  return { status: "idle" };
 }

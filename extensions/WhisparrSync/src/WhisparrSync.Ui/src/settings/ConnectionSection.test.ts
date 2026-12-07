@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { createElement } from "react";
 
-import { render } from "../common/lib/testRender";
+import { cleanup, render, within } from "@testing-library/react";
 import {
   CONNECT_ADDRESS,
   CONNECT_API_KEY,
@@ -68,8 +68,10 @@ function section(overrides: {
   });
 }
 
-test("every field label in the section is an uppercase mono micro-label", async () => {
-  const host = await render(section({}));
+afterEach(cleanup);
+
+test("every field label in the section is an uppercase mono micro-label", () => {
+  const { container: host } = render(section({}));
 
   for (const text of [CONNECT_ADDRESS, CONNECT_API_KEY]) {
     const label = [...host.querySelectorAll("label, span")].find(
@@ -82,8 +84,8 @@ test("every field label in the section is an uppercase mono micro-label", async 
   }
 });
 
-test("a connected test names the version Whisparr reported, and nothing else", async () => {
-  const host = await render(
+test("a connected test names the version Whisparr reported, and nothing else", () => {
+  const { container: host } = render(
     section({
       test: {
         phase: "answered",
@@ -106,9 +108,9 @@ test("a connected test names the version Whisparr reported, and nothing else", a
   expect(line?.textContent).toBe("Connected to Whisparr 5.0.0.1450");
 });
 
-test("a version never verified does not read the same as one verified against an instance that has since failed", async () => {
-  const never = await render(section({ stored: NEVER_VERIFIED }));
-  const failing = await render(
+test("a version never verified does not read the same as one verified against an instance that has since failed", () => {
+  const { container: never } = render(section({ stored: NEVER_VERIFIED }));
+  const { container: failing } = render(
     section({
       stored: VERIFIED,
       test: { phase: "failed", address: "http://whisparr:6969", message: "500 boom" },
@@ -122,8 +124,8 @@ test("a version never verified does not read the same as one verified against an
   expect(failing.textContent).not.toContain("not verified yet");
 });
 
-test("a pressed control reads as busy and cannot be pressed again", async () => {
-  const host = await render(
+test("a pressed control reads as busy and cannot be pressed again", () => {
+  const { container: host } = render(
     section({ test: { phase: "running", address: "http://whisparr:6969" } }),
   );
 
@@ -140,8 +142,8 @@ test("a pressed control reads as busy and cannot be pressed again", async () => 
   );
 });
 
-test("the key pill reports that a key is set without disclosing any of it", async () => {
-  const set = await render(section({ stored: NEVER_VERIFIED }));
+test("the key pill reports that a key is set without disclosing any of it", () => {
+  const { container: set } = render(section({ stored: NEVER_VERIFIED }));
 
   const pill = [...set.querySelectorAll("span")].filter(
     (span) =>
@@ -155,15 +157,15 @@ test("the key pill reports that a key is set without disclosing any of it", asyn
   // The response carries no key; SettingsProjectionTests asserts that. So a leak here could only
   // come from the field's own draft.
   const typed = "e2ewriteonly7c41b9a6d2f80e35a1c4";
-  const withDraft = await render(section({ draft: { ...NO_DRAFT, apiKey: typed } }));
+  const { container: withDraft } = render(section({ draft: { ...NO_DRAFT, apiKey: typed } }));
 
   expect(withDraft.textContent).not.toContain(typed);
   expect(withDraft.textContent).not.toContain(typed.slice(0, 4));
 });
 
-test("what the next save will do to the key is stated apart from what is stored", async () => {
-  const typed = await render(section({ draft: { ...NO_DRAFT, apiKey: "typed" } }));
-  const cleared = await render(section({ draft: { ...NO_DRAFT, keyCleared: true } }));
+test("what the next save will do to the key is stated apart from what is stored", () => {
+  const { container: typed } = render(section({ draft: { ...NO_DRAFT, apiKey: "typed" } }));
+  const { container: cleared } = render(section({ draft: { ...NO_DRAFT, keyCleared: true } }));
 
   // The stored state stays on the field whichever the draft holds; the intent is the extra line.
   expect(typed.textContent).toContain(KEY_IS_SET);
@@ -173,10 +175,10 @@ test("what the next save will do to the key is stated apart from what is stored"
   expect(cleared.textContent).not.toContain(NEW_KEY_WILL_BE_SAVED);
 });
 
-test("the section offers one accent control, and it is the test", async () => {
-  const host = await render(section({}));
+test("the section offers one accent control, and it is the test", () => {
+  const { container: host } = render(section({}));
 
-  const buttons = [...host.querySelectorAll("button")];
+  const buttons = within(host).getAllByRole<HTMLButtonElement>("button");
   expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
   const accent = buttons.filter((button) => button.className.split(" ").includes("bg-accent"));
   expect(accent, "the section draws more than one accent control").toHaveLength(1);
@@ -186,8 +188,8 @@ test("the section offers one accent control, and it is the test", async () => {
   ).toBe(true);
 });
 
-test("a version never verified reads as a normal state, not as a failure", async () => {
-  const host = await render(section({ stored: NEVER_VERIFIED }));
+test("a version never verified reads as a normal state, not as a failure", () => {
+  const { container: host } = render(section({ stored: NEVER_VERIFIED }));
 
   const line = [...host.querySelectorAll("span")].find(
     (span) => span.textContent === VERSION_NOT_VERIFIED_YET,
@@ -197,11 +199,13 @@ test("a version never verified reads as a normal state, not as a failure", async
   expect(line?.className).not.toContain("text-red-400");
 });
 
-test("a control the page cannot offer names itself before its reason", async () => {
+test("a control the page cannot offer names itself before its reason", () => {
   const reason = "Cove is still reading the store.";
-  const host = await render(section({ sharedReason: reason }));
+  const { container: host } = render(section({ sharedReason: reason }));
 
-  const refused = [...host.querySelectorAll("button")].filter((button) => button.disabled);
+  const refused = within(host)
+    .getAllByRole<HTMLButtonElement>("button")
+    .filter((button) => button.disabled);
   expect(refused.length, "nothing was refused while the store was unreadable").toBeGreaterThan(0);
   for (const button of refused) {
     expect(

@@ -24,10 +24,10 @@
         "src/common/ui/AsyncRegion.tsx",
         "src/common/ui/StateChip.tsx",
         "src/missing/hostComponents.ts",
-        "src/missing/missingClasses.ts"
+        "src/missing/missingClasses.ts",
+        "vite.config.ts"
       ],
-      "project": ["src/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["@vitejs/plugin-react", "@tanstack/react-query"]
+      "project": ["src/**/*.{ts,tsx}"]
     },
     "shared/ui-shared": {
       "entry": [

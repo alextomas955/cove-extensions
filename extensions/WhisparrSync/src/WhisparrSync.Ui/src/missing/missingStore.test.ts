@@ -1,16 +1,12 @@
-// The settle guard is keyed on the entity and the page. Keyed on the entity alone, a page-three
-// read settling after a move to page four paints page three's cards under page four's address.
 import { describe, expect, it } from "vitest";
 
 import { runCovers, runIsUnderWay, runOver } from "./missingRunLogic";
-import { createMissingStore, INITIAL_MISSING_STATE, type MissingViewKey } from "./missingStore";
+import { createMissingStore, NO_PRESSES } from "./missingStore";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
 const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
 
-const pageOf = (page: number): MissingViewKey => ({ page, sort: null, q: "", filters: "" });
-
-// One card, named after its page so one settle can be told apart from another.
+// One card, named after its page so one landing can be told apart from another.
 const answerFor = (page: number) =>
   ({
     cards: [{ providerSceneId: `scene-on-page-${String(page)}` }],
@@ -18,85 +14,25 @@ const answerFor = (page: number) =>
   }) as never;
 
 describe("createMissingStore", () => {
-  it("starts with no answer rather than an empty one", () => {
-    const store = createMissingStore();
-
-    expect(store.getSnapshot()).toEqual(INITIAL_MISSING_STATE);
-    expect(store.getSnapshot().view).toBeNull();
-    expect(store.getSnapshot().read.reading).toBe(true);
-  });
-
-  it("keeps an answer for the page it is still waiting on", () => {
+  it("resets what the presses claimed when a different entity mounts", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-
-    store.beginRead(STUDIO, pageOf(3));
-    store.loaded(STUDIO, pageOf(3), answerFor(3));
-
-    expect(store.getSnapshot().view).toEqual(answerFor(3));
-  });
-
-  it("drops a settle for a page the reader has already left", () => {
-    const store = createMissingStore();
-    store.mounted(STUDIO);
-
-    store.beginRead(STUDIO, pageOf(3));
-    store.beginRead(STUDIO, pageOf(4));
-
-    // Page three answers late, after page four was asked for.
-    store.loaded(STUDIO, pageOf(3), answerFor(3));
-
-    expect(store.getSnapshot().view).toBeNull();
-
-    store.loaded(STUDIO, pageOf(4), answerFor(4));
-    expect(store.getSnapshot().view).toEqual(answerFor(4));
-  });
-
-  it("drops a failure for a superseded page, so it cannot fail a read that is still running", () => {
-    const store = createMissingStore();
-    store.mounted(STUDIO);
-
-    store.beginRead(STUDIO, pageOf(3));
-    store.beginRead(STUDIO, pageOf(4));
-    store.readFailed(STUDIO, pageOf(3));
-
-    expect(store.getSnapshot().read.failed).toBe(false);
-    expect(store.getSnapshot().read.reading).toBe(true);
-  });
-
-  it("drops a settle for an entity that is no longer on screen", () => {
-    const store = createMissingStore();
-    store.mounted(STUDIO);
-    store.beginRead(STUDIO, pageOf(1));
-
-    store.mounted(OTHER_STUDIO);
-    store.loaded(STUDIO, pageOf(1), answerFor(1));
-
-    expect(store.getSnapshot().view).toBeNull();
-  });
-
-  it("resets to no answer when a different entity mounts", () => {
-    const store = createMissingStore();
-    store.mounted(STUDIO);
-    store.beginRead(STUDIO, pageOf(1));
-    store.loaded(STUDIO, pageOf(1), answerFor(1));
+    store.landed(STUDIO, answerFor(1));
+    store.beginCardAction(STUDIO, "scene-on-page-1", "monitor");
 
     store.mounted(OTHER_STUDIO);
 
-    expect(store.getSnapshot()).toEqual(INITIAL_MISSING_STATE);
+    expect(store.getSnapshot()).toEqual(NO_PRESSES);
   });
 
-  // A read in flight over content keeps the content, so the grid never blanks between pages.
-  it("keeps the previous page on screen while the next one is read", () => {
+  it("paints no press on a card the landed page does not carry", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.beginRead(STUDIO, pageOf(1));
-    store.loaded(STUDIO, pageOf(1), answerFor(1));
+    store.landed(STUDIO, answerFor(1));
 
-    store.beginRead(STUDIO, pageOf(2));
+    store.beginCardAction(STUDIO, "scene-on-page-2", "monitor");
 
-    expect(store.getSnapshot().read.hasContent).toBe(true);
-    expect(store.getSnapshot().view).toEqual(answerFor(1));
+    expect(store.getSnapshot().cardActions).toEqual({});
   });
 
   it("notifies every subscriber and stops on unsubscribe", () => {
@@ -110,7 +46,7 @@ describe("createMissingStore", () => {
     expect(seen).toBe(1);
 
     stop();
-    store.beginRead(STUDIO, pageOf(1));
+    store.landed(STUDIO, answerFor(1));
     expect(seen).toBe(1);
   });
 });
@@ -145,12 +81,10 @@ describe("what the selection's own verb leaves behind", () => {
   it("drops what the last press produced when the page under it changes", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.beginRead(STUDIO, pageOf(1));
-    store.loaded(STUDIO, pageOf(1), answerFor(1));
+    store.landed(STUDIO, answerFor(1));
     store.bulkSettled(STUDIO, { kind: "refused", refusal: "notStarted" });
 
-    store.beginRead(STUDIO, pageOf(2));
-    store.loaded(STUDIO, pageOf(2), answerFor(2));
+    store.landed(STUDIO, answerFor(2));
 
     expect(store.getSnapshot().bulk).toEqual({ kind: "atRest" });
   });
@@ -160,15 +94,13 @@ describe("what the selection's own verb leaves behind", () => {
   it("lets a page that has landed replace the state the last press claimed", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.beginRead(STUDIO, pageOf(1));
-    store.loaded(STUDIO, pageOf(1), answerFor(1));
+    store.landed(STUDIO, answerFor(1));
 
     const scene = "scene-on-page-1";
     store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" } as never);
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
 
-    store.beginRead(STUDIO, pageOf(1));
-    store.loaded(STUDIO, pageOf(1), answerFor(1));
+    store.landed(STUDIO, answerFor(1));
 
     expect(store.getSnapshot().cardActions[scene].optimistic).toBeNull();
   });
@@ -178,14 +110,12 @@ describe("what the selection's own verb leaves behind", () => {
   it("keeps what an unsettled press claimed when a page lands under it", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.beginRead(STUDIO, pageOf(1));
-    store.loaded(STUDIO, pageOf(1), answerFor(1));
+    store.landed(STUDIO, answerFor(1));
 
     const scene = "scene-on-page-1";
     store.beginCardAction(STUDIO, scene, "monitor");
 
-    store.beginRead(STUDIO, pageOf(1));
-    store.loaded(STUDIO, pageOf(1), answerFor(1));
+    store.landed(STUDIO, answerFor(1));
 
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
     expect(store.getSnapshot().cardActions[scene].inFlight).toBe("monitor");

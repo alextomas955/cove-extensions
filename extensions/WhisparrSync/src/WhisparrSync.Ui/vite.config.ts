@@ -9,7 +9,7 @@ export default defineConfig({
   ...createExtensionViteConfig({ packageDir: __dirname, reactPlugin: react() }),
   test: {
     name: "whisparr-sync-ui",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
     environment: "node",
     coverage: {
       provider: "v8",

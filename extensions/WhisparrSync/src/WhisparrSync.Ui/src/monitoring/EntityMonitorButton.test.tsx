@@ -1,0 +1,574 @@
+// @vitest-environment jsdom
+// The host's authenticated fetch and its confirm dialog stand in, because each resolves only inside
+// a running Cove.
+import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { jsonResponse } from "../common/lib/testResponses";
+import {
+  ACTION_ADD_ALL_MISSING,
+  ACTION_DID_NOT_REACH_WHISPARR,
+  ACTION_REFLECT_OWNED,
+  ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
+  ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
+  INSTANCE_OFFERS_NO_QUALITY_PROFILE,
+  INSTANCE_REFUSED,
+  MENU_UNMONITOR,
+  MONITORING_COULD_NOT_BE_READ,
+  REFLECT_OWNED_SKIPPED,
+  SCOPE_ALL_SCENES,
+  SCOPE_FUTURE_SCENES,
+  WHISPARR_MONITORED,
+  WHISPARR_NOT_MONITORED,
+} from "../common/ui/copy";
+import {
+  whisparrSyncGetMissingPageQueryKey,
+  whisparrSyncGetMonitoringQueryKey,
+  type EntityMonitoringView,
+} from "../wire";
+import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
+
+vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+
+// The stand-in draws the same two buttons as the host dialog, because what a press of each sends is
+// under test.
+vi.mock("./hostComponents", () => ({
+  ConfirmDialog: ({
+    title,
+    message,
+    confirmLabel,
+    onConfirm,
+    onCancel,
+  }: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+    onCancel: () => void;
+  }) => (
+    <div role="dialog" aria-label={title}>
+      <p>{message}</p>
+      <button type="button" onClick={onConfirm}>
+        {confirmLabel}
+      </button>
+      <button type="button" onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
+  ),
+}));
+
+// Each answer is a function called at request time, not a promise created ahead of one. A promise
+// that settles before anything reads it is reported as unhandled.
+type Answer = () => Promise<Response>;
+let readAnswer: Answer;
+let actionAnswer: Answer;
+
+const ENTITIES_MOUNTED = ["studio/1", "studio/42", "performer/7"];
+const VERBS = [
+  "monitor",
+  "unmonitor",
+  "scope",
+  "search-all-monitored",
+  "reflect-owned",
+  "add-all-missing",
+];
+
+beforeEach(() => {
+  resetHost();
+  readAnswer = () => jsonResponse(view());
+  actionAnswer = () => jsonResponse({});
+  for (const entity of ENTITIES_MOUNTED) {
+    onRoute("GET", `entity/${entity}/monitoring`, () => readAnswer());
+    for (const verb of VERBS) onRoute("POST", `entity/${entity}/${verb}`, () => actionAnswer());
+  }
+});
+
+afterEach(cleanup);
+
+function view(overrides: Partial<EntityMonitoringView> = {}): EntityMonitoringView {
+  return {
+    kind: "studio",
+    present: true,
+    monitored: false,
+    refusal: "none",
+    scope: null,
+    ...overrides,
+  };
+}
+
+// A read or an action that never settles, which is the frame under test.
+const NEVER: Answer = () =>
+  new Promise(() => {
+    // intentionally never resolved
+  });
+
+function studio(id: number) {
+  return withQueryClient(<WhisparrStudioActions studio={{ id }} />);
+}
+
+function control(): HTMLButtonElement {
+  return screen.getByRole<HTMLButtonElement>("button", {
+    name: (name) => name.startsWith("Whisparr,"),
+  });
+}
+
+// The mark, and the tick when the entity is monitored.
+function glyphs(): number {
+  return control().querySelectorAll("svg").length;
+}
+
+// Whole-class match. A substring check reports an absent class as present: the host's action-row
+// string already carries `hover:border-accent`, so a substring test for the monitored border
+// passes on the unmonitored control too.
+function hasClass(element: Element, cls: string): boolean {
+  return element.classList.contains(cls);
+}
+
+async function answered(): Promise<void> {
+  await waitFor(() => {
+    expect(control().disabled).toBe(false);
+  });
+}
+
+function posted(): string[] {
+  return hostCalls.filter((call) => call.method === "POST").map((call) => call.route);
+}
+
+function reads(): number {
+  return hostCalls.filter((call) => call.method === "GET").length;
+}
+
+async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await answered();
+  await user.click(control());
+}
+
+test("the first frame draws the mark and no tick, and cannot be pressed", () => {
+  readAnswer = NEVER;
+
+  render(studio(1));
+
+  expect(glyphs()).toBe(1);
+  expect(hasClass(control(), "border-accent")).toBe(false);
+  expect(control().getAttribute("aria-label")).toBe(WHISPARR_NOT_MONITORED);
+  expect(control().disabled).toBe(true);
+});
+
+test("a read answering not-monitored paints the mark and no tick", async () => {
+  render(studio(1));
+  await answered();
+
+  expect(glyphs()).toBe(1);
+  expect(hasClass(control(), "border-accent")).toBe(false);
+  expect(control().getAttribute("aria-label")).toBe(WHISPARR_NOT_MONITORED);
+});
+
+test("the monitored state is a border and a tick, and no accent fill on the control itself", async () => {
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+
+  render(studio(1));
+  const button = await screen.findByRole("button", { name: WHISPARR_MONITORED });
+
+  // The state lives on the border plus the tick, never on the mark: a filled two-tone disc cannot
+  // inherit a colour.
+  expect(glyphs()).toBe(2);
+  expect(hasClass(button, "border-accent")).toBe(true);
+
+  // The tint that lifts the border is a layer behind the mark, which keeps a two-tone disc off a
+  // solid accent field.
+  expect(hasClass(button, "bg-accent")).toBe(false);
+  expect(hasClass(button, "bg-accent/10")).toBe(false);
+  const tint = button.querySelector("span.bg-accent\\/10");
+  expect(tint, "the accent tint is not drawn behind the mark").not.toBeNull();
+  expect(tint?.parentElement).toBe(button);
+});
+
+test("a failed read says only that, draws the mark with no tick, and cannot be pressed", async () => {
+  readAnswer = () => Promise.reject(new Error("nothing answered"));
+
+  render(studio(1));
+  const spoken = `${WHISPARR_NOT_MONITORED}, ${MONITORING_COULD_NOT_BE_READ}`;
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: spoken });
+
+  expect(glyphs()).toBe(1);
+  expect(hasClass(button, "border-accent")).toBe(false);
+  expect(button.disabled).toBe(true);
+  expect(button.getAttribute("title")).toBe(spoken);
+  expect(document.body.textContent).not.toContain(INSTANCE_REFUSED);
+});
+
+test.each([
+  [
+    "studio",
+    () => withQueryClient(<WhisparrStudioActions studio={{ id: 42 }} />),
+    "entity/studio/42/monitoring",
+  ],
+  [
+    "performer",
+    () => withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />),
+    "entity/performer/7/monitoring",
+  ],
+])("the %s control reads the mounted entity's monitoring once", async (_kind, node, route) => {
+  readAnswer = () => jsonResponse(view({ kind: _kind === "studio" ? "studio" : "performer" }));
+
+  render(node());
+  await answered();
+
+  expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([`GET ${route}`]);
+});
+
+// The host passes its whole entity object, which carries the library's own identity rows. Asserted
+// over everything that left rather than over one forbidden name, so a field nobody thought to
+// forbid fails here too.
+test("nothing but the Cove id off the host object reaches the instance", async () => {
+  const carried = { id: 42, stashId: "9f3c", tvdbId: 551, name: "Some Studio", foreignId: "abc" };
+  render(withQueryClient(<WhisparrStudioActions studio={carried} />));
+  await answered();
+
+  const leaked = Object.entries(carried)
+    .filter(([field]) => field !== "id")
+    .map(([, value]) => String(value))
+    .filter((value) =>
+      hostCalls.some(
+        (one) => one.route.includes(value) || JSON.stringify(one.body ?? "").includes(value),
+      ),
+    );
+
+  expect(leaked, "a host field other than the id reached the instance").toEqual([]);
+  expect(hostCalls[0].route).toContain("/42/");
+});
+
+test("a press opens the menu and posts nothing, because monitoring lives in the menu", async () => {
+  const user = userEvent.setup();
+  render(studio(42));
+  await answered();
+  expect(screen.queryByRole("menu")).toBeNull();
+
+  await user.click(control());
+
+  expect(screen.getByRole("menu", { name: WHISPARR_NOT_MONITORED })).toBeTruthy();
+  expect(control().getAttribute("aria-expanded")).toBe("true");
+  expect(posted()).toEqual([]);
+});
+
+test("choosing a scope posts it, with no identifier of any kind, and reads the state back", async () => {
+  const user = userEvent.setup();
+  render(studio(42));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const [sent] = callsTo("POST", "entity/studio/42/monitor");
+  expect(posted()).toEqual(["entity/studio/42/monitor"]);
+  expect(sent.body).toEqual({ scope: "futureScenes" });
+
+  // The mount read, then one more after the action settled: what the entity now is comes from the
+  // instance, never from what the browser asked for.
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+});
+
+test("an item already on its way is not pressable again", async () => {
+  const user = userEvent.setup();
+  actionAnswer = NEVER;
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+
+  const rows = screen.getAllByRole<HTMLButtonElement>("menuitemradio");
+  expect(rows.every((row) => row.disabled)).toBe(true);
+  await user.click(rows[1]);
+
+  expect(posted()).toHaveLength(1);
+});
+
+test("each verb posts its own route rather than the monitor one", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(studio(1));
+  await openMenu(user);
+
+  // A scope change on a monitored entity must not share the monitor route: posting that route here
+  // would re-add an entity the instance already holds. All Scenes marks the back catalogue, so it
+  // asks before it sends.
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
+  );
+  expect(posted()).toEqual(["entity/studio/1/scope"]);
+
+  // The press on the dialog is outside the menu, so it closed the menu.
+  expect(screen.queryByRole("menu")).toBeNull();
+  await user.click(control());
+  await user.click(await screen.findByRole("menuitem", { name: MENU_UNMONITOR }));
+  expect(posted()).toEqual(["entity/studio/1/scope", "entity/studio/1/unmonitor"]);
+});
+
+test("add all missing is pressed at its own route", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
+
+  expect(posted()).toEqual(["entity/studio/1/add-all-missing"]);
+});
+
+async function pressReflectOwned(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await openMenu(user);
+  await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+}
+
+test("an action the server answered and skipped states the reason, until the next gesture", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ skipped: "hardLinksOff", jobId: null, refusal: "none" });
+  render(studio(1));
+
+  await pressReflectOwned(user);
+
+  expect((await screen.findByRole("status")).textContent).toBe(REFLECT_OWNED_SKIPPED);
+  expect(posted()).toEqual(["entity/studio/1/reflect-owned"]);
+
+  actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
+  await user.click(await screen.findByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+test("an action that was carried out states nothing at the control", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
+  render(studio(1));
+
+  await pressReflectOwned(user);
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+  await answered();
+
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test.each([
+  ["a failure", () => Promise.reject(new Error("nothing answered")), ACTION_DID_NOT_REACH_WHISPARR],
+  [
+    "a skipped action",
+    () => jsonResponse({ skipped: "hardLinksOff", jobId: null, refusal: "none" }),
+    REFLECT_OWNED_SKIPPED,
+  ],
+])("%s notice appears exactly once whichever way the menu is", async (_named, answer, sentence) => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = answer;
+  render(studio(1));
+
+  await pressReflectOwned(user);
+  const notice = await screen.findByRole("status");
+
+  // With the menu open the notice shares the menu's placed container and follows the menu in it,
+  // so the two do not cover one another and the notice is not inside the menu role.
+  expect(notice.textContent).toBe(sentence);
+  const menu = screen.getByRole("menu");
+  expect(menu.contains(notice)).toBe(false);
+  expect(notice.parentElement).toBe(menu.parentElement);
+  expect(notice.classList.contains("fixed")).toBe(false);
+  expect(menu.parentElement?.style.top).not.toBe("");
+  expect(menu.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(
+    0,
+  );
+  // The notice leaves the subtree inside the host's clipping hero.
+  expect(control().parentElement?.contains(notice)).toBe(false);
+
+  await user.click(control());
+
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  expect(document.body.textContent.split(sentence)).toHaveLength(2);
+  expect(control().parentElement?.contains(screen.getByRole("status"))).toBe(false);
+});
+
+test("a press refused for no quality profile keeps its reason after the read back", async () => {
+  const user = userEvent.setup();
+  actionAnswer = () => jsonResponse(view({ refusal: "noQualityProfile" }));
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+
+  // The read that follows answers no refusal, because the read route composes no add.
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+  await answered();
+  expect(screen.getByRole("status").textContent).toBe(INSTANCE_OFFERS_NO_QUALITY_PROFILE);
+});
+
+// The answer that is not an entity view, so the refusal is read off a second route's own type.
+test("a refused add all missing states the reason, on an answer carrying no view at all", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
+
+  expect((await screen.findByRole("status")).textContent).toBe(INSTANCE_REFUSED);
+  await answered();
+});
+
+test("nothing pressed at all leaves no notice anywhere in the document", async () => {
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(studio(1));
+  await answered();
+
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+// The menu is available, so nothing is stated in the control's own name and the reason the read
+// carried would otherwise reach nobody.
+test("a read answering that the instance declined states that beneath the control", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ refusal: "instanceRefused" }));
+  render(studio(1));
+  await answered();
+
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  expect(screen.getByRole("status").textContent).toBe(INSTANCE_REFUSED);
+
+  await user.click(control());
+  expect(screen.getByRole("menu")).toBeTruthy();
+});
+
+test("a read back that fails keeps the state it had on screen", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
+  render(studio(1));
+  await openMenu(user);
+
+  readAnswer = () => Promise.reject(new Error("nothing answered"));
+  await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+  await answered();
+
+  expect(control().getAttribute("aria-label")).toBe(WHISPARR_MONITORED);
+  expect(glyphs()).toBe(2);
+});
+
+// The host keeps this component across a navigation between two entity pages, so an action started
+// on the first can settle after the second has mounted.
+test("an action settling for an entity no longer on screen changes nothing on the one that is", async () => {
+  const user = userEvent.setup();
+  let settle: () => void = () => undefined;
+  actionAnswer = () =>
+    new Promise((resolve) => {
+      settle = () => {
+        resolve(jsonResponse({ skipped: "hardLinksOff", jobId: null, refusal: "none" }));
+      };
+    });
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  const client = createTestQueryClient();
+  const { rerender } = render(
+    withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client),
+  );
+
+  await pressReflectOwned(user);
+  rerender(withQueryClient(<WhisparrStudioActions studio={{ id: 42 }} />, client));
+
+  // The second entity's own read, and its control pressable although the first one's action is out.
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/42/monitoring")).toHaveLength(1);
+  });
+  await answered();
+
+  // The first entity's answer invalidates its own read, which is how its settling is observed.
+  settle();
+  await waitFor(() => {
+    expect(
+      client.getQueryState(
+        whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 1 } }),
+      )?.isInvalidated,
+    ).toBe(true);
+  });
+
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(callsTo("GET", "entity/studio/42/monitoring")).toHaveLength(1);
+});
+
+// The Missing tab beside the control lists what the reader does not own, which every verb changes.
+test("an action that was carried out has the Missing tab of that entity alone read again", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
+  const client = createTestQueryClient();
+  const thisPage = whisparrSyncGetMissingPageQueryKey({
+    path: { kind: "studio", coveId: 1 },
+    query: { page: 1 },
+  });
+  const otherPage = whisparrSyncGetMissingPageQueryKey({
+    path: { kind: "studio", coveId: 42 },
+    query: { page: 1 },
+  });
+  client.setQueryData(thisPage, {});
+  client.setQueryData(otherPage, {});
+  render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
+
+  await pressReflectOwned(user);
+
+  await waitFor(() => {
+    expect(client.getQueryState(thisPage)?.isInvalidated).toBe(true);
+  });
+  expect(client.getQueryState(otherPage)?.isInvalidated).toBe(false);
+});
+
+test("All Scenes asks before it sends, and a cancel sends nothing", async () => {
+  const user = userEvent.setup();
+  render(studio(42));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
+
+  const dialog = screen.getByRole("dialog", { name: SCOPE_ALL_SCENES });
+  expect(dialog.textContent).toContain(ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
+  expect(dialog.textContent).toContain("1 entity.");
+  expect(dialog.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
+  expect(posted()).toEqual([]);
+
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(posted()).toEqual([]);
+});
+
+test("standing by All Scenes posts the scope the row carries", async () => {
+  const user = userEvent.setup();
+  render(studio(42));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
+  );
+
+  expect(callsTo("POST", "entity/studio/42/monitor").map((call) => call.body)).toEqual([
+    { scope: "allScenes" },
+  ]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

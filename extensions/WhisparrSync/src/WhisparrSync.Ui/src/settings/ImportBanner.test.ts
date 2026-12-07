@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
-import { render as renderNode } from "../common/lib/testRender";
+import { cleanup, render, within } from "@testing-library/react";
 
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { ImportBannerRootLine, ImportBannerView } from "../wire";
@@ -46,10 +46,10 @@ function viewOf(...roots: ImportBannerRootLine[]): ImportBannerView {
 
 const NOW_MS = Date.parse("2026-08-31T09:00:00Z");
 
-async function render(read: AsyncRead, view: ImportBannerView | null) {
-  const container = await renderNode(createElement(ImportBanner, { read, view, now: NOW_MS }));
+function show(read: AsyncRead, view: ImportBannerView | null) {
+  const { container } = render(createElement(ImportBanner, { read, view, now: NOW_MS }));
   return {
-    blocks: container.querySelectorAll('[role="alert"]'),
+    blocks: within(container).queryAllByRole("alert"),
     rootLines: container.querySelectorAll('[role="alert"] > ul > li'),
     text: container.textContent,
     pathsUnder: (index: number) =>
@@ -57,29 +57,31 @@ async function render(read: AsyncRead, view: ImportBannerView | null) {
   };
 }
 
-test("an answer with no roots puts nothing on the screen", async () => {
-  const view = await render(ANSWERED, viewOf());
+afterEach(cleanup);
+
+test("an answer with no roots puts nothing on the screen", () => {
+  const view = show(ANSWERED, viewOf());
 
   expect(view.blocks.length).toBe(0);
   expect(view.text).toBe("");
 });
 
-test("a read that has not answered yet puts nothing on the screen", async () => {
-  const view = await render(STILL_READING, null);
+test("a read that has not answered yet puts nothing on the screen", () => {
+  const view = show(STILL_READING, null);
 
   expect(view.blocks.length).toBe(0);
   expect(view.text).toBe("");
 });
 
-test("a read that failed says so rather than reading as imports that all went through", async () => {
-  const view = await render({ reading: false, failed: true, hasContent: false }, null);
+test("a read that failed says so rather than reading as imports that all went through", () => {
+  const view = show({ reading: false, failed: true, hasContent: false }, null);
 
   expect(view.blocks.length).toBe(1);
   expect(view.text).toContain(IMPORT_REPORT_UNREADABLE);
 });
 
-test("two roots produce ONE block holding one line each", async () => {
-  const view = await render(
+test("two roots produce ONE block holding one line each", () => {
+  const view = show(
     ANSWERED,
     viewOf(lineFor("/whisparr-media", 4, 2), lineFor("/whisparr-elsewhere", 1, 1)),
   );
@@ -91,16 +93,16 @@ test("two roots produce ONE block holding one line each", async () => {
   expect(view.text).toContain("/whisparr-elsewhere");
 });
 
-test("a root with more recorded paths than the bound still lists three", async () => {
-  const view = await render(ANSWERED, viewOf(lineFor("/whisparr-media", 9, 6)));
+test("a root with more recorded paths than the bound still lists three", () => {
+  const view = show(ANSWERED, viewOf(lineFor("/whisparr-media", 9, 6)));
 
   expect(view.pathsUnder(0).length).toBe(3);
   expect(view.text).toContain("/whisparr-media/0.mp4");
   expect(view.text).not.toContain("/whisparr-media/3.mp4");
 });
 
-test("each path names its own cause", async () => {
-  const view = await render(
+test("each path names its own cause", () => {
+  const view = show(
     ANSWERED,
     viewOf({
       root: "/whisparr-media",
@@ -118,8 +120,8 @@ test("each path names its own cause", async () => {
   expect(view.text).toContain(IMPORT_CAUSE_UNREADABLE);
 });
 
-test("the line no root was reported for reads as a sentence rather than a gap", async () => {
-  const view = await render(ANSWERED, viewOf(lineFor("", 5, 1)));
+test("the line no root was reported for reads as a sentence rather than a gap", () => {
+  const view = show(ANSWERED, viewOf(lineFor("", 5, 1)));
 
   expect(view.rootLines.length).toBe(1);
   const heading = view.rootLines[0].querySelector("p")?.textContent ?? "";
@@ -128,14 +130,14 @@ test("the line no root was reported for reads as a sentence rather than a gap", 
   expect(heading).not.toContain("  ");
 });
 
-test("the count is the stored integer rather than the number of paths listed", async () => {
-  const view = await render(ANSWERED, viewOf(lineFor("/whisparr-media", 412, 3)));
+test("the count is the stored integer rather than the number of paths listed", () => {
+  const view = show(ANSWERED, viewOf(lineFor("/whisparr-media", 412, 3)));
 
   expect(view.text).toContain("412");
 });
 
-test("a containment with no root refused at all still puts a block on the screen", async () => {
-  const view = await render(ANSWERED, {
+test("a containment with no root refused at all still puts a block on the screen", () => {
+  const view = show(ANSWERED, {
     roots: [],
     recordsContained: 3,
     lastContainedAtUtc: "2026-08-31T08:30:00Z",
@@ -149,8 +151,8 @@ test("a containment with no root refused at all still puts a block on the screen
   expect(view.text).not.toContain(IMPORTS_UNREADABLE);
 });
 
-test("a containment and a refused root share ONE block", async () => {
-  const view = await render(ANSWERED, {
+test("a containment and a refused root share ONE block", () => {
+  const view = show(ANSWERED, {
     roots: [lineFor("/whisparr-media", 4, 1)],
     recordsContained: 2,
     lastContainedAtUtc: null,

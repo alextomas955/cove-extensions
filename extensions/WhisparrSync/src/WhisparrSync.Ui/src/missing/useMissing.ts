@@ -1,25 +1,27 @@
 /** One entity's catalogue data layer: the only place that reads a page of what is missing. */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  whisparrSyncGetMissingEntryOffer,
-  whisparrSyncGetMissingPage,
+  whisparrSyncGetMissingEntryOfferOptions,
+  whisparrSyncGetMissingPageOptions,
+  whisparrSyncGetMissingPageQueryKey,
+  whisparrSyncGetMonitoringQueryKey,
   whisparrSyncMonitorAllMissing,
   whisparrSyncMonitorMissingScene,
   whisparrSyncMonitorMissingSelection,
   whisparrSyncSearchMissingScene,
   whisparrSyncTrackMissingEntry,
+  type MissingBulkEnqueued,
   type MissingBulkVerb,
   type MissingEntryMode,
   type MissingEntryOffer,
+  type MissingPageView,
   type MissingTrackOutcome,
   type WhisparrEntityKind,
 } from "../wire";
-import {
-  announceEntityChanged,
-  isTheSameEntity,
-  onEntityChanged,
-} from "../common/lib/entityChanged";
+import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
+import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
 import { sceneActionIn, type CardVerb } from "./missingCardLogic";
 import { selectionOutcomeIn } from "./missingSelectionLogic";
@@ -27,9 +29,8 @@ import type { MissingView } from "./missingUrlLogic";
 import {
   createMissingStore,
   type MissingEntity,
-  type MissingState,
+  type MissingPresses,
   type MissingStore,
-  type MissingViewKey,
 } from "./missingStore";
 
 /**
@@ -49,6 +50,12 @@ type EntryOfferState =
   | { readonly kind: "reading" }
   | { readonly kind: "read"; readonly offer: MissingEntryOffer }
   | { readonly kind: "failed" };
+
+interface MissingState extends MissingPresses {
+  readonly read: AsyncRead;
+  /** Null before any read has answered. */
+  readonly view: MissingPageView | null;
+}
 
 export interface Missing {
   readonly state: MissingState;
@@ -93,8 +100,8 @@ export interface Missing {
   readonly track: TrackState;
 }
 
-// The settle guard compares views by value, so the filter map travels as one string. An object
-// identity would make every render a different view and re-read the page on each one.
+// The route takes the filter map as one string. Sorted, so the same filters make the same query
+// key in whatever order the address listed them.
 function filterKey(filters: Readonly<Record<string, string>>): string {
   return Object.entries(filters)
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
@@ -102,16 +109,17 @@ function filterKey(filters: Readonly<Record<string, string>>): string {
     .join(",");
 }
 
-function keyOf(view: MissingView): MissingViewKey {
-  return { page: view.page, sort: view.sort, q: view.q, filters: filterKey(view.filters) };
-}
-
 // The narrowing the page read and the monitor-all run both send, so the set the server derives is
 // the set the grid was showing.
-function narrowingOf(key: MissingViewKey): { q?: string; filters?: string } {
+interface Narrowing {
+  readonly q?: string;
+  readonly filters?: string;
+}
+
+function narrowingOf(q: string, filters: string): Narrowing {
   return {
-    ...(key.q === "" ? {} : { q: key.q }),
-    ...(key.filters === "" ? {} : { filters: key.filters }),
+    ...(q === "" ? {} : { q }),
+    ...(filters === "" ? {} : { filters }),
   };
 }
 
@@ -123,219 +131,251 @@ const CARD_VERBS = {
 } satisfies Record<CardVerb, unknown>;
 
 export function useMissing(kind: WhisparrEntityKind, coveId: number, view: MissingView): Missing {
+  const queryClient = useQueryClient();
+
   // One store per page lifetime. A lazy useState initializer rather than a useMemo, because a memo
   // is a cache React may legitimately discard.
   const [store] = useState<MissingStore>(() => createMissingStore());
-  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const presses = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
-  const key = keyOf(view);
-  const { page, sort, q, filters } = key;
+  const { page, sort, q } = view;
+  const filters = filterKey(view.filters);
 
-  const read = useCallback(
-    (entity: MissingEntity, wanted: MissingViewKey) => {
-      store.beginRead(entity, wanted);
-      whisparrSyncGetMissingPage({
-        path: entity,
-        query: {
-          page: wanted.page,
-          ...(wanted.sort === null ? {} : { sort: wanted.sort }),
-          ...narrowingOf(wanted),
-        },
-        throwOnError: true,
-      })
-        .then(({ data: answered }) => {
-          store.loaded(entity, wanted, answered);
-        })
-        .catch(() => {
-          store.readFailed(entity, wanted);
-        });
+  const pageQuery = useQuery({
+    ...whisparrSyncGetMissingPageOptions({
+      path: { kind, coveId },
+      query: { page, ...(sort === null ? {} : { sort }), ...narrowingOf(q, filters) },
+    }),
+    // The previous page stays on screen while the next one is read, but never another entity's.
+    placeholderData: (previous, previousQuery) => {
+      const shown = previousQuery?.queryKey[0].path;
+      return shown?.kind === kind && shown.coveId === coveId
+        ? keepPreviousData(previous)
+        : undefined;
     },
-    [store],
-  );
+    // Every landed read puts the selection's outcome back at rest, so a read on window focus would
+    // wipe a refusal the reader has not yet read.
+    refetchOnWindowFocus: false,
+  });
 
   useEffect(() => {
-    const entity: MissingEntity = { kind, coveId };
-    store.mounted(entity);
-    read(entity, { page, sort, q, filters });
-  }, [store, read, kind, coveId, page, sort, q, filters]);
+    store.mounted({ kind, coveId });
+  }, [store, kind, coveId]);
 
+  const { data: landedPage, isPlaceholderData, dataUpdatedAt } = pageQuery;
+  useEffect(() => {
+    if (landedPage === undefined || isPlaceholderData) return;
+    store.landed({ kind, coveId }, landedPage);
+  }, [store, kind, coveId, landedPage, isPlaceholderData, dataUpdatedAt]);
+
+  const { refetch: refetchPage } = pageQuery;
   const refresh = useCallback(() => {
-    read({ kind, coveId }, { page, sort, q, filters });
-  }, [read, kind, coveId, page, sort, q, filters]);
+    void refetchPage();
+  }, [refetchPage]);
 
-  // The control in this page's action row acts on the same entity, and what it does changes what
-  // this grid lists. Narrowed to this entity, so a page showing another one reads nothing.
-  useEffect(
-    () =>
-      onEntityChanged((announced) => {
-        if (isTheSameEntity(announced, { kind, coveId })) refresh();
+  // Every page and every narrowing of the entity, so a page the reader returns to is read again.
+  const invalidateEntity = useCallback(
+    (entity: MissingEntity) =>
+      queryClient.invalidateQueries({
+        queryKey: whisparrSyncGetMissingPageQueryKey({ path: entity }),
       }),
-    [kind, coveId, refresh],
+    [queryClient],
   );
 
-  const act = useCallback(
-    (verb: CardVerb, providerSceneId: string) => {
-      const entity: MissingEntity = { kind, coveId };
-      store.beginCardAction(entity, providerSceneId, verb);
-      CARD_VERBS[verb]({ path: { ...entity, providerSceneId }, throwOnError: true })
-        .then(({ data: answered }) => {
-          // An answer nothing can be read from counts as no answer: the card must not paint a
-          // state from a body it could not understand.
-          const result = sceneActionIn(answered);
-          if (result === null) {
-            store.cardActionFailed(entity, providerSceneId);
-            return;
-          }
-
-          store.cardActionSettled(entity, providerSceneId, result);
-
-          // The pill holds what the press answered until this read lands, and then follows the
-          // read: what the instance holds is its own to state, not the press's to claim.
-          if (result.refusal === "none") refresh();
-        })
-        .catch(() => {
-          store.cardActionFailed(entity, providerSceneId);
-        });
+  const cardAction = useMutation({
+    mutationFn: async (press: {
+      entity: MissingEntity;
+      verb: CardVerb;
+      providerSceneId: string;
+    }) => {
+      const { data } = await CARD_VERBS[press.verb]({
+        path: { ...press.entity, providerSceneId: press.providerSceneId },
+        throwOnError: true,
+      });
+      return data;
     },
-    [store, kind, coveId, refresh],
-  );
+    meta: OWN_FEEDBACK,
+    onMutate: ({ entity, verb, providerSceneId }) => {
+      store.beginCardAction(entity, providerSceneId, verb);
+    },
+    onSuccess: (answered, { entity, providerSceneId }) => {
+      // An answer nothing can be read from counts as no answer: the card must not paint a state
+      // from a body it could not understand.
+      const result = sceneActionIn(answered);
+      if (result === null) {
+        store.cardActionFailed(entity, providerSceneId);
+        return;
+      }
 
+      store.cardActionSettled(entity, providerSceneId, result);
+
+      // The pill holds what the press answered until this read lands, and then follows the read:
+      // what the instance holds is its own to state, not the press's to claim.
+      if (result.refusal === "none") void invalidateEntity(entity);
+    },
+    onError: (_error, { entity, providerSceneId }) => {
+      store.cardActionFailed(entity, providerSceneId);
+    },
+  });
+
+  // Only a run that started has an end to wait for. A refusal names no job, and waiting on one
+  // would put the selection back at rest and wipe the reason the press just stated.
+  const settleBulk = (entity: MissingEntity, answered: MissingBulkEnqueued) => {
+    store.bulkSettled(entity, selectionOutcomeIn(answered));
+    const jobId = answered.jobId;
+    if (jobId === null || jobId === "") return;
+
+    // The run marks scenes one at a time, so the pills it changes are read again once it has
+    // stopped rather than painted from what was asked for. Until then the cards it covers say they
+    // are being worked through.
+    void whenRunEnds(jobId).then(() => {
+      void invalidateEntity(entity);
+      store.runEnded(entity, jobId);
+    });
+  };
+
+  const bulkFailed = (entity: MissingEntity) => {
+    store.bulkSettled(entity, { kind: "refused", refusal: "notStarted" });
+  };
+
+  const selection = useMutation({
+    // The ticked ids and nothing else. No catalogue read runs between the press and the enqueue:
+    // marking a scene does not remove it from the missing set, so a fresh derivation would answer
+    // the same page at the cost of a second read.
+    mutationFn: async (press: {
+      entity: MissingEntity;
+      providerSceneIds: readonly string[];
+      verb: MissingBulkVerb;
+    }) => {
+      const { data } = await whisparrSyncMonitorMissingSelection({
+        path: press.entity,
+        body: { providerSceneIds: [...press.providerSceneIds], verb: press.verb },
+        throwOnError: true,
+      });
+      return data;
+    },
+    meta: OWN_FEEDBACK,
+    onMutate: ({ entity, providerSceneIds }) => {
+      store.beginBulk(entity, runOver(providerSceneIds));
+    },
+    onSuccess: (answered, { entity }) => {
+      settleBulk(entity, answered);
+    },
+    onError: (_error, { entity }) => {
+      bulkFailed(entity);
+    },
+  });
+
+  const everything = useMutation({
+    // The ordering is left out: it decides which page a scene lands on, never whether it is in the
+    // set.
+    mutationFn: async (press: { entity: MissingEntity; narrowing: Narrowing }) => {
+      const { data } = await whisparrSyncMonitorAllMissing({
+        path: press.entity,
+        query: press.narrowing,
+        throwOnError: true,
+      });
+      return data;
+    },
+    meta: OWN_FEEDBACK,
+    onMutate: ({ entity }) => {
+      store.beginBulk(entity, RUN_OVER_EVERYTHING);
+    },
+    onSuccess: (answered, { entity }) => {
+      settleBulk(entity, answered);
+    },
+    onError: (_error, { entity }) => {
+      bulkFailed(entity);
+    },
+  });
+
+  const tracking = useMutation({
+    mutationFn: async (press: { entity: MissingEntity; mode: MissingEntryMode }) => {
+      const { data } = await whisparrSyncTrackMissingEntry({
+        path: press.entity,
+        body: { mode: press.mode },
+        throwOnError: true,
+      });
+      return data;
+    },
+    meta: OWN_FEEDBACK,
+    onSuccess: (answered, { entity }) => {
+      // The instance now holds the entity, so the page is read again rather than left on the reason
+      // the add cleared, and so is the monitoring control in the action row: it was drawing the
+      // entity as one the instance has no entry for.
+      if (answered.outcome === "added") {
+        void invalidateEntity(entity);
+        void queryClient.invalidateQueries({
+          queryKey: whisparrSyncGetMonitoringQueryKey({ path: entity }),
+        });
+      }
+    },
+  });
+
+  // Never read on mount: the panel asks when it opens, and asks again on every open.
+  const offerQuery = useQuery({
+    ...whisparrSyncGetMissingEntryOfferOptions({ path: { kind, coveId } }),
+    enabled: false,
+  });
+
+  const { mutate: pressCard } = cardAction;
   const monitorScene = useCallback(
     (providerSceneId: string) => {
-      act("monitor", providerSceneId);
+      pressCard({ entity: { kind, coveId }, verb: "monitor", providerSceneId });
     },
-    [act],
+    [pressCard, kind, coveId],
   );
 
   const searchScene = useCallback(
     (providerSceneId: string) => {
-      act("search", providerSceneId);
+      pressCard({ entity: { kind, coveId }, verb: "search", providerSceneId });
     },
-    [act],
+    [pressCard, kind, coveId],
   );
 
-  const markSelection = useCallback(
-    (providerSceneIds: readonly string[], verb: MissingBulkVerb) => {
-      const entity: MissingEntity = { kind, coveId };
-      store.beginBulk(entity, runOver(providerSceneIds));
-
-      // The ticked ids and nothing else. No catalogue read runs between the press and the
-      // enqueue: marking a scene does not remove it from the missing set, so a fresh derivation
-      // would answer the same page at the cost of a second read.
-      whisparrSyncMonitorMissingSelection({
-        path: entity,
-        body: { providerSceneIds: [...providerSceneIds], verb },
-        throwOnError: true,
-      })
-        .then(({ data: answered }) => {
-          store.bulkSettled(entity, selectionOutcomeIn(answered));
-
-          // Only a run that started has an end to wait for. A refusal names no job, and taking the
-          // path below over one would put the selection back at rest and wipe the reason the press
-          // just stated; what was under way is already cleared by settling the refusal.
-          const jobId = answered.jobId;
-          if (jobId === null || jobId === "") {
-            return;
-          }
-
-          // The run marks the ticked scenes one at a time, so the pills it changes are read again
-          // once it has stopped rather than painted from what was asked for. Until then the cards
-          // it covers say they are being worked through.
-          void whenRunEnds(jobId).then(() => {
-            refresh();
-            store.runEnded(entity, jobId);
-          });
-        })
-        .catch(() => {
-          store.bulkSettled(entity, { kind: "refused", refusal: "notStarted" });
-        });
-    },
-    [store, kind, coveId, refresh],
-  );
-
+  const { mutate: pressSelection } = selection;
   const monitorSelection = useCallback(
     (providerSceneIds: readonly string[]) => {
-      markSelection(providerSceneIds, "monitor");
+      pressSelection({ entity: { kind, coveId }, providerSceneIds, verb: "monitor" });
     },
-    [markSelection],
+    [pressSelection, kind, coveId],
   );
 
   const unmonitorSelection = useCallback(
     (providerSceneIds: readonly string[]) => {
-      markSelection(providerSceneIds, "unmonitor");
+      pressSelection({ entity: { kind, coveId }, providerSceneIds, verb: "unmonitor" });
     },
-    [markSelection],
+    [pressSelection, kind, coveId],
   );
 
-  const [track, setTrack] = useState<TrackState>({ kind: "atRest" });
-  const [entryOffer, setEntryOffer] = useState<EntryOfferState>({ kind: "unread" });
+  const { mutate: pressEverything } = everything;
+  const monitorAll = useCallback(() => {
+    pressEverything({ entity: { kind, coveId }, narrowing: narrowingOf(q, filters) });
+  }, [pressEverything, kind, coveId, q, filters]);
 
+  const { refetch: refetchOffer } = offerQuery;
   const readEntryOffer = useCallback(() => {
-    setEntryOffer({ kind: "reading" });
+    void refetchOffer();
+  }, [refetchOffer]);
 
-    whisparrSyncGetMissingEntryOffer({ path: { kind, coveId }, throwOnError: true })
-      .then(({ data: offer }) => {
-        setEntryOffer({ kind: "read", offer });
-      })
-      .catch(() => {
-        setEntryOffer({ kind: "failed" });
-      });
-  }, [kind, coveId]);
-
+  const { mutate: pressTrack } = tracking;
   const trackEntity = useCallback(
     (mode: MissingEntryMode) => {
-      setTrack({ kind: "inFlight" });
-
-      whisparrSyncTrackMissingEntry({ path: { kind, coveId }, body: { mode }, throwOnError: true })
-        .then(({ data: answered }) => {
-          const outcome = answered.outcome;
-          setTrack(outcome === "added" ? { kind: "added" } : { kind: "refused", outcome });
-
-          // The instance now holds the entity, so the page is read again rather than left on the
-          // reason the add cleared, and the control beside this grid is told: it was drawing the
-          // entity as one the instance has no entry for.
-          if (outcome === "added") {
-            refresh();
-            announceEntityChanged({ kind, coveId });
-          }
-        })
-        .catch(() => {
-          setTrack({ kind: "refused", outcome: "notStarted" });
-        });
+      pressTrack({ entity: { kind, coveId }, mode });
     },
-    [kind, coveId, refresh],
+    [pressTrack, kind, coveId],
   );
 
-  const monitorAll = useCallback(() => {
-    const entity: MissingEntity = { kind, coveId };
-    store.beginBulk(entity, RUN_OVER_EVERYTHING);
-
-    // The ordering is left out: it decides which page a scene lands on, never whether it is in the
-    // set.
-    whisparrSyncMonitorAllMissing({
-      path: entity,
-      query: narrowingOf({ page, sort, q, filters }),
-      throwOnError: true,
-    })
-      .then(({ data: answered }) => {
-        store.bulkSettled(entity, selectionOutcomeIn(answered));
-        const jobId = answered.jobId;
-        if (jobId === null || jobId === "") {
-          return;
-        }
-
-        void whenRunEnds(jobId).then(() => {
-          refresh();
-          store.runEnded(entity, jobId);
-        });
-      })
-      .catch(() => {
-        store.bulkSettled(entity, { kind: "refused", refusal: "notStarted" });
-      });
-  }, [store, kind, coveId, page, sort, q, filters, refresh]);
-
   return {
-    state,
+    state: {
+      ...presses,
+      read: {
+        reading: pageQuery.isFetching,
+        failed: pageQuery.isError,
+        hasContent: pageQuery.data !== undefined,
+      },
+      view: pageQuery.data ?? null,
+    },
     refresh,
     monitorScene,
     searchScene,
@@ -343,8 +383,30 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     unmonitorSelection,
     monitorAll,
     readEntryOffer,
-    entryOffer,
+    entryOffer: entryOfferOf(offerQuery),
     trackEntity,
-    track,
+    track: trackOf(tracking),
   };
+}
+
+function entryOfferOf(query: {
+  isFetching: boolean;
+  isError: boolean;
+  data: MissingEntryOffer | undefined;
+}): EntryOfferState {
+  if (query.isFetching) return { kind: "reading" };
+  if (query.isError) return { kind: "failed" };
+  return query.data === undefined ? { kind: "unread" } : { kind: "read", offer: query.data };
+}
+
+function trackOf(mutation: {
+  isPending: boolean;
+  isError: boolean;
+  data: { outcome: MissingTrackOutcome } | undefined;
+}): TrackState {
+  if (mutation.isPending) return { kind: "inFlight" };
+  if (mutation.isError) return { kind: "refused", outcome: "notStarted" };
+  if (mutation.data === undefined) return { kind: "atRest" };
+  const outcome = mutation.data.outcome;
+  return outcome === "added" ? { kind: "added" } : { kind: "refused", outcome };
 }

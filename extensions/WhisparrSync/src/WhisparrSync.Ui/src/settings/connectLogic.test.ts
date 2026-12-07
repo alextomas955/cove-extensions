@@ -8,7 +8,6 @@ import {
   TEST_IS_STILL_RUNNING,
 } from "../common/ui/copy";
 import {
-  affordancesForKind,
   clearsTransientResult,
   isAddressEdit,
   normaliseAddress,
@@ -79,19 +78,6 @@ describe("what each refusal names", () => {
 
     expect(sentence).toContain("key");
     expect(sentence).not.toContain(NAMED.address);
-  });
-});
-
-describe("what each refusal offers", () => {
-  // Neither helps a version this product does not manage. Asking again asks the same instance the
-  // same question, and no setting would enable it.
-  it("offers neither a retry nor a settings link for a version it does not manage", () => {
-    expect(affordancesForKind("versionNotManaged")).toEqual({ retry: false, settingsLink: false });
-  });
-
-  it("offers a retry only when trying again could answer differently", () => {
-    const retryable = REFUSAL_KINDS.filter((kind) => affordancesForKind(kind).retry);
-    expect(retryable).toEqual(["unreachable"]);
   });
 });
 

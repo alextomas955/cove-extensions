@@ -1,12 +1,11 @@
 /**
- * One entity's catalogue page. State only - every request lives in `useMissing.ts`.
+ * What this browser's presses on one entity's catalogue are doing. The page itself is a query in
+ * `useMissing.ts`; this holds only what no read can answer.
  *
- * Every settle names the entity and the view it was started for. A page-three read settling
- * after the reader has moved to page four would otherwise paint the wrong page.
+ * Every settle names the entity it was started for, so a press answering after the reader has moved
+ * to another entity paints nothing.
  */
 import type { MissingPageView, MissingSceneActionResult, WhisparrEntityKind } from "../wire";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import { INITIAL_ASYNC_READ } from "../common/ui/asyncRegionLogic";
 import { runIsWaitingOn, runWaitingOn, type MissingRun } from "./missingRunLogic";
 import { CARD_ACTION_AT_REST, type CardActionState, type CardVerb } from "./missingCardLogic";
 import { SELECTION_AT_REST, type SelectionOutcome } from "./missingSelectionLogic";
@@ -16,17 +15,7 @@ export interface MissingEntity {
   readonly coveId: number;
 }
 
-export interface MissingViewKey {
-  readonly page: number;
-  readonly sort: string | null;
-  readonly q: string;
-  readonly filters: string;
-}
-
-export interface MissingState {
-  readonly read: AsyncRead;
-  /** Null before any read has answered. */
-  readonly view: MissingPageView | null;
+export interface MissingPresses {
   /**
    * Keyed as the provider issued the scene identifier, so two cards mid-flight do not overwrite
    * each other. A scene with no entry here has had no press.
@@ -46,11 +35,7 @@ export interface MissingState {
   readonly running: MissingRun | null;
 }
 
-// The view is absent rather than empty, so nothing renders a catalogue of zero scenes before the
-// first read answers.
-export const INITIAL_MISSING_STATE: MissingState = {
-  read: INITIAL_ASYNC_READ,
-  view: null,
+export const NO_PRESSES: MissingPresses = {
   cardActions: {},
   bulk: SELECTION_AT_REST,
   running: null,
@@ -58,12 +43,11 @@ export const INITIAL_MISSING_STATE: MissingState = {
 
 export interface MissingStore {
   subscribe: (listener: () => void) => () => void;
-  getSnapshot: () => MissingState;
+  getSnapshot: () => MissingPresses;
   /** Declares which entity is on screen. A different one resets the state. */
   mounted: (entity: MissingEntity) => void;
-  beginRead: (entity: MissingEntity, view: MissingViewKey) => void;
-  loaded: (entity: MissingEntity, view: MissingViewKey, page: MissingPageView) => void;
-  readFailed: (entity: MissingEntity, view: MissingViewKey) => void;
+  /** A read of the page landed. What the presses claimed about the cards gives way to it. */
+  landed: (entity: MissingEntity, page: MissingPageView) => void;
   beginCardAction: (entity: MissingEntity, providerSceneId: string, verb: CardVerb) => void;
   /** The instance answered. A refusal puts the card back as it was before the press. */
   cardActionSettled: (
@@ -88,31 +72,15 @@ function sameEntity(a: MissingEntity | null, b: MissingEntity): boolean {
   return a !== null && a.kind === b.kind && a.coveId === b.coveId;
 }
 
-function sameView(a: MissingViewKey | null, b: MissingViewKey): boolean {
-  return (
-    a !== null && a.page === b.page && a.sort === b.sort && a.q === b.q && a.filters === b.filters
-  );
-}
-
 export function createMissingStore(): MissingStore {
-  let state = INITIAL_MISSING_STATE;
+  let state = NO_PRESSES;
   let onScreen: MissingEntity | null = null;
-  let awaited: MissingViewKey | null = null;
+  let page: MissingPageView | null = null;
   const listeners = new Set<() => void>();
 
-  const emit = (next: MissingState) => {
+  const emit = (next: MissingPresses) => {
     state = next;
     for (const listener of listeners) listener();
-  };
-
-  // Applies `next` only when this entity and this view are the ones being awaited.
-  const settle = (
-    entity: MissingEntity,
-    view: MissingViewKey,
-    next: (current: MissingState) => MissingState,
-  ) => {
-    if (!sameEntity(onScreen, entity) || !sameView(awaited, view)) return;
-    emit(next(state));
   };
 
   return {
@@ -128,38 +96,20 @@ export function createMissingStore(): MissingStore {
     mounted(entity) {
       if (sameEntity(onScreen, entity)) return;
       onScreen = entity;
-      awaited = null;
-      emit(INITIAL_MISSING_STATE);
+      page = null;
+      emit(NO_PRESSES);
     },
 
-    beginRead(entity, view) {
+    landed(entity, landedPage) {
       if (!sameEntity(onScreen, entity)) return;
-
-      // Recorded before the flag flips, so this read is the one a later settle is matched against.
-      awaited = view;
+      page = landedPage;
       emit({
         ...state,
-        read: { reading: true, failed: false, hasContent: state.view !== null },
-      });
-    },
-
-    loaded(entity, view, page) {
-      settle(entity, view, (current) => ({
-        ...current,
-        read: { reading: false, failed: false, hasContent: true },
-        view: page,
-        cardActions: onlyOnScreen(current.cardActions, page),
+        cardActions: onlyOnScreen(state.cardActions, landedPage),
 
         // Pruned with the per-scene state: a selection does not survive the page it was made on.
         bulk: SELECTION_AT_REST,
-      }));
-    },
-
-    readFailed(entity, view) {
-      settle(entity, view, (current) => ({
-        ...current,
-        read: { reading: false, failed: true, hasContent: current.view !== null },
-      }));
+      });
     },
 
     beginCardAction(entity, providerSceneId, verb) {
@@ -223,7 +173,7 @@ export function createMissingStore(): MissingStore {
     providerSceneId: string,
     next: (current: CardActionState) => CardActionState,
   ) {
-    if (!sameEntity(onScreen, entity) || !carries(state.view, providerSceneId)) return;
+    if (!sameEntity(onScreen, entity) || !carries(page, providerSceneId)) return;
     emit({
       ...state,
       cardActions: {

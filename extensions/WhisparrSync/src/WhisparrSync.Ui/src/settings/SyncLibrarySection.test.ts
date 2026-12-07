@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { act, createElement, type ReactNode } from "react";
-import { render as renderNode, press } from "../common/lib/testRender";
-import { hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { createElement, type ReactNode } from "react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import { jsonResponse } from "../common/lib/testResponses";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 
-import type { SyncPreviewRead, SyncPreviewView } from "../wire";
+import {
+  whisparrSyncGetSyncPreviewQueryKey,
+  type SyncEnqueued,
+  type SyncPreviewRead,
+  type SyncPreviewView,
+} from "../wire";
 import {
   ACTION_REFRESH,
   CONNECT_NOT_CONFIGURED,
@@ -41,9 +48,15 @@ vi.mock("@cove-extensions/ui-shared", async () => {
   );
   return {
     SectionCard: (props: { title?: string; description?: string; children: ReactNode }) =>
-      h("section", null, props.title, props.description, props.children),
+      h(
+        "section",
+        null,
+        h("h2", null, props.title),
+        h("p", null, props.description),
+        props.children,
+      ),
     StatusText: (props: { children: ReactNode }) => h("span", null, props.children),
-    Spinner: () => h("span", { "data-spinner": "true" }, "…"),
+    Spinner: () => h("span", { role: "status", "aria-label": "spinner" }),
     // The variant is rendered because the section's claim is which control it asks for in accent.
     Button: (props: {
       children: ReactNode;
@@ -94,21 +107,17 @@ const { useSyncLibrary } = await import("./useSyncLibrary");
 const NOW = Date.parse("2026-09-10T12:00:00Z");
 
 const PREVIEW = "sync/preview";
+const RUN = "sync/run";
+const POLL_MS = 1500;
 
 beforeEach(() => {
   resetHost();
 });
 
-// The generated client reads a reply across more microtask turns than one act flushes, so each step
-// waits for the next task, by which every scripted reply has settled.
-async function nextTask(): Promise<void> {
-  await act(() => new Promise((resume) => setTimeout(resume, 0)));
-}
-
-// Only the poll's interval is faked, so the next task stays real and a reply can still settle.
-function fakePollTimer(): void {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-}
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const COUNTS: SyncPreviewView = {
   notYetThere: 5898,
@@ -117,6 +126,9 @@ const COUNTS: SyncPreviewView = {
   withNoFileRecorded: 0,
   countedAt: new Date(NOW - 30 * 60_000).toISOString(),
 };
+
+const NO_COUNTS: SyncPreviewRead = { view: null, refusal: "none", syncRunning: false };
+const HELD_COUNTS: SyncPreviewRead = { view: COUNTS, refusal: "none", syncRunning: false };
 
 function section(overrides: {
   counts?: SyncPreviewView | null;
@@ -151,235 +163,247 @@ function section(overrides: {
   });
 }
 
-function countRows(host: HTMLElement): { label: string; value: string }[] {
-  return [...host.querySelectorAll(".items-baseline")].map((row) => ({
+// The section as the settings page wires it to the hook.
+function Live() {
+  const sync = useSyncLibrary();
+  return createElement(SyncLibrarySection, {
+    counts: sync.read?.view ?? null,
+    preview: deriveAsyncRegionState(sync.preview),
+    counting: sync.counting,
+    now: NOW,
+    onCount: sync.count,
+    sharedReason: null,
+    noConnection: sync.read?.refusal === "noInstanceConnected",
+    syncRunning: sync.syncRunning,
+    starting: sync.starting,
+    started: sync.started,
+    refused: sync.refused,
+    monitorAlso: sync.monitorAlso,
+    onMonitorAlso: sync.chooseMonitorAlso,
+    onSync: sync.sync,
+  });
+}
+
+async function renderLive(): Promise<void> {
+  render(withQueryClient(createElement(Live)));
+  await waitFor(() => {
+    expect(callsTo("GET", PREVIEW)).toHaveLength(1);
+  });
+}
+
+// The real clock keeps running, so a scripted reply still settles while the poll's timer is faked.
+function fakeClock(): ReturnType<typeof userEvent.setup> {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+}
+
+async function advance(ms: number): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+function startsWith(prefix: string): (name: string) => boolean {
+  return (name) => name.startsWith(prefix);
+}
+
+function countButton(): HTMLButtonElement {
+  return screen.getByRole<HTMLButtonElement>("button", {
+    name: (name) => name.startsWith(SYNC_COUNT) || name.startsWith(ACTION_REFRESH),
+  });
+}
+
+function syncButton(): HTMLButtonElement {
+  return screen.getByRole<HTMLButtonElement>("button", { name: startsWith(SYNC_LIBRARY) });
+}
+
+function spinners(): HTMLElement[] {
+  return screen.queryAllByRole("status", { name: "spinner" });
+}
+
+function countRows(): { label: string; value: string }[] {
+  return [...document.body.querySelectorAll(".items-baseline")].map((row) => ({
     label: row.firstElementChild?.textContent ?? "",
     value: row.lastElementChild?.textContent ?? "",
   }));
 }
 
 describe("the preview's four slots", () => {
-  test("before any count the empty sentence renders and no count row does", async () => {
-    const host = await renderNode(section({ preview: { status: "empty", outage: false } }));
+  test("before any count the empty sentence renders and no count row does", () => {
+    render(section({ preview: { status: "empty", outage: false } }));
 
-    expect(host.textContent).toContain(SYNC_NOTHING_COUNTED_YET);
+    expect(screen.getByText(SYNC_NOTHING_COUNTED_YET)).toBeDefined();
     // No row at all. Three zeros would read as a report that nothing would sync.
-    expect(countRows(host)).toEqual([]);
-    expect(host.textContent).not.toContain(SYNC_NOT_YET_IN_WHISPARR);
+    expect(countRows()).toEqual([]);
+    expect(screen.queryByText(SYNC_NOT_YET_IN_WHISPARR)).toBeNull();
   });
 
-  test("while the count runs a spinner and the counting sentence render, and the region is busy", async () => {
-    const host = await renderNode(
+  test("while the count runs a spinner and the counting sentence render, and the region is busy", () => {
+    const { container } = render(
       section({ preview: { status: "reading", outage: false }, counting: true }),
     );
 
-    expect(host.textContent).toContain(SYNC_COUNTING);
-    expect(host.querySelector("[data-spinner]")).not.toBeNull();
-    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(countRows(host)).toEqual([]);
+    expect(screen.getByText(SYNC_COUNTING)).toBeDefined();
+    expect(spinners().length).toBeGreaterThan(0);
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(countRows()).toEqual([]);
   });
 
-  test("a finished count renders four rows, its age and what the skipped row means", async () => {
-    const host = await renderNode(
-      section({ counts: COUNTS, preview: { status: "content", outage: false } }),
-    );
+  test("a finished count renders four rows, its age and what the skipped row means", () => {
+    render(section({ counts: COUNTS, preview: { status: "content", outage: false } }));
 
-    expect(countRows(host)).toEqual([
+    expect(countRows()).toEqual([
       { label: SYNC_NOT_YET_IN_WHISPARR, value: "5,898" },
       // A zero still renders its own label, so the reader is not left to infer which row is missing.
       { label: SYNC_ALREADY_IN_WHISPARR, value: "0" },
       { label: SYNC_NO_FILE_RECORDED, value: "0" },
       { label: SYNC_SKIPPED_CANNOT_BE_IDENTIFIED, value: "1,648" },
     ]);
-    expect(host.textContent).toContain(`Counted ${minutesAgo(30)}.`);
-    expect(host.textContent).toContain(SYNC_SKIPPED_CANNOT_BE_REGISTERED);
+    expect(screen.getByText(`Counted ${minutesAgo(30)}.`, { exact: false })).toBeDefined();
+    expect(screen.getByText(SYNC_SKIPPED_CANNOT_BE_REGISTERED, { exact: false })).toBeDefined();
   });
 
-  test("a failed count renders the failure sentence and no count row", async () => {
-    const host = await renderNode(
-      section({ counts: COUNTS, preview: { status: "failed", outage: false } }),
-    );
+  test("a failed count renders the failure sentence and no count row", () => {
+    render(section({ counts: COUNTS, preview: { status: "failed", outage: false } }));
 
-    expect(host.textContent).toContain(SYNC_COUNT_DID_NOT_FINISH);
-    expect(countRows(host)).toEqual([]);
+    expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+    expect(countRows()).toEqual([]);
   });
 });
 
 describe("the count control", () => {
-  test("it is named for a first press before a result and for a recount after one", async () => {
-    const first = await renderNode(section({ counts: null }));
-    const again = await renderNode(
-      section({ counts: COUNTS, preview: { status: "content", outage: false } }),
-    );
+  test("it is named for a first press before a result and for a recount after one", () => {
+    const { unmount } = render(section({ counts: null }));
+    expect(countButton().textContent).toBe(SYNC_COUNT);
+    unmount();
 
-    expect(first.querySelector("button")?.textContent).toBe(SYNC_COUNT);
-    expect(again.querySelector("button")?.textContent).toContain(ACTION_REFRESH);
+    render(section({ counts: COUNTS, preview: { status: "content", outage: false } }));
+    expect(countButton().textContent).toContain(ACTION_REFRESH);
   });
 
-  test("while a count is in flight it cannot be pressed and its name carries the reason", async () => {
-    const pressed = vi.fn();
-    const host = await renderNode(
-      section({
-        counting: true,
-        preview: { status: "reading", outage: false },
-        onCount: pressed,
-      }),
-    );
+  test("while a count is in flight it cannot be pressed and its name carries the reason", () => {
+    render(section({ counting: true, preview: { status: "reading", outage: false } }));
 
-    const control = host.querySelector("button");
-    expect(control?.disabled).toBe(true);
-    expect(control?.textContent).toContain(SYNC_IS_COUNTING);
+    const control = countButton();
+    expect(control.disabled).toBe(true);
+    expect(control.textContent).toContain(SYNC_IS_COUNTING);
     // Two: the one the reading slot draws, and the one beside the control it cannot be pressed on.
-    expect(host.querySelectorAll("[data-spinner]").length).toBe(2);
+    expect(spinners()).toHaveLength(2);
   });
 
   test("after a failed count it is pressable again, and the failure is not on it", async () => {
     const pressed = vi.fn();
-    const host = await renderNode(
-      section({
-        counts: null,
-        preview: { status: "failed", outage: false },
-        onCount: pressed,
-      }),
+    render(
+      section({ counts: null, preview: { status: "failed", outage: false }, onCount: pressed }),
     );
 
-    const control = host.querySelector("button");
-    expect(control?.disabled).toBeFalsy();
-    expect(control?.textContent).not.toContain(SYNC_COUNT_DID_NOT_FINISH);
+    const control = countButton();
+    expect(control.disabled).toBe(false);
+    expect(control.textContent).not.toContain(SYNC_COUNT_DID_NOT_FINISH);
 
-    await press(control ?? undefined);
+    await userEvent.click(control);
     expect(pressed).toHaveBeenCalledOnce();
   });
 });
 
 describe("every way a count can fail leaves the same failed state", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  async function harness(): Promise<{ read: () => ReturnType<typeof useSyncLibrary> }> {
-    let latest: ReturnType<typeof useSyncLibrary> | null = null;
-    function Probe() {
-      latest = useSyncLibrary();
-      return null;
-    }
-    await renderNode(createElement(Probe));
-    await nextTask();
-    return {
-      read: () => {
-        if (latest === null) throw new Error("The hook never ran");
-        return latest;
-      },
-    };
-  }
-
-  const noCounts: SyncPreviewRead = { view: null, refusal: "none", syncRunning: false };
-
   test("nothing is counted on mount: the read starts no run", async () => {
-    onRoute("GET", PREVIEW, noCounts);
-    const probe = await harness();
+    onRoute("GET", PREVIEW, NO_COUNTS);
+    await renderLive();
 
+    expect(await screen.findByText(SYNC_NOTHING_COUNTED_YET)).toBeDefined();
     expect(hostCalls).toHaveLength(1);
     expect(hostCalls[0]).toMatchObject({ method: "GET", route: PREVIEW });
-    expect(probe.read().counting).toBe(false);
-    expect(probe.read().preview).toEqual({ reading: false, failed: false, hasContent: false });
+    expect(countButton().disabled).toBe(false);
   });
 
   test("a refused enqueue is a failed count", async () => {
-    onRoute("GET", PREVIEW, noCounts);
-    const probe = await harness();
+    onRoute("GET", PREVIEW, NO_COUNTS);
+    await renderLive();
 
     onRoute("POST", PREVIEW, { jobId: null, refusal: "noInstanceConnected" });
-    await act(() => {
-      probe.read().count();
-      return Promise.resolve();
-    });
-    await nextTask();
+    await userEvent.click(countButton());
 
-    expect(probe.read().counting).toBe(false);
-    expect(probe.read().preview.failed).toBe(true);
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+    expect(countButton().disabled).toBe(false);
+  });
+
+  // A save or a test of the stored connection invalidates the counts, and what the server then holds
+  // replaces the failure. The server holds no counts here, because held counts would draw over a
+  // failure whether or not it was cleared.
+  test("a failed count gives way to what the server holds once the counts are read again", async () => {
+    onRoute("GET", PREVIEW, NO_COUNTS);
+    const client = createTestQueryClient();
+    render(withQueryClient(createElement(Live), client));
+    await waitFor(() => {
+      expect(callsTo("GET", PREVIEW)).toHaveLength(1);
+    });
+
+    onRoute("POST", PREVIEW, { jobId: null, refusal: "noInstanceConnected" });
+    await userEvent.click(countButton());
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+
+    await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSyncPreviewQueryKey() }));
+
+    expect(callsTo("GET", PREVIEW)).toHaveLength(2);
+    expect(await screen.findByText(SYNC_NOTHING_COUNTED_YET)).toBeDefined();
+    expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
 
   test("a job that reports failed is a failed count", async () => {
-    fakePollTimer();
-    onRoute("GET", PREVIEW, noCounts);
-    const probe = await harness();
+    onRoute("GET", PREVIEW, NO_COUNTS);
+    await renderLive();
 
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
-    await act(() => {
-      probe.read().count();
-      return Promise.resolve();
-    });
-    await nextTask();
-    expect(probe.read().preview.reading).toBe(true);
-
     onRoute("GET", "job-status/job-1", { id: "job-1", status: "failed" });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
-    });
-    await nextTask();
+    await userEvent.click(countButton());
 
-    expect(probe.read().counting).toBe(false);
-    expect(probe.read().preview.failed).toBe(true);
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+    expect(countButton().disabled).toBe(false);
   });
 
   test("a job the server can no longer find is a failed count", async () => {
-    fakePollTimer();
-    onRoute("GET", PREVIEW, noCounts);
-    const probe = await harness();
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, NO_COUNTS);
+    await renderLive();
 
     onRoute("POST", PREVIEW, { jobId: "job-2", refusal: "none" });
-    await act(() => {
-      probe.read().count();
-      return Promise.resolve();
-    });
-    await nextTask();
-
     onRoute("GET", "job-status/job-2", () =>
       jsonResponse({ status: 404, title: "Not Found", detail: "No job job-2." }, 404),
     );
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
-    });
-    await nextTask();
+    await user.click(countButton());
 
-    expect(probe.read().counting).toBe(false);
-    expect(probe.read().preview.failed).toBe(true);
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+    // Asked once: a missing job is not asked about again.
+    await advance(5000);
+    expect(callsTo("GET", "job-status/job-2")).toHaveLength(1);
+    expect(countButton().disabled).toBe(false);
   });
 
-  test("a completed job's counts reach the region as content", async () => {
-    fakePollTimer();
-    onRoute("GET", PREVIEW, noCounts);
-    const probe = await harness();
+  test("a completed job's counts reach the region as content, and the poll stops", async () => {
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, NO_COUNTS);
+    await renderLive();
 
     onRoute("POST", PREVIEW, { jobId: "job-3", refusal: "none" });
-    await act(() => {
-      probe.read().count();
-      return Promise.resolve();
+    onRoute("GET", "job-status/job-3", { id: "job-3", status: "running" });
+    await user.click(countButton());
+
+    expect(await screen.findByText(SYNC_COUNTING)).toBeDefined();
+    await waitFor(() => {
+      expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
     });
-    await nextTask();
 
     onRoute("GET", "job-status/job-3", { id: "job-3", status: "completed" });
-    onRoute("GET", PREVIEW, {
-      view: COUNTS,
-      refusal: "none",
-      syncRunning: false,
-    } satisfies SyncPreviewRead);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
-    });
-    await nextTask();
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await advance(POLL_MS);
 
-    expect(probe.read().counting).toBe(false);
-    expect(probe.read().preview).toEqual({ reading: false, failed: false, hasContent: true });
-    expect(probe.read().read?.view).toEqual(COUNTS);
+    expect(await screen.findByText(SYNC_NOT_YET_IN_WHISPARR)).toBeDefined();
+    expect(countRows().map((row) => row.value)).toEqual(["5,898", "0", "0", "1,648"]);
+    expect(screen.queryByText(SYNC_COUNTING)).toBeNull();
+    expect(countButton().disabled).toBe(false);
 
     // The poll stopped on the terminal state: a later tick asks nothing more.
     const asked = hostCalls.length;
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000);
-    });
-    await nextTask();
+    await advance(5000);
     expect(hostCalls.length).toBe(asked);
   });
 });
@@ -398,93 +422,59 @@ const EVERY_SYNC_REASON = [
   SYNC_NOTHING_LEFT_TO_SYNC,
 ];
 
-function switchButton(host: HTMLElement): HTMLButtonElement {
-  const button = host.querySelector<HTMLButtonElement>('[role="switch"]');
-  if (button === null) throw new Error("The section drew no switch");
-  return button;
-}
-
-function monitorGroup(host: HTMLElement): {
-  name: string;
-  helper: string;
-  disabled: boolean;
-  checked: string | null;
-} {
-  const button = switchButton(host);
-  const label = button.closest("label");
-  return {
-    name: label?.textContent ?? "",
-    helper: label?.parentElement?.querySelector("p")?.textContent ?? "",
-    disabled: button.disabled,
-    checked: button.getAttribute("aria-checked"),
-  };
-}
-
-function syncButton(host: HTMLElement): HTMLButtonElement {
-  const control = [...host.querySelectorAll("button")].find((button) =>
-    button.textContent.startsWith(SYNC_LIBRARY),
-  );
-  if (control === undefined) throw new Error("The section drew no sync control");
-  return control;
-}
-
-function reasonsStated(host: HTMLElement): string[] {
-  const name = syncButton(host).textContent;
+function reasonsStated(): string[] {
+  const name = syncButton().textContent;
   return EVERY_SYNC_REASON.filter((reason) => name.includes(reason));
 }
 
-function dialog(): HTMLElement | null {
-  return document.body.querySelector('[role="dialog"]');
+function confirmDialog(): HTMLElement {
+  return screen.getByRole("dialog", { name: SYNC_LIBRARY });
 }
 
 describe("the monitor choice", () => {
-  test("it is off on every render, and nothing was read to answer that", async () => {
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
+  test("it is off on every render, and nothing was read to answer that", () => {
+    render(section({ counts: COUNTS, preview: CONTENT }));
 
-    expect(monitorGroup(host).checked).toBe("false");
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
     expect(hostCalls).toEqual([]);
   });
 
   test("flipping it reports the new state and issues no request", async () => {
     const chosen = vi.fn();
-    const host = await renderNode(
-      section({ counts: COUNTS, preview: CONTENT, onMonitorAlso: chosen }),
-    );
+    render(section({ counts: COUNTS, preview: CONTENT, onMonitorAlso: chosen }));
 
-    await press(switchButton(host));
+    await userEvent.click(screen.getByRole("switch"));
 
     expect(chosen).toHaveBeenCalledExactlyOnceWith(true);
     expect(hostCalls).toEqual([]);
   });
 
-  test("it names itself and states what monitoring does not do by itself", async () => {
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
+  test("it names itself and states what monitoring does not do by itself", () => {
+    render(section({ counts: COUNTS, preview: CONTENT }));
 
-    expect(monitorGroup(host)).toEqual({
-      name: SYNC_ALSO_MONITOR,
-      helper: MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
-      disabled: false,
-      checked: "false",
-    });
+    const choice = screen.getByRole<HTMLButtonElement>("switch", { name: SYNC_ALSO_MONITOR });
+    expect(choice.disabled).toBe(false);
+    expect(choice.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText(MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF)).toBeDefined();
   });
 
   test("while a run is in flight it cannot be made, and says which run", async () => {
     const chosen = vi.fn();
-    const host = await renderNode(
-      section({ counts: COUNTS, preview: CONTENT, syncRunning: true, onMonitorAlso: chosen }),
-    );
+    render(section({ counts: COUNTS, preview: CONTENT, syncRunning: true, onMonitorAlso: chosen }));
 
-    expect(switchButton(host).disabled).toBe(true);
-    expect(monitorGroup(host).name).toBe(`${SYNC_ALSO_MONITOR}${SYNC_ALREADY_RUNNING}`);
+    const choice = screen.getByRole<HTMLButtonElement>("switch", {
+      name: (name) => name.startsWith(SYNC_ALSO_MONITOR) && name.endsWith(SYNC_ALREADY_RUNNING),
+    });
+    expect(choice.disabled).toBe(true);
 
-    await press(switchButton(host));
+    await userEvent.click(choice);
     expect(chosen).not.toHaveBeenCalled();
   });
 });
 
 describe("the sync control states one reason at a time", () => {
-  test("the page's own reason wins over every other one in force", async () => {
-    const host = await renderNode(
+  test("the page's own reason wins over every other one in force", () => {
+    render(
       section({
         counts: null,
         sharedReason: PAGE_COULD_NOT_READ_THE_CONNECTION,
@@ -493,150 +483,186 @@ describe("the sync control states one reason at a time", () => {
       }),
     );
 
-    expect(reasonsStated(host)).toEqual([PAGE_COULD_NOT_READ_THE_CONNECTION]);
-    expect(syncButton(host).disabled).toBe(true);
+    expect(reasonsStated()).toEqual([PAGE_COULD_NOT_READ_THE_CONNECTION]);
+    expect(syncButton().disabled).toBe(true);
   });
 
-  test("the missing connection wins over a run in flight", async () => {
-    const host = await renderNode(
-      section({ counts: COUNTS, preview: CONTENT, noConnection: true, syncRunning: true }),
+  test("the missing connection wins over a run in flight", () => {
+    render(section({ counts: COUNTS, preview: CONTENT, noConnection: true, syncRunning: true }));
+
+    expect(reasonsStated()).toEqual([CONNECT_NOT_CONFIGURED]);
+  });
+
+  test("the run in flight wins over the enqueue in flight", () => {
+    render(section({ counts: COUNTS, preview: CONTENT, syncRunning: true, starting: true }));
+
+    expect(reasonsStated()).toEqual([SYNC_ALREADY_RUNNING]);
+  });
+
+  test("the enqueue in flight leaves the control disabled and says so", () => {
+    render(section({ counts: COUNTS, preview: CONTENT, starting: true }));
+
+    expect(reasonsStated()).toEqual([SYNC_IS_STARTING]);
+    expect(syncButton().disabled).toBe(true);
+  });
+
+  test("the absent count wins over there being nothing left", () => {
+    render(section({ counts: null }));
+
+    expect(reasonsStated()).toEqual([SYNC_NEEDS_A_COUNT_FIRST]);
+  });
+
+  test("a fully held library Whisparr records every file for states only that there is nothing left", () => {
+    render(
+      section({ counts: { ...COUNTS, notYetThere: 0, alreadyThere: 5898 }, preview: CONTENT }),
     );
 
-    expect(reasonsStated(host)).toEqual([CONNECT_NOT_CONFIGURED]);
-  });
-
-  test("the run in flight wins over the enqueue in flight", async () => {
-    const host = await renderNode(
-      section({ counts: COUNTS, preview: CONTENT, syncRunning: true, starting: true }),
-    );
-
-    expect(reasonsStated(host)).toEqual([SYNC_ALREADY_RUNNING]);
-  });
-
-  test("the enqueue in flight leaves the control disabled and says so", async () => {
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT, starting: true }));
-
-    expect(reasonsStated(host)).toEqual([SYNC_IS_STARTING]);
-    expect(syncButton(host).disabled).toBe(true);
-  });
-
-  test("the absent count wins over there being nothing left", async () => {
-    const host = await renderNode(section({ counts: null }));
-
-    expect(reasonsStated(host)).toEqual([SYNC_NEEDS_A_COUNT_FIRST]);
-  });
-
-  test("a fully held library Whisparr records every file for states only that there is nothing left", async () => {
-    const host = await renderNode(
-      section({
-        counts: { ...COUNTS, notYetThere: 0, alreadyThere: 5898 },
-        preview: CONTENT,
-      }),
-    );
-
-    expect(reasonsStated(host)).toEqual([SYNC_NOTHING_LEFT_TO_SYNC]);
+    expect(reasonsStated()).toEqual([SYNC_NOTHING_LEFT_TO_SYNC]);
   });
 
   // The state a reader reaches on a first run: every entry registered, and the files still to hand
   // over because the instance had no entry to record them against when the run reached them.
-  test("a fully held library with files still to hand over is pressable", async () => {
-    const host = await renderNode(
+  test("a fully held library with files still to hand over is pressable", () => {
+    render(
       section({
         counts: { ...COUNTS, notYetThere: 0, alreadyThere: 5898, withNoFileRecorded: 7 },
         preview: CONTENT,
       }),
     );
 
-    expect(reasonsStated(host)).toEqual([]);
-    expect(syncButton(host).disabled).toBe(false);
+    expect(reasonsStated()).toEqual([]);
+    expect(syncButton().disabled).toBe(false);
   });
 
-  test("a refused enqueue leaves it pressable, with the refusal beneath it", async () => {
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT, refused: true }));
+  test("a refused enqueue leaves it pressable, with the refusal beneath it", () => {
+    render(section({ counts: COUNTS, preview: CONTENT, refused: true }));
 
-    expect(syncButton(host).disabled).toBe(false);
-    expect(reasonsStated(host)).toEqual([]);
-    expect(host.textContent).toContain(RUN_WAS_NOT_STARTED);
+    expect(syncButton().disabled).toBe(false);
+    expect(reasonsStated()).toEqual([]);
+    expect(screen.getByText(RUN_WAS_NOT_STARTED)).toBeDefined();
   });
 });
 
 describe("the confirmation in front of the run", () => {
   test("it cannot be opened with no counts held", async () => {
-    const host = await renderNode(section({ counts: null }));
+    render(section({ counts: null }));
 
-    await press(syncButton(host));
+    await userEvent.click(syncButton());
 
-    expect(dialog()).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("pressing sync opens it, names the figures, and enqueues nothing yet", async () => {
     const started = vi.fn();
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
+    render(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
 
-    await press(syncButton(host));
+    await userEvent.click(syncButton());
 
-    const opened = dialog();
-    expect(opened?.getAttribute("aria-label")).toBe(SYNC_LIBRARY);
-    expect(opened?.textContent).toContain("Offers 5,898 scenes to Whisparr");
-    expect(opened?.textContent).toContain("skipping 1,648 it can't identify");
-    expect(opened?.textContent).toContain("downloads nothing.");
+    const opened = confirmDialog();
+    expect(opened.textContent).toContain("Offers 5,898 scenes to Whisparr");
+    expect(opened.textContent).toContain("skipping 1,648 it can't identify");
+    expect(opened.textContent).toContain("downloads nothing.");
     // Its confirm control carries the same words as the control that opened it.
-    expect([...(opened?.querySelectorAll("button") ?? [])].at(0)?.textContent).toBe(SYNC_LIBRARY);
+    expect(within(opened).getByRole("button", { name: SYNC_LIBRARY })).toBeDefined();
 
     // It reads what it states from memory: no request, and nothing in flight to spin over.
     expect(hostCalls).toEqual([]);
-    expect(opened?.querySelector("[data-spinner]")).toBeNull();
+    expect(within(opened).queryByRole("status")).toBeNull();
     expect(started).not.toHaveBeenCalled();
   });
 
   test("cancelling closes it and changes nothing", async () => {
     const started = vi.fn();
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
+    render(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
 
-    await press(syncButton(host));
-    await press([...(dialog()?.querySelectorAll("button") ?? [])].at(1));
+    await userEvent.click(syncButton());
+    await userEvent.click(within(confirmDialog()).getByRole("button", { name: "Cancel" }));
 
-    expect(dialog()).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(started).not.toHaveBeenCalled();
   });
 
   test("confirming closes it and starts the run once", async () => {
     const started = vi.fn();
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
+    render(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
 
-    await press(syncButton(host));
-    await press([...(dialog()?.querySelectorAll("button") ?? [])].at(0));
+    await userEvent.click(syncButton());
+    await userEvent.click(within(confirmDialog()).getByRole("button", { name: SYNC_LIBRARY }));
 
-    expect(dialog()).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(started).toHaveBeenCalledOnce();
   });
 
   test("with the choice on, it says what monitoring will do", async () => {
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT, monitorAlso: true }));
+    render(section({ counts: COUNTS, preview: CONTENT, monitorAlso: true }));
 
-    await press(syncButton(host));
+    await userEvent.click(syncButton());
 
-    expect(dialog()?.textContent).toContain("Each is marked monitored.");
-    expect(dialog()?.textContent).toContain(MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF);
+    expect(confirmDialog().textContent).toContain("Each is marked monitored.");
+    expect(confirmDialog().textContent).toContain(MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF);
   });
 });
 
 describe("after the press the section says the run started, and nothing else", () => {
-  test("one line, and no result, percentage or progress element", async () => {
-    const host = await renderNode(
+  test("one line, and no result, percentage or progress element", () => {
+    const { container } = render(
       section({ counts: COUNTS, preview: CONTENT, started: true, syncRunning: true }),
     );
 
-    expect(host.textContent).toContain(SYNC_RUNS_IN_THE_JOB_DRAWER);
-    expect(reasonsStated(host)).toEqual([SYNC_ALREADY_RUNNING]);
+    expect(screen.getByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeDefined();
+    expect(reasonsStated()).toEqual([SYNC_ALREADY_RUNNING]);
 
     // No count of what the run achieved, in any of the shapes one could take.
-    const shown = host.textContent;
+    const shown = container.textContent;
     expect(shown).not.toMatch(/\d+\s*%/);
     expect(shown).not.toMatch(/[\d,]+ of [\d,]+/);
     expect(shown).not.toContain("succeeded");
-    expect(host.querySelector("progress")).toBeNull();
-    expect(host.querySelector('[role="progressbar"]')).toBeNull();
+    expect(container.querySelector("progress")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+});
+
+describe("the run the section enqueues", () => {
+  async function confirmSync(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(await screen.findByRole("button", { name: startsWith(SYNC_LIBRARY) }));
+    await user.click(within(confirmDialog()).getByRole("button", { name: SYNC_LIBRARY }));
+  }
+
+  test("a refused enqueue says the run was not started", async () => {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderLive();
+
+    onRoute("POST", RUN, { jobId: null, refusal: "alreadyRunning" } satisfies SyncEnqueued);
+    await confirmSync(userEvent.setup());
+
+    expect(await screen.findByText(RUN_WAS_NOT_STARTED)).toBeDefined();
+    expect(screen.queryByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeNull();
+  });
+
+  test("an accepted run says it started until the run stops, then reads the counts again", async () => {
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderLive();
+
+    onRoute("POST", RUN, { jobId: "run-1", refusal: "none" } satisfies SyncEnqueued);
+    onRoute("GET", "job-status/run-1", { id: "run-1", status: "running" });
+    await confirmSync(user);
+
+    expect(await screen.findByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeDefined();
+    expect(callsTo("POST", RUN)[0]?.body).toEqual({ alsoMonitor: false });
+    await waitFor(() => {
+      expect(callsTo("GET", PREVIEW)).toHaveLength(2);
+    });
+
+    onRoute("GET", "job-status/run-1", { id: "run-1", status: "completed" });
+    await advance(10_000);
+
+    await waitFor(() => {
+      expect(screen.queryByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeNull();
+    });
+    await waitFor(() => {
+      expect(callsTo("GET", PREVIEW)).toHaveLength(3);
+    });
   });
 });
 
@@ -649,57 +675,25 @@ describe("nothing the host says about the run reaches a reader", () => {
     progress: 7013,
   };
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   test("a job status carrying its summary, sub-task and progress renders none of them", async () => {
-    fakePollTimer();
-    onRoute("GET", PREVIEW, {
-      view: null,
-      refusal: "none",
-      syncRunning: false,
-    } satisfies SyncPreviewRead);
-
-    function Live() {
-      const sync = useSyncLibrary();
-      return createElement(SyncLibrarySection, {
-        counts: sync.read?.view ?? null,
-        preview: deriveAsyncRegionState(sync.preview),
-        counting: sync.counting,
-        now: NOW,
-        onCount: sync.count,
-        sharedReason: null,
-        noConnection: sync.read?.refusal === "noInstanceConnected",
-        syncRunning: sync.syncRunning,
-        starting: sync.starting,
-        started: sync.started,
-        refused: sync.refused,
-        monitorAlso: sync.monitorAlso,
-        onMonitorAlso: sync.chooseMonitorAlso,
-        onSync: sync.sync,
-      });
-    }
-
-    const host = await renderNode(createElement(Live));
-    await nextTask();
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, NO_COUNTS);
+    await renderLive();
 
     onRoute("POST", PREVIEW, { jobId: "job-4", refusal: "none" });
-    await press(host.querySelector("button") ?? undefined);
-    await nextTask();
-
     onRoute("GET", "job-status/job-4", {
       id: "job-4",
       status: "running",
       error: null,
       ...HOST_SAID,
     });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
+    await user.click(countButton());
+    await advance(POLL_MS);
+    await waitFor(() => {
+      expect(callsTo("GET", "job-status/job-4").length).toBeGreaterThan(1);
     });
-    await nextTask();
 
-    const shown = `${host.textContent}${document.body.textContent}`;
+    const shown = document.body.textContent;
     for (const fragment of [HOST_SAID.summary, HOST_SAID.subTask, String(HOST_SAID.progress)]) {
       expect(shown).not.toContain(fragment);
     }
@@ -707,17 +701,17 @@ describe("nothing the host says about the run reaches a reader", () => {
 });
 
 describe("the section's own sentences", () => {
-  test("it states what a run registers and what a reader can do about the skipped row", async () => {
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
+  test("it states what a run registers and what a reader can do about the skipped row", () => {
+    render(section({ counts: COUNTS, preview: CONTENT }));
 
-    expect(host.textContent).toContain(SYNC_REGISTERS_THE_SCENES_YOU_OWN);
-    expect(host.textContent).toContain(SYNC_SKIPPED_CANNOT_BE_REGISTERED);
+    expect(screen.getByText(SYNC_REGISTERS_THE_SCENES_YOU_OWN)).toBeDefined();
+    expect(screen.getByText(SYNC_SKIPPED_CANNOT_BE_REGISTERED, { exact: false })).toBeDefined();
   });
 
-  test("the four count rows carry their labels in order", async () => {
-    const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
+  test("the four count rows carry their labels in order", () => {
+    render(section({ counts: COUNTS, preview: CONTENT }));
 
-    expect(countRows(host).map((row) => row.label)).toEqual([
+    expect(countRows().map((row) => row.label)).toEqual([
       SYNC_NOT_YET_IN_WHISPARR,
       SYNC_ALREADY_IN_WHISPARR,
       SYNC_NO_FILE_RECORDED,
@@ -726,10 +720,10 @@ describe("the section's own sentences", () => {
   });
 });
 
-test("the section asks for one accent control, and it is the one that syncs", async () => {
-  const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
+test("the section asks for one accent control, and it is the one that syncs", () => {
+  render(section({ counts: COUNTS, preview: CONTENT }));
 
-  const buttons = [...host.querySelectorAll("button")];
+  const buttons = screen.getAllByRole("button");
   expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
   // Keyed on the shared control's variant, so the switch the toggle draws is not counted as one.
   const accent = buttons.filter(
@@ -739,13 +733,10 @@ test("the section asks for one accent control, and it is the one that syncs", as
   expect(accent[0].textContent).toContain(SYNC_LIBRARY);
 });
 
-test("a hairline closes the counts off from the run they describe", async () => {
-  const host = await renderNode(section({ counts: COUNTS, preview: CONTENT }));
+test("a hairline closes the counts off from the run they describe", () => {
+  render(section({ counts: COUNTS, preview: CONTENT }));
 
-  const sync = [...host.querySelectorAll("button")].find((button) =>
-    button.textContent.startsWith(SYNC_LIBRARY),
-  );
-  const divided = sync?.closest(".border-t");
+  const divided = syncButton().closest(".border-t");
   expect(divided, "the run is separated from the counts by spacing alone").not.toBeNull();
   expect([...(divided?.classList ?? [])]).toEqual(
     expect.arrayContaining(["border-t", "border-border"]),

@@ -21,9 +21,7 @@ import {
 import {
   whisparrSyncBulkMonitor,
   whisparrSyncGetConnectionOffer,
-  type EntityMonitoringView,
   type LibraryCardKind,
-  type WhisparrConnectionOffer,
   type WhisparrEntityKind,
 } from "../wire";
 import { BulkMonitorChoice } from "./BulkMonitorChoice";
@@ -51,8 +49,7 @@ export async function monitorSelected(
     return { cancelled: true };
   }
 
-  // Read of the connection, naming no entity: the sampled entity's own state is never read from
-  // it.
+  // The connection is read rather than any entity in the selection.
   const offer = await offeredFor(kind);
 
   const chosen = await presentOverlay<BulkMonitorAction>((finish) =>
@@ -159,28 +156,8 @@ async function stated(reason: string, count: number): Promise<void> {
 async function offeredFor(kind: WhisparrEntityKind): Promise<BulkMonitorOffer> {
   try {
     const { data: connection } = await whisparrSyncGetConnectionOffer({ throwOnError: true });
-    return bulkMonitorActions(asMonitoringView(kind, connection));
+    return bulkMonitorActions(kind, connection.configured);
   } catch {
-    // Nothing was read, so nothing is known about the connection either.
     return { actions: [], reason: BULK_ACTIONS_COULD_NOT_BE_OFFERED };
   }
-}
-
-/**
- * The connection's facts in the shape the menu reads.
- *
- * Every entity-shaped member carries what the menu treats as unset: it rebuilds both monitored
- * states itself, and a refusal one entity earned is not a fact about a selection.
- */
-function asMonitoringView(
-  kind: WhisparrEntityKind,
-  connection: WhisparrConnectionOffer,
-): EntityMonitoringView {
-  return {
-    kind,
-    present: null,
-    monitored: false,
-    refusal: connection.configured ? "none" : "notConfigured",
-    scope: null,
-  };
 }

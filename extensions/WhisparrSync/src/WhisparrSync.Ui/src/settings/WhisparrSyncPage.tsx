@@ -17,8 +17,7 @@ import { ImportBehaviorSection } from "./ImportBehaviorSection";
 import { ImportWebhookSection } from "./ImportWebhookSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { testsStoredConnection, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
-import { useSettingsDraft } from "./useSettingsDraft";
-import type { SaveState } from "./settingsDraftStore";
+import { useSettingsDraft, type SaveState } from "./useSettingsDraft";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useSyncLibrary } from "./useSyncLibrary";
@@ -34,17 +33,17 @@ import { useRegistration } from "./useRegistration";
  * Tailwind token classes only, because the host's Tailwind JIT never scans this bundle.
  */
 export function WhisparrSyncPage() {
-  const { state, editAddress, editKey, clearStoredKey, editBehavior, discard, test, save } =
-    useSettingsDraft();
+  const settings = useSettingsDraft();
   const registration = useRegistration();
   const banner = useImportBanner();
   const agreement = useFolderAgreement();
   const sync = useSyncLibrary();
-  const unsaved = unsavedFields(state.settings, state.draft);
+  const unsaved = unsavedFields(settings.settings, settings.draft);
   const now = useNow();
 
   // One reason stated once, rather than the same sentence beside each control that shares it.
-  const sharedReason = state.settings === null ? reasonNothingIsReadable(state.readError) : null;
+  const sharedReason =
+    settings.settings === null ? reasonNothingIsReadable(settings.readError) : null;
 
   return (
     // The bar is fixed to the viewport and covers the foot of the page, and the host's padding
@@ -69,17 +68,17 @@ export function WhisparrSyncPage() {
       )}
 
       <ConnectionSection
-        settings={state.settings}
-        readFailed={state.read.failed}
-        draft={state.draft}
-        test={state.test}
-        testsStored={testsStoredConnection(state.settings, state.draft)}
+        settings={settings.settings}
+        readFailed={settings.readFailed}
+        draft={settings.draft}
+        test={settings.test}
+        testsStored={testsStoredConnection(settings.settings, settings.draft)}
         sharedReason={sharedReason}
         now={now}
-        onAddressChange={editAddress}
-        onKeyChange={editKey}
-        onClearStoredKey={clearStoredKey}
-        onTest={test}
+        onAddressChange={settings.editAddress}
+        onKeyChange={settings.editKey}
+        onClearStoredKey={settings.clearStoredKey}
+        onTest={settings.runTest}
       />
 
       <ImportWebhookSection
@@ -96,9 +95,9 @@ export function WhisparrSyncPage() {
       />
 
       <ImportBehaviorSection
-        behavior={state.draft.upgradeBehavior}
+        behavior={settings.draft.upgradeBehavior}
         sharedReason={sharedReason}
-        onChange={editBehavior}
+        onChange={settings.editBehavior}
       />
 
       <SyncLibrarySection
@@ -120,17 +119,17 @@ export function WhisparrSyncPage() {
 
       <SaveBar
         dirty={unsaved.length > 0}
-        saving={state.save.status === "saving"}
-        canSave={state.settings !== null}
+        saving={settings.save.status === "saving"}
+        canSave={settings.settings !== null}
         summary={
           <>
             <div className="text-sm font-semibold text-foreground">{UNSAVED_CHANGES}</div>
             <div className="mt-0.5 text-xs text-secondary">{unsavedSummary(unsaved)}</div>
           </>
         }
-        outcome={saveOutcome(state.save)}
-        onSave={save}
-        onDiscard={discard}
+        outcome={saveOutcome(settings.save)}
+        onSave={settings.saveDraft}
+        onDiscard={settings.discard}
       />
     </div>
   );

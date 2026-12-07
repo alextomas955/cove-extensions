@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-// Two things this surface deliberately does not do. The second needs a recorded transport,
-// because what is under test is how many requests leave the browser between a press and the
-// enqueue.
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
+// What is under test is how many requests leave the browser between a press and the enqueue, so it
+// needs a recorded transport.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
-import { hostCalls, onRoute, resetHost } from "../common/lib/testHost";
-import { press, render } from "../common/lib/testRender";
+import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { withQueryClient } from "../common/lib/testQueryClient";
 import { selectionActionsFor } from "./missingSelectionLogic";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -29,41 +29,42 @@ beforeEach(() => {
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "ext:missing-bulk:1", refusal: "none" });
 });
 
-// The generated client reads a reply across more microtask turns than one act flushes, and every
-// scripted reply has settled by the next task.
-async function settle(): Promise<void> {
-  await act(() => new Promise((resume) => setTimeout(resume, 0)));
-}
+afterEach(cleanup);
 
 // The whole path a reader takes: tick every scene through Select all, then send that selection.
 function Probe() {
   const missing = useMissing("studio", 7, { page: 1, sort: null, q: "", filters: {} });
   const loaded = (missing.state.view?.cards ?? []).map((card) => card.providerSceneId);
-  return createElement("button", {
-    type: "button",
-    onClick: () => {
-      const selectAll = selectionActionsFor(loaded, new Set());
-      missing.monitorSelection(selectAll[0].resulting);
-    },
-  });
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const selectAll = selectionActionsFor(loaded, new Set());
+        missing.monitorSelection(selectAll[0].resulting);
+      }}
+    >
+      {`Monitor ${String(loaded.length)} scenes`}
+    </button>
+  );
 }
 
 describe("no server-side re-derivation runs before a bulk action", () => {
   it("enqueues the ids the loaded page carried, with no catalogue read in between", async () => {
-    const container = await render(createElement(Probe));
-    await settle();
+    const user = userEvent.setup();
+    render(withQueryClient(<Probe />));
+    const send = await screen.findByRole("button", { name: "Monitor 2 scenes" });
 
     // The tab's own first read. Everything after the press is what this case counts.
-    expect(hostCalls.filter((request) => request.method === "GET")).toHaveLength(1);
+    expect(callsTo("GET", MISSING)).toHaveLength(1);
     const before = hostCalls.length;
 
-    await press(container.querySelector("button") ?? undefined);
-    await settle();
+    await user.click(send);
+    await waitFor(() => {
+      expect(callsTo("POST", `${MISSING}/bulk-monitor`)).toHaveLength(1);
+    });
 
     const afterThePress = hostCalls.slice(before);
     expect(afterThePress).toHaveLength(1);
-    expect(afterThePress[0].method).toBe("POST");
-    expect(afterThePress[0].route).toBe("entity/studio/7/missing/bulk-monitor");
     // The scenes the one loaded page answered with, and no page was read to find them.
     expect(afterThePress[0].body).toEqual({
       providerSceneIds: ["scene-a", "scene-b"],

@@ -10,10 +10,8 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
-  ACTION_ABSENT_IN_THIS_VERSION,
   allScenesConfirmation,
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
@@ -72,7 +70,7 @@ function EntityMonitorControl({
   kind,
   coveId,
 }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
-  const { state, act } = useMonitoring(kind, coveId);
+  const monitoring = useMonitoring(kind, coveId);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
     item: MonitorMenuItem;
@@ -81,13 +79,15 @@ function EntityMonitorControl({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const placement = useAnchoredTo(triggerRef);
 
-  const view = state.view;
+  const view = monitoring.view;
   const monitored = view?.monitored === true;
   const name = monitored ? WHISPARR_MONITORED : WHISPARR_NOT_MONITORED;
-  const region = deriveAsyncRegionState(state.read);
+  const region = deriveAsyncRegionState(monitoring.read);
+  // The tint and the tick wait for an answer. The mark is drawn whatever the read answers.
+  const showsMonitored = region.status === "content" && monitored;
 
   // The action or the read that follows it, so no second gesture starts before the first settles.
-  const inFlight = state.acting || (state.read.reading && view !== null);
+  const inFlight = monitoring.acting || (monitoring.read.reading && view !== null);
   const menu = view === null ? null : monitorMenu(view, inFlight);
 
   // A reason disables and an absent reason enables, so the control cannot be dimmed with nothing
@@ -103,21 +103,13 @@ function EntityMonitorControl({
   // A press refusal outranks the view's own. Which refusal speaks where is decided in
   // `controlNotice` alone.
   const outcome = controlNotice({
-    failed: state.actionFailed,
-    refusal: state.actionRefusal ?? view?.refusal ?? null,
-    skip: state.actionSkip,
+    failed: monitoring.actionFailed,
+    refusal: monitoring.actionRefusal ?? view?.refusal ?? null,
+    skip: monitoring.actionSkip,
   });
-
-  const items = (menu?.items ?? []).map((item) =>
-    routeFor(item, monitored) === null
-      ? { ...item, reason: item.reason ?? ACTION_ABSENT_IN_THIS_VERSION }
-      : item,
-  );
 
   // One representation of "the menu is on screen", so the notice's two homes cannot both render.
   const openMenu = open ? menu : null;
-
-  const mark = <WhisparrMark className="relative h-5 w-5" />;
 
   return (
     <div>
@@ -140,45 +132,33 @@ function EntityMonitorControl({
           setOpen(!open);
         }}
       >
-        <AsyncRegion
-          state={region}
-          // The mark is the same whatever the read answers, so it is drawn before the read and
-          // after a failed one. Only the monitored tint and tick wait for an answer.
-          reading={mark}
-          empty={mark}
-          failed={mark}
-          content={
-            <>
-              {monitored ? (
-                // The mark is a filled two-tone disc, so it can neither invert on a fill nor dim. A
-                // tint behind it lifts the border without competing with the mark's own colour.
-                <span className="absolute inset-0 rounded-lg bg-accent/10" />
-              ) : null}
-              {mark}
-              {monitored ? (
-                <svg
-                  viewBox="0 0 24 24"
-                  className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-card text-accent"
-                  aria-hidden="true"
-                  focusable="false"
-                  role="presentation"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
-              ) : null}
-            </>
-          }
-        />
+        {showsMonitored ? (
+          // The mark is a filled two-tone disc, so it can neither invert on a fill nor dim. A tint
+          // behind it lifts the border without competing with the mark's own colour.
+          <span className="absolute inset-0 rounded-lg bg-accent/10" />
+        ) : null}
+        <WhisparrMark className="relative h-5 w-5" />
+        {showsMonitored ? (
+          <svg
+            viewBox="0 0 24 24"
+            className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-card text-accent"
+            aria-hidden="true"
+            focusable="false"
+            role="presentation"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        ) : null}
       </button>
 
       {openMenu === null ? null : (
         <EntityMonitorMenu
-          menu={{ ...openMenu, items }}
+          menu={openMenu}
           label={name}
           triggerRef={triggerRef}
           // Inside the menu's own container, so it sits below the rows it reports on rather than
@@ -188,12 +168,11 @@ function EntityMonitorControl({
           // been read back, so what the reader sees next is what the instance answered.
           onSelect={(item) => {
             const route = routeFor(item, monitored);
-            if (route === null) return;
             if (marksTheBackCatalogue(item)) {
               setConfirming({ item, route });
               return;
             }
-            act(route, bodyFor(item));
+            monitoring.act(route, bodyFor(item));
           }}
           onClose={() => {
             setOpen(false);
@@ -214,7 +193,7 @@ function EntityMonitorControl({
               confirmLabel={confirming.item.label}
               message={allScenesConfirmation(1)}
               onConfirm={() => {
-                act(confirming.route, bodyFor(confirming.item));
+                monitoring.act(confirming.route, bodyFor(confirming.item));
                 setConfirming(null);
               }}
               onCancel={() => {

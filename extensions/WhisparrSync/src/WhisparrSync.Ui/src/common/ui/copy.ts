@@ -66,10 +66,6 @@ export const MONITORING_COULD_NOT_BE_READ = "Couldn't read this from Whisparr.";
 export const ACTION_DID_NOT_REACH_WHISPARR =
   "Cove could not carry that out. Nothing here was changed; try again shortly.";
 
-/** An action this build of the extension does not carry out. */
-export const ACTION_ABSENT_IN_THIS_VERSION =
-  "This version of Whisparr Sync does not carry out this action.";
-
 /** The narrower monitor scope. */
 export const SCOPE_FUTURE_SCENES = "New releases only";
 
@@ -110,9 +106,9 @@ export const REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE =
  */
 export const STOP_MONITORING_IN_WHISPARR = "Stop monitoring in Whisparr";
 
-/** Nothing could be offered, because what the connected Whisparr can do was not read. */
+/** Nothing could be offered, because the connection could not be read. */
 export const BULK_ACTIONS_COULD_NOT_BE_OFFERED =
-  "Couldn't read what this Whisparr can do. Try again shortly.";
+  "Couldn't read the connection to Whisparr. Try again shortly.";
 
 /**
  * Why a selection larger than the bound did nothing.
@@ -493,27 +489,6 @@ export function groupThousands(n: number): string {
  */
 export function catalogueStillArriving(listed: number, counted: number): string {
   return `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} so far.`;
-}
-
-/** The placeholder in a facet menu's search box. */
-export const FACET_MENU_SEARCH = "Search values";
-
-/** What a facet menu reads when nothing it holds matches, its values having not been looked up. */
-export const FACET_MENU_NO_MATCHES = "No values in this menu match.";
-
-/** What a facet menu reads while the source is being asked for the values that match. */
-export const FACET_VALUES_ASKING = "Looking for matching values.";
-
-/** What a facet menu reads when the source answered and matched nothing. */
-export const FACET_VALUES_NONE_MATCH = "The metadata source lists no value matching this.";
-
-/** What a facet menu reads when the lookup did not answer. */
-export const FACET_VALUES_NOT_READ =
-  "The values could not be read. That is not the same as the source listing none that match.";
-
-/** The accessible name of a facet menu's search box, which the menu's own name leads. */
-export function facetMenuSearchLabel(menuLabel: string): string {
-  return `Search ${menuLabel.toLowerCase()} values`;
 }
 
 /** How many scenes are ticked. */

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // A DOM is needed because what is under test is what a mounted hook sends, not what a helper
-// returns. The host's authenticated fetch stands in, because it resolves only inside a consuming
-// bundle.
-import { test, expect, vi, beforeEach } from "vitest";
-import { act, createElement } from "react";
+// returns.
+import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
-import { hostCalls, onRoute, resetHost } from "../common/lib/testHost";
-import { render } from "../common/lib/testRender";
+import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { jsonResponse } from "../common/lib/testResponses";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import type { MissingPageView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -19,17 +20,29 @@ const SECOND_SCENE = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 const MISSING = "entity/studio/42/missing";
 const STARTED = { jobId: "job-1", refusal: "none" };
 
-beforeEach(() => {
-  resetHost();
-  onRoute("GET", MISSING, {
-    cards: [],
+function pageAnswer(page: number, cards: string[] = []): MissingPageView {
+  return {
+    cards: cards.map((providerSceneId) => ({
+      providerSceneId,
+      title: "A Scene",
+      releaseDate: null,
+      coverUrl: null,
+      sceneUrl: null,
+      studioName: null,
+      description: null,
+      performers: [],
+      tags: [],
+      performerCount: 0,
+      tagCount: 0,
+      state: "notAdded",
+    })),
     catalogueSize: 0,
     sizeIsLowerBound: false,
     instanceCatalogueCount: 0,
     providerCatalogueCount: null,
-    page: 1,
+    page,
     perPage: 40,
-    lastPage: 1,
+    lastPage: 3,
     rangeFrom: 0,
     rangeTo: 0,
     refusal: "none",
@@ -37,48 +50,52 @@ beforeEach(() => {
     sorts: [],
     sortInForce: "DATE",
     providerName: "a source",
-  });
+  };
+}
+
+beforeEach(() => {
+  resetHost();
+  onRoute("GET", MISSING, pageAnswer(1));
   onRoute("POST", `${MISSING}/bulk-monitor`, STARTED);
   onRoute("POST", `${MISSING}/monitor-all`, STARTED);
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/monitor`, { state: "monitored", refusal: "none" });
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, { state: "monitored", refusal: "none" });
 });
 
-async function mount(coveId: number) {
-  let latest: ReturnType<typeof useMissing> | null = null;
-  function Probe() {
-    latest = useMissing("studio", coveId, DEFAULT_MISSING_VIEW);
-    return null;
-  }
+afterEach(cleanup);
 
-  await render(createElement(Probe));
-
-  expect(latest, "the hook never committed").not.toBeNull();
-
-  // An accessor, not the first value: the hook hands back a fresh object on every commit, so a
-  // held reference reports the state as it was before the press.
-  return () => latest as unknown as ReturnType<typeof useMissing>;
+function mount(coveId = 42, page = 1) {
+  const client = createTestQueryClient();
+  return renderHook(
+    (props: { coveId: number; page: number }) =>
+      useMissing("studio", props.coveId, { ...DEFAULT_MISSING_VIEW, page: props.page }),
+    {
+      initialProps: { coveId, page },
+      wrapper: ({ children }) => withQueryClient(children, client),
+    },
+  );
 }
 
-// Lets the replies to everything the verb set off settle: the generated client reads a reply across
-// more microtask turns than one act flushes, and every scripted reply has settled by the next task.
-async function pressing(verb: () => void): Promise<void> {
-  await act(async () => {
-    verb();
-    await new Promise((resume) => setTimeout(resume, 0));
+async function mounted(coveId = 42) {
+  const hook = mount(coveId);
+  await waitFor(() => {
+    expect(hook.result.current.state.view).not.toBeNull();
   });
+  return hook;
 }
 
 const posted = () => hostCalls.filter((call) => call.method === "POST");
 
 test("the selection asks for the bulk route and carries exactly the ticked scenes", async () => {
-  const missing = await mount(42);
+  const { result } = await mounted();
 
-  await pressing(() => {
-    missing().monitorSelection([FIRST_SCENE, SECOND_SCENE]);
+  act(() => {
+    result.current.monitorSelection([FIRST_SCENE, SECOND_SCENE]);
   });
 
-  expect(posted()).toHaveLength(1);
+  await waitFor(() => {
+    expect(posted()).toHaveLength(1);
+  });
   expect(posted()[0].route).toBe("entity/studio/42/missing/bulk-monitor");
   expect(posted()[0].body).toEqual({
     providerSceneIds: [FIRST_SCENE, SECOND_SCENE],
@@ -89,13 +106,15 @@ test("the selection asks for the bulk route and carries exactly the ticked scene
 // The same route and the same selection, differing only in the verb, so a reader who ticked a page
 // and changed their mind is not sent to another surface to undo it.
 test("unmonitoring the selection asks the same route with the other verb", async () => {
-  const missing = await mount(42);
+  const { result } = await mounted();
 
-  await pressing(() => {
-    missing().unmonitorSelection([FIRST_SCENE, SECOND_SCENE]);
+  act(() => {
+    result.current.unmonitorSelection([FIRST_SCENE, SECOND_SCENE]);
   });
 
-  expect(posted()).toHaveLength(1);
+  await waitFor(() => {
+    expect(posted()).toHaveLength(1);
+  });
   expect(posted()[0].route).toBe("entity/studio/42/missing/bulk-monitor");
   expect(posted()[0].body).toEqual({
     providerSceneIds: [FIRST_SCENE, SECOND_SCENE],
@@ -106,16 +125,18 @@ test("unmonitoring the selection asks the same route with the other verb", async
 // The entity route registers the scenes the library holds, and every scene on this tab is one it
 // does not, so a call from here would act on the opposite set.
 test("nothing the tab sends reaches the whole-entity route", async () => {
-  const missing = await mount(42);
+  const { result } = await mounted();
 
-  await pressing(() => {
-    missing().monitorSelection([FIRST_SCENE, SECOND_SCENE]);
-    missing().monitorScene(FIRST_SCENE);
-    missing().searchScene(FIRST_SCENE);
-    missing().refresh();
+  act(() => {
+    result.current.monitorSelection([FIRST_SCENE, SECOND_SCENE]);
+    result.current.monitorScene(FIRST_SCENE);
+    result.current.searchScene(FIRST_SCENE);
+    result.current.refresh();
   });
 
-  expect(posted()).toHaveLength(3);
+  await waitFor(() => {
+    expect(posted()).toHaveLength(3);
+  });
   expect(hostCalls.filter((call) => call.route.endsWith("add-all-missing"))).toEqual([]);
 });
 
@@ -124,23 +145,98 @@ test("nothing the tab sends reaches the whole-entity route", async () => {
 // reader who pressed it can read it.
 test("a refused monitor-all keeps its reason instead of going back to rest", async () => {
   onRoute("POST", `${MISSING}/monitor-all`, { jobId: null, refusal: "noInstanceConnected" });
-  const missing = await mount(42);
+  const { result } = await mounted();
 
-  await pressing(() => {
-    missing().monitorAll();
+  act(() => {
+    result.current.monitorAll();
   });
 
-  expect(missing().state.bulk).toEqual({ kind: "refused", refusal: "noInstanceConnected" });
+  await waitFor(() => {
+    expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "noInstanceConnected" });
+  });
 });
 
 // The control on the case above: a press that named a job is still waiting, so a state left at
 // rest there would not tell a wiped refusal from an unstarted run.
 test("a monitor-all that named a job is waiting rather than refused", async () => {
-  const missing = await mount(42);
+  const { result } = await mounted();
 
-  await pressing(() => {
-    missing().monitorAll();
+  act(() => {
+    result.current.monitorAll();
   });
 
-  expect(missing().state.bulk).toEqual({ kind: "started", jobId: "job-1" });
+  await waitFor(() => {
+    expect(result.current.state.bulk).toEqual({ kind: "started", jobId: "job-1" });
+  });
+});
+
+// A read in flight over content keeps the content, so the grid never blanks between pages.
+test("keeps the previous page on screen while the next one is read", async () => {
+  let releaseSecond: () => void = () => undefined;
+  onRoute("GET", MISSING, (call) =>
+    call.query.get("page") === "2"
+      ? new Promise<Response>((resolve) => {
+          releaseSecond = () => void jsonResponse(pageAnswer(2)).then(resolve);
+        })
+      : jsonResponse(pageAnswer(1)),
+  );
+  const hook = await mounted();
+
+  hook.rerender({ coveId: 42, page: 2 });
+
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING).map((call) => call.query.get("page"))).toEqual(["1", "2"]);
+  });
+  expect(hook.result.current.state.view?.page).toBe(1);
+  expect(hook.result.current.state.read).toEqual({
+    reading: true,
+    failed: false,
+    hasContent: true,
+  });
+
+  act(() => {
+    releaseSecond();
+  });
+  await waitFor(() => {
+    expect(hook.result.current.state.view?.page).toBe(2);
+  });
+});
+
+test("does not keep another entity's page on screen while this one is read", async () => {
+  onRoute("GET", "entity/studio/43/missing", () => new Promise<Response>(() => undefined));
+  const hook = await mounted();
+
+  hook.rerender({ coveId: 43, page: 1 });
+
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/43/missing")).toHaveLength(1);
+  });
+  expect(hook.result.current.state.view).toBeNull();
+  expect(hook.result.current.state.read).toEqual({
+    reading: true,
+    failed: false,
+    hasContent: false,
+  });
+});
+
+// The pill holds what the press answered until the read it set off lands, then follows that read.
+test("a card press that took reads the page again and gives way to it", async () => {
+  onRoute("GET", MISSING, pageAnswer(1, [FIRST_SCENE]));
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.monitorScene(FIRST_SCENE);
+  });
+
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(2);
+  });
+  await waitFor(() => {
+    expect(result.current.state.cardActions[FIRST_SCENE]).toEqual({
+      inFlight: null,
+      optimistic: null,
+      refusal: null,
+      failed: false,
+    });
+  });
 });

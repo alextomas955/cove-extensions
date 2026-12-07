@@ -53,6 +53,32 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
   };
 }
 
+/** What the form holds before anything has arrived to seed it. */
+const EMPTY_DRAFT: SettingsDraft = {
+  address: "",
+  apiKey: "",
+  keyCleared: false,
+  upgradeBehavior: null,
+};
+
+/**
+ * The draft the form shows: the edit when there is one, else what is stored, else an empty form.
+ *
+ * An edit made before the stored values arrived still takes the stored replacement behaviour. Null
+ * there means not read yet, not chosen, and the control stays disabled while it is null.
+ */
+export function shownDraft(
+  edit: SettingsDraft | null,
+  view: WhisparrSyncSettingsView | null,
+): SettingsDraft {
+  if (edit === null) {
+    return view === null ? EMPTY_DRAFT : draftFor(view);
+  }
+  return edit.upgradeBehavior === null && view !== null
+    ? { ...edit, upgradeBehavior: view.upgradeBehavior }
+    : edit;
+}
+
 /**
  * The members a save would write, or none at all while no settings have arrived. An address that
  * differs from the stored one only by case or a trailing separator is not one of them, as the
