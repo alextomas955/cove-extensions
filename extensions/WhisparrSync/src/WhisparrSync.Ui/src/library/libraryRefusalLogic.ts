@@ -19,9 +19,12 @@ import type { LibraryStatusRefusalKind } from "../wire";
  */
 export type LibraryPageRefusal = LibraryStatusRefusalKind | "statusCouldNotBeRead";
 
-// Total by type, so a reason added to either vocabulary fails the build rather than compiling with
-// no decision made about it.
-/** The sentence each refusal states beside the control's name, or null where the page was answered. */
+/**
+ * The sentence each refusal states beside the control's name, or null where the page was answered.
+ *
+ * Total by type, so a reason added to either vocabulary fails the build rather than compiling with
+ * no decision made about it.
+ */
 export const LIBRARY_REFUSAL_SENTENCES: Record<LibraryPageRefusal, string | null> = {
   none: null,
   noInstanceConnected: NO_WHISPARR_CONNECTED,
