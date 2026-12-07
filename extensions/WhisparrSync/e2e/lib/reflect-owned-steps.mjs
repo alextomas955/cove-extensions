@@ -1,10 +1,10 @@
 // The steps a spec takes to get a reflect-owned run started.
 //
 // None of these asserts anything about the folder this product hands an instance. They turn the
-// instance's hard-link setting on, monitor the seeded studio and press the row: the
-// arrangement a spec needs before its own assertions begin. A copy in every spec that drives a run
-// drifts, and a drifted copy is a spec doing something slightly different from the one beside it for
-// no reason anybody chose.
+// instance's hard-link setting on, monitor the seeded studio and press the row: the arrangement a
+// spec needs before its own assertions begin. A copy in every spec that drives a run drifts, and a
+// drifted copy is a spec doing something slightly different from the one beside it for no reason
+// anybody chose.
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import {
