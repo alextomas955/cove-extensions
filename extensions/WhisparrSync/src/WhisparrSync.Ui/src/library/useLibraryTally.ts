@@ -29,11 +29,7 @@ export interface LibraryTallyState {
 }
 
 const NOTHING: LibraryTallyState = {
-  tally: {
-    states: { monitored: 0, unmonitored: 0, notAdded: 0, excluded: 0, statusUnknown: 0 },
-    inLibrary: 0,
-    counted: 0,
-  },
+  tally: tallyReadings([]),
   registered: 0,
   answered: 0,
   source: null,

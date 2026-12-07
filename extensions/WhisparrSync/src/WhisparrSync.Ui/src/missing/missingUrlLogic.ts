@@ -50,7 +50,7 @@ export function writeMissingView(search: string, view: MissingView): string {
   set(params, MISSING_URL_KEYS.q, view.q === "" ? null : view.q);
   set(params, MISSING_URL_KEYS.page, view.page <= 1 ? null : String(view.page));
   set(params, MISSING_URL_KEYS.sort, view.sort);
-  set(params, MISSING_URL_KEYS.filters, writeFilters(view.filters));
+  set(params, MISSING_URL_KEYS.filters, encodeFilters(view.filters));
   return params.toString();
 }
 
@@ -95,11 +95,14 @@ function readFilters(raw: string | null): Readonly<Record<string, string>> {
   return filters;
 }
 
-function writeFilters(filters: Readonly<Record<string, string>>): string | null {
-  // Sorted, so one selection produces one address however the object was built.
-  const pairs = Object.entries(filters)
+/**
+ * `filters` as the one string the address and the page route both carry, or an empty string for
+ * none. Sorted, so one selection encodes the same however the object was built.
+ */
+export function encodeFilters(filters: Readonly<Record<string, string>>): string {
+  return Object.entries(filters)
     .filter(([key, value]) => key !== "" && value !== "")
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(([key, value]) => `${encodeURIComponent(key)}:${encodeURIComponent(value)}`);
-  return pairs.length === 0 ? null : pairs.join(",");
+    .map(([key, value]) => `${encodeURIComponent(key)}:${encodeURIComponent(value)}`)
+    .join(",");
 }

@@ -26,6 +26,20 @@ function notify(view: MissingView): void {
 }
 
 /**
+ * Calls `listener` whenever the browser's history or the host's router moves the address.
+ *
+ * @returns the function that stops the calls
+ */
+export function followAddress(listener: () => void): () => void {
+  window.addEventListener("popstate", listener);
+  window.addEventListener(HOST_LOCATION_CHANGE, listener);
+  return () => {
+    window.removeEventListener("popstate", listener);
+    window.removeEventListener(HOST_LOCATION_CHANGE, listener);
+  };
+}
+
+/**
  * The view the address describes, and a way to change it.
  *
  * The address is rewritten by replacement rather than pushed, so the back button leaves the tab
@@ -43,12 +57,10 @@ export function useMissingUrlState(): [MissingView, (view: MissingView) => void]
     };
 
     subscribers.add(setView);
-    window.addEventListener("popstate", fromTheAddress);
-    window.addEventListener(HOST_LOCATION_CHANGE, fromTheAddress);
+    const stopFollowing = followAddress(fromTheAddress);
     return () => {
       subscribers.delete(setView);
-      window.removeEventListener("popstate", fromTheAddress);
-      window.removeEventListener(HOST_LOCATION_CHANGE, fromTheAddress);
+      stopFollowing();
     };
   }, []);
 
