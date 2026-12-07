@@ -28,7 +28,8 @@ internal static class SceneDetailProjector
                 QualityName: null,
                 QualityProfileName: null,
                 CutoffName: null,
-                ProfileReadDidNotComplete: false);
+                ProfileReadDidNotComplete: false,
+                Source: null);
         }
 
         var held = HeldValuesIn(scene);
@@ -42,7 +43,8 @@ internal static class SceneDetailProjector
             QualityName: held.QualityName,
             QualityProfileName: named.ProfileName,
             CutoffName: named.CutoffName,
-            ProfileReadDidNotComplete: named.ReadDidNotComplete);
+            ProfileReadDidNotComplete: named.ReadDidNotComplete,
+            Source: null);
     }
 
     private readonly record struct HeldValues(string? QualityName, int? QualityProfileId);

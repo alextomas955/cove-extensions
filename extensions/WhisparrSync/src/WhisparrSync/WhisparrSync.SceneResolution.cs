@@ -17,7 +17,7 @@ public sealed partial class WhisparrSync
     private sealed record SceneExclusionGround(SceneVerbTarget Resolved, SceneExclusionLookup Held);
 
     private static SceneDetailView NothingWasSent(SceneRefusalKind refusal)
-        => new(refusal, false, null, null, null, null, null, false);
+        => new(refusal, false, null, null, null, null, null, false, null);
 
     private static SceneActionResult ActionRefused(SceneRefusalKind refusal) => new(refusal, false);
 

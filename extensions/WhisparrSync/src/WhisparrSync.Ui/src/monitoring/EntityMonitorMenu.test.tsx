@@ -26,6 +26,7 @@ function viewOf(overrides: Partial<EntityMonitoringView>): EntityMonitoringView 
     monitored: false,
     refusal: "none",
     scope: null,
+    source: null,
     ...overrides,
   };
 }

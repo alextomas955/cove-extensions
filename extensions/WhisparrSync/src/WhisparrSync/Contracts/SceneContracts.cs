@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Contracts;
 
@@ -136,6 +137,11 @@ public sealed record SceneActionResult(
 /// read answered nothing while the scene read succeeded, so the two profile-derived values are
 /// absent for a reason that is not about the scene.
 /// </para>
+/// <para>
+/// <c>Source</c> is the metadata source the instance identifies scenes by. It is carried with a
+/// refusal about the scene's own links, so the sentence can name the source a link is missing from,
+/// and is null on every other answer.
+/// </para>
 /// </remarks>
 public sealed record SceneDetailView(
     SceneRefusalKind Refusal,
@@ -145,4 +151,5 @@ public sealed record SceneDetailView(
     string? QualityName,
     string? QualityProfileName,
     string? CutoffName,
-    bool ProfileReadDidNotComplete);
+    bool ProfileReadDidNotComplete,
+    MetadataSource? Source);

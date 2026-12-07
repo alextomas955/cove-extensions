@@ -4,7 +4,7 @@
  * A reason disables a control and a null reason enables it, so a disabled control with no stated
  * reason is unrepresentable. At most one control takes the primary variant for any input.
  */
-import type { SceneDetailView, SceneRefusalKind } from "../wire";
+import type { MetadataSource, SceneDetailView, SceneRefusalKind } from "../wire";
 import type { WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
 import { deriveState } from "../common/ui/stateVocabularyLogic";
 import {
@@ -15,7 +15,7 @@ import {
   MONITOR_IN_WHISPARR,
   MONITORING_COULD_NOT_BE_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  NO_IDENTITY_IN_THIS_NAMESPACE,
+  noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
   SCENE_ADD,
   SCENE_EXCLUDE,
@@ -32,6 +32,9 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
+
+// Where the answer named no source, so the sentence names none either.
+const NO_LINK_IN_AN_UNNAMED_SOURCE = noLinkFromTheInstanceSource("scene", null);
 
 export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
 
@@ -88,7 +91,7 @@ export interface SceneReadRefusal {
 const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
-  noIdentityInThisNamespace: NO_IDENTITY_IN_THIS_NAMESPACE,
+  noIdentityInThisNamespace: NO_LINK_IN_AN_UNNAMED_SOURCE,
   severalIdentitiesInThisNamespace: SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
   didNotReachWhisparr: WHISPARR_STATUS_COULD_NOT_BE_READ,
   instanceRefused: INSTANCE_REFUSED,
@@ -124,7 +127,7 @@ const PLACE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, VerbRefusalPlace> = {
 const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
-  noIdentityInThisNamespace: NO_IDENTITY_IN_THIS_NAMESPACE,
+  noIdentityInThisNamespace: NO_LINK_IN_AN_UNNAMED_SOURCE,
   severalIdentitiesInThisNamespace: SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
   didNotReachWhisparr: ACTION_DID_NOT_REACH_WHISPARR,
   instanceRefused: INSTANCE_REFUSED,
@@ -193,9 +196,23 @@ export interface SceneControlInput {
   readonly searchIsWithWhisparr: boolean;
 }
 
-export function sceneReadRefusal(kind: SceneRefusalKind): SceneReadRefusal {
-  const sentence = SENTENCE_FOR_A_READ_REFUSAL[kind];
+export function sceneReadRefusal(
+  kind: SceneRefusalKind,
+  source: MetadataSource | null,
+): SceneReadRefusal {
+  const sentence = namingTheSource(kind, source, SENTENCE_FOR_A_READ_REFUSAL[kind]);
   return { sentence, affectedControls: sentence === null ? 0 : EVERY_CONTROL };
+}
+
+// A missing link is stated against the source the instance reads, which only the answer knows.
+function namingTheSource(
+  kind: SceneRefusalKind,
+  source: MetadataSource | null,
+  sentence: string | null,
+): string | null {
+  return kind === "noIdentityInThisNamespace"
+    ? noLinkFromTheInstanceSource("scene", source)
+    : sentence;
 }
 
 /**
@@ -230,7 +247,10 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
 
   const refusal = input.actionRefusal;
   const place = refusal === null ? "theFactsSayIt" : PLACE_FOR_A_VERB_REFUSAL[refusal];
-  const refused = refusal === null ? null : SENTENCE_FOR_A_VERB_REFUSAL[refusal];
+  const refused =
+    refusal === null
+      ? null
+      : namingTheSource(refusal, view.source, SENTENCE_FOR_A_VERB_REFUSAL[refusal]);
 
   const accent = ACCENT_FILL_IN[state];
   const stateReason = REASON_IN[state];

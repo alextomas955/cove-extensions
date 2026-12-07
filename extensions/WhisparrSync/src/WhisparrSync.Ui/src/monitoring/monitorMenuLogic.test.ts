@@ -49,6 +49,7 @@ function view(
     monitored: false,
     refusal: "none",
     scope: null,
+    source: null,
     ...over,
   };
 }
@@ -206,7 +207,7 @@ describe("a tag", () => {
 describe("one refusal, one sentence", () => {
   it("gives every kind the wire enum carries exactly one sentence, or none for a refusal that is not one", () => {
     for (const kind of MONITOR_REFUSAL_KINDS) {
-      const sentence = describeMonitorRefusal(kind).sentence;
+      const sentence = describeMonitorRefusal(kind, { kind: "studio", source: null }).sentence;
       if (kind === "none") {
         expect(sentence).toBeNull();
       } else {
@@ -219,8 +220,21 @@ describe("one refusal, one sentence", () => {
   it("states the kind the server chose and never a second reason beside it", () => {
     for (const kind of MONITOR_REFUSAL_KINDS) {
       const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false);
-      expect(menu.reason, kind).toBe(describeMonitorRefusal(kind).sentence);
+      expect(menu.reason, kind).toBe(
+        describeMonitorRefusal(kind, { kind: "studio", source: null }).sentence,
+      );
     }
+  });
+
+  it("names the entity and the source a missing link is from", () => {
+    const menu = monitorMenu(
+      view({ kind: "performer", refusal: "noIdentityInThisNamespace", source: "thePornDb" }),
+      false,
+    );
+
+    expect(menu.reason).toBe(
+      "Cove has no ThePornDB link for this performer, and your Whisparr finds performers only by ThePornDB. Link it to ThePornDB in Cove first.",
+    );
   });
 
   it("keeps the control usable for a refusal that was one attempt failing", () => {
@@ -296,16 +310,17 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
   });
 
   it("speaks this extension's own read bound as this extension's, not as Whisparr declining", () => {
-    expect(describeMonitorRefusal("answerTooLargeToRead").sentence).toBe(
-      INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
-    );
+    expect(
+      describeMonitorRefusal("answerTooLargeToRead", { kind: "studio", source: null }).sentence,
+    ).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
     expect(refusalNoticeFor("answerTooLargeToRead")).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
   });
 
   it("speaks an absent entry as an absence, not as Whisparr declining", () => {
-    expect(describeMonitorRefusal("instanceHoldsNoSuchEntity").sentence).toBe(
-      INSTANCE_HOLDS_NO_SUCH_ENTRY,
-    );
+    expect(
+      describeMonitorRefusal("instanceHoldsNoSuchEntity", { kind: "studio", source: null })
+        .sentence,
+    ).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
     expect(refusalNoticeFor("instanceHoldsNoSuchEntity")).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
   });
 

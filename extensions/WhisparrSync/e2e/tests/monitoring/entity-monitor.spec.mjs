@@ -58,8 +58,8 @@ import {
 // constant the component renders would be asserting that a string equals itself.
 const WHISPARR_NOT_MONITORED = "Whisparr, not monitored";
 const WHISPARR_MONITORED = "Whisparr, monitored";
-const NO_IDENTITY_IN_THIS_NAMESPACE =
-  "Whisparr can't identify this entity from the links Cove holds.";
+const NO_STASHDB_LINK_FOR_THIS_STUDIO =
+  "Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.";
 const SCOPE_FUTURE_SCENES = "New releases only";
 const SCOPE_ALL_SCENES = "All scenes";
 const UNMONITOR = "Unmonitor";
@@ -223,7 +223,7 @@ test("the control renders and works on both real detail pages, and the instance 
     "the unreachable studio's detail page",
   );
   const refused = monitorControl(page);
-  const spoken = `${WHISPARR_NOT_MONITORED}, ${NO_IDENTITY_IN_THIS_NAMESPACE}`;
+  const spoken = `${WHISPARR_NOT_MONITORED}, ${NO_STASHDB_LINK_FOR_THIS_STUDIO}`;
   await expect(
     refused,
     `the unreachable studio's control never named its reason within ${READ_SETTLED_BUDGET_MS}ms; the control carries no visible label, so its accessible name is the only name it has`,

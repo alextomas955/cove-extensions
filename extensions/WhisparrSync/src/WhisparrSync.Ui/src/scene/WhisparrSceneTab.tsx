@@ -51,7 +51,7 @@ function SceneSurface({
   scene: SceneDetail;
   view: SceneDetailView;
 }>) {
-  const refusedRead = sceneReadRefusal(view.refusal);
+  const refusedRead = sceneReadRefusal(view.refusal, view.source);
   if (refusedRead.sentence !== null) {
     return (
       <RefusalNotice

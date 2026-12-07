@@ -96,6 +96,7 @@ function view(overrides: Partial<EntityMonitoringView> = {}): EntityMonitoringVi
     monitored: false,
     refusal: "none",
     scope: null,
+    source: null,
     ...overrides,
   };
 }

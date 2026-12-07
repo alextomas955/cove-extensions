@@ -2923,7 +2923,8 @@
           "present",
           "monitored",
           "refusal",
-          "scope"
+          "scope",
+          "source"
         ],
         "type": "object",
         "properties": {
@@ -2949,6 +2950,16 @@
               },
               {
                 "$ref": "#/components/schemas/MonitorScope"
+              }
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataSource"
               }
             ]
           }
@@ -3377,6 +3388,13 @@
             "default": false
           }
         }
+      },
+      "MetadataSource": {
+        "enum": [
+          "stashDb",
+          "thePornDb",
+          null
+        ]
       },
       "MissingBulkEnqueued": {
         "required": [
@@ -4038,7 +4056,8 @@
           "qualityName",
           "qualityProfileName",
           "cutoffName",
-          "profileReadDidNotComplete"
+          "profileReadDidNotComplete",
+          "source"
         ],
         "type": "object",
         "properties": {
@@ -4080,6 +4099,16 @@
           },
           "profileReadDidNotComplete": {
             "type": "boolean"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataSource"
+              }
+            ]
           }
         }
       },

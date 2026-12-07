@@ -10,7 +10,6 @@ import {
   INSTANCE_REFUSED,
   MONITOR_IN_WHISPARR,
   MONITORING_COULD_NOT_BE_READ,
-  NO_IDENTITY_IN_THIS_NAMESPACE,
   NO_INSTANCE_CONNECTED,
   SCENE_ADD,
   SCENE_EXCLUDE,
@@ -36,6 +35,10 @@ import {
   type SceneControlInput,
   type SceneControlKey,
 } from "./sceneControlLogic";
+
+// The views built here name no source, so a missing link names none either.
+const NO_LINK_FROM_AN_UNNAMED_SOURCE =
+  "Cove has no link for this scene from the source your Whisparr uses. Link it to that source in Cove first.";
 
 // The three booleans each state is derived from, keyed by the state they produce.
 const FACTS_FOR: Record<
@@ -69,6 +72,7 @@ function input(
       qualityProfileName: null,
       cutoffName: null,
       profileReadDidNotComplete: false,
+      source: null,
       ...FACTS_FOR[state],
     },
     acting: false,
@@ -185,7 +189,7 @@ describe("a refusal is stated in one place", () => {
       const controls = deriveSceneControls(input("monitored", { actionRefusal: kind }));
       expect(controls.affectedControls).toBe(SCENE_CONTROL_KEYS.length);
       expect(controls.sharedReason).toBe(
-        kind === "noInstanceConnected" ? NO_INSTANCE_CONNECTED : NO_IDENTITY_IN_THIS_NAMESPACE,
+        kind === "noInstanceConnected" ? NO_INSTANCE_CONNECTED : NO_LINK_FROM_AN_UNNAMED_SOURCE,
       );
       expect(
         sceneControls(controls).map((control) => control.reason),
@@ -311,7 +315,7 @@ describe("the control set covers the vocabulary and fills at most one control", 
 
 describe("what a read's own refusal states", () => {
   it("states the read sentence for a refusal a read can answer, over all four surfaces", () => {
-    expect(sceneReadRefusal("didNotReachWhisparr")).toEqual({
+    expect(sceneReadRefusal("didNotReachWhisparr", null)).toEqual({
       sentence: WHISPARR_STATUS_COULD_NOT_BE_READ,
       affectedControls: SCENE_CONTROL_KEYS.length,
     });
@@ -319,7 +323,7 @@ describe("what a read's own refusal states", () => {
 
   it("states nothing for a healthy read, and for a refusal only a verb answers", () => {
     for (const kind of ["none", "instanceOffersNoRootFolder"] as const) {
-      expect(sceneReadRefusal(kind), kind).toEqual({ sentence: null, affectedControls: 0 });
+      expect(sceneReadRefusal(kind, null), kind).toEqual({ sentence: null, affectedControls: 0 });
     }
   });
 });

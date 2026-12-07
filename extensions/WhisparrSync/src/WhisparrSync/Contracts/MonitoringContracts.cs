@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Contracts;
 
@@ -210,7 +211,7 @@ public enum MonitorRefusalKind
     /// <remarks>
     /// One kind whether the library holds no link at all or holds one only in another source's
     /// namespace. The namespace that counts is whichever the connected instance identifies entities
-    /// in, and the sentence names the connected instance rather than a provider.
+    /// in, and the answer carrying this kind names it.
     /// </remarks>
     NoIdentityInThisNamespace,
 
@@ -298,21 +299,34 @@ public sealed record WhisparrConnectionOffer(bool Configured)
 /// it says the answer this read carried named none, so the browser must mark no scope at all rather
 /// than fall back to a default.
 /// </para>
+/// <para>
+/// <c>Source</c> is the metadata source the instance identifies entities by. It is carried with a
+/// refusal about the entity's own links, so the sentence can name the source a link is missing from,
+/// and is null on every other answer.
+/// </para>
 /// </remarks>
 public sealed record EntityMonitoringView(
     WhisparrEntityKind Kind,
     bool? Present,
     bool Monitored,
     MonitorRefusalKind Refusal,
-    MonitorScope? Scope)
+    MonitorScope? Scope,
+    MetadataSource? Source)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)
-        => new(kind, null, false, MonitorRefusalKind.NotConfigured, null);
+        => new(kind, null, false, MonitorRefusalKind.NotConfigured, null, null);
 
     /// <summary>A refusal naming <paramref name="refusal"/>, with the entity left unmonitored.</summary>
     public static EntityMonitoringView Refused(WhisparrEntityKind kind, MonitorRefusalKind refusal)
-        => new(kind, null, false, refusal, null);
+        => new(kind, null, false, refusal, null, null);
+
+    /// <summary>
+    /// A refusal from resolving the entity's own links, carrying the source they were resolved in.
+    /// </summary>
+    public static EntityMonitoringView Unidentified(
+        WhisparrEntityKind kind, MonitorRefusalKind refusal, MetadataSource? source)
+        => new(kind, null, false, refusal, null, source);
 
     /// <summary>The entity's state as the instance reports it.</summary>
     /// <remarks>
@@ -322,5 +336,5 @@ public sealed record EntityMonitoringView(
     /// </remarks>
     public static EntityMonitoringView State(
         WhisparrEntityKind kind, bool? present, bool monitored, MonitorScope? scope)
-        => new(kind, present, monitored, MonitorRefusalKind.None, scope);
+        => new(kind, present, monitored, MonitorRefusalKind.None, scope, null);
 }

@@ -68,6 +68,7 @@ function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
     qualityProfileName: null,
     cutoffName: null,
     profileReadDidNotComplete: false,
+    source: null,
     ...overrides,
   };
 }
@@ -168,11 +169,20 @@ test("a refused answer states its reason and draws no fact block", async () => {
   onRoute(
     "GET",
     "scene/1",
-    view({ refusal: "noIdentityInThisNamespace", present: null, monitored: null }),
+    view({
+      refusal: "noIdentityInThisNamespace",
+      present: null,
+      monitored: null,
+      source: "stashDb",
+    }),
   );
   render(withQueryClient(<WhisparrSceneTab entityId={1} />));
 
-  expect(await screen.findByText(copy.NO_IDENTITY_IN_THIS_NAMESPACE)).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "Cove has no StashDB link for this scene, and your Whisparr finds scenes only by StashDB. Link it to StashDB in Cove first.",
+    ),
+  ).toBeTruthy();
   expect(labels()).toEqual([]);
 });
 
