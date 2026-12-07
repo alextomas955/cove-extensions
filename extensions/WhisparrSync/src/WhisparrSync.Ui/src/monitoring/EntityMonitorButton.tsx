@@ -67,6 +67,12 @@ export function WhisparrPerformerActions({ performer }: Readonly<{ performer: { 
   return <EntityMonitorControl kind="performer" coveId={performer.id} />;
 }
 
+// A read that has not answered names no state, so the control claims neither.
+function controlName(monitored: boolean | null): string {
+  if (monitored === null) return WHISPARR_UNREAD;
+  return monitored ? WHISPARR_MONITORED : WHISPARR_NOT_MONITORED;
+}
+
 function EntityMonitorControl({
   kind,
   coveId,
@@ -82,9 +88,7 @@ function EntityMonitorControl({
 
   const view = monitoring.view;
   const monitored = view?.monitored === true;
-  // A read that has not answered names no state, so the control claims neither.
-  const name =
-    view === null ? WHISPARR_UNREAD : monitored ? WHISPARR_MONITORED : WHISPARR_NOT_MONITORED;
+  const name = controlName(view === null ? null : monitored);
   const region = deriveAsyncRegionState(monitoring.read);
   // The tint and the tick wait for an answer. The mark is drawn whatever the read answers.
   const showsMonitored = region.status === "content" && monitored;
