@@ -361,8 +361,6 @@ public sealed class SyncLibraryPlannerTests
             return Task.FromResult(SyncRegistration.Offered(answers(identity)));
         }
 
-        // The monitor slot answers a tally because the site pass counts scenes under each site.
-        // Here one entry is one scene, so the tally is always one scene.
         public Task<SceneMonitorTally> MonitorAsync(
             string identity, SyncRegistration offered, CancellationToken ct)
         {

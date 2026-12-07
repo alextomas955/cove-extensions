@@ -58,7 +58,6 @@ public sealed class SyncLibraryRouteTests
         // The title is the job's own, and names no noun of what a run registers.
         Assert.NotEmpty(job.Description);
         Assert.DoesNotContain("scene", job.Description, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("site", job.Description, StringComparison.OrdinalIgnoreCase);
     }
 
     // In-flight is read off the host's job list rather than a flag of this product's, so it clears

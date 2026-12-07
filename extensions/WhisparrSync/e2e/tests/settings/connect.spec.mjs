@@ -71,8 +71,6 @@ async function openPanel(page, baseUrl) {
   };
 }
 
-test.use({ withWhisparr: true });
-
 test("the panel reports the instance's own version string for a good address and key", async ({
   page,
   baseUrl,

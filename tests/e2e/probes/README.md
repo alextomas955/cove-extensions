@@ -23,7 +23,7 @@ node probes/run.mjs --out <dir>
 | `--json`      | Also print the records to stdout.                                                                                                                                                            |
 | `--live`      | Opt in to rows that reach a live third-party provider. Without it those rows are skipped, and the skip is recorded with its reason.                                                          |
 
-The runner starts one Cove and one set of Whisparr containers for the whole run, shared by every
+The runner starts one Cove and one Whisparr container for the whole run, shared by every
 selected row, and stops Whisparr before Cove. Everything it starts is Testcontainers-managed, so an
 interrupted run is reaped rather than left behind.
 

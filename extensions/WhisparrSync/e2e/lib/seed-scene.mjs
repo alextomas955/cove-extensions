@@ -8,11 +8,10 @@
 // carries CRLF into every path it handles, and the failure then blames the path.
 import { join } from "node:path";
 
+import { WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
+
 const DATER_SOURCE = join(import.meta.dirname, "date-seeded-scene.py");
 const DATER_TARGET = "/opt/harness/date-seeded-scene.py";
-
-/** The app's own user, which a copied file has to be handed to before the app can run it. */
-const APP_USER = "1000:1000";
 
 /**
  * The date this suite's scenes are dated, and the site they belong to.
@@ -33,7 +32,7 @@ export const SCENE_SITE = "Tushy Raw";
  */
 export async function dateSeededScene(container, foreignId) {
   await container.copyFilesToContainer([{ source: DATER_SOURCE, target: DATER_TARGET }]);
-  await container.exec(["chown", APP_USER, DATER_TARGET], { user: "root" });
+  await container.exec(["chown", WHISPARR_APP_USER, DATER_TARGET], { user: "root" });
 
   // As the app's own user, so the write-ahead and shared-memory siblings it touches keep belonging to
   // the process that goes on using them.
@@ -48,7 +47,7 @@ export async function dateSeededScene(container, foreignId) {
       "--studio-title",
       SCENE_SITE,
     ],
-    { user: APP_USER },
+    { user: WHISPARR_APP_USER },
   );
   if (written.exitCode !== 0) {
     throw new Error(`dateSeededScene: ${written.output.trim()}`);

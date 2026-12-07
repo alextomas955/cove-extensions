@@ -429,8 +429,6 @@ export const row = {
                   "Assert that the reported count is non-decreasing across refreshes and that it matches the entity's own works listing, rather than that it equals the provider's catalogue. The bound is the agreement between the two numbers the instance reports plus the refresh cascade reporting no failure, since neither count sees an entry the pass never fetched.",
                 recheckTrigger:
                   "any bump of the reference in lib/whisparr-images.mjs; the row is re-answered by re-running it with --live.",
-                axisNote:
-                  "build, not generation: a refresh that stops short is a property of this image and may not survive the next one, so it is recorded and re-checked rather than designed around.",
               },
             }),
       },

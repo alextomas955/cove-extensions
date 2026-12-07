@@ -77,7 +77,8 @@ public sealed class RefusalBeforeRequestTests
     [Fact]
     public async Task ABurstAgainstAnUnreachableInstanceProbesItOnce()
     {
-        var unreachable = new UnreachableRootFolders(new RecordingWhisparrClient());
+        var unreachable = new RecordingWhisparrClient();
+        unreachable.Unreachable.Add(nameof(IWhisparrClient.ReadRootFoldersAsync));
         var roots = RootPortOver(unreachable, StoredAddress, StoredKey, new MovableClock(Midnight));
 
         for (var delivery = 0; delivery < Burst; delivery++)
@@ -85,7 +86,7 @@ public sealed class RefusalBeforeRequestTests
             Assert.Null(await roots.ReadAsync(TestCt));
         }
 
-        Assert.Equal(1, unreachable.Attempts);
+        Assert.Single(unreachable.Notifications);
     }
 
     [Fact]
@@ -113,18 +114,19 @@ public sealed class RefusalBeforeRequestTests
     [Fact]
     public async Task AnUnreachableInstanceIsAskedAgainOnceTheHeldReadingRunsOut()
     {
-        var unreachable = new UnreachableRootFolders(new RecordingWhisparrClient());
+        var unreachable = new RecordingWhisparrClient();
+        unreachable.Unreachable.Add(nameof(IWhisparrClient.ReadRootFoldersAsync));
         var clock = new MovableClock(Midnight);
         var roots = RootPortOver(unreachable, StoredAddress, StoredKey, clock);
 
         await roots.ReadAsync(TestCt);
         await roots.ReadAsync(TestCt);
-        Assert.Equal(1, unreachable.Attempts);
+        Assert.Single(unreachable.Notifications);
 
         clock.Advance(ReportedRootCache.NothingToReadLifetime);
         await roots.ReadAsync(TestCt);
 
-        Assert.Equal(2, unreachable.Attempts);
+        Assert.Equal(2, unreachable.Notifications.Count);
     }
 
     // The cross-root guard can be applied to an instance that declares none, and cannot be applied
@@ -169,18 +171,6 @@ public sealed class RefusalBeforeRequestTests
             credentials,
             new ReportedRootCache(clock),
             NullLogger.Instance);
-    }
-
-    private sealed class UnreachableRootFolders(IWhisparrClient inner)
-        : DelegatingWhisparrClient(inner)
-    {
-        public int Attempts { get; private set; }
-
-        public override Task<WhisparrResponse> ReadRootFoldersAsync(CancellationToken ct)
-        {
-            Attempts++;
-            throw new HttpRequestException("the instance answered nothing");
-        }
     }
 
     private sealed class MovableClock(DateTimeOffset start) : TimeProvider

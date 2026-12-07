@@ -67,10 +67,6 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public HashSet<string> HeldScenes { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    // Held entries the instance records no file against. Empty by default, so a test that says
-    // nothing about files gets an instance recording one for everything it holds.
-    public HashSet<string> ScenesRecordingNoFile { get; } = new(StringComparer.OrdinalIgnoreCase);
-
     public List<IReadOnlyCollection<string>> SceneBatchReads { get; } = [];
 
     // What the instance lists for each entity, which is what the missing surface is composed from.
@@ -100,11 +96,11 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     // answer, and this is the absence of one.
     public HashSet<string> Unreachable { get; } = new(StringComparer.Ordinal);
 
-    // What the instance reads for every file a case hands it. Zero is the value it answers a path
-    // it could read nothing off, which is the case an import must not be composed from.
-    public int QualityRead { get; set; } = 7;
+    // What the instance reads for every file a case hands it. Both are non-zero, because zero is
+    // what it answers for a path it could read nothing off.
+    private const int QualityRead = 7;
 
-    public int LanguageRead { get; set; } = 1;
+    private const int LanguageRead = 1;
 
     public List<NotificationCall> Notifications { get; } = [];
 
@@ -167,9 +163,6 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public static WhisparrResponse Json(int status, string body)
         => new(status, JsonContentType, body);
-
-    public static WhisparrResponse Fixture(int status, string fixtureFileName)
-        => Json(status, ProbeFixtures.Read(fixtureFileName));
 
     public Task<WhisparrResponse> ReadNotificationSchemaAsync(CancellationToken ct)
         => Record(nameof(ReadNotificationSchemaAsync), null, null);
@@ -396,9 +389,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         return Task.FromResult(
             new ScenesHeld(
                 foreignIds.Where(HeldScenes.Contains).ToHashSet(StringComparer.Ordinal),
-                foreignIds.Where(HeldScenes.Contains)
-                    .Where(ScenesRecordingNoFile.Contains)
-                    .ToHashSet(StringComparer.Ordinal)));
+                new HashSet<string>(StringComparer.Ordinal)));
     }
 
     public Task<WhisparrHeldCards> ReadHeldEntitiesAsync(
