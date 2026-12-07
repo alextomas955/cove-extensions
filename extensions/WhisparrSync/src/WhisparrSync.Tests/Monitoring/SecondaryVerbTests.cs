@@ -103,7 +103,7 @@ public sealed class SecondaryVerbTests
             call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
     }
 
-    // Read off a stub below the client rather than off the role double.
+    // Read off a stub below the client rather than off the recording client.
     [Fact]
     public async Task TheSceneAddAndTheRefreshReachTheirOwnRoutesWithTheComposedBodies()
     {

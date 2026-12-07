@@ -8,7 +8,7 @@ namespace WhisparrSync.Tests.Invariants;
 // These tests state which requests the declared surface can express and which it cannot. The sets
 // below are transcribed by hand rather than gathered from the code they check, and the routes and
 // commands are observed by driving every member of the seam over a recording handler.
-public sealed class AbsentCapabilityTests
+public sealed class SeamRouteAndCommandTests
 {
     // The routes this product composes itself, transcribed by hand from the seam's own constants.
     private static readonly string[] DeclaredRoutes =

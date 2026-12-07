@@ -79,7 +79,7 @@ public sealed class MissingRouteRegistrationTests
         Assert.Equal([Permissions.VideosRead], PermissionsOf(routes, "GET", "/missing"));
         Assert.Equal([Permissions.VideosRead], PermissionsOf(routes, "GET", "/missing/count"));
 
-        // What the add can be asked to do is a read of the connection's own roles, and it reaches
+        // What the add can be asked to do is answered from the stored connection, and it reaches
         // the instance not at all.
         Assert.Equal([Permissions.VideosRead], PermissionsOf(routes, "GET", "/missing/entry"));
 

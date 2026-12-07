@@ -17,17 +17,19 @@ public sealed class MissingPagePlannerTests
     // declaration holds at every value, including one the size of a library.
     private const int ShippedOwnedQueryBatch = 500;
 
+    private const string ListedIdentity = "a-studio";
+
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task OnePageIsOneInstanceRead()
     {
-        var instance = new RecordingInstance(ScenesNamed("a", "b", "c"));
+        var instance = InstanceListing(ScenesNamed("a", "b", "c"));
 
         await PlannerOver()
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
 
-        Assert.Equal(1, instance.Reads);
+        Assert.Equal(1, CatalogueReads(instance));
     }
 
     // The count beside the tab and the page under it are the same read, so opening a tab costs the
@@ -35,13 +37,13 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task TheCountAndThePageShareOneRead()
     {
-        var instance = new RecordingInstance(ScenesNamed("a", "b"));
+        var instance = InstanceListing(ScenesNamed("a", "b"));
         var planner = PlannerOver();
 
         await planner.CountAsync(Request(), Context(instance), TestCt);
         await planner.PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
 
-        Assert.Equal(1, instance.Reads);
+        Assert.Equal(1, CatalogueReads(instance));
     }
 
     // The figure is what is missing, not the size of a catalogue: what the library already holds has
@@ -49,7 +51,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ScenesTheLibraryHoldsLeaveTheSetAndTheCount()
     {
-        var instance = new RecordingInstance(
+        var instance = InstanceListing(
             ScenesNamed([.. Enumerable.Range(0, 40).Select(index => $"scene-{index}")]));
         var owned = new StubOwned("scene-0", "scene-1", "scene-2", "scene-3", "scene-4");
         var planner = PlannerOver(owned: owned);
@@ -70,7 +72,7 @@ public sealed class MissingPagePlannerTests
     public async Task ThePageCarriesWhatTheInstanceListsBesideWhatTheSourceCounts()
     {
         var catalogue = new RecordingCatalogue([]) { Counted = 1205 };
-        var instance = new RecordingInstance(
+        var instance = InstanceListing(
             ScenesNamed([.. Enumerable.Range(0, 40).Select(index => $"scene-{index}")]));
         var owned = new StubOwned("scene-0", "scene-1", "scene-2", "scene-3", "scene-4");
 
@@ -88,7 +90,7 @@ public sealed class MissingPagePlannerTests
     public async Task TheSourceIsCountedOverTheWholeCatalogueAndNotTheNarrowedView()
     {
         var catalogue = new RecordingCatalogue([]) { Counted = 12 };
-        var instance = new RecordingInstance(ScenesNamed("alpha", "beta"));
+        var instance = InstanceListing(ScenesNamed("alpha", "beta"));
 
         await PlannerOver(catalogue).PlanAsync(
             Request() with
@@ -119,7 +121,7 @@ public sealed class MissingPagePlannerTests
     public async Task ASourceThatCountedNothingIsHeldApartFromOneThatAnsweredNoFigure(int? counted)
     {
         var catalogue = new RecordingCatalogue([]) { Counted = counted };
-        var instance = new RecordingInstance(ScenesNamed("a", "b"));
+        var instance = InstanceListing(ScenesNamed("a", "b"));
 
         var view = await PlannerOver(catalogue)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -135,7 +137,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AnEntityTheInstanceDoesNotHoldSaysSoRatherThanListingNothing()
     {
-        var instance = new RecordingInstance(WhisparrCatalogueRefusal.EntityNotHeld);
+        var instance = new RecordingWhisparrClient();
 
         var view = await PlannerOver()
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -149,7 +151,8 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AnInstanceThatDidNotAnswerIsHeldApartFromAnEntityItDoesNotHold()
     {
-        var instance = new RecordingInstance(WhisparrCatalogueRefusal.NotReached);
+        var instance = new RecordingWhisparrClient();
+        instance.Unreachable.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
 
         var view = await PlannerOver()
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -162,7 +165,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AnEmptyCatalogueIsAMeasurementAndNotARefusal()
     {
-        var instance = new RecordingInstance([]);
+        var instance = InstanceListing([]);
 
         var view = await PlannerOver()
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -177,7 +180,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ACardCarriesTheMonitoredFlagOffItsOwnRow()
     {
-        var instance = new RecordingInstance(
+        var instance = InstanceListing(
         [
             Scene("a", monitored: true),
             Scene("b", monitored: false),
@@ -194,45 +197,45 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AnUnresolvedIdentityRefusesAndAsksTheInstanceNothing()
     {
-        var instance = new RecordingInstance(ScenesNamed("a"));
+        var instance = InstanceListing(ScenesNamed("a"));
 
         var view = await PlannerOver(identity: null)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
         Assert.Empty(view.Cards);
-        Assert.Equal(0, instance.Reads);
+        Assert.Equal(0, CatalogueReads(instance));
     }
 
     [Fact]
     public async Task AnUnresolvableEntitysCountIsNullRatherThanZero()
     {
-        var instance = new RecordingInstance(ScenesNamed("a"));
+        var instance = InstanceListing(ScenesNamed("a"));
 
         var count = await PlannerOver(identity: null)
             .CountAsync(Request(), Context(instance), TestCt);
 
         Assert.Null(count.Count);
-        Assert.Equal(0, instance.Reads);
+        Assert.Equal(0, CatalogueReads(instance));
     }
 
     [Fact]
     public async Task AHostNamingNoProviderRefusesWithoutAskingAnything()
     {
-        var instance = new RecordingInstance(ScenesNamed("a"));
+        var instance = InstanceListing(ScenesNamed("a"));
 
         var view = await PlannerOver()
             .PlanAsync(
                 Request(), Context(instance, withProvider: false), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.NoMetadataProviderConfigured, view.Refusal);
-        Assert.Equal(0, instance.Reads);
+        Assert.Equal(0, CatalogueReads(instance));
     }
 
     [Fact]
     public async Task MenusComeOffTheScenesAndAreOmittedWhenTheCallerHoldsThem()
     {
-        var instance = new RecordingInstance(
+        var instance = InstanceListing(
         [
             Scene("a", performer: "Ada Byron", tag: "Drama"),
             Scene("b", performer: "Ada Byron", tag: "Comedy"),
@@ -255,7 +258,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task APageUnderNoNamedOrderingLeadsWithTheNewestScene()
     {
-        var instance = new RecordingInstance(
+        var instance = InstanceListing(
         [
             Scene("older", date: "2021-01-01"),
             Scene("newer", date: "2024-06-01"),
@@ -272,7 +275,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AnOrderingTheCallerNamedIsTheOneApplied()
     {
-        var instance = new RecordingInstance(
+        var instance = InstanceListing(
         [
             Scene("b-scene", date: "2024-06-01"),
             Scene("a-scene", date: "2021-01-01"),
@@ -291,7 +294,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task APageTurnMovesThroughTheSetWithoutRepeatingIt()
     {
-        var instance = new RecordingInstance(ScenesNamed("a", "b", "c", "d", "e"));
+        var instance = InstanceListing(ScenesNamed("a", "b", "c", "d", "e"));
         var planner = PlannerOver();
 
         var first = await planner.PlanAsync(
@@ -312,7 +315,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ARefusedPageNamesNoOrdering()
     {
-        var instance = new RecordingInstance(ScenesNamed("a"));
+        var instance = InstanceListing(ScenesNamed("a"));
 
         var view = await PlannerOver(identity: null).PlanAsync(
             Request() with { Sort = InstanceCatalogueLogic.TitleAscending },
@@ -354,7 +357,7 @@ public sealed class MissingPagePlannerTests
         {
             Address = id => $"https://a.source.invalid/scenes/{id}",
         };
-        var instance = new RecordingInstance([Scene("a"), Scene("b")]);
+        var instance = InstanceListing([Scene("a"), Scene("b")]);
 
         var view = await PlannerOver(catalogue)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -367,7 +370,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ACardFromASourceThatNamesNoAddressCarriesNone()
     {
-        var instance = new RecordingInstance(ScenesNamed("a"));
+        var instance = InstanceListing(ScenesNamed("a"));
 
         var view = await PlannerOver(new RecordingCatalogue([]))
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -382,7 +385,7 @@ public sealed class MissingPagePlannerTests
         {
             Cover = id => $"https://a.source.invalid/{id}.jpg",
         };
-        var instance = new RecordingInstance(ScenesNamed("a", "b"));
+        var instance = InstanceListing(ScenesNamed("a", "b"));
 
         var view = await PlannerOver(catalogue)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -396,7 +399,7 @@ public sealed class MissingPagePlannerTests
     public async Task ACardTheInstanceAlreadyCoveredKeepsItAndIsNotAskedAbout()
     {
         var catalogue = new CoverReadingCatalogue([]) { Cover = _ => "https://a.source.invalid/other.jpg" };
-        var instance = new RecordingInstance(
+        var instance = InstanceListing(
         [
             Scene("a", cover: "https://an.instance.invalid/a.jpg"),
             Scene("b"),
@@ -415,7 +418,7 @@ public sealed class MissingPagePlannerTests
     public async Task ASourceHoldingNoCoverRoleLeavesEveryCardBareAndIssuesNoRead()
     {
         var catalogue = new RecordingCatalogue([]) { Cover = _ => "https://a.source.invalid/a.jpg" };
-        var instance = new RecordingInstance(ScenesNamed("a", "b"));
+        var instance = InstanceListing(ScenesNamed("a", "b"));
 
         var view = await PlannerOver(catalogue)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -431,7 +434,7 @@ public sealed class MissingPagePlannerTests
         {
             Cover = id => id == "b" ? null : $"https://a.source.invalid/{id}.jpg",
         };
-        var instance = new RecordingInstance(ScenesNamed("a", "b", "c"));
+        var instance = InstanceListing(ScenesNamed("a", "b", "c"));
 
         var view = await PlannerOver(catalogue)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -449,7 +452,7 @@ public sealed class MissingPagePlannerTests
         {
             Cover = id => $"https://a.source.invalid/{id}.jpg",
         };
-        var instance = new RecordingInstance(
+        var instance = InstanceListing(
             ScenesNamed([.. Enumerable.Range(0, 90).Select(index => $"scene-{index}")]));
 
         var view = await PlannerOver(catalogue).PlanAsync(
@@ -465,7 +468,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task TheOwnedPortIsNeverHandedMoreIdentifiersThanOneBatch()
     {
-        var instance = new RecordingInstance(ScenesNamed([.. Many(25)]));
+        var instance = InstanceListing(ScenesNamed([.. Many(25)]));
         var owned = new RecordingOwned();
 
         await PlannerOver(owned: owned, ownedQueryBatch: 4)
@@ -482,7 +485,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task TheShippedBatchIsFiveHundredIdentifiersPerQuery()
     {
-        var instance = new RecordingInstance(ScenesNamed([.. Many(ShippedOwnedQueryBatch + 1)]));
+        var instance = InstanceListing(ScenesNamed([.. Many(ShippedOwnedQueryBatch + 1)]));
         var owned = new RecordingOwned();
 
         await PlannerOver(owned: owned)
@@ -495,7 +498,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task APageAnswersNoMoreCardsThanAskedForHoweverLargeTheCatalogue()
     {
-        var instance = new RecordingInstance(ScenesNamed([.. Many(25)]));
+        var instance = InstanceListing(ScenesNamed([.. Many(25)]));
 
         var view = await PlannerOver(owned: new RecordingOwned(), ownedQueryBatch: 4)
             .PlanAsync(Request(perPage: 6), Context(instance), NullLogger.Instance, TestCt);
@@ -509,7 +512,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ASceneTheLibraryHoldsInALaterBatchStillLeavesTheSet()
     {
-        var instance = new RecordingInstance(ScenesNamed([.. Many(25)]));
+        var instance = InstanceListing(ScenesNamed([.. Many(25)]));
         var owned = new RecordingOwned("scene-00", "scene-24");
 
         var view = await PlannerOver(owned: owned, ownedQueryBatch: 4)
@@ -529,7 +532,7 @@ public sealed class MissingPagePlannerTests
     public async Task EveryPageNamesTheSourceItWasReadFrom()
     {
         var catalogue = new CoverReadingCatalogue([]) { ProviderName = "ThePornDB" };
-        var instance = new RecordingInstance(ScenesNamed("a"));
+        var instance = InstanceListing(ScenesNamed("a"));
 
         var answered = await PlannerOver(catalogue)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -626,9 +629,9 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ScenesExcludedOnTheInstanceLeaveTheSetAndTheCount()
     {
-        var instance = new RecordingInstance(ScenesNamed("a", "b", "c"));
+        var instance = InstanceListing(ScenesNamed("a", "b", "c"));
         var planner = PlannerOver();
-        instance.Exclusions = SceneExclusionReading.Naming(new HashSet<string>(["b"], StringComparer.Ordinal));
+        instance.Excluded.Add("b");
         var context = Context(instance);
 
         var view = await planner.PlanAsync(Request(), context, NullLogger.Instance, TestCt);
@@ -646,9 +649,9 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AnExclusionListThatDidNotArriveIsListedUnderItsOwnRefusal()
     {
-        var instance = new RecordingInstance(ScenesNamed("a", "b"));
+        var instance = InstanceListing(ScenesNamed("a", "b"));
         var planner = PlannerOver();
-        instance.Exclusions = SceneExclusionReading.DidNotComplete;
+        instance.ExclusionListDoesNotArrive = true;
         var context = Context(instance);
 
         var view = await planner.PlanAsync(Request(), context, NullLogger.Instance, TestCt);
@@ -666,8 +669,8 @@ public sealed class MissingPagePlannerTests
     public async Task ACatalogueHeldFromOneInstanceIsNotAnsweredForAnother()
     {
         var planner = PlannerOver();
-        var first = new RecordingInstance(ScenesNamed("a"));
-        var second = new RecordingInstance(ScenesNamed("a"));
+        var first = InstanceListing(ScenesNamed("a"));
+        var second = InstanceListing(ScenesNamed("a"));
 
         await planner.PlanAsync(
             Request(), Context(first, address: "http://whisparr-a.invalid:6969"),
@@ -676,15 +679,15 @@ public sealed class MissingPagePlannerTests
             Request(), Context(second, address: "http://whisparr-b.invalid:6969"),
             NullLogger.Instance, TestCt);
 
-        Assert.Equal(1, first.Reads);
-        Assert.Equal(1, second.Reads);
+        Assert.Equal(1, CatalogueReads(first));
+        Assert.Equal(1, CatalogueReads(second));
     }
 
     // The instance's catalogue reaches the planner through the context, so it is not named here.
     private static MissingPagePlanner PlannerOver(
         RecordingCatalogue? catalogue = null,
         IOwnedScenePort? owned = null,
-        string? identity = "a-studio",
+        string? identity = ListedIdentity,
         int? ownedQueryBatch = null)
     {
         var source = TestProviderCatalogues.Naming(catalogue ?? new RecordingCatalogue([]));
@@ -732,38 +735,11 @@ public sealed class MissingPagePlannerTests
         }
     }
 
-    // Answers one list, or one refusal, and one exclusion list. Every other member is the strict
-    // recorder's, which refuses a call it was given no answer for.
-    private sealed class RecordingInstance : DelegatingWhisparrClient
-    {
-        private readonly WhisparrEntityCatalogue _answer;
+    private static RecordingWhisparrClient InstanceListing(IReadOnlyList<WhisparrCatalogueScene> scenes)
+        => new RecordingWhisparrClient().Listing(ListedIdentity, scenes);
 
-        public RecordingInstance(IReadOnlyList<WhisparrCatalogueScene> scenes)
-            : base(new RecordingWhisparrClient())
-            => _answer = WhisparrEntityCatalogue.Listing(scenes);
-
-        public RecordingInstance(WhisparrCatalogueRefusal refusal)
-            : base(new RecordingWhisparrClient())
-            => _answer = WhisparrEntityCatalogue.Refused(refusal);
-
-        public int Reads { get; private set; }
-
-        public SceneExclusionReading Exclusions { get; set; } =
-            SceneExclusionReading.Naming(new HashSet<string>(StringComparer.Ordinal));
-
-        public override Task<SceneExclusionReading> ReduceExclusionsAsync(
-            IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
-            => Task.FromResult(Exclusions);
-
-        public override Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
-            WhisparrEntityKind kind,
-            string foreignId,
-            CancellationToken ct)
-        {
-            Reads++;
-            return Task.FromResult(_answer);
-        }
-    }
+    private static int CatalogueReads(RecordingWhisparrClient instance)
+        => instance.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadEntityCatalogueAsync));
 
     private sealed class StubIdentities(string? foreignId) : IEntityIdentityPort
     {

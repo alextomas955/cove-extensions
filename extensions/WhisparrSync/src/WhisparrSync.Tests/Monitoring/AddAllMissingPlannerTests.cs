@@ -207,9 +207,9 @@ public sealed class AddAllMissingPlannerTests
     }
 
     // Every call the run makes leaves through the recorded seam, and the seam declares no member
-    // that retracts: no method takes a verb or a path, and the only grabbing members are the two on
-    // their own roles. So a verb list holding neither is the whole guarantee, and nothing the run
-    // never happened to reach is left unaccounted for.
+    // that retracts: no method takes a verb or a path, and only SearchMonitoredAsync and
+    // SearchSceneAsync send a search command. So a verb list holding neither is the whole
+    // guarantee, and nothing the run never happened to reach is left unaccounted for.
     [Fact]
     public async Task NothingTheRunIssuesGrabsAndNothingInItRetracts()
     {
@@ -219,6 +219,7 @@ public sealed class AddAllMissingPlannerTests
 
         Assert.NotEmpty(client.Verbs);
         Assert.DoesNotContain(nameof(IWhisparrClient.SearchMonitoredAsync), client.Verbs);
+        Assert.DoesNotContain(nameof(IWhisparrClient.SearchSceneAsync), client.Verbs);
     }
 
     private static RecordingWhisparrClient Accepting()

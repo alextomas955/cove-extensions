@@ -25,18 +25,18 @@ const ROOT_FOLDER_PATH = "/api/v5/rootfolder";
 const METADATA_SOURCE_PATH = "/api/v5/config/metadatasource";
 
 /**
- * The scene source a started instance is locked to unless the caller names another.
+ * The scene source every started instance is locked to.
  *
  * The instance takes one scene source for its whole life and locks it on the first write, so the
  * fixture writes it before anything is seeded rather than inheriting whatever the build defaults to.
  * Its movie source is required in the same write and is not what this suite measures.
  */
-const DEFAULT_SCENE_SOURCE = "stashDb";
+const SCENE_SOURCE = "stashDb";
 const MOVIE_SOURCE = "tmdb";
 
 // A shared runner cold-starts containers more slowly than a dev machine's Docker Desktop, so the CI
 // budget is the wider one rather than local timing tuned tight.
-const DEFAULT_STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
+const STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
 
 const STARTUP_LOG_LINES = 60;
 
@@ -72,7 +72,7 @@ export { APP_USER as WHISPARR_APP_USER } from "./whisparr-images.mjs";
 const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
 
 /**
- * Starts one Whisparr container on `network`, pre-seeded with `apiKey`, and returns a handle
+ * Starts one Whisparr container on `network`, pre-seeded with the fixture key, and returns a handle
  * addressing it.
  *
  * `network` is one of the started Cove container's own networks - read off it
@@ -105,19 +105,15 @@ const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
  * - a file under two Cove roots - the same tail is present under each, and the delivery is refused
  *   as ambiguous. `addCoveLibraryRoot` in seed-media.mjs declares the second root that needs.
  *
- * @param {{network: string, apiKey?: string, startupTimeoutMs?: number,
- *          seedHistory?: boolean|{count?: number}, rootFolder?: string, dataVolume?: string,
- *          dataMount?: string, sceneSource?: string}} options
+ * @param {{network: string, seedHistory?: boolean|{count?: number}, rootFolder?: string,
+ *          dataVolume?: string, dataMount?: string}} options
  */
 export async function startWhisparr({
   network,
-  apiKey = FIXTURE_API_KEY,
-  startupTimeoutMs = DEFAULT_STARTUP_TIMEOUT_MS,
   seedHistory: history = false,
   rootFolder,
   dataVolume,
   dataMount = WHISPARR_DATA_MOUNT,
-  sceneSource = DEFAULT_SCENE_SOURCE,
 } = {}) {
   if (!network) {
     throw new Error(
@@ -126,21 +122,14 @@ export async function startWhisparr({
   }
 
   const alias = newAlias();
-  const container = await startContainer({
-    network,
-    alias,
-    apiKey,
-    startupTimeoutMs,
-    dataVolume,
-    dataMount,
-  });
+  const container = await startContainer({ network, alias, dataVolume, dataMount });
 
   // A JSON client presenting the seeded key on every request. Its base URL is re-read per call
   // rather than captured, matching the shared client's own contract.
   const api = createApiClient(
     () => `http://${container.getHost()}:${container.getMappedPort(WHISPARR_PORT)}`,
     undefined,
-    { headers: { "X-Api-Key": apiKey } },
+    { headers: { "X-Api-Key": FIXTURE_API_KEY } },
   );
 
   const handle = {
@@ -158,7 +147,7 @@ export async function startWhisparr({
     /** The raw Testcontainers StartedGenericContainer, for helpers needing exec/copy directly. */
     container,
     alias,
-    apiKey,
+    apiKey: FIXTURE_API_KEY,
     api,
     /** What `seedHistory` last observed on this instance; undefined until something seeds it. */
     history: undefined,
@@ -198,7 +187,7 @@ export async function startWhisparr({
   // harness's network, and the compose teardown that follows cannot remove a network while one is
   // attached.
   try {
-    await lockSceneSource(api, sceneSource);
+    await lockSceneSource(api);
     if (rootFolder) {
       handle.rootFolder = await registerRootFolder(container, api, rootFolder);
     }
@@ -219,20 +208,20 @@ export async function startWhisparr({
  * The write is what locks it, and a source the instance did not lock is one a later add could still
  * change under a running spec.
  */
-async function lockSceneSource(api, sceneSource) {
+async function lockSceneSource(api) {
   const written = await api.put(METADATA_SOURCE_PATH, {
-    sceneMetadataSource: sceneSource,
+    sceneMetadataSource: SCENE_SOURCE,
     movieMetadataSource: MOVIE_SOURCE,
   });
   if (!written.ok) {
     throw new Error(
-      `startWhisparr: PUT ${METADATA_SOURCE_PATH} {"sceneMetadataSource": "${sceneSource}"} answered ${written.status}: ${written.text}`,
+      `startWhisparr: PUT ${METADATA_SOURCE_PATH} {"sceneMetadataSource": "${SCENE_SOURCE}"} answered ${written.status}: ${written.text}`,
     );
   }
   const read = await api.get(METADATA_SOURCE_PATH);
-  if (read.json?.sceneMetadataSource !== sceneSource || read.json?.locked !== true) {
+  if (read.json?.sceneMetadataSource !== SCENE_SOURCE || read.json?.locked !== true) {
     throw new Error(
-      `startWhisparr: asked for the scene source "${sceneSource}" and ${METADATA_SOURCE_PATH} then answered ${read.status}: ${read.text}`,
+      `startWhisparr: asked for the scene source "${SCENE_SOURCE}" and ${METADATA_SOURCE_PATH} then answered ${read.status}: ${read.text}`,
     );
   }
 }
@@ -299,7 +288,7 @@ export function libraryRootsContaining(path, roots) {
   });
 }
 
-async function startContainer({ network, alias, apiKey, startupTimeoutMs, dataVolume, dataMount }) {
+async function startContainer({ network, alias, dataVolume, dataMount }) {
   // Testcontainers stops and REMOVES a container whose wait strategy failed before start() rejects,
   // so the log has to be captured while the container still runs. This is the whole diagnostic in
   // the case that matters: a container can stay up with its app dead and answer nothing, and a bare
@@ -308,7 +297,7 @@ async function startContainer({ network, alias, apiKey, startupTimeoutMs, dataVo
 
   let builder = new GenericContainer(WHISPARR_IMAGE)
     // The image reads the key from the environment and writes no key element to its config file.
-    .withEnvironment({ WHISPARR__AUTH__APIKEY: apiKey })
+    .withEnvironment({ WHISPARR__AUTH__APIKEY: FIXTURE_API_KEY })
     .withNetworkMode(network)
     // An alias is scoped to the network; a container NAME is daemon-global and would collide the
     // moment two harnesses run at once.
@@ -327,10 +316,10 @@ async function startContainer({ network, alias, apiKey, startupTimeoutMs, dataVo
     // proves the key seed, which a startup log line would not.
     .withWaitStrategy(
       Wait.forHttp(STATUS_PATH, WHISPARR_PORT)
-        .withHeaders({ "X-Api-Key": apiKey })
+        .withHeaders({ "X-Api-Key": FIXTURE_API_KEY })
         .forStatusCode(200),
     )
-    .withStartupTimeout(startupTimeoutMs);
+    .withStartupTimeout(STARTUP_TIMEOUT_MS);
 
   if (dataVolume !== undefined) {
     // Docker reads a bind source that is not an absolute path as a volume name, which is how a
@@ -344,7 +333,7 @@ async function startContainer({ network, alias, apiKey, startupTimeoutMs, dataVo
   } catch (cause) {
     throw new Error(
       [
-        `startWhisparr: ${WHISPARR_IMAGE} did not answer ${STATUS_PATH} with the seeded key within ${startupTimeoutMs}ms (${cause?.message ?? cause})`,
+        `startWhisparr: ${WHISPARR_IMAGE} did not answer ${STATUS_PATH} with the seeded key within ${STARTUP_TIMEOUT_MS}ms (${cause?.message ?? cause})`,
         "--- whisparr container log (tail) ---",
         tailOf(logChunks),
       ].join("\n"),
@@ -361,14 +350,10 @@ function tailOf(logChunks) {
 }
 
 /**
- * The `whisparr` fixture and the option that decides whether it starts, for an extension that wants
- * them on its own `test`.
+ * The `whisparr` fixture, for an extension that wants it on its own `test`.
  *
  * Spread into `test.extend({ ... })`. Returned by a call rather than exported as an object, so two
  * extensions extending their own test objects cannot share one mutable definition.
- *
- * `withWhisparr` is false by default and the fixture then starts nothing, so a spec in a suite that
- * takes these fixtures still pays neither the image pull nor the boot until it asks for one.
  *
  * PER TEST, never per worker: two specs sharing one instance would share its notification list, and
  * whether registering the same callback twice leaves one entry is asserted on that list.
@@ -379,14 +364,8 @@ function tailOf(logChunks) {
  */
 export function whisparrFixtures() {
   return {
-    withWhisparr: [false, { option: true }],
-
     whisparr: [
-      async ({ harness, withWhisparr }, use) => {
-        if (!withWhisparr) {
-          await use(undefined);
-          return;
-        }
+      async ({ harness }, use) => {
         const instance = await startWhisparr({ network: harness.container.getNetworkNames()[0] });
         try {
           await use(instance);

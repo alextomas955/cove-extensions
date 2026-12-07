@@ -590,8 +590,6 @@ function judgeSurface(surface, name) {
         "any later read that sizes its pages from the expected ceiling, and any count acceptance derived from a page it assumed it received whole.",
       acceptanceAdjustment: `Bound a page request to ${bound} and assert that what returns is no larger than what was asked for, rather than asserting the expected size arrives.`,
       recheckTrigger,
-      axisNote:
-        "configuration, not generation: the ceiling belongs to this deployment of the provider and can move without the surface changing.",
     });
   }
 
@@ -607,8 +605,6 @@ function judgeSurface(surface, name) {
         "any figure rendered from the reported total, and any paged read that stops when it reaches it.",
       acceptanceAdjustment: `Treat ${surface.paging.reportedTotal} as a lower bound, render it as one, and bound a paged read by an empty page rather than by the reported total.`,
       recheckTrigger,
-      axisNote:
-        "configuration, not generation: the point a surface stops counting at is a deployment setting and moves without its API changing.",
     });
   }
 
@@ -626,8 +622,6 @@ function judgeSurface(surface, name) {
       acceptanceAdjustment:
         "Assert ordering from the returned sequence rather than from the request being accepted, and bound a paged read to the sort values the surface declares.",
       recheckTrigger,
-      axisNote:
-        "configuration, not generation: a surface that starts refusing the value later changes this row without changing the API it serves.",
     });
   }
 

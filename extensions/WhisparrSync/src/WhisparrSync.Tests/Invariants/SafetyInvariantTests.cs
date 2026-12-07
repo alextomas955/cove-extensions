@@ -101,8 +101,8 @@ internal static class OutboundSeam
 }
 
 // The safety invariants reachable by driving this product, over doubles that record every
-// request's arguments. Those about a capability this product does not hold are in
-// AbsentCapabilityTests, asserted as absence.
+// request's arguments. The routes and commands the seam can send are pinned in
+// SeamRouteAndCommandTests.
 public sealed class SafetyInvariantTests
 {
     [Fact]
@@ -142,8 +142,8 @@ public sealed class SafetyInvariantTests
     }
 
     // Which members send a search command is observed by driving them, in
-    // AbsentCapabilityTests.OnlyTheTwoSearchMembersSendASearchCommand. This pins the classification
-    // the retry policy reads.
+    // SeamRouteAndCommandTests.OnlyTheTwoSearchMembersSendASearchCommand. This pins the
+    // classification the retry policy reads.
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
     public void ExactlyTheTwoSearchMembersAreClassedAsGrabbing()
