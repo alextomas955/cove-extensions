@@ -905,8 +905,11 @@ export const CONNECT_ADDRESS = "Whisparr address";
 /** What the address field takes, including the part a reader leaves out most often. */
 export const CONNECT_ADDRESS_HELPER = "Where Cove itself reaches Whisparr, including the port.";
 
-/** An example address, standing in the empty field. The e2e specs locate the field by it. */
-export const CONNECT_ADDRESS_PLACEHOLDER = "http://whisparr:6969";
+/**
+ * An example address, standing in the empty field. The e2e specs locate the field by it. Plain
+ * http is the scheme Whisparr serves on that port by default, and nothing is requested from it.
+ */
+export const CONNECT_ADDRESS_PLACEHOLDER = "http://whisparr:6969"; // NOSONAR
 
 /** What the reader types: the key the instance issued. */
 export const CONNECT_API_KEY = "API key";
