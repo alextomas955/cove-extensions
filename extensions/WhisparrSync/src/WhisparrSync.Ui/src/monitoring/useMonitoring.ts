@@ -22,13 +22,7 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import {
-  monitorRefusalIn,
-  reflectOwnedSkipIn,
-  type MonitorActionAnswer,
-  type MonitorActionRoute,
-  type ReflectOwnedSkip,
-} from "./monitorMenuLogic";
+import type { MonitorActionAnswer, MonitorActionRoute, ReflectOwnedSkip } from "./monitorMenuLogic";
 
 export interface Monitoring {
   readonly read: AsyncRead;
@@ -90,7 +84,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   const query = useQuery(whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }));
 
   const mutation = useMutation({
-    mutationFn: async ({ entity, verb, body }: MonitorAction) =>
+    mutationFn: async ({ entity, verb, body }: MonitorAction): Promise<MonitorActionAnswer> =>
       (await MONITOR_ACTIONS[verb](entity, body)).data,
     meta: OWN_FEEDBACK,
     // The Missing tab beside this control lists what the reader does not own, and a verb here
@@ -113,8 +107,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   // A refusal is read off the press rather than off the read that follows it, because that read
   // composes no add.
   const answer = own && mutation.isSuccess ? mutation.data : null;
-  const refusal = monitorRefusalIn(answer);
-  const actionRefusal = refusal !== null && refusal !== "none" ? refusal : null;
+  const actionRefusal = answer !== null && answer.refusal !== "none" ? answer.refusal : null;
 
   return {
     read: {
@@ -125,7 +118,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     view: query.data ?? null,
     acting: own && mutation.isPending,
     actionFailed: own && mutation.isError,
-    actionSkip: actionRefusal === null ? reflectOwnedSkipIn(answer) : null,
+    actionSkip: actionRefusal === null ? (answer?.skipped ?? null) : null,
     actionRefusal,
     act: (verb, body) => {
       mutation.mutate({ entity: { kind, coveId }, verb, body });

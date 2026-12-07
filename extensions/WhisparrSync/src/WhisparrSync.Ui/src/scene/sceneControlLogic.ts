@@ -224,22 +224,6 @@ function namingTheSource(
   return sentence;
 }
 
-/**
- * The refusal `answer` carries, or null where it carries none this build recognises. An answer
- * with no such member is a live path: the POST helper resolves an empty object for an empty 2xx
- * body and for an unparseable one.
- */
-export function sceneVerbRefusalIn(answer: unknown): SceneRefusalKind | null {
-  const value = memberOf(answer, "refusal");
-  return typeof value === "string" && Object.hasOwn(SENTENCE_FOR_A_VERB_REFUSAL, value)
-    ? (value as SceneRefusalKind)
-    : null;
-}
-
-export function searchIsWithWhisparrIn(answer: unknown): boolean {
-  return memberOf(answer, "searchIsWithWhisparr") === true;
-}
-
 /** The four controls, in the order the tab draws them. */
 export function sceneControls(state: SceneControlState): readonly SceneControl[] {
   return SCENE_CONTROL_KEYS.map((key) => state[key]);
@@ -319,11 +303,5 @@ function statusLine(
   if (place !== "sharedNotice" && refused !== null) return { sentence: refused, failed: true };
   return input.searchIsWithWhisparr
     ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false }
-    : null;
-}
-
-function memberOf(answer: unknown, member: string): unknown {
-  return answer !== null && typeof answer === "object"
-    ? (answer as Record<string, unknown>)[member]
     : null;
 }

@@ -24,8 +24,6 @@ import {
   describeReflectOwnedSkip,
   marksTheBackCatalogue,
   monitorMenu,
-  monitorRefusalIn,
-  reflectOwnedSkipIn,
   refusalNoticeFor,
   routeFor,
   MONITOR_REFUSAL_KINDS,
@@ -369,31 +367,6 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
     expect(controlNotice({ failed: false, refusal: "notConfigured", skip: "hardLinksOff" })).toBe(
       describeReflectOwnedSkip("hardLinksOff"),
     );
-  });
-
-  // The POST helper resolves an empty object for an empty 2xx body and for an unparseable one, so
-  // an answer carrying neither member is a live path.
-  it("answers no refusal and no skip for an answer that carries neither", () => {
-    const answers: readonly unknown[] = [
-      {},
-      null,
-      7,
-      { refusal: "notAKind" },
-      { refusal: 7 },
-      { skipped: "notASkip" },
-    ];
-
-    for (const answer of answers) {
-      expect(monitorRefusalIn(answer), JSON.stringify(answer)).toBeNull();
-      expect(reflectOwnedSkipIn(answer), JSON.stringify(answer)).toBeNull();
-    }
-
-    for (const kind of MONITOR_REFUSAL_KINDS) {
-      expect(monitorRefusalIn({ refusal: kind }), kind).toBe(kind);
-    }
-    for (const skip of ["hardLinksOff", "hardLinkSettingUnreadable"] as const) {
-      expect(reflectOwnedSkipIn({ skipped: skip }), skip).toBe(skip);
-    }
   });
 });
 

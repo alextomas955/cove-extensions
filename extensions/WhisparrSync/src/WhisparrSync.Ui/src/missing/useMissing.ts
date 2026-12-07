@@ -26,7 +26,7 @@ import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
-import { sceneActionIn, type CardVerb } from "./missingCardLogic";
+import type { CardVerb } from "./missingCardLogic";
 import { selectionOutcomeIn } from "./missingSelectionLogic";
 import type { MissingView } from "./missingUrlLogic";
 import {
@@ -222,19 +222,11 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       store.beginCardAction(entity, providerSceneId, verb);
     },
     onSuccess: (answered, { entity, providerSceneId }) => {
-      // An answer nothing can be read from counts as no answer: the card must not paint a state
-      // from a body it could not understand.
-      const result = sceneActionIn(answered);
-      if (result === null) {
-        store.cardActionFailed(entity, providerSceneId);
-        return;
-      }
-
-      store.cardActionSettled(entity, providerSceneId, result);
+      store.cardActionSettled(entity, providerSceneId, answered);
 
       // The pill holds what the press answered until this read lands, and then follows the read:
       // what the instance holds is its own to state, not the press's to claim.
-      if (result.refusal === "none") void invalidateEntity(entity);
+      if (answered.refusal === "none") void invalidateEntity(entity);
     },
     onError: (_error, { entity, providerSceneId }) => {
       store.cardActionFailed(entity, providerSceneId);
@@ -244,9 +236,10 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   // Only a run that started has an end to wait for. A refusal names no job, and waiting on one
   // would put the selection back at rest and wipe the reason the press just stated.
   const settleBulk = (entity: MissingEntity, answered: MissingBulkEnqueued) => {
-    store.bulkSettled(entity, selectionOutcomeIn(answered));
-    const jobId = answered.jobId;
-    if (jobId === null || jobId === "") return;
+    const outcome = selectionOutcomeIn(answered);
+    store.bulkSettled(entity, outcome);
+    if (outcome.kind !== "started") return;
+    const { jobId } = outcome;
 
     // The run marks scenes one at a time, so the pills it changes are read again once it has
     // stopped rather than painted from what was asked for. Until then the cards it covers say they
