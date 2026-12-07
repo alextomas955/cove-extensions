@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
+import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
   whisparrSyncGetCallbackStatusOptions,
@@ -32,10 +32,6 @@ export interface UseRegistration {
   readonly register: () => void;
   readonly copy: () => void;
   readonly copyResult: CopyResult;
-}
-
-function messageFor(err: unknown): string {
-  return err instanceof ApiError ? `${String(err.status)} ${err.body}` : String(err);
 }
 
 export function useRegistration(): UseRegistration {
@@ -87,7 +83,7 @@ export function useRegistration(): UseRegistration {
     address,
     editAddress: setTyped,
     registering: registering.isPending,
-    registerError: registering.error === null ? null : messageFor(registering.error),
+    registerError: registering.error === null ? null : errorText(registering.error),
     register,
     copy,
     copyResult,

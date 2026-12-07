@@ -8,7 +8,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient, type Query } from "@tanstack/react-query";
-import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
+import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
   whisparrSyncGetSettingsOptions,
@@ -27,10 +27,6 @@ import {
   writeRequestFor,
   type SettingsDraft,
 } from "./settingsDraftLogic";
-
-function messageFor(err: unknown): string {
-  return err instanceof ApiError ? `${String(err.status)} ${err.body}` : String(err);
-}
 
 // Every operation id carries the extension's own prefix, so a query key naming one is this
 // extension's and not the host's.
@@ -170,7 +166,7 @@ export function useSettingsDraft(): UseSettingsDraft {
           }
         },
         onError: (err) => {
-          setTest({ phase: "failed", address, message: messageFor(err) });
+          setTest({ phase: "failed", address, message: errorText(err) });
         },
       },
     );
@@ -186,7 +182,7 @@ export function useSettingsDraft(): UseSettingsDraft {
   return {
     settings,
     readFailed,
-    readError: readFailed ? messageFor(query.error) : null,
+    readError: readFailed ? errorText(query.error) : null,
     draft,
     test,
     save: saveStateOf(saving),
@@ -207,6 +203,6 @@ function saveStateOf(saving: {
 }): SaveState {
   if (saving.isPending) return { status: "saving" };
   if (saving.isSuccess) return { status: "saved" };
-  if (saving.error !== null) return { status: "failed", message: messageFor(saving.error) };
+  if (saving.error !== null) return { status: "failed", message: errorText(saving.error) };
   return { status: "idle" };
 }
