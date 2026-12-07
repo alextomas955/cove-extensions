@@ -15,7 +15,7 @@ namespace WhisparrSync.Jobs;
 internal sealed record SyncPreviewAiming(
     string Instance,
     MetadataSource Source,
-    Func<IReadOnlyCollection<string>, CancellationToken, Task<ScenesHeld>> Held);
+    Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyDictionary<string, WhisparrHeldCard>>> Held);
 
 /// <summary>
 /// The count job's id, the batch size its comparison asks in, and the pass one count goes through.
@@ -133,10 +133,15 @@ public static class SyncPreviewJob
             // Each offered identifier is classified rather than the answered set counted: two
             // spellings of one source yield one identifier twice, and counting the answer's size
             // would put the second copy of a held scene in the not-yet-there column.
-            var wasHeld = batch.Count(answered.Held.Contains);
+            var wasHeld = batch.Count(answered.ContainsKey);
             alreadyThere += wasHeld;
             notYetThere += batch.Count - wasHeld;
-            withNoFileRecorded += batch.Count(answered.WithNoFileRecorded.Contains);
+
+            // A held row carrying no file member reads as one recording no file: the instance
+            // stating nothing is the same fact to a reader as it stating a no, and the other reading
+            // would report a file it never claimed.
+            withNoFileRecorded += batch.Count(
+                id => answered.TryGetValue(id, out var held) && held.HasFile != true);
             batch.Clear();
         }
     }

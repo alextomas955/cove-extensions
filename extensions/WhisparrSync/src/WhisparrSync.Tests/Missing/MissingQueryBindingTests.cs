@@ -235,7 +235,8 @@ public sealed class MissingQueryBindingTests
                 [new WhisparrCataloguePerformer("mia", "Mia", null)],
                 [],
                 Monitored: false,
-                HasFile: false),
+                HasFile: false,
+                InstanceSceneId: 0),
             RecordingWhisparrClient.CatalogueScene("theirs"),
         ]);
 

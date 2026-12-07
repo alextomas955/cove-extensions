@@ -1,6 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Tests.TestSupport;
 
@@ -138,24 +137,6 @@ public sealed class CredentialStorageTests
         Assert.Equal([StoredName], await database.StoredNamesAsync());
     }
 
-    // This covers the scope wiring only. The elevation needs a host principal accessor, which no
-    // unit test here supplies.
-    [Fact]
-    public async Task AReadThroughTheSystemScopeReturnsTheStoredKey()
-    {
-        await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(CredentialWrite.Replace("background-key"), FirstWriteAt);
-
-        var services = new ServiceCollection();
-        services.AddScoped<DbContext>(_ => database.NewContext());
-        await using var provider = services.BuildServiceProvider();
-
-        var read = await CredentialPort.ReadInSystemScopeAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(), TestContext.Current.CancellationToken);
-
-        Assert.Equal("background-key", read);
-    }
-
     // The table can outlive its receipt; a restored database carries the table with no receipt at
     // all. A second application must not fail.
     [Fact]
@@ -205,8 +186,9 @@ public sealed class CredentialStorageTests
         public async Task<string?> ReadAsync()
         {
             await using var context = NewContext();
-            return await new CredentialPort(context)
-                .ReadAsync(TestContext.Current.CancellationToken);
+            var stored = await new CredentialPort(context)
+                .ReadConnectionAsync(TestContext.Current.CancellationToken);
+            return stored?.ApiKey;
         }
 
         public async Task ApplyAsync(CredentialWrite write,

@@ -95,14 +95,14 @@ public sealed partial class WhisparrSync
         }
 
         var profiles = await ContainedAsync(
-            () => target.Reads.ReadQualityProfilesAsync(ct),
+            () => target.Instance.ReadQualityProfilesAsync(ct),
             target,
             log,
             ct).ConfigureAwait(false);
         var roots = profiles is null
             ? null
             : await ContainedAsync(
-                () => target.Reads.ReadRootFoldersAsync(ct),
+                () => target.Instance.ReadRootFoldersAsync(ct),
                 target,
                 log,
                 ct).ConfigureAwait(false);

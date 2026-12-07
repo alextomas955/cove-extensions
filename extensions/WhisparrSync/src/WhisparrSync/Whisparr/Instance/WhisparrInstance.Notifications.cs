@@ -16,18 +16,10 @@ internal sealed partial class WhisparrInstance
         => GeneratedReadAsync(api => api.Api<WhisparrApi.INotificationApi>().GetNotificationAsync(ct));
 
     public Task<WhisparrResponse> CreateNotificationAsync(JsonNode body, CancellationToken ct)
-        => transport.ConfigureAsync(
-            binding.BaseAddress,
-            binding.ApiKey,
-            HttpMethod.Post,
-            WhisparrTransport.NotificationPath,
-            body,
-            ct);
+        => ActAsync(HttpMethod.Post, WhisparrTransport.NotificationPath, body, ct);
 
     public Task<WhisparrResponse> UpdateNotificationAsync(int id, JsonNode body, CancellationToken ct)
-        => transport.ConfigureAsync(
-            binding.BaseAddress,
-            binding.ApiKey,
+        => ActAsync(
             HttpMethod.Put,
             string.Create(CultureInfo.InvariantCulture, $"{WhisparrTransport.NotificationPath}/{id}"),
             body,

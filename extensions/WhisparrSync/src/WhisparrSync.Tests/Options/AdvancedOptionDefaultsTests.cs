@@ -56,7 +56,7 @@ public sealed class AdvancedOptionDefaultsTests
 
     [Fact]
     public void ThereAreNoRefusalsByDefault()
-        => Assert.Empty(new WhisparrSyncOptions().Instance().ImportRefusals);
+        => Assert.Empty(new WhisparrSyncOptions().InstanceSettings.ImportRefusals);
 
     // The host comes from the default record, not from a blank literal, so a non-blank default
     // fails here too.
@@ -79,7 +79,7 @@ public sealed class AdvancedOptionDefaultsTests
         WhisparrSyncSettingsSaveRequest save)
     {
         var defaults = new WhisparrSyncOptions();
-        var configured = (defaults with
+        var configured = defaults with
         {
             DefaultMonitorScope = MonitorScope.AllScenes,
             MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
@@ -93,23 +93,26 @@ public sealed class AdvancedOptionDefaultsTests
                 LastError = "the host refused the path",
                 BackstopPositionLost = true,
             },
-        }).WithInstance(
-            importRefusals:
-            [
-                new ImportRootRefusals
-                {
-                    Root = "/whisparr/media",
-                    CountSinceLastSuccess = 4,
-                    NewestPaths =
-                    [
-                        new ImportRefusalEntry
-                        {
-                            Path = "/whisparr/media/scene/file.mp4",
-                            Cause = ImportRefusalCause.NotFoundUnderAnyRoot,
-                        },
-                    ],
-                },
-            ]);
+            InstanceSettings = new()
+            {
+                ImportRefusals =
+                [
+                    new ImportRootRefusals
+                    {
+                        Root = "/whisparr/media",
+                        CountSinceLastSuccess = 4,
+                        NewestPaths =
+                        [
+                            new ImportRefusalEntry
+                            {
+                                Path = "/whisparr/media/scene/file.mp4",
+                                Cause = ImportRefusalCause.NotFoundUnderAnyRoot,
+                            },
+                        ],
+                    },
+                ],
+            },
+        };
 
         AssertTheyMatch(defaults, SettingsProjector.Apply(defaults, save, null));
         AssertTheyMatch(configured, SettingsProjector.Apply(configured, save, null));
@@ -131,6 +134,6 @@ public sealed class AdvancedOptionDefaultsTests
         Assert.Equal(before.UpgradeBehavior, after.UpgradeBehavior);
         Assert.Equal(before.BackstopIntervalSeconds, after.BackstopIntervalSeconds);
         Assert.Equal(before.ImportHealth, after.ImportHealth);
-        Assert.Equal(before.Instance().ImportRefusals, after.Instance().ImportRefusals);
+        Assert.Equal(before.InstanceSettings.ImportRefusals, after.InstanceSettings.ImportRefusals);
     }
 }

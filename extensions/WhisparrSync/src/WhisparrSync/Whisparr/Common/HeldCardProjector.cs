@@ -17,10 +17,11 @@ internal static class HeldCardProjector
     /// </summary>
     /// <remarks>
     /// Matched without regard to case: an identifier is a hexadecimal uuid and each side stored its
-    /// own spelling. A row is read off its stash id, falling back to its foreign id, because both
-    /// carry the same uuid and which one an instance fills in varies by resource. A movie or jav
-    /// item is skipped: only a scene row answers for a scene card, and a studio or performer row
-    /// carries no item type.
+    /// own spelling. A row is read off its foreign id, the identifier in the source the instance
+    /// reads. A scene row also carries a stash id, which an instance reading ThePornDB fills with the
+    /// scene's StashDB uuid or leaves empty, so it is never read. A movie or jav item is
+    /// skipped: only a scene row answers for a scene card, and a studio or performer row carries no
+    /// item type.
     /// </remarks>
     /// <returns>Null where the answer is not a list of rows at all.</returns>
     internal static IReadOnlyDictionary<string, WhisparrHeldCard>? ByForeignId(
@@ -50,7 +51,7 @@ internal static class HeldCardProjector
                 continue;
             }
 
-            var named = Text(entry, "stashId") ?? Text(entry, "foreignId");
+            var named = Text(entry, "foreignId");
             if (named is { Length: > 0 } spelled && wanted.TryGetValue(spelled, out var asAsked))
             {
                 found[asAsked] = new WhisparrHeldCard(Flag(entry, "monitored"), Flag(entry, "hasFile"));

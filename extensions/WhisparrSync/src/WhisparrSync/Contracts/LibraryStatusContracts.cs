@@ -45,8 +45,8 @@ public sealed record LibraryStatusRequest(IReadOnlyList<int> CoveIds);
 
 /// <summary>What the connected instance holds for one card.</summary>
 /// <param name="Excluded">
-/// Whether the instance's user has excluded it. Always false on the studio and performer path: this
-/// extension holds no entity exclusion reading role, and inventing one would report a fact no
+/// Whether the instance's user has excluded it. Always false on the studio and performer path: the
+/// exclusion list this extension reads names scenes only, and a true here would report a fact no
 /// instance answered.
 /// </param>
 /// <param name="Present">

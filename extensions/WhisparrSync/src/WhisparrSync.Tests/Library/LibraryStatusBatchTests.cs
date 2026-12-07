@@ -8,8 +8,7 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Library;
 
-// The request counts are the point of this path: a page of cards is one read of the instance, and a
-// card the batch could not speak for is the only one asked about on its own.
+// The request counts are the point of this path: a page of cards is one read of the instance.
 public sealed class LibraryStatusBatchTests
 {
     private const string Held = "5ee16943-0da6-4ee4-94c1-54172e3d0b7e";
@@ -21,47 +20,28 @@ public sealed class LibraryStatusBatchTests
     public async Task APageOfEntityCardsCostsOneRead()
     {
         var instance = Holding(Held);
-        var perCard = new CountingRead();
 
-        var rows = await ReadEntitiesAsync(instance, perCard, [1, 2, 3]);
+        var rows = await ReadEntitiesAsync(instance, [1, 2, 3]);
 
         Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
-        Assert.Equal(0, perCard.Calls);
         Assert.Equal(3, rows.Count);
     }
 
     [Fact]
     public async Task AnEntityTheBatchNamesIsPresentAndCarriesItsMonitoredFlag()
     {
-        var rows = await ReadEntitiesAsync(Holding(Held, monitored: true), new CountingRead(), [1]);
+        var rows = await ReadEntitiesAsync(Holding(Held, monitored: true), [1]);
 
         Assert.Equal(new LibraryCardReading(false, true, true), rows[0].Reading);
     }
 
-    // An identifier the answer carries no row for is the instance stating it holds none, which is a
-    // different fact from one it could not speak for.
+    // An identifier the answer carries no row for is the instance stating it holds none.
     [Fact]
     public async Task AnEntityTheBatchDoesNotNameIsAbsent()
     {
-        var rows = await ReadEntitiesAsync(new RecordingWhisparrClient(), new CountingRead(), [1]);
+        var rows = await ReadEntitiesAsync(new RecordingWhisparrClient(), [1]);
 
         Assert.Equal(new LibraryCardReading(false, false, null), rows[0].Reading);
-    }
-
-    // A read that could not speak for one identifier is not the same as an absence, so that card is
-    // asked about on its own rather than drawn as one the instance holds none of.
-    [Fact]
-    public async Task AnIdentifierTheBatchCannotSpeakForIsAskedAboutOnItsOwn()
-    {
-        var instance = new RecordingWhisparrClient();
-        instance.BatchCannotSpeakFor.Add(Held);
-        var perCard = new CountingRead(status: 200, body: """{"monitored":true}""");
-
-        var rows = await ReadEntitiesAsync(instance, perCard, [1]);
-
-        Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
-        Assert.Equal(1, perCard.Calls);
-        Assert.Equal(new LibraryCardReading(false, true, true), rows[0].Reading);
     }
 
     // A batch that did not answer reports the page as unestablished rather than sending a read per
@@ -71,11 +51,9 @@ public sealed class LibraryStatusBatchTests
     {
         var instance = new RecordingWhisparrClient();
         instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldEntitiesAsync));
-        var perCard = new CountingRead();
 
         var read = await new LibraryStatusPort(Resolving, NullLogger.Instance)
             .ReadEntityCardsAsync(
-                perCard.AnswerAsync,
                 instance,
                 WhisparrEntityKind.Studio,
                 Bound(),
@@ -84,7 +62,7 @@ public sealed class LibraryStatusBatchTests
                 TestCt);
 
         Assert.True(read.AnyReadDropped);
-        Assert.Equal(0, perCard.Calls);
+        Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
         Assert.All(read.Rows, row => Assert.Equal(new LibraryCardReading(false, null, null), row.Reading));
     }
 
@@ -95,7 +73,6 @@ public sealed class LibraryStatusBatchTests
 
         var read = await new LibraryStatusPort(Unmatched, NullLogger.Instance)
             .ReadEntityCardsAsync(
-                new CountingRead().AnswerAsync,
                 instance,
                 WhisparrEntityKind.Studio,
                 Bound(),
@@ -136,10 +113,9 @@ public sealed class LibraryStatusBatchTests
     }
 
     private static async Task<IReadOnlyList<LibraryStatusRow>> ReadEntitiesAsync(
-        RecordingWhisparrClient instance, CountingRead perCard, IReadOnlyList<int> coveIds)
+        RecordingWhisparrClient instance, IReadOnlyList<int> coveIds)
         => (await new LibraryStatusPort(Resolving, NullLogger.Instance)
             .ReadEntityCardsAsync(
-                perCard.AnswerAsync,
                 instance,
                 WhisparrEntityKind.Studio,
                 Bound(),
@@ -159,18 +135,5 @@ public sealed class LibraryStatusBatchTests
         public Task<IdentityResolution> ResolveAsync(
             WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
             => Task.FromResult(answer);
-    }
-
-    private sealed class CountingRead(int status = 200, string body = "[]")
-    {
-        public int Calls { get; private set; }
-
-#pragma warning disable IDE0060, S1172 // The delegate this stands in for takes both.
-        public Task<WhisparrResponse> AnswerAsync(string foreignId, CancellationToken ct)
-#pragma warning restore IDE0060, S1172
-        {
-            Calls++;
-            return Task.FromResult(new WhisparrResponse(status, "application/json", body));
-        }
     }
 }

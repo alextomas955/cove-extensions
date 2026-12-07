@@ -28,8 +28,8 @@ public sealed class WhisparrSyncOptionsTests
         var loaded = await new OptionsStore(store).LoadAsync();
 
         Assert.Equal(WhisparrSyncOptions.Persisted(saved), WhisparrSyncOptions.Persisted(loaded));
-        Assert.Equal(2, loaded.Instance().ImportRefusals.Count);
-        Assert.Equal(2, loaded.Instance().ImportRefusals[0].NewestPaths.Count);
+        Assert.Equal(2, loaded.InstanceSettings.ImportRefusals.Count);
+        Assert.Equal(2, loaded.InstanceSettings.ImportRefusals[0].NewestPaths.Count);
     }
 
     // Storing a spelling rather than an ordinal is what keeps a stored blob readable after a member
@@ -95,7 +95,9 @@ public sealed class WhisparrSyncOptionsTests
 
     [Fact]
     public async Task AnEmptyStoreLoadsTheDefaults()
-        => Assert.Equal(new WhisparrSyncOptions(), await new OptionsStore(new FakeStore()).LoadAsync());
+        => Assert.Equal(
+            WhisparrSyncOptions.Persisted(new WhisparrSyncOptions()),
+            WhisparrSyncOptions.Persisted(await new OptionsStore(new FakeStore()).LoadAsync()));
 
     // A value the model cannot bind makes the whole load answer with the defaults object, so a
     // renamed member would discard the user's connection and watermarks with nothing observable
@@ -136,7 +138,7 @@ public sealed class WhisparrSyncOptionsTests
                 ImportRefusalCause.AmbiguousCandidates,
                 ImportRefusalCause.Unreadable,
             ],
-            Assert.Single(loaded.Instance().ImportRefusals).NewestPaths.Select(entry => entry.Cause));
+            Assert.Single(loaded.InstanceSettings.ImportRefusals).NewestPaths.Select(entry => entry.Cause));
     }
 
     // A literal rather than something serialized here, so it stays the blob an install holds rather
@@ -171,7 +173,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal(
             WhisparrSyncOptions.DefaultBackstopIntervalSeconds, loaded.BackstopIntervalSeconds);
         Assert.Equal(new ImportHealthAggregate(), loaded.ImportHealth);
-        Assert.Empty(loaded.Instance().ImportRefusals);
+        Assert.Empty(loaded.InstanceSettings.ImportRefusals);
     }
 
     [Fact]
@@ -335,7 +337,7 @@ public sealed class WhisparrSyncOptionsTests
 
         var loaded = await new OptionsStore(store).LoadAsync();
 
-        var entry = Assert.Single(Assert.Single(loaded.Instance().ImportRefusals).NewestPaths);
+        var entry = Assert.Single(Assert.Single(loaded.InstanceSettings.ImportRefusals).NewestPaths);
         Assert.Equal(ImportRefusalEntry.PathMaxLength, entry.Path.Length);
         Assert.Equal(ImportRefusalCause.Unreadable, entry.Cause);
     }
@@ -388,12 +390,12 @@ public sealed class WhisparrSyncOptionsTests
 
         var loaded = await new OptionsStore(store).LoadAsync();
 
-        var entry = Assert.Single(loaded.Instance().ImportRefusals);
+        var entry = Assert.Single(loaded.InstanceSettings.ImportRefusals);
         Assert.NotNull(entry.NewestPaths);
         Assert.Empty(entry.NewestPaths);
 
         var refused = ImportRefusalProjector.Refuse(
-            loaded.Instance().ImportRefusals,
+            loaded.InstanceSettings.ImportRefusals,
             entry.Root,
             "/whisparr/media/scene-a/file.mp4",
             ImportRefusalCause.Unreadable);
@@ -403,7 +405,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Empty(ImportRefusalProjector.Succeed(refused, entry.Root));
 
         var line = Assert.Single(
-            ImportBannerView.From(loaded.Instance().ImportRefusals, loaded.ImportHealth).Roots);
+            ImportBannerView.From(loaded.InstanceSettings.ImportRefusals, loaded.ImportHealth).Roots);
         Assert.Equal("/whisparr/media", line.Root);
         Assert.Empty(line.NewestPaths);
     }
@@ -511,40 +513,43 @@ public sealed class WhisparrSyncOptionsTests
             LastError = "the path named in the delivery is under no library root",
             ConsecutiveFailures = 3,
             BackstopPositionLost = true,
-        }
-    }.WithInstance(
-        importRefusals:
-        [
-            new ImportRootRefusals
-            {
-                Root = "/whisparr/media",
-                CountSinceLastSuccess = 3,
-                NewestPaths =
-                [
-                    new ImportRefusalEntry
-                    {
-                        Path = "/whisparr/media/scene-b/file.mp4",
-                        Cause = ImportRefusalCause.NotFoundUnderAnyRoot,
-                    },
-                    new ImportRefusalEntry
-                    {
-                        Path = "/whisparr/media/scene-a/file.mp4",
-                        Cause = ImportRefusalCause.AmbiguousCandidates,
-                    },
-                ],
-            },
-            new ImportRootRefusals
-            {
-                Root = "/whisparr/archive",
-                CountSinceLastSuccess = 1,
-                NewestPaths =
-                [
-                    new ImportRefusalEntry
-                    {
-                        Path = "/whisparr/archive/scene-c/file.mp4",
-                        Cause = ImportRefusalCause.Unreadable,
-                    },
-                ],
-            },
-        ]);
+        },
+        InstanceSettings = new()
+        {
+            ImportRefusals =
+            [
+                new ImportRootRefusals
+                {
+                    Root = "/whisparr/media",
+                    CountSinceLastSuccess = 3,
+                    NewestPaths =
+                    [
+                        new ImportRefusalEntry
+                        {
+                            Path = "/whisparr/media/scene-b/file.mp4",
+                            Cause = ImportRefusalCause.NotFoundUnderAnyRoot,
+                        },
+                        new ImportRefusalEntry
+                        {
+                            Path = "/whisparr/media/scene-a/file.mp4",
+                            Cause = ImportRefusalCause.AmbiguousCandidates,
+                        },
+                    ],
+                },
+                new ImportRootRefusals
+                {
+                    Root = "/whisparr/archive",
+                    CountSinceLastSuccess = 1,
+                    NewestPaths =
+                    [
+                        new ImportRefusalEntry
+                        {
+                            Path = "/whisparr/archive/scene-c/file.mp4",
+                            Cause = ImportRefusalCause.Unreadable,
+                        },
+                    ],
+                },
+            ],
+        },
+    };
 }

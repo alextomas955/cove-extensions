@@ -196,6 +196,9 @@ internal static class ReflectOwnedPlanner
 
     internal const string HardLinkSetting = "copyUsingHardlinks";
 
+    // The importable row's member naming the entity a file was matched to.
+    private const string MatchedMember = "movie";
+
     // Two readings, and the linking one answers first, so an instance failing both reports what it
     // reported before the naming one existed rather than a reason that changed under a reader.
     internal static ReflectOwnedDecision Decide(
@@ -366,19 +369,18 @@ internal static class ReflectOwnedPlanner
                 continue;
             }
 
-            var entry = WhisparrPayloadReader.IdentifiedEntry(
-                new JsonObject
-                {
-                    ["path"] = path,
-                    ["folderName"] = folderName,
-                    ["quality"] = stated.Quality.DeepClone(),
-                    ["languages"] = stated.Languages.DeepClone(),
-                    ["releaseGroup"] = string.Empty,
-                    ["indexerFlags"] = 0,
-                },
-                scene.EntityId);
-
-            files.Add(entry);
+            // The instance addresses a scene by its own movie id and needs nothing else, so the entry
+            // the library identified is complete without anything the instance matched.
+            files.Add(new JsonObject
+            {
+                ["path"] = path,
+                ["folderName"] = folderName,
+                ["quality"] = stated.Quality.DeepClone(),
+                ["languages"] = stated.Languages.DeepClone(),
+                ["releaseGroup"] = string.Empty,
+                ["indexerFlags"] = 0,
+                ["movieId"] = scene.EntityId,
+            });
             attached++;
 
             if (attached < FilesAttachedAtOnce)
@@ -573,7 +575,7 @@ internal static class ReflectOwnedPlanner
     private static bool UnderDifferentRoots(JsonObject row, IReadOnlyList<string> instanceRoots)
         => UnderDifferentRoots(
             Text(row, "path"),
-            Text(row[WhisparrPayloadReader.MatchedMember] as JsonObject, "path"),
+            Text(row[MatchedMember] as JsonObject, "path"),
             instanceRoots);
 
     private static bool UnderDifferentRoots(
@@ -602,16 +604,18 @@ internal static class ReflectOwnedPlanner
                 ? text
                 : null;
 
-    // The file's own members are composed here; the matched entity and its file are the reader's,
-    // which answers null for a row it can attach nothing from.
+    // The submit entry for one importable row, or null where the row names nothing a file can be
+    // attached to. An absent matched member, one of another type and a non-positive id all read as
+    // no match.
     private static JsonObject? Entry(JsonObject row)
-        => Composed(row) is { } entry ? WhisparrPayloadReader.MatchedEntry(row, entry) : null;
-
-    private static JsonObject? Composed(JsonObject row)
     {
         if (row["quality"] is not JsonObject quality
             || row["languages"] is not JsonArray languages
-            || Text(row, "path") is null)
+            || Text(row, "path") is null
+            || row[MatchedMember] is not JsonObject matched
+            || matched["id"] is not JsonValue named
+            || !named.TryGetValue<int>(out var movieId)
+            || movieId < 1)
         {
             return null;
         }
@@ -625,6 +629,8 @@ internal static class ReflectOwnedPlanner
             ["languages"] = languages.DeepClone(),
             ["indexerFlags"] = row["indexerFlags"]?.DeepClone(),
             ["downloadId"] = row["downloadId"]?.DeepClone(),
+            ["movieId"] = movieId,
+            ["movieFileId"] = row["movieFileId"]?.DeepClone(),
         };
     }
 

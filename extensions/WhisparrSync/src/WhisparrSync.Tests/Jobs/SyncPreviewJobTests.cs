@@ -41,7 +41,7 @@ public sealed class SyncPreviewJobTests
         var bytes = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
         var reading = TestWhisparrClient.Over(bytes);
 
-        await reading.ReduceHeldScenesAsync([FirstScene, SecondScene], TestCt);
+        await reading.ReadHeldSceneCardsAsync([FirstScene, SecondScene], TestCt);
 
         var sent = Assert.Single(bytes.Requests);
         Assert.Equal(HttpMethod.Post, sent.Method);
@@ -237,15 +237,14 @@ public sealed class SyncPreviewJobTests
             StubLibraryIdentities.OfScenes(Identifiers(SyncPreviewJob.ChunkSize + 2), UnidentifiedScenes),
             cache);
 
-        Task<ScenesHeld> HeldAsync(IReadOnlyCollection<string> asked, CancellationToken batchCt)
+        Task<IReadOnlyDictionary<string, WhisparrHeldCard>> HeldAsync(
+            IReadOnlyList<string> asked, CancellationToken batchCt)
         {
             stopping?.Cancel();
             return failure is null
-                ? Task.FromResult(
-                    new ScenesHeld(
-                        new HashSet<string>(StringComparer.Ordinal),
-                        new HashSet<string>(StringComparer.Ordinal)))
-                : Task.FromException<ScenesHeld>(failure);
+                ? Task.FromResult<IReadOnlyDictionary<string, WhisparrHeldCard>>(
+                    new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal))
+                : Task.FromException<IReadOnlyDictionary<string, WhisparrHeldCard>>(failure);
         }
 
         return SyncPreviewJob.RunAsync(
@@ -317,19 +316,18 @@ public sealed class SyncPreviewJobTests
 
         public void NowHolds(IEnumerable<string> more) => _held.UnionWith(more);
 
-        public Task<ScenesHeld> AskAsync(
-            IReadOnlyCollection<string> foreignIds, CancellationToken ct)
+        public Task<IReadOnlyDictionary<string, WhisparrHeldCard>> AskAsync(
+            IReadOnlyList<string> foreignIds, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             Asked.Add([.. foreignIds]);
             return Asked.Count == failOnCall
                 ? throw new HttpRequestException("nothing answered")
-                : Task.FromResult(
-                    new ScenesHeld(
-                        foreignIds.Where(_held.Contains).ToHashSet(StringComparer.Ordinal),
-                        foreignIds.Where(_held.Contains)
-                            .Where(_recordingNoFile.Contains)
-                            .ToHashSet(StringComparer.Ordinal)));
+                : Task.FromResult<IReadOnlyDictionary<string, WhisparrHeldCard>>(
+                    foreignIds.Where(_held.Contains).Distinct(StringComparer.Ordinal).ToDictionary(
+                        id => id,
+                        id => new WhisparrHeldCard(null, !_recordingNoFile.Contains(id)),
+                        StringComparer.Ordinal));
         }
     }
 }

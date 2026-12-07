@@ -15,9 +15,15 @@ namespace WhisparrSync.Monitoring;
 // in memory over the streamed rows. Two spellings of one source therefore yield the same identifier
 // twice, and the second offer costs one request and no change; a seen-set would grow with the
 // entity.
+//
+// Streamed, never answered as a collection: a library reaches millions of files, so a materialized
+// answer would grow with the library. A video carrying a link only in the other source's namespace
+// is not an identified scene here, so it is not answered.
 internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options)
-    : IEntitySceneIdentityPort
 {
+    // Every match is answered, not one: several identifiers under one entity are its catalogue
+    // rather than an ambiguity. An id below one answers nothing. Throws ArgumentOutOfRangeException
+    // for a kind this product does not express.
     public async IAsyncEnumerable<string> SceneIdentitiesFor(
         WhisparrEntityKind kind,
         int coveId,

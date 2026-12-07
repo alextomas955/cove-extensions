@@ -122,14 +122,14 @@ public sealed partial class WhisparrSync
         }
 
         var profiles = await ContainedAsync(
-            () => target.Reads.ReadQualityProfilesAsync(ct),
+            () => target.Instance.ReadQualityProfilesAsync(ct),
             target,
             _log,
             ct).ConfigureAwait(false);
         var roots = profiles is null
             ? null
             : await ContainedAsync(
-                () => target.Reads.ReadRootFoldersAsync(ct),
+                () => target.Instance.ReadRootFoldersAsync(ct),
                 target,
                 _log,
                 ct).ConfigureAwait(false);
@@ -156,7 +156,7 @@ public sealed partial class WhisparrSync
             new AddAllMissingAiming(
                 source,
                 (foreignId, registerCt) => ContainedAsync(
-                    () => target.Reads.AddSceneAsync(
+                    () => target.Instance.AddSceneAsync(
                         foreignId, composeWith, registerCt),
                     target,
                     _log,
@@ -164,7 +164,7 @@ public sealed partial class WhisparrSync
                 async refreshCt =>
                 {
                     await ContainedAsync(
-                        () => target.Reads.RefreshCatalogueAsync(
+                        () => target.Instance.RefreshCatalogueAsync(
                             kind, entityId, refreshCt),
                         target,
                         _log,

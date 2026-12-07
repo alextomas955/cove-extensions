@@ -70,14 +70,14 @@ public sealed partial class WhisparrSync
 
         var target = ground.Resolved.Target;
         var profiles = await ContainedAsync(
-            () => target.Reads.ReadQualityProfilesAsync(ct),
+            () => target.Instance.ReadQualityProfilesAsync(ct),
             target,
             log,
             ct).ConfigureAwait(false);
         var roots = profiles is null
             ? null
             : await ContainedAsync(
-                () => target.Reads.ReadRootFoldersAsync(ct),
+                () => target.Instance.ReadRootFoldersAsync(ct),
                 target,
                 log,
                 ct).ConfigureAwait(false);
@@ -105,7 +105,7 @@ public sealed partial class WhisparrSync
         }
 
         var added = await ContainedAsync(
-            () => ground.Resolved.Target.Reads.AddSceneAsync(
+            () => ground.Resolved.Target.Instance.AddSceneAsync(
                 ground.Resolved.RemoteId, composeWith, ct),
             target,
             log,
@@ -222,7 +222,7 @@ public sealed partial class WhisparrSync
         }
 
         var excluded = await ContainedAsync(
-            () => ground.Resolved.Target.Reads.AddSceneExclusionAsync(
+            () => ground.Resolved.Target.Instance.AddSceneExclusionAsync(
                 ground.Resolved.RemoteId,
                 ct),
             ground.Resolved.Target,
@@ -270,7 +270,7 @@ public sealed partial class WhisparrSync
         }
 
         var removed = await ContainedAsync(
-            () => ground.Resolved.Target.Reads.RemoveSceneExclusionAsync(
+            () => ground.Resolved.Target.Instance.RemoveSceneExclusionAsync(
                 exclusionId,
                 ct),
             ground.Resolved.Target,
@@ -343,7 +343,7 @@ public sealed partial class WhisparrSync
 
         var target = ground.Resolved.Target;
         var posted = await ContainedAsync(
-            () => ground.Resolved.Target.Reads.SearchSceneAsync(
+            () => ground.Resolved.Target.Instance.SearchSceneAsync(
                 sceneId, ct),
             target,
             log,
@@ -362,7 +362,7 @@ public sealed partial class WhisparrSync
         }
 
         var readBack = await ContainedAsync(
-            () => target.Reads.ReadCommandAsync(commandId, ct),
+            () => target.Instance.ReadCommandAsync(commandId, ct),
             target,
             log,
             ct).ConfigureAwait(false);

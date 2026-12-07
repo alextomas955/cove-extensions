@@ -53,7 +53,7 @@ internal static class WebhookProjector
             return new WebhookReading(WebhookProjectionOutcome.Ignored, eventType, null);
         }
 
-        var file = ObjectAt(body, WhisparrPayloadReader.WebhookFileMember);
+        var file = ObjectAt(body, "movieFile");
         if (file is null || ValueOf(file, "path") is not { } path)
         {
             return new WebhookReading(WebhookProjectionOutcome.NoReadablePath, eventType, null);

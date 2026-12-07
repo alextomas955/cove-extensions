@@ -106,7 +106,7 @@ public sealed class SettingsEndpointTests
             Saving(StoredAddress, signal, submitted));
 
         Assert.True(view.Connection.KeyIsSet);
-        Assert.Equal(StoredKey, await credentials.ReadAsync(TestCt));
+        Assert.Equal(StoredKey, (await credentials.ReadConnectionAsync(TestCt))?.ApiKey);
         Assert.All(credentials.Writes, write => Assert.Equal(CredentialWriteKind.Keep, write.Kind));
     }
 
@@ -122,7 +122,7 @@ public sealed class SettingsEndpointTests
             Saving(StoredAddress, KeyWriteSignal.Clear, null));
 
         Assert.False(view.Connection.KeyIsSet);
-        Assert.Null(await credentials.ReadAsync(TestCt));
+        Assert.Empty((await credentials.ReadConnectionAsync(TestCt))!.ApiKey);
     }
 
     [Fact]

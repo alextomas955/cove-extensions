@@ -129,7 +129,7 @@ public sealed partial class WhisparrSync
         }
 
         var answered = await ContainedAsync(
-            () => target.Reads.ReadSceneByRemoteIdAsync(
+            () => target.Instance.ReadSceneByRemoteIdAsync(
                 remoteId, ct),
             target,
             log,
@@ -148,7 +148,7 @@ public sealed partial class WhisparrSync
 
         // A profile read that answers nothing is not a failed tab: the scene's own facts stand.
         var profiles = await ContainedAsync(
-            () => target.Reads.ReadQualityProfilesAsync(ct),
+            () => target.Instance.ReadQualityProfilesAsync(ct),
             target,
             log,
             ct).ConfigureAwait(false);

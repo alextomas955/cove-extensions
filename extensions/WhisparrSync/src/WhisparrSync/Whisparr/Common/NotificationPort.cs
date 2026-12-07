@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -45,6 +46,10 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
 
     internal const string MethodField = "method";
 
+    // The Webhook connection's list-of-headers field, which carries the secret as a custom request
+    // header.
+    internal const string HeadersField = "headers";
+
     // The schema's select value for POST.
     internal const int PostMethod = 1;
 
@@ -76,17 +81,15 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
                 RegistrationStatus.NotCheckedYet, null, false, "the instance declared no Webhook connection");
         }
 
-        var carried = WebhookSecretHeader.Carry(secret);
-
         var listed = await FindRegistrationAsync(instance, ct).ConfigureAwait(false);
         var created = listed is null;
 
         var written = listed is null
             ? await instance.CreateNotificationAsync(
-                CreateBody(schema, callbackAddress, carried), ct).ConfigureAwait(false)
+                CreateBody(schema, callbackAddress, secret), ct).ConfigureAwait(false)
             : await instance.UpdateNotificationAsync(
                 IdOf(listed),
-                UpdateBody(listed, callbackAddress, carried),
+                UpdateBody(listed, callbackAddress, secret),
                 ct).ConfigureAwait(false);
 
         // The read-back is the answer. The write's status is read only to name a refusal the
@@ -156,7 +159,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
     // The implementation identifiers and the trigger flags are echoed from the schema entry the
     // instance returned, never written as literals.
     private static JsonObject CreateBody(
-        JsonObject schema, string callbackAddress, OutOfBandSecretField carried)
+        JsonObject schema, string callbackAddress, string secret)
     {
         var body = new JsonObject
         {
@@ -172,17 +175,17 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
             body[flag] = !IsSelfRaised(flag);
         }
 
-        body["fields"] = FieldsFor(callbackAddress, carried);
+        body["fields"] = FieldsFor(callbackAddress, secret);
         return body;
     }
 
     // Built from what the instance returned rather than from a fresh object, so fields that build
     // carries and this one does not survive the write.
     private static JsonObject UpdateBody(
-        JsonObject listed, string callbackAddress, OutOfBandSecretField carried)
+        JsonObject listed, string callbackAddress, string secret)
     {
         var body = (JsonObject)listed.DeepClone();
-        var replacing = FieldsFor(callbackAddress, carried)
+        var replacing = FieldsFor(callbackAddress, secret)
             .OfType<JsonObject>()
             .ToDictionary(field => StringOf(field, "name")!, field => field, StringComparer.Ordinal);
 
@@ -209,25 +212,24 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         return body;
     }
 
-    private static JsonArray FieldsFor(string callbackAddress, OutOfBandSecretField carried)
-    {
-        var fields = new JsonArray
-        {
+    private static JsonArray FieldsFor(string callbackAddress, string secret)
+        =>
+        [
             new JsonObject { ["name"] = UrlField, ["value"] = callbackAddress },
             new JsonObject { ["name"] = MethodField, ["value"] = PostMethod },
-        };
-
-        foreach (var field in carried.Fields)
-        {
-            fields.Add(new JsonObject
+            new JsonObject
             {
-                ["name"] = field.Name,
-                ["value"] = JsonSerializer.SerializeToNode(field.Value),
-            });
-        }
-
-        return fields;
-    }
+                ["name"] = HeadersField,
+                ["value"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["key"] = CallbackSecret.CustomHeaderName,
+                        ["value"] = secret,
+                    },
+                },
+            },
+        ];
 
     // Every boolean the schema entry declares that is a trigger rather than a supports-* report.
     private static IEnumerable<string> TriggerFlagsOf(JsonObject schema)

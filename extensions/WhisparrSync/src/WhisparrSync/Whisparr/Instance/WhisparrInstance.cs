@@ -74,7 +74,7 @@ internal sealed partial class WhisparrInstance(
         Func<WhisparrApis, Task<TResponse>> call, TimeSpan? budget = null)
         where TResponse : GeneratedClient.IApiResponse
     {
-        var attempts = WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Read);
+        var attempts = WhisparrRetryPolicy.ReadAttempts;
         for (var attempt = 1; attempt < attempts; attempt++)
         {
             try
@@ -90,15 +90,9 @@ internal sealed partial class WhisparrInstance(
         return await GeneratedSendAsync(call, budget).ConfigureAwait(false);
     }
 
-    // Sent once, for the reason the hand-composed acting send is: a request whose answer did not
-    // arrive is not the same as one that says nothing happened.
-    private Task<WhisparrResponse> GeneratedActAsync<TResponse>(
-        Func<WhisparrApis, Task<TResponse>> call)
-        where TResponse : GeneratedClient.IApiResponse
-        => GeneratedSendAsync(call);
-
-    // Every instance-side action goes through the one command route, sent once. The acting and grabbing classes both reach it through this send, so an attempt count
-    // added here would cover the class that downloads.
+    // Every instance-side action goes through the one command route, sent once. The searches reach
+    // it through this send too, so an attempt count added here would cover the requests that
+    // download.
     private Task<WhisparrResponse> GeneratedCommandAsync(JsonObject command, CancellationToken ct)
     {
         var (name, payload) = WhisparrTransport.VerbAndPayload(command);
@@ -107,6 +101,8 @@ internal sealed partial class WhisparrInstance(
             api => api.Api<WhisparrApi.CommandApi>().SendCommandAsync(name, payload, ct));
     }
 
+    // Sent once: a request whose answer did not arrive is not the same as one that says nothing
+    // happened. GeneratedReadAsync is the one caller that re-issues it.
     private async Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
         Func<WhisparrApis, Task<TResponse>> call, TimeSpan? budget = null)
         where TResponse : GeneratedClient.IApiResponse
@@ -124,12 +120,12 @@ internal sealed partial class WhisparrInstance(
         }
     }
 
-    // Re-issuing a read creates nothing, so the read class is the only one granted more than one
+    // Re-issuing a read creates nothing, so a read is the only request granted more than one
     // attempt. The last attempt is the plain send, so its failure propagates rather than being
     // counted again.
     private async Task<WhisparrResponse> ReadAsync(string path, CancellationToken ct)
     {
-        var attempts = WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Read);
+        var attempts = WhisparrRetryPolicy.ReadAttempts;
         for (var attempt = 1; attempt < attempts; attempt++)
         {
             if (await transport
@@ -145,8 +141,7 @@ internal sealed partial class WhisparrInstance(
             .ConfigureAwait(false);
     }
 
-    // Sent once for the same reason, and named apart from a configure because the retry policy is
-    // keyed on the class of work: an attempt count added for one class must not cover the other.
+    // Sent once, for the reason GeneratedSendAsync gives.
     private Task<WhisparrResponse> ActAsync(
         HttpMethod method, string path, JsonNode body, CancellationToken ct)
         => transport.SentOnceAsync(binding.BaseAddress, binding.ApiKey, method, path, body, ct);

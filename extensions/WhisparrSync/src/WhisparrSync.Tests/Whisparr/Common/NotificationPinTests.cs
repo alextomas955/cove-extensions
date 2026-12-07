@@ -20,25 +20,12 @@ public sealed class NotificationPinTests
     [Fact]
     public void TheHeadersFieldTheSecretTravelsInIsAKeyValueList()
     {
-        var declared = DeclaredField(SchemaFixture, WebhookSecretHeader.HeadersField);
+        var declared = DeclaredField(SchemaFixture, NotificationPort.HeadersField);
 
         Assert.NotNull(declared);
         Assert.Equal("keyValueList", declared.Value.GetProperty("type").GetString());
         Assert.Equal("normal", declared.Value.GetProperty("privacy").GetString());
         Assert.False(declared.Value.GetProperty("advanced").GetBoolean());
-    }
-
-    // A field the schema does not declare is dropped on save, which would leave the secret carried
-    // nowhere while the registration reads as stored.
-    [Fact]
-    public void EveryFieldTheSecretIsWrittenToIsOneTheBuildDeclares()
-    {
-        var carried = WebhookSecretHeader.Carry("a-secret").Fields;
-
-        Assert.NotEmpty(carried);
-        Assert.All(
-            carried,
-            field => Assert.Contains(field.Name, DeclaredFieldNames(SchemaFixture)));
     }
 
     // Pinned here rather than in the port. The probe that measured the registration echoed these

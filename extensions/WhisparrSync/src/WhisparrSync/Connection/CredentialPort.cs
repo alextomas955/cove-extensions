@@ -1,6 +1,4 @@
-using Cove.Extensions.Shared;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace WhisparrSync.Connection;
 
@@ -10,21 +8,6 @@ namespace WhisparrSync.Connection;
 internal sealed class CredentialPort(DbContext db) : ICredentialPort
 {
     private const string Key = WhisparrCredentialSchema.ConnectionName;
-
-    public async Task<string?> ReadAsync(CancellationToken ct)
-    {
-        var row = await db.Set<WhisparrCredentialEntity>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(credential => credential.Name == Key, ct)
-            .ConfigureAwait(false);
-
-        return row?.ApiKey;
-    }
-
-    public Task<bool> HasKeyAsync(CancellationToken ct)
-        => db.Set<WhisparrCredentialEntity>()
-            .AsNoTracking()
-            .AnyAsync(credential => credential.Name == Key, ct);
 
     public async Task<WhisparrStoredConnection?> ReadConnectionAsync(CancellationToken ct)
     {
@@ -87,13 +70,4 @@ internal sealed class CredentialPort(DbContext db) : ICredentialPort
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
     }
-
-    // The one entry point for a background path, elevated to System. Under an under-privileged
-    // principal, Cove's per-principal query filters return zero rows with no error, which reads as
-    // "there is no key" rather than "I could not check".
-    public static Task<string?> ReadInSystemScopeAsync(
-        IServiceScopeFactory scopes, CancellationToken ct)
-        => RunAsSystem.RunInSystemScopeAsync(
-            scopes,
-            services => new CredentialPort(services.GetRequiredService<DbContext>()).ReadAsync(ct));
 }

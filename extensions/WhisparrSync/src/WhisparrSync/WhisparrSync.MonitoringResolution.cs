@@ -14,13 +14,13 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    // The address and the key are read off the one binding, and Reads is the instance bound to that
-    // same binding. Source is the metadata source that instance identifies scenes by, read once when
-    // the target is resolved, and null where the instance did not say: a verb resolving an identity
-    // refuses on it rather than guessing a namespace.
+    // The address and the key are read off the one binding, and Instance is the client bound to
+    // that same binding. Source is the metadata source that instance identifies scenes by, read once
+    // when the target is resolved, and null where the instance did not say: a verb resolving an
+    // identity refuses on it rather than guessing a namespace.
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
-        IWhisparrClient Reads,
+        IWhisparrClient Instance,
         MonitorScope DefaultMonitorScope,
         MetadataSource? Source);
 
@@ -60,10 +60,10 @@ public sealed partial class WhisparrSync
             services.GetRequiredService<OptionsStore>(),
             stored => stored with
             {
-                InstanceSettings = stored.InstanceSettingsOrEmpty with
+                InstanceSettings = stored.InstanceSettings with
                 {
                     OutboundRefusals = OutboundRefusalProjector.Fold(
-                        stored.InstanceSettingsOrEmpty.OutboundRefusals, refused, addressed),
+                        stored.InstanceSettings.OutboundRefusals, refused, addressed),
                 },
             },
             CancellationToken.None).ConfigureAwait(false);
@@ -213,9 +213,9 @@ public sealed partial class WhisparrSync
         => kind switch
         {
             WhisparrEntityKind.Studio
-                => (foreignId, readCt) => target.Reads.ReadStudioAsync(foreignId, readCt),
+                => (foreignId, readCt) => target.Instance.ReadStudioAsync(foreignId, readCt),
             WhisparrEntityKind.Performer
-                => (foreignId, readCt) => target.Reads.ReadPerformerAsync(foreignId, readCt),
+                => (foreignId, readCt) => target.Instance.ReadPerformerAsync(foreignId, readCt),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind), kind, "Whisparr keeps no entity of this kind."),
         };
@@ -225,9 +225,9 @@ public sealed partial class WhisparrSync
         => kind switch
         {
             WhisparrEntityKind.Studio
-                => foreignId => StudioActingOn(target.Reads, foreignId, scope),
+                => foreignId => StudioActingOn(target.Instance, foreignId, scope),
             WhisparrEntityKind.Performer
-                => foreignId => PerformerActingOn(target.Reads, foreignId),
+                => foreignId => PerformerActingOn(target.Instance, foreignId),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind), kind, "Whisparr keeps no entity of this kind."),
         };
@@ -236,8 +236,8 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind, MonitoringTarget target)
         => kind switch
         {
-            WhisparrEntityKind.Studio => foreignId => StudioHeldOn(target.Reads, foreignId),
-            WhisparrEntityKind.Performer => foreignId => PerformerHeldOn(target.Reads, foreignId),
+            WhisparrEntityKind.Studio => foreignId => StudioHeldOn(target.Instance, foreignId),
+            WhisparrEntityKind.Performer => foreignId => PerformerHeldOn(target.Instance, foreignId),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind), kind, "Whisparr keeps no entity of this kind."),
         };

@@ -14,13 +14,13 @@ internal sealed partial class WhisparrInstance
 
     public Task<WhisparrResponse> AddMonitoredStudioAsync(
         string foreignId, MonitorScope scope, AddDefaults defaults, CancellationToken ct)
-        => GeneratedActAsync(
+        => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
                 WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct));
 
     public Task<WhisparrResponse> SetStudioMonitoredAsync(
         int entityId, bool monitored, CancellationToken ct)
-        => GeneratedActAsync(
+        => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
                 WhisparrBodyProjector.SetStudioMonitored(entityId, monitored), ct));
 
@@ -31,7 +31,7 @@ internal sealed partial class WhisparrInstance
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(sceneId, 1);
 
-        return GeneratedActAsync(
+        return GeneratedSendAsync(
             api => api.Api<WhisparrApi.IMovieApi>().PatchMovieByIdAsync(
                 sceneId, WhisparrBodyProjector.SceneMonitorPatch(monitored), ct));
     }
@@ -68,26 +68,13 @@ internal sealed partial class WhisparrInstance
 
     public Task<WhisparrResponse> AddMonitoredPerformerAsync(
         string foreignId, AddDefaults defaults, CancellationToken ct)
-        => GeneratedActAsync(
+        => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
                 WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct));
 
     public Task<WhisparrResponse> SetPerformerMonitoredAsync(
         int entityId, bool monitored, CancellationToken ct)
-        => GeneratedActAsync(
+        => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
                 WhisparrBodyProjector.SetPerformerMonitored(entityId, monitored), ct));
-
-    // The operation is chosen here from the entity kind, so no caller can aim the stored credential
-    // at a route of its own naming.
-    public Task<WhisparrResponse> ReadEntityPresenceAsync(
-        WhisparrEntityKind kind, string foreignId, CancellationToken ct)
-        => kind switch
-        {
-            WhisparrEntityKind.Studio => GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IStudioApi>().GetStudioByIdAsync(Named(foreignId), ct)),
-            WhisparrEntityKind.Performer => GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IPerformerApi>().GetPerformerByIdAsync(Named(foreignId), ct)),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
-        };
 }

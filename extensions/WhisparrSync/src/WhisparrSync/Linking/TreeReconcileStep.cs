@@ -20,9 +20,6 @@ internal sealed record TreeBuild(
 {
     /// <summary>A pass that built no folder and linked nothing.</summary>
     internal static TreeBuild Nothing { get; } = new(null, 0, 0, 0, 0);
-
-    /// <summary>How many of the entity's files are reachable in the folder now.</summary>
-    internal int LinksThere => Linked + AlreadyThere;
 }
 
 /// <summary>

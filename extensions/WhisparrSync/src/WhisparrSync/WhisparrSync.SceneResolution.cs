@@ -95,7 +95,7 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
     {
         var answered = await ContainedAsync(
-            () => resolved.Target.Reads.ReadSceneByRemoteIdAsync(
+            () => resolved.Target.Instance.ReadSceneByRemoteIdAsync(
                 resolved.RemoteId, ct),
             resolved.Target,
             log,
@@ -142,7 +142,7 @@ public sealed partial class WhisparrSync
 
         var target = ground.Resolved.Target;
         var flipped = await ContainedAsync(
-            () => ground.Resolved.Target.Reads.SetSceneMonitoredAsync(
+            () => ground.Resolved.Target.Instance.SetSceneMonitoredAsync(
                 sceneId, monitored, ct),
             target,
             log,
@@ -211,7 +211,7 @@ public sealed partial class WhisparrSync
     {
         try
         {
-            return await resolved.Target.Reads.FindSceneExclusionAsync(
+            return await resolved.Target.Instance.FindSceneExclusionAsync(
                 resolved.RemoteId, ct)
                 .ConfigureAwait(false);
         }

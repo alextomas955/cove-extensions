@@ -2,23 +2,17 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Import;
 
 namespace WhisparrSync.Whisparr;
 
-// What the instance sends, read where it sends it: which member of a payload names the imported
-// file, which names the entity a file was matched to, and which names the scene's catalogue
-// identifier.
+// What the instance sends, read where it sends it: which member of a payload names the scene's
+// catalogue identifier, and which item type a row is.
 internal static class WhisparrPayloadReader
 {
     // The item type a scene row carries. The instance's catalogue also holds movie and jav items,
     // which share the scene resource and its routes.
     internal const string SceneItemType = "scene";
-
-    // The webhook body member carrying the imported file.
-    internal const string WebhookFileMember = "movieFile";
-
-    // The importable row's member naming the entity a file was matched to.
-    internal const string MatchedMember = "movie";
 
     // The naming resource's members renaming is read under, one per kind of entry this product
     // attaches files to. Any of them on renames the file, so a caller takes them together and refuses
@@ -86,7 +80,7 @@ internal static class WhisparrPayloadReader
     {
         ArgumentNullException.ThrowIfNull(body);
         var member = source == MetadataSource.ThePornDb ? "tpdbId" : "stashId";
-        return PayloadMember.Identifier(body["movie"] as JsonObject, member);
+        return Identifier(body["movie"] as JsonObject, member);
     }
 
     // The embedded movie's foreign id, which is the identifier in whichever source the instance
@@ -95,35 +89,20 @@ internal static class WhisparrPayloadReader
     internal static string? HistoryRemoteId(JsonObject record)
     {
         ArgumentNullException.ThrowIfNull(record);
-        return PayloadMember.Identifier(record["movie"] as JsonObject, "foreignId");
+        return Identifier(record["movie"] as JsonObject, "foreignId");
     }
 
-    // The instance addresses a scene by its own movie id and needs nothing else, so the entry the
-    // library identified is complete without anything the instance matched.
-    internal static JsonObject IdentifiedEntry(JsonObject entry, int row)
+    // A number renders as its invariant text, so an identifier carried as a JSON number or a JSON
+    // string reaches the core in one form, and through the guard.
+    private static string? Identifier(JsonObject? owner, string member)
     {
-        ArgumentNullException.ThrowIfNull(entry);
-        ArgumentOutOfRangeException.ThrowIfLessThan(row, 1);
-
-        entry["movieId"] = row;
-        return entry;
-    }
-
-    // The submit entry for one matched row, or null where the row names nothing a file can be
-    // attached to.
-    internal static JsonObject? MatchedEntry(JsonObject row, JsonObject entry)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        ArgumentNullException.ThrowIfNull(entry);
-
-        if (PayloadMember.MatchedId(row, MatchedMember) is not { } movieId)
+        if (owner?[member] is not JsonValue value)
         {
             return null;
         }
 
-        entry["movieId"] = movieId;
-        entry["movieFileId"] = row["movieFileId"]?.DeepClone();
-        return entry;
+        return RemoteIdGuard.Identifying(
+            value.TryGetValue<string>(out var text) ? text : value.ToString());
     }
 
     // Which monitor scope a studio's answer puts in force. This product sets no date gate on a

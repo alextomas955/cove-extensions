@@ -84,7 +84,7 @@ public static class AddAllMissingJob
             }
 
             return await AddAllMissingPlanner.RunAsync(
-                services.GetRequiredService<IEntitySceneIdentityPort>()
+                services.GetRequiredService<EntitySceneIdentityPort>()
                     .SceneIdentitiesFor(kind, batch.CoveId, aimed.Source, ct),
                 aimed.Register,
                 aimed.RefreshCatalogue,

@@ -204,7 +204,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityCatalogue catalogue;
         try
         {
-            catalogue = await target.Reads.ReadEntityCatalogueAsync(owning, foreignId, runCt)
+            catalogue = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, runCt)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (failure is HttpRequestException or IOException)
@@ -230,7 +230,7 @@ public sealed partial class WhisparrSync
         var monitored = verb == MissingBulkVerb.Monitor;
         return (providerSceneId, markCt) => rows.TryGetValue(providerSceneId, out var rowId)
             ? ContainedAsync(
-                () => target.Reads.SetSceneMonitoredAsync(
+                () => target.Instance.SetSceneMonitoredAsync(
                     rowId, monitored, markCt),
                 target,
                 _log,
@@ -264,14 +264,14 @@ public sealed partial class WhisparrSync
         }
 
         var profiles = await ContainedAsync(
-            () => target.Reads.ReadQualityProfilesAsync(runCt),
+            () => target.Instance.ReadQualityProfilesAsync(runCt),
             target,
             _log,
             runCt).ConfigureAwait(false);
         var roots = profiles is null
             ? null
             : await ContainedAsync(
-                () => target.Reads.ReadRootFoldersAsync(runCt),
+                () => target.Instance.ReadRootFoldersAsync(runCt),
                 target,
                 _log,
                 runCt).ConfigureAwait(false);
@@ -308,7 +308,7 @@ public sealed partial class WhisparrSync
         // because a hard link cannot cross a filesystem and the import copies the bytes instead,
         // and the folder is one entity's own.
         return (providerSceneId, placement, markCt) => ContainedAsync(
-            () => target.Reads.AddSceneAsync(providerSceneId, At(composeWith, placement), markCt),
+            () => target.Instance.AddSceneAsync(providerSceneId, At(composeWith, placement), markCt),
             target,
             _log,
             markCt);

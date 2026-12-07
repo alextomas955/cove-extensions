@@ -25,18 +25,23 @@ public sealed class FolderMappingRouteTests
     public async Task TheReadAnswersOneLinePerRootTheInstanceCouldNotSee()
     {
         await using var host = await MonitorHost.CreateAsync();
-        await StoreAsync(host, stored => stored.WithInstance(
-            outboundRefusals:
-            [
-                new OutboundRootRefusal
-                {
-                    Root = CoveRoot,
-                    Refusal = FolderAgreementRefusal.NothingResolved,
-                    PathsTried = [Mapping + "/Blue Harbor/scene.mp4"],
-                },
-            ],
-            outboundMappings:
-                [new OutboundRootMapping { CoveRoot = CoveRoot, InstanceRoot = Mapping }]));
+        await StoreAsync(host, stored => stored with
+        {
+            InstanceSettings = stored.InstanceSettings with
+            {
+                OutboundRefusals =
+                [
+                    new OutboundRootRefusal
+                    {
+                        Root = CoveRoot,
+                        Refusal = FolderAgreementRefusal.NothingResolved,
+                        PathsTried = [Mapping + "/Blue Harbor/scene.mp4"],
+                    },
+                ],
+                OutboundMappings =
+                    [new OutboundRootMapping { CoveRoot = CoveRoot, InstanceRoot = Mapping }],
+            },
+        });
 
         var line = Assert.Single((await host.ReadFolderMappingsAsync()).Roots);
 
@@ -66,7 +71,7 @@ public sealed class FolderMappingRouteTests
         Assert.Null(saved.Refusal);
         Assert.Equal(
             Mapping,
-            Assert.Single((await host.Options.LoadAsync(TestCt)).Instance().OutboundMappings).InstanceRoot);
+            Assert.Single((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings).InstanceRoot);
     }
 
     // A save that took the operator's word for it cannot tell this from a working mapping: the
@@ -82,7 +87,7 @@ public sealed class FolderMappingRouteTests
         Assert.Equal(FolderMappingSaveOutcome.Refused, saved.Outcome);
         Assert.Equal(FolderAgreementRefusal.NothingResolved, saved.Refusal);
         Assert.Equal([candidate], saved.Tried);
-        Assert.Empty((await host.Options.LoadAsync(TestCt)).Instance().OutboundMappings);
+        Assert.Empty((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings);
     }
 
     // The other case a probe is needed for: the name is right and the content is a different file,
@@ -97,7 +102,7 @@ public sealed class FolderMappingRouteTests
 
         Assert.Equal(FolderMappingSaveOutcome.Refused, saved.Outcome);
         Assert.Equal(FolderAgreementRefusal.NothingResolved, saved.Refusal);
-        Assert.Empty((await host.Options.LoadAsync(TestCt)).Instance().OutboundMappings);
+        Assert.Empty((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings);
     }
 
     [Fact]
@@ -109,7 +114,7 @@ public sealed class FolderMappingRouteTests
         var saved = await host.SaveFolderMappingAsync("H:/Elsewhere", Mapping);
 
         Assert.Equal(FolderMappingSaveOutcome.NotALibraryRoot, saved.Outcome);
-        Assert.Empty((await host.Options.LoadAsync(TestCt)).Instance().OutboundMappings);
+        Assert.Empty((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings);
     }
 
     [Fact]
@@ -122,7 +127,7 @@ public sealed class FolderMappingRouteTests
         var removed = await host.SaveFolderMappingAsync(CoveRoot, "  ");
 
         Assert.Equal(FolderMappingSaveOutcome.Removed, removed.Outcome);
-        Assert.Empty((await host.Options.LoadAsync(TestCt)).Instance().OutboundMappings);
+        Assert.Empty((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings);
         Assert.Empty((await host.ReadFolderMappingsAsync()).Roots);
     }
 
@@ -133,15 +138,20 @@ public sealed class FolderMappingRouteTests
     {
         var (host, _) = await ProbingHostAsync(Holding.TheSample);
         await using var driven = host;
-        await StoreAsync(host, stored => stored.WithInstance(
-            outboundRefusals:
-            [
-                new OutboundRootRefusal
-                {
-                    Root = CoveRoot,
-                    Refusal = FolderAgreementRefusal.NothingResolved,
-                },
-            ]));
+        await StoreAsync(host, stored => stored with
+        {
+            InstanceSettings = stored.InstanceSettings with
+            {
+                OutboundRefusals =
+                [
+                    new OutboundRootRefusal
+                    {
+                        Root = CoveRoot,
+                        Refusal = FolderAgreementRefusal.NothingResolved,
+                    },
+                ],
+            },
+        });
 
         await host.SaveFolderMappingAsync(CoveRoot, Mapping);
 
@@ -168,7 +178,7 @@ public sealed class FolderMappingRouteTests
 
         Assert.Equal(HttpStatusCode.Forbidden, read.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, saved.StatusCode);
-        Assert.Empty((await host.Options.LoadAsync(TestCt)).Instance().OutboundMappings);
+        Assert.Empty((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings);
     }
 
     [Fact]
@@ -183,7 +193,7 @@ public sealed class FolderMappingRouteTests
         Assert.Equal(FolderMappingSaveOutcome.Stored, saved.Outcome);
         Assert.Equal(
             Mapping,
-            Assert.Single((await host.Options.LoadAsync(TestCt)).Instance().OutboundMappings)
+            Assert.Single((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings)
                 .InstanceRoot);
     }
 

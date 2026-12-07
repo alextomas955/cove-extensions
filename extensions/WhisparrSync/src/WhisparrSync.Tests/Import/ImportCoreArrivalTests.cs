@@ -108,7 +108,7 @@ public sealed class ImportCoreArrivalTests
             await ingest.DeliverAsync(reportedPath: ReportedHandover));
 
         Assert.Empty(ingest.Library.Imported);
-        Assert.Empty((await ingest.StoredAsync()).Instance().ImportRefusals);
+        Assert.Empty((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
     }
 
     // Nothing is placed either. A second name at the top of the library root is what the reader
@@ -133,7 +133,7 @@ public sealed class ImportCoreArrivalTests
         Assert.Equal(ImportOutcome.RefusedArrivalNotPlaced, await ingest.DeliverAsync());
 
         Assert.Empty(ingest.Library.Imported);
-        var refused = Assert.Single((await ingest.StoredAsync()).Instance().ImportRefusals);
+        var refused = Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
         Assert.Equal(WhisparrRoot, refused.Root);
         Assert.Equal(
             ImportRefusalCause.NotPlacedInLibrary, Assert.Single(refused.NewestPaths).Cause);

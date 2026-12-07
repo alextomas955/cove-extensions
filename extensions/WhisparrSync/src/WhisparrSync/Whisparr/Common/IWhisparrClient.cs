@@ -242,42 +242,12 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> AttachOwnedFilesAsync(JsonNode files, CancellationToken ct);
 
-    /// <summary>Whether the instance holds the <paramref name="kind"/> entity at all.</summary>
-    /// <remarks>
-    /// Asked once per page. An instance holding no entry for the entity holds none for any scene
-    /// under it, so an absence here settles the whole page without a request per card.
-    /// </remarks>
-    Task<WhisparrResponse> ReadEntityPresenceAsync(
-        WhisparrEntityKind kind, string foreignId, CancellationToken ct);
-
     /// <summary>What the instance holds for the scene <paramref name="remoteId"/> names.</summary>
     /// <remarks>
     /// Answers zero rows or exactly one. The identifier travels as a single-valued query on the one
     /// key that narrows.
     /// </remarks>
     Task<WhisparrResponse> ReadSceneByRemoteIdAsync(string remoteId, CancellationToken ct);
-
-    /// <summary>
-    /// Which of <paramref name="foreignIds"/> the instance already holds an entry for, and which of
-    /// those it records no file against.
-    /// </summary>
-    /// <remarks>
-    /// The answer is the subset of the identifiers that were asked about, so what it carries is
-    /// bounded by the caller's own set whatever the instance holds. A caller reads its own scenes in
-    /// bounded batches and asks about one batch at a time. The file reading rides that same answer
-    /// rather than a read per scene, whose cost would grow with the library.
-    /// <para>
-    /// An empty input answers empty sets with no request. There is no row cap: a cap would stop
-    /// part way and report the rest as absent, with nothing saying so.
-    /// </para>
-    /// </remarks>
-    /// <exception cref="HttpRequestException">
-    /// No answer arrived, or the answer could not be read as the instance's own entries. Raised
-    /// rather than answered as an empty set, because a caller comparing its library against this
-    /// would otherwise report every scene it asked about as one the instance does not hold.
-    /// </exception>
-    Task<ScenesHeld> ReduceHeldScenesAsync(
-        IReadOnlyCollection<string> foreignIds, CancellationToken ct);
 
     /// <summary>Which of <paramref name="providerSceneIds"/> the instance's user has excluded.</summary>
     /// <remarks>
@@ -328,21 +298,30 @@ public interface IWhisparrClient
 
     /// <summary>Reads which of <paramref name="foreignIds"/> the instance holds, and how.</summary>
     /// <remarks>
-    /// The answer is bounded by the identifiers asked about and never by the instance's holdings, so
-    /// a page of cards costs one request whatever the catalogue holds.
+    /// Keyed by the identifiers asked about, in the caller's own spelling. An identifier with no key
+    /// is the instance stating it holds none. The answer is bounded by the identifiers asked about
+    /// and never by the instance's holdings, so a page of cards costs one request whatever the
+    /// catalogue holds.
+    /// <para>
+    /// An empty input answers empty with no request. There is no row cap: a cap would stop part way
+    /// and report the rest as absent, with nothing saying so.
+    /// </para>
     /// </remarks>
     /// <exception cref="HttpRequestException">
     /// Nothing whole arrived, or the answer could not be read. Raised rather than answered as an
     /// empty set: an empty set reports every identifier asked about as one the instance holds none
     /// of, which is the opposite of the truth.
     /// </exception>
-    Task<WhisparrHeldCards> ReadHeldEntitiesAsync(
+    Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
         WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct);
 
     /// <summary>Reads which of the scenes <paramref name="foreignIds"/> names the instance holds, and how.</summary>
-    /// <inheritdoc cref="ReadHeldEntitiesAsync" path="/remarks"/>
+    /// <remarks>
+    /// The file reading rides the same answer rather than a read per scene, whose cost would grow
+    /// with the library. A caller counting its whole library asks one bounded batch at a time.
+    /// </remarks>
     /// <inheritdoc cref="ReadHeldEntitiesAsync" path="/exception"/>
-    Task<WhisparrHeldCards> ReadHeldSceneCardsAsync(
+    Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(
         IReadOnlyList<string> foreignIds, CancellationToken ct);
 
     /// <summary>The scenes the instance lists under <paramref name="foreignId"/>.</summary>

@@ -2,54 +2,15 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>The class of work a request does, which is what its retry behaviour is keyed on.</summary>
+/// <summary>How many attempts a read is allowed.</summary>
 /// <remarks>
-/// A class that must never be re-issued is a member with no entry in
-/// <see cref="WhisparrRetryPolicy"/>'s table, which is a data change rather than a structural one.
-/// </remarks>
-public enum WhisparrVerbClass
-{
-    /// <summary>A request that only reads. Re-issuing one creates nothing and grabs nothing.</summary>
-    Read,
-
-    /// <summary>
-    /// Changes the instance's own configuration. Never re-issued: a second attempt after an answer
-    /// that did not arrive would act twice.
-    /// </summary>
-    Configure,
-
-    /// <summary>
-    /// Changes what an instance monitors. Never re-issued: a second attempt after an answer that did
-    /// not arrive would act twice.
-    /// </summary>
-    Act,
-
-    /// <summary>
-    /// The one class that can make an instance download. Never re-issued, and reachable only through
-    /// the role a caller obtains by name.
-    /// </summary>
-    Grab,
-}
-
-/// <summary>How many attempts a verb class is allowed.</summary>
-/// <remarks>
-/// Per verb class rather than uniform, because a uniform retry is what would silently re-issue a
-/// request that acts. An unlisted class gets <see cref="NoRetry"/>, so the safe answer is the
-/// default and a retrying class has to be written down.
+/// Only a read is re-issued, because re-issuing one creates nothing. Every other request is sent
+/// once: a second attempt after an answer that did not arrive would act twice, and a second search
+/// is a second download.
 /// </remarks>
 public static class WhisparrRetryPolicy
 {
-    /// <summary>One attempt: the request is issued once and a failure is reported.</summary>
-    public const int NoRetry = 1;
-
-    private static readonly Dictionary<WhisparrVerbClass, int> AttemptsByVerbClass = new()
-    {
-        [WhisparrVerbClass.Read] = 2,
-    };
-
-    /// <summary>How many attempts <paramref name="verbClass"/> is allowed.</summary>
-    public static int AttemptsFor(WhisparrVerbClass verbClass)
-        => AttemptsByVerbClass.GetValueOrDefault(verbClass, NoRetry);
+    public const int ReadAttempts = 2;
 }
 
 /// <summary>What one Whisparr request answered with.</summary>

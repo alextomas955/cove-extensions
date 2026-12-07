@@ -220,7 +220,7 @@ public sealed partial class WhisparrSync
             }
 
             var searched = await ContainedAsync(
-                () => resolved.Reads.SearchMonitoredAsync(kind, entityIds, runCt),
+                () => resolved.Instance.SearchMonitoredAsync(kind, entityIds, runCt),
                 resolved,
                 owner._log,
                 runCt).ConfigureAwait(false);

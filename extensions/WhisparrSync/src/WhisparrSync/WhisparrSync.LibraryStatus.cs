@@ -81,8 +81,7 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false)
             : await cards
                 .ReadEntityCardsAsync(
-                    ReadingEntity(EntityKindOf(card), target),
-                    target.Reads,
+                    target.Instance,
                     EntityKindOf(card),
                     target.Binding,
                     source,
@@ -113,7 +112,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
 
         var answered = await cards.ReadSceneCardsAsync(
-                target.Reads,
+                target.Instance,
                 target.Binding,
                 identities,
                 ct)

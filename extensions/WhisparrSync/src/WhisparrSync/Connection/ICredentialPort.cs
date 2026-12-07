@@ -62,20 +62,6 @@ public sealed record WhisparrStoredConnection(string Address, string ApiKey);
 /// </remarks>
 public interface ICredentialPort
 {
-    /// <summary>The stored key, or null when none is.</summary>
-    /// <remarks>
-    /// A read that is not allowed also returns null, so a background read runs as System rather than
-    /// reporting a permission problem as a missing key.
-    /// </remarks>
-    Task<string?> ReadAsync(CancellationToken ct);
-
-    /// <summary>Whether a key is stored.</summary>
-    /// <remarks>
-    /// Separate from <see cref="ReadAsync"/> so a caller that only reports whether a key exists never
-    /// holds one. The settings response is built from this.
-    /// </remarks>
-    Task<bool> HasKeyAsync(CancellationToken ct);
-
     /// <summary>The instance and key stored together.</summary>
     /// <remarks>
     /// The pair an outbound request is built from, read in one go, and the only place an outbound
@@ -85,6 +71,10 @@ public interface ICredentialPort
     /// <para>
     /// A row carrying no address is not a connection. Nothing is sent for it, and the refusal names
     /// the address as the setting that is missing.
+    /// </para>
+    /// <para>
+    /// A read that is not allowed also returns null, so a background read runs as System rather than
+    /// reporting a permission problem as a missing connection.
     /// </para>
     /// </remarks>
     Task<WhisparrStoredConnection?> ReadConnectionAsync(CancellationToken ct);

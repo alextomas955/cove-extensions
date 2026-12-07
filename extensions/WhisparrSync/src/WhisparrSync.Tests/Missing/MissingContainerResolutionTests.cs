@@ -63,12 +63,8 @@ public sealed class MissingContainerResolutionTests : IAsyncLifetime
         using var first = provider.CreateScope();
         using var second = provider.CreateScope();
 
-        Assert.Same(
-            first.ServiceProvider.GetRequiredService<ProviderCatalogueChoice>(),
-            first.ServiceProvider.GetRequiredService<ProviderCatalogueChoice>());
-        Assert.NotSame(
-            first.ServiceProvider.GetRequiredService<ProviderCatalogueChoice>(),
-            second.ServiceProvider.GetRequiredService<ProviderCatalogueChoice>());
+        Assert.Same(Chosen(first), Chosen(first));
+        Assert.NotSame(Chosen(first), Chosen(second));
     }
 
     // The choice a source answers with is the one its own scope holds, so a catalogue read in one
@@ -85,6 +81,9 @@ public sealed class MissingContainerResolutionTests : IAsyncLifetime
 
         Assert.Same(first, second);
     }
+
+    private static IProviderCatalogue Chosen(IServiceScope scope)
+        => scope.ServiceProvider.GetRequiredService<ProviderCatalogueSource>()(MetadataSource.StashDb);
 
     // Only the services this slice takes from outside it, so the test proves the slice's own
     // registrations are complete rather than another slice's.

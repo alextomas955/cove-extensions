@@ -21,8 +21,8 @@ internal enum RelocationAct
     Moved,
 
     /// <summary>
-    /// The instance was asked and would not, or no relocation role was obtained at all. Either way
-    /// the entity is still registered where none of its files sit.
+    /// The instance was asked and would not. The entity is still registered where none of its files
+    /// sit.
     /// </summary>
     Declined,
 }

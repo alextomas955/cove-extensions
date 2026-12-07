@@ -26,9 +26,9 @@ internal static class CatalogueSceneProjector
                 continue;
             }
 
-            // The stash id and the foreign id carry the same uuid, and which one a build fills in
-            // varies, so a row missing both names no scene and is left out.
-            var named = Text(entry, "stashId") ?? Text(entry, "foreignId");
+            // The foreign id is the identifier in the source the instance reads. The stash id is
+            // the StashDB one whatever that source is, so a row missing a foreign id names no scene.
+            var named = Text(entry, "foreignId");
             if (named is not { Length: > 0 } sceneId)
             {
                 continue;

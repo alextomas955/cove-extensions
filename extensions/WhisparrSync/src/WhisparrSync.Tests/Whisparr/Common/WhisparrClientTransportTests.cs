@@ -103,14 +103,6 @@ public sealed class WhisparrClientTransportTests
         Assert.DoesNotContain(parameters, parameter => parameter.ParameterType == typeof(Uri));
     }
 
-    [Fact]
-    public void TheReadClassRetriesAndAnUnlistedClassDoesNot()
-    {
-        Assert.Equal(2, WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Read));
-        Assert.Equal(WhisparrRetryPolicy.NoRetry, WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Configure));
-        Assert.Equal(WhisparrRetryPolicy.NoRetry, WhisparrRetryPolicy.AttemptsFor((WhisparrVerbClass)(-1)));
-    }
-
     // The send bounds itself with the value the client carries. Without this case the constant
     // could stop reaching the client and the bound would become the framework default in silence.
     [Fact]
@@ -196,7 +188,7 @@ public sealed class WhisparrClientTransportTests
                 await stream.WriteAsync(Encoding.ASCII.GetBytes("""[{"id":1}]"""));
                 await stream.FlushAsync();
             },
-            connections: WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Read));
+            connections: WhisparrRetryPolicy.ReadAttempts);
         using var http = new HttpClient();
 
         var failure = await Assert.ThrowsAnyAsync<Exception>(() => ReadThroughAsync(http, port));
@@ -277,22 +269,6 @@ public sealed class WhisparrClientTransportTests
             "?page=2&pageSize=50&sortKey=date&sortDirection=descending&includeMovie=true",
             request.RequestUri?.Query);
         Assert.Equal(SomeKey, Assert.Single(request.Headers.GetValues(WhisparrTransport.ApiKeyHeader)));
-    }
-
-    // An identifier sent to the other kind's route is answered with a not-found, which reads as an
-    // instance that does not hold the entity.
-    [Theory]
-    [InlineData(WhisparrEntityKind.Studio, "/api/v5/studio/an-id")]
-    [InlineData(WhisparrEntityKind.Performer, "/api/v5/performer/an-id")]
-    public async Task EachEntityKindIsReadOnItsOwnRoute(WhisparrEntityKind kind, string expected)
-    {
-        var handler = StubHandler.Answering(Answer(200, "application/json", "{}"));
-        using var http = new HttpClient(handler);
-
-        await TestWhisparrClient.Over(http, handler)
-            .ReadEntityPresenceAsync(kind, "an-id", TestContext.Current.CancellationToken);
-
-        Assert.Equal(expected, Assert.Single(handler.Requests).RequestUri?.AbsolutePath);
     }
 
     [Fact]

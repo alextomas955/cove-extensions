@@ -15,7 +15,7 @@ internal sealed partial class WhisparrInstance
     private sealed record ExclusionRow(int Id, string? ForeignId);
 
     public Task<WhisparrResponse> AddSceneExclusionAsync(string foreignId, CancellationToken ct)
-        => GeneratedActAsync(
+        => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IImportListExclusionApi>().PostExclusionsAsync(
                 WhisparrBodyProjector.SceneExclusion(Named(foreignId)), ct));
 
@@ -23,7 +23,7 @@ internal sealed partial class WhisparrInstance
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(exclusionId, 1);
 
-        return GeneratedActAsync(
+        return GeneratedSendAsync(
             api => api.Api<WhisparrApi.IImportListExclusionApi>().DeleteExclusionsByIdAsync(exclusionId, ct));
     }
 

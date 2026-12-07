@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -8,23 +6,20 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Library;
 
-// The reads run one after another: issuing them together would put a page of parallel requests
-// against a third party on every press of one control. Nothing is enumerated, each read naming one
-// entity the caller asked about, so a page of cards costs one read per card whatever the catalogue
-// holds. A contained failure writes one line naming its classification and the host, so a page of
-// badges that drew nothing leaves a trace.
+// Nothing is enumerated: each read names only the cards the caller asked about, so a page costs the
+// same whatever the catalogue holds. A contained failure writes one line naming its classification
+// and the host, so a page of badges that drew nothing leaves a trace.
 internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger log)
 {
-    // Costs at most one read per card, so it is bounded by the caller's set and never by what the
-    // instance holds; a card the library names no usable identifier for costs none. The instance
+    // Costs one read for the whole page, bounded by the caller's set and never by what the instance
+    // holds; a card the library names no usable identifier for is not asked about. The instance
     // arrives per call, not per construction: the connection is a stored setting, so an instance
-    // held from construction would predate it. A dropped read is reported apart
-    // from the readings, a card the instance answered and established nothing about looking exactly
-    // like one whose read dropped.
+    // held from construction would predate it. A dropped read is reported apart from the readings, a
+    // card the instance answered and established nothing about looking exactly like one whose read
+    // dropped.
     public async Task<(IReadOnlyList<LibraryStatusRow> Rows, bool AnyReadDropped)>
         ReadEntityCardsAsync(
-            Func<string, CancellationToken, Task<WhisparrResponse>> reading,
-            IWhisparrClient batch,
+            IWhisparrClient reading,
             WhisparrEntityKind kind,
             WhisparrBinding binding,
             MetadataSource source,
@@ -43,88 +38,42 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
             named.Add((coveId, identity.ForeignId));
         }
 
-        var batched = await BatchedAsync(batch, kind, binding, named, ct).ConfigureAwait(false);
+        List<string> asked = [.. named.Select(row => row.ForeignId).OfType<string>().Distinct()];
+        var held = await BatchedAsync(
+                binding, asked, () => reading.ReadHeldEntitiesAsync(kind, asked, ct), ct)
+            .ConfigureAwait(false);
 
         var rows = new List<LibraryStatusRow>(coveIds.Count);
-        var dropped = batched.Dropped;
         foreach (var (coveId, foreignId) in named)
         {
             // A library naming no single identifier in the connected namespace answers null rather
             // than a state: no state in the vocabulary means "cannot be asked about".
-            if (foreignId is null)
-            {
-                rows.Add(new LibraryStatusRow(coveId, null));
-                continue;
-            }
-
-            if (batched.Cards is { } cards && !cards.NotAnswered.Contains(foreignId))
-            {
-                rows.Add(new LibraryStatusRow(coveId, EntityReading(cards, foreignId)));
-                continue;
-            }
-
-            // A batch that dropped speaks for no card, and sending a read per card behind it would
-            // cost the page exactly what the batch was there to avoid.
-            if (batched.Dropped)
-            {
-                rows.Add(new LibraryStatusRow(coveId, Unestablished));
-                continue;
-            }
-
-            // The batch could not speak for this identifier, so it is asked about on its own.
-            var read = await ReadOneAsync(reading, binding, foreignId, ct).ConfigureAwait(false);
-            dropped |= read.Dropped;
-            rows.Add(new LibraryStatusRow(coveId, read.Reading));
+            rows.Add(new LibraryStatusRow(
+                coveId,
+                foreignId is null ? null : EntityReading(held, foreignId)));
         }
 
-        return (rows, dropped);
-    }
-
-    // One read for the whole page. A contained failure
-    // reports no card rather than sending a read per card behind it: the page would then cost what
-    // the batch was there to avoid, against an instance that just failed.
-    private async Task<(WhisparrHeldCards? Cards, bool Dropped)> BatchedAsync(
-        IWhisparrClient reading,
-        WhisparrEntityKind kind,
-        WhisparrBinding binding,
-        IReadOnlyList<(int CoveId, string? ForeignId)> named,
-        CancellationToken ct)
-    {
-        List<string> asked = [.. named.Select(row => row.ForeignId).OfType<string>().Distinct()];
-        if (asked.Count == 0)
-        {
-            return (WhisparrHeldCards.Empty, false);
-        }
-
-        try
-        {
-            return (
-                await reading.ReadHeldEntitiesAsync(kind, asked, ct).ConfigureAwait(false),
-                false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
-        {
-            Contained(binding, failure);
-            return (null, true);
-        }
+        return (rows, held is null);
     }
 
     // An identifier the answer carries no row for is the instance stating it holds none. Never
-    // excluded on this path: no entity exclusion reading role exists, so a true here would be a
-    // fact no instance answered.
-    private static LibraryCardReading EntityReading(WhisparrHeldCards cards, string foreignId)
-        => cards.Held.TryGetValue(foreignId, out var held)
-            ? new LibraryCardReading(false, true, held.Monitored)
-            : new LibraryCardReading(false, false, null);
+    // excluded on this path: the exclusion list this product reads names scenes only, so a true here
+    // would be a fact no instance answered. A read that dropped establishes nothing.
+    private static LibraryCardReading EntityReading(
+        IReadOnlyDictionary<string, WhisparrHeldCard>? held, string foreignId)
+    {
+        if (held is null)
+        {
+            return new LibraryCardReading(false, null, null);
+        }
 
-    // Costs one exclusion read for the whole set and one batch read for the page, plus one status
-    // read per identifier the batch could not speak for. The exclusion read comes first, a scene
-    // that is both excluded and unheld reading as excluded.
+        return held.TryGetValue(foreignId, out var card)
+            ? new LibraryCardReading(false, true, card.Monitored)
+            : new LibraryCardReading(false, false, null);
+    }
+
+    // Costs one exclusion read for the whole set and one batch read for the page. The exclusion read
+    // comes first, a scene that is both excluded and unheld reading as excluded.
     public async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, bool AnyReadDropped)>
         ReadSceneCardsAsync(
             IWhisparrClient reading,
@@ -142,74 +91,48 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
             .ReduceExclusionsAsync([.. identities.Select(identity => identity.RemoteId)], ct)
             .ConfigureAwait(false);
 
-        var batched = await BatchedScenesAsync(reading, binding, identities, ct)
+        List<string> asked = [.. identities.Select(identity => identity.RemoteId).Distinct()];
+        var held = await BatchedAsync(
+                binding, asked, () => reading.ReadHeldSceneCardsAsync(asked, ct), ct)
             .ConfigureAwait(false);
 
         var readings = new Dictionary<int, LibraryCardReading>(identities.Count);
-        var dropped = batched.Dropped || !excluded.ReadCompleted;
         foreach (var identity in identities)
         {
             var onList = excluded.Excluded.Contains(identity.RemoteId);
-
-            if (batched.Dropped)
+            if (held is null)
             {
                 readings[identity.CoveId] = new LibraryCardReading(onList, null, null);
                 continue;
             }
 
-            if (batched.Cards is { } cards && !cards.NotAnswered.Contains(identity.RemoteId))
-            {
-                readings[identity.CoveId] = cards.Held.TryGetValue(identity.RemoteId, out var held)
-                    ? new LibraryCardReading(onList, true, held.Monitored, held.HasFile)
-                    : NotHeld(onList);
-                continue;
-            }
-
-            WhisparrResponse answered;
-            try
-            {
-                answered = await reading.ReadSceneByRemoteIdAsync(identity.RemoteId, ct)
-                    .ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception failure)
-                when (failure is HttpRequestException or IOException or TaskCanceledException)
-            {
-                // Contained per card, as the entity path above records: a read that dropped part
-                // way through one answer must not take the rest of the page with it.
-                Contained(binding, failure);
-                readings[identity.CoveId] = new LibraryCardReading(onList, null, null);
-                dropped = true;
-                continue;
-            }
-
-            readings[identity.CoveId] = SceneReading(answered, onList);
+            // A scene the answer carries no row for is held by no entry, and by the same answer
+            // carries no file either.
+            readings[identity.CoveId] = held.TryGetValue(identity.RemoteId, out var card)
+                ? new LibraryCardReading(onList, true, card.Monitored, card.HasFile)
+                : new LibraryCardReading(onList, false, null, false);
         }
 
-        return (readings, dropped);
+        return (readings, held is null || !excluded.ReadCompleted);
     }
 
-    // One read for the whole page, contained for the reason the entity path's batch gives.
-    private async Task<(WhisparrHeldCards? Cards, bool Dropped)> BatchedScenesAsync(
-        IWhisparrClient reading,
+    // One read for the whole page, null where it dropped. A contained failure reports no card rather
+    // than sending a read per card behind it: the page would then cost what the batch was there to
+    // avoid, against an instance that just failed.
+    private async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> BatchedAsync(
         WhisparrBinding binding,
-        IReadOnlyList<LibraryCardIdentity> identities,
+        List<string> asked,
+        Func<Task<IReadOnlyDictionary<string, WhisparrHeldCard>>> read,
         CancellationToken ct)
     {
-        List<string> asked = [.. identities.Select(identity => identity.RemoteId).Distinct()];
         if (asked.Count == 0)
         {
-            return (WhisparrHeldCards.Empty, false);
+            return new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
         }
 
         try
         {
-            return (
-                await reading.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false),
-                false);
+            return await read().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -219,7 +142,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
             when (failure is HttpRequestException or IOException or TaskCanceledException)
         {
             Contained(binding, failure);
-            return (null, true);
+            return null;
         }
     }
 
@@ -228,86 +151,4 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
     private void Contained(WhisparrBinding binding, Exception failure)
         => WhisparrSyncLog.MonitoringRequestContained(
             log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-
-    // The per-scene route answers a held scene and an unheld one alike with a list, so a not-found
-    // and an empty list are both the instance stating an absence rather than declining to answer.
-    // Any other unsuccessful answer, and any body this cannot read, establishes no member.
-    private static LibraryCardReading SceneReading(WhisparrResponse answered, bool excluded)
-    {
-        if (answered.StatusCode == 404)
-        {
-            return NotHeld(excluded);
-        }
-
-        if (answered.StatusCode is not (>= 200 and < 300))
-        {
-            return new LibraryCardReading(excluded, null, null);
-        }
-
-        JsonNode? parsed;
-        try
-        {
-            parsed = JsonNode.Parse(answered.Body);
-        }
-        catch (JsonException)
-        {
-            return new LibraryCardReading(excluded, null, null);
-        }
-
-        if (parsed is not JsonArray held)
-        {
-            return new LibraryCardReading(excluded, null, null);
-        }
-
-        return held.Count == 0
-            ? NotHeld(excluded)
-            : new LibraryCardReading(
-                excluded, true, FlagOn(held[0], "monitored"), FlagOn(held[0], "hasFile"));
-    }
-
-    // The instance answered that it holds no entry, and by the same answer no file either.
-    private static LibraryCardReading NotHeld(bool excluded)
-        => new(excluded, false, null, false);
-
-    private static bool? FlagOn(JsonNode? row, string field)
-        => row is JsonObject fields
-            && fields[field] is JsonValue flag
-            && flag.TryGetValue<bool>(out var value)
-                ? value
-                : null;
-
-    private async Task<(LibraryCardReading? Reading, bool Dropped)> ReadOneAsync(
-        Func<string, CancellationToken, Task<WhisparrResponse>> reading,
-        WhisparrBinding binding,
-        string foreignId,
-        CancellationToken ct)
-    {
-        WhisparrResponse answered;
-        try
-        {
-            answered = await reading(foreignId, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
-        {
-            // Contained per card, as the entity path above records. An instance that accepts the
-            // connection and then hangs outlives the client's own timeout, which is told from a
-            // shutdown by the token and by nothing in the failure itself.
-            Contained(binding, failure);
-            return (Unestablished, true);
-        }
-
-        var presence = MonitoringProjector.PresenceOf(
-            MonitoringProjector.Classify(answered).Reading, answered.Body);
-
-        // Never excluded on this path, for the reason EntityReading gives.
-        return (new LibraryCardReading(false, presence.Present, presence.Monitored), false);
-    }
-
-    // The instance was asked and nothing about the entity was established.
-    private static LibraryCardReading Unestablished { get; } = new(false, null, null);
 }

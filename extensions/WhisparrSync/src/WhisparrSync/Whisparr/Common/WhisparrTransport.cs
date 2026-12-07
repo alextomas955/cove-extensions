@@ -45,9 +45,6 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     // cannot be reached. Set well above that, and below where a waiting reader reads it as hung.
     internal static readonly TimeSpan LibraryReadTimeout = TimeSpan.FromSeconds(120);
 
-    internal static IReadOnlySet<string> NothingUnanswered { get; }
-        = new HashSet<string>(StringComparer.Ordinal);
-
     // The bound on one attempt, as the send applies it. Read off the client rather than restated, so
     // one setting bounds one attempt.
     internal TimeSpan AttemptBudget => http.Timeout;
@@ -147,7 +144,7 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
         }
 
         var target = new WhisparrTarget(baseAddress, apiKey);
-        var attempts = WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Read);
+        var attempts = WhisparrRetryPolicy.ReadAttempts;
         for (var attempt = 1; attempt < attempts; attempt++)
         {
             try
@@ -194,12 +191,6 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
             Refusal = MonitorRefusalKind.AnswerTooLargeToRead,
         };
     }
-
-    // Sent once. This class changes the instance's own configuration, and a request whose answer did
-    // not arrive is not the same as one that says nothing happened.
-    internal Task<WhisparrResponse> ConfigureAsync(
-        Uri baseAddress, string apiKey, HttpMethod method, string path, JsonNode body, CancellationToken ct)
-        => SentOnceAsync(baseAddress, apiKey, method, path, body, ct);
 
     internal Task<WhisparrResponse> SentOnceAsync(
         Uri baseAddress, string apiKey, HttpMethod method, string path, JsonNode body, CancellationToken ct)
