@@ -5,7 +5,6 @@ using Cove.Core.Auth;
 using Cove.Data;
 using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Api;
 using Renamer.Tests.TestSupport;
@@ -35,7 +34,7 @@ public sealed class EntityIdsCapTests
     public async Task PreviewAsync_OverCapIds_Returns400_BeforeAnyDatabaseRead()
     {
         var interceptor = new CommandCountingInterceptor();
-        var connection = new SqliteConnection("Data Source=:memory:");
+        var connection = CoveContextFactory.CreateConnection();
         await connection.OpenAsync();
         try
         {

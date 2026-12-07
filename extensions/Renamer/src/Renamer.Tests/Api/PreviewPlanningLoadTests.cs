@@ -1,7 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Data;
 using Cove.Plugins;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Api;
 using Renamer.Options;
@@ -17,7 +16,7 @@ public sealed class PreviewPlanningLoadTests
     private static async Task<int> PreviewReadsAsync(int entities)
     {
         using var dir = new TempDir();
-        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await using var connection = CoveContextFactory.CreateConnection();
         await connection.OpenAsync();
         var interceptor = new CommandCountingInterceptor();
         await using var db = new CoveContext(

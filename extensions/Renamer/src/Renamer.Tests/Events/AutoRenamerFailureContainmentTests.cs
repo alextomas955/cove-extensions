@@ -2,7 +2,6 @@ using System.Data.Common;
 using Cove.Core.Events;
 using Cove.Data;
 using Cove.Plugins;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -99,7 +98,7 @@ public sealed class AutoRenamerFailureContainmentTests
     {
         using var dir = new TempDir();
         using var cts = new CancellationTokenSource();
-        await using var conn = new SqliteConnection("Data Source=:memory:");
+        await using var conn = CoveContextFactory.CreateConnection();
         await conn.OpenAsync();
         await using var db = new CoveContext(
             new DbContextOptionsBuilder<CoveContext>()

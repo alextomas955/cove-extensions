@@ -60,7 +60,7 @@ public sealed class TransportHost : IAsyncDisposable
     public static async Task<TransportHost> BootAsync(
         ICurrentPrincipalAccessor principal, IExtensionStore? store = null)
     {
-        var conn = new SqliteConnection("Data Source=:memory:");
+        var conn = CoveContextFactory.CreateConnection();
         await conn.OpenAsync();
         var db = new CoveContext(new DbContextOptionsBuilder<CoveContext>().UseSqlite(conn).Options, principalAccessor: null);
         await db.Database.EnsureCreatedAsync();

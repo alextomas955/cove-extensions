@@ -53,7 +53,7 @@ internal static class CoveContextFactory
     public static (DbContext db, SqliteConnection conn) CreateSqliteContextWithoutSchema(
         ICurrentPrincipalAccessor? principalAccessor = null)
     {
-        var connection = new SqliteConnection("Data Source=:memory:");
+        var connection = CreateConnection();
         connection.Open();
 
         var options = new DbContextOptionsBuilder<CoveContext>()
@@ -67,5 +67,20 @@ internal static class CoveContextFactory
             .Options;
 
         return (new CoveContext(options, principalAccessor), connection);
+    }
+
+    /// <summary>
+    /// A closed SQLite connection that can carry Cove's schema. Cove's check constraints call
+    /// PostgreSQL's <c>num_nonnulls</c>, which SQLite lacks, so <c>EnsureCreated</c> fails on a plain
+    /// connection. The function is registered before the connection opens and applies once it does.
+    /// </summary>
+    public static SqliteConnection CreateConnection(string connectionString = "Data Source=:memory:")
+    {
+        var connection = new SqliteConnection(connectionString);
+        connection.CreateFunction(
+            "num_nonnulls",
+            (object?[] args) => args.Count(arg => arg is not null and not DBNull),
+            isDeterministic: true);
+        return connection;
     }
 }
