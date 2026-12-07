@@ -42,11 +42,9 @@ const POLLS_BEFORE_GIVING_UP = 600;
  * selection before it stopped. A poll that failed settles for the same reason: the run itself is
  * reported in the host's own job drawer, so a failed poll says nothing a reader needs.
  *
- * @param jobId the run to wait for. Settles at once where the route named none.
+ * @param jobId the run to wait for.
  */
-export async function whenRunEnds(jobId: string | undefined): Promise<void> {
-  if (jobId === undefined || jobId === "") return;
-
+export async function whenRunEnds(jobId: string): Promise<void> {
   for (let asked = 1; asked <= POLLS_BEFORE_GIVING_UP; asked++) {
     await new Promise((settle) => setTimeout(settle, pollDelayMs(asked)));
 

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import type { BulkJobState } from "../../wire";
-import { callsTo, hostCalls, onRoute, resetHost } from "./testHost";
+import { callsTo, onRoute, resetHost } from "./testHost";
 import { jsonResponse } from "./testResponses";
 
 vi.mock("@cove/runtime/api", () => import("./testHost"));
@@ -47,12 +47,4 @@ test("the wait settles once the run stops", async () => {
 
   expect(callsTo("GET", "job-status/job-3")).toHaveLength(2);
   vi.useRealTimers();
-});
-
-// A route that refused the selection outright names no run, and there is nothing to wait for.
-test("a run the route named no id for is not polled at all", async () => {
-  await whenRunEnds(undefined);
-  await whenRunEnds("");
-
-  expect(hostCalls).toEqual([]);
 });

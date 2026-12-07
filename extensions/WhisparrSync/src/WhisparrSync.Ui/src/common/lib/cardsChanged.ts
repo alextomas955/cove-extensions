@@ -65,10 +65,8 @@ function announceCardsRunning(
 export async function announceWhenRunEnds(
   kind: LibraryCardKind,
   coveIds: readonly number[],
-  jobId: string | undefined,
+  jobId: string,
 ): Promise<void> {
-  if (jobId === undefined) return;
-
   announceCardsRunning(kind, coveIds, true);
   try {
     await whenRunEnds(jobId);

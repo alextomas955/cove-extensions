@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import type { BulkJobState } from "../../wire";
-import { callsTo, hostCalls, onRoute, resetHost } from "./testHost";
+import { callsTo, onRoute, resetHost } from "./testHost";
 import { jsonResponse } from "./testResponses";
 
 vi.mock("@cove/runtime/api", () => import("./testHost"));
@@ -51,18 +51,6 @@ test("nothing is announced until the run has stopped", async () => {
   expect(callsTo("GET", "job-status/job-1")).toHaveLength(2);
   stop();
   vi.useRealTimers();
-});
-
-// The route names no run for a selection it refused outright, and there is nothing to wait for.
-test("a run the route named no id for is not polled and announces nothing", async () => {
-  const heard: string[] = [];
-  const stop = onCardsChanged((kind) => heard.push(kind));
-
-  await announceWhenRunEnds("video", [4], undefined);
-
-  expect(heard).toEqual([]);
-  expect(hostCalls).toEqual([]);
-  stop();
 });
 
 // The run is reported in the host's own job drawer, so a poll that failed says nothing a reader
