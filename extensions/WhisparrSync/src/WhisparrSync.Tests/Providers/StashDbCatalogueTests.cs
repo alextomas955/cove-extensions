@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -173,6 +174,34 @@ public sealed class StashDbCatalogueTests
             BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
 
         Assert.Null((await catalogue.ReadPageAsync(StudioPage(), TestCt)).Page);
+    }
+
+    // One line per attempt a dropped connection cost, so a provider that cannot be reached is told
+    // apart from one that answered an empty catalogue.
+    [Fact]
+    public async Task ADroppedConnectionEmitsOneLinePerAttempt()
+    {
+        var log = new CapturingLogger<StashDbCatalogueTests>();
+        var (catalogue, handler) = CatalogueOver(
+            BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay(), log);
+
+        await catalogue.ReadPageAsync(StudioPage(), TestCt);
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal([2140, 2140], log.Entries.Select(entry => entry.EventId));
+    }
+
+    [Fact]
+    public async Task AnAnswerThatIsNotJsonEmitsOneLinePerAttempt()
+    {
+        var log = new CapturingLogger<StashDbCatalogueTests>();
+        var (catalogue, handler) = CatalogueOver(
+            BodyRecordingHandler.Answering(HttpStatusCode.OK, "not json"), log);
+
+        await catalogue.ReadPageAsync(StudioPage(), TestCt);
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal([2141, 2141], log.Entries.Select(entry => entry.EventId));
     }
 
     [Fact]
@@ -486,7 +515,7 @@ public sealed class StashDbCatalogueTests
         => CatalogueOver(BodyRecordingHandler.Answering(HttpStatusCode.OK, answer));
 
     private static (StashDbCatalogue Catalogue, BodyRecordingHandler Handler) CatalogueOver(
-        BodyRecordingHandler handler)
+        BodyRecordingHandler handler, ILogger? log = null)
     {
         var http = new HttpClient(handler) { BaseAddress = new Uri(ConfiguredSpelling) };
 
@@ -507,7 +536,7 @@ public sealed class StashDbCatalogueTests
             new ProviderEndpointPort(config),
             new OptionsStore(new FakeStore()),
             new ProviderPacer(),
-            NullLogger.Instance);
+            log ?? NullLogger.Instance);
 
         return (catalogue, handler);
     }

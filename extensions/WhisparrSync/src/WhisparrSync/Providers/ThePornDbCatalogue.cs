@@ -755,12 +755,12 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
             return Parse(answered, response.IsSuccessStatusCode, response.StatusCode);
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException)
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            return ProviderSend.Nothing;
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
+            WhisparrSyncLog.ProviderReadContained(
+                _log, ProviderName, WhisparrSyncLog.Classify(failure));
             return ProviderSend.Nothing;
         }
     }
@@ -778,6 +778,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         }
         catch (JsonException)
         {
+            WhisparrSyncLog.ProviderAnswerNotJson(_log, ProviderName);
             return undecided;
         }
 
