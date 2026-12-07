@@ -80,6 +80,29 @@ public sealed class LibrarySceneIdentityPortTests
             carried.Order(StringComparer.Ordinal));
     }
 
+    // The database decides the order both reads arrive in. Under a linguistic collation it is not the
+    // ordinal order, so a walk that compared paths itself would pass over the identified folder.
+    [Fact]
+    public async Task AFolderTheDatabaseSortsAheadOfItsOrdinalPlaceStillCarriesItsIdentifier()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        await host.SortFolderPathsIgnoringCaseAsync();
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioFileAsync(studioId, "/m/blacked");
+        var videoId = await host.SeedStudioSceneAsync(
+            studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(videoId, "/m/Brazzers");
+
+        var walked = new List<(string? Folder, string? RemoteId)>();
+        await foreach (var row in host.LibraryScenes.SceneIdentitiesByFolder(
+            MetadataSource.StashDb, ["/m"], TestCt))
+        {
+            walked.Add((row.Folder, row.RemoteId));
+        }
+
+        Assert.Equal([("/m/blacked", null), ("/m/Brazzers", FirstScene)], walked);
+    }
+
     private static async Task<IReadOnlyList<string>> FoldersAsync(
         MonitorHost host, IReadOnlyList<string> rootOrder)
     {

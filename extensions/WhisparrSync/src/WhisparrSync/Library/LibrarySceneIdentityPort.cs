@@ -173,7 +173,9 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     // The folder read and the identifier read, both ordered by path and both narrowed by the same
     // condition here rather than in the query, so they stay in step and nothing outlives one folder.
     // The narrowing is applied here because the aggregate that places an identifier cannot be
-    // filtered afterwards: one of the two providers refuses to translate that at all.
+    // filtered afterwards: one of the two providers refuses to translate that at all. The order is the
+    // database's collation, so the walk only tests two paths for equality: an order compared here can
+    // disagree with the one the rows arrived in.
     private async IAsyncEnumerable<LibrarySceneInFolder> WalkAsync(
         Func<string, bool> includes,
         string namespaced,
@@ -191,14 +193,6 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
             }
 
             var carriedHere = false;
-
-            // Ahead of the folder only where a row was filtered out of the folder read; the two
-            // reads are otherwise over the same set.
-            while (held
-                && string.Compare(identities.Current.Folder, folder, StringComparison.Ordinal) < 0)
-            {
-                held = await MoveToAPlacedRowAsync(identities, includes).ConfigureAwait(false);
-            }
 
             while (held
                 && string.Equals(identities.Current.Folder, folder, StringComparison.Ordinal))

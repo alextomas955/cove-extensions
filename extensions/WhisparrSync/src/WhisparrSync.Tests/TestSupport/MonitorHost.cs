@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Addressing;
@@ -463,6 +464,47 @@ internal sealed class MonitorHost : IAsyncDisposable
             RemoteId = remoteId,
         });
         await _db.SaveChangesAsync(TestCt);
+    }
+
+    // Folder paths sort as a linguistic collation sorts them, which puts "blacked" before "Brazzers".
+    // SQLite compares text by its bytes unless a column says otherwise, so without this every case
+    // orders paths the one way a PostgreSQL database created under a C locale does. The table is
+    // recreated with the column declared case-insensitive, so it has to be called before anything
+    // is seeded.
+    public async Task SortFolderPathsIgnoringCaseAsync()
+    {
+        var folders = _db.Model.FindEntityType(typeof(Folder))!;
+        var table = folders.GetTableName()!;
+        var column = folders.FindProperty(nameof(Folder.Path))!
+            .GetColumnName(StoreObjectIdentifier.Table(table, folders.GetSchema()));
+
+        var statements = new List<string>();
+        await using (var read = _connection.CreateCommand())
+        {
+            read.CommandText =
+                "SELECT sql FROM sqlite_master WHERE tbl_name = $table AND sql IS NOT NULL ORDER BY type DESC";
+            read.Parameters.AddWithValue("$table", table);
+            await using var rows = await read.ExecuteReaderAsync(TestCt);
+            while (await rows.ReadAsync(TestCt))
+            {
+                statements.Add(rows.GetString(0));
+            }
+        }
+
+        var declared = $"\"{column}\" TEXT NOT NULL";
+        if (!statements[0].Contains(declared, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"The {table} table does not declare {declared}.");
+        }
+
+        statements[0] = statements[0].Replace(
+            declared, declared + " COLLATE NOCASE", StringComparison.Ordinal);
+
+        await using var rebuild = _connection.CreateCommand();
+        rebuild.CommandText = string.Join(
+            ";\n",
+            ["PRAGMA foreign_keys = OFF", $"DROP TABLE \"{table}\"", .. statements, "PRAGMA foreign_keys = ON"]);
+        await rebuild.ExecuteNonQueryAsync(TestCt);
     }
 
     // A folder already seeded at the given path is reused, so a case can put two of one entity's
