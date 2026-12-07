@@ -7,15 +7,12 @@
  * started typing never types over them.
  */
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type Query } from "@tanstack/react-query";
 import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
-  whisparrSyncGetCallbackStatusQueryKey,
-  whisparrSyncGetFolderMappingsQueryKey,
   whisparrSyncGetSettingsOptions,
   whisparrSyncGetSettingsQueryKey,
-  whisparrSyncGetSyncPreviewQueryKey,
   whisparrSyncSaveSettingsMutation,
   whisparrSyncTestConnectionMutation,
   type UpgradeBehavior,
@@ -35,13 +32,27 @@ function messageFor(err: unknown): string {
   return err instanceof ApiError ? `${String(err.status)} ${err.body}` : String(err);
 }
 
-// The sections that read something the stored connection decides: whether an instance can be asked
-// at all, what its callback registration says, and what a library sync would cover.
-const READ_UNDER_THE_CONNECTION = [
-  whisparrSyncGetCallbackStatusQueryKey(),
-  whisparrSyncGetFolderMappingsQueryKey(),
-  whisparrSyncGetSyncPreviewQueryKey(),
-];
+// Every operation id carries the extension's own prefix, so a query key naming one is this
+// extension's and not the host's.
+const OPERATION_PREFIX = "whisparrSync";
+const SETTINGS_OPERATION = whisparrSyncGetSettingsQueryKey()[0]._id;
+
+// Every answer this extension holds was read under the stored connection, the entity pages' as
+// well as this page's sections. The host's query cache keeps those between visits, so a page
+// reached after a change would draw the previous instance's state. An answer no mounted view reads
+// is only marked stale, so this sends no request for it. The settings answer is left alone: the
+// caller puts the stored one in place itself.
+function readUnderTheConnection(query: Query): boolean {
+  const head: unknown = query.queryKey[0];
+  return (
+    typeof head === "object" &&
+    head !== null &&
+    "_id" in head &&
+    typeof head._id === "string" &&
+    head._id.startsWith(OPERATION_PREFIX) &&
+    head._id !== SETTINGS_OPERATION
+  );
+}
 
 export type SaveState =
   | { readonly status: "idle" }
@@ -81,9 +92,7 @@ export function useSettingsDraft(): UseSettingsDraft {
   const draft = shownDraft(edit, settings);
 
   const readAgainUnderTheConnection = () => {
-    for (const queryKey of READ_UNDER_THE_CONNECTION) {
-      void queryClient.invalidateQueries({ queryKey });
-    }
+    void queryClient.invalidateQueries({ predicate: readUnderTheConnection });
   };
 
   const saving = useMutation({

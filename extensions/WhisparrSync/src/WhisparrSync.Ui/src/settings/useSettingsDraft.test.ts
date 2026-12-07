@@ -5,7 +5,11 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { callsTo, onRoute, resetHost } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import { jsonResponse } from "../common/lib/testResponses";
-import type { ConnectionTestView, WhisparrSyncSettingsView } from "../wire";
+import {
+  whisparrSyncGetMonitoringQueryKey,
+  type ConnectionTestView,
+  type WhisparrSyncSettingsView,
+} from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -151,6 +155,9 @@ test("a test of a typed address makes no section read again", async () => {
 
 test("a save that writes the connection makes the sections read again, and one that does not does not", async () => {
   const { hook, client } = await mountWithSections();
+  // An entity page's answer, held in the cache from a visit before the settings page.
+  const entityKey = whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 7 } });
+  client.setQueryData(entityKey, { monitored: true });
   onRoute("PUT", "settings", (call) =>
     jsonResponse(
       call.body !== null &&
@@ -173,6 +180,7 @@ test("a save that writes the connection makes the sections read again, and one t
   });
   expect(client.isFetching()).toBe(0);
   expect(callsTo("GET", "callback/status")).toHaveLength(1);
+  expect(client.getQueryState(entityKey)?.isInvalidated).toBe(false);
 
   act(() => {
     hook.result.current.draft.editAddress("http://moved:6969");
@@ -185,6 +193,8 @@ test("a save that writes the connection makes the sections read again, and one t
   });
   // The saved answer is what is stored, so it is not read a second time.
   expect(callsTo("GET", "settings")).toHaveLength(1);
+  // Described the previous instance, so the entity page reads it again on its next visit.
+  expect(client.getQueryState(entityKey)?.isInvalidated).toBe(true);
 });
 
 // If the two coincided, a momentary blank would read as a report that nothing is configured.
