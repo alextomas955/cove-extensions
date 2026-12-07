@@ -28,7 +28,7 @@ import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
 import type { CardVerb } from "./missingCardLogic";
 import { selectionOutcomeIn } from "./missingSelectionLogic";
-import type { MissingView } from "./missingUrlLogic";
+import { encodeFilters, type MissingView } from "./missingUrlLogic";
 import {
   createMissingStore,
   type MissingEntity,
@@ -105,15 +105,6 @@ export interface Missing {
   readonly track: TrackState;
 }
 
-// The route takes the filter map as one string. Sorted, so the same filters make the same query
-// key in whatever order the address listed them.
-function filterKey(filters: Readonly<Record<string, string>>): string {
-  return Object.entries(filters)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(([key, value]) => `${encodeURIComponent(key)}:${encodeURIComponent(value)}`)
-    .join(",");
-}
-
 // The narrowing the page read and the monitor-all run both send, so the set the server derives is
 // the set the grid was showing.
 interface Narrowing {
@@ -144,7 +135,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const presses = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
   const { page, sort, q } = view;
-  const filters = filterKey(view.filters);
+  const filters = encodeFilters(view.filters);
 
   // The server holds the instance's catalogue between page reads. Refresh is the one read that asks
   // it to read the instance again, so the flag rides the refetch Refresh starts and no other.

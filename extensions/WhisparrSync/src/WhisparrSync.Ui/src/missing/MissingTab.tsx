@@ -29,13 +29,10 @@ import { MissingPager } from "./MissingPager";
 import { MissingSelectionBar } from "./MissingSelectionBar";
 import { MissingToolbar } from "./MissingToolbar";
 import { useMissing } from "./useMissing";
-import { useMissingUrlState } from "./useMissingUrlState";
+import { followAddress, useMissingUrlState } from "./useMissingUrlState";
 
 // The host's own sub-studio toggle, which lives in the address and is operable beside this tab.
 const INCLUDE_SUB_STUDIOS_KEY = "includeSubStudios";
-
-// The host event fired when its own router changes the address.
-const HOST_LOCATION_CHANGE = "cove-locationchange";
 
 // What the panel offers when the read of the offer did not arrive: nothing, and why.
 const OFFER_NOT_READ: MissingEntryChoice = {
@@ -50,19 +47,15 @@ function useIncludeSubStudios(): boolean {
     () => new URLSearchParams(window.location.search).get(INCLUDE_SUB_STUDIOS_KEY) === "true",
   );
 
-  useEffect(() => {
-    const fromTheAddress = () => {
-      setIncluded(
-        new URLSearchParams(window.location.search).get(INCLUDE_SUB_STUDIOS_KEY) === "true",
-      );
-    };
-    window.addEventListener("popstate", fromTheAddress);
-    window.addEventListener(HOST_LOCATION_CHANGE, fromTheAddress);
-    return () => {
-      window.removeEventListener("popstate", fromTheAddress);
-      window.removeEventListener(HOST_LOCATION_CHANGE, fromTheAddress);
-    };
-  }, []);
+  useEffect(
+    () =>
+      followAddress(() => {
+        setIncluded(
+          new URLSearchParams(window.location.search).get(INCLUDE_SUB_STUDIOS_KEY) === "true",
+        );
+      }),
+    [],
+  );
 
   return included;
 }
