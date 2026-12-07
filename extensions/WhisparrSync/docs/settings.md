@@ -93,9 +93,15 @@ a second.
 | The page says                                              | What it means                                                                                                 |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Cove has not checked this instance for its callback yet.   | Nothing has asked this instance. Not the same as absent.                                                      |
-| Cove's callback is not registered on this instance.        | Cove looked, and the callback is not there.                                                                   |
+| Cove's callback is not registered at this address.         | Cove looked, and Whisparr holds no callback at the address shown.                                             |
 | Registered, but no import has reached Cove through it yet. | The registration is there. Nothing has arrived through it, which is what a wrong callback address looks like. |
 | Registered, and imports are reaching Cove through it.      | Deliveries are arriving.                                                                                      |
+
+When Whisparr refuses a registration, the status line adds what Whisparr answered, such as
+_Connection refused (localhost:5073)_, and names the address an earlier registration still points
+at. Whisparr tests the address before it saves it, so it refuses
+an address it cannot reach itself. A Whisparr that runs in Docker reaches Cove at
+`host.docker.internal`, not at `localhost`.
 
 A delivery that lands in one of the folders Cove keeps for Whisparr is given a place in your own
 library first, and it is that place Cove records. Where Cove can find no place for it, the delivery
