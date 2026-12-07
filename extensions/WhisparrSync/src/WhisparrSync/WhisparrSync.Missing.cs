@@ -27,7 +27,8 @@ internal sealed record MissingNarrowing(
     [FromQuery(Name = "sort")] string? Sort,
     [FromQuery(Name = "q")] string? Q,
     [FromQuery(Name = "filters")] string? Filters,
-    [FromQuery(Name = "menusHeld")] bool? MenusHeld);
+    [FromQuery(Name = "menusHeld")] bool? MenusHeld,
+    [FromQuery(Name = "fresh")] bool? Fresh);
 
 public sealed partial class WhisparrSync
 {
@@ -79,7 +80,7 @@ public sealed partial class WhisparrSync
     {
         ArgumentNullException.ThrowIfNull(narrowing);
         var (_, coveId) = route;
-        var (page, perPage, sort, q, filters, menusHeld) = narrowing;
+        var (page, perPage, sort, q, filters, menusHeld, fresh) = narrowing;
 
         var (_, _, _, log) = whisparr;
 
@@ -111,7 +112,8 @@ public sealed partial class WhisparrSync
             Blank(sort),
             Blank(q),
             MissingFilterForm.Read(filters),
-            menusHeld ?? false);
+            menusHeld ?? false,
+            fresh ?? false);
 
         try
         {

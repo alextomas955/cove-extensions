@@ -1,8 +1,9 @@
 /** One entity's catalogue data layer: the only place that reads a page of what is missing. */
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncGetMissingEntryOfferOptions,
+  whisparrSyncGetMissingPage,
   whisparrSyncGetMissingPageOptions,
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringOptions,
@@ -145,11 +146,28 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const { page, sort, q } = view;
   const filters = filterKey(view.filters);
 
+  // The server holds the instance's catalogue between page reads. Refresh is the one read that asks
+  // it to read the instance again, so the flag rides the refetch Refresh starts and no other.
+  const freshNext = useRef(false);
+  const pageOptions = whisparrSyncGetMissingPageOptions({
+    path: { kind, coveId },
+    query: { page, ...(sort === null ? {} : { sort }), ...narrowingOf(q, filters) },
+  });
+
   const pageQuery = useQuery({
-    ...whisparrSyncGetMissingPageOptions({
-      path: { kind, coveId },
-      query: { page, ...(sort === null ? {} : { sort }), ...narrowingOf(q, filters) },
-    }),
+    ...pageOptions,
+    queryFn: async ({ queryKey, signal }) => {
+      const fresh = freshNext.current;
+      freshNext.current = false;
+      const [asked] = queryKey;
+      const { data } = await whisparrSyncGetMissingPage({
+        ...asked,
+        query: fresh ? { ...asked.query, fresh } : asked.query,
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
     // The previous page stays on screen while the next one is read, but never another entity's.
     placeholderData: (previous, previousQuery) => {
       const shown = previousQuery?.queryKey[0].path;
@@ -174,6 +192,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
 
   const { refetch: refetchPage } = pageQuery;
   const refresh = useCallback(() => {
+    freshNext.current = true;
     void refetchPage();
   }, [refetchPage]);
 
