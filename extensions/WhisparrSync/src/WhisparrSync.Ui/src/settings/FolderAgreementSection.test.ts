@@ -10,6 +10,8 @@ import { jsonResponse } from "../common/lib/testResponses";
 import type { FolderAgreementRootLine, FolderAgreementView } from "../wire";
 import {
   FOLDER_AGREEMENT_CHANGE,
+  FOLDER_AGREEMENT_NEEDS_A_PATH,
+  FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
   FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_SETTLED,
@@ -176,13 +178,14 @@ test("a page with every folder resolved shows nothing at all", async () => {
   expect(page.text()).toBe("");
 });
 
-test("one unresolved folder shows one prompt, naming it and the path that was tried", async () => {
+test("one unresolved folder shows one prompt, naming it, its state and the path that was tried", async () => {
   reads = [viewOf(lineFor("/media"))];
 
   const page = await mount();
 
   expect(page.prompts().length).toBe(1);
   expect(page.text()).toContain("/media");
+  expect(page.text()).toContain(FOLDER_AGREEMENT_NEEDS_A_PATH);
   expect(page.text()).toContain(FOLDER_NOTHING_RESOLVED);
   expect(page.text()).toContain("/media/scene/clip.mp4");
 
@@ -265,6 +268,7 @@ test("a folder with nothing to ask about states it and offers no field", async (
   const page = await mount();
 
   expect(page.prompts().length).toBe(1);
+  expect(page.text()).toContain(FOLDER_AGREEMENT_NOTHING_TO_SETTLE);
   expect(page.inputFor("/empty")).toBeNull();
   expect(page.saveFor("/empty")).toBeNull();
 });
