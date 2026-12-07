@@ -8,7 +8,7 @@ import { useMissingUrlState } from "./useMissingUrlState";
 import { ACTION_REFRESH, MISSING_MONITOR_ALL, MISSING_SORT_MENU } from "../common/ui/copy";
 import type { MissingFacetMenu, MissingPageView, MissingSortOption } from "../wire";
 
-vi.mock("./hostComponents", () => ({
+vi.mock("@cove/runtime/components", () => ({
   ConfirmDialog: (props: {
     title: string;
     message: string;

@@ -8,7 +8,7 @@ import { missingEntryChoice } from "./missingEntryLogic";
 
 afterEach(cleanup);
 
-vi.mock("./hostComponents", () => ({
+vi.mock("@cove/runtime/components", () => ({
   ConfirmDialog: (props: {
     title: string;
     message: string;

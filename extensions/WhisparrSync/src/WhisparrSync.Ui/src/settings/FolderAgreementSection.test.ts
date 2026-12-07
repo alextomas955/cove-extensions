@@ -48,7 +48,6 @@ vi.mock("@cove-extensions/ui-shared", async () => {
         props.children,
       ),
     INPUT_CLASS: "",
-    extensionApi: (id: string) => (path: string) => `/extensions/${id}/${path}`,
   };
 });
 

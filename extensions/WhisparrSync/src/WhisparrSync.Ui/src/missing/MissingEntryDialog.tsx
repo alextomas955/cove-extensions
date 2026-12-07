@@ -19,7 +19,7 @@ import {
 import { ChoiceOverlay, type RowIcon } from "../common/ui/ChoiceOverlay";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import type { MissingEntryMode } from "../wire";
-import { ConfirmDialog } from "./hostComponents";
+import { ConfirmDialog } from "@cove/runtime/components";
 import type { MissingEntryChoice, MissingEntryRow } from "./missingEntryLogic";
 
 // Every row here covers the one entity whose page the tab is open on.

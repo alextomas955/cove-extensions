@@ -15,9 +15,9 @@ import { KEY_IS_SET, KEY_NOT_STORED } from "../common/ui/copy";
  * is inset by. The host's `pr-*` scale stops short of their sum, so the field's right padding is an
  * inline value and lives here with the pill it has to clear.
  */
-export const KEY_PILL_WIDTH_PX = 118;
-export const KEY_PILL_OFFSET_PX = 8;
-export const KEY_FIELD_PADDING_RIGHT_PX = KEY_PILL_WIDTH_PX + KEY_PILL_OFFSET_PX + 8;
+const KEY_PILL_WIDTH_PX = 118;
+const KEY_PILL_OFFSET_PX = 8;
+const KEY_FIELD_PADDING_RIGHT_PX = KEY_PILL_WIDTH_PX + KEY_PILL_OFFSET_PX + 8;
 
 export interface KeyStateFieldProps {
   /** The id the enclosing `Field` owns, so the label names this input. */

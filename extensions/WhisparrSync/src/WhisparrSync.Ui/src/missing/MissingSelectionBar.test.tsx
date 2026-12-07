@@ -14,7 +14,7 @@ afterEach(cleanup);
 
 vi.mock("@cove-extensions/ui-shared", () => ({ Spinner: () => <span>working</span> }));
 
-vi.mock("./hostComponents", () => ({ useKeySequence: () => undefined }));
+vi.mock("@cove/runtime/components", () => ({ useKeySequence: () => undefined }));
 
 const { MissingSelectionBar } = await import("./MissingSelectionBar");
 

@@ -37,7 +37,7 @@ import type {
   MissingPageView,
   WhisparrEntityKind,
 } from "../wire";
-import { ConfirmDialog } from "./hostComponents";
+import { ConfirmDialog } from "@cove/runtime/components";
 import { countLineParts } from "./missingCountLogic";
 import { facetMenuRows, toggleFacetValue } from "./missingFacetLogic";
 import {

@@ -252,7 +252,6 @@ test("a re-read that failed keeps the settings on screen and raises the failure 
     expect(hook.result.current.readFailed).toBe(true);
   });
   expect(hook.result.current.settings).toEqual(STORED);
-  expect(hook.result.current.readError).toBe("503 unavailable");
 });
 
 async function withAnswer() {

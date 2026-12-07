@@ -43,7 +43,7 @@ export function WhisparrSyncPage() {
 
   // One reason stated once, rather than the same sentence beside each control that shares it.
   const sharedReason =
-    settings.settings === null ? reasonNothingIsReadable(settings.readError) : null;
+    settings.settings === null ? reasonNothingIsReadable(settings.readFailed) : null;
 
   return (
     // The bar is fixed to the viewport and covers the foot of the page, and the host's padding
@@ -145,19 +145,12 @@ function saveOutcome(save: SaveState): SaveOutcome {
   return save.status === "saved" ? { kind: "saved", message: SETTINGS_SAVED } : { kind: "none" };
 }
 
+// The connection test, the callback registration, the replacement-file choice and the library sync.
 // The bar's save control is not among them: nothing can be unsaved before the settings have
 // arrived, so the bar is not drawn while the reason stands. Nor are the key controls, which are
 // drawn only for a stored key the same unread settings withhold.
-const CONTROLS_THE_SHARED_REASON_DISABLES = [
-  "the connection test",
-  "the callback registration",
-  "the replacement-file choice",
-  "the library sync",
-];
-const SHARED_REASON_CONTROLS = CONTROLS_THE_SHARED_REASON_DISABLES.length;
+const SHARED_REASON_CONTROLS = 4;
 
-function reasonNothingIsReadable(readError: string | null): string {
-  return readError === null
-    ? CONNECTION_IS_STILL_BEING_READ
-    : NOTHING_CAN_ACT_ON_AN_UNREAD_CONNECTION;
+function reasonNothingIsReadable(readFailed: boolean): string {
+  return readFailed ? NOTHING_CAN_ACT_ON_AN_UNREAD_CONNECTION : CONNECTION_IS_STILL_BEING_READ;
 }

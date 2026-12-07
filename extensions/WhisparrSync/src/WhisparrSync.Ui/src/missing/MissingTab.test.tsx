@@ -19,7 +19,7 @@ vi.mock("@cove-extensions/ui-shared", () => ({
   StatusText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
 
-vi.mock("./hostComponents", () => ({
+vi.mock("@cove/runtime/components", () => ({
   ConfirmDialog: () => null,
   DetailListPagination: () => null,
   useKeySequence: () => undefined,
