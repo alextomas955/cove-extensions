@@ -85,8 +85,10 @@ public static class MissingMonitorAllJob
 
     // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
     // anonymous reader with zero rows and no error.
-    // A page that could not be derived ends the walk. Continuing past it would skip a page in
-    // silence and report a completed run over a set that was never whole.
+    // A page that could not be derived, or one derived under a refusal, ends the walk and the run
+    // reports where it stopped. Continuing past it would skip a page in silence and report a
+    // completed run over a set that was never whole. A refused page's cards are not marked: under
+    // an unread exclusion list they carry the scenes the reader excluded.
     // A stop classifies as cancelled, not failed: what was already marked is in the instance's
     // catalogue and there is nothing to undo.
     internal static Task<MissingBulkRun> RunAsync(
@@ -135,9 +137,11 @@ public static class MissingMonitorAllJob
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (await readPage(page).ConfigureAwait(false) is not { } view)
+                if (await readPage(page).ConfigureAwait(false) is not { } view
+                    || view.Refusal != MissingRefusalKind.None)
                 {
-                    break;
+                    return new MissingBulkRun(
+                        MissingBulkRunOutcome.StoppedAtAnUnreadPage, marked, alreadyHeld, refused);
                 }
 
                 foreach (var providerSceneId in Distinct(view.Cards))

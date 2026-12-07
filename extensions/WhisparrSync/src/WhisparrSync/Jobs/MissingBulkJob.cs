@@ -31,6 +31,10 @@ internal enum MissingBulkRunOutcome
 
     // A stop part way. What was marked before it stays marked.
     Cancelled,
+
+    // The walk reached a page that could not be read, so the pages after it were never offered.
+    // What was marked before it stays marked.
+    StoppedAtAnUnreadPage,
 }
 
 // Counts only: a member listing the identifiers would grow with the selection.
@@ -141,7 +145,12 @@ public static class MissingBulkJob
             return "Nothing was marked, because the selection reached no scene this Whisparr can hold.";
         }
 
-        var ending = run.Outcome == MissingBulkRunOutcome.Cancelled ? ", then stopped" : string.Empty;
+        var ending = run.Outcome switch
+        {
+            MissingBulkRunOutcome.Cancelled => ", then stopped",
+            MissingBulkRunOutcome.StoppedAtAnUnreadPage => ", then stopped at a page that could not be read",
+            _ => string.Empty,
+        };
         var did = verb == MissingBulkVerb.Monitor ? "monitored" : "unmonitored";
 
         if (run.Outcome == MissingBulkRunOutcome.EverythingRefused)

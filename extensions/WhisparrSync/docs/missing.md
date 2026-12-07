@@ -180,6 +180,11 @@ It runs in the background, one job, and reports the same three counts a selectio
 page does not change while it runs. It needs permission to configure extensions, as each card's own
 **Monitor** does.
 
+If a page of the list cannot be read, the run stops at that page. This includes a page where Whisparr
+did not answer with its exclusion list, because that page would carry the scenes you excluded. The
+scenes marked before it stay marked. The job is recorded as failed and its result ends with "then
+stopped at a page that could not be read". Press **Monitor all** again once the page reads.
+
 ## Narrow the list
 
 One bar above the grid carries the tab's name, the range you are looking at and every control:
