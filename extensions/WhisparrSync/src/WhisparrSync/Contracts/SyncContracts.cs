@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Contracts;
 
@@ -34,12 +35,17 @@ public enum SyncRefusalKind
 /// where there is nothing left to register.
 /// </param>
 /// <param name="CountedAt">When the count was taken, so the page can state its age.</param>
+/// <param name="Source">
+/// The metadata source the library's identifiers were read in, so the page can name the link a
+/// skipped scene is missing.
+/// </param>
 public sealed record SyncPreviewView(
     int NotYetThere,
     int AlreadyThere,
     int Skipped,
     int WithNoFileRecorded,
-    DateTimeOffset CountedAt);
+    DateTimeOffset CountedAt,
+    MetadataSource Source);
 
 /// <summary>One read of the count slot, and whether a run is in flight behind it.</summary>
 /// <remarks>

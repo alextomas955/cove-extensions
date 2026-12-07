@@ -27,7 +27,7 @@ import {
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NEEDS_AN_ENTRY,
   SCENE_SEARCH_NEEDS_MONITORING,
-  SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
+  severalLinksFromTheInstanceSource,
   STOP_MONITORING_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
@@ -35,6 +35,7 @@ import {
 
 // Where the answer named no source, so the sentence names none either.
 const NO_LINK_IN_AN_UNNAMED_SOURCE = noLinkFromTheInstanceSource("scene", null);
+const SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE = severalLinksFromTheInstanceSource("scene", null);
 
 export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
 
@@ -92,7 +93,7 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   noIdentityInThisNamespace: NO_LINK_IN_AN_UNNAMED_SOURCE,
-  severalIdentitiesInThisNamespace: SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
+  severalIdentitiesInThisNamespace: SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE,
   didNotReachWhisparr: WHISPARR_STATUS_COULD_NOT_BE_READ,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: null,
@@ -128,7 +129,7 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   noIdentityInThisNamespace: NO_LINK_IN_AN_UNNAMED_SOURCE,
-  severalIdentitiesInThisNamespace: SEVERAL_IDENTITIES_IN_THIS_NAMESPACE,
+  severalIdentitiesInThisNamespace: SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE,
   didNotReachWhisparr: ACTION_DID_NOT_REACH_WHISPARR,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
@@ -204,15 +205,18 @@ export function sceneReadRefusal(
   return { sentence, affectedControls: sentence === null ? 0 : EVERY_CONTROL };
 }
 
-// A missing link is stated against the source the instance reads, which only the answer knows.
+// A missing or conflicting link is stated against the source the instance reads, which only the
+// answer knows.
 function namingTheSource(
   kind: SceneRefusalKind,
   source: MetadataSource | null,
   sentence: string | null,
 ): string | null {
-  return kind === "noIdentityInThisNamespace"
-    ? noLinkFromTheInstanceSource("scene", source)
-    : sentence;
+  if (kind === "noIdentityInThisNamespace") return noLinkFromTheInstanceSource("scene", source);
+  if (kind === "severalIdentitiesInThisNamespace") {
+    return severalLinksFromTheInstanceSource("scene", source);
+  }
+  return sentence;
 }
 
 /**

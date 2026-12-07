@@ -170,6 +170,18 @@ public sealed class SyncPreviewJobTests
         Assert.Equal(UnidentifiedScenes, counted.Skipped);
     }
 
+    [Fact]
+    public async Task TheCountNamesTheSourceTheLibraryWasReadIn()
+    {
+        var identifiers = Identifiers(2);
+
+        var counted = await RunAsync(
+            identifiers, new HeldScenes(identifiers.Take(1)), source: MetadataSource.ThePornDb);
+
+        Assert.NotNull(counted);
+        Assert.Equal(MetadataSource.ThePornDb, counted.Source);
+    }
+
     // A timeout arrives in the shape a host stop does, so it reaches neither containment unless it
     // is named. Walked past, it would leave a count short by a whole batch and reading exactly
     // like a complete one.
@@ -215,7 +227,7 @@ public sealed class SyncPreviewJobTests
             "1,200 not yet in Whisparr, 3,400 already there with no file recorded for 56 of them, "
                 + "7 carrying no metadata id.",
             SyncPreviewJob.SummaryOf(
-                new SyncPreviewView(1200, 3400, 7, 56, DateTimeOffset.UtcNow)));
+                new SyncPreviewView(1200, 3400, 7, 56, DateTimeOffset.UtcNow, MetadataSource.StashDb)));
     }
 
     private const int CountDidNotFinishEventId = 2126;
@@ -256,7 +268,10 @@ public sealed class SyncPreviewJobTests
     }
 
     private static Task<SyncPreviewView?> RunAsync(
-        IReadOnlyList<string> identifiers, HeldScenes instance, SyncPreviewCache? cache = null)
+        IReadOnlyList<string> identifiers,
+        HeldScenes instance,
+        SyncPreviewCache? cache = null,
+        MetadataSource source = MetadataSource.StashDb)
     {
         var provider = Scopes(
             StubLibraryIdentities.OfScenes(identifiers, UnidentifiedScenes),
@@ -265,7 +280,7 @@ public sealed class SyncPreviewJobTests
         return SyncPreviewJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, instance.AskAsync)),
+                new SyncPreviewAiming(InstanceKey, source, instance.AskAsync)),
             NullLogger.Instance,
             TestCt);
     }

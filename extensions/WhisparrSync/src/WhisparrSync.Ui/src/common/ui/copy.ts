@@ -1,5 +1,5 @@
 /** The product's specified sentences. */
-import type { MetadataSource } from "../../wire";
+import type { LibraryCardKind, MetadataSource } from "../../wire";
 
 /** The library toolbar control's own name while the card badges are hidden. */
 export const SHOW_WHISPARR_STATUS = "Show Whisparr status";
@@ -152,9 +152,14 @@ export const WAITING_FOR_WHISPARR = "Waiting for Whisparr to answer the last thi
 export const NO_INSTANCE_CONNECTED =
   "No Whisparr instance is connected. Connect one on the Whisparr Sync settings page.";
 
-/** The account that asked holds no read over the entity, so nothing was sent for it. */
-export const CALLER_MAY_NOT_REACH_THIS_ENTITY =
-  "Your account can't see this entity, so Cove left it alone.";
+/**
+ * The account that asked holds no read over the entity, so nothing was sent for it.
+ *
+ * @param noun what the entity is, in the singular: studio or performer
+ */
+export function callerMayNotReach(noun: string): string {
+  return `Your account can't see this ${noun}, so Cove left it alone.`;
+}
 
 const SOURCE_NAME: Record<MetadataSource, string> = {
   stashDb: "StashDB",
@@ -178,9 +183,20 @@ export function noLinkFromTheInstanceSource(noun: string, source: MetadataSource
 /**
  * The entity carries several links the connected instance would read as the same source, naming
  * different entities.
+ *
+ * @param noun what the entity is, in the singular: scene, studio or performer
+ * @param source the instance's source, or null where the answer named none
  */
-export const SEVERAL_IDENTITIES_IN_THIS_NAMESPACE =
-  "This entity has conflicting links. Remove the ones that don't belong, on its page in Cove.";
+export function severalLinksFromTheInstanceSource(
+  noun: string,
+  source: MetadataSource | null,
+): string {
+  const links =
+    source === null
+      ? "conflicting links from the source your Whisparr uses"
+      : `more than one ${SOURCE_NAME[source]} link, naming different ${noun}s`;
+  return `This ${noun} has ${links}. Keep the right one and remove the others, on its page in Cove.`;
+}
 
 /** The instance offers no quality profile, so nothing could be composed to send. */
 export const INSTANCE_OFFERS_NO_QUALITY_PROFILE =
@@ -394,9 +410,21 @@ export const MARKER_IN_LIBRARY = "In library";
 /** The marker for an entity the instance could not be told which one it is, so was never asked. */
 export const MARKER_NOT_LINKED = "Not linked";
 
-/** Why the card was never asked about, for the chip's own title. */
-export const NOT_LINKED_REASON =
-  "No id Whisparr could name this by, so it was never asked. Identify it in Cove first.";
+/**
+ * Why a card was never asked about, for the chip's title and the count of such cards. A page read
+ * does not say which of the two causes a card has, so the sentence names both.
+ *
+ * @param kind which kind of card the page holds
+ * @param source the source the page was read in, or null where the answer named none
+ */
+export function notLinkedReason(kind: LibraryCardKind, source: MetadataSource | null): string {
+  if (source === null) {
+    return "No usable link in Cove from the source your Whisparr uses: none, or several that disagree. Whisparr was never asked. Fix the link in Cove first.";
+  }
+  const name = SOURCE_NAME[source];
+  const noun = kind === "video" ? "scene" : kind;
+  return `No usable ${name} link in Cove: none, or several that disagree. Your Whisparr finds ${noun}s only by ${name}, so it was never asked. Fix the link in Cove first.`;
+}
 
 /** The catalogue tab's own name, drawn at the left of its toolbar. */
 export const MISSING_TAB_HEADING = "Missing";
@@ -1072,8 +1100,13 @@ export const SYNC_NOT_YET_IN_WHISPARR = "Not yet in Whisparr";
 /** @see SYNC_NOT_YET_IN_WHISPARR */
 export const SYNC_ALREADY_IN_WHISPARR = "Already in Whisparr";
 
-/** @see SYNC_NOT_YET_IN_WHISPARR */
-export const SYNC_SKIPPED_CANNOT_BE_IDENTIFIED = "Skipped, cannot be identified";
+/**
+ * @param source the source the count was read in
+ * @see SYNC_NOT_YET_IN_WHISPARR
+ */
+export function syncSkippedLabel(source: MetadataSource): string {
+  return `Skipped, no ${SOURCE_NAME[source]} link`;
+}
 
 /**
  * The row drawn from the one above it: of what Whisparr already holds, how much it records no file
@@ -1083,17 +1116,24 @@ export const SYNC_SKIPPED_CANNOT_BE_IDENTIFIED = "Skipped, cannot be identified"
  */
 export const SYNC_NO_FILE_RECORDED = "Of those, with no file recorded";
 
-/** What the skipped row means, and what a reader can do about it. */
-export const SYNC_SKIPPED_CANNOT_BE_REGISTERED =
-  "A scene needs a metadata id to register. Identify more of your library and count again.";
+/**
+ * What the skipped row means, and what a reader can do about it.
+ *
+ * @param source the source the count was read in
+ */
+export function syncSkippedReason(source: MetadataSource): string {
+  const name = SOURCE_NAME[source];
+  return `Your Whisparr adds scenes only by ${name}, so a scene with no ${name} link in Cove is skipped. Link more of your library to ${name} and count again.`;
+}
 
 /**
  * When the figures above were taken, and what to do about the ones the run skips.
  *
  * @param when how long ago the count was taken, as the page words an age
+ * @param source the source the count was read in
  */
-export function syncCountedSentence(when: string): string {
-  return `Counted ${when}. ${SYNC_SKIPPED_CANNOT_BE_REGISTERED}`;
+export function syncCountedSentence(when: string, source: MetadataSource): string {
+  return `Counted ${when}. ${syncSkippedReason(source)}`;
 }
 
 /** While the count runs. */

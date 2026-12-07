@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Contracts;
 
@@ -79,9 +80,14 @@ public sealed record LibraryStatusRow(int CoveId, LibraryCardReading? Reading);
 /// reach it. Answered here it reaches the wire document as an enum, so the browser imports the
 /// members instead of transcribing them.
 /// </para>
+/// <para>
+/// <c>Source</c> is the metadata source the cards were looked up in, so the page can name the link a
+/// card with no reading lacks. It is null where no source was read.
+/// </para>
 /// </remarks>
 public sealed record LibraryStatusView(
     LibraryCardKind Kind,
     IReadOnlyList<LibraryStatusRow> Rows,
     LibraryStatusRefusalKind Refusal,
-    bool MoreNotAnswered = false);
+    bool MoreNotAnswered = false,
+    MetadataSource? Source = null);

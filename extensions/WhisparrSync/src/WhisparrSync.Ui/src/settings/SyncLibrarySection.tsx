@@ -25,11 +25,11 @@ import {
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
   SYNC_RUNS_IN_THE_JOB_DRAWER,
-  SYNC_SKIPPED_CANNOT_BE_IDENTIFIED,
-  SYNC_SKIPPED_CANNOT_BE_REGISTERED,
   SYNC_TITLE,
   groupThousands,
   syncCountedSentence,
+  syncSkippedLabel,
+  syncSkippedReason,
 } from "../common/ui/copy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { ConfirmDialog } from "./hostComponents";
@@ -189,10 +189,12 @@ function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number
       <CountRow label={SYNC_NOT_YET_IN_WHISPARR} value={counts.notYetThere} />
       <CountRow label={SYNC_ALREADY_IN_WHISPARR} value={counts.alreadyThere} />
       <CountRow label={SYNC_NO_FILE_RECORDED} value={counts.withNoFileRecorded} />
-      <CountRow label={SYNC_SKIPPED_CANNOT_BE_IDENTIFIED} value={counts.skipped} />
+      <CountRow label={syncSkippedLabel(counts.source)} value={counts.skipped} />
 
       <StatusText kind="muted">
-        {age === null ? SYNC_SKIPPED_CANNOT_BE_REGISTERED : syncCountedSentence(age.text)}
+        {age === null
+          ? syncSkippedReason(counts.source)
+          : syncCountedSentence(age.text, counts.source)}
       </StatusText>
     </div>
   );

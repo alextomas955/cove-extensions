@@ -11,7 +11,7 @@ import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
 import {
   CHECKING_WHISPARR,
   LIBRARY_COUNTS_ARE_FOR_THIS_PAGE,
-  NOT_LINKED_REASON,
+  notLinkedReason,
   STILL_COUNTING,
   WHISPARR_STATUS_ROW,
 } from "../common/ui/copy";
@@ -63,7 +63,7 @@ function CountPill({
 
 function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
   const on = useLibraryStatusOn();
-  const { tally, registered, answered } = useLibraryTally(kind, on);
+  const { tally, registered, answered, source } = useLibraryTally(kind, on);
 
   // Nothing with the control off, on a display mode that mounts no card, or on a page the extension
   // cannot speak for. In the last case the toolbar control carries the reason, and a row of zeroes
@@ -120,7 +120,7 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
             <CountPill
               description={NOT_LINKED_MARKER}
               count={answered - tally.counted}
-              title={NOT_LINKED_REASON}
+              title={notLinkedReason(kind, source)}
             />
           )}
         </span>

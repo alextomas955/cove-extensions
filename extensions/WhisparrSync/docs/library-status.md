@@ -51,15 +51,21 @@ The button is in the toolbar of every display mode, so you can press it where no
 Where that happens it says so on hover: switch to Grid and the badges are there, with no second
 press.
 
+## When a card shows Not linked
+
+Whisparr Sync asks your Whisparr about an entity by the identifier your library already stores for
+it, from the metadata source your Whisparr uses: StashDB or ThePornDB. A card with no such link, or
+with two links naming different entities, shows **Not linked** instead of a status. Hover it to see
+which source the link must come from. The count row above the cards counts these cards too, and its
+**Not linked** figure gives the same reason on hover.
+
+Nothing is sent for such a card, and no state is guessed: a badge reading **Not added** would claim
+your Whisparr has no entry, which is a different fact from Cove not knowing what to ask about. Add
+the missing link, or remove the one that does not belong, on the entity's page in Cove.
+
 ## When a card shows nothing at all
 
 A card with no badge looks exactly as it does with the button off.
-
-**Cove holds no link to the scene, studio or performer.** Whisparr Sync asks your Whisparr about an
-entity by the identifier your library already stores for it, from the metadata source your Whisparr
-uses: StashDB or ThePornDB. A card with no such link, or with two links naming different scenes, is
-left blank. Nothing is sent for it, and no state is guessed: a badge reading **Not added** would
-claim your Whisparr has no entry, which is a different fact from Cove not knowing what to ask about.
 
 **That one card's read settled nothing.** Your Whisparr was asked and the answer established
 neither whether it holds the entity nor whether it is monitoring it. The card stays blank rather

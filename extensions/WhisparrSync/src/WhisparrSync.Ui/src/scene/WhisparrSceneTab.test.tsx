@@ -165,12 +165,21 @@ test("the four controls draw as bars, each announcing its own name", async () =>
   expect(monitor.closest("span")?.getAttribute("title")).toBe(copy.SCENE_MONITOR_NEEDS_AN_ENTRY);
 });
 
-test("a refused answer states its reason and draws no fact block", async () => {
+test.each([
+  [
+    "noIdentityInThisNamespace",
+    "Cove has no StashDB link for this scene, and your Whisparr finds scenes only by StashDB. Link it to StashDB in Cove first.",
+  ],
+  [
+    "severalIdentitiesInThisNamespace",
+    "This scene has more than one StashDB link, naming different scenes. Keep the right one and remove the others, on its page in Cove.",
+  ],
+] as const)("a %s answer states its reason and draws no fact block", async (refusal, sentence) => {
   onRoute(
     "GET",
     "scene/1",
     view({
-      refusal: "noIdentityInThisNamespace",
+      refusal,
       present: null,
       monitored: null,
       source: "stashDb",
@@ -178,11 +187,7 @@ test("a refused answer states its reason and draws no fact block", async () => {
   );
   render(withQueryClient(<WhisparrSceneTab entityId={1} />));
 
-  expect(
-    await screen.findByText(
-      "Cove has no StashDB link for this scene, and your Whisparr finds scenes only by StashDB. Link it to StashDB in Cove first.",
-    ),
-  ).toBeTruthy();
+  expect(await screen.findByText(sentence)).toBeTruthy();
   expect(labels()).toEqual([]);
 });
 

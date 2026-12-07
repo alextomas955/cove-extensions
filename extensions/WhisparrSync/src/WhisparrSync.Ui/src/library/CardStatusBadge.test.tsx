@@ -11,8 +11,8 @@ import type { LibraryStatusView } from "../wire";
 
 vi.mock("@cove-extensions/ui-shared", () => ({
   Spinner: () => <span>…</span>,
-  StatusPill: (props: { children: ReactNode; icon?: ReactNode }) => (
-    <span>
+  StatusPill: (props: { children: ReactNode; icon?: ReactNode; title?: string }) => (
+    <span title={props.title}>
       {props.icon}
       {props.children}
     </span>
@@ -45,13 +45,14 @@ afterEach(() => {
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 
-function answering(rows: LibraryStatusView["rows"]): void {
+function answering(rows: LibraryStatusView["rows"], source?: LibraryStatusView["source"]): void {
   for (const kind of ["studio", "video", "performer"]) {
     onRoute("POST", `library/${kind}/status`, {
       kind: "studio",
       rows,
       refusal: "none",
       moreNotAnswered: false,
+      source,
     });
   }
 }
@@ -124,9 +125,14 @@ test("the answered reading is drawn on the card, and a row with none says it is 
 
   // The library holds no id Whisparr could name the studio by, so the instance was
   // never asked. Left blank, the card could not be told from one whose read is still in flight.
-  answering([{ coveId: 8, reading: null }]);
+  answering([{ coveId: 8, reading: null }], "thePornDb");
   render(<WhisparrStudioCardBadge studio={{ ...HOST_OBJECT, id: 8 }} />);
   expect(await screen.findByText(MARKER_NOT_LINKED)).toBeDefined();
+  expect(
+    screen.getByTitle(
+      "No usable ThePornDB link in Cove: none, or several that disagree. Your Whisparr finds studios only by ThePornDB, so it was never asked. Fix the link in Cove first.",
+    ),
+  ).toBeDefined();
 });
 
 test("a card whose status could not be read claims nothing at all", async () => {

@@ -35,8 +35,6 @@ import {
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
-  SYNC_SKIPPED_CANNOT_BE_REGISTERED,
-  SYNC_SKIPPED_CANNOT_BE_IDENTIFIED,
 } from "../common/ui/copy";
 import { deriveAsyncRegionState, type AsyncRegionState } from "../common/ui/asyncRegionLogic";
 
@@ -125,7 +123,13 @@ const COUNTS: SyncPreviewView = {
   skipped: 1648,
   withNoFileRecorded: 0,
   countedAt: new Date(NOW - 30 * 60_000).toISOString(),
+  source: "stashDb",
 };
+
+// Copied from the page, so a sentence composed with the wrong source reads differently here.
+const SKIPPED_LABEL = "Skipped, no StashDB link";
+const SKIPPED_REASON =
+  "Your Whisparr adds scenes only by StashDB, so a scene with no StashDB link in Cove is skipped. Link more of your library to StashDB and count again.";
 
 const NO_COUNTS: SyncPreviewRead = { view: null, refusal: "none", syncRunning: false };
 const HELD_COUNTS: SyncPreviewRead = { view: COUNTS, refusal: "none", syncRunning: false };
@@ -255,10 +259,10 @@ describe("the preview's four slots", () => {
       // A zero still renders its own label, so the reader is not left to infer which row is missing.
       { label: SYNC_ALREADY_IN_WHISPARR, value: "0" },
       { label: SYNC_NO_FILE_RECORDED, value: "0" },
-      { label: SYNC_SKIPPED_CANNOT_BE_IDENTIFIED, value: "1,648" },
+      { label: SKIPPED_LABEL, value: "1,648" },
     ]);
     expect(screen.getByText(`Counted ${minutesAgo(30)}.`, { exact: false })).toBeDefined();
-    expect(screen.getByText(SYNC_SKIPPED_CANNOT_BE_REGISTERED, { exact: false })).toBeDefined();
+    expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
   });
 
   test("a failed count renders the failure sentence and no count row", () => {
@@ -705,7 +709,7 @@ describe("the section's own sentences", () => {
     render(section({ counts: COUNTS, preview: CONTENT }));
 
     expect(screen.getByText(SYNC_REGISTERS_THE_SCENES_YOU_OWN)).toBeDefined();
-    expect(screen.getByText(SYNC_SKIPPED_CANNOT_BE_REGISTERED, { exact: false })).toBeDefined();
+    expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
   });
 
   test("the four count rows carry their labels in order", () => {
@@ -715,7 +719,7 @@ describe("the section's own sentences", () => {
       SYNC_NOT_YET_IN_WHISPARR,
       SYNC_ALREADY_IN_WHISPARR,
       SYNC_NO_FILE_RECORDED,
-      SYNC_SKIPPED_CANNOT_BE_IDENTIFIED,
+      SKIPPED_LABEL,
     ]);
   });
 });

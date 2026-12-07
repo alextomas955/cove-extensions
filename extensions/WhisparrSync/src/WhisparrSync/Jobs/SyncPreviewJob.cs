@@ -124,7 +124,8 @@ public static class SyncPreviewJob
             alreadyThere,
             await identities.CountUnidentifiedAsync(aimed.Source, ct).ConfigureAwait(false),
             withNoFileRecorded,
-            DateTimeOffset.UtcNow);
+            DateTimeOffset.UtcNow,
+            aimed.Source);
 
         async Task AskAsync()
         {
