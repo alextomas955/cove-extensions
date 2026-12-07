@@ -126,39 +126,12 @@ test("missing card: the three controls, the keyboard walk through them and what 
   connected,
 }) => {
   // The fixture holds the connected instance the Search case below reaches.
-  const { api: coveApi, whisparr } = connected;
+  const { api: coveApi } = connected;
 
-  const studioRemoteId = randomUUID();
   const studio = await seedCoveStudio(coveApi, {
     name: `Card studio ${randomUUID().slice(0, 8)}`,
-    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: studioRemoteId }],
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: randomUUID() }],
   });
-
-  // The instance is what lists a studio's scenes now, so one it does not hold lists none and
-  // the tab states that instead of drawing a grid. Seeded under the identifier the library
-  // carries, which is what the extension resolves the Cove studio to.
-  await whisparr.seedEntity({
-    kind: "studio",
-    foreignId: studioRemoteId,
-    title: studio.name,
-  });
-
-  // The scenes the tab lists. A studio the instance holds with no works answers an empty catalogue,
-  // which draws the same blank region as a studio it does not hold at all.
-  const catalogue = [
-    { foreignId: `${studioRemoteId}-a`, title: `Catalogue Scene A ${studio.name}` },
-    { foreignId: `${studioRemoteId}-b`, title: `Catalogue Scene B ${studio.name}` },
-    { foreignId: `${studioRemoteId}-c`, title: `Catalogue Scene C ${studio.name}` },
-  ];
-  for (const scene of catalogue) {
-    await whisparr.seedEntity({
-      kind: "scene",
-      foreignId: scene.foreignId,
-      title: scene.title,
-      studioForeignId: studioRemoteId,
-      studioTitle: studio.name,
-    });
-  }
 
   const drawn = [
     scene({ title: HOSTILE_TITLE, studioName: HOSTILE_STUDIO }),

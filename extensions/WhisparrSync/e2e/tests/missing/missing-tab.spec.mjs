@@ -22,13 +22,12 @@ import {
   test as base,
   expect,
   seedCovePerformer,
-  seedCoveStudio,
   SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
 } from "../../lib/connected-fixture.mjs";
 import { configureProviderStub, startProviderStub } from "../../lib/provider-stub.mjs";
 import { SETTINGS_PAGE_PATH, SETTINGS_PANEL_SENTENCE } from "../../lib/contract.mjs";
 import { visit } from "../../lib/steps.mjs";
+import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The tab's label, transcribed by hand from the manifest that advertises it. A spec importing the
 // same constant the manifest declares would be asserting that a string equals itself.
@@ -110,36 +109,11 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
   // assertions over it run wherever this suite runs.
   await configureProviderStub(coveApi);
 
-  const studio = await seedCoveStudio(coveApi, {
+  const { studio, catalogue } = await seedHeldStudio(coveApi, whisparr, {
     name: `Brazzers Exxtra ${randomUUID().slice(0, 8)}`,
-    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: BRAZZERS_EXXTRA }],
+    remoteId: BRAZZERS_EXXTRA,
+    sceneCount: 3,
   });
-
-  // The instance is what lists a studio's scenes now, so one it does not hold lists none and
-  // the tab states that instead of drawing a grid. Seeded under the identifier the library
-  // carries, which is what the extension resolves the Cove studio to.
-  await whisparr.seedEntity({
-    kind: "studio",
-    foreignId: BRAZZERS_EXXTRA,
-    title: studio.name,
-  });
-
-  // The scenes the tab lists. A studio the instance holds with no works answers an empty catalogue,
-  // which draws the same blank region as a studio it does not hold at all.
-  const catalogue = [
-    { foreignId: `${BRAZZERS_EXXTRA}-a`, title: `Catalogue Scene A ${studio.name}` },
-    { foreignId: `${BRAZZERS_EXXTRA}-b`, title: `Catalogue Scene B ${studio.name}` },
-    { foreignId: `${BRAZZERS_EXXTRA}-c`, title: `Catalogue Scene C ${studio.name}` },
-  ];
-  for (const scene of catalogue) {
-    await whisparr.seedEntity({
-      kind: "scene",
-      foreignId: scene.foreignId,
-      title: scene.title,
-      studioForeignId: BRAZZERS_EXXTRA,
-      studioTitle: studio.name,
-    });
-  }
   const performer = await seedCovePerformer(coveApi, {
     name: `Performer ${randomUUID().slice(0, 8)}`,
     remoteIds: [],
