@@ -127,8 +127,9 @@ until you press another control or open the scene again.
 | Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page.         | On Add. The scene's file is in a Cove library folder that is not matched to one of your Whisparr's root folders in settings. |
 
 Three reasons cover the whole tab rather than one control, and appear above the controls: no
-Whisparr instance is connected, Cove holds no link for the scene that your Whisparr can identify it
-by, and Cove holds more than one conflicting link for the scene. The last two are stated apart
+Whisparr instance is connected, Cove has no link for the scene from the metadata source your
+Whisparr uses, and Cove holds more than one conflicting link for the scene. The missing-link reason
+names the source, StashDB or ThePornDB, so you know which link to add. The last two are stated apart
 because they ask different things of you: the first needs a link added, the second needs the links
 that do not belong on the scene's page in Cove removed.
 

@@ -107,6 +107,7 @@ public sealed class EntityIdentityPortTests
         var view = await host.ActRawAsync("studio", studioId, verb, ScopedBody);
 
         Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, view.Refusal);
+        Assert.Equal(MetadataSource.StashDb, view.Source);
         Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
     }
 

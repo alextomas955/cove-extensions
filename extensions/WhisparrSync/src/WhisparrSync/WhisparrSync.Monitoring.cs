@@ -335,7 +335,8 @@ public sealed partial class WhisparrSync
 
         if (identity.ForeignId is not { } named)
         {
-            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, identity.Refusal));
+            return TypedResults.Ok(
+                EntityMonitoringView.Unidentified(entityKind, identity.Refusal, target.Source));
         }
 
         var read = await ContainedAsync(

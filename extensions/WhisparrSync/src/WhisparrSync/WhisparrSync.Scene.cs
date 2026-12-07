@@ -125,7 +125,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (identity.RemoteId is not { } remoteId)
         {
-            return TypedResults.Ok(NothingWasSent(identity.Refusal));
+            return TypedResults.Ok(NothingWasSent(identity.Refusal) with { Source = source });
         }
 
         var answered = await ContainedAsync(

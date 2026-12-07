@@ -31,7 +31,7 @@ import {
   MONITORING_COULD_NOT_BE_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   CALLER_MAY_NOT_REACH_THIS_ENTITY,
-  NO_IDENTITY_IN_THIS_NAMESPACE,
+  noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
   REFLECT_OWNED_SKIPPED,
   REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE,
@@ -119,8 +119,9 @@ const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
     sentence: CALLER_MAY_NOT_REACH_THIS_ENTITY,
     leavesNothingToOffer: true,
   },
+  // Stated against the entity and the source its answer named, by describeMonitorRefusal.
   noIdentityInThisNamespace: {
-    sentence: NO_IDENTITY_IN_THIS_NAMESPACE,
+    sentence: noLinkFromTheInstanceSource("entity", null),
     leavesNothingToOffer: true,
   },
   severalIdentitiesInThisNamespace: {
@@ -262,9 +263,18 @@ const DEFAULT_SCOPE: MonitorScopeChoice = "futureScenes";
 /** The secondary actions, in the order they render. */
 export const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
 
-/** How `kind` reads, and whether it leaves anything to offer. */
-export function describeMonitorRefusal(kind: MonitorRefusalKind): MonitorRefusal {
-  return REFUSALS[kind];
+/**
+ * How `kind` reads, and whether it leaves anything to offer.
+ *
+ * @param about the entity the refusal is about, and the source its answer named
+ */
+export function describeMonitorRefusal(
+  kind: MonitorRefusalKind,
+  about: Pick<EntityMonitoringView, "kind" | "source">,
+): MonitorRefusal {
+  return kind === "noIdentityInThisNamespace"
+    ? { ...REFUSALS[kind], sentence: noLinkFromTheInstanceSource(about.kind, about.source) }
+    : REFUSALS[kind];
 }
 
 /**
@@ -318,7 +328,7 @@ export function reflectOwnedSkipIn(answer: unknown): ReflectOwnedSkip | null {
  * control's own name and is silent here, so the two cannot disagree about where a reason is given.
  */
 export function refusalNoticeFor(kind: MonitorRefusalKind): string | null {
-  const refusal = describeMonitorRefusal(kind);
+  const refusal = REFUSALS[kind];
   return refusal.leavesNothingToOffer ? null : refusal.sentence;
 }
 
@@ -374,7 +384,7 @@ export function controlUnavailability(
  * item so two cannot be in flight for one entity
  */
 export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): MonitorMenu {
-  const refusal = describeMonitorRefusal(view.refusal);
+  const refusal = describeMonitorRefusal(view.refusal, view);
 
   // One sentence, and the server's kind chooses it.
   const reason = refusal.sentence;

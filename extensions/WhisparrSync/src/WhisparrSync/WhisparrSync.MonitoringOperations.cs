@@ -22,7 +22,7 @@ public sealed partial class WhisparrSync
 
         if (identity.ForeignId is not { } foreignId)
         {
-            return EntityMonitoringView.Refused(kind, identity.Refusal);
+            return EntityMonitoringView.Unidentified(kind, identity.Refusal, target.Source);
         }
 
         var read = await ContainedAsync(
@@ -71,7 +71,7 @@ public sealed partial class WhisparrSync
 
         if (identity.ForeignId is not { } foreignId)
         {
-            return EntityMonitoringView.Refused(kind, identity.Refusal);
+            return EntityMonitoringView.Unidentified(kind, identity.Refusal, target.Source);
         }
 
         var acting = actingFor(foreignId);
@@ -205,7 +205,7 @@ public sealed partial class WhisparrSync
 
         if (identity.ForeignId is not { } named)
         {
-            return EntityMonitoringView.Refused(kind, identity.Refusal);
+            return EntityMonitoringView.Unidentified(kind, identity.Refusal, target.Source);
         }
 
         var held = HeldActingFor(kind, target)(named);

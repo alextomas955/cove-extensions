@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -47,6 +48,21 @@ public sealed class SceneRefusalPrecedenceTests
         var result = await host.SceneActionAsync(coveId, Search);
 
         Assert.Equal(SceneRefusalKind.SeveralIdentitiesInThisNamespace, result.Refusal);
+        Assert.Empty(host.Client.SceneStatuses);
+    }
+
+    // The reader is told which source the link is missing from, which is the instance's and not
+    // the one the scene's only link came from.
+    [Fact]
+    public async Task ASceneLinkedOnlyInTheOtherSourceNamesTheSourceTheInstanceReads()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var coveId = await SeedSceneAsync(host, OtherEndpoint, SceneId);
+
+        var view = await host.SceneDetailAsync(coveId);
+
+        Assert.Equal(SceneRefusalKind.NoIdentityInThisNamespace, view.Refusal);
+        Assert.Equal(MetadataSource.StashDb, view.Source);
         Assert.Empty(host.Client.SceneStatuses);
     }
 

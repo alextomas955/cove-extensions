@@ -1,4 +1,5 @@
 /** The product's specified sentences. */
+import type { MetadataSource } from "../../wire";
 
 /** The library toolbar control's own name while the card badges are hidden. */
 export const SHOW_WHISPARR_STATUS = "Show Whisparr status";
@@ -155,9 +156,24 @@ export const NO_INSTANCE_CONNECTED =
 export const CALLER_MAY_NOT_REACH_THIS_ENTITY =
   "Your account can't see this entity, so Cove left it alone.";
 
-/** The entity carries no identifier the connected instance could be given. */
-export const NO_IDENTITY_IN_THIS_NAMESPACE =
-  "Whisparr can't identify this entity from the links Cove holds.";
+const SOURCE_NAME: Record<MetadataSource, string> = {
+  stashDb: "StashDB",
+  thePornDb: "ThePornDB",
+};
+
+/**
+ * The entity has no link from the metadata source the connected instance identifies entities by.
+ *
+ * @param noun what the entity is, in the singular: scene, studio or performer
+ * @param source the instance's source, or null where the answer named none
+ */
+export function noLinkFromTheInstanceSource(noun: string, source: MetadataSource | null): string {
+  if (source === null) {
+    return `Cove has no link for this ${noun} from the source your Whisparr uses. Link it to that source in Cove first.`;
+  }
+  const name = SOURCE_NAME[source];
+  return `Cove has no ${name} link for this ${noun}, and your Whisparr finds ${noun}s only by ${name}. Link it to ${name} in Cove first.`;
+}
 
 /**
  * The entity carries several links the connected instance would read as the same source, naming
