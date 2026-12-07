@@ -5,9 +5,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ReactNode } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
+import { jsonResponse } from "../common/lib/testResponses";
 import type { MissingPageView, MonitorScope } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -96,6 +98,26 @@ test("states both figures while Whisparr lists fewer than the source counts", as
   );
 
   expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+});
+
+// The server holds the instance's list between page reads. Refresh is the read that asks for it
+// again, so the server answers it with the list as it has grown since.
+test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
+  const arriving = { catalogueSize: 12, rangeFrom: 1, rangeTo: 12, providerCatalogueCount: 1205 };
+  tabOver(page({ ...arriving, instanceCatalogueCount: 340 }));
+  onRoute("GET", "entity/studio/7/missing", (call) =>
+    jsonResponse(
+      page({
+        ...arriving,
+        instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
+      }),
+    ),
+  );
+
+  expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  expect(await screen.findByText(copy.catalogueStillArriving(600, 1205))).toBeDefined();
 });
 
 // Whisparr excludes every scene a new-releases-only studio released before its date, so its list

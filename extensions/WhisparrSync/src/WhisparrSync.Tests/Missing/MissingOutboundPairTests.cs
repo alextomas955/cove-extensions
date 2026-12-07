@@ -64,7 +64,7 @@ public sealed class MissingOutboundPairTests
 
         await WhisparrSync.ReadMissingPageAsync(
             new EntityRoute("studio", 7),
-            new MissingNarrowing(1, 40, null, null, null, null),
+            new MissingNarrowing(1, 40, null, null, null, null, null),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             new WhisparrAccess(options, credentials, instances, NullLogger.Instance)
             {

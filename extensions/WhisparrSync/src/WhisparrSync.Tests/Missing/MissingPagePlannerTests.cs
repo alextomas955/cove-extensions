@@ -84,20 +84,21 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(35, view.CatalogueSize);
     }
 
-    // A list still short of the source's count is the one the tab tells a reader to refresh, so a
-    // refresh reaches the instance rather than the held short list. A whole list stays held.
+    // A refresh reaches the instance rather than the list held from the page before. Any other page
+    // turn reuses that list, however far short of the source's count it is: under a scope that
+    // excludes older scenes it never catches up.
     [Theory]
-    [InlineData(1205, 2)]
-    [InlineData(2, 1)]
-    public async Task ACatalogueShortOfTheSourceCountIsReadAgainOnTheNextPage(
-        int counted, int reads)
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task OnlyAFreshRequestReadsTheCatalogueAgain(bool fresh, int reads)
     {
-        var catalogue = new RecordingCatalogue([]) { Counted = counted };
+        var catalogue = new RecordingCatalogue([]) { Counted = 1205 };
         var instance = InstanceListing(ScenesNamed("a", "b"));
         var planner = PlannerOver(catalogue);
 
         await planner.PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
-        await planner.PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
+        await planner.PlanAsync(
+            Request() with { Fresh = fresh }, Context(instance), NullLogger.Instance, TestCt);
 
         Assert.Equal(reads, CatalogueReads(instance));
     }

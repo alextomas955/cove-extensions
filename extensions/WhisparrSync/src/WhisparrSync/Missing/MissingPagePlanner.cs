@@ -9,7 +9,8 @@ namespace WhisparrSync.Missing;
 
 // Page is counted from one. Sort, TitleSearch and the filter keys and values are opaque strings the
 // provider itself issued. MenusAlreadyHeld skips the facet menu read, which costs one provider call
-// per menu and answers the same between pages.
+// per menu and answers the same between pages. Fresh reads the instance's catalogue again rather
+// than the copy held from an earlier page.
 internal sealed record MissingPageRequest(
     WhisparrEntityKind Kind,
     int CoveId,
@@ -18,7 +19,8 @@ internal sealed record MissingPageRequest(
     string? Sort,
     string? TitleSearch,
     IReadOnlyDictionary<string, string> Filters,
-    bool MenusAlreadyHeld);
+    bool MenusAlreadyHeld,
+    bool Fresh = false);
 
 internal sealed record MissingFacetSearchRequest(
     WhisparrEntityKind Kind, int CoveId, string FacetKey, string Fragment);
@@ -78,6 +80,11 @@ internal sealed class MissingPagePlanner(
                 catalogue);
         }
 
+        if (request.Fresh)
+        {
+            cache.Forget();
+        }
+
         var derived = await RemainingAsync(
             request.Kind, providerEntityId, provider, context, log, ct).ConfigureAwait(false);
         if (derived.Remaining is not { } remaining)
@@ -90,13 +97,6 @@ internal sealed class MissingPagePlanner(
         var counted = await catalogue
             .ReadCatalogueSizeAsync(WholeCatalogue(request.Kind, providerEntityId), ct)
             .ConfigureAwait(false);
-
-        // A list still short of the source's count is the one the tab tells a reader to refresh, so
-        // it is not held for the next ask.
-        if (counted is { } total && derived.Listed < total)
-        {
-            cache.Forget();
-        }
 
         var page = InstanceCatalogueLogic.PageOf(
             remaining,

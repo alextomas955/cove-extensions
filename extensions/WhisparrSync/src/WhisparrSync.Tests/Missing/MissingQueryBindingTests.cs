@@ -108,7 +108,7 @@ public sealed class MissingQueryBindingTests
     {
         var answered = await WhisparrSync.ReadMissingPageAsync(
             new EntityRoute("studio", 7),
-            new MissingNarrowing(1, perPage, null, null, null, null),
+            new MissingNarrowing(1, perPage, null, null, null, null, null),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             WhisparrOver(new RecordingWhisparrClient()),
             new ProviderEndpointPort(null),
@@ -125,7 +125,7 @@ public sealed class MissingQueryBindingTests
     {
         var answered = await WhisparrSync.ReadMissingPageAsync(
             new EntityRoute("studio", 7),
-            new MissingNarrowing(page, 40, null, null, null, null),
+            new MissingNarrowing(page, 40, null, null, null, null, null),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             WhisparrOver(new RecordingWhisparrClient()),
             new ProviderEndpointPort(null),
