@@ -238,7 +238,9 @@ public sealed partial class WhisparrSync
             answered = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, ct)
                 .ConfigureAwait(false);
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException)
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
         {
             WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);

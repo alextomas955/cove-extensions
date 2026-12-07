@@ -119,7 +119,9 @@ public sealed partial class WhisparrSync
         {
             return TypedResults.Ok(await planner.PlanAsync(request, context, log, ct).ConfigureAwait(false));
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException)
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
         {
             WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(
@@ -181,7 +183,9 @@ public sealed partial class WhisparrSync
         {
             return TypedResults.Ok(await planner.CountAsync(request, context, ct).ConfigureAwait(false));
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException)
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
         {
             WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(NoCount);
@@ -242,7 +246,9 @@ public sealed partial class WhisparrSync
                         ct)
                     .ConfigureAwait(false));
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException)
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
         {
             WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(

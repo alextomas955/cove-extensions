@@ -260,6 +260,22 @@ public sealed class MissingBulkRouteTests
     }
 
     [Fact]
+    public async Task AMonitoringRunWhoseCatalogueReadTimedOutStillRegistersThroughTheAdd()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.TimingOut.Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        var studioId = await StudioIn(host);
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal([FirstScene, SecondScene], AddedIn(host));
+    }
+
+    [Fact]
     public async Task AnUnmonitoringRunFlipsRowsAndRegistersNothing()
     {
         await using var host = await MonitorHost.CreateAsync();

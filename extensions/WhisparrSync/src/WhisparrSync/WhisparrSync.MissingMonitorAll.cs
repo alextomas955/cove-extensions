@@ -186,7 +186,9 @@ public sealed partial class WhisparrSync
                 .PlanAsync(request, context, log, ct)
                 .ConfigureAwait(false);
         }
-        catch (Exception failure) when (failure is HttpRequestException or IOException)
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
         {
             WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
             return null;
