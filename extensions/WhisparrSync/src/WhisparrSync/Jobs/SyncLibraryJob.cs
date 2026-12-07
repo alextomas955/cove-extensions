@@ -67,10 +67,7 @@ internal sealed class LinkTally
 /// </summary>
 public static class SyncLibraryJob
 {
-    // Read from the one declaration beside the routes, never restated: the count route derives
-    // whether a run is in flight from the same constant, so a second literal could let it answer
-    // about a job type nothing enqueues.
-    public const string JobId = global::WhisparrSync.WhisparrSync.SyncLibraryJobId;
+    public const string JobId = "sync-library";
 
     private const string AlsoMonitorKey = "alsoMonitor";
 
