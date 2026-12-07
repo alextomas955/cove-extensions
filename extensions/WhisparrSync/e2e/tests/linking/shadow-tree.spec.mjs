@@ -15,9 +15,10 @@
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying.
-import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+import { attemptUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, extensionRoute, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { runLibrary } from "../../lib/steps.mjs";
 import {
   distinctMediaUnder,
   mediaUnder,
@@ -38,7 +39,6 @@ import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
  */
 const COVE_ROOT = "/shared";
 
-const RUN_BUDGET_MS = 240_000;
 const SCAN_BUDGET_MS = 240_000;
 
 /** The one line the ignore file carries, which is what makes the host skip everything below it. */
@@ -120,21 +120,7 @@ test("the entity gets a folder of its own holding a second name for its file, an
     "a tree is already there before the run, so anything found after it would prove nothing",
   ).toEqual([]);
 
-  const started = await api.post(extensionRoute("sync/run"), { alsoMonitor: false });
-  expect(
-    started.json?.refusal ?? "none",
-    `the run refused before it started: ${String(started.text).slice(0, 300)}`,
-  ).toBe("none");
-  const run = await pollUntil(
-    async () => (await api.get(extensionRoute(`job-status/${String(started.json?.jobId)}`))).json,
-    (one) => /completed|failed|cancelled/i.test(String(one?.status)),
-    { timeoutMs: RUN_BUDGET_MS, intervalMs: 2_000, label: "the library run's own job status" },
-  );
-  expect(run?.error ?? null, `the run faulted: ${String(run?.error)}`).toBeNull();
-  expect(
-    String(run?.status).toLowerCase(),
-    `the run did not complete: ${JSON.stringify(run)}`,
-  ).toBe("completed");
+  const run = await runLibrary(api, "the library run");
 
   // The folder, and one name in it per file the entity owns. The message names which of the
   // three steps did not happen rather than only that the folder is empty: the tree root absent

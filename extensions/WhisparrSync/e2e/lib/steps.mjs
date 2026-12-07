@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { createApiClient, expect } from "@cove-extensions/e2e";
+import { attemptUntil } from "@cove-extensions/e2e/poll";
 
 import {
   CALLBACK_STATUS_ROUTE,
@@ -15,6 +16,7 @@ import {
   DATA_ROUTE,
   DISABLE_ROUTE,
   ENABLE_ROUTE,
+  extensionRoute,
   OPTIONS_KEY,
   SECRET_HEADER,
   SECRET_QUERY_PARAMETER,
@@ -127,6 +129,63 @@ export async function videoDetail(api, id) {
     200,
   );
   return held.json;
+}
+
+/** Where Cove holds the one file of a video, read off the host rather than assumed. */
+export async function fileOf(api, videoId) {
+  const file = ((await videoDetail(api, videoId)).files ?? [])[0];
+  expect(file?.id, `Cove holds no file for video ${String(videoId)}`).toBeTruthy();
+  return file;
+}
+
+const JOB_BUDGET_MS = 120_000;
+const LIBRARY_RUN_BUDGET_MS = 240_000;
+const SETTLED_JOB_STATES = ["completed", "failed", "cancelled"];
+
+/**
+ * Follows one enqueued run through the extension's own status route until it settles, and insists
+ * it completed without a fault.
+ */
+export async function followJob(api, jobId, label, { timeoutMs = JOB_BUDGET_MS } = {}) {
+  const { settled, value, note } = await attemptUntil(
+    async (_signal, record) => {
+      const status = await api.get(extensionRoute(`job-status/${String(jobId)}`));
+      record(`${String(status.status)} with state ${String(status.json?.status ?? "absent")}`);
+      return SETTLED_JOB_STATES.includes(status.json?.status) ? { value: status.json } : null;
+    },
+    { timeoutMs, intervalMs: 1_000, label },
+  );
+  expect(
+    settled,
+    `${label} never settled within ${String(timeoutMs)}ms; its status route last answered ${note}`,
+  ).toBe(true);
+  expect(value.error ?? null, `${label} faulted: ${String(value.error)}`).toBeNull();
+  expect(value.status, `${label} did not complete: ${JSON.stringify(value)}`).toBe("completed");
+  return value;
+}
+
+/** Starts the library run over the whole library and follows it to a completed state. */
+export async function runLibrary(api, label) {
+  const started = await api.post(extensionRoute("sync/run"), { alsoMonitor: false });
+  expect(
+    started.json?.refusal ?? "none",
+    `${label} refused before it started: ${String(started.text).slice(0, 300)}`,
+  ).toBe("none");
+  return await followJob(api, started.json?.jobId, label, { timeoutMs: LIBRARY_RUN_BUDGET_MS });
+}
+
+/**
+ * The line a settled run reports what it did on, or undefined where it reported none, optionally
+ * only a line matching `shape`.
+ *
+ * The run puts its line on the final progress report's sub-task, because the host's progress carries
+ * no summary field of its own, so which field a reader finds it in is the host's business.
+ */
+export function reportedLine(status, shape) {
+  return [status.subTask, status.summary].find(
+    (line) =>
+      typeof line === "string" && line.length > 0 && (shape === undefined || shape.test(line)),
+  );
 }
 
 /**

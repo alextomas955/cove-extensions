@@ -22,9 +22,10 @@
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying.
-import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+import { attemptUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, extensionRoute, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { fileOf, runLibrary } from "../../lib/steps.mjs";
 import {
   changedLongAgo,
   distinctMediaUnder,
@@ -45,39 +46,7 @@ const COVE_ROOT = "/shared";
 /** A second folder under the same root, so a move stays on one drive as a rename does. */
 const MOVED_TO = `${COVE_ROOT}/moved`;
 
-const RUN_BUDGET_MS = 240_000;
-
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-/** Runs the library pass and waits for the host's own job record to settle. */
-async function reconcile(api, label) {
-  const started = await api.post(extensionRoute("sync/run"), { alsoMonitor: false });
-  expect(
-    started.json?.refusal ?? "none",
-    `${label} refused before it started: ${String(started.text).slice(0, 300)}`,
-  ).toBe("none");
-
-  const run = await pollUntil(
-    async () => (await api.get(extensionRoute(`job-status/${String(started.json?.jobId)}`))).json,
-    (one) => /completed|failed|cancelled/i.test(String(one?.status)),
-    { timeoutMs: RUN_BUDGET_MS, intervalMs: 2_000, label },
-  );
-  expect(run?.error ?? null, `${label} faulted: ${String(run?.error)}`).toBeNull();
-  expect(
-    String(run?.status).toLowerCase(),
-    `${label} did not complete: ${JSON.stringify(run)}`,
-  ).toBe("completed");
-  return run;
-}
-
-/** Where Cove holds the one file of a video, read off the host rather than assumed. */
-async function fileOf(api, videoId) {
-  const read = await api.get(`/api/videos/${String(videoId)}`);
-  expect(read.status, `Cove would not answer about video ${String(videoId)}`).toBe(200);
-  const file = (read.json?.files ?? [])[0];
-  expect(file?.id, `Cove holds no file for video ${String(videoId)}`).toBeTruthy();
-  return file;
-}
 
 test.use({ ownedMedia: true });
 
@@ -108,7 +77,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   // with the product.
   await sharedBetweenBothProducts(cove, library[0].slice(0, library[0].lastIndexOf("/")));
 
-  await reconcile(api, "the first pass");
+  await runLibrary(api, "the first pass");
 
   const linked = await namesIn(cove, entityFolder);
   expect(
@@ -131,7 +100,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     300,
   );
 
-  await reconcile(api, "the pass after the move");
+  await runLibrary(api, "the pass after the move");
 
   expect(
     await namesIn(cove, entityFolder),
@@ -144,7 +113,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   const whereItActuallyIs = `${renamed.path.slice(0, -4)} renamed.mp4`;
   await renameOnDisk(cove, renamed.path, whereItActuallyIs);
 
-  await reconcile(api, "the pass after the rename");
+  await runLibrary(api, "the pass after the rename");
 
   expect(
     await namesIn(cove, entityFolder),
@@ -189,7 +158,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "the link is not the last name the deleted file has, so removing it would free nothing",
   ).toBe(1);
 
-  await reconcile(api, "the pass after the deletion");
+  await runLibrary(api, "the pass after the deletion");
 
   expect(
     await namesIn(cove, entityFolder),
@@ -209,7 +178,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "Studio.Name.-.2025-01-01.-.Scene.XXX.1080p.WEBDL.mp4",
   );
 
-  await reconcile(api, "the pass over a folder holding a file this product did not write");
+  await runLibrary(api, "the pass over a folder holding a file this product did not write");
 
   expect(
     await identityOf(cove, left),
@@ -234,7 +203,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "the link is not the last name the file has, so removing it would free nothing",
   ).toBe(1);
 
-  await reconcile(api, "the pass after the entity's last file went");
+  await runLibrary(api, "the pass after the entity's last file went");
 
   expect(
     await namesIn(cove, entityFolder),

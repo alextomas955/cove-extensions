@@ -24,13 +24,8 @@ import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
-import {
-  followJob,
-  linkIntoPlace,
-  monitorStudio,
-  pressReflectOwned,
-  reportedLine,
-} from "../../lib/reflect-owned-steps.mjs";
+import { linkIntoPlace, monitorStudio, pressReflectOwned } from "../../lib/reflect-owned-steps.mjs";
+import { followJob, reportedLine } from "../../lib/steps.mjs";
 
 /** The volume as Cove reaches it, and the library path naming the instance's own catalogue root. */
 const COVE_SHARED = "/shared";
@@ -67,7 +62,7 @@ test("an instance mounting the library's volume elsewhere still ends up holding 
 
   await monitorStudio(page, baseUrl, studio, studioMonitored);
   const enqueued = await pressReflectOwned(page);
-  const settled = await followJob(api, enqueued.jobId);
+  const settled = await followJob(api, enqueued.jobId, "the reflect-owned run");
 
   const {
     settled: linked,
@@ -125,7 +120,7 @@ test("an instance that cannot reach the library's volume leaves a run naming the
 
   await monitorStudio(page, baseUrl, studio, studioMonitored);
   const enqueued = await pressReflectOwned(page);
-  const settled = await followJob(api, enqueued.jobId);
+  const settled = await followJob(api, enqueued.jobId, "the reflect-owned run");
 
   const line = reportedLine(settled);
   expect(

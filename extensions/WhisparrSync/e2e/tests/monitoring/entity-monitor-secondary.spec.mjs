@@ -26,7 +26,6 @@
 //
 // If this spec goes red, read the log for a container-not-running line before debugging the UI. A red
 // e2e in this repository is usually the Cove container dying rather than the page under test.
-import { attemptUntil } from "@cove-extensions/e2e/poll";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -50,7 +49,7 @@ import {
   whisparrAcquisitionSurface,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { followJob, reportedLine, visit } from "../../lib/steps.mjs";
 
 /** The emitted wire document, which is where a mounted route is reachable from without a request. */
 const WIRE_DOCUMENT = join(import.meta.dirname, "..", "..", "..", "wire", "openapi.json");
@@ -64,7 +63,6 @@ const SCOPE_FUTURE_SCENES_WIRE = "futureScenes";
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
-const JOB_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -74,35 +72,6 @@ const monitoredControl = (page) =>
   page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) }).first();
 
 const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
-
-/** Follows one enqueued run to a settled state through the extension's own status route. */
-async function followJob(api, jobId, label) {
-  const { settled, value, note } = await attemptUntil(
-    async (_signal, record) => {
-      const status = await api.get(extensionRoute(`job-status/${String(jobId)}`));
-      record(`${String(status.status)} with state ${String(status.json?.status ?? "absent")}`);
-      return status.json?.status === "completed" ? { value: status.json } : null;
-    },
-    { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label },
-  );
-  expect(
-    settled,
-    `${label} never reported itself complete within ${String(JOB_BUDGET_MS)}ms; its status route last answered ${note}`,
-  ).toBe(true);
-  return value;
-}
-
-/**
- * The line a settled run reports what it did on, or undefined where it reported none.
- *
- * Read from whichever field of the status carries it. These runs put their line on the final
- * progress report's sub-task, because the host's progress carries no summary field of its own.
- */
-function reportedLine(status, shape) {
-  return [status.subTask, status.summary].find(
-    (line) => typeof line === "string" && shape.test(line),
-  );
-}
 
 /**
  * How many scenes the instance holds in its own catalogue.
