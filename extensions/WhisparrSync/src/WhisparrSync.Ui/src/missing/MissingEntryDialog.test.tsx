@@ -44,7 +44,8 @@ test("offers one row per mode the instance named, and a way out", () => {
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
     "Track onlyWhisparr will then list every scene it knows of. " +
       "Nothing is monitored or downloaded until you say so.",
-    "New releases only",
+    "New releases onlyWhisparr excludes every scene released before now. " +
+      "Switching to All scenes later does not bring them back.",
     "All scenes",
     "Cancel",
   ]);
@@ -55,7 +56,7 @@ test("answers a row that marks nothing straight away", async () => {
   const answers: (MissingEntryMode | null)[] = [];
   open((mode) => answers.push(mode));
 
-  await user.click(screen.getByRole("menuitem", { name: "New releases only" }));
+  await user.click(screen.getByRole("menuitem", { name: /^New releases only/ }));
 
   expect(answers).toEqual(["monitorNewReleases"]);
 });

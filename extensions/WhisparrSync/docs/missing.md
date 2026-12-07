@@ -43,7 +43,7 @@ until you select a row, and leaving the panel sends nothing.
 | Row                   | What Whisparr does with the entity                                          |
 | --------------------- | --------------------------------------------------------------------------- |
 | **Track only**        | Lists its scenes and wants none of them. Nothing is searched or downloaded. |
-| **New releases only** | Monitors it. The date gate covers what a later catalogue read adds.         |
+| **New releases only** | Monitors it, and excludes every scene released before now, for good.        |
 | **All scenes**        | Monitors it and marks every scene Whisparr already lists as wanted.         |
 
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
@@ -80,6 +80,10 @@ of the same catalogue.
 
 Select **Refresh** to see the list grow. The line goes once Whisparr lists as many scenes as your
 source counts, and the tab is then listing the whole catalogue.
+
+A studio monitored for **New releases only** never catches up. Whisparr excludes every scene the
+studio released before you chose that scope, so the tab lists only what came out since, and shows
+no progress line.
 
 ## What each card says
 

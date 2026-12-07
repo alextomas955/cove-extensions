@@ -9,8 +9,10 @@ import {
   NO_SCENES_MATCH_THESE_FILTERS,
   NO_SCENES_WITHOUT_SUB_STUDIOS,
   NO_TITLES_MATCH,
+  ONLY_NEW_RELEASES_FOLLOWED,
   PROVIDER_UNREACHABLE,
   READ_IS_STALE,
+  SCENES_STILL_ARRIVING,
   WHISPARR_EXCLUSIONS_NOT_READ,
 } from "../common/ui/copy";
 import type { MissingCard, MissingPageView, MissingRefusalKind } from "../wire";
@@ -65,6 +67,7 @@ function situation(over: Partial<MissingGridSituation> = {}): MissingGridSituati
     filtersActive: false,
     searchActive: false,
     subStudioContentIsExcluded: false,
+    scope: "allScenes",
     ...over,
   };
 }
@@ -104,6 +107,39 @@ describe("every situation the grid cannot show cards in says which one it is", (
       expect(sentence).not.toBe(NO_SCENES_WITHOUT_SUB_STUDIOS);
       expect(sentence).not.toBe(NOTHING_MISSING);
     }
+  });
+
+  it("says Whisparr is still adding scenes, not that the reader owns them all, while it lists fewer than the source", () => {
+    const justMonitored = {
+      ...pageOf([], "none"),
+      instanceCatalogueCount: 0,
+      providerCatalogueCount: 3806,
+    };
+
+    for (const narrowing of [
+      { subStudioContentIsExcluded: true },
+      { subStudioContentIsExcluded: false },
+    ]) {
+      const kind = deriveGridState(situation({ view: justMonitored, ...narrowing }));
+
+      expect(kind).toBe("scenesStillArriving");
+    }
+    expect(emptyStateFor("scenesStillArriving")).toBe(SCENES_STILL_ARRIVING);
+    expect(refreshIsOffered("scenesStillArriving")).toBe(true);
+  });
+
+  it("says only new releases are followed, not that scenes are still arriving, under that scope", () => {
+    const excludedBackCatalogue = {
+      ...pageOf([], "none"),
+      instanceCatalogueCount: 0,
+      providerCatalogueCount: 3806,
+    };
+
+    const kind = deriveGridState(situation({ view: excludedBackCatalogue, scope: "futureScenes" }));
+
+    expect(kind).toBe("onlyNewReleasesFollowed");
+    expect(emptyStateFor("onlyNewReleasesFollowed")).toBe(ONLY_NEW_RELEASES_FOLLOWED);
+    expect(refreshIsOffered("onlyNewReleasesFollowed")).toBe(false);
   });
 
   it("says the filters match nothing rather than that the reader owns everything", () => {

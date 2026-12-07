@@ -8,7 +8,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 import { onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { MissingPageView } from "../wire";
+import type { MissingPageView, MonitorScope } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -62,8 +62,15 @@ function page(overrides: Partial<MissingPageView>): MissingPageView {
   };
 }
 
-function tabOver(view: MissingPageView) {
+function tabOver(view: MissingPageView, scope: MonitorScope = "allScenes") {
   onRoute("GET", "entity/studio/7/missing", view);
+  onRoute("GET", "entity/studio/7/monitoring", {
+    kind: "studio",
+    present: true,
+    monitored: true,
+    refusal: "none",
+    scope,
+  });
   window.history.replaceState({}, "", "/studios/7");
   render(withQueryClient(<WhisparrMissingTab entityId={7} />));
 }
@@ -89,6 +96,19 @@ test("states both figures while Whisparr lists fewer than the source counts", as
   );
 
   expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+});
+
+// Whisparr excludes every scene a new-releases-only studio released before its date, so its list
+// stays short of the source's count for good.
+test("says only new releases are followed, and claims no catch-up, under New releases only", async () => {
+  tabOver(page({ instanceCatalogueCount: 0, providerCatalogueCount: 3806 }), "futureScenes");
+
+  expect(
+    await screen.findByText(
+      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(copy.catalogueStillArriving(0, 3806))).toBeNull();
 });
 
 // The range above the grid is the other sentence the tab states, and it renders either way, so a

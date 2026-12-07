@@ -13,16 +13,21 @@ import {
   NO_SCENES_MATCH_THESE_FILTERS,
   NO_SCENES_WITHOUT_SUB_STUDIOS,
   NO_TITLES_MATCH,
+  ONLY_NEW_RELEASES_FOLLOWED,
   PROVIDER_UNREACHABLE,
   READ_IS_STALE,
+  SCENES_STILL_ARRIVING,
   WHISPARR_CATALOGUE_NOT_READ,
   WHISPARR_EXCLUSIONS_NOT_READ,
 } from "../common/ui/copy";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MissingPageView } from "../wire";
+import type { MissingPageView, MonitorScope } from "../wire";
+import { scenesStillArriving } from "./missingIngestLogic";
 
 export type MissingGridStateKind =
   | "nothingMissing"
+  | "scenesStillArriving"
+  | "onlyNewReleasesFollowed"
   | "everySceneOnThisPageIsOwned"
   | "noScenesWithoutSubStudios"
   | "noScenesMatchTheseFilters"
@@ -60,6 +65,18 @@ const NEITHER_ESCAPE = {
 const STATES: Record<MissingGridStateKind, MissingGridState> = {
   nothingMissing: {
     sentence: NOTHING_MISSING,
+    refreshIsOffered: false,
+    replacesTheGrid: true,
+    ...NEITHER_ESCAPE,
+  },
+  scenesStillArriving: {
+    sentence: SCENES_STILL_ARRIVING,
+    refreshIsOffered: true,
+    replacesTheGrid: true,
+    ...NEITHER_ESCAPE,
+  },
+  onlyNewReleasesFollowed: {
+    sentence: ONLY_NEW_RELEASES_FOLLOWED,
     refreshIsOffered: false,
     replacesTheGrid: true,
     ...NEITHER_ESCAPE,
@@ -166,6 +183,8 @@ export interface MissingGridSituation {
    * sit one level down and were never asked for.
    */
   readonly subStudioContentIsExcluded: boolean;
+  /** The entity's monitor scope; null where it has none, undefined before it is read. */
+  readonly scope: MonitorScope | null | undefined;
 }
 
 /**
@@ -220,6 +239,16 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
   }
   if (situation.searchActive) {
     return "noTitlesMatch";
+  }
+  // Whisparr excludes every scene a new-releases-only entity released before its date, so the list
+  // holds only what came out since.
+  if (situation.scope === "futureScenes") {
+    return "onlyNewReleasesFollowed";
+  }
+  // Whisparr adds a newly monitored entity's scenes over the following minutes, so an empty list
+  // before it catches up says nothing about ownership or sub-studios.
+  if (scenesStillArriving(view, situation.scope) !== null) {
+    return "scenesStillArriving";
   }
   if (situation.subStudioContentIsExcluded) {
     return "noScenesWithoutSubStudios";

@@ -53,6 +53,9 @@ export const MENU_EXCLUDE = "Exclude";
 /** The scene tab's monitor control, while the instance is not monitoring the scene. */
 export const MONITOR_IN_WHISPARR = "Monitor in Whisparr";
 
+/** The entity control's own name before its monitored state has been read. */
+export const WHISPARR_UNREAD = "Whisparr";
+
 /** The entity control's own name while the entity is not monitored in Whisparr. */
 export const WHISPARR_NOT_MONITORED = "Whisparr, not monitored";
 
@@ -68,6 +71,10 @@ export const ACTION_DID_NOT_REACH_WHISPARR =
 
 /** The narrower monitor scope. */
 export const SCOPE_FUTURE_SCENES = "New releases only";
+
+/** What the narrower scope does to the older scenes, stated where the scope is chosen. */
+export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
+  "Whisparr excludes every scene released before now. Switching to All scenes later does not bring them back.";
 
 /** The wider monitor scope, named for what it does with what Whisparr already lists. */
 export const SCOPE_ALL_SCENES = "All scenes";
@@ -263,6 +270,14 @@ export const PROVIDER_UNREACHABLE =
 
 /** A missing-check that succeeded and found nothing missing. Only for a check that did succeed. */
 export const NOTHING_MISSING = "You own every scene {provider} lists for {entity}.";
+
+/** An empty list while Whisparr still lists fewer scenes than the provider counts. */
+export const SCENES_STILL_ARRIVING =
+  "Whisparr is still adding the scenes {provider} lists for {entity}. Refresh in a while.";
+
+/** An empty list for an entity Whisparr follows for new releases only. */
+export const ONLY_NEW_RELEASES_FOLLOWED =
+  "Whisparr follows only new releases for {entity}, so it excludes the older scenes {provider} lists.";
 
 /** A page whose scenes were all owned, in a catalogue that still holds others. */
 export const EVERY_SCENE_ON_THIS_PAGE_IS_OWNED =
@@ -754,7 +769,7 @@ export function webhookRefusedSentence(refusal: string): string {
 export const CALLBACK_NOT_CHECKED_YET = "Cove has not checked this instance for its callback yet.";
 
 /** @see CALLBACK_NOT_CHECKED_YET */
-export const CALLBACK_NOT_REGISTERED = "Cove's callback is not registered on this instance.";
+export const CALLBACK_NOT_REGISTERED = "Cove's callback is not registered at this address.";
 
 /**
  * Registered, and nothing has arrived through it. Its own sentence rather than a shade of the one

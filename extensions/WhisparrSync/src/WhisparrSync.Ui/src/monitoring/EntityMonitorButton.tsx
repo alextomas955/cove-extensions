@@ -15,6 +15,7 @@ import {
   allScenesConfirmation,
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
+  WHISPARR_UNREAD,
 } from "../common/ui/copy";
 import type { MonitorEntityRequest, WhisparrEntityKind } from "../wire";
 import { EntityMonitorMenu, NOTICE_SURFACE_CLASS } from "./EntityMonitorMenu";
@@ -81,7 +82,9 @@ function EntityMonitorControl({
 
   const view = monitoring.view;
   const monitored = view?.monitored === true;
-  const name = monitored ? WHISPARR_MONITORED : WHISPARR_NOT_MONITORED;
+  // A read that has not answered names no state, so the control claims neither.
+  const name =
+    view === null ? WHISPARR_UNREAD : monitored ? WHISPARR_MONITORED : WHISPARR_NOT_MONITORED;
   const region = deriveAsyncRegionState(monitoring.read);
   // The tint and the tick wait for an answer. The mark is drawn whatever the read answers.
   const showsMonitored = region.status === "content" && monitored;

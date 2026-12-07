@@ -112,7 +112,7 @@ function studio(id: number) {
 
 function control(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", {
-    name: (name) => name.startsWith("Whisparr,"),
+    name: (name) => name.startsWith("Whisparr"),
   });
 }
 
@@ -154,7 +154,7 @@ test("the first frame draws the mark and no tick, and cannot be pressed", () => 
 
   expect(glyphs()).toBe(1);
   expect(hasClass(control(), "border-accent")).toBe(false);
-  expect(control().getAttribute("aria-label")).toBe(WHISPARR_NOT_MONITORED);
+  expect(control().getAttribute("aria-label")).toBe("Whisparr");
   expect(control().disabled).toBe(true);
 });
 
@@ -191,7 +191,7 @@ test("a failed read says only that, draws the mark with no tick, and cannot be p
   readAnswer = () => Promise.reject(new Error("nothing answered"));
 
   render(studio(1));
-  const spoken = `${WHISPARR_NOT_MONITORED}, ${MONITORING_COULD_NOT_BE_READ}`;
+  const spoken = `Whisparr, ${MONITORING_COULD_NOT_BE_READ}`;
   const button = await screen.findByRole<HTMLButtonElement>("button", { name: spoken });
 
   expect(glyphs()).toBe(1);
@@ -272,6 +272,22 @@ test("choosing a scope posts it, with no identifier of any kind, and reads the s
   await waitFor(() => {
     expect(reads()).toBe(2);
   });
+});
+
+// Whisparr excludes the older scenes rather than adding them, and widening the scope does not undo
+// the exclusions, so the row says so before it is pressed.
+test("the new-releases row says Whisparr excludes older scenes for good", async () => {
+  const user = userEvent.setup();
+  render(studio(1));
+  await openMenu(user);
+
+  expect(
+    screen.getByRole("menuitemradio", {
+      name: SCOPE_FUTURE_SCENES,
+      description:
+        "Whisparr excludes every scene released before now. Switching to All scenes later does not bring them back.",
+    }),
+  ).toBeTruthy();
 });
 
 test("an item already on its way is not pressable again", async () => {

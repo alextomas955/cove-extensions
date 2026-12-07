@@ -41,6 +41,10 @@ the setting it carries.
 | Monitor - new releases only                 | Future Scenes    | A date gate set to the moment you press it. |
 | Monitor - all scenes (queue back-catalogue) | All Scenes       | No date gate.                               |
 
+**New releases only excludes the back catalogue for good.** Whisparr adds an exclusion for every
+scene released before the date gate instead of adding the scene, and switching to all scenes later
+does not remove those exclusions. The row says so under its name.
+
 Whisparr's own two names are what the **Default monitor scope** setting is spelled with.
 
 **Future Scenes is the default.** It is the option the menu marks, and it is what a request naming

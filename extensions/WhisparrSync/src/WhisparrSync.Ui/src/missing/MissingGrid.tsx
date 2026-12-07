@@ -4,7 +4,7 @@
  */
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MissingPageView } from "../wire";
+import type { MissingPageView, MonitorScope } from "../wire";
 import type { MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
 import { runCovers, type MissingRun } from "./missingRunLogic";
@@ -34,6 +34,7 @@ export interface MissingGridSurroundings {
   readonly searchActive: boolean;
   /** A studio read without the scenes the provider attributes to its sub-studios. */
   readonly subStudioContentIsExcluded: boolean;
+  readonly scope: MonitorScope | null | undefined;
   readonly onRefresh: (() => void) | null;
   readonly onClearFilters: (() => void) | null;
   readonly onClearSearch: (() => void) | null;
