@@ -8,9 +8,7 @@
  * Leaving without choosing, and every refusal, answer the cancelled result, which suppresses the
  * host's own toast.
  */
-import { createElement } from "react";
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
-import { presentOverlay } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../common/lib/cardsChanged";
 import { ProblemError } from "../common/lib/wireErrors";
@@ -20,13 +18,16 @@ import {
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
 } from "../common/ui/copy";
-import { BATCH_MENU_ROWS, type BatchMenuRow } from "./batchMenuLogic";
-import { WhisparrBatchChooser } from "./WhisparrBatchChooser";
+import { chooseForSelection } from "../common/ui/selectionChoice";
+import { VERB_GLYPH } from "../common/ui/verbGlyphs";
+import { BATCH_MENU_ROWS } from "./batchMenuLogic";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
 // selection arrives plural while a video selection arrives singular. The route names the same
 // singular.
 const VIDEOS_SELECTION_TYPE = "video";
+
+const ROWS = BATCH_MENU_ROWS.map((row) => ({ ...row, icon: VERB_GLYPH[row.verb] }));
 
 export async function sceneBatchSelected(
   _action: unknown,
@@ -36,14 +37,7 @@ export async function sceneBatchSelected(
     return { cancelled: true };
   }
 
-  const chosen = await presentOverlay<BatchMenuRow>((finish) =>
-    createElement(WhisparrBatchChooser, {
-      rows: BATCH_MENU_ROWS,
-      count: payload.entityIds.length,
-      reason: null,
-      onChoose: finish,
-    }),
-  );
+  const chosen = await chooseForSelection(ROWS, payload.entityIds.length, null);
 
   if (chosen === null) {
     return { cancelled: true };
@@ -59,8 +53,9 @@ export async function sceneBatchSelected(
     }));
   } catch (refusal) {
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
-    // reaches the host's own alert, which shows the answer's raw text.
-    await stated(refusalSentenceFor(refusal), payload.entityIds.length);
+    // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
+    // same overlay, where the choice was made.
+    await chooseForSelection([], payload.entityIds.length, refusalSentenceFor(refusal));
     return { cancelled: true };
   }
 
@@ -86,11 +81,4 @@ function refusalSentenceFor(refusal: unknown): string {
     default:
       return RUN_WAS_NOT_STARTED;
   }
-}
-
-// Reopens the same overlay with no rows, so the refusal is stated where the choice was made.
-async function stated(reason: string, count: number): Promise<void> {
-  await presentOverlay<BatchMenuRow>((finish) =>
-    createElement(WhisparrBatchChooser, { rows: [], count, reason, onChoose: finish }),
-  );
 }

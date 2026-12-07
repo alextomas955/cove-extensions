@@ -24,7 +24,8 @@ import {
   type LibraryCardKind,
   type WhisparrEntityKind,
 } from "../wire";
-import { BulkMonitorChoice } from "./BulkMonitorChoice";
+import { chooseForSelection } from "../common/ui/selectionChoice";
+import { MONITOR_ITEM_ICON } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "./hostComponents";
 import {
   bulkMonitorActions,
@@ -52,13 +53,10 @@ export async function monitorSelected(
   // The connection is read rather than any entity in the selection.
   const offer = await offeredFor(kind);
 
-  const chosen = await presentOverlay<BulkMonitorAction>((finish) =>
-    createElement(BulkMonitorChoice, {
-      actions: offer.actions,
-      count: payload.entityIds.length,
-      reason: offer.reason,
-      onChoose: finish,
-    }),
+  const chosen = await chooseForSelection(
+    offer.actions.map((action) => ({ ...action, icon: MONITOR_ITEM_ICON[action.key] })),
+    payload.entityIds.length,
+    offer.reason,
   );
 
   if (chosen === null) {
@@ -85,8 +83,9 @@ export async function monitorSelected(
     }));
   } catch (refusal) {
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
-    // reaches the host's own alert, which shows the answer's raw text.
-    await stated(refusalSentenceFor(refusal), payload.entityIds.length);
+    // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
+    // same overlay the offer path reaches when it has nothing to offer.
+    await chooseForSelection([], payload.entityIds.length, refusalSentenceFor(refusal));
     return { cancelled: true };
   }
 
@@ -143,14 +142,6 @@ function refusalSentenceFor(refusal: unknown): string {
   return refusal instanceof ProblemError && refusal.code === "TOO_MANY_IDS" && refusal.max !== null
     ? bulkSelectionIsOverTheBoundSentence(refusal.max)
     : RUN_WAS_NOT_STARTED;
-}
-
-// Shows one sentence over the selection, with a way out and nothing to choose between. The same
-// overlay the offer path reaches when it has nothing to offer.
-async function stated(reason: string, count: number): Promise<void> {
-  await presentOverlay<BulkMonitorAction>((finish) =>
-    createElement(BulkMonitorChoice, { actions: [], count, reason, onChoose: finish }),
-  );
 }
 
 async function offeredFor(kind: WhisparrEntityKind): Promise<BulkMonitorOffer> {
