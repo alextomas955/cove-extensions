@@ -26,13 +26,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <!--
-    A generated Whisparr client per generation. Whisparr2.Net composes the requests this extension
-    makes to a 2.x instance and Whisparr3.Net composes the requests it makes to a 3.x instance.
-  -->
+  <!-- The generated Whisparr client that composes the requests this extension makes. -->
   <ItemGroup>
-    <PackageReference Include="Whisparr2.Net" />
-    <PackageReference Include="Whisparr3.Net" />
+    <PackageReference Include="Whisparr5.Net" />
   </ItemGroup>
 
   <ItemGroup>

@@ -9,7 +9,6 @@ import {
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
   FOLDER_AGREEMENT_SETTLED,
-  FOLDER_INSTANCE_CANNOT_BE_ASKED,
   FOLDER_INSTANCE_DECLARES_NO_ROOT,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
@@ -20,7 +19,6 @@ import {
   FOLDER_SAVE_NOT_CONFIGURED,
   FOLDER_SAVE_REMOVED,
   FOLDER_SAVE_STORED,
-  FOLDER_CONNECTION_CHANGED_UNDER_THE_PROBE,
   FOLDER_UNDER_NO_LIBRARY_ROOT,
 } from "../common/ui/copy";
 
@@ -38,9 +36,7 @@ const REFUSAL_SENTENCES: Record<FolderRefusal, string> = {
   nothingResolved: FOLDER_NOTHING_RESOLVED,
   moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,
   probeCouldNotBeRead: FOLDER_PROBE_COULD_NOT_BE_READ,
-  instanceCannotBeAsked: FOLDER_INSTANCE_CANNOT_BE_ASKED,
   folderUnderNoLibraryRoot: FOLDER_UNDER_NO_LIBRARY_ROOT,
-  connectionChangedUnderTheProbe: FOLDER_CONNECTION_CHANGED_UNDER_THE_PROBE,
 };
 
 /**
@@ -53,9 +49,7 @@ export const FOLDER_AGREEMENT_REFUSALS: readonly FolderRefusal[] = [
   "nothingResolved",
   "moreThanOneResolved",
   "probeCouldNotBeRead",
-  "instanceCannotBeAsked",
   "folderUnderNoLibraryRoot",
-  "connectionChangedUnderTheProbe",
 ];
 
 // Refusals a stated path cannot settle. Cove holds no file under the folder, so no typed path

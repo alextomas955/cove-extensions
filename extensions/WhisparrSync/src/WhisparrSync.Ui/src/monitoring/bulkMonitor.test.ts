@@ -7,7 +7,7 @@ import { act } from "react";
 import { callsTo, hostCalls, onRoute, resetHost, type HostCall } from "../common/lib/testHost";
 import { jsonResponse } from "../common/lib/testResponses";
 import { press as pressControl } from "../common/lib/testRender";
-import type { WhisparrCapability, WhisparrConnectionOffer } from "../wire";
+import type { WhisparrConnectionOffer } from "../wire";
 
 // The host dialog resolves only inside a running Cove. The stand-in draws the same two buttons,
 // because what a press of each sends is under test.
@@ -51,13 +51,13 @@ function posts(): HostCall[] {
 const { monitorSelected } = await import("./bulkMonitor");
 const {
   ACTION_SEARCH_ALL_MONITORED,
+  ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
   ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
   BULK_ACTIONS_COULD_NOT_BE_OFFERED,
   BULK_CANCEL,
   BULK_CLOSE,
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
-  CAP_UNAVAILABLE_ON_THIS_GENERATION,
   MENU_UNMONITOR,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -65,24 +65,8 @@ const {
   selectionMenuHeader,
 } = await import("../common/ui/copy");
 
-// The capabilities these tests grant a healthy entity, which are the ones this menu reads.
-const MENU_CAPABILITIES: WhisparrCapability[] = [
-  "outOfBandCallbackSecret",
-  "monitorStudio",
-  "monitorPerformer",
-  "registerMissingScenes",
-  "reflectOwnedFiles",
-  "searchMonitored",
-];
-
 function offerOf(over: Partial<WhisparrConnectionOffer> = {}): WhisparrConnectionOffer {
-  return {
-    generation: "v3",
-    capabilities: MENU_CAPABILITIES,
-    configured: true,
-    scopeChangeIsRetroactive: false,
-    ...over,
-  };
+  return { configured: true, ...over };
 }
 
 function answering(offer: WhisparrConnectionOffer): void {
@@ -222,7 +206,7 @@ test("the posted body's keys are camelCase", async () => {
   expect(Object.keys(posted.body as object)).toEqual(["entityType", "verb", "scope", "entityIds"]);
 });
 
-test("a failed capability read states the reason, offers nothing and posts nothing", async () => {
+test("a failed connection read states the reason, offers nothing and posts nothing", async () => {
   onRoute("GET", OFFER, () => Promise.reject(new Error("nothing answered")));
 
   const { running } = await open("studios", [7]);
@@ -235,27 +219,7 @@ test("a failed capability read states the reason, offers nothing and posts nothi
   expect(posts()).toEqual([]);
 });
 
-test("a verb absent from the held list is not offered", async () => {
-  answering(
-    offerOf({
-      generation: "v2",
-      capabilities: ["monitorStudio"],
-      scopeChangeIsRetroactive: true,
-    }),
-  );
-
-  const { running } = await open("performers", [7]);
-
-  expect(document.body.textContent).toContain(CAP_UNAVAILABLE_ON_THIS_GENERATION);
-  expect(labels()).toEqual([BULK_CLOSE]);
-  await press(BULK_CLOSE);
-
-  await expect(running).resolves.toEqual({ cancelled: true });
-  expect(posts()).toEqual([]);
-});
-
-// Add all missing and reflect owned reach no bulk verb, so the overlay offers neither even with
-// every capability held. The search reaches one, and reads last because it is the only row here
+// Add all missing and reflect owned reach no bulk verb, so the overlay offers neither. The search reaches one, and reads last because it is the only row here
 // that downloads.
 test("offers the search row last and neither of the other two secondary actions", async () => {
   answering(offerOf());
@@ -351,6 +315,7 @@ test("choosing All Scenes posts nothing until the confirmation is answered", asy
   await press(SCOPE_ALL_SCENES);
 
   expect(document.body.textContent).toContain(ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
+  expect(document.body.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   expect(document.body.textContent).toContain("This covers 2 entities.");
   expect(posts()).toEqual([]);
 

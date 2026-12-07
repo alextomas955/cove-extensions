@@ -51,7 +51,7 @@ const LIST_URL_MANAGED_KEYS = [
 const TYPED_SEARCH = "sunrise";
 
 /**
- * The source the answered page below names itself as, which is not the one a v3 connection reads.
+ * The source the answered page below names itself as, which is not the suite's default one.
  *
  * Chosen for that reason: a name the toolbar took from anywhere but the answered page would read as
  * the other one.

@@ -6,13 +6,7 @@ namespace WhisparrSync.Whisparr;
 /// The parts of a Whisparr <c>system/status</c> response this extension reads.
 /// </summary>
 /// <remarks>
-/// Not a mirror of Whisparr's document: members nothing here reads are ignored, and the four count
-/// fields are recorded as presence rather than as values, because what corroborates a generation is
-/// whether the instance serves them at all.
-/// <para>
-/// Both v2 and v3 serve the document under <c>/api/v3</c>, so the path never tells them apart; the
-/// version in the body does.
-/// </para>
+/// Not a mirror of Whisparr's document: members nothing here reads are ignored.
 /// <para>
 /// <c>appName</c> tells Whisparr from not-Whisparr: its Radarr and Sonarr siblings are forks of one
 /// codebase and all declare it. A version string absent from the body reads as null.
@@ -21,18 +15,8 @@ namespace WhisparrSync.Whisparr;
 public sealed record WhisparrStatusDocument(
     string? Version,
     string? Branch,
-    string? AppName,
-    bool MovieCountPresent,
-    bool SceneCountPresent,
-    bool PerformerCountPresent,
-    bool StudioCountPresent)
+    string? AppName)
 {
-    public bool AllCountFieldsPresent =>
-        MovieCountPresent && SceneCountPresent && PerformerCountPresent && StudioCountPresent;
-
-    public bool NoCountFieldsPresent =>
-        !MovieCountPresent && !SceneCountPresent && !PerformerCountPresent && !StudioCountPresent;
-
     /// <summary>
     /// Parses <paramref name="json"/>, or returns null when it is absent, unparseable, or not a JSON
     /// object.
@@ -60,11 +44,7 @@ public sealed record WhisparrStatusDocument(
             return new WhisparrStatusDocument(
                 TextOf(root, "version"),
                 TextOf(root, "branch"),
-                TextOf(root, "appName"),
-                root.TryGetProperty("movieCount", out _),
-                root.TryGetProperty("sceneCount", out _),
-                root.TryGetProperty("performerCount", out _),
-                root.TryGetProperty("studioCount", out _));
+                TextOf(root, "appName"));
         }
         catch (JsonException)
         {

@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -68,66 +68,52 @@ public sealed partial class WhisparrSync
                 new LibraryStatusView(card, [], LibraryStatusRefusalKind.NoInstanceConnected));
         }
 
+        // The identities a card is asked about are read in the instance's own source, so with no
+        // source read nothing could be asked.
+        if (target.Source is not { } source)
+        {
+            return TypedResults.Ok(
+                new LibraryStatusView(card, [], LibraryStatusRefusalKind.InstanceUnreachable));
+        }
+
         var answered = card == LibraryCardKind.Video
-            ? await ReadSceneCardsAsync(cards, sceneCards, target, asked, ct)
+            ? await ReadSceneCardsAsync(cards, sceneCards, target, source, asked, ct)
                 .ConfigureAwait(false)
-            : await ReadEntityCardsAsync(cards, EntityKindOf(card), target, asked, ct)
+            : await cards
+                .ReadEntityCardsAsync(
+                    ReadingEntity(EntityKindOf(card), target),
+                    target.Reads,
+                    EntityKindOf(card),
+                    target.Binding,
+                    source,
+                    asked,
+                    ct)
                 .ConfigureAwait(false);
 
         return TypedResults.Ok(
-            answered.Rows is not { } rows
-                ? new LibraryStatusView(
-                    card, [], LibraryStatusRefusalKind.WhisparrCannotAnswerForThisKind)
-                : new LibraryStatusView(
-                    card,
-                    rows,
-                    RefusalOver(rows, answered.AnyReadDropped),
-                    asked.Count != request.CoveIds.Count));
+            new LibraryStatusView(
+                card,
+                answered.Rows,
+                RefusalOver(answered.Rows, answered.AnyReadDropped),
+                asked.Count != request.CoveIds.Count));
     }
 
-    // Null rows where the generation registers no role for this kind: nothing is sent, so no read
-    // can have dropped.
-    private static async Task<(IReadOnlyList<LibraryStatusRow>? Rows, bool AnyReadDropped)>
-        ReadEntityCardsAsync(
-            LibraryStatusPort cards,
-            WhisparrEntityKind entityKind,
-            MonitoringTarget target,
-            IReadOnlyList<int> coveIds,
-            CancellationToken ct)
-        => ReadingEntity(entityKind, target) is { } reading
-            ? await cards
-                .ReadEntityCardsAsync(
-                    reading,
-                    target.Reads as IWhisparrEntityBatchReading,
-                    entityKind,
-                    target.Binding,
-                    coveIds,
-                    ct)
-                .ConfigureAwait(false)
-            : (null, false);
-
-    // Null rows where the generation reads no per-scene record. Rows come back in the requested
-    // order, and a card the identity read answered nothing for carries a null reading.
-    private static async Task<(IReadOnlyList<LibraryStatusRow>? Rows, bool AnyReadDropped)>
+    // Rows come back in the requested order, and a card the identity read answered nothing for
+    // carries a null reading.
+    private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, bool AnyReadDropped)>
         ReadSceneCardsAsync(
             LibraryStatusPort cards,
             ILibraryCardIdentityPort sceneCards,
             MonitoringTarget target,
+            MetadataSource source,
             IReadOnlyList<int> coveIds,
             CancellationToken ct)
     {
-        if (target.Reads is not IWhisparrSceneStatusReading sceneStatus)
-        {
-            return (null, false);
-        }
-
-        var identities = await sceneCards.ResolveAsync(coveIds, target.Binding.Generation, ct)
+        var identities = await sceneCards.ResolveAsync(coveIds, source, ct)
             .ConfigureAwait(false);
 
         var answered = await cards.ReadSceneCardsAsync(
-                sceneStatus,
-                target.Reads as IWhisparrSceneExclusionReading,
-                target.Reads as IWhisparrSceneBatchReading,
+                target.Reads,
                 target.Binding,
                 identities,
                 ct)

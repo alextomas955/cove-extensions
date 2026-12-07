@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -33,19 +32,16 @@ internal sealed record WebhookReading(
 
 // Pure. The body is an anonymous caller's, so every member is read defensively and a member that
 // is absent or of another type reads as absent.
-// Whether to act is decided on the event type, and where to read from on the generation. The
-// generations carry different key sets for the same event, so a body's own keys would classify a
-// v2 delivery as an unrecognised v3 one.
+// Whether to act is decided on the event type. Which member identifies the scene is decided on the
+// metadata source the instance reads, and a delivery read with no source carries no identifier.
 internal static class WebhookProjector
 {
-    // The event type both generations send, spelled as the body carries it. The trigger flag that
+    // The event type, spelled as the body carries it. The trigger flag that
     // subscribes to it is a separate vocabulary and is spelled onDownload.
     // An upgrade arrives as this same event with isUpgrade set, not as an event type of its own.
     internal const string DownloadEventType = "Download";
 
-    private const string UserAgentPrefix = "Whisparr/";
-
-    internal static WebhookReading Read(WhisparrGeneration generation, JsonObject? body)
+    internal static WebhookReading Read(MetadataSource? source, JsonObject? body)
     {
         if (body is null || ValueOf(body, "eventType") is not { } eventType)
         {
@@ -57,8 +53,7 @@ internal static class WebhookProjector
             return new WebhookReading(WebhookProjectionOutcome.Ignored, eventType, null);
         }
 
-        var reading = WhisparrInstanceFactory.ReadingFor(generation);
-        var file = ObjectAt(body, reading.WebhookFileMember);
+        var file = ObjectAt(body, WhisparrPayloadReader.WebhookFileMember);
         if (file is null || ValueOf(file, "path") is not { } path)
         {
             return new WebhookReading(WebhookProjectionOutcome.NoReadablePath, eventType, null);
@@ -68,24 +63,11 @@ internal static class WebhookProjector
             WebhookProjectionOutcome.Projected,
             eventType,
             new ImportCandidate(
-                generation,
+                source,
                 eventType,
                 path,
                 LongAt(file, "size"),
-                reading.WebhookRemoteId(body)));
-    }
-
-    // Read from the user agent, not the body: it is available before the body is read, and it
-    // decides where in that body to read.
-    internal static WhisparrGeneration? GenerationOf(string? userAgent)
-    {
-        if (userAgent is null || !userAgent.StartsWith(UserAgentPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        var version = userAgent[UserAgentPrefix.Length..].Split(' ', 2)[0];
-        return GenerationDetector.GenerationOf(version);
+                source is { } read ? WhisparrPayloadReader.WebhookRemoteId(body, read) : null));
     }
 
     private static JsonObject? ObjectAt(JsonObject? parent, string name)

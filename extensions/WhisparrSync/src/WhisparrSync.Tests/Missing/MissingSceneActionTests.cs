@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using WhisparrSync.Contracts;
-using WhisparrSync.Scene;
 using WhisparrSync.Tests.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -29,10 +28,6 @@ public sealed class MissingSceneActionTests
 
     private static string HeldSceneRow(bool monitored)
         => $$"""[{"id":{{SceneOnTheInstance}},"monitored":{{(monitored ? "true" : "false")}}}]""";
-
-    // MonitorHost seeds its entities under the address v3 prefers, and an identity read compares
-    // sources rather than spellings, so a v2 case has to seed the other one to be resolvable at all.
-    private const string TheEndpointV2Prefers = "theporndb.net/graphql";
 
     private static Task<int> StudioIn(MonitorHost host)
         => host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
@@ -61,7 +56,7 @@ public sealed class MissingSceneActionTests
     public async Task TheMonitorVerbRegistersTheSceneAndIssuesNoGrabbingRequest()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         var studioId = await StudioIn(host);
 
         var result = await ReadResultAsync(
@@ -72,7 +67,7 @@ public sealed class MissingSceneActionTests
 
         Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
         Assert.All(
             host.Client.Verbs,
             sent => Assert.NotEqual(
@@ -86,7 +81,7 @@ public sealed class MissingSceneActionTests
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
             [CatalogueRow(SceneId, SceneOnTheInstance)];
         host.Client.Answering(
-            nameof(RecordingWhisparrCore.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
         var studioId = await StudioIn(host);
 
         var result = await ReadResultAsync(
@@ -97,12 +92,12 @@ public sealed class MissingSceneActionTests
 
         var flipped = Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrSceneMonitorActing.SetSceneMonitoredAsync));
+            call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync));
         Assert.Equal(SceneOnTheInstance, flipped.EntityId);
         Assert.True(flipped.Monitored);
         Assert.DoesNotContain(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
     }
 
     [Fact]
@@ -112,44 +107,16 @@ public sealed class MissingSceneActionTests
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
             [CatalogueRow(SceneId, SceneOnTheInstance)];
         host.Client.Answering(
-            nameof(RecordingWhisparrCore.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
         var studioId = await StudioIn(host);
 
         await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
 
         Assert.DoesNotContain(
-            nameof(IWhisparrStudioActing.SetStudioMonitoredAsync),
+            nameof(IWhisparrClient.SetStudioMonitoredAsync),
             host.Client.Verbs,
             StringComparer.Ordinal);
-    }
-
-    // The discriminating control for the case above: the entity step is live, and it is the other
-    // generation's rule that keeps it.
-    [Fact]
-    public async Task MarkingASceneMonitorsTheOwningEntityWhereTheInstanceRegistersNoAdd()
-    {
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
-            [CatalogueRow(SceneId, SceneOnTheInstance)];
-        host.Client.Answering(
-            nameof(RecordingWhisparrCore.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(
-            nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await host.SeedStudioAsync(
-            TheEndpointV2Prefers, MonitorHost.StudioRemoteIdValue);
-
-        var result = await ReadResultAsync(
-            await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
-
-        Assert.Equal(MissingSceneActionRefusal.None, result.Refusal);
-        Assert.Contains(
-            nameof(IWhisparrStudioActing.SetStudioMonitoredAsync),
-            host.Client.Verbs,
-            StringComparer.Ordinal);
-        Assert.Contains(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrSceneMonitorActing.SetSceneMonitoredAsync));
     }
 
     [Fact]
@@ -159,7 +126,7 @@ public sealed class MissingSceneActionTests
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
             [CatalogueRow("a-scene-the-instance-holds-a-row-for", SceneOnTheInstance)];
         host.Client.Answering(
-            nameof(RecordingWhisparrCore.AddSceneAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         var studioId = await StudioIn(host);
 
         var result = await ReadResultAsync(
@@ -169,27 +136,11 @@ public sealed class MissingSceneActionTests
 
         var added = Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
         Assert.Equal(SceneId, added.ForeignId);
         Assert.DoesNotContain(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrSceneMonitorActing.SetSceneMonitoredAsync));
-    }
-
-    [Fact]
-    public async Task ASceneWithNoRowOnAnInstanceRegisteringNoAddIsStatedAsHeldNowhere()
-    {
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
-            [CatalogueRow("a-scene-the-instance-holds-a-row-for", SceneOnTheInstance)];
-        var studioId = await host.SeedStudioAsync(
-            TheEndpointV2Prefers, MonitorHost.StudioRemoteIdValue);
-
-        var result = await ReadResultAsync(
-            await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
-
-        Assert.Equal(MissingSceneActionRefusal.WhisparrHasNoEntryForScene, result.Refusal);
-        Assert.Empty(host.Client.Acting);
+            call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync));
     }
 
     [Fact]
@@ -243,7 +194,7 @@ public sealed class MissingSceneActionTests
     public async Task TheSceneIdentifierArrivesFromTheRoutePathAndNotFromABody()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         var studioId = await StudioIn(host);
 
         await ReadResultAsync(
@@ -255,7 +206,7 @@ public sealed class MissingSceneActionTests
 
         var added = Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
         Assert.Equal(SceneId, added.ForeignId);
     }
 
@@ -274,7 +225,7 @@ public sealed class MissingSceneActionTests
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.DoesNotContain(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
     }
 
     [Fact]
@@ -289,7 +240,7 @@ public sealed class MissingSceneActionTests
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.DoesNotContain(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
     }
 
     [Fact]
@@ -326,7 +277,7 @@ public sealed class MissingSceneActionTests
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await StudioIn(host);
         host.Client.Answering(
-            nameof(IWhisparrMissingSceneActing.AddSceneAsync),
+            nameof(IWhisparrClient.AddSceneAsync),
             MonitorHost.Json(409, """{"message":"already exists"}"""));
 
         var result = await ReadResultAsync(
@@ -350,7 +301,7 @@ public sealed class MissingSceneActionTests
         Assert.Equal(MissingSceneActionRefusal.InstanceOffersNoQualityProfile, result.Refusal);
         Assert.DoesNotContain(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
     }
 
     [Fact]
@@ -367,12 +318,13 @@ public sealed class MissingSceneActionTests
         Assert.Equal(MissingSceneActionRefusal.InstanceOffersNoRootFolder, result.Refusal);
         Assert.DoesNotContain(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
     }
 
-    // Measured against Whisparr 3.4.0.1387: MoviesSearch answers 201 and echoes its movieIds
-    // member, while SceneSearch, MovieSearch and an unregistered name each answer 400 "Unknown
-    // command type". A wrong id member is accepted and dropped, so the command runs over nothing.
+    // Measured on an earlier Whisparr build and not re-measured on the pinned one: MoviesSearch
+    // answers 201 and echoes its movieIds member, while SceneSearch, MovieSearch and an unregistered
+    // name each answer 400 "Unknown command type". A wrong id member is accepted and dropped, so the
+    // command runs over nothing.
     [Fact]
     public async Task TheSearchSendsOneCommandNamingTheSceneTheInstanceHolds()
     {
@@ -392,10 +344,10 @@ public sealed class MissingSceneActionTests
         var body = Assert.IsType<JsonObject>(JsonNode.Parse(command.Body));
 
         Assert.Contains("/command", command.Path, StringComparison.Ordinal);
-        Assert.Contains(V3BodyProjector.ScenesSearchCommand, command.Body, StringComparison.Ordinal);
+        Assert.Contains(WhisparrBodyProjector.ScenesSearchCommand, command.Body, StringComparison.Ordinal);
         Assert.Equal(
             [SceneOnTheInstance],
-            body[V3BodyProjector.SceneIdsProperty]!.AsArray().Select(id => id!.GetValue<int>()));
+            body[WhisparrBodyProjector.SceneIdsProperty]!.AsArray().Select(id => id!.GetValue<int>()));
         Assert.DoesNotContain(SceneId, command.Body, StringComparison.Ordinal);
     }
 
@@ -411,8 +363,9 @@ public sealed class MissingSceneActionTests
 
         await ReadResultAsync(await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
 
+        // The source read comes first, because the scene is looked up by the identifier it names.
         Assert.Equal(
-            [HttpMethod.Get, HttpMethod.Post, HttpMethod.Get],
+            [HttpMethod.Get, HttpMethod.Get, HttpMethod.Post, HttpMethod.Get],
             handler.Requests.Select(sent => sent.Method));
     }
 
@@ -512,36 +465,15 @@ public sealed class MissingSceneActionTests
         Assert.Empty(host.Client.Acting);
     }
 
-    [Theory]
-    [InlineData("monitor")]
-    [InlineData("search")]
-    public async Task AGenerationHoldingNoRoleForTheVerbNamesTheAbsentRole(string verb)
-    {
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        var studioId = await StudioIn(host);
-
-        var result = await ReadResultAsync(
-            await host.PostRawAsync(
-                "studio",
-                studioId,
-                verb == "monitor" ? MonitorVerb(SceneId) : SearchVerb(SceneId),
-                "{}"));
-
-        Assert.Equal(
-            MissingSceneActionRefusal.CapabilityAbsentOnThisGeneration, result.Refusal);
-        Assert.NotEqual(MissingSceneActionRefusal.InstanceRefused, result.Refusal);
-        Assert.Empty(host.Client.Acting);
-    }
-
     [Fact]
     public async Task TheSearchVerbIsClassedGrabbingAndTheMonitorVerbIsNot()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SearchSceneAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrCore.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         var studioId = await StudioIn(host);
         host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, HeldSceneRow(monitored: true)));
 
         await ReadResultAsync(

@@ -49,7 +49,7 @@ public sealed class ReflectOwnedRouteTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+            nameof(IWhisparrClient.ReadHardlinkSettingAsync),
             MonitorHost.Json(200, CopiesInstead));
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, Later);
@@ -59,9 +59,9 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(ReflectOwnedSkipReason.HardLinksOff, enqueued.Skipped);
         Assert.Null(enqueued.JobId);
         Assert.DoesNotContain(
-            nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.ListImportableFilesAsync), host.Client.Verbs);
         Assert.DoesNotContain(
-            nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.AttachOwnedFilesAsync), host.Client.Verbs);
         Assert.Empty(host.Jobs.Enqueued);
     }
 
@@ -72,7 +72,7 @@ public sealed class ReflectOwnedRouteTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+            nameof(IWhisparrClient.ReadHardlinkSettingAsync),
             MonitorHost.Json(500, "not json at all"));
         var studioId = await SeededStudio(host);
 
@@ -84,7 +84,7 @@ public sealed class ReflectOwnedRouteTests
     }
 
     [Fact]
-    public async Task AnEntityCarryingNoIdentityIsRefusedWithNothingSentOutbound()
+    public async Task AnEntityCarryingNoIdentityIsRefusedHavingReadOnlyTheSource()
     {
         await using var host = await LinkingHost();
         var studioId = await host.SeedStudioAsync(null, null);
@@ -94,7 +94,7 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, enqueued.Refusal);
         Assert.Null(enqueued.JobId);
         Assert.Null(enqueued.Skipped);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
         Assert.Empty(host.Jobs.Enqueued);
     }
 
@@ -136,7 +136,7 @@ public sealed class ReflectOwnedRouteTests
         Assert.StartsWith("ext:" + host.ExtensionId + ":", enqueued.Type, StringComparison.Ordinal);
         Assert.EndsWith(ReflectOwnedJob.JobId, enqueued.Type, StringComparison.Ordinal);
         Assert.DoesNotContain(
-            nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.ListImportableFilesAsync), host.Client.Verbs);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class ReflectOwnedRouteTests
     {
         await using var host = await LinkingHost();
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.AddMonitoredStudioAsync), MonitorHost.Json(400, ""));
+            nameof(IWhisparrClient.AddMonitoredStudioAsync), MonitorHost.Json(400, ""));
         var studioId = await SeededStudio(host);
 
         Assert.NotEqual(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
@@ -172,9 +172,9 @@ public sealed class ReflectOwnedRouteTests
     public async Task TheEnqueuedRunReadsEachFolderOnceAndAttachesWhatItParsed()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync),
+            nameof(IWhisparrClient.ListImportableFilesAsync),
             MonitorHost.Json(200, AttachableRow));
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, Later);
@@ -188,12 +188,12 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(
             [Earlier, Later],
             host.Client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync))
+                .Where(call => call.Verb == nameof(IWhisparrClient.ListImportableFilesAsync))
                 .Select(call => call.Folder));
         Assert.Equal(
             2,
             host.Client.Verbs.Count(
-                verb => verb == nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync)));
+                verb => verb == nameof(IWhisparrClient.AttachOwnedFilesAsync)));
         Assert.Contains(progress.Reports, report => report.SubTask is not null);
     }
 
@@ -211,9 +211,9 @@ public sealed class ReflectOwnedRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.DoesNotContain(
-            nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.ListImportableFilesAsync), host.Client.Verbs);
         Assert.DoesNotContain(
-            nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.AttachOwnedFilesAsync), host.Client.Verbs);
         Assert.Contains(progress.Reports, report => report.SubTask is not null);
     }
 
@@ -224,7 +224,7 @@ public sealed class ReflectOwnedRouteTests
     {
         await using var host = await LinkingHost();
         host.Client.Answering(
-            nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync),
+            nameof(IWhisparrClient.ListImportableFilesAsync),
             MonitorHost.Json(200, string.Empty)
                 with
             { Refusal = MonitorRefusalKind.AnswerTooLargeToRead });
@@ -237,7 +237,7 @@ public sealed class ReflectOwnedRouteTests
 
         Assert.Contains(progress.Reports, report => report.SubTask == "0 recorded by Whisparr, 1 refused.");
         Assert.DoesNotContain(
-            nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.AttachOwnedFilesAsync), host.Client.Verbs);
     }
 
     // The control for the case above. Without it, counting every unattached folder as refused would
@@ -247,7 +247,7 @@ public sealed class ReflectOwnedRouteTests
     {
         await using var host = await LinkingHost();
         host.Client.Answering(
-            nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync),
+            nameof(IWhisparrClient.ListImportableFilesAsync),
             MonitorHost.Json(200, "[]"));
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, Later);
@@ -264,7 +264,7 @@ public sealed class ReflectOwnedRouteTests
         var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, LinksIntoPlace))
             .AnsweringThatNamesAreLeftAlone();
         return host;

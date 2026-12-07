@@ -4,10 +4,10 @@ using WhisparrSync.Contracts;
 namespace WhisparrSync.Library;
 
 /// <summary>
-/// Holds what the last count found for each generation, so a reader who leaves the page and comes
-/// back reaches the result they already paid for.
+/// Holds what the last count found for each connected instance, so a reader who leaves the page and
+/// comes back reaches the result they already paid for.
 /// </summary>
-// A singleton, bounded by construction: one entry per generation, each three integers and an
+// A singleton, bounded by construction: one entry per instance address, each four integers and an
 // instant. Nothing per scene joins it, and nothing here is written to IExtensionStore, where a
 // per-scene value would be serialized into the host's bulk data route and break the settings page.
 // The entry expires on its own rather than being invalidated by a writer. This extension is never
@@ -19,14 +19,15 @@ internal sealed class SyncPreviewCache(TimeProvider clock)
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
 
     private readonly ConcurrentDictionary<
-        WhisparrGeneration, (DateTimeOffset HeldAt, SyncPreviewView Counts)> _entries = new();
+        string, (DateTimeOffset HeldAt, SyncPreviewView Counts)> _entries =
+            new(StringComparer.OrdinalIgnoreCase);
 
-    internal SyncPreviewView? Held(WhisparrGeneration generation)
-        => _entries.TryGetValue(generation, out var entry)
+    internal SyncPreviewView? Held(string instance)
+        => _entries.TryGetValue(instance, out var entry)
             && clock.GetUtcNow() - entry.HeldAt < Lifetime
                 ? entry.Counts
                 : null;
 
-    internal void Hold(WhisparrGeneration generation, SyncPreviewView counts)
-        => _entries[generation] = (clock.GetUtcNow(), counts);
+    internal void Hold(string instance, SyncPreviewView counts)
+        => _entries[instance] = (clock.GetUtcNow(), counts);
 }

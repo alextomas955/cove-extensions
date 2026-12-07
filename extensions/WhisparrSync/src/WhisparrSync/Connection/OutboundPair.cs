@@ -1,5 +1,4 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
@@ -18,30 +17,20 @@ internal static class OutboundPair
     // side of a save that changed both and one instance's key cannot be posted to another.
     // Null rather than a binding over an empty pair, so an unconfigured connection reaches nothing
     // that could make a request.
-    internal static async Task<WhisparrBinding?> ResolveAsync(
-        WhisparrSyncOptions stored, ICredentialPort credentials, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(stored);
+    internal static async Task<WhisparrBinding?> BindingAsync(
+        ICredentialPort credentials, CancellationToken ct)
+        => (await ResolveAsync(credentials, ct).ConfigureAwait(false)).Binding;
 
-        return (await ResolveAsync(credentials, stored.SelectedGeneration, ct)
-            .ConfigureAwait(false)).Binding;
-    }
-
-    // Takes the generation rather than reading the selected one, for a caller answering for the
-    // generation it was handed: a delivery names the generation that sent it, and a job carries the
-    // one it was aimed at.
     internal static async Task<OutboundResolution> ResolveAsync(
-        ICredentialPort credentials,
-        WhisparrGeneration generation,
-        CancellationToken ct)
+        ICredentialPort credentials, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(credentials);
 
-        var held = await credentials.ReadConnectionAsync(generation, ct).ConfigureAwait(false);
+        var held = await credentials.ReadConnectionAsync(ct).ConfigureAwait(false);
         var apiKey = held?.ApiKey;
 
         return ConnectionTester.TryReadConnection(held?.Address, apiKey, out var baseAddress, out var missing)
-            ? new OutboundResolution(new WhisparrBinding(generation, baseAddress, apiKey), null, baseAddress)
+            ? new OutboundResolution(new WhisparrBinding(baseAddress, apiKey), null, baseAddress)
             : new OutboundResolution(null, missing, baseAddress);
     }
 }

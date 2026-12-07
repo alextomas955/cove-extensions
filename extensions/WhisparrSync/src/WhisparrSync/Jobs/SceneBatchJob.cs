@@ -177,7 +177,6 @@ public static class SceneBatchJob
             SceneRefusalKind.NoInstanceConnected
                 or SceneRefusalKind.NoIdentityInThisNamespace
                 or SceneRefusalKind.SeveralIdentitiesInThisNamespace
-                or SceneRefusalKind.CapabilityAbsentOnThisGeneration
                 or SceneRefusalKind.DidNotReachWhisparr
                 or SceneRefusalKind.InstanceRefused
                 or SceneRefusalKind.InstanceOffersNoQualityProfile
@@ -199,7 +198,6 @@ public static class SceneBatchJob
             SceneRefusalKind.NoInstanceConnected
                 or SceneRefusalKind.NoIdentityInThisNamespace
                 or SceneRefusalKind.SeveralIdentitiesInThisNamespace
-                or SceneRefusalKind.CapabilityAbsentOnThisGeneration
                 or SceneRefusalKind.InstanceOffersNoQualityProfile
                 or SceneRefusalKind.InstanceOffersNoRootFolder
                 or SceneRefusalKind.WhisparrAlreadyHoldsThisScene

@@ -4,7 +4,6 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -13,11 +12,9 @@ public sealed partial class WhisparrSync
 {
     private sealed record SceneVerbTarget(MonitoringTarget Target, string RemoteId);
 
-    private sealed record SceneGround<TActing>(
-        SceneVerbTarget Resolved, TActing Acting, SceneOnInstance Row);
+    private sealed record SceneGround(SceneVerbTarget Resolved, SceneOnInstance Row);
 
-    private sealed record SceneExclusionGround(
-        SceneVerbTarget Resolved, IWhisparrSceneExclusionActing Acting, SceneExclusionLookup Held);
+    private sealed record SceneExclusionGround(SceneVerbTarget Resolved, SceneExclusionLookup Held);
 
     private static SceneDetailView NothingWasSent(SceneRefusalKind refusal)
         => new(refusal, false, null, null, null, null, null, false);
@@ -70,7 +67,12 @@ public sealed partial class WhisparrSync
             return (null, SceneRefusalKind.NoInstanceConnected);
         }
 
-        var identity = await sceneCards.ResolveOneAsync(coveId, target.Binding.Generation, ct)
+        if (target.Source is not { } source)
+        {
+            return (null, SceneRefusalKind.DidNotReachWhisparr);
+        }
+
+        var identity = await sceneCards.ResolveOneAsync(coveId, source, ct)
             .ConfigureAwait(false);
         if (identity.RemoteId is not { } remoteId)
         {
@@ -88,13 +90,12 @@ public sealed partial class WhisparrSync
     // A row the read established nothing about is held apart from an absence: the first claims
     // nothing about the instance, the second is the instance reporting that it holds no entry.
     private static async Task<(SceneOnInstance? Row, SceneRefusalKind Refusal)> ReadSceneRowAsync(
-        IWhisparrSceneStatusReading reading,
         SceneVerbTarget resolved,
         ILogger log,
         CancellationToken ct)
     {
         var answered = await ContainedAsync(
-            () => reading.ReadSceneByRemoteIdAsync(
+            () => resolved.Target.Reads.ReadSceneByRemoteIdAsync(
                 resolved.RemoteId, ct),
             resolved.Target,
             log,
@@ -122,7 +123,7 @@ public sealed partial class WhisparrSync
     {
         var (_, _, _, log) = whisparr;
 
-        var (ground, refusal) = await GroundSceneVerbAsync<IWhisparrSceneMonitorActing>(
+        var (ground, refusal) = await GroundSceneVerbAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
         if (ground is null)
         {
@@ -141,7 +142,7 @@ public sealed partial class WhisparrSync
 
         var target = ground.Resolved.Target;
         var flipped = await ContainedAsync(
-            () => ground.Acting.SetSceneMonitoredAsync(
+            () => ground.Resolved.Target.Reads.SetSceneMonitoredAsync(
                 sceneId, monitored, ct),
             target,
             log,
@@ -150,17 +151,15 @@ public sealed partial class WhisparrSync
         return Classified(flipped);
     }
 
-    // The order the whole surface shares: the instance, then the identity, then the roles, then
-    // the instance's own row. A generation registering either role none has nothing to compose, so
-    // no request is made and the answer names the absence rather than the instance.
-    private static async Task<(SceneGround<TActing>? Ground, SceneRefusalKind Refusal)>
-        GroundSceneVerbAsync<TActing>(
+    // The order the whole surface shares: the instance, then the identity, then the instance's
+    // own row.
+    private static async Task<(SceneGround? Ground, SceneRefusalKind Refusal)>
+        GroundSceneVerbAsync(
             int coveId,
             MonitoringTarget? known,
             WhisparrAccess whisparr,
             ILibraryCardIdentityPort sceneCards,
             CancellationToken ct)
-        where TActing : class
     {
         var (_, _, _, log) = whisparr;
 
@@ -171,18 +170,11 @@ public sealed partial class WhisparrSync
             return (null, refusal);
         }
 
-        var instance = resolved.Target.Reads;
-        if (instance is not IWhisparrSceneStatusReading reading
-            || instance is not TActing acting)
-        {
-            return (null, SceneRefusalKind.CapabilityAbsentOnThisGeneration);
-        }
-
-        var (row, readRefusal) = await ReadSceneRowAsync(reading, resolved, log, ct)
+        var (row, readRefusal) = await ReadSceneRowAsync(resolved, log, ct)
             .ConfigureAwait(false);
         return row is null
             ? (null, readRefusal)
-            : (new SceneGround<TActing>(resolved, acting, row), SceneRefusalKind.None);
+            : (new SceneGround(resolved, row), SceneRefusalKind.None);
     }
 
     // No scene read happens here. An exclusion governs what a later catalogue addition takes, and
@@ -204,30 +196,22 @@ public sealed partial class WhisparrSync
             return (null, refusal);
         }
 
-        var instance = resolved.Target.Reads;
-        if (instance is not IWhisparrSceneExclusionReading reading
-            || instance is not IWhisparrSceneExclusionActing acting)
-        {
-            return (null, SceneRefusalKind.CapabilityAbsentOnThisGeneration);
-        }
-
-        var held = await FindExclusionAsync(reading, resolved, log, ct).ConfigureAwait(false);
+        var held = await FindExclusionAsync(resolved, log, ct).ConfigureAwait(false);
         return held.ReadCompleted
-            ? (new SceneExclusionGround(resolved, acting, held), SceneRefusalKind.None)
+            ? (new SceneExclusionGround(resolved, held), SceneRefusalKind.None)
             : (null, SceneRefusalKind.DidNotReachWhisparr);
     }
 
     // Contained the way every other request off this surface is: a read that raised produced no
     // whole answer, which is not the same as a list naming no exclusion.
     private static async Task<SceneExclusionLookup> FindExclusionAsync(
-        IWhisparrSceneExclusionReading reading,
         SceneVerbTarget resolved,
         ILogger log,
         CancellationToken ct)
     {
         try
         {
-            return await reading.FindSceneExclusionAsync(
+            return await resolved.Target.Reads.FindSceneExclusionAsync(
                 resolved.RemoteId, ct)
                 .ConfigureAwait(false);
         }
@@ -240,7 +224,6 @@ public sealed partial class WhisparrSync
         {
             WhisparrSyncLog.MonitoringRequestContained(
                 log,
-                resolved.Target.Binding.Generation,
                 WhisparrSyncLog.Classify(failure),
                 resolved.Target.Binding.BaseAddress.Host);
             return SceneExclusionLookup.DidNotComplete;

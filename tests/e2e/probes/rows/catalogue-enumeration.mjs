@@ -1,9 +1,9 @@
-// Whether either Whisparr generation offers a read-only way to list everything an UNMONITORED
+// Whether the Whisparr instance offers a read-only way to list everything an UNMONITORED
 // entity offers, which is what decides whether the missing-scene surface can source from Whisparr
 // at all or must read the metadata provider directly.
 //
-// The candidate routes exist on one generation, and that is exactly what makes this question easy
-// to answer backwards. A probe that adds an entity and then reads `/works` sees a 200 and records
+// The candidate routes exist, and that is exactly what makes this question easy to answer
+// backwards. A probe that adds an entity and then reads `/works` sees a 200 and records
 // "enumeration is available". The same route answers 404 for the same entity before it was added,
 // so the 200 says the entity is now in the LOCAL library - not that the route reads the provider's
 // catalogue. Neither observation means anything alone, so both are taken, on the same foreign id,
@@ -13,22 +13,22 @@
 // that is gone in a later image is recorded as absent instead of being probed at a name this file
 // invented.
 //
-// Every presence judgement is made on a content type with a nonsense path recorded beside it: both
-// generations answer some unmatched paths with their own single-page frontend and a 200, so a
+// Every presence judgement is made on a content type with a nonsense path recorded beside it: the
+// instance answers some unmatched paths with their own single-page frontend and a 200, so a
 // status-only reading reports absent routes as present.
 import { attemptUntil } from "../../lib/poll.mjs";
 import { byText } from "../lib/ordering.mjs";
 
-const OPENAPI_PATH = "/docs/v3/openapi.json";
-const COMMAND_PATH = "/api/v3/command";
-const QUEUE_PATH = "/api/v3/queue";
-const QUALITY_PROFILE_PATH = "/api/v3/qualityprofile";
+const OPENAPI_PATH = "/docs/v5/openapi.json";
+const COMMAND_PATH = "/api/v5/command";
+const QUEUE_PATH = "/api/v5/queue";
+const QUALITY_PROFILE_PATH = "/api/v5/qualityprofile";
 
-// Two controls per generation, because the fallback that serves a frontend for an unmatched path
+// Two controls, because the fallback that serves a frontend for an unmatched path
 // applies outside a build's API namespace and not inside it. One control on each side of that line
 // is what makes a real 404 legible as a real 404.
 const CONTROL_PATHS = [
-  "/api/v3/there-is-no-such-route-on-any-build",
+  "/api/v5/there-is-no-such-route-on-any-build",
   "/there-is-no-such-route-on-any-build",
 ];
 
@@ -40,7 +40,6 @@ const CONTROL_PATHS = [
 // can measure nothing from.
 const STUDIO_TERM = "vixen";
 const PERFORMER_TERM = "jones";
-const SERIES_TERM = "teen";
 
 const TERMINAL_COMMAND_STATUSES = new Set(["completed", "failed", "aborted", "cancelled"]);
 
@@ -57,7 +56,7 @@ const PROFILE_TIMEOUT_MS = 60_000;
 const PROFILE_INTERVAL_MS = 2_000;
 
 const VERDICTS =
-  "local-library-only | catalogue-enumerated | route-absent | inconclusive - per entity kind and per generation";
+  "local-library-only | catalogue-enumerated | route-absent | inconclusive - per entity kind";
 
 const COUNT_FIELDS = ["movieCount", "sceneCount", "totalMovieCount", "totalSceneCount"];
 
@@ -125,7 +124,7 @@ async function declaredWorksRoutes(api) {
 
 /** The declared works route for one entity kind, with its single path parameter filled in. */
 function worksPathFor(declared, kind, foreignId) {
-  const template = Object.keys(declared).find((path) => path.startsWith(`/api/v3/${kind}/`));
+  const template = Object.keys(declared).find((path) => path.startsWith(`/api/v5/${kind}/`));
   if (template === undefined) return { template: null, path: null };
   return { template, path: template.replace(/\{[^}]+\}/, foreignId) };
 }
@@ -192,7 +191,7 @@ async function lookupResults(api, path, wanted) {
   );
   if (!settled) {
     throw new Error(
-      `catalogue-enumeration: GET ${path} last answered ${note}, and this row needs ${wanted}. Both generations proxy a lookup through the vendor's metadata service, so a short answer is an unreachable or refusing service rather than a missing capability.`,
+      `catalogue-enumeration: GET ${path} last answered ${note}, and this row needs ${wanted}. The instance proxies a lookup through the vendor's metadata service, so a short answer is an unreachable or refusing service rather than a missing capability.`,
     );
   }
   return value;
@@ -258,7 +257,7 @@ async function commandRefresh(api, body) {
  * added one interpretable. Adding first and reading once is the reading this row exists to prevent.
  */
 async function probeKind({ api, kind, term, declared, qualityProfileId, rootFolderPath, refresh }) {
-  const lookupPath = `/api/v3/lookup/${kind}?term=${term}`;
+  const lookupPath = `/api/v5/lookup/${kind}?term=${term}`;
   const results = await lookupResults(api, lookupPath, 1);
   const candidate = results.find((result) => result.isExisting !== true) ?? results[0];
   const foreignId = candidate.foreignId;
@@ -271,13 +270,13 @@ async function probeKind({ api, kind, term, declared, qualityProfileId, rootFold
     return {
       lookup: { path: lookupPath, term, results: results.length },
       verdict: "route-absent",
-      why: `This build declares no works route under /api/v3/${kind}/, so there is nothing to read in either state.`,
+      why: `This build declares no works route under /api/v5/${kind}/, so there is nothing to read in either state.`,
     };
   }
 
   const notAdded = {
     works: describeListing(await api.get(works.path)),
-    entity: describeResponse(await api.get(`/api/v3/${kind}/${foreignId}`)),
+    entity: describeResponse(await api.get(`/api/v5/${kind}/${foreignId}`)),
   };
 
   const body = {
@@ -288,7 +287,7 @@ async function probeKind({ api, kind, term, declared, qualityProfileId, rootFold
     moviesMonitored: false,
     searchOnAdd: false,
   };
-  const created = await api.post(`/api/v3/${kind}`, body);
+  const created = await api.post(`/api/v5/${kind}`, body);
   if (created.status !== 201) {
     return {
       lookup: { path: lookupPath, term, results: results.length },
@@ -303,9 +302,9 @@ async function probeKind({ api, kind, term, declared, qualityProfileId, rootFold
   const worksAfterAdd = describeListing(await api.get(works.path));
   // The declared spelling names a FOREIGN id. The local id is probed beside it so the record
   // carries which one the route answers to, rather than leaving a reader to assume.
-  const worksByLocalId = describeResponse(await api.get(`/api/v3/${kind}/${localId}/works`));
-  const readBackByLocalId = await api.get(`/api/v3/${kind}/${localId}`);
-  const readBackByForeignId = await api.get(`/api/v3/${kind}/${foreignId}`);
+  const worksByLocalId = describeResponse(await api.get(`/api/v5/${kind}/${localId}/works`));
+  const readBackByLocalId = await api.get(`/api/v5/${kind}/${localId}`);
+  const readBackByForeignId = await api.get(`/api/v5/${kind}/${foreignId}`);
   const countsSource =
     readBackByLocalId.status === 200
       ? "read back by local id"
@@ -331,7 +330,7 @@ async function probeKind({ api, kind, term, declared, qualityProfileId, rootFold
   const refreshed = await commandRefresh(api, refresh(localId));
   const worksAfterRefresh = describeListing(await api.get(works.path));
   const countsAfterRefresh = countsFrom(
-    (await api.get(`/api/v3/${kind}/${localId}`)).json ?? created.json,
+    (await api.get(`/api/v5/${kind}/${localId}`)).json ?? created.json,
   );
 
   const routeExists = notAdded.works.status !== 404 || worksAfterAdd.status === 200;
@@ -381,9 +380,9 @@ async function probeKind({ api, kind, term, declared, qualityProfileId, rootFold
   };
 }
 
-async function probeV3(ctx) {
-  const api = ctx.whisparr.apiFor("v3");
-  const rootFolderPath = ctx.whisparr.v3.rootFolder;
+async function probeInstance(ctx) {
+  const api = ctx.whisparr.api;
+  const rootFolderPath = ctx.whisparr.rootFolder;
   const qualityProfileId = await firstQualityProfileId(api);
   const document = await declaredWorksRoutes(api);
 
@@ -414,98 +413,35 @@ async function probeV3(ctx) {
   };
 }
 
-/**
- * The same candidate surfaces on the other generation, plus what it offers in their place.
- *
- * A miss here is judged on the content type for the same reason it is on v3: this build serves its
- * own frontend for an unmatched path outside its API namespace, so a status alone would report a
- * document that is not there.
- */
-async function probeV2(ctx) {
-  const api = ctx.whisparr.apiFor("v2");
-  const candidates = {};
-  for (const path of [
-    "/api/v3/studio",
-    "/api/v3/performer",
-    `/api/v3/lookup/studio?term=${STUDIO_TERM}`,
-    `/api/v3/lookup/performer?term=${PERFORMER_TERM}`,
-    "/api/v3/studio/1/works",
-    "/api/v3/performer/1/works",
-  ]) {
-    candidates[path] = { verb: "GET", ...describeListing(await api.get(path)) };
-  }
-
-  const seriesLookupPath = `/api/v3/series/lookup?term=${SERIES_TERM}`;
-  const { value: seriesLookup, note } = await attemptUntil(
-    async (_signal, record) => {
-      const response = await api.get(seriesLookupPath);
-      record(`${response.status} ${response.contentType}`);
-      return response.status === 200 ? { value: response } : null;
-    },
-    {
-      timeoutMs: LOOKUP_TIMEOUT_MS,
-      intervalMs: LOOKUP_INTERVAL_MS,
-      label: "the catalogue-enumeration row v2 series lookup",
-    },
-  );
-
-  return {
-    candidates,
-    controls: await negativeControls(api),
-    offersInstead: {
-      [seriesLookupPath]: {
-        verb: "GET",
-        ...(seriesLookup === undefined
-          ? { lastObserved: note, reached: false }
-          : describeListing(seriesLookup)),
-        note: "A metadata search for a term, not a listing of what an entity offers. It answers about candidates to add, so it cannot enumerate an entity's catalogue.",
-      },
-      "/api/v3/episode": {
-        verb: "GET",
-        ...describeResponse(await api.get("/api/v3/episode")),
-        withSeriesId: describeListing(await api.get("/api/v3/episode?seriesId=1")),
-        note: "Requires the seriesId of an already-added series, so it reports the local library by construction.",
-      },
-    },
-  };
-}
-
 export const row = {
   id: "catalogue-enumeration",
-  label:
-    "Whether either generation offers a read-only way to list what an UNMONITORED entity offers",
+  label: "Whether the instance offers a read-only way to list what an UNMONITORED entity offers",
   requires: {
     // Whisparr containers join the Cove instance's own network, so a row asking for one asks for both.
     cove: true,
-    whisparr: ["v3", "v2"],
+    whisparr: true,
     seedHistory: false,
     support: [],
-    // Both generations refuse an add whose destination is not a registered library root.
+    // The instance refuses an add whose destination is not a registered library root.
     rootFolder: true,
-    // Every subject is found through a lookup, and both generations proxy those to the vendor.
+    // Every subject is found through a lookup, and the instance proxies those to the vendor.
     network: true,
     live: false,
   },
   async run(ctx) {
-    const v3 = await probeV3(ctx);
-    const v2 = await probeV2(ctx);
+    const observed = await probeInstance(ctx);
 
     const perKindVerdicts = {
-      "v3 studio": v3.studio.verdict,
-      "v3 performer": v3.performer.verdict,
-      "v2 studio and performer": Object.values(v2.candidates).every(
-        (candidate) => candidate.status === 404,
-      )
-        ? "route-absent"
-        : "inconclusive",
+      studio: observed.studio.verdict,
+      performer: observed.performer.verdict,
     };
     const enumerates = Object.values(perKindVerdicts).includes("catalogue-enumerated");
 
     return {
       method: {
         verb: "GET",
-        path: "the works routes each build declares, read in the not-added state and again after an unmonitored add, with POST /api/v3/{studio,performer} between them",
-        inputs: { studioTerm: STUDIO_TERM, performerTerm: PERFORMER_TERM, seriesTerm: SERIES_TERM },
+        path: "the works routes each build declares, read in the not-added state and again after an unmonitored add, with POST /api/v5/{studio,performer} between them",
+        inputs: { studioTerm: STUDIO_TERM, performerTerm: PERFORMER_TERM },
       },
       verdict: enumerates
         ? "catalogue-enumeration-available"
@@ -514,9 +450,9 @@ export const row = {
         verdictVocabulary: VERDICTS,
         perKindVerdicts,
         theDistinctionThisRowTurnsOn:
-          "A route EXISTING and a route ENUMERATING THE PROVIDER'S CATALOGUE are different findings. The works routes exist on v3 and are read-only GETs. They report the rows the local library holds for that entity: 404 before the entity is added, 200 with an empty array once it is added and left unmonitored. So no read-only way to list what an unmonitored entity OFFERS was found on either generation, and a reading taken from the added state alone would have recorded the opposite.",
+          "A route EXISTING and a route ENUMERATING THE PROVIDER'S CATALOGUE are different findings. The works routes exist and are read-only GETs. They report the rows the local library holds for that entity: 404 before the entity is added, 200 with an empty array once it is added and left unmonitored. So no read-only way to list what an unmonitored entity OFFERS was found, and a reading taken from the added state alone would have recorded the opposite.",
         whatThisDoesNotSettle:
-          "This row observes two builds. It does not decide where the missing-scene surface sources from; it removes one candidate source by measurement.",
+          "This row observes one build. It does not decide where the missing-scene surface sources from; it removes one candidate source by measurement.",
         nonTests: [
           {
             path: "adding an entity with moviesMonitored: true in order to read its catalogue back",
@@ -526,8 +462,7 @@ export const row = {
             examined: true,
           },
         ],
-        v3,
-        v2,
+        ...observed,
       },
     };
   },

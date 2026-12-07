@@ -17,7 +17,7 @@ namespace WhisparrSync.Tests.Jobs;
 // is the tree's own doing rather than the addressing chain's.
 public sealed class RegisteredInItsOwnFolderTests
 {
-    private const string AcceptedFixture = "whisparr-v3-3.3.8.1097-scene-add-accepted.json";
+    private const string AcceptedFixture = "whisparr-v5-5.0.0.320-scene-add-accepted.json";
 
     private const string CoveRoot = "/config/library";
 
@@ -26,11 +26,6 @@ public sealed class RegisteredInItsOwnFolderTests
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
     private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
-
-    private const string SiteRemoteId = "a30bc641-6afe-4c80-9c73-ecb68104a68d";
-
-    // The namespace v2 identifies a studio in.
-    private const string V2Endpoint = "https://theporndb.net/graphql";
 
     private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
 
@@ -83,7 +78,7 @@ public sealed class RegisteredInItsOwnFolderTests
         Assert.Equal(
             "*",
             Assert.Contains(
-                TreePathGuard.TreeRootUnder(CoveRoot, WhisparrGeneration.V3)!,
+                TreePathGuard.TreeRootUnder(CoveRoot)!,
                 host.TreeLinks.IgnoreFiles));
     }
 
@@ -117,53 +112,11 @@ public sealed class RegisteredInItsOwnFolderTests
 
         var read = Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrOwnedFileReading.ReadFileAsync));
+            call => call.Verb == nameof(IWhisparrClient.ReadFileAsync));
         Assert.StartsWith(FolderOf(FirstScene) + "/", read.Folder!, StringComparison.Ordinal);
         Assert.Contains(
             host.Client.Acting,
-            call => call.Verb == nameof(RecordingWhisparrCore.AttachOwnedFilesAsync));
-    }
-
-    // The other generation registers a studio rather than a scene, and the folder reaches its add
-    // through the one place an add body's root is composed.
-    [Fact]
-    public async Task TheSitePassRegistersAStudioAtAFolderOfItsOwnAndLinksItsFiles()
-    {
-        await using var host = await SiteHostAsync();
-        var studioId = await host.SeedStudioAsync(V2Endpoint, SiteRemoteId);
-        var seeded = await host.SeedStudioFileAsync(studioId, SharedFolder);
-
-        await RunAsync(host);
-
-        var add = Assert.Single(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrSiteRegistrationActing.RegisterSiteAsync));
-        Assert.Equal(
-            FolderIn(WhisparrGeneration.V2, SiteRemoteId), add.Defaults!.EntityFolderPath);
-        Assert.Equal([seeded], host.TreeLinks.Links.Values);
-    }
-
-    // A library folder holds whatever else the reader keeps beside the entity's files; the entity's
-    // own folder holds its files and nothing else, so the instance is asked about that instead.
-    [Fact]
-    public async Task AnEntitysOwnRunListsItsOwnFolderRatherThanItsLibraryFolders()
-    {
-        await using var host = await SiteHostAsync();
-        host.Client.Answering(
-            nameof(RecordingWhisparrCore.ListImportableFilesAsync), MonitorHost.Json(200, "[]"));
-        var studioId = await host.SeedStudioAsync(V2Endpoint, SiteRemoteId);
-        var seeded = await host.SeedStudioFileAsync(studioId, SharedFolder);
-        var entityFolder = FolderIn(WhisparrGeneration.V2, SiteRemoteId);
-        Assert.Equal(LinkOutcome.Linked, host.TreeLinks.Link(seeded, entityFolder + "/a.mp4"));
-
-        Assert.NotNull((await host.ReflectOwnedViewAsync("studio", studioId)).JobId);
-        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
-
-        Assert.Equal(
-            [entityFolder],
-            host.Client.Acting
-                .Where(call => call.Verb == nameof(RecordingWhisparrCore.ListImportableFilesAsync))
-                .Select(call => call.Folder));
+            call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
     // The state the walk cannot reach on its own. A reader deleting an entity's last file leaves
@@ -218,26 +171,6 @@ public sealed class RegisteredInItsOwnFolderTests
             StringComparison.Ordinal);
     }
 
-    // The other generation registers studios, and a run that took names back or gave entities a
-    // folder and said neither is a run whose reader is told nothing about either.
-    [Fact]
-    public async Task TheSiteRunSaysHowManyGotAFolderAndHowManyFilesWereLinked()
-    {
-        await using var host = await SiteHostAsync();
-        var studioId = await host.SeedStudioAsync(V2Endpoint, SiteRemoteId);
-        await host.SeedStudioFileAsync(studioId, SharedFolder);
-
-        var ending = await RunAsync(host);
-
-        Assert.Contains(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"{FoldersInTree(host):N0} given a folder of their own, "
-                    + $"{host.TreeLinks.Links.Count:N0} linked"),
-            ending,
-            StringComparison.Ordinal);
-    }
-
     // Read off the tree rather than counted from the seeding, so a run that built fewer folders
     // than it registered entities is visible.
     private static int FoldersInTree(MonitorHost host)
@@ -247,15 +180,15 @@ public sealed class RegisteredInItsOwnFolderTests
             .Count();
 
     private static string FolderOf(string remoteId)
-        => FolderIn(WhisparrGeneration.V3, remoteId);
+        => FolderIn(remoteId);
 
-    private static string FolderIn(WhisparrGeneration generation, string remoteId)
+    private static string FolderIn(string remoteId)
         => TreePathGuard.EntityFolderIn(
-            TreePathGuard.TreeRootUnder(CoveRoot, generation)!, remoteId)!;
+            TreePathGuard.TreeRootUnder(CoveRoot)!, remoteId)!;
 
     private static IEnumerable<ActingCall> Adds(MonitorHost host)
         => host.Client.Acting
-            .Where(call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync));
+            .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
 
     // Its own file, in the folder every other scene's file sits in.
     private static async Task<string> SeedSceneAsync(
@@ -267,40 +200,26 @@ public sealed class RegisteredInItsOwnFolderTests
     }
 
     private static Task<MonitorHost> SceneHostAsync()
-        => HostAsync(WhisparrGeneration.V3, host => host.Client
+        => HostAsync(host => host.Client
             .Answering(
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
                 MonitorHost.Json(201, ProbeFixtures.Read(AcceptedFixture))));
 
-    // The studio's own folder holds one link and the instance reads nothing importable in it, so
-    // these cases stop at the folder and the link and say nothing about the hand-over.
-    private static Task<MonitorHost> SiteHostAsync()
-        => HostAsync(WhisparrGeneration.V2, host => host.Client
-            .Answering(
-                nameof(RecordingWhisparrCore.ListImportableFilesAsync), MonitorHost.Json(200, "[]"))
-            .Answering(
-                nameof(IWhisparrStudioActing.ReadStudioAsync), MonitorHost.Json(404, string.Empty))
-            .Answering(
-                nameof(IWhisparrSiteRegistrationActing.RegisterSiteAsync),
-                MonitorHost.Json(201, """{"id":31,"tvdbId":3372,"path":"/config/library/x"}""")));
-
-    private static async Task<MonitorHost> HostAsync(
-        WhisparrGeneration generation, Action<MonitorHost> answering)
+    private static async Task<MonitorHost> HostAsync(Action<MonitorHost> answering)
     {
         var host = await MonitorHost.CreateAsync(
-            generation: generation,
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] },
             foldersAddressThemselves: true);
 
         host.Client
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, LinksIntoPlace))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrCore.LeavesNamesAlone))
+                nameof(IWhisparrClient.ReadNamingSettingsAsync),
+                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
-                nameof(RecordingWhisparrCore.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
 
         answering(host);
         return host;

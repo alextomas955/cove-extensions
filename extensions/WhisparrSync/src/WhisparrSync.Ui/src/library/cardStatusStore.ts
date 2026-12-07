@@ -149,8 +149,8 @@ export function cardIsRunning(kind: LibraryCardKind, coveId: number): boolean {
 /**
  * Reads the named cards again, for a caller that changed what the instance holds for them.
  *
- * Narrowed to those cards rather than the whole page: on one generation the read behind them is a
- * request per card, so repainting a page over one changed card would spend the rest for nothing.
+ * Narrowed to those cards rather than the whole page, so repainting a page over one changed card
+ * spends no read on the rest.
  * The page-level reason is dropped with the answers, because the read that follows establishes its
  * own.
  */

@@ -12,7 +12,6 @@ export const row = {
   label: "Does COVE__Scraping__MetadataServers__N__* reach Cove's own configuration?",
   requires: {
     cove: true,
-    whisparr: [],
     seedHistory: false,
     support: [],
     network: false,

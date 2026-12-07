@@ -17,7 +17,6 @@ import {
   READ_IS_STALE,
   WHISPARR_CATALOGUE_NOT_READ,
   WHISPARR_EXCLUSIONS_NOT_READ,
-  WHISPARR_KEEPS_NO_SCENE_RECORDS,
 } from "../common/ui/copy";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView } from "../wire";
@@ -29,7 +28,6 @@ export type MissingGridStateKind =
   | "noScenesMatchTheseFilters"
   | "noTitlesMatch"
   | "providerUnreachable"
-  | "whisparrKeepsNoSceneRecords"
   | "noMetadataProviderConfigured"
   | "noProviderIdForEntity"
   | "noInstanceConnected"
@@ -100,14 +98,6 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     sentence: PROVIDER_UNREACHABLE,
     refreshIsOffered: true,
     replacesTheGrid: true,
-    ...NEITHER_ESCAPE,
-  },
-  // No retry, unlike the row above: this generation keeps no per-scene record at all, so asking
-  // again reads the same absence.
-  whisparrKeepsNoSceneRecords: {
-    sentence: WHISPARR_KEEPS_NO_SCENE_RECORDS,
-    refreshIsOffered: false,
-    replacesTheGrid: false,
     ...NEITHER_ESCAPE,
   },
   noMetadataProviderConfigured: {
@@ -207,8 +197,7 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
     case "whisparrCatalogueNotRead":
       return "whisparrCatalogueNotRead";
     case "whisparrExclusionsNotRead":
-    case "whisparrKeepsNoSceneRecords":
-      // Stated above the cards, so either is only the answer while there are cards.
+      // Stated above the cards, so it is only the answer while there are cards.
       if (view.cards.length > 0) {
         return view.refusal;
       }

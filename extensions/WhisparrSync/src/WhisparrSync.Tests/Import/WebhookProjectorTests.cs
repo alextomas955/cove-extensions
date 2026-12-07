@@ -1,69 +1,59 @@
 using System.Text.Json.Nodes;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// The two fixtures are inputs, taken verbatim from a delivery each build made, and every expected
-// value below is transcribed by hand from them: one computed from the document it checks would
-// agree with that document whatever it said. The generations carry different key sets for the same
-// event, which is why the reader is told the generation rather than inferring it from the body.
+// The fixture is an input, taken verbatim from a delivery an instance made, and every expected
+// value below is transcribed by hand from it: one computed from the document it checks would agree
+// with that document whatever it said.
 public sealed class WebhookProjectorTests
 {
-    private const string V3Capture = "whisparr-v3-3.3.8.1097-webhook-import.json";
-    private const string V2Capture = "whisparr-v2-2.2.0.231-webhook-import.json";
+    private const string Capture = "whisparr-v5-5.0.0.320-download-delivery.json";
 
-    // Transcribed by hand from the import delivery each generation sent.
     private const string DownloadEventType = "Download";
 
     [Fact]
-    public void TheV3CaptureReadsAsTheFileAndTheSceneItNamed()
+    public void TheCaptureReadsAsTheFileAndTheSceneItNamed()
     {
-        var reading = WebhookProjector.Read(WhisparrGeneration.V3, Captured(V3Capture));
+        var reading = WebhookProjector.Read(MetadataSource.StashDb, Captured());
 
         Assert.Equal(WebhookProjectionOutcome.Projected, reading.Outcome);
         Assert.Equal(DownloadEventType, reading.EventType);
 
         var candidate = Assert.IsType<ImportCandidate>(reading.Candidate);
-        Assert.Equal(WhisparrGeneration.V3, candidate.Generation);
+        Assert.Equal(MetadataSource.StashDb, candidate.Source);
         Assert.Equal(
-            "/probe-root/scenes/Brazzers/Brazzers Exxtra/2025-07-15 - Brazzers Beach "
-                + "[1703a150-ceec-4953-ac10-d7ebc7d0974f]/Cove.Probe.Row15.2024.1080p.WEB-DL.mp4",
-            candidate.ReportedPath);
-        Assert.Equal(3102, candidate.ReportedSize);
-        Assert.Equal("1703a150-ceec-4953-ac10-d7ebc7d0974f", candidate.RemoteId);
+            "/data/lib2/moved-scene/2013-06-10 - La Pequena Fugitiva.mp4", candidate.ReportedPath);
+        Assert.Equal(2000000, candidate.ReportedSize);
+        Assert.Equal("ddad979c-1e3f-4df1-9581-5c2c94923ffe", candidate.RemoteId);
     }
 
-    [Fact]
-    public void TheV2CaptureReadsAsTheFileAndTheSceneItNamed()
+    // The movie carries a member per source and no foreign id, so the member read is the one for the
+    // source the instance reads. The body holds both so the case fails if either source reads the
+    // other's member.
+    [Theory]
+    [InlineData(MetadataSource.StashDb, "ddad979c-1e3f-4df1-9581-5c2c94923ffe")]
+    [InlineData(MetadataSource.ThePornDb, "87316")]
+    public void TheIdentifierIsTheMemberOfTheSourceTheInstanceReads(
+        MetadataSource source, string expected)
     {
-        var reading = WebhookProjector.Read(WhisparrGeneration.V2, Captured(V2Capture));
+        var body = Captured();
+        ((JsonObject)body["movie"]!)["tpdbId"] = 87316;
+
+        Assert.Equal(expected, WebhookProjector.Read(source, body).Candidate?.RemoteId);
+    }
+
+    // An instance whose source could not be read still delivers a file to register.
+    [Fact]
+    public void ADeliveryReadWithNoSourceProjectsWithNoIdentifier()
+    {
+        var reading = WebhookProjector.Read(null, Captured());
 
         Assert.Equal(WebhookProjectionOutcome.Projected, reading.Outcome);
-        Assert.Equal(DownloadEventType, reading.EventType);
-
-        var candidate = Assert.IsType<ImportCandidate>(reading.Candidate);
-        Assert.Equal(WhisparrGeneration.V2, candidate.Generation);
-        Assert.Equal(
-            "/probe-root/Teen/Cove.Probe.Row15.S01E01.1080p.WEB-DL.mp4", candidate.ReportedPath);
-        Assert.Equal(3102, candidate.ReportedSize);
-        // Carried as a JSON number on this generation and as a string on the other. It reaches the
-        // core in one form so a later reader has one type to handle.
-        Assert.Equal("4149372", candidate.RemoteId);
-    }
-
-    // The control for the two cases above: without it, a reader that looked in both places would pass
-    // them, and the per-generation rule would be untested.
-    [Fact]
-    public void ACaptureReadAsTheWrongGenerationFindsNoPath()
-    {
-        Assert.Equal(
-            WebhookProjectionOutcome.NoReadablePath,
-            WebhookProjector.Read(WhisparrGeneration.V2, Captured(V3Capture)).Outcome);
-        Assert.Equal(
-            WebhookProjectionOutcome.NoReadablePath,
-            WebhookProjector.Read(WhisparrGeneration.V3, Captured(V2Capture)).Outcome);
+        Assert.Null(reading.Candidate!.Source);
+        Assert.Null(reading.Candidate.RemoteId);
     }
 
     // Only the import delivery has been captured, so these spellings are not claimed to be the ones an
@@ -73,22 +63,18 @@ public sealed class WebhookProjectorTests
     [InlineData("Grab")]
     [InlineData("Rename")]
     [InlineData("MovieFileDelete")]
-    [InlineData("EpisodeFileDelete")]
     [InlineData("Test")]
     [InlineData("download")]
     public void AnEventTypeOtherThanTheMeasuredOneIsIgnored(string eventType)
     {
-        foreach (var generation in new[] { WhisparrGeneration.V3, WhisparrGeneration.V2 })
-        {
-            var body = Captured(generation == WhisparrGeneration.V3 ? V3Capture : V2Capture);
-            body["eventType"] = eventType;
+        var body = Captured();
+        body["eventType"] = eventType;
 
-            var reading = WebhookProjector.Read(generation, body);
+        var reading = WebhookProjector.Read(MetadataSource.StashDb, body);
 
-            Assert.Equal(WebhookProjectionOutcome.Ignored, reading.Outcome);
-            Assert.Equal(eventType, reading.EventType);
-            Assert.Null(reading.Candidate);
-        }
+        Assert.Equal(WebhookProjectionOutcome.Ignored, reading.Outcome);
+        Assert.Equal(eventType, reading.EventType);
+        Assert.Null(reading.Candidate);
     }
 
     // An event this product handles whose body it did not understand is a different fact from an event
@@ -96,10 +82,10 @@ public sealed class WebhookProjectorTests
     [Fact]
     public void AnActListEventWithNoReadablePathIsItsOwnRefusal()
     {
-        var body = Captured(V3Capture);
+        var body = Captured();
         body.Remove("movieFile");
 
-        var reading = WebhookProjector.Read(WhisparrGeneration.V3, body);
+        var reading = WebhookProjector.Read(MetadataSource.StashDb, body);
 
         Assert.Equal(WebhookProjectionOutcome.NoReadablePath, reading.Outcome);
         Assert.Equal(DownloadEventType, reading.EventType);
@@ -109,26 +95,26 @@ public sealed class WebhookProjectorTests
     [Fact]
     public void ABodyNamingNoEventTypeIsUnreadable()
     {
-        var body = Captured(V3Capture);
+        var body = Captured();
         body.Remove("eventType");
 
         Assert.Equal(
             WebhookProjectionOutcome.Unreadable,
-            WebhookProjector.Read(WhisparrGeneration.V3, body).Outcome);
+            WebhookProjector.Read(MetadataSource.StashDb, body).Outcome);
         Assert.Equal(
             WebhookProjectionOutcome.Unreadable,
-            WebhookProjector.Read(WhisparrGeneration.V3, null).Outcome);
+            WebhookProjector.Read(MetadataSource.StashDb, null).Outcome);
     }
 
     [Fact]
     public void ABlankPathIsNoPath()
     {
-        var body = Captured(V3Capture);
+        var body = Captured();
         ((JsonObject)body["movieFile"]!)["path"] = "   ";
 
         Assert.Equal(
             WebhookProjectionOutcome.NoReadablePath,
-            WebhookProjector.Read(WhisparrGeneration.V3, body).Outcome);
+            WebhookProjector.Read(MetadataSource.StashDb, body).Outcome);
     }
 
     // A scene the instance has not identified has no shared identifier to carry, and the file is still
@@ -136,32 +122,16 @@ public sealed class WebhookProjectorTests
     [Fact]
     public void ADeliveryCarryingNoRemoteIdentifierStillProjects()
     {
-        var body = Captured(V3Capture);
+        var body = Captured();
         ((JsonObject)body["movie"]!).Remove("stashId");
 
-        var reading = WebhookProjector.Read(WhisparrGeneration.V3, body);
+        var reading = WebhookProjector.Read(MetadataSource.StashDb, body);
 
         Assert.Equal(WebhookProjectionOutcome.Projected, reading.Outcome);
         Assert.Null(reading.Candidate!.RemoteId);
     }
 
-    // Both agent strings are transcribed by hand from the deliveries the two builds made.
-    [Theory]
-    [InlineData("Whisparr/3.3.8.1097 (alpine 3.23.5)", WhisparrGeneration.V3)]
-    [InlineData("Whisparr/2.2.0.231 (alpine 3.23.5)", WhisparrGeneration.V2)]
-    public void TheUserAgentNamesTheGeneration(string userAgent, WhisparrGeneration expected)
-        => Assert.Equal(expected, WebhookProjector.GenerationOf(userAgent));
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("curl/8.5.0")]
-    [InlineData("Whisparr/")]
-    [InlineData("Whisparr/9.0.0 (alpine 3.23.5)")]
-    public void AUserAgentThisProductDoesNotManageNamesNoGeneration(string? userAgent)
-        => Assert.Null(WebhookProjector.GenerationOf(userAgent));
-
     // Freshly parsed each time, so a mutating case cannot affect another.
-    private static JsonObject Captured(string fileName)
-        => Assert.IsType<JsonObject>(JsonNode.Parse(ProbeFixtures.Read(fileName)));
+    private static JsonObject Captured()
+        => Assert.IsType<JsonObject>(JsonNode.Parse(ProbeFixtures.Read(Capture)));
 }

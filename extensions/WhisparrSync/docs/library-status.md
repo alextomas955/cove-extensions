@@ -56,16 +56,10 @@ press.
 A card with no badge looks exactly as it does with the button off.
 
 **Cove holds no link to the scene, studio or performer.** Whisparr Sync asks your Whisparr about an
-entity by the identifier your library already stores for it, from StashDB on Whisparr v3 (Eros) or
-ThePornDB on Whisparr v2. A card with no such link, or with two links naming different scenes, is
+entity by the identifier your library already stores for it, from the metadata source your Whisparr
+uses: StashDB or ThePornDB. A card with no such link, or with two links naming different scenes, is
 left blank. Nothing is sent for it, and no state is guessed: a badge reading **Not added** would
 claim your Whisparr has no entry, which is a different fact from Cove not knowing what to ask about.
-
-**Your Whisparr's own source does not name one entity for the link.** On Whisparr v2 the instance
-resolves your stored studio identifier against its own metadata source. Where that source names
-nothing, or names more than one series, nothing about the card is established and it is left blank.
-The button states no reason for it. Your instance answered every request it was given, and which of
-those two it was is a fact about that one card rather than about your connection.
 
 **That one card's read settled nothing.** Your Whisparr was asked and the answer established
 neither whether it holds the entity nor whether it is monitoring it. The card stays blank rather
@@ -78,7 +72,6 @@ rather than on every card. Which reason the button gives says what happened:
 | On the button                                                                                                   | What happened                                                                          |
 | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | No Whisparr is connected, so no card can show a status. Nothing was asked of Whisparr.                          | No connection is configured. See the [Settings reference](./settings.md).              |
-| The connected Whisparr keeps no record of these, so no card can show a status. It was not asked.                | Your Whisparr's generation keeps no record of this kind of card.                       |
 | Cove could not reach Whisparr, so no card can show a status. That is not the same as Whisparr holding nothing.  | Cove asked your instance and no answer came back.                                      |
 | Cove could not complete the status read, so no card can show a status. Whisparr may not have been asked at all. | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
 
@@ -94,10 +87,7 @@ than a single card would.
 Whisparr Sync carries at most 40 cards in one request to itself and sends as many of those as the
 page needs, one after another, so no card is left without an answer and none is dropped.
 
-- **Studio and performer cards on Whisparr v3 (Eros):** one request per card.
-- **Studio cards on Whisparr v2:** two requests per card. The first asks the instance which of its
-  series your stored identifier names, and the instance resolves that against its own metadata
-  source. An instance that cannot reach that source establishes nothing, so the card stays blank.
+- **Studio and performer cards:** one request per card.
 - **Scene cards:** one request for the exclusion list covering each group of up to 40 cards, then one
   per card your library holds a scene identifier for.
 
@@ -120,19 +110,6 @@ with your library.
 **There is no marker for owning the file.** A scene card says whether Whisparr holds and monitors
 the scene, not whether Whisparr has the file. No Whisparr read reports that, and Cove's own answer
 is about your library rather than about Whisparr's.
-
-## What Whisparr v2 can do here
-
-On a v2 connection the button and the badges are absent from the videos and performers lists
-altogether. They are not drawn greyed out and no empty box appears on the cards. The studios list
-keeps both.
-
-Whisparr v2 keeps no per-scene records, so there is nothing to read for a scene card, and it has no
-performer entity at all. A studio is a series matched through the instance's own metadata source, so
-studio cards work on both generations.
-
-Switching the connected generation on the settings tab takes effect on the next page load. Reload the
-list to see the change.
 
 ## Permissions
 

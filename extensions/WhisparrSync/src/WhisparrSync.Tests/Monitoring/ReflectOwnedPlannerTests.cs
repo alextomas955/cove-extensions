@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -72,31 +71,6 @@ public sealed class ReflectOwnedPlannerTests
         Assert.Equal(0, planned.LeftUnderAnotherRoot);
     }
 
-    // The instance reads a studio and a date out of a file name to decide which scene a file is. A
-    // library whose names it cannot parse is answered "Unknown Movie" for every one of them, and the
-    // reader owns those scenes all the same.
-    [Fact]
-    public void AFileTheInstanceCouldNotIdentifyIsAttachedToTheSceneTheLibraryNames()
-    {
-        const string unmatched = """
-            [{"path":"/data/one/a name it cannot parse.mp4","folderName":"one",
-              "quality":{"quality":{"id":7}},"languages":[{"id":1}],
-              "rejections":[{"reason":"Unknown Movie"}]}]
-            """;
-
-        var planned = Assert.Single(ReflectOwnedPlanner.AddressedFiles(
-            WhisparrGeneration.V3,
-            (JsonArray)JsonNode.Parse(unmatched)!,
-            ["/data"],
-            new Dictionary<string, EntryAddress>(StringComparer.Ordinal)
-            {
-                ["a name it cannot parse.mp4"] = new(4242),
-            }));
-
-        var entry = Assert.IsType<JsonObject>(Assert.Single(planned.Entries!));
-        Assert.Equal(4242, entry["movieId"]!.GetValue<int>());
-    }
-
     // A folder of links carries names the instance parses nothing out of, so a run that supplied no
     // address for them attaches none of them. Reported as nothing found, that reads as a folder
     // holding nothing importable rather than as files nobody could address.
@@ -112,43 +86,22 @@ public sealed class ReflectOwnedPlannerTests
               "rejections":[{"reason":"Unknown Movie"}]}]
             """;
 
-        var planned = ReflectOwnedPlanner.Files(
-            WhisparrGeneration.V2, unmatched, ["/data"]);
+        var planned = ReflectOwnedPlanner.Files(unmatched, ["/data"]);
 
         Assert.Null(planned.Entries);
         Assert.Equal(2, planned.WithoutAnEntry);
     }
 
-    // The identity is the library's, so a row the chunk holds no name for is left where it is
-    // rather than attached to whatever happened to be registered nearby.
-    [Fact]
-    public void AFileTheLibraryNamesNoSceneForIsLeftWhereItIs()
-    {
-        const string unmatched = """
-            [{"path":"/data/one/a name it cannot parse.mp4","folderName":"one",
-              "quality":{"quality":{"id":7}},"languages":[{"id":1}],
-              "rejections":[{"reason":"Unknown Movie"}]}]
-            """;
+    private const string MediaManagementFixture = "whisparr-v5-5.0.0.320-media-management.json";
 
-        var planned = ReflectOwnedPlanner.AddressedFiles(
-            WhisparrGeneration.V3,
-            (JsonArray)JsonNode.Parse(unmatched)!,
-            ["/data"],
-            new Dictionary<string, EntryAddress>(StringComparer.Ordinal)
-            {
-                ["another file.mp4"] = new(4242),
-            }).ToList();
+    private const string NamingFixture = "whisparr-v5-5.0.0.320-naming.json";
 
-        Assert.Empty(planned);
-    }
+    // The members the instance states its scene renaming under, transcribed from a running instance
+    // rather than read off the reader under test, which would agree with the reader whatever it
+    // named.
+    private static readonly string[] RenameMembers = ["renameMovies", "renameScenes"];
 
-    private const string V3MediaManagementFixture = "whisparr-v3-3.3.8.1097-media-management.json";
-    private const string V2MediaManagementFixture = "whisparr-v2-2.2.0.231-media-management.json";
-
-    private const string V3NamingFixture = "whisparr-v3-3.6.2.1727-naming.json";
-    private const string V2NamingFixture = "whisparr-v2-2.2.0.231-naming.json";
-
-    private const string V3MatchedRow = """
+    private const string MatchedRow = """
         {"id":1,"path":"/config/library/Vixen/scene.mp4","relativePath":"Vixen/scene.mp4",
          "folderName":"Vixen","name":"scene","size":10,
          "movie":{"id":7,"title":"A scene","foreignId":"3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9"},
@@ -159,7 +112,7 @@ public sealed class ReflectOwnedPlannerTests
 
     // A row the parse could not match, as measured: a permanent rejection, and no matched member
     // at all rather than a null one.
-    private const string V3UnmatchedRow = """
+    private const string UnmatchedRow = """
         {"id":2,"path":"/config/library/Vixen/unknown.mp4","relativePath":"Vixen/unknown.mp4",
          "folderName":"Vixen","name":"unknown","size":10,"movieFileId":0,"releaseGroup":"",
          "quality":{"quality":{"id":1,"name":"Unknown"},"revision":{"version":1,"real":0}},
@@ -168,31 +121,13 @@ public sealed class ReflectOwnedPlannerTests
          "rejections":[{"reason":"Unknown Movie","type":"permanent"}]}
         """;
 
-    private const string V2MatchedRow = """
-        {"id":1,"path":"/config/library/Vixen/scene.mp4","relativePath":"Vixen/scene.mp4",
-         "folderName":"Vixen","name":"scene","size":10,
-         "series":{"id":3,"title":"Vixen"},"episodes":[{"id":41,"title":"A scene"}],
-         "episodeFileId":0,"releaseGroup":"","quality":{"quality":{"id":6,"name":"Bluray-1080p"},"revision":{"version":1,"real":0}},
-         "languages":[{"id":1,"name":"English"}],"qualityWeight":0,"downloadId":null,
-         "customFormats":[],"customFormatScore":0,"indexerFlags":0,"rejections":[]}
-        """;
-
-    private const string V2UnmatchedRow = """
-        {"id":2,"path":"/config/library/Vixen/unknown.mp4","relativePath":"Vixen/unknown.mp4",
-         "folderName":"Vixen","name":"unknown","size":10,"episodeFileId":0,"releaseGroup":"",
-         "quality":{"quality":{"id":1,"name":"Unknown"},"revision":{"version":1,"real":0}},
-         "languages":[{"id":0,"name":"Unknown"}],"qualityWeight":0,"downloadId":null,
-         "customFormats":[],"customFormatScore":0,"indexerFlags":0,
-         "rejections":[{"reason":"Unknown Series","type":"permanent"}]}
-        """;
-
-    // A file in the inbox matched to a site registered under another declared root. This is the
+    // A file in the inbox matched to a scene registered under another declared root. This is the
     // arrangement measured to copy the bytes in full.
     private const string InboxRowMatchedToRootA = """
         {"path":"/library/inbox/Tushy - 2015-05-04 - Big Butt 1080p WEBDL.mp4",
          "relativePath":"Tushy - 2015-05-04 - Big Butt 1080p WEBDL.mp4","folderName":"inbox","size":72246,
-         "series":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
-         "episodes":[{"id":211,"title":"Big Butt"}],"episodeFileId":0,"releaseGroup":"",
+         "movie":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
+         "movieFileId":0,"releaseGroup":"",
          "quality":{"quality":{"id":6,"name":"Bluray-1080p"},"revision":{"version":1,"real":0}},
          "languages":[{"id":1,"name":"English"}],"indexerFlags":0,"downloadId":null,"rejections":[]}
         """;
@@ -200,16 +135,16 @@ public sealed class ReflectOwnedPlannerTests
     private const string SecondInboxRowMatchedToRootA = """
         {"path":"/library/inbox/Tushy - 2015-05-11 - Second 1080p WEBDL.mp4",
          "relativePath":"Tushy - 2015-05-11 - Second 1080p WEBDL.mp4","folderName":"inbox","size":72246,
-         "series":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
-         "episodes":[{"id":212,"title":"Second"}],"episodeFileId":0,"releaseGroup":"",
+         "movie":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
+         "movieFileId":0,"releaseGroup":"",
          "quality":{"quality":{"id":6,"name":"Bluray-1080p"},"revision":{"version":1,"real":0}},
          "languages":[{"id":1,"name":"English"}],"indexerFlags":0,"downloadId":null,"rejections":[]}
         """;
 
     private const string RootARowMatchedToRootA = """
         {"path":"/library/rootA/Tushy/scene.mp4","relativePath":"scene.mp4","folderName":"Tushy","size":72246,
-         "series":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
-         "episodes":[{"id":213,"title":"A scene"}],"episodeFileId":0,"releaseGroup":"",
+         "movie":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
+         "movieFileId":0,"releaseGroup":"",
          "quality":{"quality":{"id":6,"name":"Bluray-1080p"},"revision":{"version":1,"real":0}},
          "languages":[{"id":1,"name":"English"}],"indexerFlags":0,"downloadId":null,"rejections":[]}
         """;
@@ -218,79 +153,41 @@ public sealed class ReflectOwnedPlannerTests
     // for a path; taking the first would see one root where there are three.
     private static readonly string[] DeclaredRoots = ["/library", "/library/rootA", "/library/rootB"];
 
-    private static readonly WhisparrGeneration[] Generations =
-        [WhisparrGeneration.V3, WhisparrGeneration.V2];
-
-    // One instance per generation: the two settings bodies this decision reads, and the members
-    // that generation states its renaming under. The member names are transcribed from a running
-    // instance of each build rather than read off the reader under test, which would agree with the
-    // reader whatever it named.
-    private static readonly (
-        WhisparrGeneration Generation,
-        string MediaManagement,
-        string Naming,
-        string[] RenameMembers)[] Instances =
-    [
-        (WhisparrGeneration.V3,
-            V3MediaManagementFixture,
-            V3NamingFixture,
-            ["renameMovies", "renameScenes"]),
-        (WhisparrGeneration.V2,
-            V2MediaManagementFixture,
-            V2NamingFixture,
-            ["renameEpisodes"]),
-    ];
-
     // The instance's own naming body with every renaming member set as asked, so a case states the
     // one fact it is about and carries the rest of the resource as the build sent it.
-    private static string NamingWith(string fixture, string[] members, params bool[] on)
+    private static string NamingWith(params bool[] on)
     {
-        var settings = (JsonObject)JsonNode.Parse(ProbeFixtures.Read(fixture))!;
-        for (var index = 0; index < members.Length; index++)
+        var settings = (JsonObject)JsonNode.Parse(ProbeFixtures.Read(NamingFixture))!;
+        for (var index = 0; index < RenameMembers.Length; index++)
         {
-            Assert.True(settings.ContainsKey(members[index]));
-            settings[members[index]] = on[index % on.Length];
+            Assert.True(settings.ContainsKey(RenameMembers[index]));
+            settings[RenameMembers[index]] = on[index % on.Length];
         }
 
         return settings.ToJsonString();
     }
 
     [Fact]
-    public void HardLinksOnAndRenamingOffAnswersActOnBothGenerations()
+    public void HardLinksOnAndRenamingOffAnswersAct()
     {
-        foreach (var (generation, media, naming, members) in Instances)
-        {
-            var decision = ReflectOwnedPlanner.Decide(
-                generation,
-                ProbeFixtures.Read(media),
-                NamingWith(naming, members, false));
+        var decision = ReflectOwnedPlanner.Decide(
+            ProbeFixtures.Read(MediaManagementFixture), NamingWith(false));
 
-            Assert.True(decision.Act);
-            Assert.Null(decision.Reason);
-        }
+        Assert.True(decision.Act);
+        Assert.Null(decision.Reason);
     }
 
     [Fact]
-    public void HardLinksOffAnswersSkippedWithTheSameReasonOnBothGenerations()
+    public void HardLinksOffAnswersSkipped()
     {
-        var reasons = Instances
-            .Select(instance =>
-            {
-                var settings = (JsonObject)JsonNode.Parse(
-                    ProbeFixtures.Read(instance.MediaManagement))!;
-                Assert.True(settings[ReflectOwnedPlanner.HardLinkSetting]!.GetValue<bool>());
-                settings[ReflectOwnedPlanner.HardLinkSetting] = false;
-                return ReflectOwnedPlanner.Decide(
-                    instance.Generation,
-                    settings.ToJsonString(),
-                    NamingWith(instance.Naming, instance.RenameMembers, false));
-            })
-            .ToList();
+        var settings = (JsonObject)JsonNode.Parse(ProbeFixtures.Read(MediaManagementFixture))!;
+        Assert.True(settings[ReflectOwnedPlanner.HardLinkSetting]!.GetValue<bool>());
+        settings[ReflectOwnedPlanner.HardLinkSetting] = false;
 
-        Assert.All(reasons, decision => Assert.False(decision.Act));
-        Assert.Equal(
-            [ReflectOwnedSkipReason.HardLinksOff, ReflectOwnedSkipReason.HardLinksOff],
-            reasons.Select(decision => decision.Reason));
+        var decision = ReflectOwnedPlanner.Decide(settings.ToJsonString(), NamingWith(false));
+
+        Assert.False(decision.Act);
+        Assert.Equal(ReflectOwnedSkipReason.HardLinksOff, decision.Reason);
     }
 
     // Stricter than the measured default. Acting on a setting nobody read copies every matched file
@@ -308,48 +205,26 @@ public sealed class ReflectOwnedPlannerTests
     [InlineData("""{"copyUsingHardLinks":true}""")]
     public void AnAbsentOrUnreadableSettingAnswersSkippedAndNotAct(string? body)
     {
-        foreach (var (generation, _, naming, members) in Instances)
-        {
-            var decision = ReflectOwnedPlanner.Decide(
-                generation, body, NamingWith(naming, members, false));
+        var decision = ReflectOwnedPlanner.Decide(body, NamingWith(false));
 
-            Assert.False(decision.Act);
-            Assert.Equal(ReflectOwnedSkipReason.HardLinkSettingUnreadable, decision.Reason);
-        }
+        Assert.False(decision.Act);
+        Assert.Equal(ReflectOwnedSkipReason.HardLinkSettingUnreadable, decision.Reason);
     }
 
-    // Measured on both builds. With renaming on, one generation's rename command moves every file
-    // out of the folder this product named, and the other fails the attach outright.
-    [Fact]
-    public void RenamingOnSkipsOnBothGenerations()
-    {
-        foreach (var (generation, media, naming, members) in Instances)
-        {
-            var decision = ReflectOwnedPlanner.Decide(
-                generation,
-                ProbeFixtures.Read(media),
-                NamingWith(naming, members, true));
-
-            Assert.False(decision.Act);
-            Assert.Equal(ReflectOwnedSkipReason.RenamingOn, decision.Reason);
-        }
-    }
-
-    // One generation states its renaming under two members, one per kind of entry it holds. Either
-    // of them renames the file this product linked, so either of them refuses.
+    // The instance states its renaming under two members, one per kind of entry it holds. Either of
+    // them renames the file this product linked, so either of them refuses.
     [Theory]
+    [InlineData(true, true)]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public void EitherMemberOnSkipsOnTheGenerationStatingTwo(bool movies, bool scenes)
+    public void EitherRenamingMemberOnSkips(bool movies, bool scenes)
     {
-        var settings = (JsonObject)JsonNode.Parse(ProbeFixtures.Read(V3NamingFixture))!;
+        var settings = (JsonObject)JsonNode.Parse(ProbeFixtures.Read(NamingFixture))!;
         settings["renameMovies"] = movies;
         settings["renameScenes"] = scenes;
 
         var decision = ReflectOwnedPlanner.Decide(
-            WhisparrGeneration.V3,
-            ProbeFixtures.Read(V3MediaManagementFixture),
-            settings.ToJsonString());
+            ProbeFixtures.Read(MediaManagementFixture), settings.ToJsonString());
 
         Assert.False(decision.Act);
         Assert.Equal(ReflectOwnedSkipReason.RenamingOn, decision.Reason);
@@ -364,20 +239,16 @@ public sealed class ReflectOwnedPlannerTests
     [InlineData("{}")]
     [InlineData("[]")]
     [InlineData("not json")]
-    [InlineData("""{"renameMovies":false,"renameScenes":null,"renameEpisodes":null}""")]
-    [InlineData("""{"renameMovies":"false","renameScenes":"false","renameEpisodes":"false"}""")]
-    [InlineData("""{"renameMovies":0,"renameScenes":0,"renameEpisodes":0}""")]
-    [InlineData("""{"RenameMovies":false,"RenameScenes":false,"RenameEpisodes":false}""")]
+    [InlineData("""{"renameMovies":false,"renameScenes":null}""")]
+    [InlineData("""{"renameMovies":"false","renameScenes":"false"}""")]
+    [InlineData("""{"renameMovies":0,"renameScenes":0}""")]
+    [InlineData("""{"RenameMovies":false,"RenameScenes":false}""")]
     public void AnUnreadableNamingBodyAnswersItsOwnReason(string? body)
     {
-        foreach (var (generation, media, _, _) in Instances)
-        {
-            var decision = ReflectOwnedPlanner.Decide(
-                generation, ProbeFixtures.Read(media), body);
+        var decision = ReflectOwnedPlanner.Decide(ProbeFixtures.Read(MediaManagementFixture), body);
 
-            Assert.False(decision.Act);
-            Assert.Equal(ReflectOwnedSkipReason.RenameSettingUnreadable, decision.Reason);
-        }
+        Assert.False(decision.Act);
+        Assert.Equal(ReflectOwnedSkipReason.RenameSettingUnreadable, decision.Reason);
     }
 
     // Two refusals must not read as one. The hard-link reading answers first, so an instance failing
@@ -385,16 +256,11 @@ public sealed class ReflectOwnedPlannerTests
     [Fact]
     public void AnInstanceFailingBothReadingsReportsTheHardLinkReason()
     {
-        foreach (var (generation, _, naming, members) in Instances)
-        {
-            var decision = ReflectOwnedPlanner.Decide(
-                generation,
-                """{"copyUsingHardlinks":false}""",
-                NamingWith(naming, members, true));
+        var decision = ReflectOwnedPlanner.Decide(
+            """{"copyUsingHardlinks":false}""", NamingWith(true));
 
-            Assert.False(decision.Act);
-            Assert.Equal(ReflectOwnedSkipReason.HardLinksOff, decision.Reason);
-        }
+        Assert.False(decision.Act);
+        Assert.Equal(ReflectOwnedSkipReason.HardLinksOff, decision.Reason);
     }
 
     // The exclusion keys on member absence. The unmatched rows are asserted to carry no matched
@@ -403,20 +269,13 @@ public sealed class ReflectOwnedPlannerTests
     [Fact]
     public void ARowWithAPermanentRejectionAndNoMatchedMemberIsExcluded()
     {
-        Assert.False(((JsonObject)JsonNode.Parse(V3UnmatchedRow)!).ContainsKey("movie"));
-        Assert.False(((JsonObject)JsonNode.Parse(V2UnmatchedRow)!).ContainsKey("series"));
+        Assert.False(((JsonObject)JsonNode.Parse(UnmatchedRow)!).ContainsKey("movie"));
 
-        var v3 = Entries(
-            WhisparrGeneration.V3, $"[{V3MatchedRow},{V3UnmatchedRow}]");
-        var v2 = Entries(
-            WhisparrGeneration.V2, $"[{V2UnmatchedRow},{V2MatchedRow}]");
+        var entries = Entries($"[{MatchedRow},{UnmatchedRow}]");
 
-        Assert.NotNull(v3);
-        Assert.NotNull(v2);
-        Assert.Equal(7, Assert.IsType<JsonObject>(Assert.Single(v3))["movieId"]!.GetValue<int>());
-        Assert.Equal(3, Assert.IsType<JsonObject>(Assert.Single(v2))["seriesId"]!.GetValue<int>());
-        Assert.DoesNotContain("unknown.mp4", v3.ToJsonString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("unknown.mp4", v2.ToJsonString(), StringComparison.Ordinal);
+        Assert.NotNull(entries);
+        Assert.Equal(7, Assert.IsType<JsonObject>(Assert.Single(entries))["movieId"]!.GetValue<int>());
+        Assert.DoesNotContain("unknown.mp4", entries.ToJsonString(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -425,23 +284,18 @@ public sealed class ReflectOwnedPlannerTests
     [InlineData("{}")]
     [InlineData("not json")]
     public void AFolderAnsweringNoRowsComposesNoCommand(string? rows)
-    {
-        Assert.All(Generations, generation => Assert.Null(Entries(generation, rows)));
-    }
+        => Assert.Null(Entries(rows));
 
     [Fact]
     public void AFolderWhoseEveryRowIsUnmatchedComposesNoCommand()
-    {
-        Assert.Null(Entries(WhisparrGeneration.V3, $"[{V3UnmatchedRow}]"));
-        Assert.Null(Entries(WhisparrGeneration.V2, $"[{V2UnmatchedRow}]"));
-    }
+        => Assert.Null(Entries($"[{UnmatchedRow}]"));
 
     [Fact]
     public void QualityAndLanguagesComeFromTheRowsAndAreNeverFabricated()
     {
-        var row = (JsonObject)JsonNode.Parse(V3MatchedRow)!;
+        var row = (JsonObject)JsonNode.Parse(MatchedRow)!;
         var entry = Assert.IsType<JsonObject>(Assert.Single(
-            Entries(WhisparrGeneration.V3, $"[{V3MatchedRow}]")!));
+            Entries($"[{MatchedRow}]")!));
 
         Assert.Equal(row["quality"]!.ToJsonString(), entry["quality"]!.ToJsonString());
         Assert.Equal(row["languages"]!.ToJsonString(), entry["languages"]!.ToJsonString());
@@ -451,51 +305,29 @@ public sealed class ReflectOwnedPlannerTests
         var withoutLanguages = (JsonObject)row.DeepClone();
         withoutLanguages.Remove("languages");
 
-        Assert.Null(Entries(WhisparrGeneration.V3, $"[{withoutQuality.ToJsonString()}]"));
-        Assert.Null(Entries(WhisparrGeneration.V3, $"[{withoutLanguages.ToJsonString()}]"));
+        Assert.Null(Entries($"[{withoutQuality.ToJsonString()}]"));
+        Assert.Null(Entries($"[{withoutLanguages.ToJsonString()}]"));
     }
 
     [Fact]
-    public void TheFileEntryIsSpelledPerGenerationAsEachInterfaceSpellsIt()
+    public void TheFileEntryIsSpelledAsTheInterfaceSpellsIt()
     {
-        var v3 = Assert.IsType<JsonObject>(Assert.Single(
-            Entries(WhisparrGeneration.V3, $"[{V3MatchedRow}]")!));
-        var v2 = Assert.IsType<JsonObject>(Assert.Single(
-            Entries(WhisparrGeneration.V2, $"[{V2MatchedRow}]")!));
+        var entry = Assert.IsType<JsonObject>(Assert.Single(Entries($"[{MatchedRow}]")!));
 
         Assert.Equal(
             [
                 "downloadId", "folderName", "indexerFlags", "languages", "movieFileId", "movieId",
                 "path", "quality", "releaseGroup",
             ],
-            v3.Select(member => member.Key).Order());
-        Assert.Equal(
-            [
-                "downloadId", "episodeFileId", "episodeIds", "folderName", "indexerFlags", "languages",
-                "path", "quality", "releaseGroup", "seriesId",
-            ],
-            v2.Select(member => member.Key).Order());
-
-        Assert.Equal("/config/library/Vixen/scene.mp4", v3["path"]!.GetValue<string>());
-        Assert.Equal("Vixen", v3["folderName"]!.GetValue<string>());
-        Assert.Equal([41], Assert.IsType<JsonArray>(v2["episodeIds"]).Select(id => id!.GetValue<int>()));
-        Assert.DoesNotContain("seriesId", v3.ToJsonString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("movieId", v2.ToJsonString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void AV2RowNamingNoEpisodeIsExcluded()
-    {
-        var row = (JsonObject)JsonNode.Parse(V2MatchedRow)!;
-        row["episodes"] = new JsonArray();
-
-        Assert.Null(Entries(WhisparrGeneration.V2, $"[{row.ToJsonString()}]"));
+            entry.Select(member => member.Key).Order());
+        Assert.Equal("/config/library/Vixen/scene.mp4", entry["path"]!.GetValue<string>());
+        Assert.Equal("Vixen", entry["folderName"]!.GetValue<string>());
     }
 
     [Fact]
     public void TheCommandIsAManualImportInCopyModeAndNeverInMoveMode()
     {
-        var files = Entries(WhisparrGeneration.V3, $"[{V3MatchedRow}]")!;
+        var files = Entries($"[{MatchedRow}]")!;
         var command = ReflectOwnedPlanner.Command(files);
 
         Assert.Equal("ManualImport", command["name"]!.GetValue<string>());
@@ -509,20 +341,19 @@ public sealed class ReflectOwnedPlannerTests
     // The import mode that links copies the whole file when the two are not on one filesystem, with
     // no error and no distinct outcome.
     [Fact]
-    public void AFileWhoseSiteSitsUnderAnotherDeclaredRootReachesNoCommand()
+    public void AFileWhoseSceneSitsUnderAnotherDeclaredRootReachesNoCommand()
     {
         var planned = ReflectOwnedPlanner.Files(
-            WhisparrGeneration.V2, $"[{InboxRowMatchedToRootA}]", DeclaredRoots);
+            $"[{InboxRowMatchedToRootA}]", DeclaredRoots);
 
         Assert.Null(planned.Entries);
         Assert.Equal(1, planned.LeftUnderAnotherRoot);
     }
 
     [Fact]
-    public void AFolderMixingBothKindsSendsOnlyTheEntriesWhoseSiteSharesTheirRoot()
+    public void AFolderMixingBothKindsSendsOnlyTheEntriesWhoseSceneSharesTheirRoot()
     {
         var planned = ReflectOwnedPlanner.Files(
-            WhisparrGeneration.V2,
             $"[{InboxRowMatchedToRootA},{RootARowMatchedToRootA}]",
             DeclaredRoots);
 
@@ -539,21 +370,21 @@ public sealed class ReflectOwnedPlannerTests
     public void AnInstanceDeclaringNoRootSendsEveryEntry()
     {
         var planned = ReflectOwnedPlanner.Files(
-            WhisparrGeneration.V2, $"[{InboxRowMatchedToRootA}]", []);
+            $"[{InboxRowMatchedToRootA}]", []);
 
         Assert.Single(planned.Entries!);
         Assert.Equal(0, planned.LeftUnderAnotherRoot);
     }
 
-    // A site with no path of its own leaves the destination unknown, not known to be elsewhere.
+    // A scene with no path of its own leaves the destination unknown, not known to be elsewhere.
     [Fact]
-    public void ARowWhoseSiteCarriesNoPathIsSent()
+    public void ARowWhoseSceneCarriesNoPathIsSent()
     {
         var row = (JsonObject)JsonNode.Parse(InboxRowMatchedToRootA)!;
-        ((JsonObject)row["series"]!).Remove("path");
+        ((JsonObject)row["movie"]!).Remove("path");
 
         var planned = ReflectOwnedPlanner.Files(
-            WhisparrGeneration.V2, $"[{row.ToJsonString()}]", DeclaredRoots);
+            $"[{row.ToJsonString()}]", DeclaredRoots);
 
         Assert.Single(planned.Entries!);
         Assert.Equal(0, planned.LeftUnderAnotherRoot);
@@ -566,7 +397,7 @@ public sealed class ReflectOwnedPlannerTests
         row.Remove("path");
 
         var planned = ReflectOwnedPlanner.Files(
-            WhisparrGeneration.V2, $"[{row.ToJsonString()}]", DeclaredRoots);
+            $"[{row.ToJsonString()}]", DeclaredRoots);
 
         Assert.Null(planned.Entries);
         Assert.Equal(0, planned.LeftUnderAnotherRoot);
@@ -580,7 +411,6 @@ public sealed class ReflectOwnedPlannerTests
         var attaches = 0;
 
         var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V2,
             DeclaredRoots,
             Folders("/library/inbox", "/library/inbox/second"),
             new ReflectOwnedSteps(
@@ -604,12 +434,11 @@ public sealed class ReflectOwnedPlannerTests
         var attaches = 0;
 
         var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
             [],
             Folders("Vixen", "Tushy"),
             new ReflectOwnedSteps(
                 OnTheInstance,
-                (_, _) => { reads++; return Task.FromResult(ImportableListing.Listed($"[{V3MatchedRow}]")); },
+                (_, _) => { reads++; return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
                 (_, _) => { attaches++; return Task.FromResult(true); }),
             cancelled.Token);
 
@@ -626,12 +455,11 @@ public sealed class ReflectOwnedPlannerTests
         var attached = new List<JsonArray>();
 
         var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
             [],
             Folders("Vixen", "Tushy", "Blacked"),
             new ReflectOwnedSteps(
                 OnTheInstance,
-                (_, _) => Task.FromResult(ImportableListing.Listed($"[{V3MatchedRow}]")),
+                (_, _) => Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")),
                 (files, _) => { attached.Add(files); cancellation.Cancel(); return Task.FromResult(true); }),
             cancellation.Token);
 
@@ -647,12 +475,11 @@ public sealed class ReflectOwnedPlannerTests
         var attached = new List<JsonArray>();
 
         var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
             [],
             Folders("/config/library/Vixen", "/config/library/Tushy", "/config/library/Empty"),
             new ReflectOwnedSteps(
                 OnTheInstance,
-                (folder, _) => Task.FromResult(ImportableListing.Listed(folder.EndsWith("Empty", StringComparison.Ordinal) ? "[]" : $"[{V3MatchedRow.Replace("/config/library/Vixen", folder, StringComparison.Ordinal)}]")),
+                (folder, _) => Task.FromResult(ImportableListing.Listed(folder.EndsWith("Empty", StringComparison.Ordinal) ? "[]" : $"[{MatchedRow.Replace("/config/library/Vixen", folder, StringComparison.Ordinal)}]")),
                 (files, _) => { attached.Add(files); return Task.FromResult(attached.Count == 1); }),
             TestContext.Current.CancellationToken);
 
@@ -675,12 +502,11 @@ public sealed class ReflectOwnedPlannerTests
         var read = new List<string>();
 
         var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
             [],
             Folders("G:/Downloads/P/Vixen", "G:/Downloads/P/Tushy"),
             new ReflectOwnedSteps(
                 (_, _) => Task.FromResult(Unaddressable),
-                (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{V3MatchedRow}]")); },
+                (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
                 (_, _) => Task.FromResult(true)),
             TestCt);
 
@@ -694,12 +520,11 @@ public sealed class ReflectOwnedPlannerTests
     public async Task ARunReportsOneRefusalPerLibraryRootRatherThanPerFolder()
     {
         var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
             [],
             Folders("G:/Downloads/P/Vixen", "G:/Downloads/P/Tushy"),
             new ReflectOwnedSteps(
                 (_, _) => Task.FromResult(Unaddressable),
-                (_, _) => Task.FromResult(ImportableListing.Listed($"[{V3MatchedRow}]")),
+                (_, _) => Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")),
                 (_, _) => Task.FromResult(true)),
             TestCt);
 
@@ -715,12 +540,11 @@ public sealed class ReflectOwnedPlannerTests
         var read = new List<string>();
 
         await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
             [],
             Folders("G:/Downloads/P/Vixen"),
             new ReflectOwnedSteps(
                 (folder, _) => Task.FromResult(new AddressedFolder(folder.Replace("G:/Downloads/P", "/data", StringComparison.Ordinal), null, "G:/Downloads/P", [])),
-                (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{V3MatchedRow}]")); },
+                (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
                 (_, _) => Task.FromResult(true)),
             TestCt);
 
@@ -745,7 +569,6 @@ public sealed class ReflectOwnedPlannerTests
         var sizes = new List<int>();
 
         await foreach (var batch in ReflectOwnedPlanner.ComposedFilesAsync(
-            WhisparrGeneration.V3,
             "/one/videos",
             identified,
             ["/one"],
@@ -771,172 +594,7 @@ public sealed class ReflectOwnedPlannerTests
         Assert.Equal(3, sizes.Count);
     }
 
-    // An entity's folder holds every file that entity owns, and one entity reaches the size of the
-    // library. The addresses arrive a chunk at a time and each chunk's entries are sent as they are
-    // composed, so what the run holds and what one command carries are both bounded.
-    [Fact]
-    public async Task AnEntityOwningManyFilesIsSentABatchAtATimeAndNeverInOneCommand()
-    {
-        const int owned = 250;
-        var rows = new JsonArray();
-        var addresses = new Dictionary<string, EntryAddress>(StringComparer.Ordinal);
-        for (var index = 0; index < owned; index++)
-        {
-            var name = $"38-{index}.mp4";
-            rows.Add(TreeRow(name));
-            addresses[name] = new EntryAddress(index + 1, 12);
-        }
-
-        var sent = new List<int>();
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
-            [],
-            Folders("/data/.wsync-v3/4628"),
-            new ReflectOwnedSteps(
-                OnTheInstance,
-                (_, _) => Task.FromResult(ImportableListing.Listed(rows.ToJsonString())),
-                (files, _) => { sent.Add(files.Count); return Task.FromResult(true); },
-                (_, _) => Batches(addresses)),
-            TestCt);
-
-        Assert.All(sent, count => Assert.True(count <= ReflectOwnedPlanner.FilesAttachedAtOnce));
-        Assert.Equal(owned, sent.Sum());
-        Assert.Equal(3, sent.Count);
-        Assert.Equal(owned, run.FilesAttached);
-        Assert.Equal(1, run.FoldersAttached);
-    }
-
-    // A folder is handed over a batch at a time, so one batch landing and another being refused is
-    // the ordinary partial outcome. The refused files reach a figure of their own: counting only
-    // what landed reads as a folder that was recorded whole.
-    [Fact]
-    public async Task AFolderWhoseSecondBatchIsRefusedReportsTheFilesThatWereNotRecorded()
-    {
-        const int owned = 250;
-        var rows = new JsonArray();
-        var addresses = new Dictionary<string, EntryAddress>(StringComparer.Ordinal);
-        for (var index = 0; index < owned; index++)
-        {
-            var name = $"38-{index}.mp4";
-            rows.Add(TreeRow(name));
-            addresses[name] = new EntryAddress(index + 1, 12);
-        }
-
-        var batchesSent = 0;
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
-            [],
-            Folders("/data/.wsync-v3/4628"),
-            new ReflectOwnedSteps(
-                OnTheInstance,
-                (_, _) => Task.FromResult(ImportableListing.Listed(rows.ToJsonString())),
-                (_, _) => Task.FromResult(++batchesSent == 1),
-                (_, _) => Batches(addresses)),
-            TestCt);
-
-        Assert.Equal(3, batchesSent);
-        Assert.Equal(ReflectOwnedPlanner.FilesAttachedAtOnce, run.FilesAttached);
-        Assert.Equal(owned - ReflectOwnedPlanner.FilesAttachedAtOnce, run.FilesRefused);
-        Assert.Contains("150 not recorded", ReflectOwnedJob.SummaryOf(run), StringComparison.Ordinal);
-    }
-
-    // A chunk answers for the names it holds and no others. The middle row is one the instance
-    // matched an entity in itself, and it is left where it is: what the instance parsed out of a
-    // link name is a guess about which scene a file is, and the addresses are the library's answer.
-    [Fact]
-    public async Task ARowNoChunkAddressesIsCountedAndNeverAttachedByWhatTheInstanceMatched()
-    {
-        var matched = TreeRow("38-2.mp4");
-        matched["movie"] = new JsonObject { ["id"] = 7 };
-        var rows = new JsonArray(TreeRow("38-1.mp4"), matched, TreeRow("38-3.mp4"));
-        var sent = new List<JsonArray>();
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V3,
-            [],
-            Folders("/data/.wsync-v3/4628"),
-            new ReflectOwnedSteps(
-                OnTheInstance,
-                (_, _) => Task.FromResult(ImportableListing.Listed(rows.ToJsonString())),
-                (files, _) => { sent.Add(files); return Task.FromResult(true); },
-                (_, _) => Batches(
-                    Addressed(("38-1.mp4", 41)),
-                    Addressed(("38-3.mp4", 43)))),
-            TestCt);
-
-        Assert.Equal(
-            ["/data/.wsync-v3/4628/38-1.mp4", "/data/.wsync-v3/4628/38-3.mp4"],
-            sent.SelectMany(files => files)
-                .Select(entry => entry!["path"]!.GetValue<string>()));
-        Assert.Equal(2, run.FilesAttached);
-        Assert.Equal(1, run.FilesWithoutAnEntry);
-    }
-
-    // The site generation attaches by the site's row and the scene's row together. An address
-    // naming only the second is refused, and the refusal leaves the file where it is.
-    [Fact]
-    public async Task AnAddressNamingNoSiteRowAttachesNothingOnTheGenerationNeedingOne()
-    {
-        var matched = TreeRow("38-1.mp4", "/data/.wsync-v2/4628");
-        matched["series"] = new JsonObject { ["id"] = 3 };
-        matched["episodes"] = new JsonArray(new JsonObject { ["id"] = 41 });
-        var sent = new List<JsonArray>();
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            WhisparrGeneration.V2,
-            [],
-            Folders("/data/.wsync-v2/4628"),
-            new ReflectOwnedSteps(
-                OnTheInstance,
-                (_, _) => Task.FromResult(ImportableListing.Listed(new JsonArray(matched).ToJsonString())),
-                (files, _) => { sent.Add(files); return Task.FromResult(true); },
-                (_, _) => Batches(
-                    new Dictionary<string, EntryAddress>(StringComparer.Ordinal)
-                    {
-                        ["38-1.mp4"] = new EntryAddress(41),
-                    })),
-            TestCt);
-
-        Assert.Empty(sent);
-        Assert.Equal(0, run.FilesAttached);
-        Assert.Equal(1, run.FilesWithoutAnEntry);
-    }
-
-    // A link is named for the identity of the file it points at, so the row carries nothing the
-    // instance matched an entity in.
-    private static JsonObject TreeRow(string name, string folder = "/data/.wsync-v3/4628") => new()
-    {
-        ["path"] = $"{folder}/{name}",
-        ["folderName"] = "4628",
-        ["quality"] = new JsonObject { ["quality"] = new JsonObject { ["id"] = 6 } },
-        ["languages"] = new JsonArray(new JsonObject { ["id"] = 1 }),
-        ["indexerFlags"] = 0,
-        ["releaseGroup"] = string.Empty,
-    };
-
-    private static Dictionary<string, EntryAddress> Addressed(
-        params (string Name, int Row)[] names)
-        => names.ToDictionary(
-            named => named.Name,
-            named => new EntryAddress(named.Row, 12),
-            StringComparer.Ordinal);
-
-    // The addresses for one entity arrive a chunk at a time. A case about what the run does with
-    // them hands over the chunks it states and holds none of its own.
-    private static async IAsyncEnumerable<IReadOnlyDictionary<string, EntryAddress>> Batches(
-        params IReadOnlyDictionary<string, EntryAddress>[] batches)
-    {
-        foreach (var batch in batches)
-        {
-            yield return batch;
-            await Task.CompletedTask.ConfigureAwait(false);
-        }
-    }
-
-
-    // The composer hands over a batch at a time now. These cases are about what it composes rather
+    // The composer hands over a batch at a time. These cases are about what it composes rather
     // than about how it is delivered, so the batches are folded back into one result here.
     private static async Task<PlannedFiles> Composed(
         string instanceFolder,
@@ -949,7 +607,7 @@ public sealed class ReflectOwnedPlannerTests
         var left = 0;
         await foreach (var batch in ReflectOwnedPlanner
             .ComposedFilesAsync(
-                WhisparrGeneration.V3, instanceFolder, identified, instanceRoots, readFile, ct)
+                instanceFolder, identified, instanceRoots, readFile, ct)
             .ConfigureAwait(false))
         {
             left += batch.LeftUnderAnotherRoot;
@@ -1058,8 +716,8 @@ public sealed class ReflectOwnedPlannerTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    private static JsonArray? Entries(WhisparrGeneration generation, string? rows)
-        => ReflectOwnedPlanner.Files(generation, rows, []).Entries;
+    private static JsonArray? Entries(string? rows)
+        => ReflectOwnedPlanner.Files(rows, []).Entries;
 
     private static async IAsyncEnumerable<string> Folders(params string[] folders)
     {

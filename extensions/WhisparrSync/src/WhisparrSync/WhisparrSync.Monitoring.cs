@@ -10,7 +10,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -99,7 +98,8 @@ public sealed partial class WhisparrSync
         // alone lets untrusted route input reach a throw inside a handler whose declared results hold
         // no failure.
         if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind))
+            || !Enum.IsDefined(entityKind)
+            || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -132,16 +132,12 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        return await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target
-                ? TypedResults.Ok(WhisparrConnectionOffer.NotConfigured)
-                : TypedResults.Ok(
-                    new WhisparrConnectionOffer(
-                        target.Binding.Generation,
-                        GenerationCapabilities.CapabilitiesOf(target.Binding.Generation),
-                        true,
-                        GenerationCapabilities.AScopeChangeIsRetroactiveOn(
-                            target.Binding.Generation)));
+        ArgumentNullException.ThrowIfNull(whisparr);
+
+        return TypedResults.Ok(
+            await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null
+                ? WhisparrConnectionOffer.NotConfigured
+                : new WhisparrConnectionOffer(true));
     }
 
     // The body carries a scope and nothing else: the entity comes from the stored identity row, so
@@ -176,7 +172,8 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(identities);
 
         if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind))
+            || !Enum.IsDefined(entityKind)
+            || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -238,7 +235,8 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(identities);
 
         if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind))
+            || !Enum.IsDefined(entityKind)
+            || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -273,7 +271,7 @@ public sealed partial class WhisparrSync
             // held.
             if (!monitored)
             {
-                return State(kind, target, present: true, monitored: false, scope: null);
+                return EntityMonitoringView.State(kind, present: true, monitored: false, scope: null);
             }
 
             var flipped = await ContainedAsync(
@@ -282,13 +280,13 @@ public sealed partial class WhisparrSync
 
             if (flipped is null)
             {
-                return Refused(kind, target, MonitorRefusalKind.InstanceRefused);
+                return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
             }
 
             var refused = MonitoringProjector.Accepted(flipped);
             return refused != MonitorRefusalKind.None
-                ? Refused(kind, target, refused)
-                : State(kind, target, present: true, monitored: false, scope: null);
+                ? EntityMonitoringView.Refused(kind, refused)
+                : EntityMonitoringView.State(kind, present: true, monitored: false, scope: null);
         }
     }
 
@@ -318,7 +316,8 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(identities);
 
         if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind))
+            || !Enum.IsDefined(entityKind)
+            || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -329,36 +328,30 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        var grabbing = SearchGrabbingOn(target);
-        var reading = HeldActingFor(entityKind, target);
-
         // Identity first, so a refusal costs no outbound request. The outbound identifier is resolved
         // server-side from the stored rows, and nothing a caller supplied reaches it.
-        var identity = await identities.ResolveAsync(entityKind, coveId, target.Binding.Generation, ct)
+        var identity = await IdentityOfAsync(identities, entityKind, coveId, target, ct)
             .ConfigureAwait(false);
 
-        if (grabbing is null || reading is not { } actingFor || identity.ForeignId is not { } named)
+        if (identity.ForeignId is not { } named)
         {
-            return TypedResults.Ok(
-                Refused(
-                    entityKind,
-                    target,
-                    RefusalAmong(grabbing is null || reading is null, identity.Refusal)));
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, identity.Refusal));
         }
 
-        var read = await ContainedAsync(() => actingFor(named).ReadEntity(ct), target, log, ct)
+        var read = await ContainedAsync(
+                () => HeldActingFor(entityKind, target)(named).ReadEntity(ct), target, log, ct)
             .ConfigureAwait(false);
 
         if (read is null)
         {
-            return TypedResults.Ok(Refused(entityKind, target, MonitorRefusalKind.InstanceRefused));
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.InstanceRefused));
         }
 
         var answer = MonitoringProjector.Classify(read);
         if (answer.Reading != MonitoringProjector.EntityReading.Held
             || MonitoringProjector.EntityIdIn(read.Body) is not { } entityId)
         {
-            return TypedResults.Ok(Refused(entityKind, target, RefusalIn(answer)));
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, RefusalIn(answer)));
         }
 
         // Read before the search and answered after it: a search changes what the instance goes
@@ -367,7 +360,7 @@ public sealed partial class WhisparrSync
         var monitored = MonitoringProjector.MonitoredIn(read.Body);
 
         var searched = await ContainedAsync(
-            () => grabbing.SearchMonitoredAsync(
+            () => target.Reads.SearchMonitoredAsync(
                 entityKind, [entityId], ct),
             target,
             log,
@@ -376,13 +369,12 @@ public sealed partial class WhisparrSync
         return TypedResults.Ok(
             searched is null
                 || MonitoringProjector.Accepted(searched) != MonitorRefusalKind.None
-                    ? Refused(entityKind, target, MonitorRefusalKind.InstanceRefused)
-                    : State(
+                    ? EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.InstanceRefused)
+                    : EntityMonitoringView.State(
                         entityKind,
-                        target,
                         present: true,
                         monitored,
-                        ScopeHeld(entityKind, target, monitored, read.Body)));
+                        MonitoringProjector.ScopeIn(entityKind, monitored, read.Body)));
     }
 
     // A kind expressing no scope answers a bad request rather than a refusal: the field a scope is
@@ -449,13 +441,13 @@ public sealed partial class WhisparrSync
 
             if (applied is null)
             {
-                return Refused(entityKind, target, MonitorRefusalKind.InstanceRefused);
+                return EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.InstanceRefused);
             }
 
             var refused = MonitoringProjector.Accepted(applied);
             return refused != MonitorRefusalKind.None
-                ? Refused(entityKind, target, refused)
-                : State(entityKind, target, present: true, monitored, inForce);
+                ? EntityMonitoringView.Refused(entityKind, refused)
+                : EntityMonitoringView.State(entityKind, present: true, monitored, inForce);
         }
     }
 }

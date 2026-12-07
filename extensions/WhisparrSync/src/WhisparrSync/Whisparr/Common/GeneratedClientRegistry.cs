@@ -3,8 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WhisparrSync.Whisparr;
 
-// One registry belongs to one gateway. A cap shared between the two generations would let one
-// generation's traffic discard the other's.
+// One registry belongs to one gateway.
 internal sealed class GeneratedClientRegistry<TTarget>(Func<TTarget, ServiceProvider> register)
     : IDisposable
     where TTarget : notnull

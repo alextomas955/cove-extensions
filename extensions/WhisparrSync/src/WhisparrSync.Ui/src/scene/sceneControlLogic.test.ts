@@ -356,7 +356,6 @@ const EVERY_REFUSAL: readonly SceneRefusalKind[] = [
   "noInstanceConnected",
   "noIdentityInThisNamespace",
   "severalIdentitiesInThisNamespace",
-  "capabilityAbsentOnThisGeneration",
   "didNotReachWhisparr",
   "instanceRefused",
   "instanceOffersNoQualityProfile",

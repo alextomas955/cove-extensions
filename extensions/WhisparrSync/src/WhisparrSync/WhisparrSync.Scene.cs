@@ -10,7 +10,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Scene;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -117,22 +116,20 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(SceneRefusalKind.NoInstanceConnected));
         }
 
-        var identity = await sceneCards.ResolveOneAsync(coveId, target.Binding.Generation, ct)
+        if (target.Source is not { } source)
+        {
+            return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));
+        }
+
+        var identity = await sceneCards.ResolveOneAsync(coveId, source, ct)
             .ConfigureAwait(false);
         if (identity.RemoteId is not { } remoteId)
         {
             return TypedResults.Ok(NothingWasSent(identity.Refusal));
         }
 
-        if (target.Reads is not IWhisparrSceneStatusReading reading
-            || target.Reads is not IWhisparrSceneExclusionReading exclusions)
-        {
-            return TypedResults.Ok(
-                NothingWasSent(SceneRefusalKind.CapabilityAbsentOnThisGeneration));
-        }
-
         var answered = await ContainedAsync(
-            () => reading.ReadSceneByRemoteIdAsync(
+            () => target.Reads.ReadSceneByRemoteIdAsync(
                 remoteId, ct),
             target,
             log,
@@ -143,7 +140,7 @@ public sealed partial class WhisparrSync
         }
 
         var excluded = await FindExclusionAsync(
-            exclusions, new SceneVerbTarget(target, remoteId), log, ct).ConfigureAwait(false);
+            new SceneVerbTarget(target, remoteId), log, ct).ConfigureAwait(false);
         if (!excluded.ReadCompleted)
         {
             return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));

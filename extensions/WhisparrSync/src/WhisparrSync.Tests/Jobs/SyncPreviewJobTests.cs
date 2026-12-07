@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Tests.TestSupport;
@@ -38,7 +39,7 @@ public sealed class SyncPreviewJobTests
     public async Task TheComposedBodyIsABareArrayOfIdentifiers()
     {
         var bytes = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        var reading = (IWhisparrSceneStatusReading)TestWhisparrClient.Over(bytes);
+        var reading = TestWhisparrClient.Over(bytes);
 
         await reading.ReduceHeldScenesAsync([FirstScene, SecondScene], TestCt);
 
@@ -80,10 +81,11 @@ public sealed class SyncPreviewJobTests
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => RunAsync(identifiers, new HeldScenes([], failOnCall: 2), cache));
 
-        Assert.Null(cache.Held(WhisparrGeneration.V3));
+        Assert.Null(cache.Held(InstanceKey));
     }
 
-    /// <inheritdoc cref="AFullyRegisteredLibraryStillCountsTheStudiosRecordingNoFile"/>
+    // The instance can hold an entry with no file recorded against it, so "already there" alone
+    // would report a library whose files never arrived as synced.
     [Fact]
     public async Task AFullyRegisteredLibraryStillCountsTheScenesRecordingNoFile()
     {
@@ -98,7 +100,6 @@ public sealed class SyncPreviewJobTests
         Assert.Equal(2, counted.WithNoFileRecorded);
     }
 
-    /// <inheritdoc cref="AStudioTheInstanceDoesNotHoldIsNotCountedAsRecordingNoFile"/>
     [Fact]
     public async Task ASceneTheInstanceDoesNotHoldIsNotCountedAsRecordingNoFile()
     {
@@ -139,7 +140,7 @@ public sealed class SyncPreviewJobTests
 
         var counted = await RunAsync(identifiers, new HeldScenes(identifiers.Take(1)), cache);
 
-        Assert.Equal(counted, cache.Held(WhisparrGeneration.V3));
+        Assert.Equal(counted, cache.Held(InstanceKey));
     }
 
     [Fact]
@@ -155,189 +156,7 @@ public sealed class SyncPreviewJobTests
             TestCt);
 
         Assert.Null(counted);
-        Assert.Null(cache.Held(WhisparrGeneration.V3));
-    }
-
-    [Fact]
-    public async Task AThreeStudioLibraryCountsTwoHeldAndOneNotYetThereFromOneRequest()
-    {
-        var studios = Studios(3);
-        var source = new SiteNumbers(NumbersFor(studios));
-        var instance = new HeldSites([NumberOf(1), NumberOf(2)]);
-
-        var counted = await RunSitesAsync(studios, source, instance, TestCt);
-
-        Assert.NotNull(counted);
-        Assert.Equal(2, counted.AlreadyThere);
-        Assert.Equal(1, counted.NotYetThere);
-        Assert.Equal(3, Assert.Single(instance.Asked).Count);
-        Assert.Equal(3, source.Resolved.Count);
-    }
-
-    // The registering half of a run can have nothing left to do while its hand-over half has every
-    // file still to give. A count answering only what is not yet there would report that state as
-    // one with no work in it.
-    [Fact]
-    public async Task AFullyRegisteredLibraryStillCountsTheStudiosRecordingNoFile()
-    {
-        var studios = Studios(3);
-        var source = new SiteNumbers(NumbersFor(studios));
-        var instance = new HeldSites(
-            Enumerable.Range(1, 3).Select(NumberOf),
-            recordingNoFile: [NumberOf(1), NumberOf(3)]);
-
-        var counted = await RunSitesAsync(studios, source, instance, TestCt);
-
-        Assert.NotNull(counted);
-        Assert.Equal(0, counted.NotYetThere);
-        Assert.Equal(3, counted.AlreadyThere);
-        Assert.Equal(2, counted.WithNoFileRecorded);
-    }
-
-    // The figure counts held studios alone, so it can never exceed the column it is drawn from.
-    [Fact]
-    public async Task AStudioTheInstanceDoesNotHoldIsNotCountedAsRecordingNoFile()
-    {
-        var studios = Studios(3);
-        var source = new SiteNumbers(NumbersFor(studios));
-        var instance = new HeldSites([NumberOf(1)], recordingNoFile: [NumberOf(1), NumberOf(2)]);
-
-        var counted = await RunSitesAsync(studios, source, instance, TestCt);
-
-        Assert.NotNull(counted);
-        Assert.Equal(1, counted.AlreadyThere);
-        Assert.Equal(1, counted.WithNoFileRecorded);
-    }
-
-    // Seeded past the batch size, so the flush of the final partial batch is exercised. A count
-    // that only asked about full batches would silently drop the remainder.
-    [Fact]
-    public async Task ALibraryPastOneBatchAsksOncePerBatchAndTheTotalsAddUp()
-    {
-        var studios = Studios(SyncPreviewJob.ChunkSize + 3);
-        var source = new SiteNumbers(NumbersFor(studios));
-        var instance = new HeldSites(Enumerable.Range(1, 10).Select(NumberOf));
-
-        var counted = await RunSitesAsync(studios, source, instance, TestCt);
-
-        Assert.NotNull(counted);
-        Assert.Equal(2, instance.Asked.Count);
-        Assert.Equal(SyncPreviewJob.ChunkSize, instance.Asked[0].Count);
-        Assert.Equal(3, instance.Asked[1].Count);
-        Assert.Equal(10, counted.AlreadyThere);
-        Assert.Equal(studios.Count - 10, counted.NotYetThere);
-    }
-
-    [Fact]
-    public async Task AStudioTheLibraryHoldsNoIdentifierForIsCountedWhereItWasAndAsksNothing()
-    {
-        var studios = Studios(2);
-        var source = new SiteNumbers(NumbersFor(studios));
-        var instance = new HeldSites([]);
-
-        var counted = await RunSitesAsync(studios, source, instance, TestCt);
-
-        Assert.NotNull(counted);
-        Assert.Equal(UnidentifiedStudios, counted.Skipped);
-        Assert.Equal(2, source.Resolved.Count);
-        Assert.Equal(2, Assert.Single(instance.Asked).Count);
-    }
-
-    // Over a batch twice the bound, against a source that holds each resolve open until the bound
-    // is reached. A count resolving one at a time never reaches the bound and a count resolving the
-    // whole batch at once passes it, so the assertion reddens in both directions.
-    [Fact]
-    public async Task NoMoreThanTheBoundsMetadataResolvesAreOutstandingAtOnce()
-    {
-        var studios = Studios(SyncPreviewJob.MetadataResolvesInFlight * 2);
-        var source = new SiteNumbers(NumbersFor(studios), waitsForCompany: true);
-
-        var counted = await RunSitesAsync(studios, source, new HeldSites([]), TestCt);
-
-        Assert.NotNull(counted);
-        Assert.Equal(SyncPreviewJob.MetadataResolvesInFlight, source.MaxInFlight);
-    }
-
-    // Where a rate-limited answer arrives. Counted as a studio the instance does not hold, it would
-    // offer that studio for registration with nothing saying so.
-    [Fact]
-    public async Task AMetadataSourceThatWasNotReachedLeavesNoCountAndCountsNoStudio()
-    {
-        var studios = Studios(3);
-        var cache = new SyncPreviewCache(TimeProvider.System);
-        var numbers = NumbersFor(studios);
-        numbers[Identity(2)] = WhisparrSiteNumber.NotReached;
-        var instance = new HeldSites([]);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RunSitesAsync(studios, new SiteNumbers(numbers), instance, TestCt, cache));
-
-        Assert.Empty(instance.Asked);
-        Assert.Null(cache.Held(WhisparrGeneration.V2));
-    }
-
-    [Fact]
-    public async Task AnInstanceReadThatRaisedLeavesNoCountAtAll()
-    {
-        var studios = Studios(3);
-        var cache = new SyncPreviewCache(TimeProvider.System);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RunSitesAsync(
-                studios,
-                new SiteNumbers(NumbersFor(studios)),
-                new HeldSites([], failOnCall: 1),
-                TestCt,
-                cache));
-
-        Assert.Null(cache.Held(WhisparrGeneration.V2));
-    }
-
-    // A stop reported as a count that did not finish would be logged as this product's own
-    // failure, and the run would end Failed rather than Cancelled.
-    [Fact]
-    public async Task AHostStopDuringTheSiteWalkPropagatesAsAStop()
-    {
-        using var stopping = new CancellationTokenSource();
-        var studios = Studios(SyncPreviewJob.ChunkSize + 2);
-        var instance = new HeldSites([], onAsk: stopping.Cancel);
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => RunSitesAsync(
-                studios, new SiteNumbers(NumbersFor(studios)), instance, stopping.Token));
-    }
-
-    // Some of the library's studios answer nothing at the metadata source. Counted as not yet
-    // there, each would be offered for registration and the run could compose no add for it.
-    [Fact]
-    public async Task AStudioTheSourceNamesNoSiteForIsCountedWithThoseCarryingNoIdentifier()
-    {
-        var studios = Studios(3);
-        var numbers = NumbersFor(studios);
-        numbers[Identity(2)] = WhisparrSiteNumber.NamesNone;
-        var instance = new HeldSites([NumberOf(1)]);
-
-        var counted = await RunSitesAsync(studios, new SiteNumbers(numbers), instance, TestCt);
-
-        Assert.NotNull(counted);
-        Assert.Equal(1, counted.AlreadyThere);
-        Assert.Equal(1, counted.NotYetThere);
-        Assert.Equal(UnidentifiedStudios + 1, counted.Skipped);
-    }
-
-    [Fact]
-    public async Task TheStudiosTheSourceNamesNoSiteForAreReportedOnceWithHowManyTheyWere()
-    {
-        var studios = Studios(3);
-        var numbers = NumbersFor(studios);
-        numbers[Identity(1)] = WhisparrSiteNumber.NamesNone;
-        numbers[Identity(3)] = WhisparrSiteNumber.NamesNone;
-        var recorded = new RecordingLogger(NamesNoSiteEventId);
-
-        await RunSitesAsync(
-            studios, new SiteNumbers(numbers), new HeldSites([]), TestCt, log: recorded);
-
-        Assert.Contains("2 of the library's studios", Assert.Single(recorded.Lines), StringComparison.Ordinal);
+        Assert.Null(cache.Held(InstanceKey));
     }
 
     [Fact]
@@ -354,48 +173,37 @@ public sealed class SyncPreviewJobTests
     // A timeout arrives in the shape a host stop does, so it reaches neither containment unless it
     // is named. Walked past, it would leave a count short by a whole batch and reading exactly
     // like a complete one.
-    [Theory]
-    [InlineData(SyncRegisters.Sites)]
-    [InlineData(SyncRegisters.Scenes)]
-    public async Task AReadThatTimedOutLeavesNoCountAndSaysTheCountDidNotFinish(SyncRegisters registers)
+    [Fact]
+    public async Task AReadThatTimedOutLeavesNoCountAndSaysTheCountDidNotFinish()
     {
         var cache = new SyncPreviewCache(TimeProvider.System);
         var recorded = new RecordingLogger(CountDidNotFinishEventId);
         var timedOut = new TaskCanceledException("the read timed out");
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RunEitherAsync(registers, timedOut, cache, recorded));
+            () => RunInterruptedAsync(timedOut, cache, recorded));
 
         Assert.Single(recorded.Lines);
-        Assert.Null(cache.Held(WhisparrGeneration.V2));
-        Assert.Null(cache.Held(WhisparrGeneration.V3));
+        Assert.Null(cache.Held(InstanceKey));
     }
 
-    [Theory]
-    [InlineData(SyncRegisters.Sites)]
-    [InlineData(SyncRegisters.Scenes)]
-    public async Task AHostStopInsideEitherComparisonPropagatesAsAStop(SyncRegisters registers)
+    [Fact]
+    public async Task AHostStopInsideTheComparisonPropagatesAsAStop()
     {
         using var stopping = new CancellationTokenSource();
         var cache = new SyncPreviewCache(TimeProvider.System);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => RunEitherAsync(registers, null, cache, NullLogger.Instance, stopping));
+            () => RunInterruptedAsync(null, cache, NullLogger.Instance, stopping));
     }
 
-    private static readonly Uri Instance = new("http://whisparr-v3:6969");
-
-    private const string Key = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
+    private const string InstanceKey = "http://whisparr:6969";
 
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
     private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
-    private const int UnidentifiedStudios = 7;
-
     private const int UnidentifiedScenes = 7;
-
-    private const int NamesNoSiteEventId = 2129;
 
     // Transcribed by hand. A line composed from the job's own clauses would agree with itself and
     // report nothing. The count is what a reader reads in the job list, so it states the figure
@@ -407,7 +215,7 @@ public sealed class SyncPreviewJobTests
             "1,200 not yet in Whisparr, 3,400 already there with no file recorded for 56 of them, "
                 + "7 carrying no metadata id.",
             SyncPreviewJob.SummaryOf(
-                new SyncPreviewView(1200, 3400, 7, 56, SyncRegisters.Sites, DateTimeOffset.UtcNow)));
+                new SyncPreviewView(1200, 3400, 7, 56, DateTimeOffset.UtcNow)));
     }
 
     private const int CountDidNotFinishEventId = 2126;
@@ -417,38 +225,19 @@ public sealed class SyncPreviewJobTests
 
     private static string Identity(int n) => $"{n:x8}-0000-4000-8000-000000000000";
 
-    // The site number is held apart from Cove's own id for the studio, so a count that compared the
-    // instance's answer against the wrong one of the two would not pass against one shared value.
-    private static int NumberOf(int n) => (n * 10) + 3;
-
-    private static List<LibrarySiteIdentity> Studios(int count)
-        => [.. Enumerable.Range(1, count).Select(n => new LibrarySiteIdentity(n, Identity(n)))];
-
-    private static Dictionary<string, WhisparrSiteNumber> NumbersFor(
-        IEnumerable<LibrarySiteIdentity> studios)
-        => studios.ToDictionary(
-            studio => studio.RemoteId,
-            studio => WhisparrSiteNumber.Numbered(NumberOf(studio.StudioId)),
-            StringComparer.Ordinal);
-
     // Seeded past the batch size so a stop signalled on the first batch is met by the walk rather
     // than by the end of the library.
-    private static Task<SyncPreviewView?> RunEitherAsync(
-        SyncRegisters registers,
+    private static Task<SyncPreviewView?> RunInterruptedAsync(
         Exception? failure,
         SyncPreviewCache cache,
         ILogger log,
         CancellationTokenSource? stopping = null)
     {
-        var seeded = SyncPreviewJob.ChunkSize + 2;
         var provider = Scopes(
-            registers == SyncRegisters.Sites
-                ? StubLibraryIdentities.OfSites(Studios(seeded), UnidentifiedStudios)
-                : StubLibraryIdentities.OfScenes(Identifiers(seeded), UnidentifiedScenes),
+            StubLibraryIdentities.OfScenes(Identifiers(SyncPreviewJob.ChunkSize + 2), UnidentifiedScenes),
             cache);
 
-        Task<ScenesHeld> HeldAsync(
-            IReadOnlyCollection<string> asked, CancellationToken batchCt)
+        Task<ScenesHeld> HeldAsync(IReadOnlyCollection<string> asked, CancellationToken batchCt)
         {
             stopping?.Cancel();
             return failure is null
@@ -459,58 +248,12 @@ public sealed class SyncPreviewJobTests
                 : Task.FromException<ScenesHeld>(failure);
         }
 
-        Task<SiteBatchReading> HeldSitesAsync(
-            IReadOnlyCollection<string> asked, CancellationToken batchCt)
-        {
-            stopping?.Cancel();
-            return failure is null
-                ? Task.FromResult(
-                    new SiteBatchReading(
-                        new HashSet<string>(StringComparer.Ordinal),
-                        new HashSet<string>(StringComparer.Ordinal),
-                        new HashSet<string>(StringComparer.Ordinal)))
-                : Task.FromException<SiteBatchReading>(failure);
-        }
-
         return SyncPreviewJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                registers == SyncRegisters.Sites
-                    ? new SyncPreviewAiming(
-                        WhisparrGeneration.V2, registers, Held: null, HeldSitesAsync)
-                    : new SyncPreviewAiming(
-                        WhisparrGeneration.V3, registers, HeldAsync, HeldSites: null)),
+                new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, HeldAsync)),
             log,
             stopping?.Token ?? TestCt);
-    }
-
-    private static Task<SyncPreviewView?> RunSitesAsync(
-        IReadOnlyList<LibrarySiteIdentity> studios,
-        SiteNumbers source,
-        HeldSites instance,
-        CancellationToken ct,
-        SyncPreviewCache? cache = null,
-        ILogger? log = null)
-    {
-        var provider = Scopes(
-            StubLibraryIdentities.OfSites(studios, UnidentifiedStudios),
-            cache ?? new SyncPreviewCache(TimeProvider.System));
-
-        return SyncPreviewJob.RunAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(
-                    WhisparrGeneration.V2,
-                    SyncRegisters.Sites,
-                    Held: null,
-                    (asked, batchCt) => global::WhisparrSync.WhisparrSync.ReduceHeldSitesAsync(
-                        source,
-                        new WhisparrBinding(WhisparrGeneration.V2, Instance, Key),
-                        instance.AskAsync,
-                        asked,
-                        batchCt))),
-            log ?? NullLogger.Instance,
-            ct);
     }
 
     private static Task<SyncPreviewView?> RunAsync(
@@ -523,11 +266,7 @@ public sealed class SyncPreviewJobTests
         return SyncPreviewJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(
-                    WhisparrGeneration.V3,
-                    SyncRegisters.Scenes,
-                    instance.AskAsync,
-                    HeldSites: null)),
+                new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, instance.AskAsync)),
             NullLogger.Instance,
             TestCt);
     }
@@ -591,83 +330,6 @@ public sealed class SyncPreviewJobTests
                         foreignIds.Where(_held.Contains)
                             .Where(_recordingNoFile.Contains)
                             .ToHashSet(StringComparer.Ordinal)));
-        }
-    }
-
-    private sealed class HeldSites(
-        IEnumerable<int> held,
-        int? failOnCall = null,
-        Action? onAsk = null,
-        IEnumerable<int>? recordingNoFile = null)
-    {
-        private readonly HashSet<int> _held = [.. held];
-
-        private readonly HashSet<int> _recordingNoFile = [.. recordingNoFile ?? []];
-
-        public List<IReadOnlyCollection<int>> Asked { get; } = [];
-
-        public Task<SitesHeld> AskAsync(
-            IReadOnlyCollection<int> siteNumbers, CancellationToken ct)
-        {
-            ct.ThrowIfCancellationRequested();
-            Asked.Add([.. siteNumbers]);
-            onAsk?.Invoke();
-
-            return Asked.Count == failOnCall
-                ? throw new HttpRequestException("nothing answered")
-                : Task.FromResult(
-                    new SitesHeld(
-                        siteNumbers.Where(_held.Contains).ToHashSet(),
-                        siteNumbers.Where(_held.Contains)
-                            .Where(_recordingNoFile.Contains)
-                            .ToHashSet()));
-        }
-    }
-
-    // With waitsForCompany a resolve is held open until as many are outstanding as the bound
-    // allows, so what the caller bounds is observable rather than timed. The wait ends on its own
-    // where that never happens, so a caller resolving one at a time fails rather than hanging.
-    private sealed class SiteNumbers(
-        IReadOnlyDictionary<string, WhisparrSiteNumber> answers, bool waitsForCompany = false)
-        : ISiteNumberPort
-    {
-        private readonly TaskCompletionSource _company =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        private readonly Lock _gate = new();
-        private int _live;
-
-        public List<string> Resolved { get; } = [];
-
-        public int MaxInFlight { get; private set; }
-
-        public async Task<WhisparrSiteNumber> ResolveSiteNumberAsync(
-            WhisparrBinding binding, string storedSiteId, CancellationToken ct)
-        {
-            var live = Interlocked.Increment(ref _live);
-            lock (_gate)
-            {
-                Resolved.Add(storedSiteId);
-                MaxInFlight = Math.Max(MaxInFlight, live);
-            }
-
-            if (live >= SyncPreviewJob.MetadataResolvesInFlight)
-            {
-                _company.TrySetResult();
-            }
-
-            if (waitsForCompany)
-            {
-                await Task.WhenAny(_company.Task, Task.Delay(TimeSpan.FromMilliseconds(250), ct))
-                    .ConfigureAwait(false);
-            }
-
-            Interlocked.Decrement(ref _live);
-            return answers.TryGetValue(storedSiteId, out var answer)
-                ? answer
-                : throw new InvalidOperationException(
-                    $"This source was given no answer for {storedSiteId}, so nothing under test "
-                        + "should be resolving it.");
         }
     }
 }

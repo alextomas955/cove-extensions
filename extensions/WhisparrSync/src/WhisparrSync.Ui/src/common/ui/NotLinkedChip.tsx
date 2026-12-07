@@ -1,7 +1,7 @@
 /**
  * What a surface draws for an entity the library holds no usable link for.
  *
- * Not a state the instance is in: the connected generation names entities in one source's
+ * Not a state the instance is in: Whisparr names entities in one source's
  * namespace, the library carries no identifier in it for this one, and so the instance was never
  * asked. Drawn rather than left blank, because a card with no badge among cards that have one
  * reads as an oversight and cannot be told from one still being read.

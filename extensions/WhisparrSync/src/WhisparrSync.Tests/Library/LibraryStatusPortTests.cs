@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Library;
@@ -101,7 +103,7 @@ public sealed class LibraryStatusPortTests
     {
         var reading = new RecordingSceneReading(status: 200, body: HeldAndMonitored);
 
-        var readings = await ReadScenesAsync(reading, Excluding(reading), SceneIdentities(1, 2, 3));
+        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1, 2, 3));
 
         Assert.Equal(1, reading.ExclusionReads);
         Assert.Equal(3, reading.SceneReads);
@@ -120,13 +122,7 @@ public sealed class LibraryStatusPortTests
         };
 
         var answered = await new LibraryStatusPort(Nothing, NullLogger.Instance)
-            .ReadSceneCardsAsync(
-                reading,
-                reading,
-                NoSceneBatch,
-                Bound(WhisparrGeneration.V3),
-                SceneIdentities(1),
-                TestCt);
+            .ReadSceneCardsAsync(reading, Bound(), SceneIdentities(1), TestCt);
 
         Assert.True(answered.AnyReadDropped);
     }
@@ -136,7 +132,7 @@ public sealed class LibraryStatusPortTests
     {
         var reading = new RecordingSceneReading(status: 200, body: HeldAndMonitored);
 
-        var readings = await ReadScenesAsync(reading, Excluding(reading), SceneIdentities(1));
+        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1));
 
         Assert.Equal(new LibraryCardReading(false, true, true), readings[1]);
     }
@@ -148,7 +144,7 @@ public sealed class LibraryStatusPortTests
     {
         var reading = new RecordingSceneReading(status: 200, body: "[]");
 
-        var readings = await ReadScenesAsync(reading, Excluding(reading), SceneIdentities(1));
+        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1));
 
         Assert.Equal(new LibraryCardReading(false, false, null, false), readings[1]);
     }
@@ -158,7 +154,7 @@ public sealed class LibraryStatusPortTests
     {
         var reading = new RecordingSceneReading(status: 200, body: HeldWithAFile);
 
-        var readings = await ReadScenesAsync(reading, Excluding(reading), SceneIdentities(1));
+        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1));
 
         Assert.Equal(new LibraryCardReading(false, true, true, true), readings[1]);
     }
@@ -168,7 +164,7 @@ public sealed class LibraryStatusPortTests
     {
         var reading = new RecordingSceneReading(status: 500, body: "");
 
-        var readings = await ReadScenesAsync(reading, Excluding(reading), SceneIdentities(1));
+        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1));
 
         Assert.Equal(new LibraryCardReading(false, null, null), readings[1]);
     }
@@ -181,22 +177,9 @@ public sealed class LibraryStatusPortTests
         var reading = new RecordingSceneReading(status: 404, body: "");
 
         var readings = await ReadScenesAsync(
-            reading, Excluding(reading, SceneIdentifier(1)), SceneIdentities(1));
+            Excluding(reading, SceneIdentifier(1)), SceneIdentities(1));
 
         Assert.Equal(new LibraryCardReading(true, false, null, false), readings[1]);
-    }
-
-    // A role answering an empty set would report every scene as one the user has not excluded,
-    // which is a fact no instance answered.
-    [Fact]
-    public async Task AGenerationHoldingNoExclusionRoleAsksNothingAndExcludesNothing()
-    {
-        var reading = new RecordingSceneReading(status: 200, body: HeldAndMonitored);
-
-        var readings = await ReadScenesAsync(reading, NoExclusionRole, SceneIdentities(1));
-
-        Assert.Equal(0, reading.ExclusionReads);
-        Assert.Equal(new LibraryCardReading(false, true, true), readings[1]);
     }
 
     [Fact]
@@ -205,7 +188,7 @@ public sealed class LibraryStatusPortTests
         var reading = new RecordingSceneReading(
             status: 200, body: HeldAndMonitored, throwOnCall: 1);
 
-        var readings = await ReadScenesAsync(reading, Excluding(reading), SceneIdentities(1, 2));
+        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1, 2));
 
         Assert.Equal(new LibraryCardReading(false, null, null), readings[1]);
         Assert.Equal(new LibraryCardReading(false, true, true), readings[2]);
@@ -234,7 +217,7 @@ public sealed class LibraryStatusPortTests
             throwOnCall: 1,
             failure: () => new TaskCanceledException());
 
-        var readings = await ReadScenesAsync(reading, Excluding(reading), SceneIdentities(1, 2));
+        var readings = await ReadScenesAsync(Excluding(reading), SceneIdentities(1, 2));
 
         Assert.Equal(new LibraryCardReading(false, null, null), readings[1]);
         Assert.Equal(new LibraryCardReading(false, true, true), readings[2]);
@@ -253,9 +236,10 @@ public sealed class LibraryStatusPortTests
             async () => await new LibraryStatusPort(Resolving, NullLogger.Instance)
                 .ReadEntityCardsAsync(
                     reading.AnswerAsync,
-                    NoEntityBatch,
+                    NoEntityBatch(),
                     WhisparrEntityKind.Studio,
-                    Bound(WhisparrGeneration.V3),
+                    Bound(),
+                    MetadataSource.StashDb,
                     [1],
                     stopping.Token));
     }
@@ -269,13 +253,7 @@ public sealed class LibraryStatusPortTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             async () => await new LibraryStatusPort(Nothing, NullLogger.Instance)
-                .ReadSceneCardsAsync(
-                    reading,
-                    reading,
-                    NoSceneBatch,
-                    Bound(WhisparrGeneration.V3),
-                    SceneIdentities(1),
-                    stopping.Token));
+                .ReadSceneCardsAsync(reading, Bound(), SceneIdentities(1), stopping.Token));
     }
 
     private static string Monitored => """{"id":7,"monitored":true}""";
@@ -289,9 +267,6 @@ public sealed class LibraryStatusPortTests
 
     private static IReadOnlyList<LibraryCardIdentity> SceneIdentities(params int[] coveIds)
         => [.. coveIds.Select(coveId => new LibraryCardIdentity(coveId, SceneIdentifier(coveId)))];
-
-    // The v2 instance declares no exclusion role at all.
-    private static IWhisparrSceneExclusionReading? NoExclusionRole => null;
 
     // Every entity is named by one identifier.
     private static IEntityIdentityPort Resolving => new FakeIdentities(IdentityResolution.At(ForeignId));
@@ -331,25 +306,28 @@ public sealed class LibraryStatusPortTests
         var reading = new RecordingSceneReading(
             status: 200, body: HeldAndMonitored, throwOnCall: 1);
 
-        await ReadScenesAsync(reading, Excluding(reading), SceneIdentities(1, 2), recorded);
+        await ReadScenesAsync(Excluding(reading), SceneIdentities(1, 2), recorded);
 
         Assert.Single(recorded.ContainedLines);
         Assert.Contains(Instance.Host, recorded.ContainedLines[0], StringComparison.Ordinal);
     }
 
     // The instance every case reads from. Its host is what a contained line names.
-    private static WhisparrBinding Bound(WhisparrGeneration generation)
-        => new(generation, Instance, ApiKey);
+    private static WhisparrBinding Bound()
+        => new(Instance, ApiKey);
 
     private static Uri Instance => new("http://whisparr.invalid");
 
     private static string ApiKey => "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
-    // The instance declares no batch role, so every card is asked about on its own. What the
+    // The batch cannot speak for the identifier, so every card is asked about on its own. What the
     // batch path does instead has tests of its own.
-    private static IWhisparrEntityBatchReading? NoEntityBatch => null;
-
-    private static IWhisparrSceneBatchReading? NoSceneBatch => null;
+    private static RecordingWhisparrClient NoEntityBatch()
+    {
+        var instance = new RecordingWhisparrClient();
+        instance.BatchCannotSpeakFor.Add(ForeignId);
+        return instance;
+    }
 
     private static async Task<IReadOnlyList<LibraryStatusRow>> ReadAsync(
         RecordingEntityReading reading,
@@ -359,9 +337,10 @@ public sealed class LibraryStatusPortTests
         => (await new LibraryStatusPort(identities, log ?? NullLogger.Instance)
             .ReadEntityCardsAsync(
                 reading.AnswerAsync,
-                NoEntityBatch,
+                NoEntityBatch(),
                 WhisparrEntityKind.Studio,
-                Bound(WhisparrGeneration.V3),
+                Bound(),
+                MetadataSource.StashDb,
                 coveIds,
                 TestCt)).Rows;
 
@@ -374,29 +353,23 @@ public sealed class LibraryStatusPortTests
 
     private static async Task<IReadOnlyDictionary<int, LibraryCardReading>> ReadScenesAsync(
         RecordingSceneReading reading,
-        IWhisparrSceneExclusionReading? exclusions,
         IReadOnlyList<LibraryCardIdentity> identities,
         ILogger? log = null)
-        => (await new LibraryStatusPort(Nothing, log ?? NullLogger.Instance).ReadSceneCardsAsync(
-            reading,
-            exclusions,
-            NoSceneBatch,
-            Bound(WhisparrGeneration.V3),
-            identities,
-            TestCt)).Readings;
+        => (await new LibraryStatusPort(Nothing, log ?? NullLogger.Instance)
+            .ReadSceneCardsAsync(reading, Bound(), identities, TestCt)).Readings;
 
     private sealed class FakeIdentities(IdentityResolution answer) : IEntityIdentityPort
     {
         public Task<IdentityResolution> ResolveAsync(
-            WhisparrEntityKind kind, int coveId, WhisparrGeneration generation, CancellationToken ct)
+            WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
             => Task.FromResult(answer);
     }
 
-    // Both scene roles sit on one recorder, so the counts a case asserts come from the same object
-    // and cannot describe two seams that were never used together.
+    // The batch answers for no scene on these pages, so every card reaches the per-scene read. The
+    // counts a case asserts come from one object and cannot describe two reads never used together.
     private sealed class RecordingSceneReading(
         int status, string body, int? throwOnCall = null, Func<Exception>? failure = null)
-        : IWhisparrSceneStatusReading, IWhisparrSceneExclusionReading
+        : DelegatingWhisparrClient(new RecordingWhisparrClient())
     {
         private IReadOnlySet<string> _excluded = new HashSet<string>(StringComparer.Ordinal);
 
@@ -404,17 +377,19 @@ public sealed class LibraryStatusPortTests
 
         public int ExclusionReads { get; private set; }
 
+        public bool ExclusionListDoesNotArrive { get; init; }
+
         public void Excludes(params string[] excluded)
             => _excluded = new HashSet<string>(excluded, StringComparer.Ordinal);
 
-        public Task<WhisparrResponse> ReadEntityPresenceAsync(
-            WhisparrEntityKind kind,
-            string foreignId,
-            CancellationToken ct)
-            => throw new InvalidOperationException(
-                "The scene card path probes no entity: a page of cards names no entity they sit under.");
+        public override Task<WhisparrHeldCards> ReadHeldSceneCardsAsync(
+            IReadOnlyList<string> foreignIds, CancellationToken ct)
+            => Task.FromResult(
+                new WhisparrHeldCards(
+                    new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal),
+                    new HashSet<string>(foreignIds, StringComparer.Ordinal)));
 
-        public Task<WhisparrResponse> ReadSceneByRemoteIdAsync(
+        public override Task<WhisparrResponse> ReadSceneByRemoteIdAsync(
             string remoteId, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -425,15 +400,7 @@ public sealed class LibraryStatusPortTests
                 : Task.FromResult(new WhisparrResponse(status, "application/json", body));
         }
 
-        public Task<ScenesHeld> ReduceHeldScenesAsync(
-            IReadOnlyCollection<string> foreignIds,
-            CancellationToken ct)
-            => throw new InvalidOperationException(
-                "This surface asks about one scene at a time and never about a batch of them.");
-
-        public bool ExclusionListDoesNotArrive { get; init; }
-
-        public Task<SceneExclusionReading> ReduceExclusionsAsync(
+        public override Task<SceneExclusionReading> ReduceExclusionsAsync(
             IReadOnlyCollection<string> providerSceneIds,
             CancellationToken ct)
         {
@@ -450,12 +417,6 @@ public sealed class LibraryStatusPortTests
                     new HashSet<string>(
                         providerSceneIds.Where(_excluded.Contains), StringComparer.Ordinal)));
         }
-
-        public Task<SceneExclusionLookup> FindSceneExclusionAsync(
-            string foreignId, CancellationToken ct)
-            => throw new NotSupportedException(
-                "The card path asks about a page of scenes at once and never for one exclusion "
-                    + "row's own identifier.");
     }
 
     // Keeps the contained-request lines, by event id, as a sink would write them.

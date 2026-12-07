@@ -17,10 +17,8 @@ internal sealed record AddDefaultsResolution(AddDefaults? Defaults, MonitorRefus
 // The profile is the first one the instance offered, in the order it offered them. A sort would
 // make the choice depend on this code rather than on the instance.
 //
-// An empty or unreadable list of either refuses before anything is sent. v3 accepts a quality
-// profile id of zero, echoes it back, and the entity then monitors and can never acquire anything.
-// A missing library root, which a fresh instance has, makes v3's add answer a conflict carrying a
-// full stack trace.
+// An empty or unreadable list of either refuses before anything is sent. The instance refuses an
+// add naming quality profile id zero, and a fresh instance declares no library root to name.
 internal static class AddDefaultsProjector
 {
     /// <summary>

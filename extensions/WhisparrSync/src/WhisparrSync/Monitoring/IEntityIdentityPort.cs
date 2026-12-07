@@ -1,8 +1,9 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>The identifier one entity is known by in a generation's namespace, or why it has none.</summary>
+/// <summary>The identifier one entity is known by in a metadata source's namespace, or why it has none.</summary>
 /// <param name="ForeignId">The identifier to name the entity by, or null on a refusal.</param>
 /// <param name="Refusal">Why there is none, or <see cref="MonitorRefusalKind.None"/>.</param>
 public sealed record IdentityResolution(string? ForeignId, MonitorRefusalKind Refusal)
@@ -27,7 +28,7 @@ public sealed record IdentityResolution(string? ForeignId, MonitorRefusalKind Re
 }
 
 /// <summary>
-/// Reads the identifier an entity is known by in the connected generation's metadata namespace.
+/// Reads the identifier an entity is known by in the connected instance's metadata namespace.
 /// </summary>
 /// <remarks>
 /// The only source of an outbound identifier. No caller supplies one, so aiming this extension's
@@ -37,16 +38,16 @@ public interface IEntityIdentityPort
 {
     /// <summary>
     /// What the <paramref name="kind"/> entity <paramref name="coveId"/> names is known as in
-    /// <paramref name="generation"/>'s namespace.
+    /// <paramref name="source"/>'s namespace.
     /// </summary>
     /// <remarks>
-    /// The namespace is the connected generation's. The two generations identify entities in
-    /// namespaces neither shares, so a row in one is no identity in the other.
+    /// The two sources identify entities in namespaces neither shares, so a row in one is no
+    /// identity in the other.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="kind"/> is not a kind this product expresses. A kind resolving to another
     /// kind's identity table would aim this extension's credential at an unrelated entity.
     /// </exception>
     Task<IdentityResolution> ResolveAsync(
-        WhisparrEntityKind kind, int coveId, WhisparrGeneration generation, CancellationToken ct);
+        WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct);
 }

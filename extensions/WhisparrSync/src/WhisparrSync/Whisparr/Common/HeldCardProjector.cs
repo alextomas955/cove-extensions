@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -19,7 +18,9 @@ internal static class HeldCardProjector
     /// <remarks>
     /// Matched without regard to case: an identifier is a hexadecimal uuid and each side stored its
     /// own spelling. A row is read off its stash id, falling back to its foreign id, because both
-    /// carry the same uuid and which one an instance fills in varies by resource.
+    /// carry the same uuid and which one an instance fills in varies by resource. A movie or jav
+    /// item is skipped: only a scene row answers for a scene card, and a studio or performer row
+    /// carries no item type.
     /// </remarks>
     /// <returns>Null where the answer is not a list of rows at all.</returns>
     internal static IReadOnlyDictionary<string, WhisparrHeldCard>? ByForeignId(
@@ -44,7 +45,7 @@ internal static class HeldCardProjector
         var found = new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
-            if (row is not JsonObject entry)
+            if (row is not JsonObject entry || !WhisparrPayloadReader.IsSceneOrUntyped(entry))
             {
                 continue;
             }
@@ -57,57 +58,6 @@ internal static class HeldCardProjector
         }
 
         return found;
-    }
-
-    /// <summary>
-    /// What the instance holds for the one site a lookup answered, or null where it holds none.
-    /// </summary>
-    /// <remarks>
-    /// The lookup answers the instance's own row for a site it holds, so a positive id is the
-    /// instance stating presence. A site it does not hold is answered from the metadata source and
-    /// carries no id, which is an absence rather than a refusal.
-    /// <para>
-    /// Ordered by the lookup's own relevance and asked by an exact identifier, so the first entry is
-    /// the site asked about.
-    /// </para>
-    /// </remarks>
-    internal static SiteLookupReading FromSiteLookup(string? body)
-    {
-        if (AsArray(body) is not { } rows)
-        {
-            // Not a list of sites at all. Read as an absence it would report a site the instance
-            // never spoke about as one it holds none of.
-            return SiteLookupReading.Unreadable;
-        }
-
-        if (rows.Count == 0
-            || rows[0] is not JsonObject site
-            || site["id"] is not JsonValue numbered
-            || !numbered.TryGetValue<int>(out var rowId)
-            || rowId <= 0)
-        {
-            return SiteLookupReading.HoldsNone;
-        }
-
-        // A site row carries no file of its own: what it holds is scenes, and a scene's own row
-        // answers that. Left unestablished rather than answered false.
-        return SiteLookupReading.Holding(new WhisparrHeldCard(Flag(site, "monitored"), null));
-    }
-
-    /// <summary>The term the site lookup is asked with for <paramref name="foreignId"/>.</summary>
-    /// <remarks>
-    /// A number the metadata source issued is asked for under the prefix the lookup reads as that
-    /// source's own id, which it answers from its own rows without reaching the source at all. Any
-    /// other spelling is passed through as the search term it is.
-    /// </remarks>
-    internal static string SiteLookupTerm(string foreignId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
-
-        return int.TryParse(foreignId, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-            && number > 0
-                ? $"tpdb:{foreignId}"
-                : foreignId;
     }
 
     private static JsonArray? AsArray(string? body)

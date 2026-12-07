@@ -25,7 +25,6 @@ public sealed class WhisparrSyncOpenApiDocumentTests : ExtensionOpenApiDocumentT
         typeof(WhisparrEntityKind),
         typeof(MonitorRefusalKind),
         typeof(ReflectOwnedSkipReason),
-        typeof(WhisparrCapability),
         typeof(SceneRefusalKind),
         typeof(SceneBatchVerb),
         typeof(FolderAgreementRefusal),

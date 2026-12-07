@@ -31,13 +31,10 @@ const { MissingEntryDialog } = await import("./MissingEntryDialog");
 
 const EVERY_MODE: MissingEntryMode[] = ["trackOnly", "monitorNewReleases", "monitorAllScenes"];
 
-async function open(chosen: (mode: MissingEntryMode | null) => void, oneWayDoor = true) {
+async function open(chosen: (mode: MissingEntryMode | null) => void) {
   await render(
     createElement(MissingEntryDialog, {
-      choice: missingEntryChoice({
-        modes: EVERY_MODE,
-        scopeChangeIsRetroactive: oneWayDoor ? false : true,
-      }),
+      choice: missingEntryChoice({ modes: EVERY_MODE }),
       onChoose: chosen,
     }),
   );
@@ -82,15 +79,4 @@ test("answers the back-catalogue row only once the confirmation is accepted", as
   await press(document.querySelectorAll('[role="dialog"] button')[0]);
 
   expect(answers).toEqual(["monitorAllScenes"]);
-});
-
-test("leaves the one-way door out of the confirmation where a scope change undoes it", async () => {
-  await open(() => undefined, false);
-
-  await press(rows()[2]);
-
-  const message = document.querySelector('[role="dialog"]')?.textContent ?? "";
-
-  expect(message).toContain("This monitors every scene Whisparr already lists");
-  expect(message).not.toContain("does not undo this");
 });

@@ -244,7 +244,6 @@ export const row = {
   label: `Does the ${PROVIDER_NAME} credential Cove stores authenticate on ${REST_ORIGIN}?`,
   requires: {
     cove: false,
-    whisparr: [],
     seedHistory: false,
     support: [],
     rootFolder: false,

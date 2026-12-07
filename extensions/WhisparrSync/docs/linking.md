@@ -16,11 +16,10 @@ and as part of a library run from the **Whisparr Sync** settings tab.
 
 Most of this hands the files to Whisparr to take in, and two of Whisparr's own settings decide
 whether it can. Turn them the right way before you press **Reflect owned**, before you turn
-monitoring on, and before a library run on Whisparr v3 (Eros). Both live in Whisparr, under
+monitoring on, and before a library run. Both live in Whisparr, under
 **Settings → Media Management**.
 
-1. Turn **Rename Movies** and **Rename Scenes** off, on Whisparr v3 (Eros), in the **Movie Naming**
-   section. On Whisparr v2 the one switch is **Rename Episodes**, in the **Episode Naming** section.
+1. Turn **Rename Movies** and **Rename Scenes** off, in the **Movie Naming** section.
 2. Leave **Use Hardlinks instead of Copy** on. It is on in a fresh Whisparr.
 
 With renaming on, Whisparr moves what it takes in out of the folder it was handed, so Cove sends it
@@ -53,8 +52,8 @@ rename it, so renaming your own file never makes a second copy appear in Whispar
 
 ## What appears in your library folders
 
-At the top of each library folder that holds files being linked, Cove creates one folder:
-`.wsync-v3` for Whisparr v3 (Eros), or `.wsync-v2` for Whisparr v2. Inside it is one folder per
+At the top of each library folder that holds files being linked, Cove creates one folder named
+`.wsync`. Inside it is one folder per
 entry Whisparr holds, named for the identifier Whisparr knows that entry by, and inside each of
 those is one second name per file you own for it.
 
@@ -65,9 +64,9 @@ Cove's own library scan never looks inside it. The folder carries a `.coveignore
 line is `*`, which is how Cove is told to skip everything below a folder, so the second names never
 turn up in your library as duplicates.
 
-**Whisparr builds folders in there too.** Once an entry is registered inside `.wsync-v3` or
-`.wsync-v2`, anything Whisparr imports for that entry lands in a folder Whisparr composes for itself
-under the same place, named its own way. So folders will appear in there that Cove did not make.
+**Whisparr builds folders in there too.** Once an entry is registered inside `.wsync`, anything
+Whisparr imports for that entry lands in a folder Whisparr composes for itself under the same place,
+named its own way. So folders will appear in there that Cove did not make.
 
 ## When you rename, move or delete a file
 

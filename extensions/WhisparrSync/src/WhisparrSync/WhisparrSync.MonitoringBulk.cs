@@ -149,11 +149,11 @@ public sealed partial class WhisparrSync
             : await acting.RunAsync(scopes, progress, ct).ConfigureAwait(false);
 
         // The instance the run reached, which is null when nothing resolved. With no instance there
-        // is no generation to file readings under, and there are none to file.
-        if (acting?.Target.Resolved?.Binding.Generation is { } generation)
+        // are no readings to file.
+        if (acting?.Target.Resolved is not null)
         {
             await RecordRootReadingsAsync(
-                scopes, generation, acting.Linking.AddressRefusals, acting.Linking.AddressedRoots)
+                scopes, acting.Linking.AddressRefusals, acting.Linking.AddressedRoots)
                 .ConfigureAwait(false);
         }
 
@@ -206,7 +206,6 @@ public sealed partial class WhisparrSync
                     coveId,
                     resolved,
                     services.GetRequiredService<IEntityIdentityPort>(),
-                    SearchGrabbingOn(resolved) is not null,
                     owner._log,
                     entityCt).ConfigureAwait(false);
 
@@ -220,13 +219,8 @@ public sealed partial class WhisparrSync
                 return MonitorRefusalKind.NotConfigured;
             }
 
-            if (SearchGrabbingOn(resolved) is not { } grabbing)
-            {
-                return MonitorRefusalKind.CapabilityAbsentOnThisGeneration;
-            }
-
             var searched = await ContainedAsync(
-                () => grabbing.SearchMonitoredAsync(kind, entityIds, runCt),
+                () => resolved.Reads.SearchMonitoredAsync(kind, entityIds, runCt),
                 resolved,
                 owner._log,
                 runCt).ConfigureAwait(false);
@@ -259,8 +253,7 @@ public sealed partial class WhisparrSync
         }
 
         // The same path the single-entity route takes, so a selection cannot behave differently from
-        // a click. A verb the connected generation cannot honour is refused per entity there rather
-        // than failing the batch.
+        // a click. A refusal is answered per entity there rather than failing the batch.
         private async Task<EntityMonitoringView> ActOnResolvedAsync(
             IServiceProvider services,
             int coveId,
@@ -324,7 +317,6 @@ public sealed partial class WhisparrSync
         private ReflectOwnedAiming? _through;
         private ReflectOwnedSkipReason? _skipped;
         private bool _aimed;
-        private bool _reached;
         private int _filesAttached;
         private int _foldersRefused;
         private int _entriesLeftUnderAnotherRoot;
@@ -338,9 +330,9 @@ public sealed partial class WhisparrSync
 
         internal IReadOnlyList<string> AddressedRoots => [.. _addressedRoots];
 
-        // Null where no generation offered the linking role at all, which the summary states as an
-        // absence rather than as a run that linked nothing.
-        internal MonitorBulkLinking? Summary => _reached
+        // Null where no instance was reached to aim at, which the summary states as an absence
+        // rather than as a run that linked nothing.
+        internal MonitorBulkLinking? Summary => _aimed
             ? new MonitorBulkLinking(
                 _skipped,
                 _filesAttached,
@@ -379,17 +371,11 @@ public sealed partial class WhisparrSync
             }
 
             _aimed = true;
-            if (ReflectOwnedActingOn(resolved) is not { } acting)
-            {
-                return;
-            }
-
-            _reached = true;
-            var decision = await owner.ReflectOwnedDecisionAsync(resolved, acting, ct)
+            var decision = await owner.ReflectOwnedDecisionAsync(resolved, ct)
                 .ConfigureAwait(false);
             _skipped = decision.Reason;
             _through = decision.Act
-                ? owner.AimedAt(resolved, acting, services)
+                ? owner.AimedAt(resolved, services)
                 : null;
         }
 

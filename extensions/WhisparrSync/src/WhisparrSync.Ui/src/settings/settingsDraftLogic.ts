@@ -8,23 +8,20 @@
 import type {
   KeyWriteSignal,
   UpgradeBehavior,
-  WhisparrSyncGenerationSaveRequest,
+  WhisparrSyncConnectionSaveRequest,
   WhisparrSyncSettingsSaveRequest,
   WhisparrSyncSettingsView,
 } from "../wire";
 import {
   FIELD_NAME_ADDRESS,
   FIELD_NAME_API_KEY,
-  FIELD_NAME_GENERATION,
   FIELD_NAME_UPGRADE_BEHAVIOR,
-  SAVING_THE_GENERATION_RELOADS,
   unsavedFieldsSentence,
 } from "../common/ui/copy";
-import { isAddressEdit, valuesForCard, type CardGeneration } from "./connectLogic";
+import { isAddressEdit } from "./connectLogic";
 
 /** Everything the page's plain settings controls hold, and everything one save writes. */
 export interface SettingsDraft {
-  readonly generation: CardGeneration;
   readonly address: string;
   /** The key typed this session. Blank leaves the stored key alone. */
   readonly apiKey: string;
@@ -35,26 +32,21 @@ export interface SettingsDraft {
 }
 
 /** A draft member that differs from what is stored. */
-export type UnsavedField = "generation" | "address" | "apiKey" | "upgradeBehavior";
+export type UnsavedField = "address" | "apiKey" | "upgradeBehavior";
 
 /** In the order the page draws the controls that hold them. */
-const FIELD_ORDER: readonly UnsavedField[] = ["generation", "address", "apiKey", "upgradeBehavior"];
+const FIELD_ORDER: readonly UnsavedField[] = ["address", "apiKey", "upgradeBehavior"];
 
 const FIELD_NAMES: Record<UnsavedField, string> = {
-  generation: FIELD_NAME_GENERATION,
   address: FIELD_NAME_ADDRESS,
   apiKey: FIELD_NAME_API_KEY,
   upgradeBehavior: FIELD_NAME_UPGRADE_BEHAVIOR,
 };
 
-/** The draft a generation's stored values seed. */
-export function draftFor(
-  view: WhisparrSyncSettingsView,
-  generation: CardGeneration,
-): SettingsDraft {
+/** The draft the stored values seed. */
+export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
   return {
-    generation,
-    address: valuesForCard(view, generation)?.address ?? "",
+    address: view.connection.address,
     apiKey: "",
     keyCleared: false,
     upgradeBehavior: view.upgradeBehavior,
@@ -73,10 +65,8 @@ export function unsavedFields(
   if (view === null) {
     return [];
   }
-  const stored = valuesForCard(view, draft.generation);
   const differs: Record<UnsavedField, boolean> = {
-    generation: draft.generation !== view.selectedGeneration,
-    address: isAddressEdit(stored?.address ?? "", draft.address),
+    address: isAddressEdit(view.connection.address, draft.address),
     apiKey: draft.keyCleared || draft.apiKey !== "",
     upgradeBehavior:
       draft.upgradeBehavior !== null && draft.upgradeBehavior !== view.upgradeBehavior,
@@ -89,17 +79,15 @@ export function unsavedSummary(fields: readonly UnsavedField[]): string {
   if (fields.length === 0) {
     return "";
   }
-  const sentence = unsavedFieldsSentence(fields.map((field) => FIELD_NAMES[field]));
-  return fields.includes("generation") ? `${sentence} ${SAVING_THE_GENERATION_RELOADS}` : sentence;
+  return unsavedFieldsSentence(fields.map((field) => FIELD_NAMES[field]));
 }
 
 /**
  * The body one save sends, built from the unsaved members alone.
  *
- * The generation the draft does not name is always null, and the one it does is sent only when its
- * address or its key is unsaved, so a save of some other field writes neither stored connection. A
- * blank key field is a request to keep the stored key, and the key never travels on either of the
- * other two signals.
+ * The connection is sent only when its address or its key is unsaved, so a save of some other field
+ * leaves the stored connection alone. A blank key field is a request to keep the stored key, and
+ * the key never travels on either of the other two signals.
  */
 export function writeRequestFor(
   view: WhisparrSyncSettingsView | null,
@@ -107,15 +95,13 @@ export function writeRequestFor(
 ): WhisparrSyncSettingsSaveRequest {
   const unsaved = unsavedFields(view, draft);
   const keyWrite = keyWriteFor(draft);
-  const half: WhisparrSyncGenerationSaveRequest | null =
+  const connection: WhisparrSyncConnectionSaveRequest | null =
     unsaved.includes("address") || unsaved.includes("apiKey")
       ? { address: draft.address, keyWrite, apiKey: keyWrite === "replace" ? draft.apiKey : null }
       : null;
 
   return {
-    selectedGeneration: draft.generation,
-    v3: draft.generation === "v3" ? half : null,
-    v2: draft.generation === "v2" ? half : null,
+    connection,
     upgradeBehavior: unsaved.includes("upgradeBehavior") ? draft.upgradeBehavior : null,
   };
 }
@@ -140,12 +126,9 @@ export function testsStoredConnection(
   view: WhisparrSyncSettingsView | null,
   draft: SettingsDraft,
 ): boolean {
-  const stored = valuesForCard(view, draft.generation);
-  if (!stored?.keyIsSet) {
+  if (view?.connection.keyIsSet !== true) {
     return false;
   }
   const unsaved = unsavedFields(view, draft);
-  return (
-    !unsaved.includes("generation") && !unsaved.includes("address") && !unsaved.includes("apiKey")
-  );
+  return !unsaved.includes("address") && !unsaved.includes("apiKey");
 }

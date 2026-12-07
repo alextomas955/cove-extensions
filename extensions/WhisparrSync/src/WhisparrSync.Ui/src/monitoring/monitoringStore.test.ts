@@ -17,13 +17,10 @@ const SECOND: MonitoredEntity = { kind: "studio", coveId: 2 };
 function view(monitored: boolean): EntityMonitoringView {
   return {
     kind: "studio",
-    generation: "v3",
     present: monitored,
     monitored,
     refusal: "none",
-    capabilities: ["monitorStudio"],
     scope: null,
-    scopeChangeIsRetroactive: false,
   };
 }
 

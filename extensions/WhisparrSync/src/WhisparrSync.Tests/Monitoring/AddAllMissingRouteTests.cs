@@ -58,29 +58,8 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(MonitorRefusalKind.None, enqueued.Refusal);
     }
 
-    // The capability table is the evidence. A handler asking which generation is connected would
-    // answer the same refusal here and go on answering it after the generation gained a route.
     [Fact]
-    public async Task V2RefusesFromTheAbsentRegistrationRatherThanAVersionCheck()
-    {
-        Assert.DoesNotContain(
-            WhisparrCapability.RegisterMissingScenes,
-            GenerationCapabilities.CapabilitiesOf(WhisparrGeneration.V2));
-
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
-
-        Assert.Equal(MonitorRefusalKind.CapabilityAbsentOnThisGeneration, enqueued.Refusal);
-        Assert.Null(enqueued.JobId);
-        Assert.Empty(host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    [Fact]
-    public async Task AnEntityCarryingNoIdentityIsRefusedWithNothingSentOutbound()
+    public async Task AnEntityCarryingNoIdentityIsRefusedHavingReadOnlyTheSource()
     {
         await using var host = await HoldingHost();
         var studioId = await host.SeedStudioAsync(null, null);
@@ -89,7 +68,7 @@ public sealed class AddAllMissingRouteTests
 
         Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, enqueued.Refusal);
         Assert.Null(enqueued.JobId);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
         Assert.Empty(host.Jobs.Enqueued);
     }
 
@@ -103,11 +82,11 @@ public sealed class AddAllMissingRouteTests
 
         Assert.Equal(MonitorRefusalKind.InstanceHoldsNoSuchEntity, enqueued.Refusal);
         Assert.Null(enqueued.JobId);
-        Assert.DoesNotContain(nameof(IWhisparrMissingSceneActing.AddSceneAsync), host.Client.Verbs);
+        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.Empty(host.Jobs.Enqueued);
     }
 
-    // This generation accepts a quality profile id of zero, echoes it back and then never acquires
+    // The instance accepts a quality profile id of zero, echoes it back and then never acquires
     // anything, so refusing here is the only guard there is.
     [Fact]
     public async Task AnInstanceOfferingNoQualityProfileIsRefusedBeforeAnySceneIsSent()
@@ -121,7 +100,7 @@ public sealed class AddAllMissingRouteTests
 
         Assert.Equal(MonitorRefusalKind.NoQualityProfile, enqueued.Refusal);
         Assert.Null(enqueued.JobId);
-        Assert.DoesNotContain(nameof(IWhisparrMissingSceneActing.AddSceneAsync), host.Client.Verbs);
+        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.Empty(host.Jobs.Enqueued);
     }
 
@@ -137,7 +116,7 @@ public sealed class AddAllMissingRouteTests
 
         Assert.Equal(MonitorRefusalKind.NoRootFolder, enqueued.Refusal);
         Assert.Null(enqueued.JobId);
-        Assert.DoesNotContain(nameof(IWhisparrMissingSceneActing.AddSceneAsync), host.Client.Verbs);
+        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.Empty(host.Jobs.Enqueued);
     }
 
@@ -171,9 +150,9 @@ public sealed class AddAllMissingRouteTests
     public async Task TheEnqueuedRunOffersEachIdentifiedSceneOnceAndRefreshesTheCatalogueOnce()
     {
         await using var host = await HoldingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.RefreshCatalogueAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.RefreshCatalogueAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrMissingSceneActing.AddSceneAsync), MonitorHost.Json(201, """{"id":31}"""));
+            nameof(IWhisparrClient.AddSceneAsync), MonitorHost.Json(201, """{"id":31}"""));
         var studioId = await SeededStudio(host);
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
@@ -186,11 +165,11 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(
             [FirstScene, SecondScene],
             host.Client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync))
+                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
                 .Select(call => call.ForeignId));
         var refresh = Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrMissingSceneActing.RefreshCatalogueAsync));
+            call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
         Assert.Equal(9, refresh.EntityId);
         Assert.Equal(WhisparrEntityKind.Studio, refresh.Kind);
         Assert.Contains(progress.Reports, report => report.SubTask is not null);
@@ -202,9 +181,9 @@ public sealed class AddAllMissingRouteTests
     public async Task AnIdentifierACallerPutInABodyReachesNoOutboundRequest()
     {
         await using var host = await HoldingHost();
-        host.Client.Answering(nameof(RecordingWhisparrCore.RefreshCatalogueAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.RefreshCatalogueAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrMissingSceneActing.AddSceneAsync), MonitorHost.Json(201, """{"id":31}"""));
+            nameof(IWhisparrClient.AddSceneAsync), MonitorHost.Json(201, """{"id":31}"""));
         var studioId = await SeededStudio(host);
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
 
@@ -232,18 +211,18 @@ public sealed class AddAllMissingRouteTests
         await host.AddAllMissingViewAsync("studio", studioId);
         await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
 
-        Assert.DoesNotContain(nameof(IWhisparrMissingSceneActing.AddSceneAsync), host.Client.Verbs);
+        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.DoesNotContain(
-            nameof(IWhisparrMissingSceneActing.RefreshCatalogueAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
     }
 
     private static async Task<MonitorHost> HoldingHost()
     {
         var host = await MonitorHost.CreateAsync();
         host.Client
-            .Answering(nameof(IWhisparrStudioActing.ReadStudioAsync), MonitorHost.Json(200, HeldStudio))
+            .Answering(nameof(IWhisparrClient.ReadStudioAsync), MonitorHost.Json(200, HeldStudio))
             .Answering(
-                nameof(IWhisparrPerformerActing.ReadPerformerAsync),
+                nameof(IWhisparrClient.ReadPerformerAsync),
                 MonitorHost.Json(200, HeldPerformer));
         return host;
     }

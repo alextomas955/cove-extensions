@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.Linking;
@@ -10,31 +9,24 @@ public sealed class TreePathGuardTests
     private static readonly FileIdentity Scene = new(114, 544903);
 
     [Fact]
-    public void EachGenerationHasItsOwnTreeAtTheTopOfACoveRoot()
-    {
-        var v3 = TreePathGuard.TreeRootUnder(CoveRoot, WhisparrGeneration.V3);
-        var v2 = TreePathGuard.TreeRootUnder(CoveRoot, WhisparrGeneration.V2);
-
-        Assert.Equal("/data/.wsync-v3", v3);
-        Assert.Equal("/data/.wsync-v2", v2);
-        Assert.NotEqual(v2, v3);
-    }
+    public void TheTreeIsAtTheTopOfACoveRoot()
+        => Assert.Equal("/data/.wsync", TreePathGuard.TreeRootUnder(CoveRoot));
 
     [Fact]
     public void AnIdentifierAFolderNameCanCarryIsTheFolderName()
     {
         Assert.Equal(
-            "/data/.wsync-v3/tt1234567",
-            TreePathGuard.EntityFolderIn("/data/.wsync-v3", "tt1234567"));
+            "/data/.wsync/tt1234567",
+            TreePathGuard.EntityFolderIn("/data/.wsync", "tt1234567"));
     }
 
     [Fact]
     public void AnIdentifierAFolderNameCannotCarryIsReplacedAndMarked()
     {
-        var folder = TreePathGuard.EntityFolderIn("/data/.wsync-v3", "studio/one:two");
+        var folder = TreePathGuard.EntityFolderIn("/data/.wsync", "studio/one:two");
 
         Assert.NotNull(folder);
-        var name = folder["/data/.wsync-v3/".Length..];
+        var name = folder["/data/.wsync/".Length..];
         Assert.StartsWith("studio-one-two-", name, StringComparison.Ordinal);
         Assert.DoesNotContain('/', name);
         Assert.DoesNotContain(':', name);
@@ -46,8 +38,8 @@ public sealed class TreePathGuardTests
     [InlineData("a.b", "a b")]
     public void TwoIdentifiersThatSpellAlikeOnceReplacedStillLandApart(string first, string second)
         => Assert.NotEqual(
-            TreePathGuard.EntityFolderIn("/data/.wsync-v3", first),
-            TreePathGuard.EntityFolderIn("/data/.wsync-v3", second));
+            TreePathGuard.EntityFolderIn("/data/.wsync", first),
+            TreePathGuard.EntityFolderIn("/data/.wsync", second));
 
     [Fact]
     public void TwoLongIdentifiersDifferingPastTheCapStillLandApart()
@@ -55,8 +47,8 @@ public sealed class TreePathGuardTests
         var shared = new string('a', 200);
 
         Assert.NotEqual(
-            TreePathGuard.EntityFolderIn("/data/.wsync-v3", shared + "one"),
-            TreePathGuard.EntityFolderIn("/data/.wsync-v3", shared + "two"));
+            TreePathGuard.EntityFolderIn("/data/.wsync", shared + "one"),
+            TreePathGuard.EntityFolderIn("/data/.wsync", shared + "two"));
     }
 
     // A folder name the platform reads as the folder above or as the folder itself would put an
@@ -66,22 +58,22 @@ public sealed class TreePathGuardTests
     [InlineData("..")]
     public void AnIdentifierNamingAFolderRatherThanASpellingGetsOneOfItsOwn(string remoteId)
     {
-        var folder = TreePathGuard.EntityFolderIn("/data/.wsync-v3", remoteId);
+        var folder = TreePathGuard.EntityFolderIn("/data/.wsync", remoteId);
 
         Assert.NotNull(folder);
-        Assert.StartsWith("/data/.wsync-v3/", folder, StringComparison.Ordinal);
-        Assert.NotEqual("/data/.wsync-v3", folder);
+        Assert.StartsWith("/data/.wsync/", folder, StringComparison.Ordinal);
+        Assert.NotEqual("/data/.wsync", folder);
     }
 
     [Fact]
     public void ALinkIsNamedForTheIdentityOfTheFileAndKeepsItsExtension()
     {
         var first = TreePathGuard.LinkPathIn(
-            "/data/.wsync-v3/tt1234567", Scene, "/data/studio/Scene Title (2019).mp4");
+            "/data/.wsync/tt1234567", Scene, "/data/studio/Scene Title (2019).mp4");
         var renamed = TreePathGuard.LinkPathIn(
-            "/data/.wsync-v3/tt1234567", Scene, "/data/elsewhere/Something Else.mp4");
+            "/data/.wsync/tt1234567", Scene, "/data/elsewhere/Something Else.mp4");
 
-        Assert.Equal("/data/.wsync-v3/tt1234567/72-85087.mp4", first);
+        Assert.Equal("/data/.wsync/tt1234567/72-85087.mp4", first);
         Assert.Equal(first, renamed);
     }
 
@@ -103,21 +95,22 @@ public sealed class TreePathGuardTests
         => Assert.False(TreePathGuard.IsComposedName(name, Scene));
 
     [Theory]
-    [InlineData("/data/.wsync-v3/tt1234567/72-85087.mp4")]
-    [InlineData("/data2/.wsync-v2/studio/72-85087.mp4")]
-    public void APathBelowAGenerationsTreeIsInsideATree(string path)
+    [InlineData("/data/.wsync/tt1234567/72-85087.mp4")]
+    [InlineData("/data2/.wsync/studio/72-85087.mp4")]
+    public void APathBelowATreeIsInsideATree(string path)
         => Assert.True(TreePathGuard.IsInsideATree(path, ["/data", "/data2"]));
 
     // A tree is at the top of a Cove root and nowhere else, so a reader's own folder of that name
     // is a library folder like any other.
     [Theory]
-    [InlineData("/data/studio/.wsync-v3/scene.mp4")]
+    [InlineData("/data/studio/.wsync/scene.mp4")]
     [InlineData("/data/studio/scene.mp4")]
-    [InlineData("/elsewhere/.wsync-v3/scene.mp4")]
+    [InlineData("/elsewhere/.wsync/scene.mp4")]
+    [InlineData("/data/.wsync-other/scene.mp4")]
     public void APathAnywhereElseIsNotInsideATree(string path)
         => Assert.False(TreePathGuard.IsInsideATree(path, ["/data", "/data2"]));
 
     [Fact]
     public void TheIgnoreFileSitsAtTheTreeRoot()
-        => Assert.Equal("/data/.wsync-v3/.coveignore", TreePathGuard.IgnoreFileIn("/data/.wsync-v3"));
+        => Assert.Equal("/data/.wsync/.coveignore", TreePathGuard.IgnoreFileIn("/data/.wsync"));
 }

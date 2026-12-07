@@ -6,8 +6,8 @@ namespace WhisparrSync.Connection;
 /// </summary>
 /// <remarks>
 /// A storage type, not a domain model: nothing outside <c>CallbackSecretPort</c> and the model
-/// configuration should name it. Separate from the credential table, which holds keys the operator
-/// supplied per generation; this holds one this product minted for itself, per install.
+/// configuration should name it. Separate from the credential table, which holds the key the operator
+/// supplied; this holds one this product minted for itself, per install.
 /// </remarks>
 public sealed class WhisparrSecretEntity
 {

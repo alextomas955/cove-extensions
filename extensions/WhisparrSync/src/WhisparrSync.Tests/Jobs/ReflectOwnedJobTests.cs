@@ -4,6 +4,7 @@ using Cove.Core.Auth;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
@@ -198,7 +199,6 @@ public sealed class ReflectOwnedJobTests
         => (_, _) => Task.FromResult(
             new ReflectOwnedAim(
                 new ReflectOwnedAiming(
-                    WhisparrGeneration.V3,
                     (folder, _) => Task.FromResult(
                         new AddressedFolder(folder, null, "/config/library", [])),
                     read,
@@ -246,7 +246,7 @@ public sealed class ReflectOwnedJobTests
         public Task<MonitorIdentity> ResolveAsync(
             WhisparrEntityKind kind,
             int coveId,
-            WhisparrGeneration generation,
+            MetadataSource source,
             CancellationToken ct)
             => Task.FromResult(MonitorIdentity.Unmatched);
     }
@@ -281,15 +281,13 @@ public sealed class ReflectOwnedJobTests
 
     private sealed class NoDeclaredRoots : IReportedRootPort
     {
-        public Task<IReadOnlyList<string>?> ReadAsync(
-            WhisparrGeneration generation, CancellationToken ct)
+        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<string>?>([]);
     }
 
     private sealed class UnreadableRoots : IReportedRootPort
     {
-        public Task<IReadOnlyList<string>?> ReadAsync(
-            WhisparrGeneration generation, CancellationToken ct)
+        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<string>?>(null);
     }
 }

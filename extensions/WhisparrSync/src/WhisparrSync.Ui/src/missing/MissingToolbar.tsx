@@ -23,6 +23,7 @@ import {
   MISSING_SEARCH_PLACEHOLDER,
   MISSING_SORT_MENU,
   MISSING_TAB_HEADING,
+  THE_METADATA_SOURCE,
   countLine,
   facetCoversEverything,
   monitorAllConfirmation,
@@ -235,7 +236,7 @@ export function MissingToolbar({
               confirmLabel={MISSING_MONITOR_ALL}
               message={monitorAllConfirmation(
                 catalogue.view.catalogueSize,
-                catalogue.view.providerName,
+                catalogue.view.providerName ?? THE_METADATA_SOURCE,
               )}
               onConfirm={() => {
                 onMonitorAll();

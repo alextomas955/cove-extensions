@@ -165,23 +165,17 @@ internal sealed record PlannedFiles(
     internal static PlannedFiles Nothing { get; } = new(null, 0);
 }
 
-// The three requests a reflect-owned run makes per folder, and the optional read that names which
-// entry each file in it belongs to.
-//
-// The addresses arrive a chunk at a time, because the folder they are for holds every file one
-// entity owns. A run whose identify step is absent attaches what the instance itself matched, which
-// is what a folder the reader arranged answers to.
+// The three requests a reflect-owned run makes per folder. The run attaches what the instance itself
+// matched, which is what a folder the reader arranged answers to.
 internal sealed record ReflectOwnedSteps(
     Func<string, CancellationToken, Task<AddressedFolder>> Address,
     Func<string, CancellationToken, Task<ImportableListing>> ReadImportable,
-    Func<JsonArray, CancellationToken, Task<bool>> Attach,
-    Func<string, CancellationToken,
-        IAsyncEnumerable<IReadOnlyDictionary<string, EntryAddress>>>? Identify = null);
+    Func<JsonArray, CancellationToken, Task<bool>> Attach);
 
 // Without the hard-link decision every matched file would be copied in full: the import mode that
 // links is labelled a copy, copies when it cannot link, and reports no distinct outcome for it.
-// Neither generation offers a mode that only links. An unreadable setting therefore answers skipped,
-// not act, which is stricter than either build's default; acting on a setting nobody read is how a
+// The instance offers no mode that only links. An unreadable setting therefore answers skipped,
+// not act, which is stricter than the instance's default; acting on a setting nobody read is how a
 // silent full copy happens.
 //
 // Quality and languages are copied from the parse route's rows, never composed: the submit path
@@ -205,11 +199,11 @@ internal static class ReflectOwnedPlanner
     // Two readings, and the linking one answers first, so an instance failing both reports what it
     // reported before the naming one existed rather than a reason that changed under a reader.
     internal static ReflectOwnedDecision Decide(
-        WhisparrGeneration generation, string? mediaManagement, string? naming)
+        string? mediaManagement, string? naming)
     {
         var linking = LinksIntoPlace(mediaManagement);
 
-        return linking.Act ? LeavesNamesAlone(generation, naming) : linking;
+        return linking.Act ? LeavesNamesAlone(naming) : linking;
     }
 
     // Whether the naming body is worth a request at all. The linking reading answers first, so a
@@ -231,18 +225,17 @@ internal static class ReflectOwnedPlanner
             : ReflectOwnedDecision.Skipped(ReflectOwnedSkipReason.HardLinksOff);
     }
 
-    // Measured on both builds. With renaming on, one generation's rename command moves every file
-    // out of the folder this product named and into a format of its own; the other fails the attach
-    // outright, because with a new name to write the import is no longer in place.
+    // With renaming on, the instance moves every file out of the folder this product named and into
+    // a format of its own, or fails the attach, because with a new name to write the import is no
+    // longer in place.
     //
-    // Every member the generation states has to be read. A body that answered none of them folds to
-    // null and refuses, rather than to an off nobody read.
-    private static ReflectOwnedDecision LeavesNamesAlone(
-        WhisparrGeneration generation, string? naming)
+    // Every member read has to answer. A body that answered none of them folds to null and refuses,
+    // rather than to an off nobody read.
+    private static ReflectOwnedDecision LeavesNamesAlone(string? naming)
     {
         var settings = MonitoringProjector.AsObject(naming);
         bool? renaming = null;
-        foreach (var member in WhisparrInstanceFactory.ReadingFor(generation).RenamingMembers)
+        foreach (var member in WhisparrPayloadReader.RenamingMembers)
         {
             if (settings?[member] is not JsonValue setting
                 || !setting.TryGetValue<bool>(out var renames))
@@ -271,7 +264,6 @@ internal static class ReflectOwnedPlanner
     // path sits under no declared root there is no comparison to make and the entry stays. An
     // instance whose root list could not be read never reaches here; the run stops first.
     internal static PlannedFiles Files(
-        WhisparrGeneration generation,
         string? importable,
         IReadOnlyList<string> instanceRoots)
     {
@@ -282,20 +274,19 @@ internal static class ReflectOwnedPlanner
             return PlannedFiles.Nothing;
         }
 
-        var reading = WhisparrInstanceFactory.ReadingFor(generation);
         var files = new JsonArray();
         var attached = 0;
         var leftUnderAnotherRoot = 0;
         var withoutAnEntry = 0;
         foreach (var row in rows.OfType<JsonObject>())
         {
-            if (Entry(reading, row) is not { } entry)
+            if (Entry(row) is not { } entry)
             {
                 withoutAnEntry++;
                 continue;
             }
 
-            if (UnderDifferentRoots(reading, row, instanceRoots))
+            if (UnderDifferentRoots(row, instanceRoots))
             {
                 leftUnderAnotherRoot++;
                 continue;
@@ -309,68 +300,6 @@ internal static class ReflectOwnedPlanner
             attached == 0 ? null : files, leftUnderAnotherRoot, withoutAnEntry);
     }
 
-    // The entries for the rows one chunk of addresses answers for, handed over a batch at a time.
-    // The folder these rows come from holds every file one entity owns, and an entity reaches the
-    // size of the library, so neither the composing nor the command it feeds may follow it.
-    //
-    // A row this chunk names no address for is left where it is. The instance reads a studio and a
-    // date out of a file name and a link is named for the identity of the file it points at, so
-    // attaching one by what the instance parsed out of that name attaches the file to a guess.
-    internal static IEnumerable<PlannedFiles> AddressedFiles(
-        WhisparrGeneration generation,
-        JsonArray rows,
-        IReadOnlyList<string> instanceRoots,
-        IReadOnlyDictionary<string, EntryAddress> addressed)
-    {
-        ArgumentNullException.ThrowIfNull(rows);
-        ArgumentNullException.ThrowIfNull(instanceRoots);
-        ArgumentNullException.ThrowIfNull(addressed);
-
-        return Addressing(generation, rows, instanceRoots, addressed);
-    }
-
-    private static IEnumerable<PlannedFiles> Addressing(
-        WhisparrGeneration generation,
-        JsonArray rows,
-        IReadOnlyList<string> instanceRoots,
-        IReadOnlyDictionary<string, EntryAddress> addressed)
-    {
-        var reading = WhisparrInstanceFactory.ReadingFor(generation);
-        var files = new JsonArray();
-        var attached = 0;
-        var leftUnderAnotherRoot = 0;
-        foreach (var row in rows.OfType<JsonObject>())
-        {
-            if (AddressedEntry(reading, row, addressed) is not { } entry)
-            {
-                continue;
-            }
-
-            if (UnderDifferentRoots(reading, row, instanceRoots))
-            {
-                leftUnderAnotherRoot++;
-                continue;
-            }
-
-            files.Add(entry);
-            attached++;
-            if (attached < FilesAttachedAtOnce)
-            {
-                continue;
-            }
-
-            yield return new PlannedFiles(files, leftUnderAnotherRoot);
-            files = [];
-            attached = 0;
-            leftUnderAnotherRoot = 0;
-        }
-
-        if (attached > 0 || leftUnderAnotherRoot > 0)
-        {
-            yield return new PlannedFiles(attached == 0 ? null : files, leftUnderAnotherRoot);
-        }
-    }
-
     // One folder's files, composed from what the library owns rather than from a listing of the
     // directory. The instance answers a folder listing only once it has walked and parsed every
     // entry in it, which on a directory of a few hundred files takes minutes and answers about files
@@ -379,10 +308,7 @@ internal static class ReflectOwnedPlanner
     // The quality and the languages are the instance's own reading of each file, never composed
     // here. A file it reads no quality for is left out rather than sent with one nobody stated.
     //
-    // A generation whose reader holds no reading of an owned file's quality composes nothing: the
-    // instance cannot be asked what it reads for a file, so there is no answer to attach.
     internal static IAsyncEnumerable<PlannedFiles> ComposedFilesAsync(
-        WhisparrGeneration generation,
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         IReadOnlyList<string> instanceRoots,
@@ -394,19 +320,17 @@ internal static class ReflectOwnedPlanner
         ArgumentNullException.ThrowIfNull(instanceRoots);
         ArgumentNullException.ThrowIfNull(readFile);
 
-        return ComposingAsync(generation, instanceFolder, identified, instanceRoots, readFile, ct);
+        return ComposingAsync(instanceFolder, identified, instanceRoots, readFile, ct);
     }
 
     private static async IAsyncEnumerable<PlannedFiles> ComposingAsync(
-        WhisparrGeneration generation,
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         IReadOnlyList<string> instanceRoots,
         Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> readFile,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var reading = WhisparrInstanceFactory.ReadingFor(generation);
-        if (identified.Count == 0 || reading is not IWhisparrOwnedQualityReading qualities)
+        if (identified.Count == 0)
         {
             yield break;
         }
@@ -437,12 +361,12 @@ internal static class ReflectOwnedPlanner
 
             var read = await readFile(new OwnedFilePlacement(path, scene.EntityId), ct)
                 .ConfigureAwait(false);
-            if (ReadingOf(qualities, read?.Body) is not { } stated)
+            if (ReadingOf(read?.Body) is not { } stated)
             {
                 continue;
             }
 
-            var entry = reading.IdentifiedEntry(
+            var entry = WhisparrPayloadReader.IdentifiedEntry(
                 new JsonObject
                 {
                     ["path"] = path,
@@ -452,11 +376,7 @@ internal static class ReflectOwnedPlanner
                     ["releaseGroup"] = string.Empty,
                     ["indexerFlags"] = 0,
                 },
-                new EntryAddress(scene.EntityId));
-            if (entry is null)
-            {
-                continue;
-            }
+                scene.EntityId);
 
             files.Add(entry);
             attached++;
@@ -479,14 +399,12 @@ internal static class ReflectOwnedPlanner
     }
 
     // What the instance read for the file it was asked about, or null where it read no quality.
-    // Which answer states nothing is the generation's, read through its own reading of one.
-    private static (JsonObject Quality, JsonArray Languages)? ReadingOf(
-        IWhisparrOwnedQualityReading qualities, string? body)
+    private static (JsonObject Quality, JsonArray Languages)? ReadingOf(string? body)
     {
         if (AsArray(body) is not { } rows
             || rows.OfType<JsonObject>().FirstOrDefault() is not { } row
             || row["quality"] is not JsonObject quality
-            || !qualities.StatesAQuality(quality))
+            || !WhisparrPayloadReader.StatesAQuality(quality))
         {
             return null;
         }
@@ -545,13 +463,12 @@ internal static class ReflectOwnedPlanner
     // A folder the reader arranged. What each file belongs to is the instance's own match, and one
     // command carries the folder.
     private static async Task<ReflectedFolder> MatchedAsync(
-        WhisparrGeneration generation,
         string? rows,
         IReadOnlyList<string> instanceRoots,
         Func<JsonArray, CancellationToken, Task<bool>> attach,
         CancellationToken ct)
     {
-        var planned = Files(generation, rows, instanceRoots);
+        var planned = Files(rows, instanceRoots);
         if (planned.Entries is not { } files)
         {
             return new ReflectedFolder(
@@ -569,69 +486,7 @@ internal static class ReflectOwnedPlanner
             sent ? 0 : files.Count);
     }
 
-    // An entity's own folder. Its addresses arrive a chunk at a time and each chunk's entries go as
-    // they are composed, so neither what is held nor what one command carries follows the entity.
-    //
-    // Counters over the chunks, never a record of which rows a chunk answered for. A row no chunk
-    // addressed is a file no entry could be found for, which is the subtraction at the end; a name
-    // two identifier spellings both reach is composed under each, so it is floored rather than
-    // allowed to run negative.
-    internal static async Task<ReflectedFolder> AddressedAsync(
-        WhisparrGeneration generation,
-        string? listing,
-        IReadOnlyList<string> instanceRoots,
-        IAsyncEnumerable<IReadOnlyDictionary<string, EntryAddress>> addressing,
-        Func<JsonArray, CancellationToken, Task<bool>> attach,
-        CancellationToken ct)
-    {
-        if (AsArray(listing) is not { } rows)
-        {
-            return default;
-        }
-
-        var listed = rows.OfType<JsonObject>().Count();
-        var composed = 0;
-        var filesAttached = 0;
-        var filesRefused = 0;
-        var left = 0;
-        var anyAttached = false;
-        var anyRefused = false;
-
-        await foreach (var addressed in addressing.WithCancellation(ct).ConfigureAwait(false))
-        {
-            foreach (var planned in AddressedFiles(generation, rows, instanceRoots, addressed))
-            {
-                left += planned.LeftUnderAnotherRoot;
-                if (planned.Entries is not { } files)
-                {
-                    continue;
-                }
-
-                composed += files.Count;
-                if (await attach(files, ct).ConfigureAwait(false))
-                {
-                    anyAttached = true;
-                    filesAttached += files.Count;
-                }
-                else
-                {
-                    anyRefused = true;
-                    filesRefused += files.Count;
-                }
-            }
-        }
-
-        return new ReflectedFolder(
-            anyAttached,
-            !anyAttached && anyRefused,
-            filesAttached,
-            left,
-            Math.Max(0, listed - composed - left),
-            filesRefused);
-    }
-
     internal static async Task<ReflectOwnedRun> RunAsync(
-        WhisparrGeneration generation,
         IReadOnlyList<string> instanceRoots,
         IAsyncEnumerable<string> folders,
         ReflectOwnedSteps steps,
@@ -640,7 +495,7 @@ internal static class ReflectOwnedPlanner
         ArgumentNullException.ThrowIfNull(instanceRoots);
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(steps);
-        var (address, readImportable, attach, identify) = steps;
+        var (address, readImportable, attach) = steps;
         ArgumentNullException.ThrowIfNull(readImportable);
         ArgumentNullException.ThrowIfNull(attach);
 
@@ -677,12 +532,8 @@ internal static class ReflectOwnedPlanner
                     continue;
                 }
 
-                var reflected = identify is null
-                    ? await MatchedAsync(generation, listing.Rows, instanceRoots, attach, ct)
-                        .ConfigureAwait(false)
-                    : await AddressedAsync(
-                        generation, listing.Rows, instanceRoots, identify(folder, ct), attach, ct)
-                        .ConfigureAwait(false);
+                var reflected = await MatchedAsync(listing.Rows, instanceRoots, attach, ct)
+                    .ConfigureAwait(false);
 
                 attached += reflected.Attached ? 1 : 0;
                 refused += reflected.Refused ? 1 : 0;
@@ -719,11 +570,10 @@ internal static class ReflectOwnedPlanner
     // declaring a parent and two children under it is the arrangement this guard exists for:
     // taking the first declared root would answer the parent for both paths and see one root where
     // there are two.
-    private static bool UnderDifferentRoots(
-        IWhisparrPayloadReading reading, JsonObject row, IReadOnlyList<string> instanceRoots)
+    private static bool UnderDifferentRoots(JsonObject row, IReadOnlyList<string> instanceRoots)
         => UnderDifferentRoots(
             Text(row, "path"),
-            Text(row[reading.MatchedMember] as JsonObject, "path"),
+            Text(row[WhisparrPayloadReader.MatchedMember] as JsonObject, "path"),
             instanceRoots);
 
     private static bool UnderDifferentRoots(
@@ -752,24 +602,10 @@ internal static class ReflectOwnedPlanner
                 ? text
                 : null;
 
-    // The members every generation carries are composed here; the matched entity and its file are
-    // the reader's, which answers null for a row it can attach nothing from.
-    private static JsonObject? Entry(IWhisparrPayloadReading reading, JsonObject row)
-        => Composed(row) is { } entry ? reading.MatchedEntry(row, entry) : null;
-
-    // The entry Cove identified rather than the one the instance managed to parse. A generation
-    // that attaches by more than one row refuses an address naming only the first, and that refusal
-    // leaves the file where it is: a row the instance parsed its own answer for would be that
-    // answer, not the reader's.
-    private static JsonObject? AddressedEntry(
-        IWhisparrPayloadReading reading,
-        JsonObject row,
-        IReadOnlyDictionary<string, EntryAddress> addressed)
-        => PayloadMember.NameIn(row) is { } name
-            && addressed.TryGetValue(name, out var address)
-            && Composed(row) is { } entry
-                ? reading.IdentifiedEntry(entry, address)
-                : null;
+    // The file's own members are composed here; the matched entity and its file are the reader's,
+    // which answers null for a row it can attach nothing from.
+    private static JsonObject? Entry(JsonObject row)
+        => Composed(row) is { } entry ? WhisparrPayloadReader.MatchedEntry(row, entry) : null;
 
     private static JsonObject? Composed(JsonObject row)
     {

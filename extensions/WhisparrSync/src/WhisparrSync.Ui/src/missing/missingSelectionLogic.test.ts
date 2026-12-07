@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  RUN_WAS_NOT_STARTED,
-  NO_INSTANCE_CONNECTED,
-  WHISPARR_KEEPS_NO_SCENE_RECORDS,
-} from "../common/ui/copy";
+import { RUN_WAS_NOT_STARTED, NO_INSTANCE_CONNECTED } from "../common/ui/copy";
 import {
   invertSelection,
   SELECTION_REFUSAL_KINDS,
@@ -67,9 +63,6 @@ describe("selectionActionsFor", () => {
 describe("selectionRefusalLine", () => {
   it("states the specified sentence for each kind", () => {
     expect(selectionRefusalLine("noInstanceConnected")).toBe(NO_INSTANCE_CONNECTED);
-    expect(selectionRefusalLine("whisparrKeepsNoSceneRecords")).toBe(
-      WHISPARR_KEEPS_NO_SCENE_RECORDS,
-    );
     expect(selectionRefusalLine("notStarted")).toBe(RUN_WAS_NOT_STARTED);
   });
 
@@ -111,10 +104,6 @@ describe("selectionOutcomeIn", () => {
     expect(selectionOutcomeIn({ jobId: null, refusal: "noInstanceConnected" })).toEqual({
       kind: "refused",
       refusal: "noInstanceConnected",
-    });
-    expect(selectionOutcomeIn({ jobId: null, refusal: "whisparrKeepsNoSceneRecords" })).toEqual({
-      kind: "refused",
-      refusal: "whisparrKeepsNoSceneRecords",
     });
   });
 

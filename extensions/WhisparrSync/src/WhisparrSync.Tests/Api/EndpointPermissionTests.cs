@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -106,32 +107,24 @@ public sealed class EndpointPermissionTests
         var (store, options) = NewStore();
         var credentials = new RecordingCredentialPort();
         var identities = new RecordingCardIdentities();
-        var client = new RecordingWhisparrV3Client(RecordingWhisparrCore.Json(200, "[]"));
+        var client = new RecordingWhisparrClient();
 
         var refused = await global::WhisparrSync.WhisparrSync.SceneDetailAsync(
             1,
             FakePrincipalAccessor.None(),
-            new WhisparrAccess(
-                options,
-                credentials,
-                new FixedInstanceFactory(client),
-                NullLogger.Instance),
+            Access(options, credentials, client),
             identities,
             TestCt);
 
         Assert.Equal(403, StatusOf(refused));
         Assert.Empty(store.GetKeys);
-        Assert.Empty(credentials.Reads);
+        Assert.Equal(0, credentials.Reads);
         Assert.Empty(identities.Resolved);
 
         var answered = await global::WhisparrSync.WhisparrSync.SceneDetailAsync(
             1,
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            new WhisparrAccess(
-                options,
-                credentials,
-                new FixedInstanceFactory(client),
-                NullLogger.Instance),
+            Access(options, credentials, client),
             identities,
             TestCt);
 
@@ -155,7 +148,7 @@ public sealed class EndpointPermissionTests
         var (store, options) = NewStore();
         var credentials = new RecordingCredentialPort();
         var identities = new RecordingCardIdentities();
-        var client = new RecordingWhisparrV3Client(RecordingWhisparrCore.Json(200, "[]"));
+        var client = new RecordingWhisparrClient();
 
         var refused = await SceneWriteAsync(
             verb,
@@ -167,7 +160,7 @@ public sealed class EndpointPermissionTests
 
         Assert.Equal(403, StatusOf(refused));
         Assert.Empty(store.GetKeys);
-        Assert.Empty(credentials.Reads);
+        Assert.Equal(0, credentials.Reads);
         Assert.Empty(identities.Resolved);
         Assert.Empty(client.Verbs);
 
@@ -184,7 +177,7 @@ public sealed class EndpointPermissionTests
         var runner = new RecordingConnectionTestRunner();
 
         var refused = await global::WhisparrSync.WhisparrSync.ConnectionTestAsync(
-            new ConnectionTestRequest("http://whisparr-v3:6969", "a-key"),
+            new ConnectionTestRequest("http://whisparr:6969", "a-key"),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             runner,
             TestCt);
@@ -194,7 +187,7 @@ public sealed class EndpointPermissionTests
         Assert.Equal(0, runner.Stored);
 
         var answered = await global::WhisparrSync.WhisparrSync.ConnectionTestAsync(
-            new ConnectionTestRequest("http://whisparr-v3:6969", "a-key"), Configure(), runner, TestCt);
+            new ConnectionTestRequest("http://whisparr:6969", "a-key"), Configure(), runner, TestCt);
 
         Assert.NotEqual(403, StatusOf(answered));
         Assert.Single(runner.Transient);
@@ -211,7 +204,7 @@ public sealed class EndpointPermissionTests
 
         Assert.Equal(403, StatusOf(refused));
         Assert.Empty(store.GetKeys);
-        Assert.Empty(credentials.Reads);
+        Assert.Equal(0, credentials.Reads);
 
         var answered = await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
             Configure(), options, credentials, TestCt);
@@ -226,11 +219,9 @@ public sealed class EndpointPermissionTests
         var (store, options) = NewStore();
         var credentials = new RecordingCredentialPort();
         var save = new WhisparrSyncSettingsSaveRequest(
-            WhisparrGeneration.V3,
-            new WhisparrSyncGenerationSaveRequest("http://whisparr-v3:6969", KeyWriteSignal.Replace, "a-key"),
-            null);
+            new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, "a-key"));
 
-        var refused = await WhisparrSyncFixture.Create().SaveSettingsAsync(
+        var refused = await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
             save,
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             options,
@@ -243,13 +234,11 @@ public sealed class EndpointPermissionTests
         Assert.Empty(credentials.Writes);
         Assert.Equal(0, store.SetCallCount);
 
-        var answered = await WhisparrSyncFixture.Create().SaveSettingsAsync(
+        var answered = await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
             save, Configure(), options, new OptionsWriteGate(), credentials, TimeProvider.System, TestCt);
 
         Assert.NotEqual(403, StatusOf(answered));
-        Assert.Contains(
-            credentials.Writes,
-            write => write.Generation == WhisparrGeneration.V3 && write.ApiKey == "a-key");
+        Assert.Contains(credentials.Writes, write => write.ApiKey == "a-key");
     }
 
     private static async Task<IResult> SceneWriteAsync(
@@ -264,65 +253,48 @@ public sealed class EndpointPermissionTests
             "add" => await global::WhisparrSync.WhisparrSync.AddSceneAsync(
                 1,
                 principal,
-                new WhisparrAccess(
-                    options,
-                    credentials,
-                    new FixedInstanceFactory(client),
-                    NullLogger.Instance),
+                Access(options, credentials, client),
                 identities,
                 new UnreachableScopes(),
                 TestCt),
             "monitor" => await global::WhisparrSync.WhisparrSync.MonitorSceneAsync(
                 1,
                 principal,
-                new WhisparrAccess(
-                    options,
-                    credentials,
-                    new FixedInstanceFactory(client),
-                    NullLogger.Instance),
+                Access(options, credentials, client),
                 identities,
                 TestCt),
             "unmonitor" => await global::WhisparrSync.WhisparrSync.UnmonitorSceneAsync(
                 1,
                 principal,
-                new WhisparrAccess(
-                    options,
-                    credentials,
-                    new FixedInstanceFactory(client),
-                    NullLogger.Instance),
+                Access(options, credentials, client),
                 identities,
                 TestCt),
             "exclude" => await global::WhisparrSync.WhisparrSync.ExcludeSceneAsync(
                 1,
                 principal,
-                new WhisparrAccess(
-                    options,
-                    credentials,
-                    new FixedInstanceFactory(client),
-                    NullLogger.Instance),
+                Access(options, credentials, client),
                 identities,
                 TestCt),
             "remove-exclusion" => await global::WhisparrSync.WhisparrSync.RemoveSceneExclusionAsync(
                 1,
                 principal,
-                new WhisparrAccess(
-                    options,
-                    credentials,
-                    new FixedInstanceFactory(client),
-                    NullLogger.Instance),
+                Access(options, credentials, client),
                 identities,
                 TestCt),
             "search" => await global::WhisparrSync.WhisparrSync.SearchSceneNowAsync(
                 1,
                 principal,
-                new WhisparrAccess(
-                    options,
-                    credentials,
-                    new FixedInstanceFactory(client),
-                    NullLogger.Instance),
+                Access(options, credentials, client),
                 identities,
                 TestCt),
             _ => throw new ArgumentOutOfRangeException(nameof(verb)),
+        };
+
+    private static WhisparrAccess Access(
+        OptionsStore options, ICredentialPort credentials, IWhisparrClient client)
+        => new(options, credentials, new FixedInstanceFactory(client), NullLogger.Instance)
+        {
+            Sources = new MetadataSourcePort(NullLogger.Instance),
         };
 
     private sealed class UnreachableScopes : IServiceScopeFactory
@@ -342,14 +314,14 @@ public sealed class EndpointPermissionTests
         public List<int> Resolved { get; } = [];
 
         public Task<IReadOnlyList<LibraryCardIdentity>> ResolveAsync(
-            IReadOnlyList<int> coveIds, WhisparrGeneration generation, CancellationToken ct)
+            IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct)
         {
             Resolved.AddRange(coveIds);
             return Task.FromResult<IReadOnlyList<LibraryCardIdentity>>([]);
         }
 
         public Task<SceneCardIdentity> ResolveOneAsync(
-            int coveId, WhisparrGeneration generation, CancellationToken ct)
+            int coveId, MetadataSource source, CancellationToken ct)
         {
             Resolved.Add(coveId);
             return Task.FromResult(SceneCardIdentity.Unmatched);

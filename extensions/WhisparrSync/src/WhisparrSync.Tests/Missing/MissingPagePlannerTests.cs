@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
@@ -337,31 +338,14 @@ public sealed class MissingPagePlannerTests
     // The absence is named rather than passed as null, so a case asking for "no provider" cannot
     // silently get the default one.
     private static MissingPageContext Context(
-        IWhisparrEntityCatalogueReading instance,
+        IWhisparrClient instance,
         bool withProvider = true,
-        string address = "http://whisparr.invalid:6969",
-        IWhisparrSceneExclusionReading? exclusions = null)
+        string address = "http://whisparr.invalid:6969")
         => new(
-            new WhisparrBinding(WhisparrGeneration.V3, new Uri(address), "0e2e0e2e0e2e0e2e"),
+            new WhisparrBinding(new Uri(address), "0e2e0e2e0e2e0e2e"),
+            MetadataSource.StashDb,
             withProvider ? new ResolvedProvider(StashDb, "a-key", 240) : null,
-            exclusions,
             instance);
-
-    // The instance's exclusion list, as this generation answers it.
-    private sealed class StubExclusions(bool readCompleted, params string[] excluded)
-        : IWhisparrSceneExclusionReading
-    {
-        public Task<SceneExclusionReading> ReduceExclusionsAsync(
-            IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
-            => Task.FromResult(
-                readCompleted
-                    ? SceneExclusionReading.Naming(excluded.ToHashSet(StringComparer.Ordinal))
-                    : SceneExclusionReading.DidNotComplete);
-
-        public Task<SceneExclusionLookup> FindSceneExclusionAsync(
-            string foreignId, CancellationToken ct)
-            => throw new NotSupportedException("This surface reduces a page and never looks one up.");
-    }
 
     [Fact]
     public async Task ACardCarriesTheAddressTheSourceNamedForItsScene()
@@ -569,7 +553,7 @@ public sealed class MissingPagePlannerTests
 
         var found = await planner.SearchFacetValuesAsync(
             new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "ana"),
-            WhisparrGeneration.V3,
+            MetadataSource.StashDb,
             TestCt);
 
         Assert.Equal(MissingFacetSearchOutcome.Matched, found.Outcome);
@@ -594,11 +578,11 @@ public sealed class MissingPagePlannerTests
 
         var refused = await PlannerOver(unread).SearchFacetValuesAsync(
             new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "zz"),
-            WhisparrGeneration.V3,
+            MetadataSource.StashDb,
             TestCt);
         var none = await PlannerOver(matched).SearchFacetValuesAsync(
             new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "zz"),
-            WhisparrGeneration.V3,
+            MetadataSource.StashDb,
             TestCt);
 
         Assert.Equal(MissingFacetSearchOutcome.NoAnswer, refused.Outcome);
@@ -616,7 +600,7 @@ public sealed class MissingPagePlannerTests
 
         var answer = await PlannerOver(catalogue).SearchFacetValuesAsync(
             new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "year", "201"),
-            WhisparrGeneration.V3,
+            MetadataSource.StashDb,
             TestCt);
 
         Assert.Equal(MissingFacetSearchOutcome.NotSearchable, answer.Outcome);
@@ -630,7 +614,7 @@ public sealed class MissingPagePlannerTests
 
         var answer = await PlannerOver(catalogue, identity: null).SearchFacetValuesAsync(
             new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "ana"),
-            WhisparrGeneration.V3,
+            MetadataSource.StashDb,
             TestCt);
 
         Assert.Equal(MissingFacetSearchOutcome.NoAnswer, answer.Outcome);
@@ -644,7 +628,8 @@ public sealed class MissingPagePlannerTests
     {
         var instance = new RecordingInstance(ScenesNamed("a", "b", "c"));
         var planner = PlannerOver();
-        var context = Context(instance, exclusions: new StubExclusions(true, "b"));
+        instance.Exclusions = SceneExclusionReading.Naming(new HashSet<string>(["b"], StringComparer.Ordinal));
+        var context = Context(instance);
 
         var view = await planner.PlanAsync(Request(), context, NullLogger.Instance, TestCt);
         var count = await planner.CountAsync(Request(), context, TestCt);
@@ -663,7 +648,8 @@ public sealed class MissingPagePlannerTests
     {
         var instance = new RecordingInstance(ScenesNamed("a", "b"));
         var planner = PlannerOver();
-        var context = Context(instance, exclusions: new StubExclusions(false, "b"));
+        instance.Exclusions = SceneExclusionReading.DidNotComplete;
+        var context = Context(instance);
 
         var view = await planner.PlanAsync(Request(), context, NullLogger.Instance, TestCt);
         var count = await planner.CountAsync(Request(), context, TestCt);
@@ -731,7 +717,6 @@ public sealed class MissingPagePlannerTests
             monitored,
             HasFile: false);
 
-    // Answers one list, or one refusal, and counts what it was asked.
     // The source that does read a cover, named by the cases about the cover fill.
     private sealed class CoverReadingCatalogue(
         List<ProviderScene> scenes,
@@ -747,20 +732,30 @@ public sealed class MissingPagePlannerTests
         }
     }
 
-    private sealed class RecordingInstance : IWhisparrEntityCatalogueReading
+    // Answers one list, or one refusal, and one exclusion list. Every other member is the strict
+    // recorder's, which refuses a call it was given no answer for.
+    private sealed class RecordingInstance : DelegatingWhisparrClient
     {
         private readonly WhisparrEntityCatalogue _answer;
 
         public RecordingInstance(IReadOnlyList<WhisparrCatalogueScene> scenes)
+            : base(new RecordingWhisparrClient())
             => _answer = WhisparrEntityCatalogue.Listing(scenes);
 
         public RecordingInstance(WhisparrCatalogueRefusal refusal)
+            : base(new RecordingWhisparrClient())
             => _answer = WhisparrEntityCatalogue.Refused(refusal);
 
         public int Reads { get; private set; }
 
+        public SceneExclusionReading Exclusions { get; set; } =
+            SceneExclusionReading.Naming(new HashSet<string>(StringComparer.Ordinal));
 
-        public Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
+        public override Task<SceneExclusionReading> ReduceExclusionsAsync(
+            IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
+            => Task.FromResult(Exclusions);
+
+        public override Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
             WhisparrEntityKind kind,
             string foreignId,
             CancellationToken ct)
@@ -773,7 +768,7 @@ public sealed class MissingPagePlannerTests
     private sealed class StubIdentities(string? foreignId) : IEntityIdentityPort
     {
         public Task<IdentityResolution> ResolveAsync(
-            WhisparrEntityKind kind, int coveId, WhisparrGeneration generation, CancellationToken ct)
+            WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
             => Task.FromResult(
                 foreignId is null ? IdentityResolution.Unmatched : IdentityResolution.At(foreignId));
     }
@@ -878,13 +873,6 @@ public sealed class MissingPagePlannerTests
             IReadOnlyList<string> aliases,
             CancellationToken ct)
             => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-        public Task<int?> ResolveNumericSceneIdAsync(string providerSceneId, CancellationToken ct)
-            => Task.FromResult<int?>(null);
-
-        public Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(
-            string providerSiteId, CancellationToken ct)
-            => Task.FromResult(ProviderSiteNumber.NotReached);
 
         public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
             WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)

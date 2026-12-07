@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -170,7 +171,7 @@ public sealed class ImportCoreRefusalTests
                     TimeProvider.System,
                     NullLogger.Instance)
                 .IngestAsync(
-                    new ImportCandidate(WhisparrGeneration.V3, "Download", path, ReportedSize, null),
+                    new ImportCandidate(MetadataSource.StashDb, "Download", path, ReportedSize, null),
                     TestContext.Current.CancellationToken);
 
         public Task<WhisparrSyncOptions> StoredAsync()
@@ -179,8 +180,7 @@ public sealed class ImportCoreRefusalTests
 
     private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
     {
-        public Task<IReadOnlyList<string>?> ReadAsync(
-            WhisparrGeneration generation, CancellationToken ct)
+        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 

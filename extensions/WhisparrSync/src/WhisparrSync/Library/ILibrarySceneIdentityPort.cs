@@ -1,4 +1,4 @@
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Library;
 
@@ -7,8 +7,8 @@ namespace WhisparrSync.Library;
 /// Streamed, never answered as a collection: libraries reach millions of files, so a materialized
 /// answer would grow with the library.
 /// <para>
-/// A video carrying a link only in the other generation's namespace is not an identified scene here
-/// and is not answered.
+/// A video carrying a link only in the other source's namespace is not an identified scene here and
+/// is not answered.
 /// </para>
 /// <para>
 /// A caller needing the number of identifiers enumerates <see cref="SceneIdentities"/> and counts
@@ -21,13 +21,13 @@ public interface ILibrarySceneIdentityPort
 {
     /// <summary>
     /// The identifier every identified scene in the library carries in
-    /// <paramref name="generation"/>'s namespace.
+    /// <paramref name="source"/>'s namespace.
     /// </summary>
     /// <remarks>
     /// Every match is answered rather than one per video: several identifiers under one video are
     /// two spellings of one source, and the instance answers the second offer as a scene it holds.
     /// </remarks>
-    IAsyncEnumerable<string> SceneIdentities(WhisparrGeneration generation, CancellationToken ct);
+    IAsyncEnumerable<string> SceneIdentities(MetadataSource source, CancellationToken ct);
 
     /// <summary>
     /// The identifier each file directly in <paramref name="coveFolder"/> carries, by file name.
@@ -38,7 +38,7 @@ public interface ILibrarySceneIdentityPort
     /// answered for the same folder under its own spelling of it.
     /// </remarks>
     IAsyncEnumerable<LibraryFileIdentity> FileIdentitiesIn(
-        string coveFolder, WhisparrGeneration generation, CancellationToken ct);
+        string coveFolder, MetadataSource source, CancellationToken ct);
 
     /// <summary>
     /// Every file the scene <paramref name="remoteId"/> names holds under
@@ -53,7 +53,7 @@ public interface ILibrarySceneIdentityPort
     /// <paramref name="remoteId"/> or <paramref name="coveRoot"/> is blank.
     /// </exception>
     IAsyncEnumerable<string> SceneFilePathsUnder(
-        string remoteId, WhisparrGeneration generation, string coveRoot, CancellationToken ct);
+        string remoteId, MetadataSource source, string coveRoot, CancellationToken ct);
 
     /// <summary>
     /// The same identifiers, each carried under one folder the library holds its files in, with
@@ -84,32 +84,14 @@ public interface ILibrarySceneIdentityPort
     /// </para>
     /// </remarks>
     IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
-        WhisparrGeneration generation, IReadOnlyList<string> rootOrder, CancellationToken ct);
+        MetadataSource source, IReadOnlyList<string> rootOrder, CancellationToken ct);
 
     /// <summary>
-    /// How many of the library's scenes carry no identity row in <paramref name="generation"/>'s
+    /// How many of the library's scenes carry no identity row in <paramref name="source"/>'s
     /// namespace.
     /// </summary>
     /// <remarks>One number whatever the library holds; what it counts is walked, never collected.</remarks>
-    Task<int> CountUnidentifiedAsync(WhisparrGeneration generation, CancellationToken ct);
-
-    /// <summary>
-    /// Every studio the library holds that carries an identifier in
-    /// <paramref name="generation"/>'s namespace.
-    /// </summary>
-    /// <remarks>
-    /// Streamed and capped by nothing, for the reason <see cref="SceneIdentities"/> is. A caller
-    /// needing the number of sites enumerates this member and counts what it yields.
-    /// </remarks>
-    IAsyncEnumerable<LibrarySiteIdentity> SiteIdentities(
-        WhisparrGeneration generation, CancellationToken ct);
-
-    /// <summary>
-    /// How many of the library's studios carry no identity row in
-    /// <paramref name="generation"/>'s namespace.
-    /// </summary>
-    /// <inheritdoc cref="CountUnidentifiedAsync" path="/remarks"/>
-    Task<int> CountUnidentifiedSitesAsync(WhisparrGeneration generation, CancellationToken ct);
+    Task<int> CountUnidentifiedAsync(MetadataSource source, CancellationToken ct);
 }
 
 /// <summary>One identifier the library carries, and the folder it was placed under.</summary>
@@ -129,11 +111,3 @@ public sealed record LibraryFileIdentity(string FileName, string RemoteId);
 /// </para>
 /// </remarks>
 public sealed record LibrarySceneInFolder(string? Folder, string? RemoteId);
-
-/// <summary>One studio the library holds, as the site pass addresses it.</summary>
-/// <remarks>
-/// Both identifiers travel together. Whisparr is asked about the remote id, and the read answering
-/// that studio's own scenes is keyed by Cove's id, so a caller holding one and not the other would
-/// have to walk the studios again, and a second walk answers a different set.
-/// </remarks>
-public sealed record LibrarySiteIdentity(int StudioId, string RemoteId);

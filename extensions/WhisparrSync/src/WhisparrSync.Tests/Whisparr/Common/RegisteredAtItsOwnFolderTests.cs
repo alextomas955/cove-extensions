@@ -3,18 +3,15 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// One file for both generations, because the claim is the same on each: the entity the generation
-// registers is registered at the folder this product built for it, with the root beside it. The two
-// register different entities, so each arm names its own.
+// The scene this product registers is registered at the folder it built for it, with the root
+// beside it.
 public sealed class RegisteredAtItsOwnFolderTests
 {
     private const string InstanceRoot = "/config/library";
 
-    private const string EntityFolder = InstanceRoot + "/.wsync-v3/tt1234567";
+    private const string EntityFolder = InstanceRoot + "/.wsync/tt1234567";
 
     private const string SceneForeignId = "9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10";
-
-    private const int SiteNumber = 3372;
 
     private static readonly AddDefaults AtItsOwnFolder =
         new(4, InstanceRoot, EntityFolder);
@@ -26,16 +23,7 @@ public sealed class RegisteredAtItsOwnFolderTests
     [Fact]
     public void TheSceneAddCarriesTheFolderAndTheRootTogether()
     {
-        var body = ComposedBody.Of(V3BodyProjector.AddScene(SceneForeignId, AtItsOwnFolder));
-
-        Assert.Equal(EntityFolder, body["path"]!.GetValue<string>());
-        Assert.Equal(InstanceRoot, body["rootFolderPath"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void TheSiteAddCarriesTheFolderAndTheRootTogether()
-    {
-        var body = ComposedV2Body.Of(V2BodyProjector.RegisterSite(SiteNumber, AtItsOwnFolder));
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, AtItsOwnFolder));
 
         Assert.Equal(EntityFolder, body["path"]!.GetValue<string>());
         Assert.Equal(InstanceRoot, body["rootFolderPath"]!.GetValue<string>());
@@ -45,19 +33,14 @@ public sealed class RegisteredAtItsOwnFolderTests
     // so an entity whose root never settled still registers the way it used to.
     [Fact]
     public void AnAddComposedWithNoFolderNamesNoPathAtAll()
-    {
-        Assert.False(
-            ComposedBody.Of(V3BodyProjector.AddScene(SceneForeignId, AtTheRootAlone))
+        => Assert.False(
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, AtTheRootAlone))
                 .ContainsKey("path"));
-        Assert.False(
-            ComposedV2Body.Of(V2BodyProjector.RegisterSite(SiteNumber, AtTheRootAlone))
-                .ContainsKey("path"));
-    }
 
-    // The schema this generation registers a studio under declares no path member at all, so a
-    // folder is not expressible there and is never composed for one.
+    // The schema a studio is registered under declares no path member at all, so a folder is not
+    // expressible there and is never composed for one.
     [Fact]
-    public void TheStudioSchemaThisGenerationRegistersUnderDeclaresNoPath()
+    public void TheStudioSchemaDeclaresNoPath()
         => Assert.Null(
-            typeof(global::Whisparr3.Net.Model.StudioResource).GetProperty("Path"));
+            typeof(global::Whisparr5.Net.Model.StudioResource).GetProperty("Path"));
 }

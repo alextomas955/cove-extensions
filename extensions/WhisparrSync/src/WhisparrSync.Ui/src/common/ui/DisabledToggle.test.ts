@@ -7,11 +7,11 @@ import { createElement } from "react";
 
 import { render, press } from "../lib/testRender";
 import { visibleText } from "../lib/visibleText";
-import { CAP_UNAVAILABLE_ON_THIS_GENERATION } from "./copy";
+import { WAITING_FOR_WHISPARR } from "./copy";
 import { DisabledToggle } from "./DisabledToggle";
 
 const LABEL = "Monitor";
-const REASON = CAP_UNAVAILABLE_ON_THIS_GENERATION;
+const REASON = WAITING_FOR_WHISPARR;
 const HELPER = "Monitoring a scene downloads nothing by itself.";
 
 function toggle(reason: string | null, calls: boolean[], helper?: string) {

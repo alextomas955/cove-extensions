@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
-using WhisparrSync.Linking;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
@@ -21,22 +20,12 @@ public sealed record ReflectOwnedBatch(WhisparrEntityKind? Kind, int CoveId);
 // name. Null for a run that attaches whatever the instance matched, which is every run but the
 // library one.
 internal sealed record ReflectOwnedAiming(
-    WhisparrGeneration Generation,
     Func<string, CancellationToken, Task<AddressedFolder>> Address,
     Func<string, CancellationToken, Task<ImportableListing>> ReadImportable,
     Func<JsonArray, CancellationToken, Task<bool>> Attach,
     Func<string, IReadOnlyDictionary<string, RegisteredScene>, CancellationToken,
         Task<IReadOnlyDictionary<string, RegisteredScene>>>? Identify = null,
-    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>>? ReadFile = null,
-    Func<WhisparrEntityKind, int, EntityTreeFolder, CancellationToken,
-        IAsyncEnumerable<IReadOnlyDictionary<string, EntryAddress>>>? SupplyEntries = null);
-
-/// <summary>One entity's own folder in the tree, and the library root the tree sits under.</summary>
-/// <remarks>
-/// The root travels with the folder because an entity's links are made from files under that root
-/// and nowhere else, so it is the only root a name in this folder can be resolved against.
-/// </remarks>
-internal sealed record EntityTreeFolder(string CoveRoot, string Folder, string RemoteId);
+    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>>? ReadFile = null);
 
 /// <summary>What one linking run came to, as the sentence describing it is composed from.</summary>
 /// <remarks>
@@ -87,7 +76,7 @@ public static class ReflectOwnedJob
 
     // Names no file, folder or site: the line is durable and must not grow with the library.
     internal const string LeftUnderAnotherRootSentence =
-        "Some files were not handed to Whisparr: it holds their site under a different root from "
+        "Some files were not handed to Whisparr: it holds their scene under a different root from "
         + "the files, and nothing was copied.";
 
     // States that the check was not made, not that nothing was found to hand over. An instance that
@@ -207,87 +196,22 @@ public static class ReflectOwnedJob
         ArgumentNullException.ThrowIfNull(aimed);
 
         var instanceRoots = await services.GetRequiredService<IReportedRootPort>()
-            .ReadAsync(aimed.Generation, ct).ConfigureAwait(false);
+            .ReadAsync(ct).ConfigureAwait(false);
         if (instanceRoots is null)
         {
             return new ReflectOwnedRun(
                 ReflectOwnedRunOutcome.Completed, 0, 0, RootsCouldNotBeRead: true);
         }
 
-        var walk = await FoldersToWalkAsync(services, aimed.Generation, kind, coveId, ct)
-            .ConfigureAwait(false);
-
-        // Only a folder in the tree carries names the instance can parse nothing out of, so only
-        // there is an entry supplied. A library folder keeps the instance's own reading, which is
-        // what its file names were written for.
-        var identify = walk.InTree is { } inTree && aimed.SupplyEntries is { } supply
-            ? (string _, CancellationToken identifyCt)
-                => supply(kind, coveId, inTree, identifyCt)
-            : (Func<string, CancellationToken,
-                IAsyncEnumerable<IReadOnlyDictionary<string, EntryAddress>>>?)null;
-
         return await ReflectOwnedPlanner.RunAsync(
-            aimed.Generation,
             instanceRoots,
-            walk.Folders,
-            new ReflectOwnedSteps(aimed.Address, aimed.ReadImportable, aimed.Attach, identify),
+            services.GetRequiredService<IEntityFolderPort>().FoldersFor(kind, coveId, ct),
+            new ReflectOwnedSteps(aimed.Address, aimed.ReadImportable, aimed.Attach),
             ct).ConfigureAwait(false);
     }
 
-    // A null InTree means no tree folder holds a name for the entity, so its library folders are
-    // walked as they were before a tree existed.
-    private sealed record FolderWalk(IAsyncEnumerable<string> Folders, EntityTreeFolder? InTree);
-
-    // The entity's own folder where this product has built one, and the library folders its files
-    // sit in where it has not. The folder holds links to exactly this entity's files, so the
-    // instance is asked to read a directory whose every entry belongs to the entity, rather than a
-    // library folder holding whatever else the reader keeps beside them.
-    //
-    // One probe per configured library root, which an operator creates by hand. The first tree
-    // holding a name for the entity answers, because a tree lives on the drive its files live on
-    // and an entity's files are linked under one.
-    private static async Task<FolderWalk> FoldersToWalkAsync(
-        IServiceProvider services,
-        WhisparrGeneration generation,
-        WhisparrEntityKind kind,
-        int coveId,
-        CancellationToken ct)
-    {
-        var folders = services.GetRequiredService<IEntityFolderPort>()
-            .FoldersFor(kind, coveId, ct);
-
-        var named = await services.GetRequiredService<IEntityIdentityPort>()
-            .ResolveAsync(kind, coveId, generation, ct).ConfigureAwait(false);
-        if (named.ForeignId is not { } remoteId)
-        {
-            return new FolderWalk(folders, null);
-        }
-
-        var links = services.GetRequiredService<ITreeLinkPort>();
-        foreach (var coveRoot in services.GetRequiredService<ICoveLibraryPort>().LibraryRoots)
-        {
-            if (TreePathGuard.TreeRootUnder(coveRoot, generation) is { } treeRoot
-                && TreePathGuard.EntityFolderIn(treeRoot, remoteId) is { } entityFolder
-                && links.NamesIn(entityFolder).Any())
-            {
-                return new FolderWalk(
-                    OnlyAsync(entityFolder),
-                    new EntityTreeFolder(coveRoot, entityFolder, remoteId));
-            }
-        }
-
-        return new FolderWalk(folders, null);
-    }
-
-    private static async IAsyncEnumerable<string> OnlyAsync(string folder)
-    {
-        yield return folder;
-        await Task.CompletedTask.ConfigureAwait(false);
-    }
-
     // One folder, for the library run that registers and links as it walks. The declared roots are
-    // read by the caller once for the whole walk rather than once per folder.
-    // One folder, for the library run that registers and links as it walks. The files are the ones
+    // read by the caller once for the whole walk rather than once per folder. The files are the ones
     // the library owns there, so the cost follows what the reader holds rather than the size of the
     // directory, and the instance is never asked to walk a folder it would take minutes to answer
     // about.
@@ -362,7 +286,7 @@ public static class ReflectOwnedJob
         // read would show nothing for as long as the reads took and lose all of it on a stop.
         await foreach (var planned in ReflectOwnedPlanner
             .ComposedFilesAsync(
-                aimed.Generation, onInstance, identified, instanceRoots, aimed.ReadFile, ct)
+                onInstance, identified, instanceRoots, aimed.ReadFile, ct)
             .ConfigureAwait(false))
         {
             leftUnderAnotherRoot += planned.LeftUnderAnotherRoot;
@@ -392,49 +316,6 @@ public static class ReflectOwnedJob
             FilesAttached: filesAttached,
             FilesRefused: filesRefused);
     }
-
-    // One entity's own folder in the tree, on a generation that decides which entry a file belongs
-    // to by parsing the file's name. Every name in the folder is the identity of the file it points
-    // at, so that parse answers nothing and the entry is supplied instead, a chunk of addresses at
-    // a time.
-    //
-    // The instance is asked what it can import from the folder, which is the one read that names
-    // the quality and languages an import needs and the only route this generation offers for them.
-    // A folder it refused to read counts as refused rather than as one holding nothing.
-    internal static async Task<ReflectOwnedRun> AttachSuppliedAsync(
-        ReflectOwnedAiming aimed,
-        IReadOnlyList<string> instanceRoots,
-        string coveRoot,
-        string onInstance,
-        IAsyncEnumerable<IReadOnlyDictionary<string, EntryAddress>> addressing,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(aimed);
-        ArgumentNullException.ThrowIfNull(instanceRoots);
-        ArgumentException.ThrowIfNullOrWhiteSpace(onInstance);
-        ArgumentNullException.ThrowIfNull(addressing);
-
-        var listing = await aimed.ReadImportable(onInstance, ct).ConfigureAwait(false);
-        if (listing.WasRefused)
-        {
-            return Untaken with { FoldersRefused = 1 };
-        }
-
-        var reflected = await ReflectOwnedPlanner.AddressedAsync(
-            aimed.Generation, listing.Rows, instanceRoots, addressing, aimed.Attach, ct)
-            .ConfigureAwait(false);
-
-        return new ReflectOwnedRun(
-            ReflectOwnedRunOutcome.Completed,
-            reflected.Attached ? 1 : 0,
-            reflected.Refused ? 1 : 0,
-            AddressedRoots: [coveRoot],
-            EntriesLeftUnderAnotherRoot: reflected.LeftUnderAnotherRoot,
-            FilesAttached: reflected.FilesAttached,
-            FilesWithoutAnEntry: reflected.WithoutAnEntry,
-            FilesRefused: reflected.FilesRefused);
-    }
-
 
     // Counts, never a list of folders: the line must not grow with the entity, and it would put
     // filesystem paths in a durable place nothing needs them in.
@@ -643,8 +524,6 @@ public static class ReflectOwnedJob
                     + "including " + tried + ".",
             FolderAgreementRefusal.InstanceDeclaresNoRoot
                 => "Whisparr declares no root folder to build a path under.",
-            FolderAgreementRefusal.InstanceCannotBeAsked
-                => "Whisparr could not be asked what it holds.",
             FolderAgreementRefusal.NoFileToProbeWith
                 => "Cove holds no file under it to establish Whisparr's spelling of it from.",
             FolderAgreementRefusal.ProbeCouldNotBeRead => tried is null

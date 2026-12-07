@@ -1,7 +1,17 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Identity;
+
+/// <summary>A metadata source a scene's identity can be read from.</summary>
+/// <remarks>
+/// A connected instance reads its scenes from exactly one of these, and every identifier it holds was
+/// issued by that one. An identifier from the other source names nothing on it.
+/// </remarks>
+public enum MetadataSource
+{
+    StashDb,
+    ThePornDb,
+}
 
 // Which endpoint spelling an identity row is written under. The host dedupes those rows by exact
 // string while resolving an endpoint to a source on the registrable domain, so a stamp under a
@@ -16,32 +26,31 @@ internal static class IdentityEndpoint
     internal const string ThePornDb = "https://theporndb.net/graphql";
 
     internal static string Resolve(
-        WhisparrGeneration generation,
+        MetadataSource source,
         MetadataProviderEndpoints preferred,
         IReadOnlyList<string> configured)
     {
         ArgumentNullException.ThrowIfNull(preferred);
         ArgumentNullException.ThrowIfNull(configured);
 
-        var wanted = PreferredFor(generation, preferred);
+        var wanted = PreferredFor(source, preferred);
         return configured.FirstOrDefault(spelling => EndpointMatchGuard.SameSource(spelling, wanted))
             ?? wanted;
     }
 
-    internal static string PreferredFor(
-        WhisparrGeneration generation, MetadataProviderEndpoints preferred)
+    internal static string PreferredFor(MetadataSource source, MetadataProviderEndpoints preferred)
     {
         ArgumentNullException.ThrowIfNull(preferred);
 
-        var chosen = generation switch
+        var chosen = source switch
         {
-            WhisparrGeneration.V3 => preferred.V3,
-            _ => preferred.V2,
+            MetadataSource.StashDb => preferred.StashDb,
+            _ => preferred.ThePornDb,
         };
 
-        return string.IsNullOrWhiteSpace(chosen) ? StandardFor(generation) : chosen.Trim();
+        return string.IsNullOrWhiteSpace(chosen) ? StandardFor(source) : chosen.Trim();
     }
 
-    private static string StandardFor(WhisparrGeneration generation)
-        => generation == WhisparrGeneration.V3 ? StashDb : ThePornDb;
+    private static string StandardFor(MetadataSource source)
+        => source == MetadataSource.StashDb ? StashDb : ThePornDb;
 }

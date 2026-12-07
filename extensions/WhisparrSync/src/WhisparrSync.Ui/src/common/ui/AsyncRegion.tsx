@@ -19,7 +19,7 @@ export function AsyncRegion({
   failed,
 }: Readonly<{
   state: AsyncRegionState;
-  /** `false` omits the surface from the DOM. A caller with no capability passes it. */
+  /** `false` omits the surface from the DOM. A caller with nothing to show there passes it. */
   available?: boolean;
   /** Rendered above kept content when a read failed behind it. */
   outageNotice?: ReactNode;

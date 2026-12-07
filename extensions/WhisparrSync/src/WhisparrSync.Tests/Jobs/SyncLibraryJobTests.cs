@@ -1,6 +1,7 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
@@ -15,7 +16,7 @@ namespace WhisparrSync.Tests.Jobs;
 // asserting only on the run's own string would not see.
 public sealed class SyncLibraryJobTests
 {
-    private const string AcceptedFixture = "whisparr-v3-3.3.8.1097-scene-add-accepted.json";
+    private const string AcceptedFixture = "whisparr-v5-5.0.0.320-scene-add-accepted.json";
 
     // The host writes this sentence into the job summary of every unit-mode job once the last unit
     // completes. Transcribed from the host rather than composed, so the phrasing a reader sees is
@@ -61,7 +62,7 @@ public sealed class SyncLibraryJobTests
             ReflectOwnedJob.SummaryOf(
                 SyncLibraryJob.ReportedBuild(
                     new TreeBuild(
-                        "/library/.wsync-v3/1",
+                        "/library/.wsync/1",
                         Linked: 0,
                         AlreadyThere: 0,
                         OnAnotherDevice: 0,
@@ -150,7 +151,7 @@ public sealed class SyncLibraryJobTests
     }
 
     private static WhisparrResponse Accepted
-        => RecordingWhisparrCore.Json(201, ProbeFixtures.Read(AcceptedFixture));
+        => RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture));
 
     // The sub-task carries the summary because the host copies one over the other when it
     // finalizes successful work.
@@ -185,10 +186,8 @@ public sealed class SyncLibraryJobTests
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _, _) => Task.FromResult<SyncLibraryAiming?>(
                 new SyncLibraryAiming(
-                    WhisparrGeneration.V3,
-                    SyncRegisters.Scenes,
+                    MetadataSource.StashDb,
                     (identity, _, ct) => Offered(register, identity, ct),
-                    RegisterSite: null,
                     Monitor: null)),
             progress,
             TestCt);

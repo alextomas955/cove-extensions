@@ -39,7 +39,7 @@ public sealed class SearchGrabbingRouteTests
     public async Task AHeldStudioIsSearchedOnceWithTheInstancesOwnIdentifier()
     {
         await using var host = await HoldingHost(HeldAndMonitored);
-        host.Client.Answering(nameof(RecordingWhisparrCore.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
         var studioId = await SeededStudio(host);
 
         var answered = await SearchAsync(host, "studio", studioId);
@@ -50,8 +50,7 @@ public sealed class SearchGrabbingRouteTests
 
         var search = Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync));
-        Assert.Equal(WhisparrGeneration.V3, search.Generation);
+            call => call.Verb == nameof(IWhisparrClient.SearchMonitoredAsync));
         Assert.Equal(WhisparrEntityKind.Studio, search.Kind);
         Assert.Equal([9], search.EntityIds);
         Assert.DoesNotContain(studioId, search.EntityIds!);
@@ -64,7 +63,7 @@ public sealed class SearchGrabbingRouteTests
     public async Task OnePressIssuesOneGrabbingClassVerbAndNoSecond()
     {
         await using var host = await HoldingHost(HeldAndMonitored);
-        host.Client.Answering(nameof(RecordingWhisparrCore.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
         var studioId = await SeededStudio(host);
 
         Assert.Equal(MonitorRefusalKind.None, (await SearchViewAsync(host, "studio", studioId)).Refusal);
@@ -89,13 +88,13 @@ public sealed class SearchGrabbingRouteTests
         Assert.NotEqual(MonitorRefusalKind.None, view.Refusal);
         Assert.False(view.Monitored);
         Assert.DoesNotContain(
-            nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.SearchMonitoredAsync), host.Client.Verbs);
     }
 
     // The outbound identifier comes only from the stored identity row, so an entity holding none has
     // nothing this route could name.
     [Fact]
-    public async Task AnEntityCarryingNoIdentityIsRefusedWithNothingSent()
+    public async Task AnEntityCarryingNoIdentityIsRefusedHavingReadOnlyTheSource()
     {
         await using var host = await HoldingHost(HeldAndMonitored);
         var studioId = await host.SeedStudioAsync(null, null);
@@ -103,7 +102,7 @@ public sealed class SearchGrabbingRouteTests
         var view = await SearchViewAsync(host, "studio", studioId);
 
         Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, view.Refusal);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
     }
 
     // The host's declaration filter is inert on a minimal-API endpoint, so the in-handler gate is
@@ -140,9 +139,9 @@ public sealed class SearchGrabbingRouteTests
     public async Task NoOtherMountedGestureReachesAGrabbingVerbAtAnyPosition()
     {
         await using var host = await HoldingHost(HeldNotMonitored, HeldAndMonitored);
-        host.Client.Answering(nameof(RecordingWhisparrCore.ListImportableFilesAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, "/library/vixen/2026");
 
@@ -156,7 +155,7 @@ public sealed class SearchGrabbingRouteTests
             host.Client.Verbs,
             verb => OutboundSeam.VerbClassByMember[verb] == WhisparrVerbClass.Act);
         Assert.DoesNotContain(
-            nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.SearchMonitoredAsync), host.Client.Verbs);
         Assert.All(
             host.Client.Verbs,
             verb => Assert.NotEqual(
@@ -171,7 +170,7 @@ public sealed class SearchGrabbingRouteTests
     {
         await using var host = await AnsweringStudioReads(
             Held(HeldAndMonitored), Held(SecondHeldAndMonitored));
-        host.Client.Answering(nameof(RecordingWhisparrCore.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
         var first = await SeededStudio(host);
         var second = await SeededStudio(host);
         var progress = new RecordingJobProgress();
@@ -181,7 +180,7 @@ public sealed class SearchGrabbingRouteTests
 
         var search = Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync));
+            call => call.Verb == nameof(IWhisparrClient.SearchMonitoredAsync));
         Assert.Equal(WhisparrEntityKind.Studio, search.Kind);
         Assert.Equal([9, 11], search.EntityIds);
         Assert.Equal(
@@ -196,7 +195,7 @@ public sealed class SearchGrabbingRouteTests
     public async Task AnEntityTheInstanceDoesNotHoldIsLeftOutAndTheRestAreStillSearched()
     {
         await using var host = await AnsweringStudioReads(NotHeld, Held(HeldAndMonitored));
-        host.Client.Answering(nameof(RecordingWhisparrCore.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
         var absent = await SeededStudio(host);
         var held = await SeededStudio(host);
         var progress = new RecordingJobProgress();
@@ -206,7 +205,7 @@ public sealed class SearchGrabbingRouteTests
 
         var search = Assert.Single(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync));
+            call => call.Verb == nameof(IWhisparrClient.SearchMonitoredAsync));
         Assert.Equal([9], search.EntityIds);
 
         // In the order the ids were supplied, so a reader can match them against the selection.
@@ -237,7 +236,7 @@ public sealed class SearchGrabbingRouteTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.DoesNotContain(
-            nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync), host.Client.Verbs);
+            nameof(IWhisparrClient.SearchMonitoredAsync), host.Client.Verbs);
         Assert.All(progress.Units, unit => Assert.Equal(JobUnitOutcome.Skipped, unit.Outcome));
         Assert.Equal((1d, "0 applied, 2 refused."), Assert.Single(progress.Reports));
     }
@@ -277,13 +276,13 @@ public sealed class SearchGrabbingRouteTests
     {
         var host = await MonitorHost.CreateAsync();
         host.Client
-            .Answering(nameof(IWhisparrStudioActing.ReadStudioAsync), answers)
+            .Answering(nameof(IWhisparrClient.ReadStudioAsync), answers)
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
                 MonitorHost.Json(200, LinksIntoPlace))
             .Answering(
-                nameof(IWhisparrReflectOwnedActing.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrCore.LeavesNamesAlone));
+                nameof(IWhisparrClient.ReadNamingSettingsAsync),
+                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone));
         return host;
     }
 

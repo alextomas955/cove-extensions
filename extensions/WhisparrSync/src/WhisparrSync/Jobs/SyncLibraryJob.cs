@@ -1,7 +1,7 @@
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
@@ -16,11 +16,10 @@ public sealed record SyncLibraryBatch(bool AlsoMonitor);
 
 // Resolved when the run starts, not when it was enqueued: the instance can change the profile and
 // the root at any time.
-// Registers decides which pass runs. A pass named with no delegate for it is a construction fault,
-// not a generation gap, so the run throws rather than reporting an empty library.
+// Source is the metadata source the instance identifies scenes by, which the library's identifiers
+// are read in.
 // Link carries the same aim an entity's own reflect-owned run is given, or the reason the instance
-// refused one. A null Link means no reflect-owned role was obtained at all, which is a generation
-// gap rather than a refusal and states nothing to a reader.
+// refused one. A null Link means the run links nothing and states nothing about linking.
 // The scene pass's tree: the step that builds one entity's folder, the library roots a tree can sit
 // at the top of, and the entity's own files under one of them. Null where the pass builds no tree,
 // which leaves every scene registered the way it was before this product built folders.
@@ -41,13 +40,9 @@ internal sealed record SceneInTree(EntityPlacement Placement, AddressedTree? Add
 }
 
 internal sealed record SyncLibraryAiming(
-    WhisparrGeneration Generation,
-    SyncRegisters Registers,
-    Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>>? RegisterScene,
-    Func<LibrarySiteIdentity, CancellationToken, Task<SyncRegistration>>? RegisterSite,
+    MetadataSource Source,
+    Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>> RegisterScene,
     Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor,
-    Func<LibrarySiteIdentity, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>?
-        MonitorSiteScenes = null,
     ReflectOwnedAim? Link = null,
     IReadOnlyList<string>? RootOrder = null,
     IReadOnlyList<string>? OutOfReach = null,
@@ -55,14 +50,13 @@ internal sealed record SyncLibraryAiming(
     TreeSweepStep? Sweep = null,
     LinkTally? Tally = null,
     // Where the instance records one entity, moved to the folder this run built for it. Null where
-    // the pass settles that inside its own registration, or where no role could move one.
+    // the run builds no folder.
     Func<string, EntityPlacement, CancellationToken, Task<TreeRelocation>>? Relocate = null);
 
 /// <summary>The figures a run's linking half gathers, carried across the whole walk.</summary>
 /// <remarks>
-/// One holder per run, written by whichever pass the run makes. Both passes give entities a folder
-/// in the tree and take names back from it, and only one of them also has files recorded by the
-/// instance, so neither pass owns the figures and neither can compose the line alone.
+/// One holder per run, written by the folder builds, the attaches and the sweep alike, so no one of
+/// them can compose the line alone.
 /// </remarks>
 internal sealed class LinkTally
 {
@@ -151,7 +145,6 @@ public static class SyncLibraryJob
             // library establishes.
             if (aimed.Sweep?.Over(
                     services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
-                    aimed.Generation,
                     registered.Outcome is not SyncLibraryRunOutcome.Cancelled,
                     ct) is { } swept)
             {
@@ -165,7 +158,7 @@ public static class SyncLibraryJob
 
             progress.SetSummary(string.Join(
                 ' ',
-                SyncLibraryPlanner.SummaryOf(registered, Monitors(aimed), aimed.Registers),
+                SyncLibraryPlanner.SummaryOf(registered, aimed.Monitor is not null),
                 ReflectOwnedJob.SummaryOf(
                     aimed.Link?.Skipped is { } skipped
                         ? tally.Total with { Skipped = skipped }
@@ -175,23 +168,20 @@ public static class SyncLibraryJob
         });
     }
 
-    // Null where nothing links through the folder walk: a pass registering studios, whose folders
-    // are reached one per entity rather than one per library folder and which attaches inside its
-    // own offer; an instance holding no reflect-owned role; or a hard-link setting that refused. A declared-root list that could not be read gives
-    // one carrying that fact and attaching nothing, an import made without the comparison copying
-    // the bytes rather than linking. The roots are read once here, not per folder.
+    // Null where nothing links through the folder walk: no aim was given, or a hard-link setting
+    // refused. A declared-root list that could not be read gives one carrying that fact and
+    // attaching nothing, an import made without the comparison copying the bytes rather than
+    // linking. The roots are read once here, not per folder.
     private static async Task<FolderLinking?> LinkingThrough(
         IServiceProvider services, SyncLibraryAiming aimed, CancellationToken ct)
     {
-        if (aimed.RegisterScene is null
-            || aimed.Link?.Through is not { } aim
-            || aimed.Tally is not { } tally)
+        if (aimed.Link?.Through is not { } aim || aimed.Tally is not { } tally)
         {
             return null;
         }
 
         var instanceRoots = await services.GetRequiredService<IReportedRootPort>()
-            .ReadAsync(aimed.Generation, ct).ConfigureAwait(false);
+            .ReadAsync(ct).ConfigureAwait(false);
 
         var outOfReach = aimed.OutOfReach ?? [];
         if (instanceRoots is null)
@@ -273,7 +263,6 @@ public static class SyncLibraryJob
 
             var built = await tree.Build.BuildAsync(
                 coveRoot,
-                aim.Generation,
                 remoteId,
                 tree.FilesOfScene(remoteId, coveRoot, ct),
                 ct).ConfigureAwait(false);
@@ -372,12 +361,6 @@ public static class SyncLibraryJob
             => outOfReach.Any(root => PathCandidateGuard.TailBelow(folder, root) is not null);
     }
 
-    // Which slot carries the monitoring depends on the pass: one marks a scene the run registered
-    // and the other marks the scenes of a site. A run whose monitoring was asked for and not stated
-    // reads as one that set no flag.
-    private static bool Monitors(SyncLibraryAiming aimed)
-        => aimed.Monitor is not null || aimed.MonitorSiteScenes is not null;
-
     /// <summary>What one entity's build did, as the run's own tally carries it.</summary>
     /// <remarks>
     /// A build that made no folder names its root once: every entity under a root nothing can be
@@ -437,49 +420,27 @@ public static class SyncLibraryJob
         IReadOnlyList<string> rootOrder,
         IJobProgress progress,
         CancellationToken ct)
-        => aimed.Registers switch
-        {
-            SyncRegisters.Scenes => await SyncLibraryPlanner.RunAsync(
-                aimed.Registers,
-                new SyncLibrarySource<LibrarySceneInFolder>(
-                    runCt => identities.SceneIdentitiesByFolder(aimed.Generation, rootOrder, runCt),
-                    row => row.RemoteId ?? string.Empty,
-                    Registering(aimed, linking),
-                    Monitoring(aimed)),
-                progress,
-                ct,
-                new SyncLibraryWalk<LibrarySceneInFolder>(
-                    Offers: row => row.RemoteId is not null,
-                    FolderOf: row => row.Folder,
-                    LinkFolder: linking is null ? null : linking.LinkAsync)).ConfigureAwait(false),
+        => await SyncLibraryPlanner.RunAsync(
+            new SyncLibrarySource<LibrarySceneInFolder>(
+                runCt => identities.SceneIdentitiesByFolder(aimed.Source, rootOrder, runCt),
+                row => row.RemoteId ?? string.Empty,
+                Registering(aimed, linking),
+                Monitoring(aimed)),
+            progress,
+            ct,
+            new SyncLibraryWalk<LibrarySceneInFolder>(
+                Offers: row => row.RemoteId is not null,
+                FolderOf: row => row.Folder,
+                LinkFolder: linking is null ? null : linking.LinkAsync)).ConfigureAwait(false);
 
-            // Nothing monitors the site itself. What the reader owns on a site is its scenes, so
-            // this slot marks those, and it is null unless the reader asked and every role the pass
-            // needs was obtained.
-            SyncRegisters.Sites => await SyncLibraryPlanner.RunAsync(
-                aimed.Registers,
-                new SyncLibrarySource<LibrarySiteIdentity>(
-                    runCt => identities.SiteIdentities(aimed.Generation, runCt),
-                    site => site.RemoteId,
-                    Supplied(aimed.RegisterSite, aimed.Registers),
-                    aimed.MonitorSiteScenes),
-                progress,
-                ct).ConfigureAwait(false),
-
-            _ => throw new InvalidOperationException(
-                $"{aimed.Registers} is not a pass this run makes."),
-        };
-
-    // The scene pass acts on the identifier inside the row the folder walk yields; a row carrying
+    // The run acts on the identifier inside the row the folder walk yields; a row carrying
     // none is skipped as a folder rather than a scene. The instance's own id for what it just
     // registered is kept against the identity the offer named, so a folder's files attach to the
     // entries Cove identified rather than to whatever the instance parsed out of their names.
     private static Func<LibrarySceneInFolder, CancellationToken, Task<SyncRegistration>> Registering(
         SyncLibraryAiming aimed, FolderLinking? linking)
     {
-        var offer = aimed.RegisterScene
-            ?? throw new InvalidOperationException(
-                $"A run naming {aimed.Registers} was aimed with no way to register one.");
+        var offer = aimed.RegisterScene;
 
         return async (row, ct) =>
         {
@@ -496,12 +457,10 @@ public static class SyncLibraryJob
             var answered = await offer(remoteId, placed.Placement, ct).ConfigureAwait(false);
 
             // Where the instance records a scene it already holds follows that scene's files, and
-            // only once the folder and its links exist: both generations rewrite their own file
-            // records to the new folder without reading it. A scene this run built no folder for is
-            // left registered where it is.
-            //
-            // A scene that moved is reported as moved rather than as already held, in the words the
-            // other pass already uses: the two passes report one act one way.
+            // only once the folder and its links exist: the instance rewrites its own file records to
+            // the new folder without reading it. A scene this run built no folder for is left
+            // registered where it is. A scene that moved is reported as moved rather than as
+            // already held.
             if (aimed.Relocate is { } relocate
                 && placed.Addressed is not null
                 && answered.Registration is SceneRegistration.AlreadyHeld)
@@ -537,11 +496,4 @@ public static class SyncLibraryJob
             ?? throw new InvalidOperationException(
                 "A row naming a folder and no scene reached the offer.");
 
-    // A null offer says nothing about a generation, so it is not expressible as an empty library or
-    // as a refusal.
-    private static Func<TIdentity, CancellationToken, Task<SyncRegistration>> Supplied<TIdentity>(
-        Func<TIdentity, CancellationToken, Task<SyncRegistration>>? offer, SyncRegisters registers)
-        => offer
-            ?? throw new InvalidOperationException(
-                $"A run naming {registers} was aimed with no way to register one.");
 }

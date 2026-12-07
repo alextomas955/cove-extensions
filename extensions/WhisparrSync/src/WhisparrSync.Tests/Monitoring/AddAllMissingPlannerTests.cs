@@ -5,16 +5,16 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Whisparr v3 build 3.3.8.1097 answers an already-held scene and an unknown identifier with the
-// same status and the same content type, so the classification reads the error code.
+// The pinned build answers an already-held scene and an unknown identifier with the same status and
+// the same content type, so the classification reads the error code.
 public sealed class AddAllMissingPlannerTests
 {
-    private const string AlreadyHeldFixture = "whisparr-v3-3.3.8.1097-scene-add-already-held.json";
+    private const string AlreadyHeldFixture = "whisparr-v5-5.0.0.320-scene-add-already-held.json";
 
     private const string UnknownIdentifierFixture =
-        "whisparr-v3-3.3.8.1097-scene-add-unknown-identifier.json";
+        "whisparr-v5-5.0.0.320-scene-add-unknown-identifier.json";
 
-    private const string AcceptedFixture = "whisparr-v3-3.3.8.1097-scene-add-accepted.json";
+    private const string AcceptedFixture = "whisparr-v5-5.0.0.320-scene-add-accepted.json";
 
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
     private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
@@ -36,16 +36,16 @@ public sealed class AddAllMissingPlannerTests
 
         Assert.Equal(
             [
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
-                nameof(IWhisparrMissingSceneActing.AddSceneAsync),
-                nameof(IWhisparrMissingSceneActing.RefreshCatalogueAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
             ],
             client.Verbs);
         Assert.Equal(
             [FirstScene, SecondScene, ThirdScene],
             client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrMissingSceneActing.AddSceneAsync))
+                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
                 .Select(call => call.ForeignId));
         Assert.Equal(AddAllMissingRunOutcome.Completed, run.Outcome);
         Assert.Equal(3, run.Registered);
@@ -54,8 +54,7 @@ public sealed class AddAllMissingPlannerTests
     [Fact]
     public async Task ASceneTheInstanceAlreadyHoldsIsCountedAsHeldRatherThanRefused()
     {
-        var client = new RecordingWhisparrV3Client(
-            RecordingWhisparrCore.Json(400, ProbeFixtures.Read(AlreadyHeldFixture)));
+        var client = AddingAnswers(RecordingWhisparrClient.Json(400, ProbeFixtures.Read(AlreadyHeldFixture)));
 
         var run = await RunOver(client, [FirstScene, SecondScene]);
 
@@ -69,19 +68,17 @@ public sealed class AddAllMissingPlannerTests
     [Fact]
     public async Task ARunThatRegisteredNothingStillRefreshesTheCatalogue()
     {
-        var client = new RecordingWhisparrV3Client(
-            RecordingWhisparrCore.Json(400, ProbeFixtures.Read(AlreadyHeldFixture)));
+        var client = AddingAnswers(RecordingWhisparrClient.Json(400, ProbeFixtures.Read(AlreadyHeldFixture)));
 
         await RunOver(client, [FirstScene]);
 
-        Assert.Contains(nameof(IWhisparrMissingSceneActing.RefreshCatalogueAsync), client.Verbs);
+        Assert.Contains(nameof(IWhisparrClient.RefreshCatalogueAsync), client.Verbs);
     }
 
     [Fact]
     public async Task AnIdentifierTheInstanceDoesNotRecogniseIsRefusedRatherThanHeld()
     {
-        var client = new RecordingWhisparrV3Client(
-            RecordingWhisparrCore.Json(400, ProbeFixtures.Read(UnknownIdentifierFixture)));
+        var client = AddingAnswers(RecordingWhisparrClient.Json(400, ProbeFixtures.Read(UnknownIdentifierFixture)));
 
         var run = await RunOver(client, [FirstScene]);
 
@@ -206,7 +203,7 @@ public sealed class AddAllMissingPlannerTests
             stopping.Token);
 
         Assert.DoesNotContain(
-            nameof(IWhisparrMissingSceneActing.RefreshCatalogueAsync), client.Verbs);
+            nameof(IWhisparrClient.RefreshCatalogueAsync), client.Verbs);
     }
 
     // Every call the run makes leaves through the recorded seam, and the seam declares no member
@@ -221,14 +218,19 @@ public sealed class AddAllMissingPlannerTests
         await RunOver(client, [FirstScene, SecondScene]);
 
         Assert.NotEmpty(client.Verbs);
-        Assert.DoesNotContain(nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync), client.Verbs);
+        Assert.DoesNotContain(nameof(IWhisparrClient.SearchMonitoredAsync), client.Verbs);
     }
 
-    private static RecordingWhisparrV3Client Accepting()
-        => new(RecordingWhisparrCore.Json(201, "{\"id\":31}"));
+    private static RecordingWhisparrClient Accepting()
+        => AddingAnswers(RecordingWhisparrClient.Json(201, "{\"id\":31}"));
+
+    private static RecordingWhisparrClient AddingAnswers(WhisparrResponse add)
+        => new RecordingWhisparrClient()
+            .Answering(nameof(IWhisparrClient.AddSceneAsync), add)
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
 
     private static Task<AddAllMissingRun> RunOver(
-        RecordingWhisparrCore client, IReadOnlyList<string> identities)
+        RecordingWhisparrClient client, IReadOnlyList<string> identities)
         => AddAllMissingPlanner.RunAsync(
             Identities(identities),
             (identity, ct) => Register(client, identity, ct),
@@ -236,10 +238,10 @@ public sealed class AddAllMissingPlannerTests
             TestCt);
 
     private static async Task<WhisparrResponse?> Register(
-        RecordingWhisparrCore client, string identity, CancellationToken ct)
+        RecordingWhisparrClient client, string identity, CancellationToken ct)
         => await client.AddSceneAsync(identity, Defaults, ct);
 
-    private static async Task Refresh(RecordingWhisparrCore client, CancellationToken ct)
+    private static async Task Refresh(RecordingWhisparrClient client, CancellationToken ct)
         => await client.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 31, ct);
 
     // Asynchronous between items rather than a list dressed as one, so the run is driven through

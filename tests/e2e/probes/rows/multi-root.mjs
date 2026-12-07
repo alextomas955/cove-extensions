@@ -21,12 +21,11 @@ import { libraryRootsContaining, registerRootFolder } from "../../lib/whisparr-f
 import { byText } from "../lib/ordering.mjs";
 
 const COVE_CONFIG_PATH = "/api/system/config";
-const ROOT_FOLDER_PATH = "/api/v3/rootfolder";
-const REMOTE_PATH_MAPPING_PATH = "/api/v3/remotepathmapping";
-const MOVIE_PATH = "/api/v3/movie";
-const SERIES_PATH = "/api/v3/series";
+const ROOT_FOLDER_PATH = "/api/v5/rootfolder";
+const REMOTE_PATH_MAPPING_PATH = "/api/v5/remotepathmapping";
+const MOVIE_PATH = "/api/v5/movie";
 
-// Two roots per generation, both under one of Cove's library roots, which is the third degenerate
+// Two roots on the instance, both under one of Cove's library roots, which is the third degenerate
 // case built as a fixture rather than imagined. They are directories in the Whisparr container; the
 // correspondence the spec's same-path model assumes is between path STRINGS, and these containers
 // share no filesystem.
@@ -67,18 +66,17 @@ async function coveSide(api) {
 }
 
 /**
- * Registers this row's two roots on one generation and reports what the instance lists.
+ * Registers this row's two roots on the instance and reports what it lists.
  *
  * Registration goes through the fixture's own helper, which creates the directory, hands it to the
  * account the application runs as, and refuses a root the instance reports as inaccessible. That
  * refusal is the point: a root reported inaccessible invalidates everything measured against it, so
  * it must raise rather than become a datum.
  */
-async function whisparrSide(ctx, generation, roots) {
-  const api = ctx.whisparr.apiFor(generation);
-  const container = ctx.whisparr[generation].container;
+async function whisparrSide(ctx, roots) {
+  const { api, container } = ctx.whisparr;
   for (const path of roots) {
-    await registerRootFolder(container, api, generation, path);
+    await registerRootFolder(container, api, path);
   }
 
   const listing = await api.get(ROOT_FOLDER_PATH);
@@ -89,7 +87,7 @@ async function whisparrSide(ctx, generation, roots) {
       path,
       id: entry?.id ?? null,
       accessible: entry?.accessible ?? null,
-      // The generations carry different extra fields, and which ones they are is part of the answer.
+      // Which extra fields an entry carries is part of the answer.
       extraFields: Object.keys(entry ?? {})
         .filter((key) => !["path", "id", "accessible"].includes(key))
         .sort(byText)
@@ -210,7 +208,7 @@ export const row = {
   requires: {
     cove: true,
     // Whisparr containers join the Cove instance's own network, so a row asking for one asks for both.
-    whisparr: ["v3", "v2"],
+    whisparr: true,
     // The entity whose reported path is read is the one the seed puts there, which needs no lookup
     // and reaches nothing outside this machine.
     seedHistory: true,
@@ -233,17 +231,11 @@ export const row = {
       );
     }
 
-    const rootsFor = (generation) =>
-      WHISPARR_ROOTS.map((leaf) => `${cove.roots[0]}/${generation}-${leaf}`);
-    const whisparr = {
-      v3: await whisparrSide(ctx, "v3", rootsFor("v3")),
-      v2: await whisparrSide(ctx, "v2", rootsFor("v2")),
-    };
-
-    const entities = {
-      v3: await entityPath(ctx.whisparr.apiFor("v3"), MOVIE_PATH, "movie"),
-      v2: await entityPath(ctx.whisparr.apiFor("v2"), SERIES_PATH, "series"),
-    };
+    const whisparr = await whisparrSide(
+      ctx,
+      WHISPARR_ROOTS.map((leaf) => `${cove.roots[0]}/${leaf}`),
+    );
+    const entity = await entityPath(ctx.whisparr.api, MOVIE_PATH, "movie");
 
     const nested = await nestedCoveRoots(ctx.harness, coveApi, cove.roots[0]);
     const nestedRoots = nested.rootsWhileConfigured ?? cove.roots;
@@ -252,7 +244,7 @@ export const row = {
       nestedRoots,
       "A path lying under a Cove library root that is itself inside another Cove library root.",
     );
-    const underNothing = entities.v3.path ?? "/there-is-no-cove-root-above-this";
+    const underNothing = entity.path ?? "/there-is-no-cove-root-above-this";
 
     const degenerate = {
       underNoCoveRoot: {
@@ -279,15 +271,11 @@ export const row = {
       },
       twoWhisparrRootsIntoOneCoveRoot: {
         ...resolve(
-          whisparr.v3.registeredByThisRow[0].path,
+          whisparr.registeredByThisRow[0].path,
           cove.roots,
           "Two registered Whisparr root folders that both lie under one Cove library root.",
         ),
-        second: resolve(
-          whisparr.v3.registeredByThisRow[1].path,
-          cove.roots,
-          "The second of the two.",
-        ),
+        second: resolve(whisparr.registeredByThisRow[1].path, cove.roots, "The second of the two."),
         result:
           "Both Whisparr roots resolve into the same single Cove root, so the mapping from Whisparr roots to Cove roots is many-to-one here. What that should MEAN for a sync is not observable; it is decided.",
         sameStringNotSameFilesystem:
@@ -301,7 +289,7 @@ export const row = {
     return {
       method: {
         verb: "GET",
-        path: `${COVE_CONFIG_PATH} on Cove; ${ROOT_FOLDER_PATH} and ${REMOTE_PATH_MAPPING_PATH} on both Whisparr generations; the resolution done with the harness's own path-containment helper`,
+        path: `${COVE_CONFIG_PATH} on Cove; ${ROOT_FOLDER_PATH} and ${REMOTE_PATH_MAPPING_PATH} on Whisparr; the resolution done with the harness's own path-containment helper`,
         inputs: { whisparrRootLeaves: WHISPARR_ROOTS.join(" "), nestedRootLeaf: NESTED_ROOT_LEAF },
       },
       verdict: VERDICT,
@@ -311,13 +299,12 @@ export const row = {
           "The correspondence RULE. Which root owns a path when more than one could, and what a Whisparr root with no Cove root above it should do, are product decisions and not facts about either system. This row records what both sides do and leaves the rule open; a later step decides it with the owner.",
         coveLibraryRoots: cove,
         whisparrRootFolders: whisparr,
-        entityReportedPaths: {
-          ...entities,
-          note: "Taken from an entity each instance actually holds, so these are the fields a running build puts values in rather than the fields a schema declares. Which of the probed root fields each response carries is recorded per generation rather than stated once for both.",
+        entityReportedPath: {
+          ...entity,
+          note: "Taken from an entity the instance actually holds, so these are the fields a running build puts values in rather than the fields a schema declares.",
         },
         remotePathMappingIsADifferentAxis: {
-          v3: whisparr.v3.remotePathMapping,
-          v2: whisparr.v2.remotePathMapping,
+          ...whisparr.remotePathMapping,
           statement:
             "This table maps a path as a DOWNLOAD CLIENT reports it to a path the application can reach. It is per-download-client, it exists whether or not either side has several roots, and it says nothing about which library root an entity belongs to. It is recorded beside the root folders because listing the two together without separating them is what makes this question look answered when it is not.",
         },

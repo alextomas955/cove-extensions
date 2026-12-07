@@ -5,12 +5,12 @@ using Cove.Plugins;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
-using WhisparrSync.Scene;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -47,79 +47,57 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.ReadNotificationSchemaAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ListNotificationsAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadRootFoldersAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadMetadataSourceAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadQualityProfilesAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadHistoryAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadCommandAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.CreateNotificationAsync)] = WhisparrVerbClass.Configure,
             [nameof(IWhisparrClient.UpdateNotificationAsync)] = WhisparrVerbClass.Configure,
-            [nameof(IWhisparrStudioActing.ReadStudioAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrStudioActing.AddMonitoredStudioAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrStudioActing.SetStudioMonitoredAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrStudioActing.SetStudioScopeAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrPerformerActing.ReadPerformerAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrPerformerActing.AddMonitoredPerformerAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrPerformerActing.SetPerformerMonitoredAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrMissingSceneActing.AddSceneAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrMissingSceneActing.RefreshCatalogueAsync)] = WhisparrVerbClass.Act,
-            // Its body sets both of that generation's search flags false and monitors nothing.
-            [nameof(IWhisparrSiteRegistrationActing.RegisterSiteAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.ReadStudioAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.AddMonitoredStudioAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.SetStudioMonitoredAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.SetStudioScopeAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.ReadPerformerAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.AddMonitoredPerformerAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.SetPerformerMonitoredAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.AddSceneAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.RefreshCatalogueAsync)] = WhisparrVerbClass.Act,
             // The request names no transfer parameter, which leaves the library's own files where
             // they are.
-            [nameof(IWhisparrEntityRelocationActing.MoveEntityFolderAsync)] = WhisparrVerbClass.Act,
-            // Asks the instance to re-read the path it already holds. No body, no file, no
-            // registration.
-            [nameof(IWhisparrSiteRegistrationActing.RefreshSiteCatalogueAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrReflectOwnedActing.ReadNamingSettingsAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrReflectOwnedActing.ListImportableFilesAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrReflectOwnedActing.AttachOwnedFilesAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync)] = WhisparrVerbClass.Grab,
-            [nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync)] = WhisparrVerbClass.Grab,
-            [nameof(IWhisparrSceneStatusReading.ReadEntityPresenceAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.MoveEntityFolderAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.ReadFileAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadHardlinkSettingAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadNamingSettingsAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ListImportableFilesAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.AttachOwnedFilesAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.SearchMonitoredAsync)] = WhisparrVerbClass.Grab,
+            [nameof(IWhisparrClient.SearchSceneAsync)] = WhisparrVerbClass.Grab,
+            [nameof(IWhisparrClient.ReadEntityPresenceAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)] = WhisparrVerbClass.Read,
             // Answers only entries the instance holds. It composes no command name and starts
             // nothing.
-            [nameof(IWhisparrSceneStatusReading.ReduceHeldScenesAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReduceHeldScenesAsync)] = WhisparrVerbClass.Read,
             // Lists what the instance already holds under one entity. It is the missing surface's
             // own source of scenes and registers nothing.
-            [nameof(IWhisparrEntityCatalogueReading.ReadEntityCatalogueAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrSceneMonitorActing.SetSceneMonitoredAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrSceneExclusionActing.AddSceneExclusionAsync)] = WhisparrVerbClass.Act,
-            [nameof(IWhisparrSceneExclusionActing.RemoveSceneExclusionAsync)] = WhisparrVerbClass.Act,
-            // Answers only rows the site already holds, for the reason above.
-            [nameof(IWhisparrSiteSceneReading.ReduceSiteSceneRowsAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrInstanceFilesystemReading.ReadInstanceFolderAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadEntityCatalogueAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadHeldEntitiesAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadHeldSceneCardsAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReduceExclusionsAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.FindSceneExclusionAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.SetSceneMonitoredAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.AddSceneExclusionAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.RemoveSceneExclusionAsync)] = WhisparrVerbClass.Act,
+            // Adds the entity with searching off. Its body is asserted in NonGrabbingBodyTests.
+            [nameof(IWhisparrClient.TrackStudioCatalogueAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.TrackPerformerCatalogueAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.ReadInstanceFolderAsync)] = WhisparrVerbClass.Read,
         };
-
-    public static IReadOnlyList<Type> SeamInterfaces { get; } =
-    [
-        typeof(IWhisparrClient),
-        typeof(IWhisparrStudioActing),
-        typeof(IWhisparrPerformerActing),
-        typeof(IWhisparrMissingSceneActing),
-        typeof(IWhisparrSiteRegistrationActing),
-        typeof(IWhisparrEntityRelocationActing),
-        typeof(IWhisparrReflectOwnedActing),
-        typeof(IWhisparrSearchGrabbing),
-        typeof(IWhisparrSceneSearchGrabbing),
-        typeof(IWhisparrSceneStatusReading),
-        typeof(IWhisparrEntityCatalogueReading),
-        typeof(IWhisparrSceneMonitorActing),
-        typeof(IWhisparrSceneExclusionActing),
-        typeof(IWhisparrSiteSceneReading),
-        typeof(IWhisparrInstanceFilesystemReading),
-    ];
 
     public static IEnumerable<string> MembersOf(WhisparrVerbClass verbClass)
         => VerbClassByMember
             .Where(member => member.Value == verbClass)
             .Select(member => member.Key)
             .Order();
-
-    public static IEnumerable<Type> SeamsDeclaring(string member)
-        => SeamInterfaces.Where(seam => seam
-            .GetMethods()
-            .Any(method => string.Equals(method.Name, member, StringComparison.Ordinal)));
 }
 
 // The safety invariants reachable by driving this product, over doubles that record every
@@ -127,37 +105,22 @@ internal static class OutboundSeam
 // AbsentCapabilityTests, asserted as absence.
 public sealed class SafetyInvariantTests
 {
-    // One assertion over a declared union rather than one per interface, so a seam interface left
-    // out of OutboundSeam.SeamInterfaces fails the count below instead of slipping past. No name is
-    // duplicated across the union, so two interfaces declaring one name fail here too.
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
     public void TheOutboundSeamDeclaresExactlyTheMembersThisProductCanCall()
-    {
-        Assert.Equal(15, OutboundSeam.SeamInterfaces.Count);
-
-        Assert.Equal(
+        => Assert.Equal(
             OutboundSeam.VerbClassByMember.Keys.Order().ToList(),
-            OutboundSeam.SeamInterfaces
-                .SelectMany(seam => seam.GetMethods())
-                .Select(method => method.Name)
-                .Order()
-                .ToList());
-    }
+            typeof(IWhisparrClient).GetMethods().Select(method => method.Name).Order().ToList());
 
     // Driven over a connection that reaches nothing, which is the one failure a read is re-issued
     // after. Each grabbing member leaves one attempt behind: a second would be a second download of
-    // the same entity. v2 searches one entity per command, so one identifier is enough there too.
-    [Theory]
-    [InlineData(WhisparrGeneration.V3)]
-    [InlineData(WhisparrGeneration.V2)]
+    // the same entity.
+    [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NoAutoRetriedGrab)]
-    public async Task AnEntitySearchThatReachedNothingIsNotIssuedASecondTime(
-        WhisparrGeneration generation)
+    public async Task AnEntitySearchThatReachedNothingIsNotIssuedASecondTime()
     {
         var handler = BodyRecordingHandler.ReachingNothing();
-        var grabbing = (IWhisparrSearchGrabbing)TestWhisparrClient.Over(
-            handler, generation: generation);
+        var grabbing = TestWhisparrClient.Over(handler);
 
         await Assert.ThrowsAsync<HttpRequestException>(
             () => grabbing.SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], TestCt));
@@ -170,7 +133,7 @@ public sealed class SafetyInvariantTests
     public async Task ASceneSearchThatReachedNothingIsNotIssuedASecondTime()
     {
         var handler = BodyRecordingHandler.ReachingNothing();
-        var grabbing = (IWhisparrSceneSearchGrabbing)TestWhisparrClient.Over(handler);
+        var grabbing = TestWhisparrClient.Over(handler);
 
         await Assert.ThrowsAsync<HttpRequestException>(
             () => grabbing.SearchSceneAsync(41, TestCt));
@@ -178,31 +141,18 @@ public sealed class SafetyInvariantTests
         Assert.Single(handler.Requests);
     }
 
-    // The case list is derived from the per-generation capability table, so a combination
-    // A call site that never obtains one of these two roles cannot express a download. The
-    // guarantee is not that nothing can grab: two named gestures reach one grabbing member each.
-    // Each role declares exactly one member, so neither can grow a second verb unnoticed.
+    // Which members send a search command is observed by driving them, in
+    // AbsentCapabilityTests.OnlyTheTwoSearchMembersSendASearchCommand. This pins the classification
+    // the retry policy reads.
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
-    public void TwoSeamMembersGrabAndEachIsDeclaredOnAGrabbingRoleOfItsOwn()
-    {
-        Assert.Equal(
+    public void ExactlyTheTwoSearchMembersAreClassedAsGrabbing()
+        => Assert.Equal(
             [
-                nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync),
-                nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync),
+                nameof(IWhisparrClient.SearchMonitoredAsync),
+                nameof(IWhisparrClient.SearchSceneAsync),
             ],
             OutboundSeam.MembersOf(WhisparrVerbClass.Grab));
-
-        Assert.Equal(
-            [typeof(IWhisparrSearchGrabbing)],
-            OutboundSeam.SeamsDeclaring(nameof(IWhisparrSearchGrabbing.SearchMonitoredAsync)));
-        Assert.Equal(
-            [typeof(IWhisparrSceneSearchGrabbing)],
-            OutboundSeam.SeamsDeclaring(nameof(IWhisparrSceneSearchGrabbing.SearchSceneAsync)));
-
-        Assert.Single(typeof(IWhisparrSearchGrabbing).GetMethods());
-        Assert.Single(typeof(IWhisparrSceneSearchGrabbing).GetMethods());
-    }
 
     // Whatever a caller intended, the filesystem seam declares no member that moves, renames,
     // deletes, opens or writes.
@@ -338,15 +288,14 @@ public sealed class SafetyInvariantTests
     public async Task OfferingTheSameLibraryTwiceComposesTheSameRequestAndRegistersNothingAgain()
     {
         Assert.Equal(
-            ComposedBody.Of(V3BodyProjector.AddScene(SyncScene, SyncDefaults)).ToJsonString(),
-            ComposedBody.Of(V3BodyProjector.AddScene(SyncScene, SyncDefaults)).ToJsonString());
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SyncScene, SyncDefaults)).ToJsonString(),
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SyncScene, SyncDefaults)).ToJsonString());
 
         var held = new HashSet<string>(StringComparer.Ordinal);
         var offered = new List<string>();
 
         async Task<SyncLibraryRun> RunOnceAsync()
             => await SyncLibraryPlanner.RunAsync(
-                SyncRegisters.Scenes,
                 new SyncLibrarySource<string>(
                     Streamed,
                     identity => identity,
@@ -431,12 +380,12 @@ public sealed class SafetyInvariantTests
 
     // What one instance answered a scene it took, and one it already held.
     private static WhisparrResponse SceneAccepted
-        => RecordingWhisparrCore.Json(
-            201, ProbeFixtures.Read("whisparr-v3-3.3.8.1097-scene-add-accepted.json"));
+        => RecordingWhisparrClient.Json(
+            201, ProbeFixtures.Read("whisparr-v5-5.0.0.320-scene-add-accepted.json"));
 
     private static WhisparrResponse SceneAlreadyHeld
-        => RecordingWhisparrCore.Json(
-            400, ProbeFixtures.Read("whisparr-v3-3.3.8.1097-scene-add-already-held.json"));
+        => RecordingWhisparrClient.Json(
+            400, ProbeFixtures.Read("whisparr-v5-5.0.0.320-scene-add-already-held.json"));
 
     // A class the retry table does not list, cast from a value the enum does not declare. That is
     // how a class added without a table entry behaves.
@@ -483,26 +432,27 @@ public sealed class SafetyInvariantTests
         private readonly FollowUpScanCoalescer _followUp;
         private readonly IReportedRootPort _reportedRoots;
         private readonly ICredentialPort _credentials =
-            new RecordingCredentialPort().Holding(WhisparrGeneration.V3, Address, ApiKey);
+            new RecordingCredentialPort().Holding(Address, ApiKey);
 
         public Ingest()
         {
-            Client = new RecordingWhisparrV3Client(
-                RecordingWhisparrCore.Json(200, "[]"),
-                new WhisparrBinding(WhisparrGeneration.V3, Ingest.BaseAddress, ApiKey));
+            Client = new RecordingWhisparrClient(new WhisparrBinding(Ingest.BaseAddress, ApiKey))
+                .ReadingStashDb();
             Client.Answering(
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
-                RecordingWhisparrCore.Json(
+                RecordingWhisparrClient.Json(
                     200, new JsonArray(new JsonObject { ["path"] = WhisparrRoot }).ToJsonString()));
-            Client.Answering(nameof(IWhisparrClient.ReadHistoryAsync), HistoryNaming(BackstopTail));
+            Client.Answering(
+                nameof(IWhisparrClient.ReadHistoryAsync),
+                HistoryNaming(BackstopTail),
+                RecordingWhisparrClient.Json(200, """{"records":[]}"""));
 
             _options = new OptionsStore(Store);
             _options
                 .SaveAsync(
                     new WhisparrSyncOptions
                     {
-                        SelectedGeneration = WhisparrGeneration.V3,
-                        V3 = new WhisparrSyncGenerationConnection
+                        Connection = new WhisparrSyncConnection
                         {
                             BackstopWatermarkUtc = Now.AddHours(-1),
                         },
@@ -522,7 +472,7 @@ public sealed class SafetyInvariantTests
 
         public FakeStore Store { get; } = new();
 
-        public RecordingWhisparrCore Client { get; }
+        public RecordingWhisparrClient Client { get; }
 
         public RecordingLibrary Library { get; } =
             new(reached: true, [FirstLibraryRoot, SecondLibraryRoot]);
@@ -542,7 +492,7 @@ public sealed class SafetyInvariantTests
         public Task<ImportOutcome> DeliverAsync(string reportedPath, string? remoteId = null)
             => Core().IngestAsync(
                 new ImportCandidate(
-                    WhisparrGeneration.V3, "Download", reportedPath, FileSize, remoteId),
+                    MetadataSource.StashDb, "Download", reportedPath, FileSize, remoteId),
                 TestCt);
 
         // The one gate every write in a case goes through, as the container has it.
@@ -554,7 +504,10 @@ public sealed class SafetyInvariantTests
                         _options,
                         _credentials,
                         new FixedInstanceFactory(Client),
-                        NullLogger.Instance),
+                        NullLogger.Instance)
+                    {
+                        Sources = new MetadataSourcePort(NullLogger.Instance),
+                    },
                     Gate,
                     Core(),
                     new FixedClock(Now),
@@ -564,7 +517,7 @@ public sealed class SafetyInvariantTests
 
         // One page holding one import record, naming a file below the reporting root.
         private static WhisparrResponse HistoryNaming(string tail)
-            => RecordingWhisparrCore.Json(
+            => RecordingWhisparrClient.Json(
                 200,
                 new JsonObject
                 {
@@ -641,13 +594,12 @@ public sealed class SafetyInvariantTests
         int owned, int excluded, int expected)
     {
         var scenes = PageOfScenes(40);
-        var exclusionReading = new RecordingExclusionReading(
-            [.. scenes.Skip(owned).Take(excluded).Select(scene => scene.ProviderSceneId)]);
+        var instance = Listing(scenes);
+        instance.Excluded.UnionWith(
+            scenes.Skip(owned).Take(excluded).Select(scene => scene.ProviderSceneId));
 
         var view = await DeriveAsync(
-            scenes,
-            [.. scenes.Take(owned).Select(scene => scene.ProviderSceneId)],
-            exclusionReading);
+            scenes, [.. scenes.Take(owned).Select(scene => scene.ProviderSceneId)], instance);
 
         Assert.Equal(expected, view.Cards.Count);
         Assert.True(view.Cards.Count <= view.PerPage);
@@ -660,30 +612,30 @@ public sealed class SafetyInvariantTests
     public async Task TheExclusionListIsReadOncePerDerivationAndNeverOncePerCard()
     {
         var scenes = PageOfScenes(40);
-        var exclusionReading = new RecordingExclusionReading([]);
+        var instance = Listing(scenes);
 
-        await DeriveAsync(scenes, [], exclusionReading);
+        await DeriveAsync(scenes, [], instance);
 
-        Assert.Equal(1, exclusionReading.Calls);
         Assert.Equal(
             scenes.Select(scene => scene.ProviderSceneId),
-            Assert.Single(exclusionReading.AskedAbout));
+            Assert.Single(instance.ExclusionReads));
     }
 
+    // A page of cards costs one read of the entity's own list and one of the exclusion list, and no
+    // per-scene read: each card's state is the flag on the row it came from.
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
-    // A page of cards costs one read of the entity's own list and no per-scene read: each card's
-    // state is the flag on the row it came from. Neither the planner nor the context it plans
-    // against can reach the per-scene status surface.
     public async Task APageCostsOneReadAndNeverOnePerCard()
     {
         var scenes = PageOfScenes(40);
+        var instance = Listing(scenes);
 
-        var view = await DeriveAsync(scenes, [], new RecordingExclusionReading([]));
+        var view = await DeriveAsync(scenes, [], instance);
 
         Assert.Equal(40, view.Cards.Count);
-        Assert.False(CanReach(typeof(MissingPagePlanner), typeof(IWhisparrSceneStatusReading)));
-        Assert.False(CanReach(typeof(MissingPageContext), typeof(IWhisparrSceneStatusReading)));
+        Assert.Equal(
+            [nameof(IWhisparrClient.ReadEntityCatalogueAsync), nameof(IWhisparrClient.ReduceExclusionsAsync)],
+            instance.Verbs.Order());
     }
 
     // Fields and constructor parameters alike, so a type taking one and not storing it still
@@ -701,11 +653,14 @@ public sealed class SafetyInvariantTests
             .Select(index => new ProviderScene(
                 $"scene-{index}", $"Scene {index}", null, null, null, null, [], []))];
 
+    private static RecordingWhisparrClient Listing(List<ProviderScene> scenes)
+        => new RecordingWhisparrClient().Listing(
+            "an-entity",
+            [.. scenes.Select(scene => RecordingWhisparrClient.CatalogueScene(scene.ProviderSceneId))]);
+
     // Driven through its real ports, so the counts a case asserts are the ones actually spent.
     private static Task<MissingPageView> DeriveAsync(
-        List<ProviderScene> scenes,
-        string[] owned,
-        RecordingExclusionReading exclusionReading)
+        List<ProviderScene> scenes, string[] owned, RecordingWhisparrClient instance)
     {
         var catalogue = new StubProviderCatalogue(scenes);
         var planner = new MissingPagePlanner(
@@ -728,44 +683,15 @@ public sealed class SafetyInvariantTests
                 Filters: new Dictionary<string, string>(),
                 MenusAlreadyHeld: true),
             new MissingPageContext(
-                new WhisparrBinding(
-                    WhisparrGeneration.V3,
-                    new Uri("http://whisparr.invalid:6969"),
+                new WhisparrBinding(new Uri("http://whisparr.invalid:6969"),
                     "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e"),
+                MetadataSource.StashDb,
                 new ResolvedProvider("https://stashdb.org/graphql", "a-key", 240),
-                exclusionReading,
-                new StubInstanceCatalogue(
-                    [.. scenes.Select(scene => StubInstanceCatalogue.Scene(scene.ProviderSceneId))])),
+                instance),
             NullLogger.Instance,
             TestContext.Current.CancellationToken);
     }
 
-    private sealed class RecordingExclusionReading(string[] excluded) : IWhisparrSceneExclusionReading
-    {
-        public int Calls { get; private set; }
-
-        public List<IReadOnlyList<string>> AskedAbout { get; } = [];
-
-        public Task<SceneExclusionReading> ReduceExclusionsAsync(
-            IReadOnlyCollection<string> providerSceneIds,
-            CancellationToken ct)
-        {
-            Calls++;
-            AskedAbout.Add([.. providerSceneIds]);
-            return Task.FromResult(
-                SceneExclusionReading.Naming(
-                    providerSceneIds.Where(excluded.Contains).ToHashSet(StringComparer.Ordinal)));
-        }
-
-        public Task<SceneExclusionLookup> FindSceneExclusionAsync(
-            string foreignId, CancellationToken ct)
-            => throw new NotSupportedException(
-                "A page derivation asks about a whole page at once and never for one row's own "
-                    + "identifier.");
-    }
-
-    // The operation is recorded by its member name beside the path, so the log answers which
-    // operations a path was subjected to rather than how many times it was touched.
     private sealed class RecordingPathPort : IImportPathPort
     {
         public Dictionary<string, long> Present { get; } = [];

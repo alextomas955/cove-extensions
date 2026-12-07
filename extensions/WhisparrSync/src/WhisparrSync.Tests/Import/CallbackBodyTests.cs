@@ -4,9 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
 namespace WhisparrSync.Tests.Import;
@@ -17,8 +19,6 @@ namespace WhisparrSync.Tests.Import;
 public sealed class CallbackBodyTests
 {
     private const string StoredSecret = "the-stored-secret";
-    private const string V3UserAgent = "Whisparr/3.3.8.1097 (alpine 3.23.5)";
-    private const string V2UserAgent = "Whisparr/2.2.0.231 (alpine 3.23.5)";
 
     [Theory]
     [InlineData("not-the-stored-secret")]
@@ -111,20 +111,6 @@ public sealed class CallbackBodyTests
         Assert.Empty(core.Ingested);
     }
 
-    // Where in a body to read is decided by the generation, so a delivery whose generation cannot be
-    // read has no defined reading and is refused rather than guessed at.
-    [Fact]
-    public async Task ADeliveryFromAnUnrecognisedAgentIsRefused()
-    {
-        var core = new RecordingImportCore();
-
-        var answered = await CallbackAsync(
-            Request(new WatchedStream(Captured()), StoredSecret, userAgent: "curl/8.5.0"), core);
-
-        Assert.Equal(400, StatusOf(answered));
-        Assert.Empty(core.Ingested);
-    }
-
     // The positive control for every refusal above: without it each 401 and 400 could equally mean the
     // handler refuses everything. The answer is asserted to disclose nothing about the filesystem.
     [Fact]
@@ -141,8 +127,9 @@ public sealed class CallbackBodyTests
         Assert.Equal(CallbackSecretPosition.OutOfBand, acknowledgement.SecretPosition);
 
         var ingested = Assert.Single(core.Ingested);
-        Assert.Equal(WhisparrGeneration.V3, ingested.Generation);
-        Assert.Equal(3102, ingested.ReportedSize);
+        Assert.Equal(MetadataSource.StashDb, ingested.Source);
+        Assert.Equal("ddad979c-1e3f-4df1-9581-5c2c94923ffe", ingested.RemoteId);
+        Assert.Equal(2000000, ingested.ReportedSize);
     }
 
     [Fact]
@@ -159,70 +146,56 @@ public sealed class CallbackBodyTests
         Assert.Empty(core.Ingested);
     }
 
-    // The generation is read off the delivery's own user-agent while the settings page has the
-    // other one selected, the ordinary state of a user moving between instances. The selected
-    // connection is asserted untouched: a write landing on it would tell the page an instance is
-    // delivering that has not.
     [Fact]
-    public async Task ADeliveryFromTheGenerationThatIsNotSelectedRecordsItsPositionOnItsOwnConnection()
+    public async Task ADeliveryRecordsItsSecretPositionOnTheStoredConnection()
     {
         var core = new RecordingImportCore();
-        var options = await SeededAsync(WhisparrGeneration.V3, storeV2Connection: true);
+        var options = await SeededAsync(storeConnection: true);
 
         var answered = await CallbackAsync(
-            Request(new WatchedStream(CapturedV2()), StoredSecret, userAgent: V2UserAgent),
-            core,
-            options);
+            Request(new WatchedStream(Captured()), StoredSecret), core, options);
 
         Assert.Equal(200, StatusOf(answered));
-        Assert.Equal(WhisparrGeneration.V2, Assert.Single(core.Ingested).Generation);
-
         var stored = await options.LoadAsync(TestCt);
-        Assert.Equal(CallbackSecretPosition.OutOfBand, stored.V2?.LastCallbackSecretPosition);
-        Assert.Null(stored.V3?.LastCallbackSecretPosition);
+        Assert.Equal(CallbackSecretPosition.OutOfBand, stored.Connection?.LastCallbackSecretPosition);
     }
 
-    // There is nothing to record a position on, and refusing the delivery over that would drop an
-    // import for the sake of a reading the settings page only shows.
+    // There is nothing to record a position on and no instance to ask for its source, and refusing
+    // the delivery over either would drop an import for the sake of a reading the settings page only
+    // shows. The file is still registered, with no identifier to match on.
     [Fact]
-    public async Task ADeliveryForAGenerationWithNoStoredConnectionRecordsNothingAndIsStillAnswered()
+    public async Task ADeliveryWithNoStoredConnectionRecordsNothingAndIsStillIngested()
     {
         var core = new RecordingImportCore();
-        var options = await SeededAsync(WhisparrGeneration.V3, storeV2Connection: false);
+        var options = await SeededAsync(storeConnection: false);
 
         var answered = await CallbackAsync(
-            Request(new WatchedStream(CapturedV2()), StoredSecret, userAgent: V2UserAgent),
+            Request(new WatchedStream(Captured()), StoredSecret),
             core,
-            options);
+            options,
+            new RecordingCredentialPort());
 
         Assert.Equal(200, StatusOf(answered));
-        Assert.Single(core.Ingested);
+        var ingested = Assert.Single(core.Ingested);
+        Assert.Null(ingested.Source);
+        Assert.Null(ingested.RemoteId);
 
         var stored = await options.LoadAsync(TestCt);
-        Assert.Null(stored.V2);
-        Assert.Null(stored.V3?.LastCallbackSecretPosition);
+        Assert.Null(stored.Connection);
     }
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     private static byte[] Captured()
-        => Encoding.UTF8.GetBytes(ProbeFixtures.Read("whisparr-v3-3.3.8.1097-webhook-import.json"));
+        => Encoding.UTF8.GetBytes(ProbeFixtures.Read("whisparr-v5-5.0.0.320-download-delivery.json"));
 
-    private static byte[] CapturedV2()
-        => Encoding.UTF8.GetBytes(ProbeFixtures.Read("whisparr-v2-2.2.0.231-webhook-import.json"));
-
-    private static async Task<OptionsStore> SeededAsync(
-        WhisparrGeneration selected, bool storeV2Connection)
+    private static async Task<OptionsStore> SeededAsync(bool storeConnection)
     {
         var options = new OptionsStore(new FakeStore());
         await options.SaveAsync(
             new WhisparrSyncOptions
             {
-                SelectedGeneration = selected,
-                V3 = new WhisparrSyncGenerationConnection(),
-                V2 = storeV2Connection
-                    ? new WhisparrSyncGenerationConnection()
-                    : null,
+                Connection = storeConnection ? new WhisparrSyncConnection() : null,
             },
             TestCt);
 
@@ -230,17 +203,33 @@ public sealed class CallbackBodyTests
     }
 
     private static async Task<IResult> CallbackAsync(
-        HttpContext http, RecordingImportCore core, OptionsStore? options = null)
+        HttpContext http,
+        RecordingImportCore core,
+        OptionsStore? options = null,
+        RecordingCredentialPort? credentials = null)
     {
-        await using var services = Container(core, options);
+        await using var services = Container(core, options, credentials);
         return await global::WhisparrSync.WhisparrSync.CallbackAsync(
             http, services.GetRequiredService<IServiceScopeFactory>(), NullLogger.Instance, TestCt);
     }
 
-    private static ServiceProvider Container(RecordingImportCore core, OptionsStore? options = null)
+    // The instance answers which source it reads once per delivery, so each container is handed a
+    // client queued for one read.
+    private static ServiceProvider Container(
+        RecordingImportCore core,
+        OptionsStore? options = null,
+        RecordingCredentialPort? credentials = null)
         => new ServiceCollection()
             .AddScoped<ICallbackSecretPort>(_ => new StoredSecretPort())
             .AddScoped(_ => options ?? new OptionsStore(new FakeStore()))
+            .AddScoped(services => new WhisparrAccess(
+                services.GetRequiredService<OptionsStore>(),
+                credentials ?? new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
+                new FixedInstanceFactory(new RecordingWhisparrClient().ReadingStashDb()),
+                NullLogger.Instance)
+            {
+                Sources = new MetadataSourcePort(NullLogger.Instance),
+            })
             .AddSingleton<OptionsWriteGate>()
             .AddScoped<IImportCore>(_ => core)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
@@ -248,13 +237,11 @@ public sealed class CallbackBodyTests
     private static DefaultHttpContext Request(
         Stream body,
         string? secret,
-        bool declareLength = true,
-        string userAgent = V3UserAgent)
+        bool declareLength = true)
     {
         var http = new DefaultHttpContext();
         http.Request.Method = HttpMethods.Post;
         http.Request.ContentType = "application/json";
-        http.Request.Headers.UserAgent = userAgent;
         http.Request.Body = body;
         if (declareLength && body.CanSeek)
         {

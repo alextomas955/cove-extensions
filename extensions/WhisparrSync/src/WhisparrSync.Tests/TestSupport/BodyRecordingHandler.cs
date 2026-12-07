@@ -6,7 +6,7 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Tests.TestSupport;
 
 // The body is read here rather than off the request afterwards: the client disposes the request and
-// its content once the send returns. A queue rather than one answer, because one generation reaches
+// its content once the send returns. A queue rather than one answer, because a registration reaches
 // its entity through two reads and the two answers are the point; a dry queue keeps answering with
 // its last entry, so a case only has to state the answers that differ. The query is recorded beside
 // the path, because a recording that dropped it could not tell a term that matches from one that
@@ -116,6 +116,18 @@ internal sealed class BodyRecordingHandler : HttpMessageHandler
         if (_shape == BodyShape.ReachesNothing)
         {
             throw new HttpRequestException("the handler reached nothing");
+        }
+
+        // Every identity read follows this answer, so a case about any other request needs it
+        // answered. It answers locked on StashDB, the source the seeded identities are written under.
+        if (request.Method == HttpMethod.Get
+            && path.EndsWith("/config/metadatasource", StringComparison.Ordinal))
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    RecordingWhisparrClient.ReadsStashDbLocked, Encoding.UTF8, "application/json"),
+            };
         }
 
         if (_byPath is not null)

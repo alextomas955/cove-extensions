@@ -11,13 +11,12 @@ namespace WhisparrSync.Tests.Options;
 public sealed class OptionsWriteGateTests
 {
     private const string MovedHost = "http://cove.example:8080";
-    private const string StoredAddress = "http://whisparr.example:6969";
     private const string StoredWatermark = "2026-01-01T00:00:00+00:00";
 
     // The interval is a string where the model declares an int, which is what fails the bind. The
-    // address and the watermark are the members a save built on the fallback would replace.
+    // watermark is the member a save built on the fallback would replace.
     private const string UnbindableBlob = $$"""
-        {"v3":{"address":"{{StoredAddress}}","backstopWatermarkUtc":"{{StoredWatermark}}"},"backstopIntervalSeconds":"every so often"}
+        {"connection":{"backstopWatermarkUtc":"{{StoredWatermark}}"},"backstopIntervalSeconds":"every so often"}
         """;
 
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
@@ -54,10 +53,10 @@ public sealed class OptionsWriteGateTests
         Assert.Equal(2, store.Saves);
     }
 
-    // A settings save writes the connection rows and then folds the blob. Written outside the gate
-    // the two saves could interleave their rows and leave one generation from each, under a blob
-    // describing only one of them. Recorded as the order the steps actually ran in, so the
-    // assertion fails on any interleaving rather than on a count.
+    // A settings save writes the connection row and then folds the blob. Written outside the gate
+    // two saves could interleave and leave the row of one under a blob describing the other.
+    // Recorded as the order the steps actually ran in, so the assertion fails on any interleaving
+    // rather than on a count.
     [Fact]
     public async Task AWriteBeforeTheFoldRunsInsideTheSameHold()
     {
@@ -195,7 +194,6 @@ public sealed class OptionsWriteGateTests
         var answered = await gate.MutateAsync(options, RecordAnImport, TestCt);
 
         var persisted = await store.GetAsync(OptionsStore.Key, TestCt);
-        Assert.Contains(StoredAddress, persisted);
         Assert.Contains(StoredWatermark, persisted);
         Assert.Equal(UnbindableBlob, persisted);
         Assert.Equal(writes, store.SetCallCount);

@@ -4,29 +4,29 @@ import type { MissingSortOption } from "../wire";
 import { searchSettleDelayMs, sortOptionsFor } from "./missingToolbarLogic";
 
 // Transcribed by hand. A list read from the module under test would agree with whatever it says.
-const V3_SORTS: MissingSortOption[] = [
+const SORTS: MissingSortOption[] = [
   { value: "DATE-DESC", label: "Newest first" },
   { value: "DATE-ASC", label: "Oldest first" },
   { value: "TITLE-ASC", label: "Title A–Z" },
 ];
 
-// A generation with no title ordering.
-const V2_SORTS: MissingSortOption[] = [
+// A metadata source with no title ordering.
+const NO_TITLE_SORTS: MissingSortOption[] = [
   { value: "date_desc", label: "Newest first" },
   { value: "date_asc", label: "Oldest first" },
 ];
 
 describe("the ordering menu is the provider's own", () => {
   it("offers exactly the options the page answered", () => {
-    expect(sortOptionsFor(V3_SORTS, null).map((row) => row.value)).toEqual([
+    expect(sortOptionsFor(SORTS, null).map((row) => row.value)).toEqual([
       "DATE-DESC",
       "DATE-ASC",
       "TITLE-ASC",
     ]);
   });
 
-  it("invents no title ordering for a generation that declares none", () => {
-    const labels = sortOptionsFor(V2_SORTS, null).map((row) => row.label);
+  it("invents no title ordering for a source that declares none", () => {
+    const labels = sortOptionsFor(NO_TITLE_SORTS, null).map((row) => row.label);
     expect(labels).toEqual(["Newest first", "Oldest first"]);
   });
 
@@ -35,17 +35,17 @@ describe("the ordering menu is the provider's own", () => {
   });
 
   it("marks the ordering in force and no other", () => {
-    const selected = sortOptionsFor(V3_SORTS, "DATE-ASC").filter((row) => row.selected);
+    const selected = sortOptionsFor(SORTS, "DATE-ASC").filter((row) => row.selected);
     expect(selected.map((row) => row.value)).toEqual(["DATE-ASC"]);
   });
 
   it("marks nothing when the page names no ordering", () => {
-    expect(sortOptionsFor(V3_SORTS, null).some((row) => row.selected)).toBe(false);
+    expect(sortOptionsFor(SORTS, null).some((row) => row.selected)).toBe(false);
   });
 
   it("marks the ordering the answered page reports, so a first load names one", () => {
     // The address carries no ordering on a first load; the page reports the one it was read under.
-    const named = sortOptionsFor(V3_SORTS, "DATE-DESC").filter((row) => row.selected);
+    const named = sortOptionsFor(SORTS, "DATE-DESC").filter((row) => row.selected);
     expect(named.map((row) => row.label)).toEqual(["Newest first"]);
   });
 });

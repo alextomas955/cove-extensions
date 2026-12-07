@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using Whisparr3.Net;
-using Whisparr3.Net.Client;
+using Whisparr5.Net;
+using Whisparr5.Net.Client;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -20,7 +20,7 @@ internal static class ComposedBody
     private static JsonSerializerOptions ReadWireOptions()
     {
         var services = new ServiceCollection();
-        services.AddWhisparr3(new Whisparr3Options
+        services.AddWhisparr5(new Whisparr5Options
         {
             BaseUrl = "http://127.0.0.1",
             ApiKey = "unused",

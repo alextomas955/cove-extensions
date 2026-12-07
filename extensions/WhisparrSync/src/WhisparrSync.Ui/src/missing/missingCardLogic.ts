@@ -2,7 +2,6 @@
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   cardCountsLine,
-  CAP_UNAVAILABLE_ON_THIS_GENERATION,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
@@ -69,15 +68,11 @@ export interface CardFailureLine {
 }
 
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
-// through to no line. The two muted answers report an absence, not the instance declining.
+// through to no line. The muted answer reports an absence, not the instance declining.
 const LINE_FOR: Record<MissingSceneActionRefusal, CardFailureLine | null> = {
   none: null,
   didNotReachWhisparr: { sentence: ACTION_DID_NOT_REACH_WHISPARR, kind: "error" },
   instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
-  capabilityAbsentOnThisGeneration: {
-    sentence: CAP_UNAVAILABLE_ON_THIS_GENERATION,
-    kind: "muted",
-  },
   instanceOffersNoQualityProfile: {
     sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
     kind: "error",

@@ -207,7 +207,7 @@ public sealed class SceneBatchJobTests
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         var coveId = await SeedSceneAsync(host, NoSceneRow);
 
         await EnqueueAsync(host, "add", coveId);
@@ -283,7 +283,7 @@ public sealed class SceneBatchJobTests
     private static async Task<int> SeedSceneAsync(MonitorHost host, string row)
     {
         host.Client.Answering(
-            nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, row));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);

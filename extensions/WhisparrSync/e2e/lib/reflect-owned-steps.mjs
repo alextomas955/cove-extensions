@@ -17,8 +17,12 @@ import { expect, extensionRoute } from "./connected-fixture.mjs";
 import { visit } from "./steps.mjs";
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
-const MEDIA_MANAGEMENT_PATH = "/api/v3/config/mediamanagement";
-const NAMING_PATH = "/api/v3/config/naming";
+const MEDIA_MANAGEMENT_PATH = "/api/v5/config/mediamanagement";
+const NAMING_PATH = "/api/v5/config/naming";
+
+// The naming members the instance states its renaming of a movie row under, one per kind of row the
+// extension can meet. The JAV member is left alone: the extension handles scene items only.
+const RENAMING_MEMBERS = ["renameMovies", "renameScenes"];
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
@@ -60,21 +64,19 @@ export async function linkIntoPlace(instance) {
  * The extension only ever reads this resource; a spec is what writes one. The whole resource is read
  * and written back with the renaming members changed, because these config routes REPLACE what they
  * are sent.
- *
- * @param {readonly string[]} members the naming members this generation states its renaming under
  */
-export async function renameOnImport(instance, members, on) {
+export async function renameOnImport(instance, on) {
   const current = await instance.get(NAMING_PATH);
   if (current.status !== 200) {
     throw new Error(
       `renameOnImport: GET ${NAMING_PATH} answered ${String(current.status)}, so the setting under test could not be arranged`,
     );
   }
-  const asked = Object.fromEntries(members.map((member) => [member, on]));
+  const asked = Object.fromEntries(RENAMING_MEMBERS.map((member) => [member, on]));
   await instance.put(NAMING_PATH, { ...current.json, ...asked });
 
   const read = await instance.get(NAMING_PATH);
-  const reported = members.map((member) => read.json?.[member]);
+  const reported = RENAMING_MEMBERS.map((member) => read.json?.[member]);
   if (reported.some((value) => value !== on)) {
     throw new Error(
       `renameOnImport: asked for ${JSON.stringify(asked)} and the instance reports ${JSON.stringify(reported)}, so the run below is not about what this spec set`,

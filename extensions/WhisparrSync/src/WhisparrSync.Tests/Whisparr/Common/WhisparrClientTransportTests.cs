@@ -89,10 +89,13 @@ public sealed class WhisparrClientTransportTests
             .ToList();
 
         Assert.DoesNotContain(parameters, parameter => parameter.ParameterType == typeof(HttpMethod));
+        // A folder path is a filesystem value the instance records, carried in a body, so it cannot
+        // change which route is issued.
         Assert.DoesNotContain(
             parameters,
             parameter => parameter.ParameterType == typeof(string)
-                && parameter.Name?.Contains("path", StringComparison.OrdinalIgnoreCase) == true);
+                && parameter.Name?.Contains("path", StringComparison.OrdinalIgnoreCase) == true
+                && parameter.Name?.EndsWith("FolderPath", StringComparison.Ordinal) != true);
 
         // Named so the assertion above cannot pass by there being no parameter of that shape at all.
         // An implementation is bound to one instance, so the address and the key are not here.
@@ -134,18 +137,14 @@ public sealed class WhisparrClientTransportTests
     }
 
     // The empty body is asserted because the value the bound was passed reading is the value that
-    // must not travel onward. Run per generation, because each composes its request through a
-    // generated client of its own and the bound is attached to each registration separately.
-    [Theory]
-    [InlineData(WhisparrGeneration.V3)]
-    [InlineData(WhisparrGeneration.V2)]
-    public async Task AnAnswerLargerThanThisClientWillReadIsRefusedAsThatRatherThanAsTheInstanceRefusing(
-        WhisparrGeneration generation)
+    // must not travel onward.
+    [Fact]
+    public async Task AnAnswerLargerThanThisClientWillReadIsRefusedAsThatRatherThanAsTheInstanceRefusing()
     {
         var handler = BodyRecordingHandler.AnsweringPastTheReadBound();
         using var http = new HttpClient(handler);
 
-        var answered = await ReadThroughAsync(handler, generation);
+        var answered = await ReadThroughAsync(handler);
 
         Assert.Equal(
             MonitorRefusalKind.AnswerTooLargeToRead, MonitoringProjector.Classify(answered).Refusal);
@@ -172,15 +171,13 @@ public sealed class WhisparrClientTransportTests
 
     // The read class carries more than one attempt, and an attempt is re-issued only where the send
     // reached nothing. An answer past the bound is an answer.
-    [Theory]
-    [InlineData(WhisparrGeneration.V3)]
-    [InlineData(WhisparrGeneration.V2)]
-    public async Task AnAnswerLargerThanTheBoundIsReadOnce(WhisparrGeneration generation)
+    [Fact]
+    public async Task AnAnswerLargerThanTheBoundIsReadOnce()
     {
         var handler = BodyRecordingHandler.AnsweringPastTheReadBound();
         using var http = new HttpClient(handler);
 
-        await ReadThroughAsync(handler, generation);
+        await ReadThroughAsync(handler);
 
         Assert.Single(handler.Requests);
     }
@@ -259,13 +256,9 @@ public sealed class WhisparrClientTransportTests
 
     // A proxy subpath is the case relative composition gets wrong: a base whose path does not end
     // in a separator drops its last segment, which would aim the request at the site root.
-    // Each query is transcribed by hand from an instance of that generation answering it, rather
-    // than composed from the client's own constants.
-    [Theory]
-    [InlineData(WhisparrGeneration.V3, "?page=2&pageSize=50&sortKey=date&sortDirection=descending&includeMovie=true")]
-    [InlineData(WhisparrGeneration.V2, "?page=2&pageSize=50&sortKey=date&sortDirection=descending&includeEpisode=true")]
-    public async Task TheHistoryReadComposesOntoASubpathAndCarriesTheKey(
-        WhisparrGeneration generation, string query)
+    // The query is transcribed by hand rather than composed from the client's own constants.
+    [Fact]
+    public async Task TheHistoryReadComposesOntoASubpathAndCarriesTheKey()
     {
         var handler = StubHandler.Answering(Answer(200, "application/json", "{}"));
         using var http = new HttpClient(handler);
@@ -273,29 +266,30 @@ public sealed class WhisparrClientTransportTests
         await TestWhisparrClient.Over(
                 http,
                 handler,
-                generation: generation,
                 baseAddress: new Uri("http://whisparr:6969/whisparr"),
                 apiKey: SomeKey)
             .ReadHistoryAsync(2, 50, TestContext.Current.CancellationToken);
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal("/whisparr/api/v3/history", request.RequestUri?.AbsolutePath);
-        Assert.Equal(query, request.RequestUri?.Query);
+        Assert.Equal("/whisparr/api/v5/history", request.RequestUri?.AbsolutePath);
+        Assert.Equal(
+            "?page=2&pageSize=50&sortKey=date&sortDirection=descending&includeMovie=true",
+            request.RequestUri?.Query);
         Assert.Equal(SomeKey, Assert.Single(request.Headers.GetValues(WhisparrTransport.ApiKeyHeader)));
     }
 
     // An identifier sent to the other kind's route is answered with a not-found, which reads as an
     // instance that does not hold the entity.
     [Theory]
-    [InlineData(WhisparrEntityKind.Studio, "/api/v3/studio/an-id")]
-    [InlineData(WhisparrEntityKind.Performer, "/api/v3/performer/an-id")]
+    [InlineData(WhisparrEntityKind.Studio, "/api/v5/studio/an-id")]
+    [InlineData(WhisparrEntityKind.Performer, "/api/v5/performer/an-id")]
     public async Task EachEntityKindIsReadOnItsOwnRoute(WhisparrEntityKind kind, string expected)
     {
         var handler = StubHandler.Answering(Answer(200, "application/json", "{}"));
         using var http = new HttpClient(handler);
 
-        await ((IWhisparrSceneStatusReading)TestWhisparrClient.Over(http, handler))
+        await TestWhisparrClient.Over(http, handler)
             .ReadEntityPresenceAsync(kind, "an-id", TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, Assert.Single(handler.Requests).RequestUri?.AbsolutePath);
@@ -331,8 +325,7 @@ public sealed class WhisparrClientTransportTests
         Assert.Null(response.ContentType);
     }
 
-    // One generation publishes no contract, so its answers are read on content type and parsed
-    // shape. A header this client normalised would be a fact about this client.
+    // A header this client normalised would be a fact about this client rather than the instance.
     [Fact]
     public async Task TheContentTypeIsReturnedAsItWasReceived()
     {
@@ -365,11 +358,7 @@ public sealed class WhisparrClientTransportTests
 
     // Any read member reaches the same send, and this one is what the other transport cases drive.
     private static Task<WhisparrResponse> ReadThroughAsync(HttpMessageHandler handler)
-        => ReadThroughAsync(handler, WhisparrGeneration.V3);
-
-    private static Task<WhisparrResponse> ReadThroughAsync(
-        HttpMessageHandler handler, WhisparrGeneration generation)
-        => TestWhisparrClient.Over(handler, generation: generation, apiKey: SomeKey)
+        => TestWhisparrClient.Over(handler, apiKey: SomeKey)
             .ReadHistoryAsync(1, 10, TestContext.Current.CancellationToken);
 
     private static Task<WhisparrResponse> ReadThroughAsync(HttpClient http, int port)

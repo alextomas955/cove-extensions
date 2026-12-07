@@ -1,8 +1,8 @@
 """Writes import history straight into a Whisparr instance's own SQLite database.
 
-Neither generation exposes an API that CREATES history - every route over it reads - so a fixture
+The instance exposes no API that CREATES history - every route over it reads - so a fixture
 that needs an instance with a past has no option but the datastore. Run inside the container with
-the app up: both images ship python3 with the stdlib sqlite3 module and no sqlite3 CLI.
+the app up: the image ships python3 with the stdlib sqlite3 module and no sqlite3 CLI.
 
 Nothing here believes its own writes. The caller reads the rows back through the app's own history
 API, because the reader inner-joins history to its parent library row and answers an orphaned row
@@ -28,33 +28,20 @@ QUALITY = json.dumps({"quality": 7, "revision": {"version": 1, "real": 0, "isRep
 # an instance that already has a past must attach to the rows the first one created, and both
 # tables refuse a duplicate.
 SEEDED_SCENE_ID = "cove-e2e-seeded-scene"
-# The identifier the seeded episode carries, which a v2 history record reports under `episode`.
-# Fixed rather than random: a caller asserts what an import stamped against this value.
-SEEDED_EPISODE_TVDB_ID = 4149372
-
-SEEDED_SITE_SLUG = "cove-e2e-seeded-site"
 
 LANGUAGES = json.dumps([1])
 EMPTY_JSON_OBJECT = "{}"
 EMPTY_JSON_ARRAY = "[]"
 
 
-# Where each generation keeps its catalogue, as the image lays it out. Chosen here rather than
-# passed in, so the caller holds no second copy of a path that belongs to this image.
-V3_DATABASE = "/config/whisparr3.db"
-V2_DATABASE = "/config/whisparr2.db"
-
-
-def database_for(generation):
-    return V2_DATABASE if generation == "v2" else V3_DATABASE
+# Where the image keeps its catalogue. Chosen here rather than passed in, so the caller holds no
+# second copy of a path that belongs to this image.
+DATABASE = "/config/whisparr5.db"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--generation", required=True, choices=("v3", "v2"))
     parser.add_argument("--count", required=True, type=int)
-    # Taken as an argument rather than derived from the generation: the one database this process may
-    # open is named by its caller, so no default can ever point it at something it does not own.
     # A JSON array, one entry per row from the newest down. An entry is the object written into
     # that row's Data column; a null entry, or a row past the end of the array, gets an empty
     # object. Every value inside an entry must be a string: the reader binds the column to a
@@ -76,21 +63,20 @@ def main():
             f"--count must be at least {len(event_types)} so the written rows span every event type"
         )
 
-    connection = sqlite3.connect(database_for(args.generation), timeout=30)
+    connection = sqlite3.connect(DATABASE, timeout=30)
     try:
         # The app is running and holds the database in WAL mode, so a writer can meet a busy lock
         # that resolves on its own.
         connection.execute("PRAGMA busy_timeout = 30000")
-        seed = SEEDERS[args.generation]
         rows = seed(connection, args.count, per_row, event_types)
         connection.commit()
     finally:
         connection.close()
 
-    print(json.dumps({"generation": args.generation, "database": database_for(args.generation), "rows": rows}))
+    print(json.dumps({"database": DATABASE, "rows": rows}))
 
 
-def seed_v3(connection, count, per_row=None, event_types=EVENT_TYPES):
+def seed(connection, count, per_row=None, event_types=EVENT_TYPES):
     metadata_id = insert_once(
         connection,
         "MovieMetadata",
@@ -125,53 +111,6 @@ def seed_v3(connection, count, per_row=None, event_types=EVENT_TYPES):
     )
     return insert_history(
         connection, count, lambda index: {"MovieId": movie_id}, per_row, event_types
-    )
-
-
-def seed_v2(connection, count, per_row=None, event_types=EVENT_TYPES):
-    series_id = insert_once(
-        connection,
-        "Series",
-        ("TitleSlug", SEEDED_SITE_SLUG),
-        {
-            "TvdbId": 0,
-            "Title": "Cove E2E Seeded Site",
-            "TitleSlug": SEEDED_SITE_SLUG,
-            "CleanTitle": "coveeeseededsite",
-            "Status": 0,
-            "Images": EMPTY_JSON_ARRAY,
-            "Path": "/media/cove-e2e-seeded-site",
-            "Monitored": 1,
-            "QualityProfileId": 1,
-            "Runtime": 0,
-            "UseSceneNumbering": 0,
-            "OriginalLanguage": 1,
-            "Added": timestamp(0),
-        },
-    )
-    episode_id = insert_once(
-        connection,
-        "Episodes",
-        ("SeriesId", series_id),
-        {
-            "SeriesId": series_id,
-            "SeasonNumber": 1,
-            "Runtime": 0,
-            "Monitored": 1,
-            "Title": "Cove E2E Seeded Episode",
-            "EpisodeFileId": 0,
-            # The identifier a reader of this generation's history takes a scene's identity from. A
-            # row carrying zero here reads as carrying none, so a seed leaving it out cannot be used
-            # to assert what an import stamped.
-            "TvdbId": SEEDED_EPISODE_TVDB_ID,
-        },
-    )
-    return insert_history(
-        connection,
-        count,
-        lambda index: {"EpisodeId": episode_id, "SeriesId": series_id},
-        per_row,
-        event_types,
     )
 
 
@@ -280,9 +219,6 @@ def timestamp(minutes_ago):
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).strftime(
         "%Y-%m-%d %H:%M:%S"
     )
-
-
-SEEDERS = {"v3": seed_v3, "v2": seed_v2}
 
 
 if __name__ == "__main__":

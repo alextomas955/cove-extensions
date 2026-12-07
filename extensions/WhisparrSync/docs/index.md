@@ -4,7 +4,7 @@ title: Whisparr Sync
 slug: /
 ---
 
-Whisparr Sync connects Cove to the Whisparr instance you run, so the two agree about what your
+Whisparr Sync connects Cove to the Whisparr v5 instance you run, so the two agree about what your
 library holds.
 
 ## What you can do today
@@ -12,10 +12,8 @@ library holds.
 Installing this release adds a **Whisparr Sync** tab under Settings → Extensions. From it you can:
 
 - **Connect to your Whisparr instance.** Enter its address and API key, then test the connection.
-  The result names the version the instance reported and which generation answered.
-- **Keep both generations.** Whisparr v3 (Eros) and Whisparr v2 each keep their own address, key and
-  recorded version, so switching to the other generation and back returns the first one unchanged.
-  One of the two is the generation Cove uses; selecting the other and saving makes it that one.
+  The result names the version the instance reported. The test refuses an instance that is not
+  Whisparr v5.
 - **Register the import webhook.** One click writes Cove's callback into the connected instance, or
   you can copy the address and paste it into Whisparr yourself. The status line below it says whether
   the callback is registered, and whether anything has arrived through it.
@@ -25,9 +23,9 @@ Installing this release adds a **Whisparr Sync** tab under Settings → Extensio
 
 It also adds a Whisparr button to studio and performer pages, and one to those lists' selection bars:
 
-- **Monitor a studio or a performer from its own page**, in one click, at either of Whisparr's two
-  scopes. Monitoring itself asks Whisparr to search for nothing. The wider scope asks you to confirm
-  first, because it marks the back catalogue wanted.
+- **Monitor a studio or a performer from its own page**, in one click, at either of two scopes.
+  Monitoring itself asks Whisparr to search for nothing. The wider scope asks you to confirm first,
+  because it marks the back catalogue wanted.
 - **Register the scenes Cove holds that Whisparr does not**, from that same menu. Nothing is
   downloaded, and a scene Whisparr already holds is left alone.
 - **Ask Whisparr to link the files you already own into place**, from that same menu. It also runs
@@ -41,10 +39,10 @@ It also adds a Whisparr button to studio and performer pages, and one to those l
   is already wanted.
 - **Do the same for a whole selection**, as one background job that reports in Cove's job list.
 
-It also adds a **Missing** tab to studio pages, and to performer pages on Whisparr v3 (Eros):
+It also adds a **Missing** tab to studio and performer pages:
 
-- **Browse what your metadata source lists and your library does not hold**, with a status pill on
-  each scene saying whether your Whisparr holds it and whether it is wanted.
+- **Browse what your Whisparr's metadata source lists and your library does not hold**, with a
+  status pill on each scene saying whether your Whisparr holds it and whether it is wanted.
 - **Search, sort, filter and page through that catalogue**, and share the link you end up with.
 - **Mark one scene or a page of scenes wanted**, downloading nothing.
 - **Ask Whisparr to search for one scene**, which is the only action on that tab that downloads.
@@ -59,8 +57,8 @@ It also adds a button to the videos, studios and performers list toolbars:
   out.
 
 Read [Monitor a studio or a performer](./monitoring.md) before the first time you press it: the
-wider scope marks a whole back catalogue wanted, and on Whisparr v3 (Eros) that choice is not undone
-by narrowing the scope again.
+wider scope marks a whole back catalogue wanted, and that choice is not undone by narrowing the
+scope again.
 
 For every setting on the tab, see the [Settings reference](./settings.md).
 
@@ -68,9 +66,10 @@ For every setting on the tab, see the [Settings reference](./settings.md).
 
 - **It calls outward to Whisparr, with the key you supply.** The instance it talks to is the one you
   configure, and it authenticates with your Whisparr API key.
-- **It also reads catalogue listings from the metadata source Cove is configured with**, using the
-  key Cove already holds for that source. It asks you for no key of its own. Your browser loads each
-  cover image on the Missing tab straight from that source. Those two are the only hosts it reaches.
+- **It also reads catalogue listings from the metadata source your Whisparr uses**, StashDB or
+  ThePornDB, using the key Cove already holds for that source. It asks you for no key of its own.
+  Your browser loads each cover image on the Missing tab straight from that source. Those two are
+  the only hosts it reaches.
 - **Your Whisparr API key stays on the server.** Cove holds it in a table this extension owns and
   never sends it to your browser. Once stored, the settings page tells you a key is set and nothing
   more; to change it, type a new one, and to remove it, use **Clear stored key**.
@@ -80,11 +79,10 @@ For every setting on the tab, see the [Settings reference](./settings.md).
   instead by a secret Cove mints and keeps server-side, and a delivery that does not present that
   secret is refused. Every other endpoint this extension exposes requires a Cove permission.
 - **The secret travels outside the address wherever it can.** A registration made from the settings
-  page carries it in a request header on Whisparr v3 and as Basic authentication on Whisparr v2, so
-  proxies and load balancers on the delivery path do not record it. An address you copy and paste by
-  hand carries it in the address itself, because a pasted address has nowhere else to put it. While
-  deliveries are still arriving that way the page says so, and the note clears itself once one
-  arrives out of the address.
+  page carries it in a request header, so proxies and load balancers on the delivery path do not
+  record it. An address you copy and paste by hand carries it in the address itself, because a
+  pasted address has nowhere else to put it. While deliveries are still arriving that way the page
+  says so, and the note clears itself once one arrives out of the address.
 - **Only an action you start can cause a download.** Whisparr downloads because you asked Cove for
   something that needs it, never on a timer and never as a side effect of Cove looking at your
   library.
@@ -94,7 +92,7 @@ machine.
 
 ## Which Cove you need
 
-Whisparr Sync needs **Cove 1.4.0** or newer. Cove refuses to install an extension that asks for a
+Whisparr Sync needs **Cove 1.8.0** or newer. Cove refuses to install an extension that asks for a
 newer host than the one you are running, and the extension listing hides a version your Cove is
 below, so on an older Cove this extension is not offered to you in the first place.
 

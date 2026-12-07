@@ -1,4 +1,4 @@
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Tests.TestSupport;
 
@@ -10,7 +10,7 @@ public sealed class LibraryCardIdentityPortTests
     // name one source under the host's own rule.
     private const string StandardStashDbAddress = "https://stashdb.org/graphql";
 
-    // A spelling belonging to the other generation's namespace.
+    // A spelling belonging to the other source's namespace.
     private const string OtherNamespaceEndpoint = "theporndb.net/graphql";
 
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
@@ -117,7 +117,7 @@ public sealed class LibraryCardIdentityPortTests
         Assert.Equal(SceneCardIdentity.Unmatched, await ResolveOneAsync(host, videoId));
     }
 
-    // A row in the other generation's namespace is not part of this one's answer, so it neither
+    // A row in the other source's namespace is not part of this one's answer, so it neither
     // names the scene nor contests it.
     [Fact]
     public async Task ARowInAnotherNamespaceNeitherNamesTheSceneNorContestsIt()
@@ -144,8 +144,8 @@ public sealed class LibraryCardIdentityPortTests
 
     private static async Task<IReadOnlyList<LibraryCardIdentity>> ResolveAsync(
         MonitorHost host, params int[] coveIds)
-        => await host.CardIdentities.ResolveAsync(coveIds, WhisparrGeneration.V3, TestCt);
+        => await host.CardIdentities.ResolveAsync(coveIds, MetadataSource.StashDb, TestCt);
 
     private static async Task<SceneCardIdentity> ResolveOneAsync(MonitorHost host, int coveId)
-        => await host.CardIdentities.ResolveOneAsync(coveId, WhisparrGeneration.V3, TestCt);
+        => await host.CardIdentities.ResolveOneAsync(coveId, MetadataSource.StashDb, TestCt);
 }

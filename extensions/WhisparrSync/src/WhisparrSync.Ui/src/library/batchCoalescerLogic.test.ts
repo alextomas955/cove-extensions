@@ -248,8 +248,6 @@ test("re-reading a key no card is holding sends no fetch", async () => {
   expect(fetching.calls).toEqual([]);
 });
 
-// One generation reads a card with a request of its own, so repainting a page over one changed card
-// would spend a request on every other card for nothing.
 test("re-reading names only the keys it was given", async () => {
   const scheduler = manualScheduler();
   const fetching = answering("held");

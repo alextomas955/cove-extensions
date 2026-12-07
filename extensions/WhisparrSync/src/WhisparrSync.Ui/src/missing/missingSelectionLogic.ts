@@ -12,7 +12,6 @@ import {
   RUN_WAS_NOT_STARTED,
   NO_INSTANCE_CONNECTED,
   SELECT_ALL,
-  WHISPARR_KEEPS_NO_SCENE_RECORDS,
 } from "../common/ui/copy";
 
 type SelectionActionKey = "selectAll" | "selectNone" | "invert";
@@ -71,8 +70,7 @@ export function selectionActionsFor(
   ];
 }
 
-export type SelectionRefusalKind =
-  "noInstanceConnected" | "whisparrKeepsNoSceneRecords" | "notStarted";
+export type SelectionRefusalKind = "noInstanceConnected" | "notStarted";
 
 /** Carries an outcome and no scene identifiers, so nothing here grows with the page. */
 export type SelectionOutcome =
@@ -85,7 +83,6 @@ export const SELECTION_AT_REST: SelectionOutcome = { kind: "atRest" };
 
 const REFUSAL_LINES: Record<SelectionRefusalKind, string> = {
   noInstanceConnected: NO_INSTANCE_CONNECTED,
-  whisparrKeepsNoSceneRecords: WHISPARR_KEEPS_NO_SCENE_RECORDS,
   notStarted: RUN_WAS_NOT_STARTED,
 };
 
@@ -114,9 +111,6 @@ export function selectionOutcomeIn(answer: unknown): SelectionOutcome {
   }
   if (body.refusal === "noInstanceConnected") {
     return { kind: "refused", refusal: "noInstanceConnected" };
-  }
-  if (body.refusal === "whisparrKeepsNoSceneRecords") {
-    return { kind: "refused", refusal: "whisparrKeepsNoSceneRecords" };
   }
   return { kind: "refused", refusal: "notStarted" };
 }

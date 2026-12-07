@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
@@ -10,21 +9,18 @@ public sealed class WhisparrBindingTests
     private const string Key = "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c";
 
     [Fact]
-    public void AnAbsoluteHttpAddressAKeyAndAGenerationAreCarriedTogether()
+    public void AnAbsoluteHttpAddressAndAKeyAreCarriedTogether()
     {
-        var binding = new WhisparrBinding(
-            WhisparrGeneration.V3, new Uri("http://whisparr-v3:6969/"), Key);
+        var binding = new WhisparrBinding(new Uri("http://whisparr:6969/"), Key);
 
-        Assert.Equal(WhisparrGeneration.V3, binding.Generation);
-        Assert.Equal(new Uri("http://whisparr-v3:6969/"), binding.BaseAddress);
+        Assert.Equal(new Uri("http://whisparr:6969/"), binding.BaseAddress);
         Assert.Equal(Key, binding.ApiKey);
     }
 
     [Fact]
     public void AnHttpsAddressUnderAPathIsCarriedWithThatPath()
     {
-        var binding = new WhisparrBinding(
-            WhisparrGeneration.V2, new Uri("https://host.example/whisparr"), Key);
+        var binding = new WhisparrBinding(new Uri("https://host.example/whisparr"), Key);
 
         Assert.Equal(new Uri("https://host.example/whisparr"), binding.BaseAddress);
     }
@@ -32,28 +28,26 @@ public sealed class WhisparrBindingTests
     [Fact]
     public void ARelativeAddressIsRefused()
         => Assert.Throws<ArgumentException>(
-            () => new WhisparrBinding(
-                WhisparrGeneration.V3, new Uri("/api/v3", UriKind.Relative), Key));
+            () => new WhisparrBinding(new Uri("/api/v5", UriKind.Relative), Key));
 
     [Theory]
     [InlineData("ftp://host.example/")]
     [InlineData("file:///c:/whisparr")]
     public void AnAddressOnNeitherHttpNorHttpsIsRefused(string address)
         => Assert.Throws<ArgumentException>(
-            () => new WhisparrBinding(WhisparrGeneration.V3, new Uri(address), Key));
+            () => new WhisparrBinding(new Uri(address), Key));
 
     [Fact]
     public void NoAddressIsRefused()
         => Assert.Throws<ArgumentNullException>(
-            () => new WhisparrBinding(WhisparrGeneration.V3, null!, Key));
+            () => new WhisparrBinding(null!, Key));
 
     // Matching what the address reader does: the authority is rebuilt, so credentials a user
     // embedded cannot travel on the binding.
     [Fact]
     public void AnAddressCarryingUserInfoDoesNotKeepIt()
     {
-        var binding = new WhisparrBinding(
-            WhisparrGeneration.V3, new Uri("http://someone:secret@host.example:6969/"), Key);
+        var binding = new WhisparrBinding(new Uri("http://someone:secret@host.example:6969/"), Key);
 
         Assert.Equal(new Uri("http://host.example:6969/"), binding.BaseAddress);
         Assert.Equal("", binding.BaseAddress.UserInfo);
@@ -65,14 +59,12 @@ public sealed class WhisparrBindingTests
     [InlineData("   ")]
     public void AKeyThatIsBlankIsRefused(string? apiKey)
         => Assert.Throws<ArgumentException>(
-            () => new WhisparrBinding(
-                WhisparrGeneration.V3, new Uri("http://host.example:6969/"), apiKey!));
+            () => new WhisparrBinding(new Uri("http://host.example:6969/"), apiKey!));
 
     [Fact]
     public void TheRenderedBindingDoesNotCarryTheKey()
     {
-        var rendered = new WhisparrBinding(
-            WhisparrGeneration.V3, new Uri("http://host.example:6969/"), Key).ToString();
+        var rendered = new WhisparrBinding(new Uri("http://host.example:6969/"), Key).ToString();
 
         Assert.DoesNotContain(Key, rendered, StringComparison.Ordinal);
         Assert.Contains("host.example", rendered, StringComparison.Ordinal);

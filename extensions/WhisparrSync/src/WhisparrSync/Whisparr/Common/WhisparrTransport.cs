@@ -7,17 +7,15 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
 
-// What every outbound request crosses, whichever generation answers and whichever role issued it.
-// The bounds live here as one set, so an attempt's timeout, its redirect cap and the size of answer
-// that will be read are stated once rather than per generation.
-internal sealed class WhisparrTransport(HttpClient http, Whisparr3Gateway v3Gateway, ILogger log)
+// What every outbound request crosses. The bounds live here as one set, so an attempt's timeout, its
+// redirect cap and the size of answer that will be read are stated once.
+internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway, ILogger log)
 {
-    // The header both v2 and v3 authenticate an API request with.
+    // The header the instance authenticates an API request with.
     internal const string ApiKeyHeader = "X-Api-Key";
 
     // Relative, so it composes onto a base address carrying a URL base (a reverse-proxy subpath).
-    // Both generations serve the v3 route family; the version in the path is not the generation.
-    internal const string NotificationPath = "api/v3/notification";
+    internal const string NotificationPath = "api/v5/notification";
 
     // The member naming the verb on a composed command body.
     private const string CommandNameProperty = "name";
@@ -42,10 +40,9 @@ internal sealed class WhisparrTransport(HttpClient http, Whisparr3Gateway v3Gate
     // How long one attempt may take before it is reported as unreachable.
     internal static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
-    // A read of everything an instance holds is answered only once the instance has built all of
-    // it, so its cost grows with the holdings rather than signalling it cannot be reached: a v2
-    // instance holding 512 sites takes about 20 seconds to answer GET /api/v3/series, all before
-    // the first byte. Set well above that, and below where a waiting reader reads it as hung.
+    // A read of everything an instance holds, or of a whole library folder, is answered only once
+    // the instance has built all of it, so its cost grows with the holdings rather than signalling it
+    // cannot be reached. Set well above that, and below where a waiting reader reads it as hung.
     internal static readonly TimeSpan LibraryReadTimeout = TimeSpan.FromSeconds(120);
 
     internal static IReadOnlySet<string> NothingUnanswered { get; }
@@ -129,9 +126,8 @@ internal sealed class WhisparrTransport(HttpClient http, Whisparr3Gateway v3Gate
         return new Uri(builder.Uri, path);
     }
 
-    // The read that establishes which generation answered, so it runs before one is known and cannot
-    // sit on an instance bound to one. Both generations serve this route; the version in the path is
-    // not the generation, and the Whisparr 3 generated client is what composes it for either.
+    // The read a connection test takes before any binding exists, so it cannot sit on an instance
+    // bound to one.
     //
     // Returns whatever the instance answered, a non-success status included: classifying the answer
     // belongs to the caller. Re-issued on the same failure and for the same reason every other read
@@ -150,7 +146,7 @@ internal sealed class WhisparrTransport(HttpClient http, Whisparr3Gateway v3Gate
                 nameof(baseAddress));
         }
 
-        var target = new Whisparr3Target(baseAddress, apiKey);
+        var target = new WhisparrTarget(baseAddress, apiKey);
         var attempts = WhisparrRetryPolicy.AttemptsFor(WhisparrVerbClass.Read);
         for (var attempt = 1; attempt < attempts; attempt++)
         {
@@ -168,13 +164,13 @@ internal sealed class WhisparrTransport(HttpClient http, Whisparr3Gateway v3Gate
     }
 
     private async Task<WhisparrResponse> SendStatusAsync(
-        Whisparr3Target target, CancellationToken ct)
+        WhisparrTarget target, CancellationToken ct)
     {
         try
         {
-            using var apis = v3Gateway.For(target);
-            return Whisparr3Gateway.Answered(
-                await apis.Api<Whisparr3.Net.Api.ISystemApi>().GetSystemStatusAsync(ct)
+            using var apis = gateway.For(target);
+            return WhisparrGateway.Answered(
+                await apis.Api<Whisparr5.Net.Api.ISystemApi>().GetSystemStatusAsync(ct)
                     .ConfigureAwait(false));
         }
         catch (AnswerTooLargeException beyond)

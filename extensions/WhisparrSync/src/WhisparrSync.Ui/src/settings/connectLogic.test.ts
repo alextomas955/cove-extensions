@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConnectionTestView, WhisparrSyncGenerationSettingsView } from "../wire";
+import type { WhisparrSyncConnectionSettingsView } from "../wire";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
-  CAP_UNAVAILABLE_ON_THIS_GENERATION,
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
   TEST_IS_STILL_RUNNING,
@@ -11,23 +10,20 @@ import {
 import {
   affordancesForKind,
   clearsTransientResult,
-  detectionOutcome,
   isAddressEdit,
-  isGenerationChange,
   normaliseAddress,
   NO_REFUSAL_VALUES,
   recordedRead,
   REFUSAL_KINDS,
   sentenceForKind,
   testUnavailability,
-  valuesForCard,
   valuesOf,
   type RefusalValues,
 } from "./connectLogic";
 
 // All values present, so a sentence that names one is exercised naming it.
 const NAMED: RefusalValues = {
-  address: "http://whisparr-v3:6969",
+  address: "http://whisparr:6969",
   version: "9.9.9.9999",
   otherApplication: null,
 };
@@ -87,8 +83,8 @@ describe("what each refusal names", () => {
 });
 
 describe("what each refusal offers", () => {
-  // Neither helps a generation gap. Asking again asks the same instance the same question, and no
-  // setting would enable it.
+  // Neither helps a version this product does not manage. Asking again asks the same instance the
+  // same question, and no setting would enable it.
   it("offers neither a retry nor a settings link for a version it does not manage", () => {
     expect(affordancesForKind("versionNotManaged")).toEqual({ retry: false, settingsLink: false });
   });
@@ -99,25 +95,13 @@ describe("what each refusal offers", () => {
   });
 });
 
-describe("the version-gap sentence", () => {
-  // Transcribed by hand from the specification: lower-case v3, a space before the parenthesis, a
-  // capital E inside it, no trailing full stop. A value computed from the constant would agree with
-  // whatever the constant said.
-  it("reads exactly as specified", () => {
-    expect(CAP_UNAVAILABLE_ON_THIS_GENERATION).toBe("Currently available on Whisparr v3 (Eros)");
-  });
-});
-
 describe("reading the values off a response", () => {
   it("takes them in the spelling the response carries them", () => {
     expect(
       valuesOf({
         kind: "versionNotManaged",
-        generation: null,
-        capabilities: null,
         version: "5.14.0.9383",
         branch: "master",
-        corroborated: null,
         otherApplication: "Radarr",
         address: "http://radarr:7878",
         missingSetting: null,
@@ -178,39 +162,7 @@ describe("what retires the transient result", () => {
   });
 });
 
-function connected(generation: "v3" | "v2", version: string): ConnectionTestView {
-  return {
-    kind: "connected",
-    generation,
-    capabilities: ["outOfBandCallbackSecret"],
-    version,
-    branch: "master",
-    corroborated: true,
-    otherApplication: null,
-    address: "http://whisparr:6969",
-    missingSetting: null,
-  };
-}
-
-describe("a successful test whose generation is not the card's", () => {
-  it("names the version found and carries no instruction to write anything", () => {
-    const outcome = detectionOutcome(connected("v2", "2.0.0.1082"), "v3");
-
-    expect(outcome).toEqual({ kind: "otherGeneration", detected: "v2", version: "2.0.0.1082" });
-  });
-
-  it("is distinguished from a success on the card's own generation", () => {
-    expect(detectionOutcome(connected("v3", "3.3.8.1097"), "v3")).toEqual({ kind: "matchesCard" });
-  });
-
-  it("is not reported at all for an answer that did not connect", () => {
-    const refused: ConnectionTestView = { ...connected("v3", "3.3.8.1097"), kind: "keyRejected" };
-
-    expect(detectionOutcome(refused, "v3")).toBeNull();
-  });
-});
-
-const NOTHING_STORED: WhisparrSyncGenerationSettingsView = {
+const NOTHING_STORED: WhisparrSyncConnectionSettingsView = {
   address: "",
   keyIsSet: false,
   recordedVersion: null,
@@ -218,43 +170,13 @@ const NOTHING_STORED: WhisparrSyncGenerationSettingsView = {
   lastReachableAtUtc: null,
 };
 
-describe("whether a save changes which generation is selected", () => {
-  it("reports no change for a save selecting the generation already selected", () => {
-    expect(isGenerationChange("v3", "v3")).toBe(false);
-    expect(isGenerationChange("v2", "v2")).toBe(false);
-  });
-
-  it("reports a change for a save selecting the other one", () => {
-    expect(isGenerationChange("v3", "v2")).toBe(true);
-    expect(isGenerationChange("v2", "v3")).toBe(true);
-  });
-
-  // Nothing is known about the selection until the read answers.
-  it("reports no change before the settings read has said which is selected", () => {
-    expect(isGenerationChange(null, "v3")).toBe(false);
-  });
-});
-
-describe("which generation's values a card shows", () => {
-  it("takes them from the generation the card names, never the other", () => {
-    const settings = {
-      v3: { ...NOTHING_STORED, address: "http://three:6969" },
-      v2: { ...NOTHING_STORED, address: "http://two:6969" },
-    };
-
-    expect(valuesForCard(settings, "v3")?.address).toBe("http://three:6969");
-    expect(valuesForCard(settings, "v2")?.address).toBe("http://two:6969");
-    expect(valuesForCard(null, "v3")).toBeNull();
-  });
-});
-
 describe("the four-way read the recorded lines render through", () => {
   it("is reading before an answer and failed when the read failed", () => {
     expect(recordedRead(null, false)).toEqual({ reading: true, failed: false, hasContent: false });
     expect(recordedRead(null, true)).toEqual({ reading: false, failed: true, hasContent: false });
   });
 
-  it("is the genuine zero for a generation nothing has ever reached", () => {
+  it("is the genuine zero for a connection nothing has ever reached", () => {
     expect(recordedRead(NOTHING_STORED, false).hasContent).toBe(false);
     expect(
       recordedRead({ ...NOTHING_STORED, lastReachableAtUtc: "2026-06-24T11:00:00Z" }, false)

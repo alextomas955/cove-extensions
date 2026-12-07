@@ -30,7 +30,7 @@ export interface MonitoringState {
   /**
    * The last action produced no answer at all.
    *
-   * Records that it produced none, never what the answer said. One generation answers a refused add
+   * Records that it produced none, never what the answer said. Whisparr can answer a refused add
    * with a stack trace in the body, and a field holding that invites something to render it.
    */
   readonly actionFailed: boolean;
@@ -53,7 +53,7 @@ export interface MonitoringState {
 
 /**
  * Before the first read completes. The answer is absent rather than empty, which is what keeps
- * "nothing has answered yet" from rendering as a generation and a state.
+ * "nothing has answered yet" from rendering as a state.
  */
 export const INITIAL_MONITORING_STATE: MonitoringState = {
   read: INITIAL_ASYNC_READ,

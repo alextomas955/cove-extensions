@@ -8,8 +8,7 @@
 import type {
   ConnectionFailureKind,
   ConnectionTestView,
-  WhisparrGeneration,
-  WhisparrSyncGenerationSettingsView,
+  WhisparrSyncConnectionSettingsView,
 } from "../wire";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import {
@@ -20,8 +19,6 @@ import {
   connectNotTheWhisparrApiSentence,
   connectUnreachableSentence,
   connectVersionNotManagedSentence,
-  GENERATION_V2_NAME,
-  GENERATION_V3_NAME,
   INSTANCE_HAS_NOT_ANSWERED_YET,
   lastReachableSentence,
   recordedVersionSentence,
@@ -123,17 +120,6 @@ export function isAddressEdit(previous: string, next: string): boolean {
   return normaliseAddress(previous).toLowerCase() !== normaliseAddress(next).toLowerCase();
 }
 
-/** The wire type admits null. A card always names a generation. */
-export type CardGeneration = NonNullable<WhisparrGeneration>;
-
-/** Both cards, in the order the page draws them. */
-export const CARD_GENERATIONS: readonly CardGeneration[] = ["v3", "v2"];
-
-/** The name a surface calls `card` by. */
-export function generationLabel(card: CardGeneration): string {
-  return card === "v3" ? GENERATION_V3_NAME : GENERATION_V2_NAME;
-}
-
 /**
  * A test result, and the address it describes. The address is carried rather than read from the
  * field, so an edit made while the request was in flight does not relabel the answer.
@@ -163,61 +149,12 @@ export function afterAddressEdit(
   return clearsTransientResult(previous, next) ? NO_TRANSIENT_TEST : test;
 }
 
-export type DetectionOutcome =
-  | { readonly kind: "matchesCard" }
-  | {
-      readonly kind: "otherGeneration";
-      readonly detected: CardGeneration;
-      readonly version: string | null;
-    };
-
 /**
- * Which generation `result` is for, or null when the test did not connect.
- *
- * Each generation's connection is stored separately. The other-generation outcome names the version
- * found and nothing else, so a caller cannot act on it as an instruction to store a connection
- * under the generation that answered.
- */
-export function detectionOutcome(
-  result: ConnectionTestView,
-  card: CardGeneration,
-): DetectionOutcome | null {
-  if (result.kind !== "connected" || result.generation === null) {
-    return null;
-  }
-  return result.generation === card
-    ? { kind: "matchesCard" }
-    : { kind: "otherGeneration", detected: result.generation, version: result.version };
-}
-
-/** The stored connection a card shows, or null before the settings read answers. */
-export function valuesForCard(
-  settings: {
-    v3: WhisparrSyncGenerationSettingsView;
-    v2: WhisparrSyncGenerationSettingsView;
-  } | null,
-  card: CardGeneration,
-): WhisparrSyncGenerationSettingsView | null {
-  if (settings === null) {
-    return null;
-  }
-  return card === "v3" ? settings.v3 : settings.v2;
-}
-
-/**
- * Whether saving with `card` shown changes which generation is selected. A save made before the
- * settings read has said which is selected is not a change.
- */
-export function isGenerationChange(selected: string | null, card: CardGeneration): boolean {
-  return selected !== null && selected !== card;
-}
-
-/**
- * The four-way read the recorded lines render through, for one card. The empty state means the
+ * The four-way read the recorded lines render through. The empty state means the
  * instance has never been reached and the version has never been read, not that no answer arrived.
  */
 export function recordedRead(
-  stored: WhisparrSyncGenerationSettingsView | null,
+  stored: WhisparrSyncConnectionSettingsView | null,
   failed: boolean,
 ): AsyncRead {
   if (stored === null) {
@@ -245,7 +182,7 @@ export interface RecordedLines {
  * version and the instant it was read.
  */
 export function describeRecorded(
-  stored: WhisparrSyncGenerationSettingsView,
+  stored: WhisparrSyncConnectionSettingsView,
   nowMs: number,
 ): RecordedLines {
   const verifiedAt =

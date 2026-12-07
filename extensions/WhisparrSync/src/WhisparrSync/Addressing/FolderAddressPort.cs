@@ -9,8 +9,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
 
-// A singleton, bounded by construction: one entry per generation and configured library root, both
-// operator-created. Nothing per folder, file or entity joins it.
+// A singleton, bounded by construction: one entry per instance address and configured library root,
+// both operator-created. Nothing per folder, file or entity joins it.
 //
 // An entry is good only for what it was established from: the instance it was read off and the
 // stored path, if any, it was read under. A change to either misses the entry instead of waiting
@@ -27,7 +27,7 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
     internal static readonly TimeSpan RefusedLifetime = TimeSpan.FromMinutes(2);
 
     private readonly ConcurrentDictionary<
-        ((WhisparrGeneration Generation, string Address) Instance, string CoveRoot),
+        (string Instance, string CoveRoot),
         (DateTimeOffset ReadAt, TimeSpan For, string? Stated, FolderAgreementReading Reading)>
         _entries = new();
 
@@ -52,7 +52,7 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
 
     // Keyed on the instance the reading came from, because what it holds is that instance's own
     // root, and on the Cove root it was read for.
-    private static ((WhisparrGeneration Generation, string Address) Instance, string CoveRoot) KeyFor(
+    private static (string Instance, string CoveRoot) KeyFor(
         FolderAddressTarget target, string coveRoot)
         => (target.Binding.Instance, coveRoot);
 }
@@ -83,7 +83,7 @@ internal sealed class FolderAddressPort(
         // under a path that has since been withdrawn or changed must lose to the store.
         var stated = OutboundRefusalProjector.MappingFor(
             (await StoredAsync(ct).ConfigureAwait(false))
-                .InstanceSettingsOrEmptyFor(target.Binding.Generation).OutboundMappings,
+                .InstanceSettingsOrEmpty.OutboundMappings,
             coveRoot);
 
         var reading = cache.Held(target, coveRoot, stated)
@@ -131,7 +131,7 @@ internal sealed class FolderAddressPort(
         // Read before the cache is asked, for the reason the folder overload states.
         var stated = OutboundRefusalProjector.MappingFor(
             (await StoredAsync(ct).ConfigureAwait(false))
-                .InstanceSettingsOrEmptyFor(target.Binding.Generation).OutboundMappings,
+                .InstanceSettingsOrEmpty.OutboundMappings,
             coveRoot);
 
         var reading = cache.Held(target, coveRoot, stated)
@@ -172,7 +172,7 @@ internal sealed class FolderAddressPort(
         // A root list that could not be read and an instance declaring none reach the same refusal
         // here, which names the instance's own list either way.
         var declared = string.IsNullOrWhiteSpace(mapping)
-            ? await instanceRoots.ReadAsync(target.Binding.Generation, ct).ConfigureAwait(false) ?? []
+            ? await instanceRoots.ReadAsync(ct).ConfigureAwait(false) ?? []
             : [];
         var candidates = FolderAgreement.CandidatesFor(sample.Path, coveRoot, declared, mapping);
         if (candidates.Refusal is { } refused)
@@ -222,7 +222,7 @@ internal sealed class FolderAddressPort(
         catch (Exception failure)
             when (failure is HttpRequestException or IOException or TaskCanceledException)
         {
-            WhisparrSyncLog.FolderProbeFailed(log, target.Binding.Generation, target.Binding.BaseAddress.Host);
+            WhisparrSyncLog.FolderProbeFailed(log, target.Binding.BaseAddress.Host);
             return null;
         }
 

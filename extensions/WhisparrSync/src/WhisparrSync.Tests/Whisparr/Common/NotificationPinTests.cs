@@ -4,70 +4,49 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// Whisparr v2 publishes no API contract, so every fact here is transcribed by hand from what a
-// named build answered; a pin computed from the module it checks agrees with itself forever. No
-// assertion about v2 rests on an HTTP status code, because its statuses are not a published
-// contract and reading one has already misreported in this project.
+// Every fact here is transcribed by hand from what the pinned build declared; a pin computed from
+// the module it checks agrees with itself forever.
 public sealed class NotificationPinTests
 {
-    private const string V3Build = "3.3.8.1097";
+    private const string SchemaFixture = "whisparr-v5-5.0.0.320-notification-schema-webhook.json";
 
-    private const string V2Build = "2.2.0.231";
-
-    private const string V3SchemaFixture = "whisparr-v3-3.3.8.1097-notification-schema-webhook.json";
-    private const string V2SchemaFixture = "whisparr-v2-2.2.0.231-notification-schema-webhook.json";
-
-    // The expected lists are transcribed by hand, in the order each build declared its fields. The
-    // absence of headers on the v2 build is why the two generations carry a secret differently.
-    [Theory]
-    [InlineData(V3Build, V3SchemaFixture, "url method username password headers")]
-    [InlineData(V2Build, V2SchemaFixture, "url method username password")]
-    public void EachBuildDeclaresTheWebhookFieldsTranscribedForIt(
-        string build, string fixtureFileName, string expected)
-    {
-        Assert.EndsWith($"{build}-notification-schema-webhook.json", fixtureFileName, StringComparison.Ordinal);
-        Assert.Equal(expected, string.Join(' ', DeclaredFieldNames(fixtureFileName)));
-    }
+    // Transcribed by hand, in the order the build declared its fields.
+    [Fact]
+    public void TheBuildDeclaresTheWebhookFieldsTranscribedForIt()
+        => Assert.Equal(
+            ["url", "method", "username", "password", "headers"],
+            DeclaredFieldNames(SchemaFixture));
 
     [Fact]
-    public void TheHeadersFieldIsPresentOnTheV3BuildAndAbsentOnTheV2One()
+    public void TheHeadersFieldTheSecretTravelsInIsAKeyValueList()
     {
-        var declared = DeclaredField(V3SchemaFixture, V3HeaderSecretRegistration.HeadersField);
+        var declared = DeclaredField(SchemaFixture, WebhookSecretHeader.HeadersField);
 
         Assert.NotNull(declared);
         Assert.Equal("keyValueList", declared.Value.GetProperty("type").GetString());
         Assert.Equal("normal", declared.Value.GetProperty("privacy").GetString());
-        Assert.True(declared.Value.GetProperty("advanced").GetBoolean());
-
-        Assert.Null(DeclaredField(V2SchemaFixture, V3HeaderSecretRegistration.HeadersField));
+        Assert.False(declared.Value.GetProperty("advanced").GetBoolean());
     }
 
-    // The user and password pair is declared on both builds, so the choice of carrier is about
-    // which one delivers rather than which one saves.
-    [Theory]
-    [InlineData(V3SchemaFixture)]
-    [InlineData(V2SchemaFixture)]
-    public void TheUserAndPasswordFieldsAreDeclaredOnBothBuildsWithTheirOwnPrivacies(string fixtureFileName)
+    // A field the schema does not declare is dropped on save, which would leave the secret carried
+    // nowhere while the registration reads as stored.
+    [Fact]
+    public void EveryFieldTheSecretIsWrittenToIsOneTheBuildDeclares()
     {
-        var user = DeclaredField(fixtureFileName, V2BasicAuthSecretRegistration.UserField);
-        var password = DeclaredField(fixtureFileName, V2BasicAuthSecretRegistration.PasswordField);
+        var carried = WebhookSecretHeader.Carry("a-secret").Fields;
 
-        Assert.NotNull(user);
-        Assert.NotNull(password);
-        Assert.Equal("textbox", user.Value.GetProperty("type").GetString());
-        Assert.Equal("userName", user.Value.GetProperty("privacy").GetString());
-        Assert.Equal("password", password.Value.GetProperty("type").GetString());
-        Assert.Equal("password", password.Value.GetProperty("privacy").GetString());
+        Assert.NotEmpty(carried);
+        Assert.All(
+            carried,
+            field => Assert.Contains(field.Name, DeclaredFieldNames(SchemaFixture)));
     }
 
     // Pinned here rather than in the port. The probe that measured the registration echoed these
     // values, so a literal in production code would be an unverified assumption.
-    [Theory]
-    [InlineData(V3SchemaFixture)]
-    [InlineData(V2SchemaFixture)]
-    public void BothBuildsDeclareTheWebhookImplementationIdentifiers(string fixtureFileName)
+    [Fact]
+    public void TheBuildDeclaresTheWebhookImplementationIdentifiers()
     {
-        using var document = JsonDocument.Parse(ProbeFixtures.Read(fixtureFileName));
+        using var document = JsonDocument.Parse(ProbeFixtures.Read(SchemaFixture));
 
         Assert.Equal("Webhook", document.RootElement.GetProperty("implementation").GetString());
         Assert.Equal("Webhook", document.RootElement.GetProperty("implementationName").GetString());
@@ -77,33 +56,30 @@ public sealed class NotificationPinTests
             document.RootElement.GetProperty("implementation").GetString());
     }
 
-    // One trigger list shared across both builds under-subscribes on whichever carries a trigger
-    // the other does not, so the port reads the flags off the schema entry.
+    // The port reads the flags off the schema entry rather than from a list of its own, so a trigger
+    // the build adds is subscribed to without a change here.
     [Fact]
-    public void TheTriggerFlagsDifferByTheCountsEachBuildDeclared()
-    {
-        var v3 = TriggerFlagNames(V3SchemaFixture);
-        var v2 = TriggerFlagNames(V2SchemaFixture);
-
-        Assert.Equal(13, v3.Count);
-        Assert.Equal(14, v2.Count);
-        Assert.Equal(9, v3.Intersect(v2, StringComparer.Ordinal).Count());
-        Assert.Equal(
-            ["onMovieAdded", "onMovieDelete", "onMovieFileDelete", "onMovieFileDeleteForUpgrade"],
-            v3.Except(v2, StringComparer.Ordinal).Order(StringComparer.Ordinal));
-        Assert.Equal(
+    public void TheTriggerFlagsAreTheOnesTheBuildDeclared()
+        => Assert.Equal(
             [
-                "onEpisodeFileDelete",
-                "onEpisodeFileDeleteForUpgrade",
-                "onImportComplete",
-                "onSeriesAdd",
-                "onSeriesDelete",
+                "includeHealthWarnings",
+                "onApplicationUpdate",
+                "onDownload",
+                "onGrab",
+                "onHealthIssue",
+                "onHealthRestored",
+                "onManualInteractionRequired",
+                "onMovieAdded",
+                "onMovieDelete",
+                "onMovieFileDelete",
+                "onMovieFileDeleteForUpgrade",
+                "onRename",
+                "onUpgrade",
             ],
-            v2.Except(v3, StringComparer.Ordinal).Order(StringComparer.Ordinal));
-    }
+            TriggerFlagNames(SchemaFixture).Order(StringComparer.Ordinal));
 
-    // Both builds' refusal entries carry different key sets and orderings for the same refusal, so
-    // the branch reads these two members and nothing else. The expected values are transcribed from
+    // A refusal's entries carry different key sets and orderings from one build to another, so the
+    // branch reads these two members and nothing else. The expected values are transcribed from
     // the refusals themselves, which is the only form in which a pin can disagree with the code.
     [Fact]
     public void ADuplicateNameRefusalNamesThePropertyAndErrorCodeBothBuildsReported()
@@ -112,8 +88,8 @@ public sealed class NotificationPinTests
         Assert.Equal("PredicateValidator", NotificationPort.DuplicateNameErrorCode);
     }
 
-    // What the number names is not established. What is established is that deliveries arrived on
-    // both builds with the method field set to this.
+    // What the number names is not established. What is established is that deliveries arrived with
+    // the method field set to this.
     [Fact]
     public void TheMethodFieldValueDeliveriesArrivedUnderIsPinned()
         => Assert.Equal(1, NotificationPort.PostMethod);

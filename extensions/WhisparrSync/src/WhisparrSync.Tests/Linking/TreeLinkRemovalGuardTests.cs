@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.Linking;
@@ -63,8 +62,8 @@ public sealed class TreeLinkRemovalGuardTests
     }
 
     [Theory]
-    [InlineData("/data/.wsync-v3")]
-    [InlineData("/data/.wsync-v3/tt1234567")]
+    [InlineData("/data/.wsync")]
+    [InlineData("/data/.wsync/tt1234567")]
     [InlineData("/data/Blue Harbor/a scene the reader named.mp4")]
     public void ANameThatIsNotDirectlyInsideTheEntitysFolderIsKept(string path)
     {
@@ -81,7 +80,7 @@ public sealed class TreeLinkRemovalGuardTests
     public void AnOtherwiseRemovableNameInAnotherEntitysFolderIsKept()
     {
         var beside = TreePathGuard.EntityFolderIn(
-            TreePathGuard.TreeRootUnder(CoveRoot, WhisparrGeneration.V3)!, "tt7654321")!;
+            TreePathGuard.TreeRootUnder(CoveRoot)!, "tt7654321")!;
 
         var verdict = TreeLinkRemovalGuard.Decide(
             EntityFolder,
@@ -127,7 +126,7 @@ public sealed class TreeLinkRemovalGuardTests
 
     private static string EntityFolder
         => TreePathGuard.EntityFolderIn(
-            TreePathGuard.TreeRootUnder(CoveRoot, WhisparrGeneration.V3)!, RemoteId)!;
+            TreePathGuard.TreeRootUnder(CoveRoot)!, RemoteId)!;
 
     private static string ComposedName
         => TreePathGuard.LinkPathIn(EntityFolder, Identity, LibraryFile)!;

@@ -4,7 +4,6 @@ import {
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_INSTANCE_CONNECTED,
   NO_PROVIDER_ID_FOR_ENTITY,
-  WHISPARR_CANNOT_TRACK_THIS_KIND,
   WHISPARR_HOLDS_NO_ADD_DEFAULTS,
 } from "../common/ui/copy";
 import type { MissingTrackOutcome } from "../wire";
@@ -18,7 +17,6 @@ export function trackRefusal(outcome: MissingTrackOutcome): string {
   const sentences: Record<MissingTrackOutcome, string> = {
     added: "",
     noInstanceConnected: NO_INSTANCE_CONNECTED,
-    generationCannotTrackThisKind: WHISPARR_CANNOT_TRACK_THIS_KIND,
     noIdentifier: NO_PROVIDER_ID_FOR_ENTITY,
     noAddDefaults: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
     noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,

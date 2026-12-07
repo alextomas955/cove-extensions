@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
 
@@ -10,7 +9,7 @@ public sealed class TreeRelocationStepTests
 
     private const string NewRoot = "/library/rootB";
 
-    private const string NewFolder = "/library/rootB/.wsync-v3/scene-1";
+    private const string NewFolder = "/library/rootB/.wsync/scene-1";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -48,8 +47,8 @@ public sealed class TreeRelocationStepTests
     // agreed as one spelling never matches the other, so the correction runs on every run and never
     // converges.
     [Theory]
-    [InlineData("/LIBRARY/RootB/.wsync-v3/Scene-1")]
-    [InlineData(@"\library\rootB\.wsync-v3\scene-1")]
+    [InlineData("/LIBRARY/RootB/.wsync/Scene-1")]
+    [InlineData(@"\library\rootB\.wsync\scene-1")]
     [InlineData(NewFolder + "/")]
     public async Task AFolderDifferingOnlyInSpellingOrCaseIssuesNothing(string registeredAt)
     {
@@ -68,7 +67,7 @@ public sealed class TreeRelocationStepTests
         var move = new RecordingMove(Accepted);
 
         var relocated = await TreeRelocationStep.RelocateAsync(
-            OldRoot + "/.wsync-v3/scene-1",
+            OldRoot + "/.wsync/scene-1",
             new EntityPlacement(NewRoot, NewFolder),
             move.Act,
             TestCt);
@@ -98,7 +97,7 @@ public sealed class TreeRelocationStepTests
         var move = new RecordingMove(Declined);
 
         var relocated = await TreeRelocationStep.RelocateAsync(
-            OldRoot + "/.wsync-v3/scene-1",
+            OldRoot + "/.wsync/scene-1",
             new EntityPlacement(NewRoot, NewFolder),
             move.Act,
             TestCt);
@@ -114,28 +113,12 @@ public sealed class TreeRelocationStepTests
         var move = new RecordingMove(null);
 
         var relocated = await TreeRelocationStep.RelocateAsync(
-            OldRoot + "/.wsync-v3/scene-1",
+            OldRoot + "/.wsync/scene-1",
             new EntityPlacement(NewRoot, NewFolder),
             move.Act,
             TestCt);
 
         Assert.Equal(RelocationAct.Declined, relocated.Act);
-    }
-
-    // The generation gap, which is a refusal before any request leaves rather than a request that
-    // fails.
-    [Fact]
-    public async Task AGenerationHoldingNoRelocationRoleSendsNothingAndIsCountedAsRefused()
-    {
-        var relocated = await TreeRelocationStep.RelocateAsync(
-            OldRoot + "/.wsync-v3/scene-1",
-            new EntityPlacement(NewRoot, NewFolder),
-            relocate: null,
-            TestCt);
-
-        Assert.Equal(RelocationAct.Declined, relocated.Act);
-        Assert.Equal(
-            MonitorRefusalKind.CapabilityAbsentOnThisGeneration, relocated.Answer?.Refusal);
     }
 
     [Theory]

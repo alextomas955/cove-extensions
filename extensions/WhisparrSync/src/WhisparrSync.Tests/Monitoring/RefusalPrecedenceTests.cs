@@ -8,42 +8,14 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// The whole table is enumerated rather than sampled, and the expected kind per row is written out
-// by hand. A table computed from the function it checks agrees with it whatever the order is.
+// Every expected kind is written out by hand. A table computed from the code it checks agrees with
+// it whatever the order is.
 public sealed class RefusalPrecedenceTests
 {
-    // The identity slot carries the kind itself, so the precedence is shown never to narrow one: a
-    // kind rewritten on the way through would collapse two different sentences into one.
-    public static TheoryData<bool, bool, MonitorRefusalKind, MonitorRefusalKind> EveryCombination => new()
-    {
-        // no connection, generation gap, the identity slot, then the one kind answered
-        { false, false, MonitorRefusalKind.None, MonitorRefusalKind.None },
-        { false, false, MonitorRefusalKind.NoIdentityInThisNamespace, MonitorRefusalKind.NoIdentityInThisNamespace },
-        { false, false, MonitorRefusalKind.SeveralIdentitiesInThisNamespace, MonitorRefusalKind.SeveralIdentitiesInThisNamespace },
-        { false, true, MonitorRefusalKind.None, MonitorRefusalKind.CapabilityAbsentOnThisGeneration },
-        { false, true, MonitorRefusalKind.NoIdentityInThisNamespace, MonitorRefusalKind.CapabilityAbsentOnThisGeneration },
-        { false, true, MonitorRefusalKind.SeveralIdentitiesInThisNamespace, MonitorRefusalKind.CapabilityAbsentOnThisGeneration },
-        { true, false, MonitorRefusalKind.None, MonitorRefusalKind.NotConfigured },
-        { true, false, MonitorRefusalKind.NoIdentityInThisNamespace, MonitorRefusalKind.NotConfigured },
-        { true, true, MonitorRefusalKind.None, MonitorRefusalKind.NotConfigured },
-        { true, true, MonitorRefusalKind.NoIdentityInThisNamespace, MonitorRefusalKind.NotConfigured },
-    };
+    // Two spellings of one source under the host rule, so both identity rows match.
+    private const string SameSourceOtherSpelling = "https://www.stashdb.org/graphql";
 
-    [Theory]
-    [MemberData(nameof(EveryCombination))]
-    public void EveryCombinationOfTheThreeReasonsAnswersExactlyOneTranscribedKind(
-        bool noConnection,
-        bool generationGap,
-        MonitorRefusalKind identityRefusal,
-        MonitorRefusalKind expected)
-    {
-        var answered = MonitoringProjector.FirstRefusal(new MonitoringProjector.MonitorReasons(
-            NoConnectionConfigured: noConnection,
-            CapabilityAbsentOnThisGeneration: generationGap,
-            IdentityRefusal: identityRefusal));
-
-        Assert.Equal(expected, answered);
-    }
+    private const string SecondIdentifier = "11111111-2222-3333-4444-555555555555";
 
     // Iterates the enum rather than a literal list, so a kind added later fails here until something
     // produces it. The producing set is built by calling the real deciders: a list of names would
@@ -53,6 +25,10 @@ public sealed class RefusalPrecedenceTests
     {
         var produced = new HashSet<MonitorRefusalKind>(Reachable())
         {
+            await TheKindNoConnectionProducesAsync(),
+            await TheKindNoMetadataLinkProducesAsync(),
+            await TheKindTwoDisagreeingIdentitiesProduceAsync(),
+            await TheKindAMonitorableEntityProducesAsync(),
             await TheKindAnAnswerPastTheReadBoundProducesAsync(),
             await TheKindAnEntityTheInstanceDoesNotHoldProducesAsync(),
             await TheKindAReadBackThatFindsNothingProducesAsync(),
@@ -66,45 +42,16 @@ public sealed class RefusalPrecedenceTests
         }
     }
 
-    // Driven through the mapped route, so what is asserted is the handler's own short-circuit order
-    // rather than the pure function being self-consistent. A performer on v2 with nothing configured
-    // and no identity row holds all three reasons at once.
+    // Driven through the mapped route, so what is asserted is the handler's own short-circuit order.
+    // A performer with nothing configured and no identity row holds both reasons at once.
     [Fact]
-    public async Task AllThreeReasonsAtOnceAnswerTheKindThePrecedenceNames()
+    public async Task NoConnectionAndNoMetadataLinkTogetherAnswerNotConfiguredAtTheRoute()
     {
-        await using var host = await MonitorHost.CreateAsync(
-            apiKey: null, generation: WhisparrGeneration.V2);
-        var performerId = await host.SeedPerformerAsync(endpoint: null, remoteId: null);
-
-        var view = await host.MonitorAsync("performer", performerId);
-
-        Assert.Equal(
-            MonitoringProjector.FirstRefusal(new MonitoringProjector.MonitorReasons(
-                NoConnectionConfigured: true,
-                CapabilityAbsentOnThisGeneration: true,
-                IdentityRefusal: MonitorRefusalKind.NoIdentityInThisNamespace)),
-            view.Refusal);
-        Assert.Equal(MonitorRefusalKind.NotConfigured, view.Refusal);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal(MonitorRefusalKind.NotConfigured, await TheKindNoConnectionProducesAsync());
     }
 
-    // A connection is configured here, so the pair under test is the second and third reasons. v2
-    // holds no performer role, so the gap is a real one rather than a set built holding nothing.
-    [Fact]
-    public async Task AGenerationGapAndNoMetadataLinkTogetherAnswerTheGapAtTheRoute()
-    {
-        await using var host = await MonitorHost.CreateAsync(generation: WhisparrGeneration.V2);
-        var performerId = await host.SeedPerformerAsync(endpoint: null, remoteId: null);
-
-        var view = await host.MonitorAsync("performer", performerId);
-
-        Assert.Equal(MonitorRefusalKind.CapabilityAbsentOnThisGeneration, view.Refusal);
-        Assert.Equal(WhisparrGeneration.V2, view.Generation);
-        Assert.Empty(host.Client.Verbs);
-    }
-
-    // The narrowest reason, and the only one reachable once the two above are ruled out. Without
-    // this case those two would pass with the third reason never answered at all.
+    // The narrower reason, reachable once a connection is configured. Without this case the one
+    // above would pass with the second reason never answered at all.
     [Fact]
     public async Task NoMetadataLinkAloneAnswersTheMetadataLinkAtTheRoute()
     {
@@ -114,7 +61,7 @@ public sealed class RefusalPrecedenceTests
         var view = await host.MonitorAsync("performer", performerId);
 
         Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, view.Refusal);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
     }
 
     [Fact]
@@ -128,6 +75,44 @@ public sealed class RefusalPrecedenceTests
 
         Assert.Equal(MonitorRefusalKind.None, view.Refusal);
         Assert.True(view.Monitored);
+    }
+
+    private static async Task<MonitorRefusalKind> TheKindNoConnectionProducesAsync()
+    {
+        await using var host = await MonitorHost.CreateAsync(apiKey: null);
+        var performerId = await host.SeedPerformerAsync(endpoint: null, remoteId: null);
+
+        var view = await host.MonitorAsync("performer", performerId);
+
+        Assert.Empty(host.Client.Verbs);
+        return view.Refusal;
+    }
+
+    private static async Task<MonitorRefusalKind> TheKindNoMetadataLinkProducesAsync()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var performerId = await host.SeedPerformerAsync(endpoint: null, remoteId: null);
+
+        return (await host.MonitorAsync("performer", performerId)).Refusal;
+    }
+
+    private static async Task<MonitorRefusalKind> TheKindTwoDisagreeingIdentitiesProduceAsync()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        await host.AddStudioIdentityAsync(studioId, SameSourceOtherSpelling, SecondIdentifier);
+
+        return (await host.MonitorAsync(studioId)).Refusal;
+    }
+
+    private static async Task<MonitorRefusalKind> TheKindAMonitorableEntityProducesAsync()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var performerId = await host.SeedPerformerAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
+
+        return (await host.MonitorAsync("performer", performerId)).Refusal;
     }
 
     // No pure decider answers this kind. It is read off the transport, so reaching it means driving
@@ -159,7 +144,7 @@ public sealed class RefusalPrecedenceTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync), MonitorHost.Json(404, string.Empty));
+            nameof(IWhisparrClient.ReadStudioAsync), MonitorHost.Json(404, string.Empty));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -192,7 +177,6 @@ public sealed class RefusalPrecedenceTests
         => (await EntityAddDefaults.ComposeAsync(
             new AddDefaults(4, "/config/library"),
             ["G:/Downloads/P"],
-            WhisparrGeneration.V2,
             folderFor: null,
             (_, _) => Task.FromResult(1),
             (coveRoot, _) => Task.FromResult(
@@ -202,29 +186,6 @@ public sealed class RefusalPrecedenceTests
     // Each entry is the return of a real call rather than a named kind.
     private static IEnumerable<MonitorRefusalKind> Reachable()
     {
-        foreach (var identity in new[]
-                 {
-                     MonitorRefusalKind.None,
-                     MonitorRefusalKind.NoIdentityInThisNamespace,
-                     MonitorRefusalKind.SeveralIdentitiesInThisNamespace,
-                 })
-        {
-            yield return MonitoringProjector.FirstRefusal(new MonitoringProjector.MonitorReasons(
-                NoConnectionConfigured: false,
-                CapabilityAbsentOnThisGeneration: false,
-                IdentityRefusal: identity));
-        }
-
-        yield return MonitoringProjector.FirstRefusal(new MonitoringProjector.MonitorReasons(
-            NoConnectionConfigured: true,
-            CapabilityAbsentOnThisGeneration: false,
-            IdentityRefusal: MonitorRefusalKind.None));
-
-        yield return MonitoringProjector.FirstRefusal(new MonitoringProjector.MonitorReasons(
-            NoConnectionConfigured: false,
-            CapabilityAbsentOnThisGeneration: true,
-            IdentityRefusal: MonitorRefusalKind.None));
-
         yield return AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder).Refusal;
         yield return AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]").Refusal;
         yield return MonitoringProjector.AcceptedStatus(409);

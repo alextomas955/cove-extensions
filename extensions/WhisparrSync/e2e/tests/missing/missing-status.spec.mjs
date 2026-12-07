@@ -10,30 +10,21 @@
 // through the host, because a pill's four words are the same string for two of the cases and the
 // field beside them is what tells them apart.
 //
-// Both sources are stood in for by a container answering to
-// that source's own name on this installation's network, so this spec needs no credential on the
-// machine running it. The two reach different distances, and the difference is a property of the
-// product rather than of the stubs:
+// The scene source is stood in for by a container answering to that source's own name on this
+// installation's network, so this spec needs no credential on the machine running it.
 //
-// Both generations take the catalogue from the connected instance, so the cards below come from
-// what this spec seeded into it. The source stubs decide only whether the library's identifier
-// resolves to something the instance can be asked about: a studio by its own id on v3, a site by
-// its number on v2. Neither stub is ever asked for a catalogue, and the v2 arm asserts that.
+// The catalogue comes from the connected instance, so the cards below come from what this spec
+// seeded into it. The source stub decides only whether the library's identifier resolves to a studio
+// the instance can be asked about.
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the UI.
 // A red end-to-end run in this repository is usually the Cove container dying rather than the page
 // under test.
-import { randomInt, randomUUID } from "node:crypto";
-
-import { startWhisparr } from "@cove-extensions/e2e/whisparr";
+import { randomUUID } from "node:crypto";
 
 import { WHISPARR_CATALOGUE_NOT_READ } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { startMetadataStub } from "../../lib/metadata-stub.mjs";
-import { seedV2Scene } from "../../lib/seed-scene.mjs";
 
 import {
-  cleanupStack,
-  connectWhisparr,
   expect,
   extensionRoute,
   seedCovePerformer,
@@ -41,7 +32,6 @@ import {
   SPEC_BUDGET_MS,
   STASHDB_ENDPOINT,
   test,
-  THEPORNDB_ENDPOINT,
 } from "../../lib/connected-fixture.mjs";
 import { visit } from "../../lib/steps.mjs";
 
@@ -64,7 +54,7 @@ const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-test.use({ generation: "v3", providers: ["stashdb", "theporndb"] });
+test.use({ providers: ["stashdb"] });
 
 /** The tab, by the only name the host draws it under. */
 const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
@@ -97,10 +87,9 @@ async function readMissingPage(api, kind, coveId) {
 test("the two reasons a status is unknown are different answers, in a real host", async ({
   page,
   baseUrl,
-  isolatedCove,
   connected,
 }) => {
-  const { api: coveApi, provider, whisparr } = connected;
+  const { api: coveApi, whisparr } = connected;
 
   // Everything the browser reported, so a bundle-load throw is named by this spec rather than left
   // as a blank region someone has to go and explain.
@@ -112,34 +101,8 @@ test("the two reasons a status is unknown are different answers, in a real host"
     consoleErrors.push(String(failure));
   });
 
-  const cleanup = cleanupStack();
-  let v3Stopped = false;
+  let stopped = false;
   try {
-    // The other generation, started here rather than by the fixture: the fixture connects one, and
-    // what this spec compares is two connections against one installation.
-    //
-    // Its site number is decided before the instance starts, because the instance reads the element
-    // naming its metadata service once at startup and never again. Without that service this
-    // generation resolves no site at all, and a catalogue read of one answers empty.
-    const v2SiteId = randomInt(1, 1_000_001);
-    // One title for all three rows: the Cove studio, the site the instance holds and the row the
-    // metadata service answers a lookup with. The resolution matches them up, so a stub answering
-    // under another name resolves to nothing and the catalogue reads empty.
-    const v2SiteTitle = `V2 ${randomUUID().slice(0, 8)}`;
-    const network = isolatedCove.container.getNetworkNames()[0];
-    const v2Metadata = await startMetadataStub({
-      networkName: network,
-      sites: [{ tvdbId: v2SiteId, title: v2SiteTitle, titleSlug: String(v2SiteId) }],
-    });
-    cleanup.push("the v2 metadata stub", () => v2Metadata.stop());
-
-    const v2Instance = await startWhisparr({
-      network,
-      generations: ["v2"],
-      metadataUrl: v2Metadata.urlFromWhisparr,
-    });
-    cleanup.push("the v2 instance", () => v2Instance.stop());
-
     const studio = await seedCoveStudio(coveApi, {
       name: `Brazzers Exxtra ${randomUUID().slice(0, 8)}`,
       remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: BRAZZERS_EXXTRA }],
@@ -148,7 +111,7 @@ test("the two reasons a status is unknown are different answers, in a real host"
     // The instance is what lists a studio's scenes now, so one it does not hold lists none and the
     // tab states that instead of drawing a grid. Seeded under the identifier the library carries,
     // which is what the extension resolves the Cove studio to.
-    await whisparr.seedEntity("v3", {
+    await whisparr.seedEntity({
       kind: "studio",
       foreignId: BRAZZERS_EXXTRA,
       title: studio.name,
@@ -161,7 +124,7 @@ test("the two reasons a status is unknown are different answers, in a real host"
       { foreignId: `${BRAZZERS_EXXTRA}-b`, title: `Catalogue Scene B ${studio.name}` },
     ];
     for (const scene of catalogue) {
-      await whisparr.seedEntity("v3", {
+      await whisparr.seedEntity({
         kind: "scene",
         foreignId: scene.foreignId,
         title: scene.title,
@@ -243,52 +206,21 @@ test("the two reasons a status is unknown are different answers, in a real host"
       "the first card carries no status pill in this product's own vocabulary",
     ).toBeVisible();
 
-    // V2. Its source is registered here like the other one, so the read resolves a provider and
-    // gets past the gate that answers when none is. What it then reaches is the limit stated at the
-    // head of this file, and the stub's own log below is the evidence for it.
-    await connectWhisparr(coveApi, v2Instance, "v2");
-    // A site the v2 instance holds, under the number the library carries. This generation lists a
-    // site's scenes from the instance, so a site it does not hold answers that it holds none before
-    // anything about a source is reached, and the reason under test here is never raised.
-    const v2Studio = await seedCoveStudio(coveApi, {
-      name: v2SiteTitle,
-      remoteIds: [{ endpoint: THEPORNDB_ENDPOINT, remoteId: String(v2SiteId) }],
-    });
-    await seedV2Scene(v2Instance.v2.container, v2Instance.apiFor("v2"), {
-      siteId: v2SiteId,
-      siteTitle: v2SiteTitle,
-      rootFolderPath: v2Instance.v2.rootFolder,
-      sceneExternalId: randomUUID(),
-      sceneTitle: `V2 catalogue scene ${v2Studio.name}`,
-    });
-    const v2Page = await readMissingPage(coveApi, "studio", v2Studio.id);
-    expect(
-      v2Page.refusal,
-      `v2 stated a reason for a site its instance holds: ${String(v2Page.refusal)}`,
-    ).toBe("none");
-
-    test.info().annotations.push({
-      type: "narrowed-assertion",
-      description:
-        "the number of scenes v2 lists for the site is not asserted. This suite has no recipe that produces a listed v2 catalogue: every card-level spec runs on v3, and a site seeded with a scene reads back an empty catalogue here. What is asserted is the refusal this spec exists for, which the read answers either way. The projection over a v2 catalogue is covered in the backend suite.",
-    });
-
-    // The stub standing in for v2's source is never asked, and that is the point: this generation
-    // takes its catalogue from the instance, so the source decides only whether the library's
-    // identifier resolves to a site number at all.
-    expect(
-      await provider.theporndb.asked(),
-      "the stub standing in for v2's source was asked for a catalogue, so this spec's account of where v2 reads one is out of date",
-    ).toEqual([]);
-
     // The instance stopped. The instance is where the catalogue comes from, so stopping it leaves
     // no catalogue to draw and no card to carry a status. The page says which of the two happened:
     // the scenes could not be read at all, and a retry could still answer.
-    await connectWhisparr(coveApi, whisparr, "v3");
+    //
+    // Asked about a second studio, whose catalogue was never read. The extension holds the last
+    // catalogue it read for a minute, so the studio above would still draw its held cards and
+    // state only that the exclusions could not be read.
+    const unread = await seedCoveStudio(coveApi, {
+      name: `Unread Studio ${randomUUID().slice(0, 8)}`,
+      remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: randomUUID() }],
+    });
     await whisparr.stop();
-    v3Stopped = true;
+    stopped = true;
 
-    const unreachable = await readMissingPage(coveApi, "studio", studio.id);
+    const unreachable = await readMissingPage(coveApi, "studio", unread.id);
     expect(
       unreachable.refusal,
       `a stopped instance is the transient reason, not the permanent one: ${JSON.stringify(unreachable).slice(0, 300)}`,
@@ -302,7 +234,7 @@ test("the two reasons a status is unknown are different answers, in a real host"
     await visit(
       page,
       baseUrl,
-      `/studio/${String(studio.id)}`,
+      `/studio/${String(unread.id)}`,
       missingTab(page),
       "the studio detail page with the instance stopped",
     );
@@ -316,12 +248,11 @@ test("the two reasons a status is unknown are different answers, in a real host"
       "the instance was stopped, so the grid has nothing to draw",
     ).toHaveCount(0);
   } finally {
-    // Stopping the v3 instance is part of what this spec drives, and the fixture registered a
-    // stop for it too. Withdrawing that one keeps the unwind from reporting a container it cannot
-    // find, which would read as a teardown fault on a passing run.
-    if (v3Stopped) {
+    // Stopping the instance is part of what this spec drives, and the fixture registered a stop for
+    // it too. Withdrawing that one keeps the unwind from reporting a container it cannot find, which
+    // would read as a teardown fault on a passing run.
+    if (stopped) {
       whisparr.stop = async () => {};
     }
-    await cleanup.unwind();
   }
 });

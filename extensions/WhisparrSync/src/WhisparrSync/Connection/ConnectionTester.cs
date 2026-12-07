@@ -119,7 +119,7 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
     private static ConnectionTestView Describe(ConnectionObservation observation, Uri baseAddress)
     {
         var kind = ConnectionFailureClassifier.Classify(observation);
-        var reading = GenerationDetector.Detect(observation.Document);
+        var reading = VersionDetector.Read(observation.Document);
         var appName = observation.Document?.AppName;
         var otherApplication =
             appName is not null
@@ -127,19 +127,12 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
                 ? appName
                 : null;
 
-        // The capability set describes the generation that answered, not the one the settings select.
-        var connected = kind == ConnectionFailureKind.Connected ? reading.Generation : null;
-
         // Nothing between the response buffer's ceiling and this projection bounds what the answering
         // instance sent, so every echoed string is shortened here.
         return new ConnectionTestView(
             kind,
-            connected,
-            connected is { } generation ? GenerationCapabilities.CapabilitiesOf(generation) : null,
-            BoundedText.Shorten(
-                reading.Version, WhisparrSyncGenerationConnection.RecordedVersionMaxLength),
+            BoundedText.Shorten(reading.Version, WhisparrSyncConnection.RecordedVersionMaxLength),
             BoundedText.Shorten(reading.Branch, ReportedNameMaxLength),
-            reading.Corroborated,
             BoundedText.Shorten(otherApplication, ReportedNameMaxLength),
             baseAddress.ToString(),
             null);

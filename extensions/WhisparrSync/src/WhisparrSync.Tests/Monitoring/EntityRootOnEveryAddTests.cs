@@ -49,7 +49,7 @@ public sealed class EntityRootOnEveryAddTests
 
         await fixture.Host.MonitorAsync("studio", fixture.StudioId);
 
-        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrV3Instance.StudioPath)));
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.StudioPath)));
     }
 
     // The refusal names this entity's own library root, not the instance's root list. The
@@ -90,7 +90,7 @@ public sealed class EntityRootOnEveryAddTests
 
         await fixture.Host.MonitorAsync("studio", fixture.StudioId);
 
-        Assert.Equal(FirstInstanceRoot, RootOn(fixture.SingleAdd(WhisparrV3Instance.StudioPath)));
+        Assert.Equal(FirstInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.StudioPath)));
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class EntityRootOnEveryAddTests
         await fixture.Host.AddAllMissingViewAsync("studio", fixture.StudioId);
         await fixture.Host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
-        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(MoviePath)));
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class EntityRootOnEveryAddTests
         await fixture.MarkSelectedAsync(FirstScene, SecondScene, ThirdScene);
 
         Assert.All(
-            fixture.Adds(MoviePath),
+            fixture.Adds(WhisparrInstance.ScenePath),
             body => Assert.Equal(SecondInstanceRoot, RootOn(body)));
     }
 
@@ -127,7 +127,7 @@ public sealed class EntityRootOnEveryAddTests
 
         await fixture.MarkSelectedAsync(FirstScene, SecondScene, ThirdScene);
 
-        Assert.Equal(3, fixture.Adds(MoviePath).Count);
+        Assert.Equal(3, fixture.Adds(WhisparrInstance.ScenePath).Count);
         Assert.Equal([FirstCoveRoot, SecondCoveRoot], fixture.Host.RootCounts);
     }
 
@@ -142,7 +142,7 @@ public sealed class EntityRootOnEveryAddTests
             TestCt);
         answered.EnsureSuccessStatusCode();
 
-        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(MoviePath)));
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
     }
 
     // The studio's other files sit under the first root, so a composition keyed on the owning
@@ -159,7 +159,7 @@ public sealed class EntityRootOnEveryAddTests
 
         await fixture.Host.SceneActionAsync(videoId, "add");
 
-        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(MoviePath)));
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class EntityRootOnEveryAddTests
 
         await fixture.Host.SceneActionAsync(videoId, "add");
 
-        Assert.Equal(FirstInstanceRoot, RootOn(fixture.SingleAdd(MoviePath)));
+        Assert.Equal(FirstInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
     }
 
     // Nothing was sent, so a refusal saying the instance declined would name the wrong party.
@@ -204,9 +204,6 @@ public sealed class EntityRootOnEveryAddTests
         Assert.Equal(MissingSceneActionRefusal.NoAgreedRootForThisEntity, result.Refusal);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
     }
-
-    // The path a v3 instance takes a scene add on.
-    private const string MoviePath = "api/v3/movie";
 
     private static string RootOn(string body)
         => Assert.IsType<JsonObject>(JsonNode.Parse(body))["rootFolderPath"]!.GetValue<string>();

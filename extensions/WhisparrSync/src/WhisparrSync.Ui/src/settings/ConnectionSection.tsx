@@ -6,7 +6,7 @@
  */
 import { Field, SectionCard, Spinner, StatusText, TextInput } from "@cove-extensions/ui-shared";
 
-import type { WhisparrSyncGenerationSettingsView, WhisparrSyncSettingsView } from "../wire";
+import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { OptionallyDisabled } from "../common/ui/DisabledControl";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
@@ -25,32 +25,24 @@ import {
   CONNECT_TESTING,
   CONNECT_TITLE,
   connectedSentence,
-  connectOtherGenerationSentence,
   connectTestDidNotRunSentence,
   connectTestingSentence,
   KEY_WILL_BE_REMOVED_ON_SAVE,
   NEW_KEY_WILL_BE_SAVED,
   READ_IS_STALE,
 } from "../common/ui/copy";
-import { GenerationRow } from "./GenerationRow";
 import { KeyStateField } from "./KeyStatePill";
 import {
   describeRecorded,
-  detectionOutcome,
-  generationLabel,
   recordedRead,
   sentenceForKind,
   testUnavailability,
-  valuesForCard,
   valuesOf,
-  type CardGeneration,
   type TransientTest,
 } from "./connectLogic";
 import type { SettingsDraft } from "./settingsDraftLogic";
 
 export interface ConnectionSectionProps {
-  /** The generation the draft holds, and so the one the fields below edit. */
-  card: CardGeneration;
   settings: WhisparrSyncSettingsView | null;
   readFailed: boolean;
   draft: SettingsDraft;
@@ -64,12 +56,10 @@ export interface ConnectionSectionProps {
   onAddressChange: (next: string) => void;
   onKeyChange: (next: string) => void;
   onClearStoredKey: (cleared: boolean) => void;
-  onChooseGeneration: (generation: CardGeneration) => void;
   onTest: () => void;
 }
 
 export function ConnectionSection({
-  card,
   settings,
   readFailed,
   draft,
@@ -80,11 +70,10 @@ export function ConnectionSection({
   onAddressChange,
   onKeyChange,
   onClearStoredKey,
-  onChooseGeneration,
   onTest,
 }: Readonly<ConnectionSectionProps>) {
   const testing = test.phase === "running";
-  const stored = valuesForCard(settings, card);
+  const stored = settings === null ? null : settings.connection;
 
   const testReason = testUnavailability({
     shared: sharedReason,
@@ -97,13 +86,6 @@ export function ConnectionSection({
   return (
     <SectionCard title={CONNECT_TITLE} description={CONNECT_DESCRIPTION}>
       <div className="space-y-4">
-        <GenerationRow
-          settings={settings}
-          drafted={card}
-          sharedReason={sharedReason}
-          onChoose={onChooseGeneration}
-        />
-
         <AsyncRegion
           state={deriveAsyncRegionState(recordedRead(stored, readFailed))}
           reading={<StatusText kind="muted">{CONNECT_READING_THE_STORED_CONNECTION}</StatusText>}
@@ -168,7 +150,7 @@ export function ConnectionSection({
             onClick={onTest}
           />
           {testing ? <Spinner /> : null}
-          <TestResult test={test} card={card} />
+          <TestResult test={test} />
         </div>
       </div>
     </SectionCard>
@@ -179,7 +161,7 @@ function RecordedLines({
   stored,
   now,
 }: Readonly<{
-  stored: WhisparrSyncGenerationSettingsView | null;
+  stored: WhisparrSyncConnectionSettingsView | null;
   now: number;
 }>) {
   if (stored === null) {
@@ -212,7 +194,7 @@ function KeyIntent({ draft }: Readonly<{ draft: SettingsDraft }>) {
   return null;
 }
 
-function TestResult({ test, card }: Readonly<{ test: TransientTest; card: CardGeneration }>) {
+function TestResult({ test }: Readonly<{ test: TransientTest }>) {
   if (test.phase === "none") {
     return null;
   }
@@ -224,22 +206,8 @@ function TestResult({ test, card }: Readonly<{ test: TransientTest; card: CardGe
   }
 
   const { result } = test;
-  const detected = detectionOutcome(result, card);
-  if (detected?.kind === "otherGeneration") {
-    return (
-      <StatusText kind="warning">
-        {connectOtherGenerationSentence(
-          generationLabel(detected.detected),
-          detected.version,
-          generationLabel(card),
-        )}
-      </StatusText>
-    );
-  }
   if (result.kind === "connected") {
-    return (
-      <StatusText kind="success">{connectedSentence(result.version, result.generation)}</StatusText>
-    );
+    return <StatusText kind="success">{connectedSentence(result.version)}</StatusText>;
   }
 
   return <StatusText kind="error">{sentenceForKind(result.kind, valuesOf(result))}</StatusText>;

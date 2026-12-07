@@ -2,7 +2,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Connection;
@@ -12,9 +11,8 @@ namespace WhisparrSync.Tests.Connection;
 // the migration against its own database.
 public sealed class CredentialStorageTests
 {
-    // The spellings the generation column holds, transcribed from the column rather than computed.
-    private const string V3Stored = "v3";
-    private const string V2Stored = "v2";
+    // The name the one row is stored under, transcribed from the column rather than computed.
+    private const string StoredName = "connection";
 
     private static readonly DateTimeOffset FirstWriteAt = new(2026, 8, 30, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset SecondWriteAt = new(2026, 8, 30, 10, 30, 0, TimeSpan.Zero);
@@ -24,9 +22,9 @@ public sealed class CredentialStorageTests
     {
         await using var database = await CredentialDatabase.CreateAsync();
 
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("first-key"), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("first-key"), FirstWriteAt);
 
-        Assert.Equal("first-key", await database.ReadAsync(WhisparrGeneration.V3));
+        Assert.Equal("first-key", await database.ReadAsync());
     }
 
     // The pair an outbound request is built from. Held in one row so a reader cannot take the
@@ -37,12 +35,11 @@ public sealed class CredentialStorageTests
     {
         await using var database = await CredentialDatabase.CreateAsync();
 
-        await database.ApplyAsync(
-            WhisparrGeneration.V3, CredentialWrite.Replace("key-b"), FirstWriteAt, "http://b:6969");
+        await database.ApplyAsync(CredentialWrite.Replace("key-b"), FirstWriteAt, "http://b:6969");
 
         Assert.Equal(
             new WhisparrStoredConnection("http://b:6969", "key-b"),
-            await database.ReadConnectionAsync(WhisparrGeneration.V3));
+            await database.ReadConnectionAsync());
     }
 
     // The case the two-store arrangement could not express. A save that moves the instance and
@@ -52,84 +49,29 @@ public sealed class CredentialStorageTests
     public async Task AnAddressMovesEvenWhereTheKeyIsKept()
     {
         await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(
-            WhisparrGeneration.V3, CredentialWrite.Replace("key-a"), FirstWriteAt, "http://a:6969");
+        await database.ApplyAsync(CredentialWrite.Replace("key-a"), FirstWriteAt, "http://a:6969");
 
-        await database.ApplyAsync(
-            WhisparrGeneration.V3, CredentialWrite.Keep, SecondWriteAt, "http://b:6969");
+        await database.ApplyAsync(CredentialWrite.Keep, SecondWriteAt, "http://b:6969");
 
         Assert.Equal(
             new WhisparrStoredConnection("http://b:6969", "key-a"),
-            await database.ReadConnectionAsync(WhisparrGeneration.V3));
+            await database.ReadConnectionAsync());
     }
 
     // An append would leave two keys for one instance with nothing to say which is current. The row
-    // is keyed on the generation, so the key's value never decides how many rows exist.
+    // is keyed on a fixed name, so the key's value never decides how many rows exist.
     [Theory]
     [InlineData("first-key", "second-key")]
     [InlineData("same-key", "same-key")]
-    public async Task ASecondWriteForTheSameGenerationLeavesExactlyOneRow(string first, string second)
+    public async Task ASecondWriteLeavesExactlyOneRow(string first, string second)
     {
         await using var database = await CredentialDatabase.CreateAsync();
 
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace(first), FirstWriteAt);
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace(second), SecondWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace(first), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace(second), SecondWriteAt);
 
-        Assert.Equal(1, await database.CountRowsAsync(V3Stored));
-        Assert.Equal(second, await database.ReadAsync(WhisparrGeneration.V3));
-    }
-
-    [Fact]
-    public async Task TheTwoGenerationsKeepIndependentRows()
-    {
-        await using var database = await CredentialDatabase.CreateAsync();
-
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("v3-key"), FirstWriteAt);
-        await database.ApplyAsync(WhisparrGeneration.V2, CredentialWrite.Replace("v2-key"), FirstWriteAt);
-
-        Assert.Equal(1, await database.CountRowsAsync(V3Stored));
-        Assert.Equal(1, await database.CountRowsAsync(V2Stored));
-        Assert.Equal("v3-key", await database.ReadAsync(WhisparrGeneration.V3));
-        Assert.Equal("v2-key", await database.ReadAsync(WhisparrGeneration.V2));
-    }
-
-    // One settings save states both connections, and they are committed together. Written a row at
-    // a time, a failure after the first would leave the reader connected to one instance from this
-    // save and the other from the one before it, with the settings page describing neither pairing.
-    //
-    // The commit count is the subject. Both rows landing says nothing about how many writes it
-    // took, and it is the number of commits that decides what a failure part way through leaves
-    // behind.
-    [Fact]
-    public async Task BothGenerationsAreWrittenInOneCommit()
-    {
-        await using var database = await CredentialDatabase.CreateAsync();
-
-        var commits = await database.CommitsDuringAsync(port => port.ApplyAsync(
-            [
-                new CredentialApply(
-                    WhisparrGeneration.V3, CredentialWrite.Replace("v3-key"), "http://a.invalid"),
-                new CredentialApply(
-                    WhisparrGeneration.V2, CredentialWrite.Replace("v2-key"), "http://b.invalid"),
-            ],
-            FirstWriteAt,
-            TestContext.Current.CancellationToken));
-
-        Assert.Equal(1, commits);
-        Assert.Equal("v3-key", await database.ReadAsync(WhisparrGeneration.V3));
-        Assert.Equal("v2-key", await database.ReadAsync(WhisparrGeneration.V2));
-    }
-
-    [Fact]
-    public async Task ReplacingOneGenerationLeavesTheOtherUntouched()
-    {
-        await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("v3-key"), FirstWriteAt);
-        await database.ApplyAsync(WhisparrGeneration.V2, CredentialWrite.Replace("v2-key"), FirstWriteAt);
-
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("v3-replaced"), SecondWriteAt);
-
-        Assert.Equal("v2-key", await database.ReadAsync(WhisparrGeneration.V2));
+        Assert.Equal(1, await database.CountRowsAsync());
+        Assert.Equal(second, await database.ReadAsync());
     }
 
     // The settings form never receives the key back, so a blank field is the ordinary state of a
@@ -141,12 +83,12 @@ public sealed class CredentialStorageTests
     public async Task ABlankOrAbsentKeyKeepsTheStoredValue(string? submitted)
     {
         await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("kept-key"), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("kept-key"), FirstWriteAt);
 
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.FromSubmitted(submitted), SecondWriteAt);
+        await database.ApplyAsync(CredentialWrite.FromSubmitted(submitted), SecondWriteAt);
 
-        Assert.Equal("kept-key", await database.ReadAsync(WhisparrGeneration.V3));
-        Assert.Equal(1, await database.CountRowsAsync(V3Stored));
+        Assert.Equal("kept-key", await database.ReadAsync());
+        Assert.Equal(1, await database.CountRowsAsync());
     }
 
     // A clear and a blank save are separate instructions. Only the clear destroys a stored key.
@@ -154,12 +96,12 @@ public sealed class CredentialStorageTests
     public async Task AnExplicitClearRemovesTheRow()
     {
         await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("doomed-key"), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("doomed-key"), FirstWriteAt);
 
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Clear, SecondWriteAt);
+        await database.ApplyAsync(CredentialWrite.Clear, SecondWriteAt);
 
-        Assert.Null(await database.ReadAsync(WhisparrGeneration.V3));
-        Assert.Equal(0, await database.CountRowsAsync(V3Stored));
+        Assert.Null(await database.ReadAsync());
+        Assert.Equal(0, await database.CountRowsAsync());
     }
 
     [Fact]
@@ -167,44 +109,33 @@ public sealed class CredentialStorageTests
     {
         await using var database = await CredentialDatabase.CreateAsync();
 
-        await database.ApplyAsync(WhisparrGeneration.V2, CredentialWrite.Clear, FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Clear, FirstWriteAt);
 
-        Assert.Null(await database.ReadAsync(WhisparrGeneration.V2));
-        Assert.Equal(0, await database.CountRowsAsync(V2Stored));
-    }
-
-    // A borrowed key would authenticate against an instance the user never named.
-    [Fact]
-    public async Task AGenerationNeverWrittenReadsAsAbsent()
-    {
-        await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("v3-key"), FirstWriteAt);
-
-        Assert.Null(await database.ReadAsync(WhisparrGeneration.V2));
+        Assert.Null(await database.ReadAsync());
+        Assert.Equal(0, await database.CountRowsAsync());
     }
 
     [Fact]
     public async Task AReplacementRecordsTheInstantItWasWritten()
     {
         await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("first-key"), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("first-key"), FirstWriteAt);
 
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("second-key"), SecondWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("second-key"), SecondWriteAt);
 
-        Assert.Equal(SecondWriteAt.UtcTicks, await database.UpdatedAtUtcTicksAsync(V3Stored));
+        Assert.Equal(SecondWriteAt.UtcTicks, await database.UpdatedAtUtcTicksAsync());
     }
 
-    // The spellings are persisted data. Changing them leaves every existing install's key stored
-    // under a name nothing looks up.
+    // The name is persisted data. Changing it leaves every existing install's key stored under a
+    // name nothing looks up.
     [Fact]
-    public async Task TheStoredGenerationSpellingsAreTheOnesTheColumnHolds()
+    public async Task TheRowIsStoredUnderTheNameTheColumnHolds()
     {
         await using var database = await CredentialDatabase.CreateAsync();
 
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("v3-key"), FirstWriteAt);
-        await database.ApplyAsync(WhisparrGeneration.V2, CredentialWrite.Replace("v2-key"), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("a-key"), FirstWriteAt);
 
-        Assert.Equal([V2Stored, V3Stored], await database.StoredGenerationsAsync());
+        Assert.Equal([StoredName], await database.StoredNamesAsync());
     }
 
     // This covers the scope wiring only. The elevation needs a host principal accessor, which no
@@ -213,14 +144,14 @@ public sealed class CredentialStorageTests
     public async Task AReadThroughTheSystemScopeReturnsTheStoredKey()
     {
         await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("background-key"), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("background-key"), FirstWriteAt);
 
         var services = new ServiceCollection();
         services.AddScoped<DbContext>(_ => database.NewContext());
         await using var provider = services.BuildServiceProvider();
 
         var read = await CredentialPort.ReadInSystemScopeAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(), WhisparrGeneration.V3, TestContext.Current.CancellationToken);
+            provider.GetRequiredService<IServiceScopeFactory>(), TestContext.Current.CancellationToken);
 
         Assert.Equal("background-key", read);
     }
@@ -231,11 +162,11 @@ public sealed class CredentialStorageTests
     public async Task TheMigrationIsCreateIfAbsent()
     {
         await using var database = await CredentialDatabase.CreateAsync();
-        await database.ApplyAsync(WhisparrGeneration.V3, CredentialWrite.Replace("surviving-key"), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("surviving-key"), FirstWriteAt);
 
         await database.ApplyMigrationAsync();
 
-        Assert.Equal("surviving-key", await database.ReadAsync(WhisparrGeneration.V3));
+        Assert.Equal("surviving-key", await database.ReadAsync());
     }
 
     [Fact]
@@ -271,64 +202,49 @@ public sealed class CredentialStorageTests
                 WhisparrCredentialSchema.Migration001UpSql, TestContext.Current.CancellationToken);
         }
 
-        public async Task<string?> ReadAsync(WhisparrGeneration generation)
+        public async Task<string?> ReadAsync()
         {
             await using var context = NewContext();
             return await new CredentialPort(context)
-                .ReadAsync(generation, TestContext.Current.CancellationToken);
+                .ReadAsync(TestContext.Current.CancellationToken);
         }
 
-        public async Task ApplyAsync(
-            WhisparrGeneration generation,
-            CredentialWrite write,
+        public async Task ApplyAsync(CredentialWrite write,
             DateTimeOffset nowUtc,
             string address = "")
         {
             await using var context = NewContext();
             await new CredentialPort(context).ApplyAsync(
-                [new CredentialApply(generation, write, address)],
-                nowUtc,
-                TestContext.Current.CancellationToken);
+                write, address, nowUtc, TestContext.Current.CancellationToken);
         }
 
-        // How many times the context was asked to commit while the call ran.
-        public async Task<int> CommitsDuringAsync(Func<CredentialPort, Task> run)
-        {
-            await using var context = NewContext();
-            var commits = 0;
-            context.SavingChanges += (_, _) => commits++;
-            await run(new CredentialPort(context));
-            return commits;
-        }
-
-        public async Task<WhisparrStoredConnection?> ReadConnectionAsync(WhisparrGeneration generation)
+        public async Task<WhisparrStoredConnection?> ReadConnectionAsync()
         {
             await using var context = NewContext();
             return await new CredentialPort(context)
-                .ReadConnectionAsync(generation, TestContext.Current.CancellationToken);
+                .ReadConnectionAsync(TestContext.Current.CancellationToken);
         }
 
-        public async Task<int> CountRowsAsync(string storedGeneration)
+        public async Task<int> CountRowsAsync()
         {
             await using var context = NewContext();
             return await context.Set<WhisparrCredentialEntity>()
-                .CountAsync(row => row.Generation == storedGeneration, TestContext.Current.CancellationToken);
+                .CountAsync(TestContext.Current.CancellationToken);
         }
 
-        public async Task<long> UpdatedAtUtcTicksAsync(string storedGeneration)
+        public async Task<long> UpdatedAtUtcTicksAsync()
         {
             await using var context = NewContext();
             var row = await context.Set<WhisparrCredentialEntity>()
-                .SingleAsync(entity => entity.Generation == storedGeneration, TestContext.Current.CancellationToken);
+                .SingleAsync(TestContext.Current.CancellationToken);
             return row.UpdatedAtUtcTicks;
         }
 
-        public async Task<List<string>> StoredGenerationsAsync()
+        public async Task<List<string>> StoredNamesAsync()
         {
             await using var context = NewContext();
             return await context.Set<WhisparrCredentialEntity>()
-                .Select(row => row.Generation)
-                .OrderBy(generation => generation)
+                .Select(row => row.Name)
                 .ToListAsync(TestContext.Current.CancellationToken);
         }
 

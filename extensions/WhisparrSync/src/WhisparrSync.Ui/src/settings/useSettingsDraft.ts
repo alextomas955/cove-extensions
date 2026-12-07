@@ -12,7 +12,6 @@ import {
   type UpgradeBehavior,
 } from "../wire";
 import { announceConnectionChanged } from "./connectionChangedStore";
-import { isGenerationChange, type CardGeneration } from "./connectLogic";
 import { testsStoredConnection, writeRequestFor } from "./settingsDraftLogic";
 import {
   createSettingsDraftStore,
@@ -30,19 +29,14 @@ export interface UseSettingsDraft {
   readonly editKey: (next: string) => void;
   readonly clearStoredKey: (cleared: boolean) => void;
   readonly editBehavior: (next: UpgradeBehavior) => void;
-  readonly chooseGeneration: (generation: CardGeneration) => void;
   readonly discard: () => void;
   /** Tests the address and key the form holds. A test started while another is in flight supersedes it. */
   readonly test: () => void;
-  /** Saves what is unsaved, and reloads only when that changes which generation is selected. */
+  /** Saves what is unsaved. */
   readonly save: () => void;
 }
 
-/**
- * @param reload Called after a save that changes the selected generation, once the write has
- * landed.
- */
-export function useSettingsDraft(reload: () => void): UseSettingsDraft {
+export function useSettingsDraft(): UseSettingsDraft {
   // A lazy useState initializer rather than useMemo: React may discard a memo, and a test result
   // that vanished on a re-render would read as the click never registering.
   const [store] = useState<SettingsDraftStore>(() => createSettingsDraftStore());
@@ -107,31 +101,23 @@ export function useSettingsDraft(reload: () => void): UseSettingsDraft {
 
   const save = useCallback(() => {
     const { draft, settings } = store.getSnapshot();
-    const reloads = isGenerationChange(settings?.selectedGeneration ?? null, draft.generation);
     const request = writeRequestFor(settings, draft);
-    const writesAConnection = request.v3 !== null || request.v2 !== null;
+    const writesTheConnection = request.connection !== null;
     store.beginSave();
 
     whisparrSyncSaveSettings({ body: request, throwOnError: true })
       .then(({ data: view }) => {
         store.saved(view);
 
-        // After the write has landed, never before. A reload issued alongside it would race the
-        // save and could discard it.
-        if (reloads) {
-          reload();
-          return;
-        }
-
         // Every other section of this page read once, several of them under a connection this save
-        // has just changed. A generation change reloads instead, which re-reads them all anyway,
-        // and a save that wrote neither connection leaves them all reading what they already read.
-        if (writesAConnection) announceConnectionChanged();
+        // has just changed. A save that did not write the connection leaves them all reading what
+        // they already read.
+        if (writesTheConnection) announceConnectionChanged();
       })
       .catch((err: unknown) => {
         store.saveFailed(messageFor(err));
       });
-  }, [store, reload]);
+  }, [store]);
 
   return {
     state,
@@ -139,7 +125,6 @@ export function useSettingsDraft(reload: () => void): UseSettingsDraft {
     editKey: store.editKey,
     clearStoredKey: store.clearStoredKey,
     editBehavior: store.editBehavior,
-    chooseGeneration: store.chooseGeneration,
     discard: store.discard,
     test,
     save,

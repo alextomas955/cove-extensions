@@ -2,6 +2,7 @@ using System.Net;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
@@ -30,7 +31,7 @@ public sealed class MissingAbstentionTests
         var view = await PlannerOver()
             .PlanAsync(
                 Request(),
-                Context(StubCatalogueReading.Failing()),
+                Context(Failing()),
                 NullLogger.Instance,
                 TestCt);
 
@@ -51,7 +52,7 @@ public sealed class MissingAbstentionTests
             TestProviderCatalogues.Naming(catalogue),
             new StubOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System))
-            .PlanAsync(Request(), Context(Listing()), NullLogger.Instance, TestCt);
+            .PlanAsync(Request(), Context(new RecordingWhisparrClient()), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.ProviderUnreachable, view.Refusal);
         Assert.Empty(view.Cards);
@@ -70,7 +71,7 @@ public sealed class MissingAbstentionTests
             TestProviderCatalogues.Naming(catalogue),
             new StubOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System))
-            .PlanAsync(Request(), Context(Listing()), NullLogger.Instance, TestCt);
+            .PlanAsync(Request(), Context(new RecordingWhisparrClient()), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
         Assert.Empty(view.Cards);
@@ -87,20 +88,20 @@ public sealed class MissingAbstentionTests
             Filters: new Dictionary<string, string>(),
             MenusAlreadyHeld: true);
 
-    private static MissingPageContext Context(IWhisparrEntityCatalogueReading reading)
+    private static MissingPageContext Context(RecordingWhisparrClient instance)
         => new(
-            new WhisparrBinding(WhisparrGeneration.V3, SomeInstance, SomeKey),
+            new WhisparrBinding(SomeInstance, SomeKey),
+            MetadataSource.StashDb,
             new ResolvedProvider(StashDb, "a-key", 240),
-            ExclusionReading: null,
-            reading);
+            instance);
 
-    private static StubCatalogueReading Listing(params string[] ids)
-        => new(
-        [
-            .. ids.Select(
-                id => new WhisparrCatalogueScene(
-                    id, id, null, null, null, null, [], [], Monitored: false, HasFile: false)),
-        ]);
+    // Answers nothing at all, as a transport that dropped does.
+    private static RecordingWhisparrClient Failing()
+    {
+        var instance = new RecordingWhisparrClient();
+        instance.Unreachable.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
+        return instance;
+    }
 
     private static MissingPagePlanner PlannerOver()
         => new(
@@ -111,27 +112,6 @@ public sealed class MissingAbstentionTests
             TestProviderCatalogues.Naming(new StubProviderCatalogue([])),
             new StubOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System));
-
-    private sealed class StubCatalogueReading : IWhisparrEntityCatalogueReading
-    {
-        private readonly WhisparrEntityCatalogue? _answer;
-
-        internal StubCatalogueReading(IReadOnlyList<WhisparrCatalogueScene> scenes)
-            => _answer = WhisparrEntityCatalogue.Listing(scenes);
-
-        private StubCatalogueReading() => _answer = null;
-
-        /// <summary>Answers nothing at all, as a transport that dropped does.</summary>
-        internal static StubCatalogueReading Failing() => new();
-
-        public Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
-            WhisparrEntityKind kind,
-            string foreignId,
-            CancellationToken ct)
-            => _answer is { } answer
-                ? Task.FromResult(answer)
-                : throw new HttpRequestException("nothing answered");
-    }
 
     // The shipped catalogue over a transport that refuses the credential. A stub could report a
     // failure the shipped catalogue never reports, leaving this file asserting the stub.

@@ -14,7 +14,7 @@ namespace WhisparrSync.Tests.Api;
 // save that moved both would plant the secret at the instance the user is moving away from.
 public sealed class CallbackOutboundPairTests
 {
-    private const string StoredAddress = "http://whisparr-v3:6969";
+    private const string StoredAddress = "http://whisparr:6969";
     private const string MovedAddress = "http://whisparr-elsewhere:6969";
     private const string MovedKey = "8d5d8d5d8d5d8d5d8d5d8d5d8d5d8d5d";
     private const string ExtensionId = "com.alextomas955.whisparrsync";
@@ -29,7 +29,7 @@ public sealed class CallbackOutboundPairTests
     {
         var notifications = new RecordingNotificationPort();
         var credentials = new RecordingCredentialPort()
-            .Holding(WhisparrGeneration.V3, MovedAddress, MovedKey);
+            .Holding(MovedAddress, MovedKey);
 
         await RegisterCallbackAsync(credentials, notifications);
 
@@ -45,7 +45,7 @@ public sealed class CallbackOutboundPairTests
     public async Task ARowCarryingNoAddressRegistersNothing()
     {
         var notifications = new RecordingNotificationPort();
-        var credentials = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, MovedKey);
+        var credentials = new RecordingCredentialPort().Holding(MovedKey);
 
         await RegisterCallbackAsync(credentials, notifications);
 
@@ -58,7 +58,7 @@ public sealed class CallbackOutboundPairTests
         var notifications = new RecordingNotificationPort();
 
         var view = await RegisterCallbackAsync(
-            new RecordingCredentialPort().HoldingAddressOnly(WhisparrGeneration.V3, StoredAddress),
+            new RecordingCredentialPort().HoldingAddressOnly(StoredAddress),
             notifications);
 
         Assert.Equal(ConnectionSetting.ApiKey, view.MissingSetting);
@@ -70,7 +70,7 @@ public sealed class CallbackOutboundPairTests
     {
         var notifications = new RecordingNotificationPort();
         var credentials = new RecordingCredentialPort()
-            .Holding(WhisparrGeneration.V3, MovedAddress, MovedKey);
+            .Holding(MovedAddress, MovedKey);
 
         await RegisterCallbackAsync(
             credentials, notifications, "http://someone:hunter2@cove.example:8080");
@@ -89,13 +89,13 @@ public sealed class CallbackOutboundPairTests
     {
         var options = new OptionsStore(new FakeStore());
         var credentials = new RecordingCredentialPort()
-            .Holding(WhisparrGeneration.V3, StoredAddress, MovedKey);
+            .Holding(StoredAddress, MovedKey);
         var notifications = new MovingNotificationPort(credentials);
 
         await RegisterCallbackAsync(credentials, notifications, options: options);
 
         Assert.Single(notifications.Registrations);
-        var stored = (await options.LoadAsync(TestCt)).ConnectionFor(WhisparrGeneration.V3);
+        var stored = (await options.LoadAsync(TestCt)).Connection;
         Assert.Equal(RegistrationStatus.NotCheckedYet, stored!.CallbackRegistration);
     }
 
@@ -105,11 +105,11 @@ public sealed class CallbackOutboundPairTests
     {
         var options = new OptionsStore(new FakeStore());
         var credentials = new RecordingCredentialPort()
-            .Holding(WhisparrGeneration.V3, StoredAddress, MovedKey);
+            .Holding(StoredAddress, MovedKey);
 
         await RegisterCallbackAsync(credentials, new RecordingNotificationPort(), options: options);
 
-        var stored = (await options.LoadAsync(TestCt)).ConnectionFor(WhisparrGeneration.V3);
+        var stored = (await options.LoadAsync(TestCt)).Connection;
         Assert.Equal(RegistrationStatus.Registered, stored!.CallbackRegistration);
     }
 
@@ -121,9 +121,7 @@ public sealed class CallbackOutboundPairTests
     {
         options ??= new OptionsStore(new FakeStore());
         await options.SaveAsync(
-            new WhisparrSyncOptions { SelectedGeneration = WhisparrGeneration.V3 }.WithConnectionFor(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationConnection()),
+            new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() },
             TestCt);
 
         using var gate = new OptionsWriteGate();
@@ -164,7 +162,7 @@ public sealed class CallbackOutboundPairTests
         public Task<CallbackRegistrationOutcome> RegisterAsync(
             WhisparrBinding binding, string callbackAddress, string secret, CancellationToken ct)
         {
-            credentials.Holding(WhisparrGeneration.V3, MovedAddress, MovedKey);
+            credentials.Holding(MovedAddress, MovedKey);
             return _inner.RegisterAsync(binding, callbackAddress, secret, ct);
         }
 

@@ -10,6 +10,14 @@
 // thing this capability must never get wrong.
 
 /**
+ * What the folder at the top of a library root holding this extension's tree is called.
+ *
+ * Transcribed rather than imported: a spec reading it off the product would find whatever the
+ * product built, wherever it built it.
+ */
+export const TREE_FOLDER = ".wsync";
+
+/**
  * The library arrangements a spec can have seeded for it, by the name it names one under.
  *
  * A layout decides two things and nothing else: which folder every entity's files go in, and what
@@ -19,11 +27,11 @@
  *
  * `folder` is where the files sit under the library root the instance is rooted on, or null for
  * that root itself. Every layout here puts more than one entity's files in one folder, which is
- * what an instance refuses to register: both generations refuse a second entity at a folder another
- * already uses.
+ * what an instance refuses to register: it refuses a second entity at a folder another already
+ * uses.
  *
- * `names` are the file names to use in order, or null to let each generation name the files the way
- * its own parse expects.
+ * `names` are the file names to use in order, or null to let the fixture name the files in the shape
+ * the instance parses.
  */
 export const LIBRARY_LAYOUTS = {
   flat: { folder: null, names: null },

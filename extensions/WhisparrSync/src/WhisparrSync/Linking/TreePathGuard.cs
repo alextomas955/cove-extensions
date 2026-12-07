@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 
 namespace WhisparrSync.Linking;
@@ -33,28 +32,25 @@ namespace WhisparrSync.Linking;
 /// </remarks>
 public static class TreePathGuard
 {
-    // One tree per generation, because two generations group the same files differently and a
-    // folder holds one entity.
-    internal const string V3TreeFolder = ".wsync-v3";
-    internal const string V2TreeFolder = ".wsync-v2";
+    internal const string TreeFolder = ".wsync";
 
     // The host's scan honours this file in any directory and applies it to everything below it.
     internal const string IgnoreFileName = ".coveignore";
 
-    // Long enough for the identifiers both generations issue, short enough to leave room under the
+    // Long enough for the identifiers either metadata source issues, short enough to leave room under the
     // path length a filesystem will take.
     private const int FolderNameCap = 64;
 
     private const int MarkerHexLength = 8;
 
-    /// <summary>Where <paramref name="generation"/> keeps its tree under <paramref name="coveRoot"/>.</summary>
+    /// <summary>Where the tree sits under <paramref name="coveRoot"/>.</summary>
     /// <remarks>Null where the composition would leave the library root.</remarks>
     /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
-    public static string? TreeRootUnder(string coveRoot, WhisparrGeneration generation)
+    public static string? TreeRootUnder(string coveRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
-        return PathCandidateGuard.CandidateUnder(coveRoot, TreeFolderOf(generation));
+        return PathCandidateGuard.CandidateUnder(coveRoot, TreeFolder);
     }
 
     /// <summary>Where the entity <paramref name="remoteId"/> names keeps its links.</summary>
@@ -120,8 +116,8 @@ public static class TreePathGuard
 
         return coveRoots
             .Where(root => !string.IsNullOrWhiteSpace(root))
-            .FirstOrDefault(root => TreesUnder(root)
-                .Any(tree => PathCandidateGuard.TailBelow(path, tree) is not null));
+            .FirstOrDefault(root => TreeRootUnder(root) is { } tree
+                && PathCandidateGuard.TailBelow(path, tree) is not null);
     }
 
     /// <summary>Whether <paramref name="path"/> sits inside a tree under one of <paramref name="coveRoots"/>.</summary>
@@ -139,17 +135,6 @@ public static class TreePathGuard
 
         return PathCandidateGuard.CandidateUnder(treeRoot, IgnoreFileName);
     }
-
-    private static IEnumerable<string> TreesUnder(string coveRoot)
-        => new[]
-            {
-                TreeRootUnder(coveRoot, WhisparrGeneration.V3),
-                TreeRootUnder(coveRoot, WhisparrGeneration.V2),
-            }
-            .OfType<string>();
-
-    private static string TreeFolderOf(WhisparrGeneration generation)
-        => generation is WhisparrGeneration.V2 ? V2TreeFolder : V3TreeFolder;
 
     // A file number means nothing without the volume it is on, so both halves are spelled.
     private static string Spelled(FileIdentity identity)

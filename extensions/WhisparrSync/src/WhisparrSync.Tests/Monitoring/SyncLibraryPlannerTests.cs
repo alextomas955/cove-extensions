@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using Cove.Core.Interfaces;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -9,11 +9,11 @@ namespace WhisparrSync.Tests.Monitoring;
 
 public sealed class SyncLibraryPlannerTests
 {
-    private const string AcceptedFixture = "whisparr-v3-3.3.8.1097-scene-add-accepted.json";
+    private const string AcceptedFixture = "whisparr-v5-5.0.0.320-scene-add-accepted.json";
 
-    private const string AlreadyHeldFixture = "whisparr-v3-3.3.8.1097-scene-add-already-held.json";
+    private const string AlreadyHeldFixture = "whisparr-v5-5.0.0.320-scene-add-already-held.json";
 
-    private const string RefusedFixture = "whisparr-v3-3.3.8.1097-scene-add-unknown-identifier.json";
+    private const string RefusedFixture = "whisparr-v5-5.0.0.320-scene-add-unknown-identifier.json";
 
     // A spelling of the connected namespace that differs from the stored one.
     private const string StandardStashDbAddress = "https://stashdb.org/graphql";
@@ -46,9 +46,8 @@ public sealed class SyncLibraryPlannerTests
         var ordered = new OrderedProgress(progress);
 
         var run = await SyncLibraryPlanner.RunAsync(
-            SyncRegisters.Scenes,
             new SyncLibrarySource<string>(
-                ct => host.LibraryScenes.SceneIdentities(WhisparrGeneration.V3, ct),
+                ct => host.LibraryScenes.SceneIdentities(MetadataSource.StashDb, ct),
                 identity => identity,
                 instance.RegisterAsync,
                 null),
@@ -84,7 +83,7 @@ public sealed class SyncLibraryPlannerTests
     }
 
     [Fact]
-    public async Task NothingARunSaysCountsAnythingButScenesAndSites()
+    public async Task NothingARunSaysCountsAnythingButScenes()
     {
         var (_, progress, _) = await RunOver(
             [FirstScene, SecondScene, ThirdScene],
@@ -107,39 +106,6 @@ public sealed class SyncLibraryPlannerTests
 
         Assert.Contains("Scene 3 of 3", said);
         Assert.Contains("scenes registered", progress.Summaries[0], StringComparison.Ordinal);
-
-        var sites = new RecordingJobProgress();
-        await SyncLibraryPlanner.RunAsync(
-            SyncRegisters.Sites,
-            new SyncLibrarySource<string>(
-                ct => Streamed([FirstScene, SecondScene], ct),
-                identity => identity,
-                new Instance(_ => Accepted).RegisterAsync,
-                (_, _, _) => Task.FromResult(new SceneMonitorTally(2, 1, 0, 0))),
-            sites,
-            TestCt);
-
-        var overSites = sites.Units
-            .Select(reported => reported.Message)
-            .Concat(sites.Summaries)
-            .ToList();
-
-        Assert.Equal(3, overSites.Count);
-        foreach (var line in overSites)
-        {
-            Assert.NotNull(line);
-            foreach (var forbidden in ForbiddenFragments)
-            {
-                Assert.DoesNotContain(forbidden, line, StringComparison.OrdinalIgnoreCase);
-            }
-        }
-
-        Assert.Contains("Site 2 of 2", overSites);
-        Assert.Contains(
-            "2 sites registered, 0 already in Whisparr, 0 refused, 4 scenes monitored, "
-                + "2 scenes not monitored.",
-            sites.Summaries[0],
-            StringComparison.Ordinal);
     }
 
     // The host removes a completed unit's state only on disposal, so undisposed units leave one
@@ -214,7 +180,6 @@ public sealed class SyncLibraryPlannerTests
         var ordered = new OrderedProgress(progress);
 
         var run = await SyncLibraryPlanner.RunAsync(
-            SyncRegisters.Scenes,
             new SyncLibrarySource<string>(
                 ct => Streamed([FirstScene, SecondScene, ThirdScene], ct),
                 identity => identity,
@@ -271,7 +236,6 @@ public sealed class SyncLibraryPlannerTests
         var progress = new RecordingJobProgress();
 
         var run = await SyncLibraryPlanner.RunAsync(
-            SyncRegisters.Scenes,
             new SyncLibrarySource<string>(
                 ct => Streamed([FirstScene, SecondScene], ct),
                 identity => identity,
@@ -289,7 +253,6 @@ public sealed class SyncLibraryPlannerTests
         var asked = new Instance(_ => Accepted) { MonitorAnswers = _ => Monitored };
         var askedProgress = new RecordingJobProgress();
         await SyncLibraryPlanner.RunAsync(
-            SyncRegisters.Scenes,
             new SyncLibrarySource<string>(
                 ct => Streamed([FirstScene], ct),
                 identity => identity,
@@ -318,15 +281,15 @@ public sealed class SyncLibraryPlannerTests
     }
 
     private static WhisparrResponse Accepted
-        => RecordingWhisparrCore.Json(201, ProbeFixtures.Read(AcceptedFixture));
+        => RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture));
 
     private static WhisparrResponse AlreadyHeld
-        => RecordingWhisparrCore.Json(400, ProbeFixtures.Read(AlreadyHeldFixture));
+        => RecordingWhisparrClient.Json(400, ProbeFixtures.Read(AlreadyHeldFixture));
 
     private static WhisparrResponse Refused
-        => RecordingWhisparrCore.Json(400, ProbeFixtures.Read(RefusedFixture));
+        => RecordingWhisparrClient.Json(400, ProbeFixtures.Read(RefusedFixture));
 
-    private static WhisparrResponse Monitored => RecordingWhisparrCore.Json(202, "{}");
+    private static WhisparrResponse Monitored => RecordingWhisparrClient.Json(202, "{}");
 
     private static async Task<(SyncLibraryRun Run, RecordingJobProgress Progress, OrderedProgress Ordered)>
         RunOver(string[] identities, Func<string, WhisparrResponse?> answers)
@@ -335,7 +298,6 @@ public sealed class SyncLibraryPlannerTests
         var ordered = new OrderedProgress(progress);
 
         var run = await SyncLibraryPlanner.RunAsync(
-            SyncRegisters.Scenes,
             new SyncLibrarySource<string>(
                 ct => Streamed(identities, ct),
                 identity => identity,
@@ -349,7 +311,6 @@ public sealed class SyncLibraryPlannerTests
 
     private static Task<SyncLibraryRun> RunWith(Instance instance, string[] identities)
         => SyncLibraryPlanner.RunAsync(
-            SyncRegisters.Scenes,
             new SyncLibrarySource<string>(
                 ct => Streamed(identities, ct),
                 identity => identity,

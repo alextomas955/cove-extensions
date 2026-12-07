@@ -14,10 +14,6 @@
 // so the describe title below is what selects this file's tests. Every test added here goes inside
 // the same block.
 //
-// Switching the connected generation lives in generation-switch.spec.mjs beside
-// this file. The connected generation is a global setting, so a test that changes it cannot share an
-// installation with these.
-//
 // If this spec goes red, read the run log for a container-not-running line before debugging the UI.
 // A red end-to-end run in this repository is usually the Cove container dying rather than the page
 // under test.
@@ -80,7 +76,7 @@ const WINDOW_SETTLE_BUDGET_MS = 30_000;
 const STATE_WORDS = ["Monitored", "Unmonitored", "Not added", "Excluded", "Unknown"];
 
 /**
- * What a card reads where the library holds no id the connected generation could name it by.
+ * What a card reads where the library holds no id the connected instance could name it by.
  *
  * Not one of the state words above: the instance was never asked, so the card reports why nothing
  * was asked rather than a state the instance gave.
@@ -97,7 +93,6 @@ const COLOUR_SETTLE_MS = 10_000;
 const BADGE_BUDGET_MS = 90_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-test.use({ generation: "v3" });
 
 /**
  * The control, by the only name it has, in either state.
@@ -152,13 +147,11 @@ function watchRequests(page) {
 /** Points the extension at an address nothing answers, with no instance started at all. */
 async function connectNothing(api) {
   const saved = await api.put(extensionRoute("settings"), {
-    selectedGeneration: "v3",
-    v3: {
+    connection: {
       address: "http://127.0.0.1:6969",
       keyWrite: "replace",
       apiKey: "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e",
     },
-    v2: null,
   });
   if (saved.status !== 200) {
     throw new Error(`connectNothing: PUT settings answered ${saved.status}`);
@@ -249,7 +242,7 @@ async function seedScene(coveApi, whisparr, { label, onInstance, monitored = fal
   const remoteId = randomUUID();
 
   if (onInstance) {
-    await whisparr.seedEntity("v3", {
+    await whisparr.seedEntity({
       kind: "scene",
       foreignId: remoteId,
       title: `Whisparr ${label}`,
@@ -267,14 +260,14 @@ async function seedScene(coveApi, whisparr, { label, onInstance, monitored = fal
 
 /** Puts one identifier on the instance's own exclusion list, through the route that keeps it. */
 async function excludeOnInstance(whisparr, remoteId, title) {
-  const added = await whisparr.apiFor("v3").post("/api/v3/exclusions", {
+  const added = await whisparr.api.post("/api/v5/exclusions", {
     foreignId: remoteId,
     movieTitle: title,
     movieYear: 0,
   });
   expect(
     added.status,
-    `POST /api/v3/exclusions answered ${String(added.status)}: ${String(added.text).slice(0, 300)}`,
+    `POST /api/v5/exclusions answered ${String(added.status)}: ${String(added.text).slice(0, 300)}`,
   ).toBeLessThan(300);
 }
 
@@ -789,7 +782,7 @@ test.describe("library status", () => {
     const requests = watchRequests(page);
 
     const foreignId = randomUUID();
-    await whisparr.seedEntity("v3", {
+    await whisparr.seedEntity({
       kind: "performer",
       foreignId,
       title: `Whisparr Performer ${foreignId.slice(0, 8)}`,

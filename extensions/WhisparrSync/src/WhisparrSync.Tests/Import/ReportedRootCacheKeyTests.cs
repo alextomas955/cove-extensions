@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -22,12 +21,12 @@ public sealed class ReportedRootCacheKeyTests
     {
         var instances = new RootsPerHost();
         var credentials = new RecordingCredentialPort()
-            .Holding(WhisparrGeneration.V3, FirstAddress, Key);
+            .Holding(FirstAddress, Key);
         var port = PortOver(instances, credentials);
 
-        await port.ReadAsync(WhisparrGeneration.V3, TestCt);
-        credentials.Holding(WhisparrGeneration.V3, SecondAddress, Key);
-        var second = await port.ReadAsync(WhisparrGeneration.V3, TestCt);
+        await port.ReadAsync(TestCt);
+        credentials.Holding(SecondAddress, Key);
+        var second = await port.ReadAsync(TestCt);
 
         Assert.Equal(["/media/second"], second);
         Assert.Equal(
@@ -42,11 +41,11 @@ public sealed class ReportedRootCacheKeyTests
     {
         var instances = new RootsPerHost();
         var credentials = new RecordingCredentialPort()
-            .Holding(WhisparrGeneration.V3, FirstAddress, Key);
+            .Holding(FirstAddress, Key);
         var port = PortOver(instances, credentials);
 
-        await port.ReadAsync(WhisparrGeneration.V3, TestCt);
-        var second = await port.ReadAsync(WhisparrGeneration.V3, TestCt);
+        await port.ReadAsync(TestCt);
+        var second = await port.ReadAsync(TestCt);
 
         Assert.Equal(["/media/first"], second);
         Assert.Single(instances.Bindings);
@@ -61,10 +60,10 @@ public sealed class ReportedRootCacheKeyTests
         var credentials = new RecordingCredentialPort();
         var port = PortOver(instances, credentials);
 
-        Assert.Null(await port.ReadAsync(WhisparrGeneration.V3, TestCt));
-        credentials.Holding(WhisparrGeneration.V3, FirstAddress, Key);
+        Assert.Null(await port.ReadAsync(TestCt));
+        credentials.Holding(FirstAddress, Key);
 
-        Assert.Equal(["/media/first"], await port.ReadAsync(WhisparrGeneration.V3, TestCt));
+        Assert.Equal(["/media/first"], await port.ReadAsync(TestCt));
     }
 
     // Held still, so what the two reads differ by is the address alone rather than an entry ageing
@@ -90,8 +89,9 @@ public sealed class ReportedRootCacheKeyTests
                 ? "/media/first"
                 : "/media/second";
 
-            return new RecordingWhisparrV3Client(
-                new WhisparrResponse(200, "application/json", $$"""[{"path":"{{root}}"}]"""));
+            return new RecordingWhisparrClient().Answering(
+                nameof(IWhisparrClient.ReadRootFoldersAsync),
+                RecordingWhisparrClient.Json(200, $$"""[{"path":"{{root}}"}]"""));
         }
     }
 }

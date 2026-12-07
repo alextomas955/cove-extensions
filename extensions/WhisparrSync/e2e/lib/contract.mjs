@@ -59,25 +59,19 @@ export const SECRET_HEADER = "X-Cove-Whisparr-Sync-Secret";
 export const SECRET_QUERY_PARAMETER = "s";
 
 /**
- * The agent each pinned build sends, which is what this product decides a version from.
- *
- * A spec sending another agent exercises a different branch, so these are the two that mean
- * anything. They are transcribed from the pinned images, and the connection spec is what asserts the
- * versions behind them.
+ * The agent the pinned build sends on a delivery, transcribed from a delivery it really sent. The
+ * connection spec is what asserts the version behind it.
  */
-export const USER_AGENT = {
-  v2: "Whisparr/2.2.0.231 (alpine 3.23.5)",
-  v3: "Whisparr/3.6.2.1727 (alpine 3.23.6)",
-};
+export const USER_AGENT = "Whisparr/5.0.0.320 (alpine 3.23.8)";
 
 /**
- * The source each version identifies an entity against.
+ * The source the fixture instance identifies a scene against, which is the scene source it is
+ * locked to.
  *
  * Transcribed by hand rather than read from the product: the library and this product have to agree
- * on them, and a value read from the product would agree with whatever the product says.
+ * on it, and a value read from the product would agree with whatever the product says.
  */
 export const STASHDB_ENDPOINT = "https://stashdb.org/graphql";
-export const THEPORNDB_ENDPOINT = "https://theporndb.net/graphql";
 
 /**
  * The floor this product clamps the backstop interval to, so a pass follows a restart without a
@@ -114,15 +108,12 @@ const FIXTURES = join(
 );
 
 /**
- * The delivery each pinned build really sent, captured beside the backend tests.
+ * The import delivery the pinned build really sent, captured beside the backend tests.
  *
  * A path rather than a body: a spec reads the recording and rewrites only what it must, so every
  * other member stays exactly what Whisparr delivers.
  */
-export const CAPTURED_DELIVERY = {
-  v2: join(FIXTURES, "whisparr-v2-2.2.0.231-webhook-import.json"),
-  v3: join(FIXTURES, "whisparr-v3-3.3.8.1097-webhook-import.json"),
-};
+export const CAPTURED_DELIVERY = join(FIXTURES, "whisparr-v5-5.0.0.320-download-delivery.json");
 
 /**
  * How long an absence is watched for before it is reported as one.

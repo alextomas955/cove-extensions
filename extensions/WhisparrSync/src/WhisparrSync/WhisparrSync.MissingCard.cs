@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
@@ -45,7 +46,7 @@ public sealed partial class WhisparrSync
     // decimal integer.
     private const int ProviderSceneIdBound = 128;
 
-    // Marks one catalogue scene as wanted without acquiring it: v3's scene add, with the
+    // Marks one catalogue scene as wanted without acquiring it: the scene add, with the
     // acquisition-suppressing flag from the constant every non-grabbing body reads.
     internal static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
         MonitorMissingSceneAsync(
@@ -78,30 +79,23 @@ public sealed partial class WhisparrSync
         }
 
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+            is not { Source: { } source } target)
         {
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
-        // Both generations list this tab's catalogue from their own rows, so a scene a reader can
-        // press is normally one the instance already holds a row for, and marking it is a flip of
-        // that row. Composing an add for it would ask the instance to create what it has, which it
-        // turns down.
+        // The instance lists this tab's catalogue from its own rows, so a scene a reader can press
+        // is normally one the instance already holds a row for, and marking it is a flip of that
+        // row. Composing an add for it would ask the instance to create what it has, which it turns
+        // down.
         if (await MarkHeldSceneRowAsync(
                 new OwnedSceneAddress(owning, coveId, providerSceneId),
-                target, identities, cache, log, ct).ConfigureAwait(false) is { } marked)
+                target, source, identities, cache, log, ct).ConfigureAwait(false) is { } marked)
         {
             return TypedResults.Ok(marked);
         }
 
-        // The catalogue named no row for this scene, which is what the add registers. A generation
-        // registering none has no implementation to hand over, so nothing was sent.
-        if (target.Reads is not IWhisparrMissingSceneActing acting)
-        {
-            return TypedResults.Ok(
-                NothingWasSent(MissingSceneActionRefusal.WhisparrHasNoEntryForScene));
-        }
-
+        // The catalogue named no row for this scene, which is what the add registers.
         var profiles = await ContainedAsync(
             () => target.Reads.ReadQualityProfilesAsync(ct),
             target,
@@ -133,7 +127,7 @@ public sealed partial class WhisparrSync
         }
 
         var added = await ContainedAsync(
-            () => acting.AddSceneAsync(
+            () => target.Reads.AddSceneAsync(
                 providerSceneId, composeWith, ct),
             target,
             log,
@@ -162,6 +156,7 @@ public sealed partial class WhisparrSync
         MarkHeldSceneRowAsync(
             OwnedSceneAddress scene,
             MonitoringTarget target,
+            MetadataSource source,
             IEntityIdentityPort identities,
             InstanceCatalogueCache cache,
             ILogger log,
@@ -169,21 +164,17 @@ public sealed partial class WhisparrSync
     {
         var (owning, coveId, providerSceneId) = scene;
 
-        if (target.Reads is not IWhisparrSceneMonitorActing marking
-            || target.Reads is not IWhisparrEntityCatalogueReading reading)
-        {
-            return NothingWasSent(MissingSceneActionRefusal.CapabilityAbsentOnThisGeneration);
-        }
-
-        var identity = await identities.ResolveAsync(owning, coveId, target.Binding.Generation, ct)
+        // An entity carrying no identifier in the instance's source has no catalogue to hold a row
+        // in, so the add is what registers the scene.
+        var identity = await identities.ResolveAsync(owning, coveId, source, ct)
             .ConfigureAwait(false);
         if (identity.ForeignId is not { Length: > 0 } foreignId)
         {
-            return NothingWasSent(MissingSceneActionRefusal.CapabilityAbsentOnThisGeneration);
+            return null;
         }
 
         var answered = await HeldCatalogueAsync(
-            reading, owning, foreignId, target, cache, log, ct).ConfigureAwait(false);
+            owning, foreignId, target, source, cache, log, ct).ConfigureAwait(false);
         if (answered.Scenes is not { } scenes)
         {
             // An instance holding no entry for the entity holds no row for a scene under it, which
@@ -201,15 +192,8 @@ public sealed partial class WhisparrSync
             return null;
         }
 
-        // Done before the scene's own flag, so a mark that is reported always means something.
-        if (await OwningEntityRefusalAsync(owning, foreignId, target, log, ct)
-                .ConfigureAwait(false) is { } refused)
-        {
-            return NothingWasSent(refused);
-        }
-
         var marked = await ContainedAsync(
-            () => marking.SetSceneMonitoredAsync(
+            () => target.Reads.SetSceneMonitoredAsync(
                 row.InstanceSceneId,
                 monitored: true,
                 ct),
@@ -235,15 +219,15 @@ public sealed partial class WhisparrSync
     // The read raises where no whole answer arrived rather than answering a refusal, so the failure
     // is contained here and reported as not read.
     private static async Task<WhisparrEntityCatalogue> HeldCatalogueAsync(
-        IWhisparrEntityCatalogueReading reading,
         WhisparrEntityKind owning,
         string foreignId,
         MonitoringTarget target,
+        MetadataSource source,
         InstanceCatalogueCache cache,
         ILogger log,
         CancellationToken ct)
     {
-        if (cache.Held(target.Binding, owning, foreignId) is { } held)
+        if (cache.Held(target.Binding, source, owning, foreignId) is { } held)
         {
             return WhisparrEntityCatalogue.Listing(held);
         }
@@ -251,7 +235,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityCatalogue answered;
         try
         {
-            answered = await reading.ReadEntityCatalogueAsync(owning, foreignId, ct)
+            answered = await target.Reads.ReadEntityCatalogueAsync(owning, foreignId, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (failure is HttpRequestException or IOException)
@@ -262,96 +246,10 @@ public sealed partial class WhisparrSync
 
         if (answered.Scenes is { } listed)
         {
-            cache.Hold(target.Binding, owning, foreignId, listed);
+            cache.Hold(target.Binding, source, owning, foreignId, listed);
         }
 
         return answered;
-    }
-
-    // What stopped the entity above these scenes from being monitored, or null where nothing did.
-    //
-    // An instance that registers a scene add lists each scene as its own row and acts on that row's
-    // own flag, so the entity it sits under is left as the reader set it. The other generation turns
-    // a release for an unmonitored entity down before the scene's flag is read at all, so a mark
-    // there that left the entity alone would report a state the instance never acts on.
-    private static async Task<MissingSceneActionRefusal?> OwningEntityRefusalAsync(
-        WhisparrEntityKind owning,
-        string foreignId,
-        MonitoringTarget target,
-        ILogger log,
-        CancellationToken ct)
-    {
-        if (target.Reads is IWhisparrMissingSceneActing)
-        {
-            return null;
-        }
-
-        if (await EntityIsMonitoredForAsync(owning, foreignId, target, log, ct)
-                .ConfigureAwait(false) is not { } alreadyMonitored)
-        {
-            return MissingSceneActionRefusal.DidNotReachWhisparr;
-        }
-
-        return alreadyMonitored
-            || await MonitorOwningEntityAsync(owning, foreignId, target, log, ct)
-                .ConfigureAwait(false) is true
-                    ? null
-                    : MissingSceneActionRefusal.InstanceRefused;
-    }
-
-    // Whether the instance monitors the entity these scenes sit under, or null where it was asked
-    // and said nothing.
-    private static async Task<bool?> EntityIsMonitoredForAsync(
-        WhisparrEntityKind owning,
-        string foreignId,
-        MonitoringTarget target,
-        ILogger log,
-        CancellationToken ct)
-    {
-        if (ReadingEntity(owning, target) is not { } reading)
-        {
-            return null;
-        }
-
-        var answered = await ContainedAsync(() => reading(foreignId, ct), target, log, ct)
-            .ConfigureAwait(false);
-
-        return answered is null ? null : MonitoringProjector.MonitoredIn(answered.Body);
-    }
-
-    // Sets only the entity's own flag. The per-year flags and the new-item rule travel on no member
-    // of this request, so nothing else under the entity becomes wanted: the scenes the reader marked
-    // are the only ones this leaves monitored.
-    private static async Task<bool?> MonitorOwningEntityAsync(
-        WhisparrEntityKind owning,
-        string foreignId,
-        MonitoringTarget target,
-        ILogger log,
-        CancellationToken ct)
-    {
-        if (target.Reads is not IWhisparrStudioActing acting
-            || ReadingEntity(owning, target) is not { } reading)
-        {
-            return null;
-        }
-
-        var held = await ContainedAsync(() => reading(foreignId, ct), target, log, ct)
-            .ConfigureAwait(false);
-        if (held is null || MonitoringProjector.EntityIdIn(held.Body) is not { } entityId)
-        {
-            return null;
-        }
-
-        var answered = await ContainedAsync(
-            () => acting.SetStudioMonitoredAsync(
-                entityId, monitored: true, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-
-        return answered is null
-            ? null
-            : MonitoringProjector.Accepted(answered) is MonitorRefusalKind.None;
     }
 
     // The one verb on this surface that can make an instance download. The command names the
@@ -387,17 +285,8 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
-        // A generation registering neither role has no implementation to hand over, so there is
-        // nothing to compose and nothing was sent.
-        if (target.Reads is not IWhisparrSceneStatusReading reading
-            || target.Reads is not IWhisparrSceneSearchGrabbing searching)
-        {
-            return TypedResults.Ok(
-                NothingWasSent(MissingSceneActionRefusal.CapabilityAbsentOnThisGeneration));
-        }
-
         var answered = await ContainedAsync(
-            () => reading.ReadSceneByRemoteIdAsync(
+            () => target.Reads.ReadSceneByRemoteIdAsync(
                 providerSceneId, ct),
             target,
             log,
@@ -426,7 +315,7 @@ public sealed partial class WhisparrSync
         }
 
         var searched = await ContainedAsync(
-            () => searching.SearchSceneAsync(sceneId, ct),
+            () => target.Reads.SearchSceneAsync(sceneId, ct),
             target,
             log,
             ct).ConfigureAwait(false);

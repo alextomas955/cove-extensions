@@ -1,31 +1,29 @@
 using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// Records write arguments, not counts: a counter would pass a handler that wrote the wrong
-// generation's key. The arguments say which generation was written and with which write kind.
+// Records write arguments, not counts: a counter would pass a handler that wrote the wrong key. The
+// arguments say which write kind was applied and with which key.
 internal sealed class RecordingCredentialPort : ICredentialPort
 {
-    private readonly Dictionary<WhisparrGeneration, string> _keys = [];
-    private readonly Dictionary<WhisparrGeneration, string> _addresses = [];
+    private string? _key;
+    private string? _address;
 
-    public List<(WhisparrGeneration Generation, CredentialWriteKind Kind, string? ApiKey)> Writes { get; } = [];
+    public List<(CredentialWriteKind Kind, string? ApiKey)> Writes { get; } = [];
 
-    public List<WhisparrGeneration> Reads { get; } = [];
+    public int Reads { get; private set; }
 
-    public RecordingCredentialPort Holding(WhisparrGeneration generation, string apiKey)
+    public RecordingCredentialPort Holding(string apiKey)
     {
-        _keys[generation] = apiKey;
+        _key = apiKey;
         return this;
     }
 
     /// <summary>Holds the pair an outbound request is built from.</summary>
-    public RecordingCredentialPort Holding(
-        WhisparrGeneration generation, string address, string apiKey)
+    public RecordingCredentialPort Holding(string address, string apiKey)
     {
-        _keys[generation] = apiKey;
-        _addresses[generation] = address;
+        _key = apiKey;
+        _address = address;
         return this;
     }
 
@@ -34,62 +32,48 @@ internal sealed class RecordingCredentialPort : ICredentialPort
     /// The address and the key share one row, so a case about a missing key states the address here
     /// rather than leaving the row absent, which would be a missing address instead.
     /// </remarks>
-    public RecordingCredentialPort HoldingAddressOnly(
-        WhisparrGeneration generation, string address)
+    public RecordingCredentialPort HoldingAddressOnly(string address)
     {
-        _addresses[generation] = address;
+        _address = address;
         return this;
     }
 
-    public Task<string?> ReadAsync(WhisparrGeneration generation, CancellationToken ct)
+    public Task<string?> ReadAsync(CancellationToken ct)
     {
-        Reads.Add(generation);
-        return Task.FromResult(_keys.GetValueOrDefault(generation));
+        Reads++;
+        return Task.FromResult(_key);
     }
 
-    public Task<bool> HasKeyAsync(WhisparrGeneration generation, CancellationToken ct)
-        => Task.FromResult(_keys.ContainsKey(generation));
+    public Task<bool> HasKeyAsync(CancellationToken ct) => Task.FromResult(_key is not null);
 
-    public Task<WhisparrStoredConnection?> ReadConnectionAsync(
-        WhisparrGeneration generation, CancellationToken ct)
+    public Task<WhisparrStoredConnection?> ReadConnectionAsync(CancellationToken ct)
     {
-        Reads.Add(generation);
+        Reads++;
         // One row holds both columns, so a row exists once either is held and the other reads empty.
         return Task.FromResult(
-            _keys.ContainsKey(generation) || _addresses.ContainsKey(generation)
-                ? new WhisparrStoredConnection(
-                    _addresses.GetValueOrDefault(generation, ""),
-                    _keys.GetValueOrDefault(generation, ""))
+            _key is not null || _address is not null
+                ? new WhisparrStoredConnection(_address ?? "", _key ?? "")
                 : null);
     }
 
-    public async Task ApplyAsync(
-        IReadOnlyList<CredentialApply> writes, DateTimeOffset nowUtc, CancellationToken ct)
+    public Task ApplyAsync(
+        CredentialWrite write, string address, DateTimeOffset nowUtc, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(writes);
+        ArgumentNullException.ThrowIfNull(write);
+        ct.ThrowIfCancellationRequested();
 
-        foreach (var applying in writes)
-        {
-            ct.ThrowIfCancellationRequested();
-            await ApplyOneAsync(applying).ConfigureAwait(false);
-        }
-    }
-
-    private Task ApplyOneAsync(CredentialApply applying)
-    {
-        var (generation, write, address) = applying;
-        Writes.Add((generation, write.Kind, write.ApiKey));
+        Writes.Add((write.Kind, write.ApiKey));
         // Written whatever the key write does, as production writes it: the address and the key are
         // one row, so a double that kept them apart could not show a torn pair being impossible.
-        _addresses[generation] = address;
+        _address = address;
 
         switch (write.Kind)
         {
             case CredentialWriteKind.Replace:
-                _keys[generation] = write.ApiKey!;
+                _key = write.ApiKey!;
                 break;
             case CredentialWriteKind.Clear:
-                _keys.Remove(generation);
+                _key = null;
                 break;
             case CredentialWriteKind.Keep:
             default:

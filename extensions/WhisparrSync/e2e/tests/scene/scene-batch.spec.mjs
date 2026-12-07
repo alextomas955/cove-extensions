@@ -1,8 +1,7 @@
 // The Whisparr button on the videos selection bar, in a real containerized host.
 //
 // The button opens this extension's own overlay, one row starts a background run, and a refused row
-// states its refusal there and leaves the selection alone. What v2 draws in its place is the
-// subject of scene-batch.v2.spec.mjs.
+// states its refusal there and leaves the selection alone.
 //
 // Nothing below the browser can see the whole path. The host matches an action's declared entity
 // types by literal membership against the spelling its own selection bar passes, and it normalizes
@@ -86,7 +85,7 @@ const SCENE_BATCH_JOB_TYPE = `${OWN_JOB_PREFIX}scene-batch`;
 // The job entry's members a reader is shown in the drawer, which are the ones nothing may grow in.
 const READER_FACING_STRINGS = ["description", "subTask", "summary", "error"];
 
-// @see entity-monitor-bulk.v3.spec.mjs - the same pattern, so this file names no verb that downloads.
+// @see entity-monitor-bulk.spec.mjs - the same pattern, so this file names no verb that downloads.
 const SEARCH_COMMAND = /search/i;
 
 // How many scenes this spec puts in front of the host, stated rather than derived from a page.
@@ -107,7 +106,6 @@ const CANCEL_DWELL_MS = 5_000;
 const ROW_BUDGET_MS = 20_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-test.use({ generation: "v3" });
 
 const batchButton = (page) => page.getByRole("button", { name: BATCH_BUTTON_LABEL, exact: true });
 // The panel heads itself with the product's name and the count of what is selected, and that header
@@ -118,10 +116,8 @@ const chooserPanel = (page) =>
 /**
  * Every contributed selection-action button the host drew, by the glyph it draws on all of them.
  *
- * The empty-versus-absent distinction in its selection-bar form. The host draws this button for a
- * registered bulk action whatever the extension declares, and draws nothing at all where no action
- * matched, so a non-zero count on v2 is a surface that rendered rather than one
- * that is absent. Scoped inside the page's own main region, which the navigation is not.
+ * The host draws this button for a registered bulk action and draws nothing at all where no action
+ * matched. Scoped inside the page's own main region, which the navigation is not.
  */
 const contributedSelectionButtons = (page) =>
   page.locator("main").locator("button:has(svg.lucide-puzzle)");
@@ -165,7 +161,7 @@ const selectedCount = (page) => page.getByRole("button", { name: "Deselect item"
  */
 async function seedScene(coveApi, whisparr, index, run) {
   const remoteId = randomUUID();
-  await whisparr.seedEntity("v3", {
+  await whisparr.seedEntity({
     kind: "scene",
     foreignId: remoteId,
     title: `Cove E2E Batch Scene ${String(index)} ${run}`,
@@ -191,7 +187,7 @@ async function ownJobs(coveApi) {
 
 /** Whether the instance is monitoring the scene it holds under `remoteId`, read off the instance. */
 async function monitoredOnInstance(api, remoteId) {
-  const held = await api.get(`/api/v3/movie?stashId=${encodeURIComponent(remoteId)}`);
+  const held = await api.get(`/api/v5/movie?stashId=${encodeURIComponent(remoteId)}`);
   const row = Array.isArray(held.json) ? held.json[0] : held.json;
   return row?.monitored ?? null;
 }
@@ -222,7 +218,7 @@ test.describe("scene batch", () => {
       }
     });
 
-    const instance = whisparr.apiFor("v3");
+    const instance = whisparr.api;
 
     const run = randomUUID().slice(0, 8);
     const videos = [];
@@ -241,11 +237,10 @@ test.describe("scene batch", () => {
         "The host matches an action's declared entity types by literal membership against the spelling its bar passes, which is the SINGULAR for a video selection; a plural registration makes this button simply not appear, with no error anywhere.",
     ).toBeVisible({ timeout: BATCH_BUTTON_BUDGET_MS });
 
-    // The locator v2's absence is read through, proven here on the generation
-    // that draws it. A locator that matched nothing would report an absence on both.
+    // Exactly one contributed button on the bar: this extension registers one selection action.
     await expect(
       contributedSelectionButtons(page),
-      "the host drew no contributed selection button on the generation that registers one, so the absence asserted on the other generation would prove nothing",
+      "the host drew a number of contributed selection buttons other than the one this extension registers",
     ).toHaveCount(1);
 
     // The rows, read as an ordered list of the names they announce.

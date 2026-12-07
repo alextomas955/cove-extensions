@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
@@ -14,8 +15,9 @@ namespace WhisparrSync.Missing;
 // The entry expires on its own rather than being invalidated by a writer: this extension is never
 // told what the instance holds, so an entry with no expiry could stay wrong until the host restarted.
 //
-// What the entry holds is one instance's own row ids, which no other instance answers to. So the
-// instance it was read from is part of what identifies it, rather than the entry being dropped when
+// What the entry holds is one instance's own row ids, which no other instance answers to, listed
+// under identifiers one metadata source issued. So the instance and the source it was read under are
+// part of what identifies it, rather than the entry being dropped when
 // a connection is saved: a read already in flight when the save lands would put the old instance's
 // rows back afterwards.
 internal sealed class InstanceCatalogueCache(TimeProvider clock)
@@ -26,19 +28,20 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
 
     private readonly Lock _gate = new();
 
-    private ((WhisparrGeneration Generation, string Address) Instance, WhisparrEntityKind Kind,
+    private (string Instance, MetadataSource Source, WhisparrEntityKind Kind,
         string ForeignId, DateTimeOffset HeldAt,
         IReadOnlyList<WhisparrCatalogueScene> Scenes)? _held;
 
     internal IReadOnlyList<WhisparrCatalogueScene>? Held(
-        WhisparrBinding binding, WhisparrEntityKind kind, string foreignId)
+        WhisparrBinding binding, MetadataSource source, WhisparrEntityKind kind, string foreignId)
     {
         ArgumentNullException.ThrowIfNull(binding);
 
         lock (_gate)
         {
             return _held is { } entry
-                && entry.Instance == binding.Instance
+                && string.Equals(entry.Instance, binding.Instance, StringComparison.Ordinal)
+                && entry.Source == source
                 && entry.Kind == kind
                 && string.Equals(entry.ForeignId, foreignId, StringComparison.Ordinal)
                 && clock.GetUtcNow() - entry.HeldAt < Lifetime
@@ -49,6 +52,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
 
     internal void Hold(
         WhisparrBinding binding,
+        MetadataSource source,
         WhisparrEntityKind kind,
         string foreignId,
         IReadOnlyList<WhisparrCatalogueScene> scenes)
@@ -57,7 +61,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
 
         lock (_gate)
         {
-            _held = (binding.Instance, kind, foreignId, clock.GetUtcNow(), scenes);
+            _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), scenes);
         }
     }
 

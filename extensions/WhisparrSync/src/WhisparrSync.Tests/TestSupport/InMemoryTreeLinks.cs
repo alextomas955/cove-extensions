@@ -125,10 +125,10 @@ internal sealed class InMemoryTreeLinks : ITreeLinkPort
             names,
             DateTimeOffset.UnixEpoch);
 
-    // Anything below a folder named for one of the trees. A case seeds no library folder spelled
-    // that way, so the test is exact here.
+    // Anything below a folder named for the tree. A case seeds no library folder spelled that way,
+    // so the test is exact here.
     private static bool InATree(string path)
-        => path.Contains("/.wsync-", StringComparison.OrdinalIgnoreCase);
+        => path.Contains("/" + TreePathGuard.TreeFolder + "/", StringComparison.OrdinalIgnoreCase);
 
     private static string VolumeOf(string path)
     {

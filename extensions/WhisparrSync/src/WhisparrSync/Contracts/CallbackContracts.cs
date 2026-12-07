@@ -7,13 +7,12 @@ namespace WhisparrSync.Contracts;
 /// <remarks>
 /// Three values, not a boolean. <see cref="NotCheckedYet"/> is never stored or rendered as
 /// <see cref="NotRegistered"/>: "we have not looked" and "it is not there" send a user somewhere
-/// different. Selecting the other generation resets to <see cref="NotCheckedYet"/> rather than
-/// carrying the first instance's answer across.
+/// different.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum RegistrationStatus
 {
-    /// <summary>Nothing has asked this instance yet. The value a generation starts at.</summary>
+    /// <summary>Nothing has asked this instance yet. The value a connection starts at.</summary>
     NotCheckedYet,
 
     /// <summary>A read of this instance's notifications found this product's registration.</summary>
@@ -41,10 +40,8 @@ public enum CallbackSecretPosition
 /// <summary>The import callback, as the settings page reads it.</summary>
 /// <remarks>
 /// The two address forms differ on purpose. <c>CopyableAddress</c> carries the secret because a
-/// pasted address has nowhere else to put it. <c>RegisteredAddress</c> does not, because the secret
-/// travels out of band wherever the connected generation can carry it;
-/// <c>SecretTravelsOutOfBand</c> false is a generation gap and means the registered address has to
-/// carry the secret itself.
+/// pasted address has nowhere else to put it. <c>RegisteredAddress</c> does not, because the
+/// registration carries the secret in a request header.
 /// <para>
 /// <c>LastEventSecretPosition</c> is null when no callback has arrived, which is the "registered, no
 /// events received yet" tell. <c>MissingSetting</c> names the connection setting that was empty when
@@ -66,11 +63,9 @@ public enum CallbackSecretPosition
 /// </para>
 /// </remarks>
 public sealed record CallbackView(
-    WhisparrGeneration Generation,
     RegistrationStatus Status,
     string CopyableAddress,
     string RegisteredAddress,
-    bool SecretTravelsOutOfBand,
     CallbackSecretPosition? LastEventSecretPosition,
     ConnectionSetting? MissingSetting,
     string? Refusal,

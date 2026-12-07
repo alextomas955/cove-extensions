@@ -172,9 +172,6 @@ test("the connection test answers a caller holding the configure permission", as
   expect(Object.keys(answered.json).sort()).toEqual([
     "address",
     "branch",
-    "capabilities",
-    "corroborated",
-    "generation",
     "kind",
     "missingSetting",
     "otherApplication",
@@ -277,9 +274,7 @@ test("the settings routes refuse an authenticated caller holding only the read t
   expect(read.text).not.toContain("keyIsSet");
 
   const write = await asReadOnly.put(SETTINGS_ROUTE, {
-    selectedGeneration: "v3",
-    v3: { address: DEAD_ADDRESS, keyWrite: "replace", apiKey: SOME_KEY },
-    v2: null,
+    connection: { address: DEAD_ADDRESS, keyWrite: "replace", apiKey: SOME_KEY },
   });
   expect(write.status, `PUT ${SETTINGS_ROUTE} as a read-tier caller answered: ${write.text}`).toBe(
     403,
@@ -289,7 +284,7 @@ test("the settings routes refuse an authenticated caller holding only the read t
   // The refused write changed nothing: the owner, who may read, still sees no key stored.
   const owner = await ownerClient(authHarness).get(SETTINGS_ROUTE);
   expect(owner.status, `GET ${SETTINGS_ROUTE} as the owner answered: ${owner.text}`).toBe(200);
-  expect(owner.json?.v3?.keyIsSet, "the refused write stored a key anyway").toBe(false);
+  expect(owner.json?.connection?.keyIsSet, "the refused write stored a key anyway").toBe(false);
 });
 
 test("the callback routes refuse an authenticated caller holding only the read tier", async ({

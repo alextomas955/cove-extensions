@@ -23,8 +23,10 @@ import {
   SYNC_NO_FILE_RECORDED,
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
+  SYNC_REGISTERS_THE_SCENES_YOU_OWN,
   SYNC_RUNS_IN_THE_JOB_DRAWER,
   SYNC_SKIPPED_CANNOT_BE_IDENTIFIED,
+  SYNC_SKIPPED_CANNOT_BE_REGISTERED,
   SYNC_TITLE,
   groupThousands,
   syncCountedSentence,
@@ -38,7 +40,6 @@ import {
   syncConfirmation,
   syncDisabledReason,
   type SyncControlState,
-  type SyncSentences,
 } from "./syncLibraryLogic";
 
 export interface SyncLibrarySectionProps {
@@ -60,8 +61,6 @@ export interface SyncLibrarySectionProps {
   /** Whether the enqueue was refused, in which case nothing was changed. */
   refused: boolean;
   monitorAlso: boolean;
-  /** The sentences to state, resolved by the caller from what the run registers. */
-  sentences: SyncSentences;
   onMonitorAlso: (checked: boolean) => void;
   onSync: () => void;
 }
@@ -79,7 +78,6 @@ export function SyncLibrarySection({
   started,
   refused,
   monitorAlso,
-  sentences,
   onMonitorAlso,
   onSync,
 }: Readonly<SyncLibrarySectionProps>) {
@@ -93,12 +91,11 @@ export function SyncLibrarySection({
     starting,
     counts,
     monitorAlso,
-    sentences,
   };
   const syncReason = syncDisabledReason(state);
 
   return (
-    <SectionCard title={SYNC_TITLE} description={sentences.description}>
+    <SectionCard title={SYNC_TITLE} description={SYNC_REGISTERS_THE_SCENES_YOU_OWN}>
       <div
         className="space-y-2 rounded-xl border border-border bg-card px-3 py-2"
         aria-busy={counting}
@@ -111,11 +108,7 @@ export function SyncLibrarySection({
               <StatusText kind="muted">{SYNC_COUNTING}</StatusText>
             </div>
           }
-          content={
-            counts === null ? null : (
-              <Counts counts={counts} now={now} remedy={sentences.skippedRemedy} />
-            )
-          }
+          content={counts === null ? null : <Counts counts={counts} now={now} />}
           empty={<StatusText kind="muted">{SYNC_NOTHING_COUNTED_YET}</StatusText>}
           failed={<StatusText kind="error">{SYNC_COUNT_DID_NOT_FINISH}</StatusText>}
         />
@@ -173,7 +166,7 @@ export function SyncLibrarySection({
               destructive={false}
               title={SYNC_LIBRARY}
               confirmLabel={SYNC_LIBRARY}
-              message={syncConfirmation(counts, monitorAlso, sentences)}
+              message={syncConfirmation(counts, monitorAlso)}
               onConfirm={() => {
                 setConfirming(false);
                 onSync();
@@ -188,11 +181,7 @@ export function SyncLibrarySection({
   );
 }
 
-function Counts({
-  counts,
-  now,
-  remedy,
-}: Readonly<{ counts: SyncPreviewView; now: number; remedy: string }>) {
+function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number }>) {
   const age = describeInstant(counts.countedAt, now);
 
   return (
@@ -203,7 +192,7 @@ function Counts({
       <CountRow label={SYNC_SKIPPED_CANNOT_BE_IDENTIFIED} value={counts.skipped} />
 
       <StatusText kind="muted">
-        {age === null ? remedy : syncCountedSentence(age.text, remedy)}
+        {age === null ? SYNC_SKIPPED_CANNOT_BE_REGISTERED : syncCountedSentence(age.text)}
       </StatusText>
     </div>
   );

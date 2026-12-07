@@ -239,8 +239,8 @@ public sealed class FolderAgreementMappingTests
 
     private static FolderAddressTarget Target(BodyRecordingHandler handler, Uri address)
         => new(
-            new WhisparrBinding(WhisparrGeneration.V3, address, Key),
-            (IWhisparrInstanceFilesystemReading)TestWhisparrClient.Over(handler));
+            new WhisparrBinding(address, Key),
+            TestWhisparrClient.Over(handler));
 
     private static FolderAddressPort Port(
         OptionsStore options, IReportedRootPort declared, FolderAgreementCache? cache = null)

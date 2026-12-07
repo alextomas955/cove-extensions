@@ -26,9 +26,13 @@ public sealed class MissingOutboundPairTests
 
         await ReadPageAsync(MovedRow(), instances);
 
-        var binding = Assert.Single(instances.Bindings);
-        Assert.True(ConnectionTester.IsSameAddress(MovedAddress, binding.BaseAddress.ToString()));
-        Assert.Equal(MovedKey, binding.ApiKey);
+        // The source read and the page read each bind, and both bind to the moved row.
+        Assert.Equal(2, instances.Bindings.Count);
+        Assert.All(instances.Bindings, binding =>
+        {
+            Assert.True(ConnectionTester.IsSameAddress(MovedAddress, binding.BaseAddress.ToString()));
+            Assert.Equal(MovedKey, binding.ApiKey);
+        });
     }
 
     // A row holding a key and no address names no instance, so nothing is sent rather than a
@@ -37,7 +41,7 @@ public sealed class MissingOutboundPairTests
     public async Task ARowCarryingNoAddressReachesNothing()
     {
         var instances = Recording();
-        var credentials = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, MovedKey);
+        var credentials = new RecordingCredentialPort().Holding(MovedKey);
 
         await ReadPageAsync(credentials, instances);
 
@@ -45,26 +49,27 @@ public sealed class MissingOutboundPairTests
     }
 
     private static RecordingCredentialPort MovedRow()
-        => new RecordingCredentialPort().Holding(WhisparrGeneration.V3, MovedAddress, MovedKey);
+        => new RecordingCredentialPort().Holding(MovedAddress, MovedKey);
 
     private static FixedInstanceFactory Recording()
-        => new(new RecordingWhisparrV3Client(new WhisparrResponse(200, "application/json", "[]")));
+        => new(new RecordingWhisparrClient().ReadingStashDb());
 
     private static async Task ReadPageAsync(
         ICredentialPort credentials, FixedInstanceFactory instances)
     {
         var options = new OptionsStore(new FakeStore());
         await options.SaveAsync(
-            new WhisparrSyncOptions { SelectedGeneration = WhisparrGeneration.V3 }.WithConnectionFor(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationConnection()),
+            new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() },
             TestCt);
 
         await WhisparrSync.ReadMissingPageAsync(
             new EntityRoute("studio", 7),
             new MissingNarrowing(1, 40, null, null, null, null),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            new WhisparrAccess(options, credentials, instances, NullLogger.Instance),
+            new WhisparrAccess(options, credentials, instances, NullLogger.Instance)
+            {
+                Sources = new MetadataSourcePort(NullLogger.Instance),
+            },
             new ProviderEndpointPort(null),
             new MissingPagePlanner(
                 new MissingIdentityResolver(

@@ -22,7 +22,6 @@ import type { MonitorEntityRequest, WhisparrEntityKind } from "../wire";
 import { EntityMonitorMenu, NOTICE_SURFACE_CLASS } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "./hostComponents";
 import {
-  allScenesIsAOneWayDoor,
   controlNotice,
   controlUnavailability,
   marksTheBackCatalogue,
@@ -118,6 +117,8 @@ function EntityMonitorControl({
   // One representation of "the menu is on screen", so the notice's two homes cannot both render.
   const openMenu = open ? menu : null;
 
+  const mark = <WhisparrMark className="relative h-5 w-5" />;
+
   return (
     <div>
       <button
@@ -141,12 +142,11 @@ function EntityMonitorControl({
       >
         <AsyncRegion
           state={region}
-          // The bordered shell alone until the read answers. The mark names the connected
-          // generation by its colour, so painting one before the read could show the wrong
-          // product. A failed read draws none for the same reason.
-          reading={null}
-          empty={null}
-          failed={null}
+          // The mark is the same whatever the read answers, so it is drawn before the read and
+          // after a failed one. Only the monitored tint and tick wait for an answer.
+          reading={mark}
+          empty={mark}
+          failed={mark}
           content={
             <>
               {monitored ? (
@@ -154,7 +154,7 @@ function EntityMonitorControl({
                 // tint behind it lifts the border without competing with the mark's own colour.
                 <span className="absolute inset-0 rounded-lg bg-accent/10" />
               ) : null}
-              <WhisparrMark generation={view?.generation} className="relative h-5 w-5" />
+              {mark}
               {monitored ? (
                 <svg
                   viewBox="0 0 24 24"
@@ -208,12 +208,11 @@ function EntityMonitorControl({
           createPortal(
             <ConfirmDialog
               open
-              // Red where the action cannot be undone and accent where it can, rather than the
-              // host's default of always red.
-              destructive={allScenesIsAOneWayDoor(view ?? null)}
+              // Red, because narrowing the scope afterwards does not take the wider one back.
+              destructive
               title={confirming.item.label}
               confirmLabel={confirming.item.label}
-              message={allScenesConfirmation(1, allScenesIsAOneWayDoor(view ?? null))}
+              message={allScenesConfirmation(1)}
               onConfirm={() => {
                 act(confirming.route, bodyFor(confirming.item));
                 setConfirming(null);

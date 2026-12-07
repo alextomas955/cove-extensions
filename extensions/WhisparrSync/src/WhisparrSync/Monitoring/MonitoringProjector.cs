@@ -14,28 +14,6 @@ namespace WhisparrSync.Monitoring;
 // a later read reports, not the status of the write.
 internal static class MonitoringProjector
 {
-    internal readonly record struct MonitorReasons(
-        bool NoConnectionConfigured,
-        bool CapabilityAbsentOnThisGeneration,
-        MonitorRefusalKind IdentityRefusal);
-
-    // Several reasons hold at once often, and a user reads one sentence, so the precedence is
-    // decided here and nowhere else. Nothing configured first: with no instance there is no
-    // generation to compare and no screen the metadata link would send the reader to. Then the
-    // generation gap, which no identifier changes. Then the metadata link, the narrowest reason and
-    // the only one actionable from the entity's own page.
-    //
-    // A reason the caller has not observed is passed as none, which is safe under this order: a
-    // later reason goes unobserved only when an earlier one already holds.
-    internal static MonitorRefusalKind FirstRefusal(MonitorReasons reasons)
-        => reasons switch
-        {
-            { NoConnectionConfigured: true } => MonitorRefusalKind.NotConfigured,
-            { CapabilityAbsentOnThisGeneration: true }
-                => MonitorRefusalKind.CapabilityAbsentOnThisGeneration,
-            _ => reasons.IdentityRefusal,
-        };
-
     internal enum EntityReading
     {
         Held,
@@ -47,9 +25,8 @@ internal static class MonitoringProjector
 
     internal readonly record struct EntityAnswer(EntityReading Reading, MonitorRefusalKind Refusal);
 
-    // A refusal the answering seam established wins over the status. On v2 a site nothing could be
-    // numbered for is refused before any request leaves, so the answer carries no status about the
-    // entity and reading one would report the wrong reason.
+    // A refusal the answering seam established wins over the status: the answer then carries no
+    // status about the entity, and reading one would report the wrong reason.
     internal static EntityAnswer Classify(WhisparrResponse answered)
     {
         ArgumentNullException.ThrowIfNull(answered);
@@ -143,30 +120,12 @@ internal static class MonitoringProjector
                 ? root
                 : null;
 
-    // Null is distinct from zero. Zero is the instance stating it has linked no file, which a
-    // caller acts on by asking for the catalogue to be read again; null is no count at all, which a
-    // caller sends nothing on. A generation whose reader holds no count reading answers null too.
-    internal static int? FileCountIn(WhisparrGeneration generation, string? body)
-        => AsObject(body) is { } entity
-            && WhisparrInstanceFactory.ReadingFor(generation) is IWhisparrHeldFileCountReading reading
-                ? reading.FileCountIn(entity)
-                : null;
-
     // Null is not a scope. It says which one is in force is unknown, so a caller paints no state
-    // rather than a default. An unmonitored entity answers null, and so does a generation whose
-    // reader holds no scope reading at all.
-    internal static MonitorScope? ScopeIn(
-        WhisparrEntityKind kind, WhisparrGeneration generation, bool monitored, string? body)
-    {
-        if (!monitored || AsObject(body) is not { } entity)
-        {
-            return null;
-        }
-
-        return WhisparrInstanceFactory.ReadingFor(generation) is IWhisparrScopeReading reading
-            ? reading.ScopeIn(kind, entity)
+    // rather than a default. An unmonitored entity answers null.
+    internal static MonitorScope? ScopeIn(WhisparrEntityKind kind, bool monitored, string? body)
+        => monitored && AsObject(body) is { } entity
+            ? WhisparrPayloadReader.ScopeIn(kind, entity)
             : null;
-    }
 
     internal static JsonObject? AsObject(string? body)
     {

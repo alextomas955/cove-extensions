@@ -1,5 +1,6 @@
 using System.Globalization;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -9,11 +10,11 @@ namespace WhisparrSync.Tests.Monitoring;
 // for that reason.
 public sealed class EntitySceneIdentityPortTests
 {
-    // The standard spelling of the source v3 identifies against. It differs from the spelling
+    // The standard spelling of the source the instance identifies against. It differs from the spelling
     // MonitorHost.StoredEndpoint stores, and the host's rule treats the two as one source.
     private const string StandardStashDbAddress = "https://stashdb.org/graphql";
 
-    // A spelling belonging to v2's namespace.
+    // A spelling belonging to the other source's namespace.
     private const string OtherNamespaceEndpoint = "theporndb.net/graphql";
 
     // Larger than a row cap would plausibly be written at.
@@ -51,9 +52,9 @@ public sealed class EntitySceneIdentityPortTests
         Assert.Equal([FirstScene], await IdentitiesOf(host, WhisparrEntityKind.Studio, studioId));
     }
 
-    // A row in v2's namespace names nothing a connected v3 instance could take.
+    // A row in the other source's namespace names nothing an instance reading this one could take.
     [Fact]
-    public async Task ARowInTheOtherGenerationsNamespaceIsNotAnswered()
+    public async Task ARowInTheOtherSourcesNamespaceIsNotAnswered()
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedStudioAsync(null, null);
@@ -155,7 +156,7 @@ public sealed class EntitySceneIdentityPortTests
     {
         var identities = new List<string>();
         await foreach (var identity in host.SceneIdentities.SceneIdentitiesFor(
-            kind, coveId, WhisparrGeneration.V3, TestCt))
+            kind, coveId, MetadataSource.StashDb, TestCt))
         {
             identities.Add(identity);
         }

@@ -22,23 +22,20 @@ public sealed class SettingsProjectionTests
         const string key = "a4b8c1d5e9f20738a4b8c1d5e9f20738";
         var store = new FakeStore();
         var options = new OptionsStore(store);
-        var credentials = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, "http://whisparr-v3:6969", key);
+        var credentials = new RecordingCredentialPort().Holding("http://whisparr:6969", key);
 
         // A reading the blob keeps, so what the blob does not hold is read against a blob that holds
         // something. Without it a save at this address stores nothing, and every absence would pass.
         await options.SaveAsync(
             new WhisparrSyncOptions
             {
-                SelectedGeneration = WhisparrGeneration.V3,
-                V3 = new WhisparrSyncGenerationConnection { RecordedVersion = "3.3.8.1097" },
+                Connection = new WhisparrSyncConnection { RecordedVersion = "5.0.0.320" },
             },
             TestContext.Current.CancellationToken);
 
-        await WhisparrSyncFixture.Create().SaveSettingsAsync(
+        await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
             new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationSaveRequest("http://whisparr-v3:6969", KeyWriteSignal.Replace, key),
-                null),
+                new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, key)),
             FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
             options,
             new OptionsWriteGate(),
@@ -57,17 +54,17 @@ public sealed class SettingsProjectionTests
 
         // The control: the response does describe the connection the key belongs to, so its silence
         // about the key is not just an empty answer.
-        Assert.Contains("http://whisparr-v3:6969", body, StringComparison.Ordinal);
+        Assert.Contains("http://whisparr:6969", body, StringComparison.Ordinal);
         Assert.Contains("\"keyIsSet\":true", body, StringComparison.Ordinal);
         Assert.DoesNotContain(key, body, StringComparison.OrdinalIgnoreCase);
 
         // The blob holds neither the key nor the address: both live in the credential row, which
-        // the host's bulk extension-data route does not serve. The generation is the control, so
-        // the blob's silence about the two is not an empty answer.
+        // the host's bulk extension-data route does not serve. The recorded version is the control,
+        // so the blob's silence about the two is not an empty answer.
         var stored = await store.GetAllAsync(TestContext.Current.CancellationToken);
         var blob = string.Join('\n', stored.Values);
-        Assert.Contains("3.3.8.1097", blob, StringComparison.Ordinal);
-        Assert.DoesNotContain("whisparr-v3:6969", blob, StringComparison.Ordinal);
+        Assert.Contains("5.0.0.320", blob, StringComparison.Ordinal);
+        Assert.DoesNotContain("whisparr:6969", blob, StringComparison.Ordinal);
         Assert.DoesNotContain(key, blob, StringComparison.OrdinalIgnoreCase);
     }
 

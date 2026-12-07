@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 
@@ -15,13 +16,25 @@ public sealed class InstanceCatalogueCacheTests
         [new("a-scene", "A scene", null, null, null, null, [], [], false, false, InstanceSceneId: 57)];
 
     [Fact]
-    public void AnotherInstanceAtTheSameGenerationIsAnsweredNothing()
+    public void AnotherInstanceIsAnsweredNothing()
     {
         var cache = new InstanceCatalogueCache(TimeProvider.System);
-        cache.Hold(At("http://whisparr-a.invalid:6969"), WhisparrEntityKind.Studio, "a-studio", Scenes);
+        cache.Hold(At("http://whisparr-a.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Scenes);
 
         Assert.Null(
-            cache.Held(At("http://whisparr-b.invalid:6969"), WhisparrEntityKind.Studio, "a-studio"));
+            cache.Held(At("http://whisparr-b.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio"));
+    }
+
+    // An instance switched to the other metadata source names its scenes in another namespace, so
+    // what it held before the switch is not an answer for it now.
+    [Fact]
+    public void TheSameInstanceReadingAnotherSourceIsAnsweredNothing()
+    {
+        var cache = new InstanceCatalogueCache(TimeProvider.System);
+        cache.Hold(At("http://whisparr.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Scenes);
+
+        Assert.Null(
+            cache.Held(At("http://whisparr.invalid:6969"), MetadataSource.ThePornDb, WhisparrEntityKind.Studio, "a-studio"));
     }
 
     // Two instances behind one reverse proxy differ by their URL base alone, which a stored address
@@ -30,9 +43,9 @@ public sealed class InstanceCatalogueCacheTests
     public void AnotherInstanceUnderTheSameAuthorityIsAnsweredNothing()
     {
         var cache = new InstanceCatalogueCache(TimeProvider.System);
-        cache.Hold(At("http://whisparr.invalid/one"), WhisparrEntityKind.Studio, "a-studio", Scenes);
+        cache.Hold(At("http://whisparr.invalid/one"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Scenes);
 
-        Assert.Null(cache.Held(At("http://whisparr.invalid/two"), WhisparrEntityKind.Studio, "a-studio"));
+        Assert.Null(cache.Held(At("http://whisparr.invalid/two"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio"));
     }
 
     // A key rotated against the same address still names the instance whose rows these are, so the
@@ -41,32 +54,18 @@ public sealed class InstanceCatalogueCacheTests
     public void TheSameInstanceUnderANewKeyIsAnsweredWhatItHeld()
     {
         var cache = new InstanceCatalogueCache(TimeProvider.System);
-        cache.Hold(At("http://whisparr.invalid:6969"), WhisparrEntityKind.Studio, "a-studio", Scenes);
+        cache.Hold(At("http://whisparr.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Scenes);
 
         Assert.Equal(
             Scenes,
             cache.Held(
                 At("http://whisparr.invalid:6969", "ffffffffffffffffffffffffffffffff"),
-                WhisparrEntityKind.Studio,
-                "a-studio"));
-    }
-
-    [Fact]
-    public void TheOtherGenerationAtTheSameAddressIsAnsweredNothing()
-    {
-        var cache = new InstanceCatalogueCache(TimeProvider.System);
-        cache.Hold(At("http://whisparr.invalid:6969"), WhisparrEntityKind.Studio, "a-studio", Scenes);
-
-        Assert.Null(
-            cache.Held(
-                At("http://whisparr.invalid:6969", generation: WhisparrGeneration.V2),
+                MetadataSource.StashDb,
                 WhisparrEntityKind.Studio,
                 "a-studio"));
     }
 
     private static WhisparrBinding At(
-        string address,
-        string apiKey = Key,
-        WhisparrGeneration generation = WhisparrGeneration.V3)
-        => new(generation, new Uri(address), apiKey);
+        string address, string apiKey = Key)
+        => new(new Uri(address), apiKey);
 }

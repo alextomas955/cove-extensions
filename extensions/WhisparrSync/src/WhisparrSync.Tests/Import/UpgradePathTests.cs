@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -136,15 +137,13 @@ public sealed class UpgradePathTests
     {
         var stored = SettingsProjector.Apply(
             new WhisparrSyncOptions(),
-            new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3, null, null, UpgradeBehavior.Replace),
-            null,
+            new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace),
             null);
 
         Assert.Equal(UpgradeBehavior.Replace, stored.UpgradeBehavior);
         Assert.Equal(
             UpgradeBehavior.Replace,
-            SettingsProjector.ToView(stored, null, null).UpgradeBehavior);
+            SettingsProjector.ToView(stored, null).UpgradeBehavior);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -174,7 +173,7 @@ public sealed class UpgradePathTests
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(
-                        WhisparrGeneration.V3,
+                        MetadataSource.StashDb,
                         "Download",
                         WhisparrRoot + "/" + basename,
                         ReportedSize,
@@ -185,8 +184,7 @@ public sealed class UpgradePathTests
 
     private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
     {
-        public Task<IReadOnlyList<string>?> ReadAsync(
-            WhisparrGeneration generation, CancellationToken ct)
+        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 

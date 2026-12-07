@@ -73,8 +73,8 @@ const {
   ACTION_ADD_ALL_MISSING,
   ACTION_DID_NOT_REACH_WHISPARR,
   ACTION_REFLECT_OWNED,
+  ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
   ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
-  CAP_UNAVAILABLE_ON_THIS_GENERATION,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_REFUSED,
   MENU_UNMONITOR,
@@ -95,10 +95,8 @@ function hasClass(element: Element | null, cls: string): boolean {
 function view(overrides: Record<string, unknown>) {
   return {
     kind: "studio",
-    generation: "v3",
     monitored: false,
     refusal: "none",
-    capabilities: ["monitorStudio"],
     ...overrides,
   };
 }
@@ -133,13 +131,14 @@ const NEVER: Answer = () =>
     // intentionally never resolved
   });
 
-test("the first frame is a bordered shell with no mark at all", async () => {
+test("the first frame draws the mark and no tick", async () => {
   readAnswer = NEVER;
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
 
   expect(rendered.button).not.toBeNull();
-  expect(rendered.marks()).toBe(0);
+  expect(rendered.marks()).toBe(1);
+  expect(hasClass(rendered.button, "border-accent")).toBe(false);
   expect(rendered.button?.getAttribute("aria-label")).toBe(WHISPARR_NOT_MONITORED);
 });
 
@@ -173,13 +172,14 @@ test("the monitored state is a border and a tick, and no accent fill on the cont
   expect(tint?.parentElement).toBe(rendered.button);
 });
 
-test("a failed read says so, and never paints the unmonitored state", async () => {
+test("a failed read says so, draws the mark with no tick, and cannot be pressed", async () => {
   readAnswer = () => Promise.reject(new Error("nothing answered"));
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
 
   expect(rendered.button).not.toBeNull();
-  expect(rendered.marks()).toBe(0);
+  expect(rendered.marks()).toBe(1);
+  expect(hasClass(rendered.button, "border-accent")).toBe(false);
   expect(rendered.button?.disabled).toBe(true);
   expect(rendered.button?.getAttribute("aria-label")).toBe(
     `${WHISPARR_NOT_MONITORED}, ${MONITORING_COULD_NOT_BE_READ}`,
@@ -278,26 +278,6 @@ test("an item already on its way is not pressable again", async () => {
   expect(hostCalls.filter((call) => call.method === "POST")).toHaveLength(1);
 });
 
-test("a v2 performer keeps its control, disabled, saying what the generation cannot do", async () => {
-  readAnswer = () =>
-    jsonResponse(
-      view({
-        kind: "performer",
-        generation: "v2",
-        refusal: "capabilityAbsentOnThisGeneration",
-        capabilities: ["outOfBandCallbackSecret", "monitorStudio"],
-      }),
-    );
-
-  const rendered = await render(createElement(WhisparrPerformerActions, { performer: { id: 3 } }));
-
-  expect(rendered.button, "the control is omitted rather than refused").not.toBeNull();
-  expect(rendered.button?.disabled).toBe(true);
-  expect(rendered.button?.getAttribute("aria-label")).toBe(
-    `${WHISPARR_NOT_MONITORED}, ${CAP_UNAVAILABLE_ON_THIS_GENERATION}`,
-  );
-});
-
 test("each verb this build serves posts its own route rather than the monitor one", async () => {
   readAnswer = () => jsonResponse(view({ monitored: true }));
 
@@ -327,9 +307,6 @@ test("each verb this build serves posts its own route rather than the monitor on
   expect(posted()).toHaveLength(2);
 });
 
-// A generation holding the capability the reflect-owned row is gated on.
-const REFLECTING = ["monitorStudio", "reflectOwnedFiles"];
-
 async function pressReflectOwned(rendered: Awaited<ReturnType<typeof render>>) {
   await press(rendered.button);
   const reflect = rendered
@@ -354,7 +331,7 @@ function wrapperOf(rendered: Awaited<ReturnType<typeof render>>): Element {
 }
 
 test("an action the server answered and skipped states the reason at the control", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true, capabilities: REFLECTING }));
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ skipped: "hardLinksOff", jobId: null, refusal: "none" });
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -370,7 +347,7 @@ test("an action the server answered and skipped states the reason at the control
 });
 
 test("an action that never reached the instance says that instead", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true, capabilities: REFLECTING }));
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => Promise.reject(new Error("nothing answered"));
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -387,7 +364,7 @@ test.each([
     REFLECT_OWNED_SKIPPED,
   ],
 ])("%s notice leaves the container the menu had to leave", async (_named, answer, sentence) => {
-  readAnswer = () => jsonResponse(view({ monitored: true, capabilities: REFLECTING }));
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = answer;
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -401,7 +378,7 @@ test.each([
 });
 
 test("a failure notice is anchored to the control, on the menu's own placement", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true, capabilities: REFLECTING }));
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => Promise.reject(new Error("nothing answered"));
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -420,7 +397,7 @@ test("a failure notice is anchored to the control, on the menu's own placement",
 // jsdom reports every element rectangle as zeroes, so a geometric assertion would pass on any
 // layout. Document order stands in for it.
 test("with the menu open the notice follows the menu and is not inside it", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true, capabilities: REFLECTING }));
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => Promise.reject(new Error("nothing answered"));
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -444,7 +421,7 @@ test("with the menu open the notice follows the menu and is not inside it", asyn
 });
 
 test("the notice appears exactly once whichever way the menu is", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true, capabilities: REFLECTING }));
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ skipped: "hardLinksOff", jobId: null, refusal: "none" });
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -462,7 +439,7 @@ test("the notice appears exactly once whichever way the menu is", async () => {
 });
 
 test("nothing pressed at all leaves no notice anywhere in the document", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true, capabilities: REFLECTING }));
+  readAnswer = () => jsonResponse(view({ monitored: true }));
 
   await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
 
@@ -470,7 +447,7 @@ test("nothing pressed at all leaves no notice anywhere in the document", async (
 });
 
 test("an action that was carried out states nothing at the control", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true, capabilities: REFLECTING }));
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -523,10 +500,7 @@ test("a read that failed says only that, with no refusal sentence beside it", as
 
 // The answer that is not an entity view, so the refusal is read off a second route's own type.
 test("a refused add all missing states the reason, on an answer carrying no view at all", async () => {
-  readAnswer = () =>
-    jsonResponse(
-      view({ monitored: true, capabilities: ["monitorStudio", "registerMissingScenes"] }),
-    );
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -541,11 +515,8 @@ test("a refused add all missing states the reason, on an answer carrying no view
   expect(rendered.button?.disabled).toBe(false);
 });
 
-test("add all missing is pressed at its own route on a generation holding the capability", async () => {
-  readAnswer = () =>
-    jsonResponse(
-      view({ monitored: true, capabilities: ["monitorStudio", "registerMissingScenes"] }),
-    );
+test("add all missing is pressed at its own route", async () => {
+  readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
 
   const rendered = await render(createElement(WhisparrStudioActions, { studio: { id: 1 } }));
@@ -575,6 +546,9 @@ test("All Scenes asks before it sends, and a cancel sends nothing", async () => 
 
   expect(rendered.dialog()?.textContent).toContain(ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
   expect(rendered.dialog()?.textContent).toContain("1 entity.");
+  expect(rendered.dialog()?.textContent).toContain(
+    ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
+  );
   expect(hostCalls.filter((call) => call.method === "POST")).toEqual([]);
 
   await cancelConfirmation();

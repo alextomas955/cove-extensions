@@ -651,7 +651,6 @@ export const row = {
   label: "Paging, ceilings, ordering and the configured rate, per configured metadata provider",
   requires: {
     cove: false,
-    whisparr: [],
     seedHistory: false,
     support: [],
     rootFolder: false,

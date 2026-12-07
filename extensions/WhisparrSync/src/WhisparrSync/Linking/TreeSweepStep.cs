@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 
 namespace WhisparrSync.Linking;
@@ -74,7 +73,6 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
     /// <exception cref="ArgumentNullException"><paramref name="coveRoots"/> is null.</exception>
     internal TreeSweep Over(
         IReadOnlyList<string> coveRoots,
-        WhisparrGeneration generation,
         bool libraryReadToTheEnd,
         CancellationToken ct)
     {
@@ -93,7 +91,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
         {
             foreach (var coveRoot in coveRoots)
             {
-                if (TreePathGuard.TreeRootUnder(coveRoot, generation) is { } treeRoot)
+                if (TreePathGuard.TreeRootUnder(coveRoot) is { } treeRoot)
                 {
                     swept = swept.Plus(Swept(treeRoot, libraryReadToTheEnd, ct));
                 }
@@ -108,8 +106,8 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
         return swept;
     }
 
-    // Every folder in one tree, including the ones this product did not make: both generations
-    // import into a folder of their own naming, and the check leaves every name in one of those
+    // Every folder in one tree, including the ones this product did not make: the instance imports
+    // into a folder of its own naming, and the check leaves every name in one of those
     // where it is.
     private TreeSweep Swept(string treeRoot, bool libraryReadToTheEnd, CancellationToken ct)
     {

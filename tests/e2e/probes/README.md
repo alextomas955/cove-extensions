@@ -66,8 +66,8 @@ the install" is a comparison a reader can check rather than an assurance.
 ## Re-verifying after an image bump
 
 A fixture image bump is a deliberate edit to `lib/whisparr-images.mjs`, which is the one place the
-Whisparr references are declared. Re-run the probes afterwards and compare the records: the versions
-each record carries are read back off the running instances, not off the declaration.
+Whisparr reference is declared. Re-run the probes afterwards and compare the records: the version
+each record carries is read back off the running instance, not off the declaration.
 
 ## Adding a row
 
@@ -80,7 +80,7 @@ export const row = {
   label: "What this row settles",
   requires: {
     cove: true,
-    whisparr: ["v3"],
+    whisparr: true,
     seedHistory: false,
     support: [],
     rootFolder: false,
@@ -106,9 +106,9 @@ and reads back what arrived:
 
 ```js
 const listener = ctx.support["webhook-listener"];
-// Register a callback pointing at listener.url("/my-row/v3"), then:
+// Register a callback pointing at listener.url("/my-row"), then:
 const [delivery] = await listener.waitForCaptures(1, {
-  match: (capture) => capture.path === "/my-row/v3",
+  match: (capture) => capture.path === "/my-row",
 });
 // delivery: { ts, verb, path, headers, body }
 ```
@@ -125,13 +125,13 @@ nothing - the row that runs second silently loses an observation rather than fai
 terms the other adding rows do not use, and prefer a candidate the lookup does not already report as
 existing, so the run's order cannot decide the result.
 
-`requires.rootFolder` asks for a library root registered on every Whisparr the run starts, and the
-instance reports the path it accepted back on `ctx.whisparr[generation].rootFolder`. A row that adds
-an entity needs one: both generations refuse an add whose destination is not a registered root, and
-the refusal names a validator rather than the missing registration. Registration is more than a
-`POST` - the directory has to exist and belong to the account the application runs as, and one
-generation reports a freshly created root as inaccessible in the very response that created it, so
-the fixture reads that field back from the listing instead.
+`requires.rootFolder` asks for a library root registered on the Whisparr the run starts, and the
+instance reports the path it accepted back on `ctx.whisparr.rootFolder`. A row that adds an entity
+needs one: the instance refuses an add whose destination is not a registered root, and the refusal
+names a validator rather than the missing registration. Registration is more than a `POST` - the
+directory has to exist and belong to the account the application runs as, and the instance can
+report a freshly created root as inaccessible in the very response that created it, so the fixture
+reads that field back from the listing instead.
 
 `requires.network` and `requires.live` are separate on purpose. `network` says the row depends on
 outbound internet, which the record then names as an external dependency; a row that cannot reach it

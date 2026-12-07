@@ -189,7 +189,7 @@ public static class PathCandidateGuard
         };
     }
 
-    // A file of the right name and a different length is a different file. Both generations report
+    // A file of the right name and a different length is a different file. The delivery reports
     // a size, so a reported one is always checked.
     internal static bool Verifies(ProbedCandidate candidate, long? reportedSize)
         => candidate.Probed.Exists

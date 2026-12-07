@@ -23,7 +23,7 @@ export interface KeyStateFieldProps {
   /** The id the enclosing `Field` owns, so the label names this input. */
   id: string;
   value: string;
-  /** Whether a key is stored for this generation, or null while that has not been read. */
+  /** Whether a key is stored, or null while that has not been read. */
   storedKeyIsSet: boolean | null;
   onChange: (next: string) => void;
 }

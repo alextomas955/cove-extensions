@@ -30,10 +30,8 @@ public sealed partial class WhisparrSync
     }
 
     // Takes no body: the entity comes from the route and every outbound value is read from the
-    // library's own rows or the instance's record of the entity. A generation that registers no
-    // scene-add role is refused by that absence, which is how v2 is refused; nothing compares a
-    // generation. Enqueued rather than awaited, so no caller holds a request thread for the length
-    // of an entity's catalogue.
+    // library's own rows or the instance's record of the entity. Enqueued rather than awaited, so no
+    // caller holds a request thread for the length of an entity's catalogue.
     internal async Task<Results<Ok<AddAllMissingEnqueued>, Accepted<AddAllMissingEnqueued>, BadRequest, ForbiddenProblem>>
         AddAllMissingEntityAsync(
             EntityRoute route,
@@ -56,7 +54,8 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(jobs);
 
         if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind))
+            || !Enum.IsDefined(entityKind)
+            || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -99,18 +98,16 @@ public sealed partial class WhisparrSync
         Func<AddDefaults, CancellationToken, Task<EntityAddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
-        var identity = await identities.ResolveAsync(kind, coveId, target.Binding.Generation, ct)
+        var identity = await IdentityOfAsync(identities, kind, coveId, target, ct)
             .ConfigureAwait(false);
-        var acting = target.Reads as IWhisparrMissingSceneActing;
-        var reading = HeldActingFor(kind, target);
 
-        if (acting is null || reading is not { } actingFor || identity.ForeignId is not { } named)
+        if (target.Source is not { } source || identity.ForeignId is not { } named)
         {
-            return new AddAllMissingResolution(
-                null, RefusalAmong(acting is null || reading is null, identity.Refusal));
+            return new AddAllMissingResolution(null, identity.Refusal);
         }
 
-        var read = await ContainedAsync(() => actingFor(named).ReadEntity(ct), target, _log, ct)
+        var read = await ContainedAsync(
+                () => HeldActingFor(kind, target)(named).ReadEntity(ct), target, _log, ct)
             .ConfigureAwait(false);
         if (read is null)
         {
@@ -157,9 +154,9 @@ public sealed partial class WhisparrSync
 
         return new AddAllMissingResolution(
             new AddAllMissingAiming(
-                target.Binding.Generation,
+                source,
                 (foreignId, registerCt) => ContainedAsync(
-                    () => acting.AddSceneAsync(
+                    () => target.Reads.AddSceneAsync(
                         foreignId, composeWith, registerCt),
                     target,
                     _log,
@@ -167,7 +164,7 @@ public sealed partial class WhisparrSync
                 async refreshCt =>
                 {
                     await ContainedAsync(
-                        () => acting.RefreshCatalogueAsync(
+                        () => target.Reads.RefreshCatalogueAsync(
                             kind, entityId, refreshCt),
                         target,
                         _log,

@@ -177,74 +177,29 @@ public sealed class CallbackAddressTests
         Assert.DoesNotContain("String.Equals", callees);
     }
 
-    // The two Whisparr generations carry the secret differently, a custom header on one and Basic
-    // auth on the other. The callback route reads both without knowing which instance sent one.
+    // A delivery carries the secret in the custom header, or in the address when it was pasted by
+    // hand. The callback route reads both without knowing how the registration was written.
     [Fact]
-    public void TheSecretIsReadFromEveryPositionAndAnOutOfBandOneWins()
+    public void TheSecretIsReadFromEveryPositionAndTheHeaderWins()
     {
-        Assert.Null(CallbackSecret.PresentedIn(null, null, null));
-        Assert.Null(CallbackSecret.PresentedIn("  ", "", ""));
+        Assert.Null(CallbackSecret.PresentedIn(null, null));
+        Assert.Null(CallbackSecret.PresentedIn("  ", ""));
 
         Assert.Equal(
             new PresentedCallbackSecret("in-the-address", CallbackSecretPosition.Address),
-            CallbackSecret.PresentedIn(null, null, "in-the-address"));
+            CallbackSecret.PresentedIn(null, "in-the-address"));
 
         Assert.Equal(
             new PresentedCallbackSecret("in-a-header", CallbackSecretPosition.OutOfBand),
-            CallbackSecret.PresentedIn("in-a-header", null, null));
+            CallbackSecret.PresentedIn("in-a-header", null));
 
-        Assert.Equal(
-            new PresentedCallbackSecret("in-basic-auth", CallbackSecretPosition.OutOfBand),
-            CallbackSecret.PresentedIn(null, BasicAuth(CallbackSecret.BasicAuthUser, "in-basic-auth"), null));
-
-        // An out-of-band secret wins, so a query string an intermediary appended never classifies
+        // The header wins, so a query string an intermediary appended never classifies
         // the delivery.
         Assert.Equal(
             new PresentedCallbackSecret("in-a-header", CallbackSecretPosition.OutOfBand),
-            CallbackSecret.PresentedIn("in-a-header", null, "in-the-address"));
-        Assert.Equal(
-            new PresentedCallbackSecret("in-basic-auth", CallbackSecretPosition.OutOfBand),
-            CallbackSecret.PresentedIn(
-                null, BasicAuth(CallbackSecret.BasicAuthUser, "in-basic-auth"), "in-the-address"));
+            CallbackSecret.PresentedIn("in-a-header", "in-the-address"));
     }
 
-    // The secret is the password half, split on the first colon, because a secret may contain a
-    // colon and a user name may not.
-    [Theory]
-    [InlineData("Bearer something", null)]
-    [InlineData("Basic not-base64!!", null)]
-    [InlineData("Basic ", null)]
-    [InlineData("Digest dXNlcjpzZWNyZXQ=", null)]
-    public void AnAuthorizationHeaderThatCarriesNoBasicPasswordPresentsNothing(
-        string authorization, string? expected)
-    {
-        var presented = CallbackSecret.PresentedIn(null, authorization, null);
-        Assert.Equal(expected, presented?.Value);
-    }
-
-    [Theory]
-    [InlineData("user", "secret", "secret")]
-    [InlineData("user", "sec:ret", "sec:ret")]
-    [InlineData("", "secret", "secret")]
-    public void TheBasicAuthSecretIsThePasswordHalf(string user, string password, string expected)
-        => Assert.Equal(
-            expected,
-            CallbackSecret.PresentedIn(null, BasicAuth(user, password), null)?.Value);
-
-    [Theory]
-    [InlineData("user", "")]
-    [InlineData("no-colon-at-all", null)]
-    public void ABasicCredentialWithNoPasswordPresentsNothing(string user, string? password)
-    {
-        var credential = password is null ? user : $"{user}:{password}";
-        var encoded = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(credential));
-
-        Assert.Null(CallbackSecret.PresentedIn(null, $"Basic {encoded}", null));
-    }
-
-    private static string BasicAuth(string user, string password)
-        => "Basic " + Convert.ToBase64String(
-            System.Text.Encoding.UTF8.GetBytes($"{user}:{password}"));
 
     // Every method token in the IL, as Type.Member.
     private static HashSet<string> CalleeNames(MethodInfo method)

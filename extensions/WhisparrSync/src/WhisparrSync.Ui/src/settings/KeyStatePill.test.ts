@@ -49,7 +49,7 @@ test("no stored key is its own state, not the absence of the pill", async () => 
   expect(host.textContent).toContain(KEY_NOT_STORED);
 });
 
-test("a generation whose stored values have not arrived claims nothing about its key", async () => {
+test("stored values that have not arrived claim nothing about the key", async () => {
   const host = await render(field(null));
 
   expect(host.textContent).toBe("");

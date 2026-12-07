@@ -21,7 +21,7 @@ internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options
     public async IAsyncEnumerable<string> SceneIdentitiesFor(
         WhisparrEntityKind kind,
         int coveId,
-        WhisparrGeneration generation,
+        MetadataSource source,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var rows = CarriedBy(kind, coveId);
@@ -31,7 +31,7 @@ internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options
         }
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var namespaced = IdentityEndpoint.PreferredFor(generation, stored.MetadataProviderEndpoints);
+        var namespaced = IdentityEndpoint.PreferredFor(source, stored.MetadataProviderEndpoints);
 
         var carried = rows
             .AsNoTracking()

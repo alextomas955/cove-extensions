@@ -11,7 +11,7 @@ namespace WhisparrSync.Tests.Connection;
 
 public sealed class StoredConnectionTestTests
 {
-    private const string StoredAddress = "http://whisparr-v3:6969";
+    private const string StoredAddress = "http://whisparr:6969";
     private const string HeldAddress = "http://whisparr-moved:6969";
     private const string StoredKey = "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f";
     private static readonly DateTimeOffset Verified = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
@@ -21,7 +21,7 @@ public sealed class StoredConnectionTestTests
     public async Task ASuccessfulStoredTestRecordsTheVersionAndWhenItWasVerified()
     {
         var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
-        var tester = RecordingConnectionTester.Connected("3.3.8.1097");
+        var tester = RecordingConnectionTester.Connected("5.0.0.320");
         var runner = NewRunner(tester, options, KeyPort());
 
         var view = await runner.TestStoredAsync(TestCt);
@@ -33,7 +33,7 @@ public sealed class StoredConnectionTestTests
         Assert.Equal(StoredKey, call.ApiKey);
 
         var stored = await ConnectionAsync(options);
-        Assert.Equal("3.3.8.1097", stored.RecordedVersion);
+        Assert.Equal("5.0.0.320", stored.RecordedVersion);
         Assert.Equal(Now, stored.VersionVerifiedAtUtc);
         Assert.Equal(Now, stored.LastReachableAtUtc);
     }
@@ -45,8 +45,8 @@ public sealed class StoredConnectionTestTests
     public async Task TheStoredTestProbesTheAddressHeldWithTheKey()
     {
         var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
-        var tester = RecordingConnectionTester.Connected("3.3.8.1097");
-        var held = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, HeldAddress, StoredKey);
+        var tester = RecordingConnectionTester.Connected("5.0.0.320");
+        var held = new RecordingCredentialPort().Holding(HeldAddress, StoredKey);
 
         await NewRunner(tester, options, held).TestStoredAsync(TestCt);
 
@@ -60,13 +60,13 @@ public sealed class StoredConnectionTestTests
     [Fact]
     public async Task ASuccessfulTransientTestLeavesTheRecordedVersionAlone()
     {
-        var options = await SeededAsync("3.3.8.1097", Verified, Verified);
+        var options = await SeededAsync("5.0.0.320", Verified, Verified);
         var runner = NewRunner(RecordingConnectionTester.Connected("9.9.9.9999"), options, KeyPort());
 
         await runner.TestTransientAsync("http://whisparr-somewhere-else:6969", "another-key", TestCt);
 
         var stored = await ConnectionAsync(options);
-        Assert.Equal("3.3.8.1097", stored.RecordedVersion);
+        Assert.Equal("5.0.0.320", stored.RecordedVersion);
         Assert.Equal(Verified, stored.VersionVerifiedAtUtc);
         Assert.Equal(Verified, stored.LastReachableAtUtc);
     }
@@ -76,14 +76,14 @@ public sealed class StoredConnectionTestTests
     [Fact]
     public async Task ATransientTestOfTheStoredAddressRecordsReachabilityOnly()
     {
-        var options = await SeededAsync("3.3.8.1097", Verified, Verified);
+        var options = await SeededAsync("5.0.0.320", Verified, Verified);
         var runner = NewRunner(RecordingConnectionTester.Connected("9.9.9.9999"), options, KeyPort());
 
         await runner.TestTransientAsync(StoredAddress + "/", "a-key-typed-in-the-field", TestCt);
 
         var stored = await ConnectionAsync(options);
         Assert.Equal(Now, stored.LastReachableAtUtc);
-        Assert.Equal("3.3.8.1097", stored.RecordedVersion);
+        Assert.Equal("5.0.0.320", stored.RecordedVersion);
         Assert.Equal(Verified, stored.VersionVerifiedAtUtc);
     }
 
@@ -91,7 +91,7 @@ public sealed class StoredConnectionTestTests
     [Fact]
     public async Task ARejectedKeyRecordsReachabilityAndLeavesTheVersionReading()
     {
-        var options = await SeededAsync("3.3.8.1097", Verified, Verified);
+        var options = await SeededAsync("5.0.0.320", Verified, Verified);
         var runner = NewRunner(RecordingConnectionTester.KeyRejected(), options, KeyPort());
 
         var view = await runner.TestStoredAsync(TestCt);
@@ -99,14 +99,14 @@ public sealed class StoredConnectionTestTests
         Assert.Equal(ConnectionFailureKind.KeyRejected, view.Kind);
         var stored = await ConnectionAsync(options);
         Assert.Equal(Now, stored.LastReachableAtUtc);
-        Assert.Equal("3.3.8.1097", stored.RecordedVersion);
+        Assert.Equal("5.0.0.320", stored.RecordedVersion);
         Assert.Equal(Verified, stored.VersionVerifiedAtUtc);
     }
 
     [Fact]
     public async Task AnInstanceThatAnsweredNothingRecordsNothing()
     {
-        var options = await SeededAsync("3.3.8.1097", Verified, Verified);
+        var options = await SeededAsync("5.0.0.320", Verified, Verified);
         var runner = NewRunner(RecordingConnectionTester.Unreachable(), options, KeyPort());
 
         await runner.TestStoredAsync(TestCt);
@@ -120,13 +120,13 @@ public sealed class StoredConnectionTestTests
     public async Task AnUnsetAddressRefusesByNamingTheAddressAndMakesNoRequest()
     {
         var options = await SeededAsync(null, null, null);
-        var tester = RecordingConnectionTester.Connected("3.3.8.1097");
+        var tester = RecordingConnectionTester.Connected("5.0.0.320");
 
         // The row holds the key alone, which is the only way an address can be unset.
         var view = await NewRunner(
                 tester,
                 options,
-                new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredKey))
+                new RecordingCredentialPort().Holding(StoredKey))
             .TestStoredAsync(TestCt);
 
         Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
@@ -135,10 +135,10 @@ public sealed class StoredConnectionTestTests
     }
 
     [Fact]
-    public async Task AGenerationNothingConfiguredRefusesByNamingTheAddress()
+    public async Task NothingStoredRefusesByNamingTheAddressAndMakesNoRequest()
     {
         var options = new OptionsStore(new FakeStore());
-        var tester = RecordingConnectionTester.Connected("3.3.8.1097");
+        var tester = RecordingConnectionTester.Connected("5.0.0.320");
 
         var view = await NewRunner(tester, options, new RecordingCredentialPort())
             .TestStoredAsync(TestCt);
@@ -154,13 +154,13 @@ public sealed class StoredConnectionTestTests
     public async Task AnUnsetKeyRefusesByNamingTheKeyAndMakesNoRequest(string? key)
     {
         var options = await SeededAsync(null, null, null);
-        var tester = RecordingConnectionTester.Connected("3.3.8.1097");
+        var tester = RecordingConnectionTester.Connected("5.0.0.320");
 
         var view = await NewRunner(
                 tester,
                 options,
                 WithRawKey(
-                    new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredAddress, StoredKey),
+                    new RecordingCredentialPort().Holding(StoredAddress, StoredKey),
                     key))
             .TestStoredAsync(TestCt);
 
@@ -173,10 +173,10 @@ public sealed class StoredConnectionTestTests
 
     [Theory]
     [InlineData(StoredAddress, StoredAddress + "/", true)]
-    [InlineData(StoredAddress, "HTTP://WHISPARR-V3:6969", true)]
+    [InlineData(StoredAddress, "HTTP://WHISPARR:6969", true)]
     [InlineData(StoredAddress, "  " + StoredAddress + "  ", true)]
     [InlineData(StoredAddress, StoredAddress + ":6970", false)]
-    [InlineData(StoredAddress, "https://whisparr-v3:6969", false)]
+    [InlineData(StoredAddress, "https://whisparr-other:6969", false)]
     public void ATrailingSeparatorAndLetterCaseAreNotAChangeOfAddress(
         string stored, string typed, bool same)
         => Assert.Equal(same, ConnectionTester.IsSameAddress(stored, typed));
@@ -189,7 +189,7 @@ public sealed class StoredConnectionTestTests
         var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
         using var gate = new OptionsWriteGate();
         var tester = new DeliveringConnectionTester(
-            RecordingConnectionTester.Connected("3.3.8.1097"),
+            RecordingConnectionTester.Connected("5.0.0.320"),
             options,
             gate,
             CallbackSecretPosition.OutOfBand);
@@ -207,7 +207,7 @@ public sealed class StoredConnectionTestTests
         Assert.Equal(ConnectionFailureKind.Connected, view.Kind);
         var stored = await ConnectionAsync(options);
         Assert.Equal(CallbackSecretPosition.OutOfBand, stored.LastCallbackSecretPosition);
-        Assert.Equal("3.3.8.1097", stored.RecordedVersion);
+        Assert.Equal("5.0.0.320", stored.RecordedVersion);
         Assert.Equal(Now, stored.VersionVerifiedAtUtc);
         Assert.Equal(Now, stored.LastReachableAtUtc);
     }
@@ -218,16 +218,29 @@ public sealed class StoredConnectionTestTests
     public async Task AnOverLongReportedVersionIsStoredShortened()
     {
         var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
-        var reported = new string('x', WhisparrSyncGenerationConnection.RecordedVersionMaxLength * 4);
+        var reported = new string('x', WhisparrSyncConnection.RecordedVersionMaxLength * 4);
         var runner = NewRunner(RecordingConnectionTester.Connected(reported), options, KeyPort());
 
         await runner.TestStoredAsync(TestCt);
 
         var stored = await ConnectionAsync(options);
         Assert.Equal(
-            WhisparrSyncGenerationConnection.RecordedVersionMaxLength,
+            WhisparrSyncConnection.RecordedVersionMaxLength,
             stored.RecordedVersion?.Length);
         Assert.Equal(Now, stored.VersionVerifiedAtUtc);
+    }
+
+    // A Whisparr of another major answers the same status route, so the refusal rests on the version
+    // the tester reads and reports. The version is echoed so the page can say which build answered.
+    [Theory]
+    [InlineData("3.3.8.1097")]
+    [InlineData("2.2.0.231")]
+    public async Task AWhisparrOfAnotherMajorIsRefusedAsAVersionNotManaged(string version)
+    {
+        var view = await ViewOfAsync(version, "develop", "Whisparr");
+
+        Assert.Equal(ConnectionFailureKind.VersionNotManaged, view.Kind);
+        Assert.Equal(version, view.Version);
     }
 
     // The instance chooses these three readings, so the projection shortens them. The ordinary
@@ -241,14 +254,14 @@ public sealed class StoredConnectionTestTests
         var shortened = await ViewOfAsync("3." + overLong, overLong, overLong);
 
         Assert.Equal(
-            WhisparrSyncGenerationConnection.RecordedVersionMaxLength, shortened.Version?.Length);
+            WhisparrSyncConnection.RecordedVersionMaxLength, shortened.Version?.Length);
         Assert.Equal(ConnectionTester.ReportedNameMaxLength, shortened.Branch?.Length);
         Assert.Equal(ConnectionTester.ReportedNameMaxLength, shortened.OtherApplication?.Length);
 
-        var ordinary = await ViewOfAsync("3.3.8.1097", "eros", "Radarr");
+        var ordinary = await ViewOfAsync("5.0.0.320", "develop", "Radarr");
 
-        Assert.Equal("3.3.8.1097", ordinary.Version);
-        Assert.Equal("eros", ordinary.Branch);
+        Assert.Equal("5.0.0.320", ordinary.Version);
+        Assert.Equal("develop", ordinary.Branch);
         Assert.Equal("Radarr", ordinary.OtherApplication);
     }
 
@@ -260,13 +273,13 @@ public sealed class StoredConnectionTestTests
     public async Task AStoredTestRecordsThatTheInstanceNoLongerHoldsTheRegistration()
     {
         var options = await SeededAsync(
-            "3.3.8.1097", Verified, Verified, registration: RegistrationStatus.Registered);
+            "5.0.0.320", Verified, Verified, registration: RegistrationStatus.Registered);
         var notifications = ReadingNotificationPort.Answering(RegistrationStatus.NotRegistered);
 
-        await NewRunner(RecordingConnectionTester.Connected("3.3.8.1097"), options, KeyPort(), notifications)
+        await NewRunner(RecordingConnectionTester.Connected("5.0.0.320"), options, KeyPort(), notifications)
             .TestStoredAsync(TestCt);
 
-        Assert.Equal(WhisparrGeneration.V3, Assert.Single(notifications.Reads));
+        Assert.Equal(new Uri(StoredAddress + "/"), Assert.Single(notifications.Reads).BaseAddress);
         var stored = await ConnectionAsync(options);
         Assert.Equal(RegistrationStatus.NotRegistered, stored.CallbackRegistration);
     }
@@ -277,7 +290,7 @@ public sealed class StoredConnectionTestTests
         var options = await SeededAsync(null, null, null);
 
         await NewRunner(
-                RecordingConnectionTester.Connected("3.3.8.1097"),
+                RecordingConnectionTester.Connected("5.0.0.320"),
                 options,
                 KeyPort(),
                 ReadingNotificationPort.Answering(RegistrationStatus.Registered))
@@ -293,7 +306,7 @@ public sealed class StoredConnectionTestTests
     public async Task ARejectedKeyLeavesTheRegistrationReadingAlone()
     {
         var options = await SeededAsync(
-            "3.3.8.1097", Verified, Verified, registration: RegistrationStatus.Registered);
+            "5.0.0.320", Verified, Verified, registration: RegistrationStatus.Registered);
         var notifications = ReadingNotificationPort.Answering(RegistrationStatus.NotRegistered);
 
         await NewRunner(RecordingConnectionTester.KeyRejected(), options, KeyPort(), notifications)
@@ -314,7 +327,7 @@ public sealed class StoredConnectionTestTests
         var log = new CapturingLogger<ConnectionTestRunner>();
 
         var view = await NewRunner(
-                RecordingConnectionTester.Connected("3.3.8.1097"),
+                RecordingConnectionTester.Connected("5.0.0.320"),
                 options,
                 KeyPort(),
                 ReadingNotificationPort.Unreachable(),
@@ -324,7 +337,7 @@ public sealed class StoredConnectionTestTests
         Assert.Equal(ConnectionFailureKind.Connected, view.Kind);
         var stored = await ConnectionAsync(options);
         Assert.Equal(RegistrationStatus.Registered, stored.CallbackRegistration);
-        Assert.Equal("3.3.8.1097", stored.RecordedVersion);
+        Assert.Equal("5.0.0.320", stored.RecordedVersion);
 
         // Counted, not merely present: a second line for one swallowed failure is the defect.
         Assert.Single(log.Entries);
@@ -338,7 +351,7 @@ public sealed class StoredConnectionTestTests
         var log = new CapturingLogger<ConnectionTestRunner>();
 
         await NewRunner(
-                RecordingConnectionTester.Connected("3.3.8.1097"),
+                RecordingConnectionTester.Connected("5.0.0.320"),
                 options,
                 KeyPort(),
                 ReadingNotificationPort.Answering(RegistrationStatus.Registered),
@@ -357,7 +370,7 @@ public sealed class StoredConnectionTestTests
         var options = await SeededAsync(null, null, null);
         var credentials = KeyPort();
         var tester = new MovingConnectionTester(
-            RecordingConnectionTester.Connected("3.3.8.1097"), credentials);
+            RecordingConnectionTester.Connected("5.0.0.320"), credentials);
 
         var view = await NewRunner(tester, options, credentials).TestStoredAsync(TestCt);
 
@@ -407,19 +420,19 @@ public sealed class StoredConnectionTestTests
             log ?? NullLogger<ConnectionTestRunner>.Instance);
 
     private static RecordingCredentialPort KeyPort()
-        => new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredAddress, StoredKey);
+        => new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
 
     // A key the port answers with verbatim, including the blank spellings a stored row cannot hold but
     // a hand-edited one could. A null key is a row holding the address alone, because the two share
     // one row and an absent row would be a missing address instead.
     private static ICredentialPort WithRawKey(RecordingCredentialPort port, string? key)
         => key is null
-            ? new RecordingCredentialPort().HoldingAddressOnly(WhisparrGeneration.V3, StoredAddress)
+            ? new RecordingCredentialPort().HoldingAddressOnly(StoredAddress)
             : new RawKeyPort(port, key);
 
-    private static async Task<WhisparrSyncGenerationConnection> ConnectionAsync(OptionsStore options)
+    private static async Task<WhisparrSyncConnection> ConnectionAsync(OptionsStore options)
     {
-        var connection = (await options.LoadAsync(TestCt)).ConnectionFor(WhisparrGeneration.V3);
+        var connection = (await options.LoadAsync(TestCt)).Connection;
         Assert.NotNull(connection);
         return connection;
     }
@@ -434,8 +447,7 @@ public sealed class StoredConnectionTestTests
         await options.SaveAsync(
             new WhisparrSyncOptions
             {
-                SelectedGeneration = WhisparrGeneration.V3,
-                V3 = new WhisparrSyncGenerationConnection
+                Connection = new WhisparrSyncConnection
                 {
                     RecordedVersion = recordedVersion,
                     VersionVerifiedAtUtc = verifiedAt,
@@ -449,7 +461,7 @@ public sealed class StoredConnectionTestTests
     }
 
     // Commits the production secret-position write before answering, as a delivery arriving during
-    // a probe does. The write is attributed to the generation this fixture stores and selects.
+    // a probe does.
     private sealed class DeliveringConnectionTester(
         IWhisparrConnectionTester inner,
         OptionsStore options,
@@ -460,7 +472,7 @@ public sealed class StoredConnectionTestTests
             string? address, string? apiKey, CancellationToken ct)
         {
             await global::WhisparrSync.WhisparrSync.RecordSecretPositionAsync(
-                options, gate, WhisparrGeneration.V3, position, ct);
+                options, gate, position, ct);
             return await inner.TestAsync(address, apiKey, ct);
         }
     }
@@ -474,29 +486,28 @@ public sealed class StoredConnectionTestTests
         public Task<ConnectionTestView> TestAsync(
             string? address, string? apiKey, CancellationToken ct)
         {
-            credentials.Holding(WhisparrGeneration.V3, HeldAddress, StoredKey);
+            credentials.Holding(HeldAddress, StoredKey);
             return inner.TestAsync(address, apiKey, ct);
         }
     }
 
     private sealed class RawKeyPort(ICredentialPort inner, string key) : ICredentialPort
     {
-        public Task<string?> ReadAsync(WhisparrGeneration generation, CancellationToken ct)
+        public Task<string?> ReadAsync(CancellationToken ct)
             => Task.FromResult<string?>(key);
 
-        public Task<bool> HasKeyAsync(WhisparrGeneration generation, CancellationToken ct)
-            => inner.HasKeyAsync(generation, ct);
+        public Task<bool> HasKeyAsync(CancellationToken ct)
+            => inner.HasKeyAsync(ct);
 
-        public async Task<WhisparrStoredConnection?> ReadConnectionAsync(
-            WhisparrGeneration generation, CancellationToken ct)
+        public async Task<WhisparrStoredConnection?> ReadConnectionAsync(CancellationToken ct)
         {
-            var held = await inner.ReadConnectionAsync(generation, ct);
+            var held = await inner.ReadConnectionAsync(ct);
             return new WhisparrStoredConnection(held?.Address ?? "", key);
         }
 
         public Task ApplyAsync(
-            IReadOnlyList<CredentialApply> writes, DateTimeOffset nowUtc, CancellationToken ct)
-            => inner.ApplyAsync(writes, nowUtc, ct);
+            CredentialWrite write, string address, DateTimeOffset nowUtc, CancellationToken ct)
+            => inner.ApplyAsync(write, address, nowUtc, ct);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

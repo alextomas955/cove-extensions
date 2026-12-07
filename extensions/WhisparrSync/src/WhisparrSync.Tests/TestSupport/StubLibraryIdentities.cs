@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -11,15 +11,11 @@ internal sealed class StubLibraryIdentities : ILibrarySceneIdentityPort
 {
     private readonly IReadOnlyList<string> _scenes;
     private readonly IReadOnlyList<LibrarySceneInFolder> _byFolder;
-    private readonly IReadOnlyList<LibrarySiteIdentity> _sites;
     private readonly int? _unidentifiedScenes;
-    private readonly int? _unidentifiedSites;
 
     private StubLibraryIdentities(
         IReadOnlyList<string> scenes,
-        IReadOnlyList<LibrarySiteIdentity> sites,
         int? unidentifiedScenes,
-        int? unidentifiedSites,
         IReadOnlyList<LibrarySceneInFolder>? byFolder = null)
     {
         _scenes = scenes;
@@ -29,9 +25,7 @@ internal sealed class StubLibraryIdentities : ILibrarySceneIdentityPort
         // library that holds no scene at all.
         _byFolder = byFolder
             ?? [.. scenes.Select(scene => new LibrarySceneInFolder(OneFolder, scene))];
-        _sites = sites;
         _unidentifiedScenes = unidentifiedScenes;
-        _unidentifiedSites = unidentifiedSites;
     }
 
     /// <summary>The folder every scene sits in where a case does not say otherwise.</summary>
@@ -39,20 +33,16 @@ internal sealed class StubLibraryIdentities : ILibrarySceneIdentityPort
 
     public static StubLibraryIdentities OfScenes(
         IReadOnlyList<string> scenes, int? unidentified = null)
-        => new(scenes, [], unidentified, null);
-
-    public static StubLibraryIdentities OfSites(
-        IReadOnlyList<LibrarySiteIdentity> sites, int? unidentified = null)
-        => new([], sites, null, unidentified);
+        => new(scenes, unidentified);
 
     public IAsyncEnumerable<string> SceneIdentities(
-        WhisparrGeneration generation, CancellationToken ct)
+        MetadataSource source, CancellationToken ct)
         => Streamed(_scenes, ct);
 
     // Every scene this stub holds, under the one folder it puts them in, named for its identifier so
     // a case can pair a listing row against it.
     public IAsyncEnumerable<LibraryFileIdentity> FileIdentitiesIn(
-        string coveFolder, WhisparrGeneration generation, CancellationToken ct)
+        string coveFolder, MetadataSource source, CancellationToken ct)
         => Streamed(
             [.. _byFolder
                 .Where(row => row.RemoteId is not null && row.Folder == coveFolder)
@@ -61,7 +51,7 @@ internal sealed class StubLibraryIdentities : ILibrarySceneIdentityPort
 
     // One file per scene, named after the identifier, in the folder that scene is carried under.
     public IAsyncEnumerable<string> SceneFilePathsUnder(
-        string remoteId, WhisparrGeneration generation, string coveRoot, CancellationToken ct)
+        string remoteId, MetadataSource source, string coveRoot, CancellationToken ct)
         => Streamed(
             [.. _byFolder
                 .Where(row => row.RemoteId == remoteId && row.Folder is not null)
@@ -69,32 +59,18 @@ internal sealed class StubLibraryIdentities : ILibrarySceneIdentityPort
             ct);
 
     public IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
-        WhisparrGeneration generation, IReadOnlyList<string> rootOrder, CancellationToken ct)
+        MetadataSource source, IReadOnlyList<string> rootOrder, CancellationToken ct)
         => Streamed(_byFolder, ct);
 
-    public IAsyncEnumerable<LibrarySiteIdentity> SiteIdentities(
-        WhisparrGeneration generation, CancellationToken ct)
-        => Streamed(_sites, ct);
-
-    public Task<int> CountUnidentifiedAsync(WhisparrGeneration generation, CancellationToken ct)
+    public Task<int> CountUnidentifiedAsync(MetadataSource source, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Answer(_unidentifiedScenes, "scene");
-    }
-
-    public Task<int> CountUnidentifiedSitesAsync(
-        WhisparrGeneration generation, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        return Answer(_unidentifiedSites, "site");
-    }
-
-    private static Task<int> Answer(int? given, string kind)
-        => given is { } count
+        return _unidentifiedScenes is { } count
             ? Task.FromResult(count)
             : throw new InvalidOperationException(
-                $"This library was given no unidentified {kind} count, so nothing under test should "
+                "This library was given no unidentified scene count, so nothing under test should "
                     + "be reading one.");
+    }
 
     private static async IAsyncEnumerable<T> Streamed<T>(
         IEnumerable<T> identities, [EnumeratorCancellation] CancellationToken ct)

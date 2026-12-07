@@ -35,7 +35,7 @@ public sealed class AddDefaultsProjectorTests
         Assert.Null(resolved.Defaults);
     }
 
-    // A fresh instance is exactly this case, and v3's add then answers a conflict carrying a full
+    // A fresh instance is exactly this case, and an add then answers a conflict carrying a full
     // stack trace.
     [Fact]
     public void AnEmptyRootFolderListRefusesAndComposesNothing()
@@ -88,7 +88,7 @@ public sealed class AddDefaultsProjectorTests
         Assert.Equal("/config/library", resolved.Defaults?.RootFolderPath);
     }
 
-    // v3 accepts a zero profile id and echoes it back. An entity stored with it monitors and can
+    // The instance accepts a zero profile id and echoes it back. An entity stored with it monitors and can
     // never acquire anything, so no answer from the instance reveals the mistake.
     [Theory]
     [InlineData(ZeroFirstProfile)]
@@ -148,7 +148,7 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(MonitorRefusalKind.None, view.Refusal);
         var add = Assert.Single(Acts(host));
-        Assert.Equal(nameof(IWhisparrStudioActing.AddMonitoredStudioAsync), add.Verb);
+        Assert.Equal(nameof(IWhisparrClient.AddMonitoredStudioAsync), add.Verb);
         Assert.Equal(4, add.Defaults?.QualityProfileId);
         Assert.Equal("/config/library", add.Defaults?.RootFolderPath);
     }
@@ -202,7 +202,7 @@ public sealed class AddDefaultsProjectorTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrSceneStatusReading.ReadSceneByRemoteIdAsync),
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
                 MonitorHost.Json(200, "[]"))
             .Answering(offeringNothing, MonitorHost.Json(200, EmptyList));
         var studioId = await host.SeedStudioAsync(
@@ -222,9 +222,9 @@ public sealed class AddDefaultsProjectorTests
     public async Task AnEntityTheInstanceAlreadyHoldsIsNeverReadForDefaults()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(200, """{"id":1,"foreignId":"x","monitored":false}"""),
             MonitorHost.Json(200, """{"id":1,"foreignId":"x","monitored":true}"""));
         var studioId = await host.SeedStudioAsync(

@@ -1,8 +1,8 @@
 // A redelivery of a scene Cove already holds leaves a user's title and the item's one identity row
 // alone, where Cove has no metadata source configured at all.
 //
-// That an imported item carries its identity at all is asserted on both generations by
-// import-webhook.shared.spec.mjs. What is left here is the second delivery, which that scenario does
+// That an imported item carries its identity at all is asserted by import-webhook.spec.mjs. What is
+// left here is the second delivery, which that scenario does
 // not make: the first delivery below is the arrangement, and the reads taken between the two are
 // what the redelivery is compared against.
 //
@@ -33,8 +33,9 @@ import {
 } from "../../lib/contract.mjs";
 import { callbackSecret, deliveredRemoteId, deliveryNaming, videosIn } from "../../lib/steps.mjs";
 
-// Transcribed by hand from the extension's own constant for the source v3 identifies against. This
-// is what the stamp falls back to where the host is configured with no source, which it is here.
+// Transcribed by hand from the extension's own constant for the source the fixture instance is locked
+// to. This is what the stamp falls back to where the host is configured with no source, which it is
+// here.
 const STASHDB_ENDPOINT = "https://stashdb.org/graphql";
 
 const IMPORT_BUDGET_MS = 120_000;
@@ -45,13 +46,11 @@ const test = base.extend({
 
 async function configure(api, whisparr) {
   const saved = await api.put(SETTINGS_ROUTE, {
-    selectedGeneration: "v3",
-    v3: {
-      address: whisparr.v3.internalBaseUrl,
+    connection: {
+      address: whisparr.internalBaseUrl,
       keyWrite: "replace",
       apiKey: whisparr.apiKey,
     },
-    v2: null,
   });
   expect(saved.status, `saving settings failed: ${saved.text.slice(0, 300)}`).toBe(200);
 }
@@ -88,11 +87,10 @@ test("a redelivery leaves a user's title and the item's one identity row alone, 
 
   const whisparr = await startWhisparr({
     network: isolatedHarness.container.getNetworkNames()[0],
-    generations: ["v3"],
   });
 
   try {
-    await registerRootFolder(whisparr.v3.container, whisparr.apiFor("v3"), "v3", WHISPARR_ROOT);
+    await registerRootFolder(whisparr.container, whisparr.api, WHISPARR_ROOT);
     await configure(api, whisparr);
     const secret = await callbackSecret(api);
 
@@ -123,9 +121,9 @@ test("a redelivery leaves a user's title and the item's one identity row alone, 
     ).toBe(true);
 
     const asWhisparr = createApiClient(() => isolatedHarness.baseUrl, undefined, {
-      headers: { [SECRET_HEADER]: secret, "User-Agent": USER_AGENT.v3 },
+      headers: { [SECRET_HEADER]: secret, "User-Agent": USER_AGENT },
     });
-    const body = deliveryNaming("v3", { path: `${WHISPARR_ROOT}/${tail}`, size: size });
+    const body = deliveryNaming({ path: `${WHISPARR_ROOT}/${tail}`, size: size });
 
     const delivered = await asWhisparr.post(CALLBACK_ROUTE, body);
     expect(
@@ -151,7 +149,7 @@ test("a redelivery leaves a user's title and the item's one identity row alone, 
     expect(
       imported.remoteIds,
       "the item arrived without its identity, so the redelivery below is not the subject",
-    ).toEqual([{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId("v3") }]);
+    ).toEqual([{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId() }]);
 
     // A title the user sets between the two deliveries. It has to survive the second, which it can
     // only do while the scene is never enriched twice.
@@ -183,7 +181,7 @@ test("a redelivery leaves a user's title and the item's one identity row alone, 
     expect(
       afterwards.remoteIds,
       "the redelivery added a second identity row for one source",
-    ).toEqual([{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId("v3") }]);
+    ).toEqual([{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId() }]);
     expect(await videosIn(api), "the redelivery created a second item").toHaveLength(1);
   } finally {
     await whisparr.stop();

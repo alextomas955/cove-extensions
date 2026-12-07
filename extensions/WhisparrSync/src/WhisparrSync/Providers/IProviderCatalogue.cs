@@ -141,41 +141,6 @@ public sealed record ProviderIdentityLookup
         => new(providerEntityId, false, true);
 }
 
-/// <summary>The number a provider issues for one site, or why it issues none.</summary>
-/// <remarks>
-/// A read that never arrived issues no number and states no absence. The two are held apart so an
-/// implementation cannot answer one for the other. A rate-limited read is not-reached: counted as a
-/// site the provider names none for, a throttled site would move silently into the column of sites
-/// nothing is held for.
-/// </remarks>
-public sealed record ProviderSiteNumber
-{
-    private ProviderSiteNumber(int? number, bool wasReached)
-    {
-        Number = number;
-        WasReached = wasReached;
-    }
-
-    public int? Number { get; }
-
-    // The provider answered, whatever it answered.
-    public bool WasReached { get; }
-
-    public static ProviderSiteNumber NotReached { get; } = new(null, false);
-
-    public static ProviderSiteNumber NamesNone { get; } = new(null, true);
-
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="number"/> is not positive. Zero is no identifier on either provider, and a
-    /// caller handed one would address a row by it.
-    /// </exception>
-    public static ProviderSiteNumber Numbered(int number)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
-        return new ProviderSiteNumber(number, true);
-    }
-}
-
 /// <summary>The metadata provider Cove is configured with, as this product reads it.</summary>
 /// <remarks>
 /// No member takes a caller-supplied path, verb or query string, so aiming the stored credential at
@@ -223,27 +188,6 @@ public interface IProviderCatalogue
     /// </remarks>
     Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct);
-
-    /// <summary>
-    /// The provider's own numeric id for the scene <paramref name="providerSceneId"/> names, or null
-    /// where it has none for it.
-    /// </summary>
-    /// <remarks>
-    /// One read per scene, nothing held between calls: a cache here would answer for a source the
-    /// host was reconfigured away from. Null and a refusal are not distinguished, so a scene reads
-    /// as unnumbered in both cases.
-    /// </remarks>
-    Task<int?> ResolveNumericSceneIdAsync(string providerSceneId, CancellationToken ct);
-
-    /// <summary>
-    /// The provider's own numeric id for the site <paramref name="providerSiteId"/> names.
-    /// </summary>
-    /// <remarks>
-    /// One read per site, nothing held between calls: a cache here would answer for a source the
-    /// host was reconfigured away from. A provider that issues no number of its own answers
-    /// <c>ProviderSiteNumber.None</c> without sending anything.
-    /// </remarks>
-    Task<ProviderSiteNumber> ResolveNumericSiteIdAsync(string providerSiteId, CancellationToken ct);
 
     /// <summary>
     /// The facet menus this provider fills for the <paramref name="kind"/> entity

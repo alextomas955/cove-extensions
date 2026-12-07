@@ -1,13 +1,11 @@
-using WhisparrSync.Contracts;
-
 namespace WhisparrSync.Import;
 
 /// <summary>
 /// The library roots a Whisparr instance declares for itself.
 /// </summary>
 /// <remarks>
-/// Neither generation's import delivery names a root folder under any spelling, so the roots are
-/// read from the instance to resolve a reported path against the host's library.
+/// An import delivery names no root folder under any spelling, so the roots are read from the
+/// instance to resolve a reported path against the host's library.
 /// <para>
 /// Answers from a shared reading rather than asking per call. A delivery arrives per file, so an
 /// outbound request per call would be a per-file cost on an input the size of the library.
@@ -16,7 +14,7 @@ namespace WhisparrSync.Import;
 public interface IReportedRootPort
 {
     /// <summary>
-    /// The roots <paramref name="generation"/>'s configured instance declares, an empty list where
+    /// The roots the configured instance declares, an empty list where
     /// it declares none, or null where the list could not be established at all.
     /// </summary>
     /// <remarks>
@@ -27,5 +25,5 @@ public interface IReportedRootPort
     /// established, and a caller can draw no containment conclusion from a list nobody read.
     /// </para>
     /// </remarks>
-    Task<IReadOnlyList<string>?> ReadAsync(WhisparrGeneration generation, CancellationToken ct);
+    Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct);
 }

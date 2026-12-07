@@ -118,7 +118,7 @@ test("the answered reading is drawn on the card, and a row with none says it is 
   const drawn = await rendered(createElement(WhisparrStudioCardBadge, { studio: HOST_OBJECT }));
   expect(drawn.textContent).not.toBe("");
 
-  // The library holds no id the connected generation could name the studio by, so the instance was
+  // The library holds no id Whisparr could name the studio by, so the instance was
   // never asked. Left blank, the card could not be told from one whose read is still in flight.
   answering([{ coveId: 8, reading: null }]);
   const unlinked = await rendered(

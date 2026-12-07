@@ -3,7 +3,7 @@ import type { WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
 
 /**
  * `working` while a run this browser started is still working the card through, `state` for what
- * the instance holds, `notLinked` where the library holds no link this generation could name the
+ * the instance holds, `notLinked` where the library holds no link Whisparr could name the
  * entity by, and null while the read is still in flight, where the page could not be answered for,
  * or where this one card's own read established nothing.
  */

@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace WhisparrSync.Whisparr;
 
-// Where an entity's registration is moved to, as both generations spell it.
+// Where an entity's registration is moved to, as the instance spells it.
 //
 // The instance derives the root from the path, so the path is what relocates an entity and a root
 // folder changed on its own is accepted and relocates nothing. The root is sent beside it to state

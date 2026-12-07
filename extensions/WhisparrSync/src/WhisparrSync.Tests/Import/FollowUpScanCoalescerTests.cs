@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -215,14 +215,13 @@ public sealed class FollowUpScanCoalescerTests
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(
-                        WhisparrGeneration.V3, "Download", reportedPath, ReportedSize, null),
+                        MetadataSource.StashDb, "Download", reportedPath, ReportedSize, null),
                     TestContext.Current.CancellationToken);
     }
 
     private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
     {
-        public Task<IReadOnlyList<string>?> ReadAsync(
-            WhisparrGeneration generation, CancellationToken ct)
+        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 

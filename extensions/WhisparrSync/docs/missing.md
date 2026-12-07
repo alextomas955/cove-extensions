@@ -4,10 +4,9 @@ title: Browse what you do not own
 sidebar_position: 4
 ---
 
-Whisparr Sync adds a **Missing** tab to a studio page in Cove, and to a performer page where the
-connected instance is Whisparr v3 (Eros). It lists the scenes your Whisparr knows about for that
-entity and your library does not hold, tells you whether Whisparr is monitoring each one, and lets
-you mark them wanted.
+Whisparr Sync adds a **Missing** tab to studio and performer pages in Cove. It lists the scenes your
+Whisparr knows about for that entity and your library does not hold, tells you whether Whisparr is
+monitoring each one, and lets you mark them wanted.
 
 A tag page carries no Missing tab. A tag names no entity Whisparr holds a catalogue under, so there
 is nothing to list it against.
@@ -25,15 +24,12 @@ the name. Cove asks for that number when the page loads, so it is there before y
 and takes out the ones your library already holds. Your metadata source is not asked for a scene
 list at all.
 
-How the instance answers depends on the generation:
+Whisparr lists a studio's or a performer's own works. It holds those only for an entity it has been
+told about, which the tab offers to do; see below.
 
-- **Whisparr v3 (Eros)** lists a studio's or a performer's own works. It holds those only for an
-  entity it has been told about, which the tab offers to do; see below.
-- **Whisparr v2** lists a site's scenes. It has no performer entity, so a performer page has nothing
-  to ask about there.
-
-Cove's metadata source is still what says which scene in Whisparr is which video in your library, so
-one has to be configured under Settings → Scraping → Metadata servers. If Cove names none, the tab
+Your Whisparr uses one metadata source, StashDB or ThePornDB, and the tab follows it. That source is
+what says which scene in Whisparr is which video in your library, so Cove must also have it
+configured under Settings → Scraping → Metadata servers. If Cove names none, the tab
 says so and names the setting to fill in.
 
 ## An entity Whisparr does not have yet
@@ -52,18 +48,17 @@ until you select a row, and leaving the panel sends nothing.
 
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
 three. A performer gets **Track only** and **All scenes**, because Whisparr expresses no
-future-only option for a performer. On Whisparr v2 a performer gets **Track only** alone, since v2
-addresses no performer.
+future-only option for a performer.
 
 **All scenes asks you to confirm.** The confirmation says that it marks every scene Whisparr
-already lists as wanted, which spends indexer traffic and disk, and on Whisparr v3 (Eros) that
-narrowing the scope back later does not undo it. Cancel and nothing is sent.
+already lists as wanted, which spends indexer traffic and disk, and that narrowing the
+scope back later does not undo it. Cancel and nothing is sent.
 
 After **Track only** you monitor what you choose, one scene at a time or as a selection. The two
 monitor rows do the same thing as the Whisparr button beside the entity's name; see
 [Monitor a studio or a performer](./monitoring.md).
 
-If Cove holds no StashDB id for the entity on v3, or no ThePornDB id on v2, the tab says that
+If Cove holds no id for the entity from the metadata source your Whisparr uses, the tab says that
 instead: Whisparr cannot be told which entity it is, so there is nothing to add.
 
 ## What the number means
@@ -102,7 +97,7 @@ One pill on each card says what your Whisparr holds for that scene:
 Every scene on this tab is one Whisparr already has an entry for, since the list is Whisparr's own,
 so no card reads "not added" and none reads an unknown status.
 
-A scene you excluded in Whisparr v3 (Eros) is not on the list at all, so there is no pill for it.
+A scene you excluded in Whisparr is not on the list at all, so there is no pill for it.
 
 ## Open a scene at its source
 
@@ -114,7 +109,7 @@ This works on both sources. Each one shows its scenes only to a reader signed in
 link without an account there and you land on that site's sign-in page instead of the scene.
 
 A card whose Whisparr entry carries no cover takes one from your metadata source. This works where
-Cove is configured with ThePornDB; a Cove configured with StashDB keeps the placeholder tile. A
+your Whisparr uses ThePornDB. Where it uses StashDB, the card keeps the placeholder tile. A
 scene neither your Whisparr nor your metadata source holds a picture for keeps the placeholder too.
 
 ## What each card's two buttons do
@@ -134,22 +129,6 @@ failure: mark the scene wanted first, then search.
 
 Both buttons need permission to configure extensions. Reading the tab needs Cove's **Videos** view
 permission (`videos.read`).
-
-## What Whisparr v2 can do here
-
-Whisparr v2 keeps a row per scene under a site, so the tab lists a site's scenes and each card reads
-the state Whisparr holds for it. What v2 cannot do here:
-
-- **A performer page has nothing to ask about.** v2 has no performer entity, so only studio pages
-  carry a usable list.
-- **A card's Monitor and Search are refused.** Both are built on the v3 route that adds a scene to
-  the catalogue, and v2 needs neither: the scene is already in its catalogue. Pressing either says
-  the action is available on Whisparr v3 (Eros), and your instance is never asked.
-- **A selection's Monitor and the toolbar's Monitor all** are refused for the same reason.
-- v2 keeps no scene exclusions, so a scene you excluded elsewhere is still listed.
-
-Monitoring a whole studio is not affected. That lives on the Whisparr button beside the entity's
-name. See [Monitor a studio or a performer](./monitoring.md).
 
 ## Act on several scenes at once
 
@@ -223,7 +202,7 @@ looking at. Changing any of them takes you back to the first page.
 
 **The tab leaves out a control the source cannot honour. It does not show one greyed out.** An
 absence is the answer rather than a fault, and which controls are absent depends on which metadata
-source your Whisparr generation reads from.
+source your Whisparr uses.
 
 - **A sort one source does not declare.** Title A-Z is offered on StashDB and not on ThePornDB,
   which declares no title ordering.
@@ -253,7 +232,6 @@ need something changed.
 | No Whisparr instance is connected.                                                     | Connect one on the Whisparr Sync settings tab.                               |
 | No metadata source is set up.                                                          | Add one under Settings → Scraping → Metadata servers.                        |
 | The source has no id for this entity.                                                  | Check the entity's link chips in Cove. An exact name match is tried as well. |
-| The connected Whisparr keeps no per-scene records.                                     | Nothing. The list is complete and no status is available on that generation. |
 | No titles match that search.                                                           | Clear the search.                                                            |
 | No scenes match these filters.                                                         | Clear the filters.                                                           |
 | You own every scene the source lists for this entity.                                  | Nothing.                                                                     |

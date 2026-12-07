@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 
@@ -112,8 +111,8 @@ public sealed class TreeReconcileStepTests
                 files[0].Path)!,
             LinkOutcome.Linked);
 
-        await step.BuildAsync(CoveRoot, WhisparrGeneration.V3, RemoteId, Streamed(files), TestCt);
-        await step.BuildAsync(CoveRoot, WhisparrGeneration.V3, Beside, Streamed(files), TestCt);
+        await step.BuildAsync(CoveRoot, RemoteId, Streamed(files), TestCt);
+        await step.BuildAsync(CoveRoot, Beside, Streamed(files), TestCt);
 
         Assert.Equal([TreeRoot], port.IgnoredTrees);
         Assert.Equal(
@@ -164,7 +163,6 @@ public sealed class TreeReconcileStepTests
 
         var built = await new TreeReconcileStep(port).BuildAsync(
             CoveRoot,
-            WhisparrGeneration.V3,
             RemoteId,
             ReadThatStops(files[0].Path, stopping),
             stopping.Token);
@@ -174,14 +172,14 @@ public sealed class TreeReconcileStepTests
     }
 
     private static string TreeRoot
-        => TreePathGuard.TreeRootUnder(CoveRoot, WhisparrGeneration.V3)!;
+        => TreePathGuard.TreeRootUnder(CoveRoot)!;
 
     private static string? EntityFolder => TreePathGuard.EntityFolderIn(TreeRoot, RemoteId);
 
     private static Task<TreeBuild> BuildAsync(
         RecordingTreeLinkPort port, IReadOnlyList<PlacedFile> files)
         => new TreeReconcileStep(port)
-            .BuildAsync(CoveRoot, WhisparrGeneration.V3, RemoteId, Streamed(files), TestCt);
+            .BuildAsync(CoveRoot, RemoteId, Streamed(files), TestCt);
 
     // The run stopped while the entity's files were being read.
     private static async IAsyncEnumerable<string> ReadThatStops(

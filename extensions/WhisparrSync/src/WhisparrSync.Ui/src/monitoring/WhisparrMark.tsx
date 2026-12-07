@@ -1,32 +1,23 @@
 /**
- * Whisparr's own mark, inline, for whichever generation the connected instance answered with.
+ * Whisparr's own mark, inline.
  *
- * Each mark is that product's own `logo.svg` reduced to its shape set, with coordinates cut to
- * three decimals. Inline rather than an asset, because an asset needs a URL this bundle cannot rely
+ * The mark is the product's own `logo.svg` reduced to its shape set, with coordinates cut to three
+ * decimals. Inline rather than an asset, because an asset needs a URL this bundle cannot rely
  * on, and a bundle's CSS is page-global in this host.
  *
  * The mark carries no accessible name. A filled two-tone disc cannot inherit `currentColor`, so it
  * cannot signal a state either, and the control that draws it owns both the name and the state.
  */
-import type { ReactElement } from "react";
-
-import type { WhisparrGeneration } from "../wire";
-
-// Both products draw the letterform from the same coordinates through the same matrix, so only the
-// fill differs. The matrix carries the scale and the shear.
+// The matrix carries the scale and the shear.
 const LETTERFORM_TRANSFORM =
   "matrix(7.986133, 0.000461, -0.135944, 8.98858, -961.198181, -1658.144775)";
 const LETTERFORM =
   "M 143.133 291.96 Q 141.207 291.96 141.821 289.499 Q 142.408 287.145 145.241 283.507 L 173.308 253.761 Q 186.246 240.065 193.035 231.291 Q 199.823 222.517 200.73 218.879 Q 201.157 217.167 200.086 216.311 Q 199.016 215.455 197.384 215.134 Q 195.752 214.813 194.254 214.813 Q 185.159 214.813 166.12 225.941 Q 160.746 229.044 155.933 232.896 Q 151.121 236.748 146.71 241.135 Q 138.103 249.909 136.609 255.901 Q 135.461 260.502 139.501 261.465 Q 141 261.893 143.033 261.893 Q 146.885 261.893 151.217 259.967 Q 155.549 258.041 159.934 255.045 Q 163.303 252.691 163.731 252.691 Q 164.159 252.691 163.865 253.44 Q 162.663 255.687 159.695 257.72 Q 156.727 259.753 152.89 261.411 Q 149.052 263.07 145.348 263.979 Q 141.644 264.889 138.969 264.889 Q 134.689 264.889 132.026 262.695 Q 129.362 260.502 130.43 256.222 Q 132.057 249.695 142.028 240.172 Q 151.599 230.97 164.086 223.801 Q 169.22 220.805 175.785 218.076 Q 182.351 215.348 188.783 213.582 Q 195.215 211.817 199.923 211.817 Q 208.376 211.817 206.989 217.381 Q 205.308 224.122 191.035 240.6 Q 181.038 251.942 165.373 267.564 Q 152.408 280.511 152.301 280.511 Q 152.622 280.511 165.32 269.49 Q 173.127 262.642 179.878 257.238 Q 186.628 251.835 192.243 247.769 Q 194.997 245.736 198.967 242.686 Q 202.938 239.637 208.231 235.571 Q 212.83 232.147 217.108 229.365 Q 221.386 226.583 224.382 226.583 Q 227.485 226.583 228.075 228.081 Q 215.19 240.279 202.228 257.934 Q 192.981 270.56 191.353 277.087 Q 190.393 280.939 191.999 282.651 Q 193.605 284.363 196.922 284.363 Q 200.56 284.363 205.08 282.33 Q 209.599 280.297 214.358 277.087 Q 219.118 273.877 223.422 270.346 Q 238.822 257.934 249.699 243.489 Q 258.198 232.147 259.879 225.406 Q 260.039 224.764 260.119 224.229 Q 260.199 223.694 260.198 223.266 Q 257.951 223.266 255.97 220.912 Q 254.685 219.628 255.032 218.237 Q 255.352 216.953 256.636 216.097 Q 257.919 215.241 259.31 215.241 Q 261.343 215.241 261.853 217.06 Q 262.067 217.916 263.031 219.2 Q 263.674 220.056 263.46 220.484 Q 263.862 221.447 265.36 221.447 Q 266.858 221.447 268.516 220.163 Q 270.173 218.879 271.778 218.879 Q 272.634 218.879 272.474 219.521 Q 272.181 220.698 269.881 221.768 Q 268.624 222.517 267.073 222.731 Q 266.19 222.838 265.321 222.891 Q 264.451 222.945 263.649 222.731 Q 263.866 227.011 263.359 229.044 Q 261.225 237.604 249.704 251.193 Q 243.931 258.041 237.167 264.14 Q 230.404 270.239 222.543 275.589 Q 206.875 286.503 196.817 286.503 Q 185.796 286.503 188.357 276.231 Q 189.557 271.416 193.124 265.263 Q 196.691 259.111 200.994 253.012 L 212.886 236.213 Q 207.271 239.851 203.755 242.151 Q 200.239 244.452 197.859 246.057 Q 195.48 247.662 193.301 249.32 Q 191.122 250.979 188.074 253.333 Q 184.732 256.008 178.997 260.983 Q 173.263 265.959 165.43 273.342 L 149.23 288.536 Q 147.84 289.82 146.182 290.89 Q 144.524 291.96 143.133 291.96 Z";
 
-function Letterform({ fill }: Readonly<{ fill: string }>) {
-  return <path fill={fill} transform={LETTERFORM_TRANSFORM} d={LETTERFORM} />;
-}
-
-const V3_MARK = (
+const MARK = (
   <>
     <ellipse cx="600" cy="600" rx="566" ry="566" fill="#241c1f" stroke="#333333" strokeWidth="60" />
-    <Letterform fill="#170b28" />
+    <path fill="#170b28" transform={LETTERFORM_TRANSFORM} d={LETTERFORM} />
     <path
       fill="#7137c8"
       d="M 545.501,1131.799 C 419.733,1118.652 295.311,1056.868 210.611,965.501 l -22.852,-24.651 75.34,-78.117 C 407.205,713.315 496.644,627.05 562.5,573.957 c 30.832,-24.857 130.232,-97.091 131.651,-95.671 0.724,0.724 -19.089,32.95 -44.029,71.612 -84.978,131.731 -122.688,199.922 -139.418,252.109 -24.219,75.545 -7.895,111.394 52.756,115.864 61.991,4.568 142.609,-36.337 257.672,-130.739 106.617,-87.473 215.672,-219.652 267.121,-323.759 20.045,-40.562 17.971,-40.939 29.578,5.378 20.172,80.491 21.187,169.949 2.854,251.541 -24.462,108.87 -88.925,214.285 -175.447,286.904 -112.624,94.528 -256.98,139.526 -399.737,124.604 z"
@@ -50,36 +41,7 @@ const V3_MARK = (
   </>
 );
 
-const V2_MARK = (
-  <>
-    <ellipse cx="600" cy="600" rx="566" ry="566" fill="#ff69b4" stroke="#333333" strokeWidth="60" />
-    <Letterform fill="#333333" />
-  </>
-);
-
-// Total by type, so a generation added to the wire enum fails this build rather than drawing
-// whatever the last branch returned.
-const MARK: Record<NonNullable<WhisparrGeneration>, ReactElement> = {
-  v3: V3_MARK,
-  v2: V2_MARK,
-};
-
-export function WhisparrMark({
-  generation,
-  className,
-}: Readonly<{
-  /**
-   * Undefined until the entity's own read has answered, and null where nothing is connected. Either
-   * way nothing is drawn: the mark names its generation by its colour, so one painted before the
-   * generation is known could show the wrong product.
-   */
-  generation: WhisparrGeneration | null | undefined;
-  className?: string;
-}>) {
-  if (generation === undefined || generation === null) {
-    return null;
-  }
-
+export function WhisparrMark({ className }: Readonly<{ className?: string }>) {
   return (
     <svg
       viewBox="0 0 1200 1200"
@@ -88,7 +50,7 @@ export function WhisparrMark({
       focusable="false"
       role="presentation"
     >
-      {MARK[generation]}
+      {MARK}
     </svg>
   );
 }

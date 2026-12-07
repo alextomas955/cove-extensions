@@ -65,19 +65,10 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null)
         {
             return TypedResults.Ok(
                 new MissingBulkEnqueued(null, MissingRefusalKind.NoInstanceConnected));
-        }
-
-        // A generation registering no scene add has no implementation to hand over, so there is
-        // nothing to compose and no run to start.
-        if (target.Reads is not IWhisparrMissingSceneActing)
-        {
-            return TypedResults.Ok(
-                new MissingBulkEnqueued(null, MissingRefusalKind.WhisparrKeepsNoSceneRecords));
         }
 
         return TypedResults.Ok(
@@ -168,7 +159,7 @@ public sealed partial class WhisparrSync
             return null;
         }
 
-        var context = await ResolveMissingContextAsync(
+        var (context, _) = await ResolveMissingContextAsync(
                 services.GetRequiredService<WhisparrAccess>(),
                 services.GetRequiredService<ProviderEndpointPort>(),
                 ct)

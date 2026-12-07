@@ -11,7 +11,7 @@ namespace WhisparrSync.Tests.Whisparr;
 // was well formed, so success is reported where a re-read of the list found the address sent.
 public sealed class RegistrationIdempotencyTests
 {
-    private static readonly Uri Instance = new("http://whisparr-v3:6969/");
+    private static readonly Uri Instance = new("http://whisparr:6969/");
     private const string ApiKey = "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c";
     private const string Secret = "not-a-real-secret";
     private const string Address = "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback";
@@ -115,7 +115,7 @@ public sealed class RegistrationIdempotencyTests
         var client = ClientAnswering(
             listBefore: ListHolding(Address), listAfter: ListHolding(Address));
         client.Answering(
-            nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrCore.Json(202, "{}"));
+            nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrClient.Json(202, "{}"));
 
         var outcome = await new NotificationPort(new FixedInstanceFactory(client), NullLogger.Instance)
             .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
@@ -126,15 +126,15 @@ public sealed class RegistrationIdempotencyTests
         Assert.Equal(Address, outcome.StoredAddress);
     }
 
-    // The refusal entry here is given the other generation's key set and ordering, so a branch on
-    // the entry's shape would miss it.
+    // The refusal entry here is given a key set and ordering of its own, so a branch on the entry's
+    // shape would miss it.
     [Fact]
     public async Task ADuplicateNameRefusalIsReadOffThePropertyAndErrorCode()
     {
         var client = ClientAnswering(listBefore: "[]", listAfter: "[]");
         client.Answering(
             nameof(IWhisparrClient.CreateNotificationAsync),
-            RecordingWhisparrCore.Json(
+            RecordingWhisparrClient.Json(
                 400,
                 """
                 [{"formattedMessageArguments":[],"severity":"error","errorCode":"PredicateValidator",
@@ -151,14 +151,10 @@ public sealed class RegistrationIdempotencyTests
             outcome.Refusal);
     }
 
-    [Theory]
-    [InlineData(WhisparrGeneration.V3, "headers")]
-    [InlineData(WhisparrGeneration.V2, "username password")]
-    public async Task TheRegistrationCarriesTheSecretInTheFieldsThatGenerationUses(
-        WhisparrGeneration generation, string expectedExtraFields)
+    [Fact]
+    public async Task TheRegistrationCarriesTheSecretInTheHeadersField()
     {
-        var client = ClientAnswering(
-            listBefore: "[]", listAfter: ListHolding(Address), generation: generation);
+        var client = ClientAnswering(listBefore: "[]", listAfter: ListHolding(Address));
 
         await new NotificationPort(new FixedInstanceFactory(client), NullLogger.Instance)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
@@ -169,7 +165,7 @@ public sealed class RegistrationIdempotencyTests
         var fields = (JsonArray)body["fields"]!;
 
         Assert.Equal(
-            $"url method {expectedExtraFields}".TrimEnd(),
+            "url method headers",
             string.Join(' ', fields.Select(field => field!["name"]!.GetValue<string>())));
         Assert.DoesNotContain(Secret, UrlFieldOf(body), StringComparison.Ordinal);
         Assert.Contains(Secret, body.ToJsonString(), StringComparison.Ordinal);
@@ -199,7 +195,7 @@ public sealed class RegistrationIdempotencyTests
         var client = ClientAnswering(listBefore: "[]", listAfter: ListHolding(Address));
         client.Answering(
             nameof(IWhisparrClient.ReadNotificationSchemaAsync),
-            RecordingWhisparrCore.Json(
+            RecordingWhisparrClient.Json(
                 200,
                 """
                 [{"implementation":"Webhook","implementationName":"An Echoed Name",
@@ -221,7 +217,8 @@ public sealed class RegistrationIdempotencyTests
     [Fact]
     public async Task AnInstanceHoldingNoRegistrationReadsAsNotRegistered()
     {
-        var client = new RecordingWhisparrV3Client(RecordingWhisparrCore.Json(200, "[]"));
+        var client = new RecordingWhisparrClient().Answering(
+            nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(200, "[]"));
 
         var outcome = await new NotificationPort(new FixedInstanceFactory(client), NullLogger.Instance)
             .ReadAsync(Bound(client), TestCt);
@@ -230,8 +227,6 @@ public sealed class RegistrationIdempotencyTests
         Assert.Null(outcome.StoredAddress);
     }
 
-    // The recorder for the generation, because the fields a registration carries come off the role
-    // the instance declares and the two generations declare different ones.
     // A reading is the instance's answer about its own list. An error, an unauthorised refusal or a
     // body that is not a list says nothing about whether the registration is there, and a caller
     // that recorded such an answer as an absence would report a registered instance as bare.
@@ -242,11 +237,11 @@ public sealed class RegistrationIdempotencyTests
     [InlineData(200, "{\"message\":\"not a list\"}")]
     public async Task AnAnswerThatIsNotAListSettlesNothing(int status, string body)
     {
-        var binding = new WhisparrBinding(WhisparrGeneration.V3, Instance, ApiKey);
-        var client = new RecordingWhisparrV3Client(RecordingWhisparrCore.Json(200, "[]"), binding);
+        var binding = new WhisparrBinding(Instance, ApiKey);
+        var client = new RecordingWhisparrClient(binding);
         client.Answering(
             nameof(IWhisparrClient.ListNotificationsAsync),
-            RecordingWhisparrCore.Json(status, body));
+            RecordingWhisparrClient.Json(status, body));
 
         var outcome = await new NotificationPort(new FixedInstanceFactory(client), NullLogger.Instance)
             .ReadAsync(binding, TestCt);
@@ -258,11 +253,11 @@ public sealed class RegistrationIdempotencyTests
     [Fact]
     public async Task AListWithoutThisProductsEntryReadsAsNotRegistered()
     {
-        var binding = new WhisparrBinding(WhisparrGeneration.V3, Instance, ApiKey);
-        var client = new RecordingWhisparrV3Client(RecordingWhisparrCore.Json(200, "[]"), binding);
+        var binding = new WhisparrBinding(Instance, ApiKey);
+        var client = new RecordingWhisparrClient(binding);
         client.Answering(
             nameof(IWhisparrClient.ListNotificationsAsync),
-            RecordingWhisparrCore.Json(200, """[{"id":3,"name":"Somebody Else","fields":[]}]"""));
+            RecordingWhisparrClient.Json(200, """[{"id":3,"name":"Somebody Else","fields":[]}]"""));
 
         var outcome = await new NotificationPort(new FixedInstanceFactory(client), NullLogger.Instance)
             .ReadAsync(binding, TestCt);
@@ -273,11 +268,11 @@ public sealed class RegistrationIdempotencyTests
     [Fact]
     public async Task AListHoldingThisProductsEntryReadsAsRegisteredAtItsAddress()
     {
-        var binding = new WhisparrBinding(WhisparrGeneration.V3, Instance, ApiKey);
-        var client = new RecordingWhisparrV3Client(RecordingWhisparrCore.Json(200, "[]"), binding);
+        var binding = new WhisparrBinding(Instance, ApiKey);
+        var client = new RecordingWhisparrClient(binding);
         client.Answering(
             nameof(IWhisparrClient.ListNotificationsAsync),
-            RecordingWhisparrCore.Json(200, ListHolding(Address)));
+            RecordingWhisparrClient.Json(200, ListHolding(Address)));
 
         var outcome = await new NotificationPort(new FixedInstanceFactory(client), NullLogger.Instance)
             .ReadAsync(binding, TestCt);
@@ -286,28 +281,25 @@ public sealed class RegistrationIdempotencyTests
         Assert.Equal(Address, outcome.StoredAddress);
     }
 
-    private static RecordingWhisparrCore ClientAnswering(
-        string listBefore, string listAfter, WhisparrGeneration generation = WhisparrGeneration.V3)
+    private static RecordingWhisparrClient ClientAnswering(
+        string listBefore, string listAfter)
     {
-        var binding = new WhisparrBinding(generation, Instance, ApiKey);
-        RecordingWhisparrCore client = generation == WhisparrGeneration.V2
-            ? new RecordingWhisparrV2Client(RecordingWhisparrCore.Json(200, "[]"), binding)
-            : new RecordingWhisparrV3Client(RecordingWhisparrCore.Json(200, "[]"), binding);
+        var client = new RecordingWhisparrClient(new WhisparrBinding(Instance, ApiKey));
         client.Answering(
             nameof(IWhisparrClient.ReadNotificationSchemaAsync),
-            RecordingWhisparrCore.Json(200, Schema));
+            RecordingWhisparrClient.Json(200, Schema));
         client.Answering(
             nameof(IWhisparrClient.ListNotificationsAsync),
-            RecordingWhisparrCore.Json(200, listBefore),
-            RecordingWhisparrCore.Json(200, listAfter));
+            RecordingWhisparrClient.Json(200, listBefore),
+            RecordingWhisparrClient.Json(200, listAfter));
         client.Answering(
-            nameof(IWhisparrClient.CreateNotificationAsync), RecordingWhisparrCore.Json(201, "{}"));
+            nameof(IWhisparrClient.CreateNotificationAsync), RecordingWhisparrClient.Json(201, "{}"));
         client.Answering(
-            nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrCore.Json(202, "{}"));
+            nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrClient.Json(202, "{}"));
         return client;
     }
 
-    private static WhisparrBinding Bound(RecordingWhisparrCore client) => client.Binding;
+    private static WhisparrBinding Bound(RecordingWhisparrClient client) => client.Binding;
 
     private static string? UrlFieldOf(JsonNode body)
         => ((JsonArray)body["fields"]!)

@@ -14,7 +14,7 @@ namespace WhisparrSync.Tests.Api;
 public sealed class SettingsEndpointTests
 {
     private const string StoredKey = "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f";
-    private const string StoredAddress = "http://whisparr-v3:6969";
+    private const string StoredAddress = "http://whisparr:6969";
     private const string ExtensionId = "com.alextomas955.whisparrsync";
     private const string CoveOrigin = "http://cove.example:8080";
     private static readonly DateTimeOffset Verified = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
@@ -23,24 +23,19 @@ public sealed class SettingsEndpointTests
     // Never verified and verified-then-failed are different answers, so the page can say which it
     // is holding.
     [Fact]
-    public async Task AReadAsAConfigureTierCallerAnswersWithTheStoredConnections()
+    public async Task AReadAsAConfigureTierCallerAnswersWithTheStoredConnection()
     {
         var (store, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredAddress, StoredKey);
+        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
         var writesBefore = store.SetCallCount;
 
         var view = await ReadAsync(options, credentials, Configure());
 
-        Assert.Equal(WhisparrGeneration.V3, view.SelectedGeneration);
-        Assert.Equal(StoredAddress, view.V3.Address);
-        Assert.True(view.V3.KeyIsSet);
-        Assert.Equal("3.3.8.1097", view.V3.RecordedVersion);
-        Assert.Equal(Verified, view.V3.VersionVerifiedAtUtc);
-        Assert.False(view.V2.KeyIsSet);
-        Assert.Equal("", view.V2.Address);
-        Assert.Null(view.V2.RecordedVersion);
-        Assert.Null(view.V2.VersionVerifiedAtUtc);
-        Assert.Null(view.V2.LastReachableAtUtc);
+        Assert.Equal(StoredAddress, view.Connection.Address);
+        Assert.True(view.Connection.KeyIsSet);
+        Assert.Equal("5.0.0.320", view.Connection.RecordedVersion);
+        Assert.Equal(Verified, view.Connection.VersionVerifiedAtUtc);
+        Assert.Equal(Verified, view.Connection.LastReachableAtUtc);
         Assert.Equal(writesBefore, store.SetCallCount);
     }
 
@@ -48,13 +43,13 @@ public sealed class SettingsEndpointTests
     public async Task AReadHoldingOnlyTheLibraryReadTierIsRefusedAndDisclosesNothing()
     {
         var (store, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredAddress, StoredKey);
+        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
 
         var result = await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), options, credentials, TestCt);
 
         Assert.Equal(403, StatusOf(result));
-        Assert.Empty(credentials.Reads);
+        Assert.Equal(0, credentials.Reads);
         Assert.Empty(store.GetKeys);
     }
 
@@ -65,22 +60,19 @@ public sealed class SettingsEndpointTests
 
         var view = await SaveAsync(
             options,
-            new RecordingCredentialPort().HoldingAddressOnly(WhisparrGeneration.V3, StoredAddress),
-            new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationSaveRequest("http://whisparr-somewhere-else:6969", KeyWriteSignal.Keep, null),
-                null));
+            new RecordingCredentialPort().HoldingAddressOnly(StoredAddress),
+            Saving("http://whisparr-somewhere-else:6969", KeyWriteSignal.Keep, null));
 
-        Assert.Equal("http://whisparr-somewhere-else:6969", view.V3.Address);
-        Assert.Null(view.V3.RecordedVersion);
-        Assert.Null(view.V3.VersionVerifiedAtUtc);
-        Assert.Null(view.V3.LastReachableAtUtc);
+        Assert.Equal("http://whisparr-somewhere-else:6969", view.Connection.Address);
+        Assert.Null(view.Connection.RecordedVersion);
+        Assert.Null(view.Connection.VersionVerifiedAtUtc);
+        Assert.Null(view.Connection.LastReachableAtUtc);
     }
 
     [Theory]
     [InlineData(StoredAddress)]
     [InlineData(StoredAddress + "/")]
-    [InlineData("HTTP://WHISPARR-V3:6969")]
+    [InlineData("HTTP://WHISPARR:6969")]
     [InlineData("  " + StoredAddress + "  ")]
     public async Task ASaveThatDoesNotMoveTheAddressKeepsTheReading(string address)
     {
@@ -88,36 +80,14 @@ public sealed class SettingsEndpointTests
 
         var view = await SaveAsync(
             options,
-            new RecordingCredentialPort().HoldingAddressOnly(WhisparrGeneration.V3, StoredAddress),
-            new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationSaveRequest(address, KeyWriteSignal.Keep, null),
-                null));
+            new RecordingCredentialPort().HoldingAddressOnly(StoredAddress),
+            Saving(address, KeyWriteSignal.Keep, null));
 
-        Assert.Equal("3.3.8.1097", view.V3.RecordedVersion);
-        Assert.Equal(Verified, view.V3.VersionVerifiedAtUtc);
+        Assert.Equal("5.0.0.320", view.Connection.RecordedVersion);
+        Assert.Equal(Verified, view.Connection.VersionVerifiedAtUtc);
         // Compared by the product's own rule: a save stores the address as it was typed, and case
         // is not an edit.
-        Assert.True(ConnectionTester.IsSameAddress(StoredAddress, view.V3.Address));
-    }
-
-    [Fact]
-    public async Task ASaveOfOneGenerationLeavesTheOtherAlone()
-    {
-        var (_, options) = await SeededAsync();
-
-        var view = await SaveAsync(
-            options,
-            new RecordingCredentialPort().HoldingAddressOnly(WhisparrGeneration.V3, StoredAddress),
-            new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V2,
-                null,
-                new WhisparrSyncGenerationSaveRequest("http://whisparr-v2:6969", KeyWriteSignal.Keep, null)));
-
-        Assert.Equal(WhisparrGeneration.V2, view.SelectedGeneration);
-        Assert.Equal("http://whisparr-v2:6969", view.V2.Address);
-        Assert.Equal(StoredAddress, view.V3.Address);
-        Assert.Equal("3.3.8.1097", view.V3.RecordedVersion);
+        Assert.True(ConnectionTester.IsSameAddress(StoredAddress, view.Connection.Address));
     }
 
     [Theory]
@@ -128,18 +98,15 @@ public sealed class SettingsEndpointTests
     public async Task ASaveCarryingNoKeyKeepsTheStoredOne(KeyWriteSignal signal, string? submitted)
     {
         var (_, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredAddress, StoredKey);
+        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
 
         var view = await SaveAsync(
             options,
             credentials,
-            new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationSaveRequest(StoredAddress, signal, submitted),
-                null));
+            Saving(StoredAddress, signal, submitted));
 
-        Assert.True(view.V3.KeyIsSet);
-        Assert.Equal(StoredKey, await credentials.ReadAsync(WhisparrGeneration.V3, TestCt));
+        Assert.True(view.Connection.KeyIsSet);
+        Assert.Equal(StoredKey, await credentials.ReadAsync(TestCt));
         Assert.All(credentials.Writes, write => Assert.Equal(CredentialWriteKind.Keep, write.Kind));
     }
 
@@ -147,22 +114,19 @@ public sealed class SettingsEndpointTests
     public async Task AnExplicitClearRemovesTheStoredKey()
     {
         var (_, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredAddress, StoredKey);
+        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
 
         var view = await SaveAsync(
             options,
             credentials,
-            new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V3,
-                new WhisparrSyncGenerationSaveRequest(StoredAddress, KeyWriteSignal.Clear, null),
-                null));
+            Saving(StoredAddress, KeyWriteSignal.Clear, null));
 
-        Assert.False(view.V3.KeyIsSet);
-        Assert.Null(await credentials.ReadAsync(WhisparrGeneration.V3, TestCt));
+        Assert.False(view.Connection.KeyIsSet);
+        Assert.Null(await credentials.ReadAsync(TestCt));
     }
 
     [Fact]
-    public async Task AReplacementIsWrittenAgainstTheGenerationItNames()
+    public async Task AReplacementIsWrittenAsTheKeyItCarries()
     {
         var (_, options) = await SeededAsync();
         var credentials = new RecordingCredentialPort();
@@ -170,19 +134,10 @@ public sealed class SettingsEndpointTests
         var view = await SaveAsync(
             options,
             credentials,
-            new WhisparrSyncSettingsSaveRequest(
-                WhisparrGeneration.V2,
-                null,
-                new WhisparrSyncGenerationSaveRequest("http://whisparr-v2:6969", KeyWriteSignal.Replace, "v2-key")));
+            Saving(StoredAddress, KeyWriteSignal.Replace, "a-new-key"));
 
-        Assert.True(view.V2.KeyIsSet);
-        Assert.False(view.V3.KeyIsSet);
-        Assert.Contains(
-            credentials.Writes,
-            write => write is (WhisparrGeneration.V2, CredentialWriteKind.Replace, "v2-key"));
-        Assert.DoesNotContain(
-            credentials.Writes,
-            write => write.Generation == WhisparrGeneration.V3 && write.Kind != CredentialWriteKind.Keep);
+        Assert.True(view.Connection.KeyIsSet);
+        Assert.Equal((CredentialWriteKind.Replace, "a-new-key"), Assert.Single(credentials.Writes));
     }
 
     // The competing writer is the production secret-position write, which a delivery arriving
@@ -193,7 +148,7 @@ public sealed class SettingsEndpointTests
     {
         var (_, options) = await SeededAsync();
         using var gate = new OptionsWriteGate();
-        var credentials = new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredAddress, StoredKey);
+        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
 
         var view = await RegisterAsync(
             options,
@@ -204,8 +159,8 @@ public sealed class SettingsEndpointTests
         // The blob first, then the answer: a handler that stored both and still answered from its
         // pre-network local would pass an answer-first assertion for the wrong reason.
         var stored = await options.LoadAsync(TestCt);
-        Assert.Equal(CallbackSecretPosition.Address, stored.V3?.LastCallbackSecretPosition);
-        Assert.Equal(RegistrationStatus.Registered, stored.V3?.CallbackRegistration);
+        Assert.Equal(CallbackSecretPosition.Address, stored.Connection?.LastCallbackSecretPosition);
+        Assert.Equal(RegistrationStatus.Registered, stored.Connection?.CallbackRegistration);
 
         Assert.Equal(RegistrationStatus.Registered, view.Status);
         Assert.Equal(CallbackSecretPosition.Address, view.LastEventSecretPosition);
@@ -231,62 +186,12 @@ public sealed class SettingsEndpointTests
         var view = await RegisterAsync(
             options,
             gate,
-            new RecordingCredentialPort().Holding(WhisparrGeneration.V3, StoredAddress, StoredKey),
+            new RecordingCredentialPort().Holding(StoredAddress, StoredKey),
             new DeliveringNotificationPort(options, gate, CallbackSecretPosition.OutOfBand),
             wouldLockDown);
 
         Assert.Equal(registrationIsSafe, view.RegistrationIsSafe);
         Assert.Equal(RegistrationStatus.Registered, view.Status);
-    }
-
-    // The field the manifest reads is filled at load, so without a refresh on save a generation
-    // switched through the page keeps the surfaces of the one before it until the extension loads
-    // again.
-    [Fact]
-    public async Task ASaveChangesWhatTheNextManifestReadRegistersOnTheSameInstance()
-    {
-        var (_, options) = await SeededAsync();
-        using var gate = new OptionsWriteGate();
-        var credentials = new RecordingCredentialPort();
-        var extension = WhisparrSyncFixture.Create();
-
-        await SaveOnAsync(extension, options, gate, credentials, WhisparrGeneration.V3);
-        var afterV3 = SlotsOf(extension);
-
-        await SaveOnAsync(extension, options, gate, credentials, WhisparrGeneration.V2);
-        var afterV2 = SlotsOf(extension);
-
-        Assert.Contains("video-card-content", afterV3);
-        Assert.DoesNotContain("video-card-content", afterV2);
-        Assert.Contains("studio-card-footer", afterV3);
-        Assert.Contains("studio-card-footer", afterV2);
-    }
-
-    private static IReadOnlyList<string> SlotsOf(global::WhisparrSync.WhisparrSync extension)
-        => [.. extension.GetUIManifest().Slots.Select(slot => slot.Slot)];
-
-    private static async Task SaveOnAsync(
-        global::WhisparrSync.WhisparrSync extension,
-        OptionsStore options,
-        OptionsWriteGate gate,
-        RecordingCredentialPort credentials,
-        WhisparrGeneration generation)
-    {
-        var credential = new WhisparrSyncGenerationSaveRequest(
-            "http://whisparr:6969", KeyWriteSignal.Replace, StoredKey);
-        var saved = await extension.SaveSettingsAsync(
-            new WhisparrSyncSettingsSaveRequest(
-                generation,
-                generation == WhisparrGeneration.V3 ? credential : null,
-                generation == WhisparrGeneration.V2 ? credential : null),
-            Configure(),
-            options,
-            gate,
-            credentials,
-            new FixedClock(Now),
-            TestCt);
-
-        Assert.Equal(generation, ValueOf<WhisparrSyncSettingsView>(saved).SelectedGeneration);
     }
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
@@ -305,10 +210,14 @@ public sealed class SettingsEndpointTests
         => ValueOf<WhisparrSyncSettingsView>(
             await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(principal, options, credentials, TestCt));
 
+    private static WhisparrSyncSettingsSaveRequest Saving(
+        string address, KeyWriteSignal signal, string? apiKey)
+        => new(new WhisparrSyncConnectionSaveRequest(address, signal, apiKey));
+
     private static async Task<WhisparrSyncSettingsView> SaveAsync(
         OptionsStore options, RecordingCredentialPort credentials, WhisparrSyncSettingsSaveRequest request)
         => ValueOf<WhisparrSyncSettingsView>(
-            await WhisparrSyncFixture.Create().SaveSettingsAsync(
+            await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
                 request,
                 Configure(),
                 options,
@@ -341,7 +250,7 @@ public sealed class SettingsEndpointTests
                     new RegistrationGate()),
                 TestCt));
 
-    // A v3 connection that has been tested once, and a v2 that has never been configured.
+    // A connection that has been tested once.
     private static async Task<(FakeStore Store, OptionsStore Options)> SeededAsync()
     {
         var store = new FakeStore();
@@ -349,10 +258,9 @@ public sealed class SettingsEndpointTests
         await options.SaveAsync(
             new WhisparrSyncOptions
             {
-                SelectedGeneration = WhisparrGeneration.V3,
-                V3 = new WhisparrSyncGenerationConnection
+                Connection = new WhisparrSyncConnection
                 {
-                    RecordedVersion = "3.3.8.1097",
+                    RecordedVersion = "5.0.0.320",
                     VersionVerifiedAtUtc = Verified,
                     LastReachableAtUtc = Verified,
                 },

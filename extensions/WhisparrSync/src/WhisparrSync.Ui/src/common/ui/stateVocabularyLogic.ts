@@ -64,7 +64,7 @@ export const FILE_MARKER: StateDescription = {
 };
 
 /**
- * A marker, not a state. The library holds no identifier the connected generation could name the
+ * A marker, not a state. The library holds no identifier Whisparr could name the
  * entity by, so the instance was never asked and reports nothing to be in a state about.
  */
 export const NOT_LINKED_MARKER: StateDescription = {

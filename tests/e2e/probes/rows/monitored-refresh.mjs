@@ -18,10 +18,10 @@
 import { attemptUntil } from "../../lib/poll.mjs";
 import { byText } from "../lib/ordering.mjs";
 
-const COMMAND_PATH = "/api/v3/command";
-const STUDIO_PATH = "/api/v3/studio";
-const QUALITY_PROFILE_PATH = "/api/v3/qualityprofile";
-const LOOKUP_PATH = "/api/v3/lookup/studio";
+const COMMAND_PATH = "/api/v5/command";
+const STUDIO_PATH = "/api/v5/studio";
+const QUALITY_PROFILE_PATH = "/api/v5/qualityprofile";
+const LOOKUP_PATH = "/api/v5/lookup/studio";
 
 // Narrow on purpose: the vendor answers a broad term with its largest catalogues, and this row wants
 // a subject it can afford to enumerate.
@@ -274,7 +274,7 @@ export const row = {
   label: "Whether a monitored catalogue refresh populates in full or stops short",
   requires: {
     cove: true,
-    whisparr: ["v3"],
+    whisparr: true,
     seedHistory: false,
     support: [],
     // An add is refused unless its destination is a registered library root.
@@ -284,10 +284,10 @@ export const row = {
     live: true,
   },
   async run(ctx) {
-    const api = ctx.whisparr.apiFor("v3");
+    const api = ctx.whisparr.api;
     const pace = pacer(ctx.providers);
     const qualityProfileId = await firstQualityProfileId(api);
-    const rootFolderPath = ctx.whisparr.v3.rootFolder;
+    const rootFolderPath = ctx.whisparr.rootFolder;
     const found = await candidates(api, pace);
 
     const attempts = [];
@@ -416,7 +416,7 @@ export const row = {
                 id: "refresh-leaves-the-count-short",
                 observed: {
                   date: new Date().toISOString().slice(0, 10),
-                  builds: { v3: ctx.builds.whisparr.v3.version },
+                  builds: { whisparr: ctx.builds.whisparr.version },
                 },
                 axis: "build",
                 surface: `a monitored studio's catalogue refresh, ${REFRESH_COMMAND}, and the counts the entity reports afterwards`,
@@ -428,7 +428,7 @@ export const row = {
                 acceptanceAdjustment:
                   "Assert that the reported count is non-decreasing across refreshes and that it matches the entity's own works listing, rather than that it equals the provider's catalogue. The bound is the agreement between the two numbers the instance reports plus the refresh cascade reporting no failure, since neither count sees an entry the pass never fetched.",
                 recheckTrigger:
-                  "any bump of the v3 reference in lib/whisparr-images.mjs; the row is re-answered by re-running it with --live.",
+                  "any bump of the reference in lib/whisparr-images.mjs; the row is re-answered by re-running it with --live.",
                 axisNote:
                   "build, not generation: a refresh that stops short is a property of this image and may not survive the next one, so it is recorded and re-checked rather than designed around.",
               },

@@ -299,9 +299,9 @@ export const row = {
   label: "How Cove answers a request from another container on its network with auth off",
   requires: {
     cove: true,
-    // One generation is enough: the subject is the address a container calls from, not what the
-    // application at that address is.
-    whisparr: ["v3"],
+    // The subject is the address a container calls from, not what the application at that address
+    // is.
+    whisparr: true,
     seedHistory: false,
     support: [],
     rootFolder: false,
@@ -309,7 +309,7 @@ export const row = {
     live: false,
   },
   async run(ctx) {
-    const container = ctx.whisparr.v3.container;
+    const container = ctx.whisparr.container;
     const client = await resolveClient(container);
     const addresses = await sourceAddresses(container);
 

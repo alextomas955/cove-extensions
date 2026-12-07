@@ -222,7 +222,7 @@ test("the studio row draws no file figure, because no studio answer carries one"
   expect(page.textContent).not.toContain(FILE_MARKER.label);
 });
 
-// A card carrying no id the connected generation could name is answered with nothing. Left out of
+// A card carrying no id Whisparr could name is answered with nothing. Left out of
 // every figure, the row accounts for fewer cards than the page holds and a reader cannot tell that
 // from a read that went missing.
 test("the row counts the cards nothing could be asked about", async () => {

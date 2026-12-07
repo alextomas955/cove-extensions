@@ -8,11 +8,9 @@ import { act, createElement, type ReactNode } from "react";
 import { render } from "../common/lib/testRender";
 
 import { EntityMonitorMenu } from "./EntityMonitorMenu";
-import { monitorMenu } from "./monitorMenuLogic";
+import { monitorMenu, type MonitorMenu } from "./monitorMenuLogic";
 import {
-  ACTION_ADD_ALL_MISSING,
   ACTION_REFLECT_OWNED,
-  CAP_UNAVAILABLE_ON_THIS_GENERATION,
   MENU_UNMONITOR,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -37,13 +35,10 @@ function accessibleName(element: Element): string {
 function viewOf(overrides: Partial<EntityMonitoringView>): EntityMonitoringView {
   return {
     kind: "studio",
-    generation: "v3",
     present: false,
     monitored: false,
     refusal: "none",
-    capabilities: ["monitorStudio"],
     scope: null,
-    scopeChangeIsRetroactive: false,
     ...overrides,
   };
 }
@@ -202,31 +197,6 @@ test("every row draws one glyph and its own name, and no paragraph anywhere", as
   expect(accessibleName(mounted.rows()[1])).toBe(SCOPE_ALL_SCENES);
 });
 
-test("a capability the generation does not hold leaves its row present, dimmed and saying why", async () => {
-  const menu = monitorMenu(viewOf({ monitored: true }), false);
-  const mounted = await mount((triggerRef) =>
-    createElement(EntityMonitorMenu, {
-      menu,
-      label: "Monitored in Whisparr",
-      triggerRef,
-      onSelect: () => undefined,
-      onClose: () => undefined,
-    }),
-  );
-
-  const addAllMissing = mounted
-    .rows()
-    .find((row) => row.textContent.startsWith(ACTION_ADD_ALL_MISSING));
-  expect(addAllMissing, "the add-all-missing row is absent rather than dimmed").toBeDefined();
-  expect(addAllMissing?.disabled).toBe(true);
-  expect(accessibleName(addAllMissing!)).toBe(
-    `${ACTION_ADD_ALL_MISSING}${CAP_UNAVAILABLE_ON_THIS_GENERATION}`,
-  );
-  expect(addAllMissing?.getAttribute("title")).toBe(
-    `${ACTION_ADD_ALL_MISSING}, ${CAP_UNAVAILABLE_ON_THIS_GENERATION}`,
-  );
-});
-
 test("arrow keys walk the rows, so the menu is reachable with no pointer", async () => {
   const menu = monitorMenu(viewOf({ monitored: true }), false);
   const mounted = await mount((triggerRef) =>
@@ -341,25 +311,18 @@ test("an action already on its way disables every row and says what is being wai
   expect(rows.every((row) => (row.getAttribute("title") ?? "").includes(", "))).toBe(true);
 });
 
-// The capability set v2 actually holds for a studio: it registers no missing scene, so that one
-// row is dimmed and two pressable rows follow it.
-const V2_STUDIO_CAPABILITIES = [
-  "outOfBandCallbackSecret",
-  "monitorStudio",
-  "reflectOwnedFiles",
-  "searchMonitored",
-] as const;
-
-// A menu whose last row is dimmed. No shipped generation answers with this set: v2 holds the
-// search and v3 holds all three. Written out because the hook under test is shared, and a set the
-// wire admits is a set it will be handed.
-const NO_SEARCH_CAPABILITIES = ["monitorPerformer", "reflectOwnedFiles"] as const;
+// The menu with the rows at `dimmed` carrying a reason, which is what disables a row.
+function withDimmedRows(menu: MonitorMenu, dimmed: readonly number[]): MonitorMenu {
+  return {
+    ...menu,
+    items: menu.items.map((item, index) =>
+      dimmed.includes(index) ? { ...item, reason: "Not available here." } : item,
+    ),
+  };
+}
 
 test("the arrow keys pass a disabled row to reach the one after it", async () => {
-  const menu = monitorMenu(
-    viewOf({ generation: "v2", monitored: true, capabilities: [...V2_STUDIO_CAPABILITIES] }),
-    false,
-  );
+  const menu = withDimmedRows(monitorMenu(viewOf({ monitored: true }), false), [3]);
   const mounted = await mount((triggerRef) =>
     createElement(EntityMonitorMenu, {
       menu,
@@ -384,13 +347,9 @@ test("the arrow keys pass a disabled row to reach the one after it", async () =>
 });
 
 test("the arrow keys wrap past a disabled last row", async () => {
-  const menu = monitorMenu(
-    viewOf({
-      kind: "performer",
-      monitored: true,
-      capabilities: [...NO_SEARCH_CAPABILITIES],
-    }),
-    false,
+  const menu = withDimmedRows(
+    monitorMenu(viewOf({ kind: "performer", monitored: true }), false),
+    [1, 3],
   );
   const mounted = await mount((triggerRef) =>
     createElement(EntityMonitorMenu, {

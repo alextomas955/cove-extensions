@@ -28,12 +28,6 @@ public enum SceneRefusalKind
     /// </remarks>
     SeveralIdentitiesInThisNamespace,
 
-    /// <summary>
-    /// The connected generation registers no role for the read, so nothing was sent. An absence
-    /// rather than a decision: the instance was never asked.
-    /// </summary>
-    CapabilityAbsentOnThisGeneration,
-
     /// <summary>The instance was asked and no whole answer arrived.</summary>
     DidNotReachWhisparr,
 
@@ -42,8 +36,8 @@ public enum SceneRefusalKind
 
     /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
     /// <remarks>
-    /// A stop taken before anything is sent. This generation accepts a profile id of zero, echoes it
-    /// back, and the scene then monitors and can never acquire anything.
+    /// A stop taken before anything is sent. A profile id of zero would leave the scene monitored
+    /// with nothing it can acquire under.
     /// </remarks>
     InstanceOffersNoQualityProfile,
 

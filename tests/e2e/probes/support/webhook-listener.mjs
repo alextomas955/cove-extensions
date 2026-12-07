@@ -14,7 +14,7 @@ import { GenericContainer, Wait } from "testcontainers";
 
 import { tailContainerLog } from "../../lib/harness.mjs";
 import { attemptUntil } from "../../lib/poll.mjs";
-import { whisparrImage } from "../../lib/whisparr-images.mjs";
+import { WHISPARR_IMAGE } from "../../lib/whisparr-images.mjs";
 
 // A committed file copied in, never a heredoc and never a string assembled in shell: a
 // heredoc-written script carries CRLF into every path it handles, and the failure then blames the
@@ -88,7 +88,7 @@ export async function startWebhookListener({
     );
   }
 
-  const container = await new GenericContainer(whisparrImage("v3"))
+  const container = await new GenericContainer(WHISPARR_IMAGE)
     .withNetworkMode(network)
     // An alias is scoped to the network; a container NAME is daemon-global and would collide the
     // moment two probe runs overlap.

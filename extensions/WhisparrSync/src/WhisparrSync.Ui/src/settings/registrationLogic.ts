@@ -87,8 +87,7 @@ export function registerRefusal(input: {
 /**
  * Whether the standing note about the secret's place is shown.
  *
- * Keyed on where a delivery carried its secret, not on which generation answered. A hand-pasted
- * address carries it in the address whatever the generation supports.
+ * Keyed on where a delivery carried its secret. A hand-pasted address carries it in the address.
  */
 export function shouldShowLessPrivateFormNote(view: CallbackView): boolean {
   return view.lastEventSecretPosition === "address";

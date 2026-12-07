@@ -12,7 +12,7 @@ import { createApiClient } from "../../lib/apiClient.mjs";
 import { resolveCoveImage, startHarness } from "../../lib/harness.mjs";
 import { attemptUntil } from "../../lib/poll.mjs";
 import { startWhisparr } from "../../lib/whisparr-fixture.mjs";
-import { whisparrImage } from "../../lib/whisparr-images.mjs";
+import { WHISPARR_IMAGE } from "../../lib/whisparr-images.mjs";
 import { startWebhookListener } from "../support/webhook-listener.mjs";
 import {
   describeServers,
@@ -22,7 +22,7 @@ import {
   PLACEHOLDER_SERVERS,
 } from "../../lib/cove-providers.mjs";
 
-const STATUS_PATH = "/api/v3/system/status";
+const STATUS_PATH = "/api/v5/system/status";
 const CONFIG_PATH = "/api/system/config";
 const PROVIDER_ENV_PREFIX = "COVE__Scraping__MetadataServers__";
 
@@ -30,8 +30,8 @@ const PROVIDER_ENV_PREFIX = "COVE__Scraping__MetadataServers__";
 // container, so a row asking for one asks for cove too.
 const SUPPORT_STARTERS = { "webhook-listener": startWebhookListener };
 
-// The library root registered on every instance a row asks `rootFolder` for. Registration is what
-// makes an entity add possible at all: both generations refuse one whose destination is not a
+// The library root registered on the instance when a row asks `rootFolder` for one. Registration is
+// what makes an entity add possible at all: the instance refuses one whose destination is not a
 // registered root, and the refusal names a validator rather than the missing registration.
 const PROBE_ROOT_FOLDER = "/probe-root";
 
@@ -46,7 +46,7 @@ const READ_BACK_INTERVAL_MS = 1_000;
  * Pure, so a selection's cost is knowable before anything starts.
  */
 export function aggregateRequirements(rows) {
-  const whisparr = new Set();
+  let whisparr = false;
   const support = new Set();
   let cove = false;
   let seedHistory = false;
@@ -58,7 +58,7 @@ export function aggregateRequirements(rows) {
     seedHistory ||= requires.seedHistory === true;
     network ||= requires.network === true;
     rootFolder ||= requires.rootFolder === true;
-    for (const generation of requires.whisparr ?? []) whisparr.add(generation);
+    whisparr ||= requires.whisparr === true;
     for (const name of requires.support ?? []) support.add(name);
   }
   return {
@@ -66,7 +66,7 @@ export function aggregateRequirements(rows) {
     seedHistory,
     network,
     rootFolder,
-    whisparr: [...whisparr],
+    whisparr,
     support: [...support],
   };
 }
@@ -283,7 +283,7 @@ export async function startProbeContext(requirements, { outDir } = {}) {
       `startProbeContext: a selected row asks for the support container(s) ${unknownSupport.join(", ")}, and this context has no starter for them. Declared support containers are ${Object.keys(SUPPORT_STARTERS).join(", ")}; add one here, beside the Whisparr start.`,
     );
   }
-  if ((requirements.whisparr.length > 0 || requirements.support.length > 0) && !requirements.cove) {
+  if ((requirements.whisparr || requirements.support.length > 0) && !requirements.cove) {
     throw new Error(
       "startProbeContext: a row asking for Whisparr or a support container must also ask for cove, because those containers join the Cove instance's own network.",
     );
@@ -300,10 +300,9 @@ export async function startProbeContext(requirements, { outDir } = {}) {
       Object.assign(providers, await deliverProviders(harness, providers));
     }
     const network = harness?.container.getNetworkNames()[0];
-    if (requirements.whisparr.length > 0) {
+    if (requirements.whisparr) {
       whisparr = await startWhisparr({
         network,
-        generations: requirements.whisparr,
         seedHistory: requirements.seedHistory,
         rootFolder: requirements.rootFolder ? PROBE_ROOT_FOLDER : undefined,
       });
@@ -371,16 +370,15 @@ async function stopAll({ support, whisparr, harness }, { swallow = false } = {})
 }
 
 /**
- * What the run is actually made of, read back off the running instances rather than off what was
- * configured. A Whisparr generation that answers nothing is recorded as such instead of being
- * omitted.
+ * What the run is actually made of, read back off the running instance rather than off what was
+ * configured. An instance that answers nothing is recorded as such instead of being omitted.
  */
 async function readBuilds({ whisparr }) {
-  const builds = { cove: resolveCoveImage(), whisparr: {} };
-  for (const generation of whisparr?.generations ?? []) {
-    const status = await whisparr.apiFor(generation).get(STATUS_PATH);
-    builds.whisparr[generation] = {
-      image: whisparrImage(generation),
+  const builds = { cove: resolveCoveImage(), whisparr: null };
+  if (whisparr) {
+    const status = await whisparr.api.get(STATUS_PATH);
+    builds.whisparr = {
+      image: WHISPARR_IMAGE,
       version: status.json?.version ?? `<no version in HTTP ${status.status}>`,
     };
   }

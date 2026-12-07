@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
@@ -15,17 +16,18 @@ namespace WhisparrSync.Library;
 internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger log)
 {
     // Costs at most one read per card, so it is bounded by the caller's set and never by what the
-    // instance holds; a card the library names no usable identifier for costs none. The reading
-    // arrives per call, not per construction: which generation is connected is a stored setting, so
-    // a role held from construction would predate the connection. A dropped read is reported apart
+    // instance holds; a card the library names no usable identifier for costs none. The instance
+    // arrives per call, not per construction: the connection is a stored setting, so an instance
+    // held from construction would predate it. A dropped read is reported apart
     // from the readings, a card the instance answered and established nothing about looking exactly
     // like one whose read dropped.
     public async Task<(IReadOnlyList<LibraryStatusRow> Rows, bool AnyReadDropped)>
         ReadEntityCardsAsync(
             Func<string, CancellationToken, Task<WhisparrResponse>> reading,
-            IWhisparrEntityBatchReading? batch,
+            IWhisparrClient batch,
             WhisparrEntityKind kind,
             WhisparrBinding binding,
+            MetadataSource source,
             IReadOnlyList<int> coveIds,
             CancellationToken ct)
     {
@@ -36,7 +38,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
         var named = new List<(int CoveId, string? ForeignId)>(coveIds.Count);
         foreach (var coveId in coveIds)
         {
-            var identity = await identities.ResolveAsync(kind, coveId, binding.Generation, ct)
+            var identity = await identities.ResolveAsync(kind, coveId, source, ct)
                 .ConfigureAwait(false);
             named.Add((coveId, identity.ForeignId));
         }
@@ -69,8 +71,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
                 continue;
             }
 
-            // Either the generation registers no batch role, or the batch could not speak for this
-            // identifier. Both are asked about one at a time.
+            // The batch could not speak for this identifier, so it is asked about on its own.
             var read = await ReadOneAsync(reading, binding, foreignId, ct).ConfigureAwait(false);
             dropped |= read.Dropped;
             rows.Add(new LibraryStatusRow(coveId, read.Reading));
@@ -79,21 +80,16 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
         return (rows, dropped);
     }
 
-    // One read for the whole page where the generation registers the role. A contained failure
+    // One read for the whole page. A contained failure
     // reports no card rather than sending a read per card behind it: the page would then cost what
     // the batch was there to avoid, against an instance that just failed.
     private async Task<(WhisparrHeldCards? Cards, bool Dropped)> BatchedAsync(
-        IWhisparrEntityBatchReading? batch,
+        IWhisparrClient reading,
         WhisparrEntityKind kind,
         WhisparrBinding binding,
         IReadOnlyList<(int CoveId, string? ForeignId)> named,
         CancellationToken ct)
     {
-        if (batch is not { } reading)
-        {
-            return (null, false);
-        }
-
         List<string> asked = [.. named.Select(row => row.ForeignId).OfType<string>().Distinct()];
         if (asked.Count == 0)
         {
@@ -126,16 +122,12 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
             ? new LibraryCardReading(false, true, held.Monitored)
             : new LibraryCardReading(false, false, null);
 
-    // Costs one exclusion read for the whole set, plus either one batch read for the page or one
-    // status read per identifier where the instance declares no batch role. The exclusion read
-    // comes first, a scene that is both excluded and unheld reading as excluded. exclusions is null
-    // where the instance declares no exclusion read, so that generation sends nothing and no card
-    // is reported excluded on a fact no instance answered.
+    // Costs one exclusion read for the whole set and one batch read for the page, plus one status
+    // read per identifier the batch could not speak for. The exclusion read comes first, a scene
+    // that is both excluded and unheld reading as excluded.
     public async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, bool AnyReadDropped)>
         ReadSceneCardsAsync(
-            IWhisparrSceneStatusReading reading,
-            IWhisparrSceneExclusionReading? exclusions,
-            IWhisparrSceneBatchReading? batch,
+            IWhisparrClient reading,
             WhisparrBinding binding,
             IReadOnlyList<LibraryCardIdentity> identities,
             CancellationToken ct)
@@ -146,9 +138,11 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
 
         // An exclusion list that did not arrive whole drops the read: every card would otherwise
         // carry a stated "not excluded" that no answer supports.
-        var excluded = await ExcludedAmongAsync(exclusions, identities, ct).ConfigureAwait(false);
+        var excluded = await reading
+            .ReduceExclusionsAsync([.. identities.Select(identity => identity.RemoteId)], ct)
+            .ConfigureAwait(false);
 
-        var batched = await BatchedScenesAsync(batch, binding, identities, ct)
+        var batched = await BatchedScenesAsync(reading, binding, identities, ct)
             .ConfigureAwait(false);
 
         var readings = new Dictionary<int, LibraryCardReading>(identities.Count);
@@ -198,19 +192,13 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
         return (readings, dropped);
     }
 
-    // One read for the whole page where the instance declares the role, contained for the reason
-    // the entity path's batch gives.
+    // One read for the whole page, contained for the reason the entity path's batch gives.
     private async Task<(WhisparrHeldCards? Cards, bool Dropped)> BatchedScenesAsync(
-        IWhisparrSceneBatchReading? batch,
+        IWhisparrClient reading,
         WhisparrBinding binding,
         IReadOnlyList<LibraryCardIdentity> identities,
         CancellationToken ct)
     {
-        if (batch is not { } reading)
-        {
-            return (null, false);
-        }
-
         List<string> asked = [.. identities.Select(identity => identity.RemoteId).Distinct()];
         if (asked.Count == 0)
         {
@@ -239,22 +227,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
     // that drew nothing leaves a trace.
     private void Contained(WhisparrBinding binding, Exception failure)
         => WhisparrSyncLog.MonitoringRequestContained(
-            log,
-            binding.Generation,
-            WhisparrSyncLog.Classify(failure),
-            binding.BaseAddress.Host);
-
-    // A generation holding no exclusion role keeps no exclusions, which is a complete reading of
-    // none rather than one that did not arrive.
-    private static async Task<SceneExclusionReading> ExcludedAmongAsync(
-        IWhisparrSceneExclusionReading? exclusions,
-        IReadOnlyList<LibraryCardIdentity> identities,
-        CancellationToken ct)
-        => exclusions is { } role
-            ? await role.ReduceExclusionsAsync(
-                [.. identities.Select(identity => identity.RemoteId)],
-                ct).ConfigureAwait(false)
-            : SceneExclusionReading.Naming(NothingExcluded);
+            log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
 
     // The per-scene route answers a held scene and an unheld one alike with a list, so a not-found
     // and an empty list are both the instance stating an absence rather than declining to answer.
@@ -302,9 +275,6 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger 
             && flag.TryGetValue<bool>(out var value)
                 ? value
                 : null;
-
-    private static IReadOnlySet<string> NothingExcluded { get; }
-        = new HashSet<string>(StringComparer.Ordinal);
 
     private async Task<(LibraryCardReading? Reading, bool Dropped)> ReadOneAsync(
         Func<string, CancellationToken, Task<WhisparrResponse>> reading,

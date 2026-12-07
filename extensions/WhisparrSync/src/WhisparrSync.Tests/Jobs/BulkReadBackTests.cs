@@ -19,7 +19,7 @@ public sealed class BulkReadBackTests
     private const string HeldUnmonitored =
         """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":false}""";
 
-    // This Whisparr generation's add answer drops the monitored field.
+    // The add answer drops the monitored field.
     private const string AcceptedWithTheFieldDropped =
         """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e"}""";
 
@@ -31,10 +31,10 @@ public sealed class BulkReadBackTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrStudioActing.AddMonitoredStudioAsync),
+                nameof(IWhisparrClient.AddMonitoredStudioAsync),
                 MonitorHost.Json(201, AcceptedWithTheFieldDropped))
             .Answering(
-                nameof(IWhisparrStudioActing.ReadStudioAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
                 MonitorHost.Json(404, NotHeld),
                 MonitorHost.Json(200, HeldUnmonitored));
         var studio = await SeedAsync(host);
@@ -54,10 +54,10 @@ public sealed class BulkReadBackTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrStudioActing.AddMonitoredStudioAsync),
+                nameof(IWhisparrClient.AddMonitoredStudioAsync),
                 MonitorHost.Json(201, AcceptedWithTheFieldDropped))
             .Answering(
-                nameof(IWhisparrStudioActing.ReadStudioAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
                 MonitorHost.Json(404, NotHeld),
                 MonitorHost.Json(200, HeldUnmonitored));
         var studio = await SeedAsync(host);
@@ -73,9 +73,9 @@ public sealed class BulkReadBackTests
     public async Task AnAcceptedAddWhoseReadBackReportsMonitoredIsSucceeded()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(404, NotHeld),
             MonitorHost.Json(200, HeldMonitored));
         var studio = await SeedAsync(host);
@@ -96,7 +96,7 @@ public sealed class BulkReadBackTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(404, NotHeld),
             MonitorHost.Json(500, NotHeld));
         var studio = await SeedAsync(host);
@@ -113,9 +113,9 @@ public sealed class BulkReadBackTests
     public async Task AFlipOnAnEntityTheInstanceHoldsIsAlsoClassifiedFromAReadBack()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(200, HeldUnmonitored),
             MonitorHost.Json(200, HeldUnmonitored));
         var studio = await SeedAsync(host);
@@ -126,7 +126,7 @@ public sealed class BulkReadBackTests
 
         Assert.Contains(
             host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrStudioActing.SetStudioMonitoredAsync)
+            call => call.Verb == nameof(IWhisparrClient.SetStudioMonitoredAsync)
                 && call.Monitored == true);
         Assert.NotEqual(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
     }
@@ -135,10 +135,10 @@ public sealed class BulkReadBackTests
     public async Task AFlipTheInstanceThenReportsMonitoredIsSucceeded()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrCore.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(200, HeldUnmonitored),
             MonitorHost.Json(200, HeldMonitored));
         var studio = await SeedAsync(host);
@@ -156,9 +156,9 @@ public sealed class BulkReadBackTests
     public async Task AOneEntityBatchReadsTheEntityTwiceAndNoMore()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrCore.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
-            nameof(IWhisparrStudioActing.ReadStudioAsync),
+            nameof(IWhisparrClient.ReadStudioAsync),
             MonitorHost.Json(404, NotHeld),
             MonitorHost.Json(200, HeldMonitored));
         var studio = await SeedAsync(host);
@@ -168,12 +168,13 @@ public sealed class BulkReadBackTests
 
         Assert.Equal(
             [
-                nameof(IWhisparrStudioActing.ReadStudioAsync),
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
                 nameof(IWhisparrClient.ReadQualityProfilesAsync),
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
-                nameof(IWhisparrStudioActing.AddMonitoredStudioAsync),
-                nameof(IWhisparrStudioActing.ReadStudioAsync),
-                nameof(IWhisparrReflectOwnedActing.ReadHardlinkSettingAsync),
+                nameof(IWhisparrClient.AddMonitoredStudioAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
             ],
             host.Client.Verbs);
     }
@@ -184,10 +185,10 @@ public sealed class BulkReadBackTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(IWhisparrStudioActing.AddMonitoredStudioAsync),
+                nameof(IWhisparrClient.AddMonitoredStudioAsync),
                 MonitorHost.Json(201, AcceptedWithTheFieldDropped))
             .Answering(
-                nameof(IWhisparrStudioActing.ReadStudioAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
                 MonitorHost.Json(404, NotHeld),
                 MonitorHost.Json(200, HeldUnmonitored));
         var studio = await SeedAsync(host);

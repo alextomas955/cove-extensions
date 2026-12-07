@@ -5,17 +5,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startHarness } from "./harness.mjs";
-import { libraryRootsContaining, startWhisparr } from "./whisparr-fixture.mjs";
+import { libraryRootsContaining, registerRootFolder, startWhisparr } from "./whisparr-fixture.mjs";
 import { createApiClient } from "./apiClient.mjs";
 
-const STATUS_PATH = "/api/v3/system/status";
-const HISTORY_PATH = "/api/v3/history?page=1&pageSize=10";
+const STATUS_PATH = "/api/v5/system/status";
+const HISTORY_PATH = "/api/v5/history?page=1&pageSize=10";
 const COVE_CONFIG_PATH = "/api/system/config";
 
 // Not the fixture's key, and not a shape any instance would mint for itself.
 const WRONG_API_KEY = "ffffffffffffffffffffffffffffffff";
 
-const EXPECTED_VERSION_PREFIX = { v3: "3.", v2: "2." };
+const EXPECTED_VERSION_PREFIX = "5.";
 
 // Stated here rather than read off the fixture: an expectation taken from the module it checks
 // agrees with that module forever and reports nothing.
@@ -26,16 +26,15 @@ const SEEDED_HISTORY_ROWS = 3;
 // other without failing anywhere.
 const CAMEL_CASE = /^[a-z][A-Za-z]*$/;
 
-// The two first-run path variants, one per generation so a single bring-up carries both. Which
-// generation holds which is immaterial - containment is decided on the reported strings.
-const ROOT_FOLDERS = { v3: "/data", v2: "/media/whisparr" };
+// Two first-run path variants: one Cove declares as a library root, one it does not. The second is
+// the condition that leaves a host unable to resolve a path an instance reported. Each is judged by
+// how many of Cove's declared roots contain it.
+const ROOT_FOLDERS = [
+  { path: "/data", containingRoots: 1 },
+  { path: "/media/whisparr", containingRoots: 0 },
+];
 
-// How many of the library roots COVE declares must contain each of those: the aligned one falls
-// under exactly one, the mismatched one under none. The second is the condition that leaves a host
-// unable to resolve a path an instance reported.
-const EXPECTED_CONTAINING_ROOTS = { v3: 1, v2: 0 };
-
-test("both Whisparr generations answer their own API beside the harness Cove", async (t) => {
+test("a Whisparr instance answers its own API beside the harness Cove", async (t) => {
   const beforeSeed = new Date(Date.now() - 3_600_000).toISOString();
   const harness = await startHarness();
   try {
@@ -44,48 +43,52 @@ test("both Whisparr generations answer their own API beside the harness Cove", a
     const whisparr = await startWhisparr({
       network,
       seedHistory: { count: SEEDED_HISTORY_ROWS },
-      rootFolder: ROOT_FOLDERS,
+      rootFolder: ROOT_FOLDERS[0].path,
     });
     // Nested inside the harness's own teardown: a compose down removes the project network, and the
     // daemon refuses to remove a network that still has an attached endpoint.
     try {
-      for (const generation of whisparr.generations) {
-        await t.test(generation, async () => {
-          const status = await whisparr.apiFor(generation).get(STATUS_PATH);
+      const status = await whisparr.api.get(STATUS_PATH);
 
+      assert.equal(status.status, 200, `expected 200 from ${STATUS_PATH}, body: ${status.text}`);
+      assert.ok(
+        status.contentType.startsWith("application/json"),
+        `expected a JSON content type, got "${status.contentType}"`,
+      );
+      assert.ok(
+        String(status.json?.version).startsWith(EXPECTED_VERSION_PREFIX),
+        `expected a v5 version, got "${status.json?.version}"`,
+      );
+
+      // The refusals are what make the 200 above mean something: without them a silently open API
+      // would pass just as well as a seeded key.
+      const baseUrl = () => whisparr.baseUrl;
+      const anonymous = await createApiClient(baseUrl).get(STATUS_PATH);
+      assert.equal(anonymous.status, 401, "expected 401 with no key");
+
+      const wrongKey = await createApiClient(baseUrl, undefined, {
+        headers: { "X-Api-Key": WRONG_API_KEY },
+      }).get(STATUS_PATH);
+      assert.equal(wrongKey.status, 401, "expected 401 with a wrong key");
+
+      await assertSeededHistory(whisparr.api, beforeSeed);
+
+      // Judged against the roots COVE reports and the root WHISPARR reports, so neither side of the
+      // comparison is a value this test supplied.
+      const second = await registerRootFolder(
+        whisparr.container,
+        whisparr.api,
+        ROOT_FOLDERS[1].path,
+      );
+      for (const [{ containingRoots }, reported] of [
+        [ROOT_FOLDERS[0], whisparr.rootFolder],
+        [ROOT_FOLDERS[1], second],
+      ]) {
+        await t.test(reported, () => {
           assert.equal(
-            status.status,
-            200,
-            `expected 200 from ${STATUS_PATH}, body: ${status.text}`,
-          );
-          assert.ok(
-            status.contentType.startsWith("application/json"),
-            `expected a JSON content type, got "${status.contentType}"`,
-          );
-          assert.ok(
-            String(status.json?.version).startsWith(EXPECTED_VERSION_PREFIX[generation]),
-            `expected a ${generation} version, got "${status.json?.version}"`,
-          );
-
-          // The refusals are what make the 200 above mean something: without them a silently open
-          // API would pass just as well as a seeded key.
-          const baseUrl = () => whisparr[generation].baseUrl;
-          const anonymous = await createApiClient(baseUrl).get(STATUS_PATH);
-          assert.equal(anonymous.status, 401, "expected 401 with no key");
-
-          const wrongKey = await createApiClient(baseUrl, undefined, {
-            headers: { "X-Api-Key": WRONG_API_KEY },
-          }).get(STATUS_PATH);
-          assert.equal(wrongKey.status, 401, "expected 401 with a wrong key");
-
-          await assertSeededHistory(whisparr.apiFor(generation), beforeSeed);
-
-          // Judged against the roots COVE reports and the root WHISPARR reports, so neither side of
-          // the comparison is a value this test supplied.
-          assert.equal(
-            libraryRootsContaining(whisparr[generation].rootFolder, coveRoots).length,
-            EXPECTED_CONTAINING_ROOTS[generation],
-            `Cove declares ${coveRoots.join(", ")}, and ${generation} reports ${whisparr[generation].rootFolder}`,
+            libraryRootsContaining(reported, coveRoots).length,
+            containingRoots,
+            `Cove declares ${coveRoots.join(", ")}, and the instance reports ${reported}`,
           );
         });
       }
@@ -119,7 +122,7 @@ async function assertSeededHistory(api, since) {
     assert.match(record.eventType, CAMEL_CASE);
   }
 
-  const watermark = await api.get(`/api/v3/history/since?date=${encodeURIComponent(since)}`);
+  const watermark = await api.get(`/api/v5/history/since?date=${encodeURIComponent(since)}`);
   assert.equal(
     watermark.status,
     200,

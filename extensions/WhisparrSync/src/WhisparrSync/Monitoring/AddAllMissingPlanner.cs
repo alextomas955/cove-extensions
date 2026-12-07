@@ -11,7 +11,8 @@ internal enum SceneRegistration
 
     AlreadyHeld,
 
-    // Only the site path answers this; a scene is never moved.
+    // A scene the instance already held, moved to the folder the library run built for it. The
+    // add-all-missing run never answers this.
     Moved,
 
     Refused,
@@ -38,8 +39,7 @@ internal sealed record AddAllMissingRun(
 // one has run; it is issued even where every scene was held, and never on the cancelled path.
 internal static class AddAllMissingPlanner
 {
-    // Transcribed from what the instance answered, pinned in
-    // V3NamesASceneItAlreadyHoldsByAnErrorCodeTheControlDoesNotCarry.
+    // Transcribed from what the instance answers an add for a scene it already holds.
     internal const string AlreadyHeldErrorCode = "MovieExistsValidator";
 
     // The answering seam's own refusal is read before the status, because the bounded read states a

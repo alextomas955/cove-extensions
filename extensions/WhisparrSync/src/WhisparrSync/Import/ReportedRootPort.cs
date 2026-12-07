@@ -2,15 +2,13 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
 
 // Holds what each instance last said about its roots, so a stream of deliveries costs one outbound
-// request rather than one per file. A singleton. An entry is keyed by the generation and the
-// resolved address together, because an instance that moved answers about its own roots and not the
-// previous one's.
+// request rather than one per file. A singleton. An entry is keyed by the resolved address, because
+// an instance that moved answers about its own roots and not the previous one's.
 //
 // What it holds is one entry per instance contacted inside a lifetime, each a small list of
 // hand-created paths, with nothing per file or per delivery joining it. Expired entries are dropped
@@ -31,20 +29,17 @@ internal sealed class ReportedRootCache(TimeProvider clock)
     // A resolution with no binding has no address to key on. Its own key, rather than one folded
     // onto an address, so configuring an address afterwards does not find a reading made about
     // nothing.
-    private const string NoInstance = "";
+    internal const string NothingConfigured = "";
 
     private readonly ConcurrentDictionary<
-        (WhisparrGeneration Generation, string Address),
+        string,
         (DateTimeOffset ReadAt, TimeSpan For, IReadOnlyList<string>? Roots)>
         _entries = new();
-
-    internal static (WhisparrGeneration Generation, string Address) NothingConfigured(
-        WhisparrGeneration generation) => (generation, NoInstance);
 
     // The roots are null on a held reading nothing could be established from, which is a different
     // fact from an instance declaring none.
     internal bool TryHeld(
-        (WhisparrGeneration Generation, string Address) instance, out IReadOnlyList<string>? roots)
+        string instance, out IReadOnlyList<string>? roots)
     {
         roots = null;
         if (_entries.TryGetValue(instance, out var entry)
@@ -58,16 +53,16 @@ internal sealed class ReportedRootCache(TimeProvider clock)
     }
 
     internal void Hold(
-        (WhisparrGeneration Generation, string Address) instance, IReadOnlyList<string> roots)
+        string instance, IReadOnlyList<string> roots)
         => Write(instance, Lifetime, roots);
 
     // One reading for both an unconfigured connection and a request that found nobody: the caller's
     // next step is the same.
-    internal void HoldNothingToRead((WhisparrGeneration Generation, string Address) instance)
+    internal void HoldNothingToRead(string instance)
         => Write(instance, NothingToReadLifetime, null);
 
     private void Write(
-        (WhisparrGeneration Generation, string Address) instance,
+        string instance,
         TimeSpan For,
         IReadOnlyList<string>? roots)
     {
@@ -90,23 +85,21 @@ internal sealed class ReportedRootPort(
     ReportedRootCache cache,
     ILogger log) : IReportedRootPort
 {
-    public async Task<IReadOnlyList<string>?> ReadAsync(
-        WhisparrGeneration generation, CancellationToken ct)
+    public async Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
     {
         // Resolved before the cache is consulted, because an entry answers for the instance it was
         // read from. Resolving reads the credential row and makes no outbound request, so a stream
         // of deliveries still costs one call to the instance rather than one per file.
         var resolution = await OutboundPair
-            .ResolveAsync(credentials, generation, ct).ConfigureAwait(false);
+            .ResolveAsync(credentials, ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
-            var nothingConfigured = ReportedRootCache.NothingConfigured(generation);
-            if (cache.TryHeld(nothingConfigured, out var unconfigured))
+            if (cache.TryHeld(ReportedRootCache.NothingConfigured, out var unconfigured))
             {
                 return unconfigured;
             }
 
-            cache.HoldNothingToRead(nothingConfigured);
+            cache.HoldNothingToRead(ReportedRootCache.NothingConfigured);
             return null;
         }
 
@@ -131,7 +124,7 @@ internal sealed class ReportedRootPort(
         catch (Exception failure)
             when (failure is HttpRequestException or IOException or TaskCanceledException)
         {
-            WhisparrSyncLog.ReportedRootReadFailed(log, generation, binding.BaseAddress.Host);
+            WhisparrSyncLog.ReportedRootReadFailed(log, binding.BaseAddress.Host);
 
             // Held, so a burst of deliveries during an outage does not re-pay the client's timeout
             // and retry once per file inside the inbound request pipeline.
@@ -151,8 +144,7 @@ internal sealed class ReportedRootPort(
         return roots;
     }
 
-    // Null where the answer is not a list of roots. One generation publishes no contract, so the
-    // shape comes from parsing, and a body that is not an array establishes nothing about what the
+    // Null where the answer is not a list of roots. The shape comes from parsing, and a body that is not an array establishes nothing about what the
     // instance declares, which is not the same as declaring none.
     private static IReadOnlyList<string>? RootsIn(WhisparrResponse response)
     {

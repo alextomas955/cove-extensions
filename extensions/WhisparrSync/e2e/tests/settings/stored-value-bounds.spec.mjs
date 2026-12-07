@@ -31,6 +31,7 @@ import {
   deliveryNaming,
   instanceSettings,
   restartWorker,
+  storedConnection,
   videosIn,
 } from "../../lib/steps.mjs";
 
@@ -67,23 +68,19 @@ const test = base.extend({
 /** Points the extension at the fixture instance and stores its key. */
 async function configure(api, whisparr) {
   const saved = await api.put(SETTINGS_ROUTE, {
-    selectedGeneration: "v3",
-    v3: {
-      address: whisparr.v3.internalBaseUrl,
+    connection: {
+      address: whisparr.internalBaseUrl,
       keyWrite: "replace",
       apiKey: whisparr.apiKey,
     },
-    v2: null,
   });
   expect(saved.status, `saving settings failed: ${saved.text.slice(0, 300)}`).toBe(200);
 }
 
-/** Stores one upgrade behaviour, naming neither generation. */
+/** Stores one upgrade behaviour, leaving the connection alone. */
 async function chooseUpgradeBehavior(api, behavior) {
   const saved = await api.put(SETTINGS_ROUTE, {
-    selectedGeneration: "v3",
-    v3: null,
-    v2: null,
+    connection: null,
     upgradeBehavior: behavior,
   });
   expect(saved.status, `saving the upgrade behaviour failed: ${saved.text.slice(0, 300)}`).toBe(
@@ -138,25 +135,19 @@ test("what the extension persists is one bounded key, after a run that exercised
 
   const whisparr = await startWhisparr({
     network: isolatedHarness.container.getNetworkNames()[0],
-    generations: ["v3"],
     rootFolder: WHISPARR_ROOT,
     seedHistory: { count: SEEDED_ROWS },
   });
 
   try {
-    await registerRootFolder(
-      whisparr.v3.container,
-      whisparr.apiFor("v3"),
-      "v3",
-      WHISPARR_OTHER_ROOT,
-    );
+    await registerRootFolder(whisparr.container, whisparr.api, WHISPARR_OTHER_ROOT);
     await configure(api, whisparr);
     const secret = await callbackSecret(api);
 
     // Its own client, carrying no Cove credential: the secret plus the agent are the whole of what a
     // real delivery presents.
     const asWhisparr = createApiClient(() => isolatedHarness.baseUrl, undefined, {
-      headers: { [SECRET_HEADER]: secret, "User-Agent": USER_AGENT.v3 },
+      headers: { [SECRET_HEADER]: secret, "User-Agent": USER_AGENT },
     });
 
     /** Places one file under a Cove root and answers with what a delivery would report for it. */
@@ -172,7 +163,7 @@ test("what the extension persists is one bounded key, after a run that exercised
     async function deliver(reportedPath, sceneId, why) {
       const delivered = await asWhisparr.post(
         CALLBACK_ROUTE,
-        deliveryNaming("v3", { path: reportedPath, size: fileSize, remoteId: sceneId }),
+        deliveryNaming({ path: reportedPath, size: fileSize, remoteId: sceneId }),
       );
       // A diagnostic, not the evidence. A refused delivery surfacing later as a count that never
       // moved would name the wrong cause entirely.
@@ -212,30 +203,30 @@ test("what the extension persists is one bounded key, after a run that exercised
 
     const firstPass = await pollUntil(
       () => readOptions(api),
-      (options) => Boolean(options?.V3?.BackstopWatermarkUtc),
+      (options) => Boolean(storedConnection(options)?.BackstopWatermarkUtc),
       {
         timeoutMs: PASS_BUDGET_MS,
         intervalMs: 2_000,
         label: "the first backstop pass to record where history ends",
       },
     );
-    const firstMark = firstPass.V3.BackstopWatermarkUtc;
+    const firstMark = storedConnection(firstPass).BackstopWatermarkUtc;
 
     // A record the second pass can take: an import naming a real file that really sits under a Cove
     // root. Against a past nothing could be taken from, a pass that walked and one that did not are
     // the same observation.
     const importedEventType = Number(
-      Object.entries(whisparr.v3.history.eventTypeNames).find(
+      Object.entries(whisparr.history.eventTypeNames).find(
         ([, rendered]) => rendered === IMPORTED_EVENT_TYPE,
       )?.[0],
     );
     expect(
       Number.isInteger(importedEventType),
-      `no seeded row rendered as ${IMPORTED_EVENT_TYPE}; the instance rendered ${JSON.stringify(whisparr.v3.history.eventTypeNames)}`,
+      `no seeded row rendered as ${IMPORTED_EVENT_TYPE}; the instance rendered ${JSON.stringify(whisparr.history.eventTypeNames)}`,
     ).toBe(true);
 
     const replayable = await place();
-    await whisparr.seedHistory("v3", {
+    await whisparr.seedHistory({
       count: 1,
       eventTypes: [importedEventType],
       data: [{ importedPath: `${WHISPARR_ROOT}/${replayable.tail}` }],
@@ -244,7 +235,7 @@ test("what the extension persists is one bounded key, after a run that exercised
 
     await pollUntil(
       () => readOptions(api),
-      (options) => options?.V3?.BackstopWatermarkUtc !== firstMark,
+      (options) => storedConnection(options)?.BackstopWatermarkUtc !== firstMark,
       {
         timeoutMs: PASS_BUDGET_MS,
         intervalMs: 2_000,
