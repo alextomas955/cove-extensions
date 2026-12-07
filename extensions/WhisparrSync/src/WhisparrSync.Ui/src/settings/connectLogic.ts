@@ -29,28 +29,12 @@ import { describeInstant } from "./relativeTimeLogic";
 
 export type RefusalKind = Exclude<ConnectionFailureKind, "connected">;
 
-/** The refusal kinds, in the order the decision table reaches them. */
-export const REFUSAL_KINDS: readonly RefusalKind[] = [
-  "notConfigured",
-  "unreachable",
-  "keyRejected",
-  "notTheWhisparrApi",
-  "versionNotManaged",
-];
-
 /** The values a refusal sentence may name, in the spelling the response carries them. */
 export interface RefusalValues {
   address: string | null;
   version: string | null;
   otherApplication: string | null;
 }
-
-/** Nothing named, for a caller that has only a kind. */
-export const NO_REFUSAL_VALUES: RefusalValues = {
-  address: null,
-  version: null,
-  otherApplication: null,
-};
 
 export function sentenceForKind(kind: RefusalKind, values: RefusalValues): string {
   switch (kind) {

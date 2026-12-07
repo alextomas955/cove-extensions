@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   deriveState,
-  describeState,
   FILE_MARKER,
   NOT_LINKED_MARKER,
   STATE_VOCABULARY,
@@ -47,7 +46,7 @@ const EXPECTED_LABEL: Record<WhisparrEntityState, string> = {
 
 // Every badge the product draws, states and markers alike. A reader meets them side by side on one
 // row, so the set is checked as a whole rather than the states on their own.
-const BADGES = [...STATES.map((state) => describeState(state)), FILE_MARKER, NOT_LINKED_MARKER];
+const BADGES = [...STATES.map((state) => STATE_VOCABULARY[state]), FILE_MARKER, NOT_LINKED_MARKER];
 
 const PRESENT_AND_MONITORED: EntityStateInput = {
   excluded: false,
@@ -62,19 +61,19 @@ describe("the transcribed vocabulary", () => {
 
   it("gives every state the mark the legend specifies", () => {
     for (const state of STATES) {
-      expect(describeState(state).iconKey, state).toBe(EXPECTED_ICON_KEY[state]);
+      expect(STATE_VOCABULARY[state].iconKey, state).toBe(EXPECTED_ICON_KEY[state]);
     }
   });
 
   it("gives every state the label the legend specifies", () => {
     for (const state of STATES) {
-      expect(describeState(state).label, state).toBe(EXPECTED_LABEL[state]);
+      expect(STATE_VOCABULARY[state].label, state).toBe(EXPECTED_LABEL[state]);
     }
   });
 
   it("gives every state the tint the legend specifies", () => {
     for (const state of STATES) {
-      expect(describeState(state).variant, state).toBe(EXPECTED_VARIANT[state]);
+      expect(STATE_VOCABULARY[state].variant, state).toBe(EXPECTED_VARIANT[state]);
     }
   });
 

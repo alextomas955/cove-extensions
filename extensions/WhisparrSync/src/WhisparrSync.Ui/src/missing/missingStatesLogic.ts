@@ -167,10 +167,6 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   },
 };
 
-export const MISSING_GRID_STATE_KINDS: readonly MissingGridStateKind[] = Object.keys(
-  STATES,
-) as MissingGridStateKind[];
-
 export interface MissingGridSituation {
   readonly read: AsyncRead;
   /** The last page that answered, or null before one has. */
@@ -254,14 +250,6 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
     return "noScenesWithoutSubStudios";
   }
   return "nothingMissing";
-}
-
-export function emptyStateFor(kind: MissingGridStateKind): string {
-  return STATES[kind].sentence;
-}
-
-export function refreshIsOffered(kind: MissingGridStateKind): boolean {
-  return STATES[kind].refreshIsOffered;
 }
 
 export function describeGridState(kind: MissingGridStateKind): MissingGridState {

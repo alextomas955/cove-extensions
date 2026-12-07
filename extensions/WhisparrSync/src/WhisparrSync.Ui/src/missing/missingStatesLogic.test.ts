@@ -17,13 +17,30 @@ import {
 } from "../common/ui/copy";
 import type { MissingCard, MissingPageView, MissingRefusalKind } from "../wire";
 import {
-  MISSING_GRID_STATE_KINDS,
   deriveGridState,
   describeGridState,
-  emptyStateFor,
-  refreshIsOffered,
   type MissingGridSituation,
+  type MissingGridStateKind,
 } from "./missingStatesLogic";
+
+// Transcribed by hand from the union. A list read off the module's own table would always agree.
+const MISSING_GRID_STATE_KINDS: readonly MissingGridStateKind[] = [
+  "nothingMissing",
+  "scenesStillArriving",
+  "onlyNewReleasesFollowed",
+  "everySceneOnThisPageIsOwned",
+  "noScenesWithoutSubStudios",
+  "noScenesMatchTheseFilters",
+  "noTitlesMatch",
+  "providerUnreachable",
+  "noMetadataProviderConfigured",
+  "noProviderIdForEntity",
+  "noInstanceConnected",
+  "entityNotInWhisparr",
+  "whisparrCatalogueNotRead",
+  "whisparrExclusionsNotRead",
+  "readIsStale",
+];
 
 const CARD: MissingCard = {
   providerSceneId: "9d1f0e5c-0000-4000-8000-000000000001",
@@ -77,16 +94,18 @@ describe("every situation the grid cannot show cards in says which one it is", (
     const kind = deriveGridState(situation());
 
     expect(kind).toBe("nothingMissing");
-    expect(emptyStateFor("nothingMissing")).toBe(NOTHING_MISSING);
-    expect(refreshIsOffered("nothingMissing")).toBe(false);
+    expect(describeGridState("nothingMissing").sentence).toBe(NOTHING_MISSING);
+    expect(describeGridState("nothingMissing").refreshIsOffered).toBe(false);
   });
 
   it("says the scenes sit under the sub-studios when a studio was read without them", () => {
     const kind = deriveGridState(situation({ subStudioContentIsExcluded: true }));
 
     expect(kind).toBe("noScenesWithoutSubStudios");
-    expect(emptyStateFor("noScenesWithoutSubStudios")).toBe(NO_SCENES_WITHOUT_SUB_STUDIOS);
-    expect(refreshIsOffered("noScenesWithoutSubStudios")).toBe(false);
+    expect(describeGridState("noScenesWithoutSubStudios").sentence).toBe(
+      NO_SCENES_WITHOUT_SUB_STUDIOS,
+    );
+    expect(describeGridState("noScenesWithoutSubStudios").refreshIsOffered).toBe(false);
   });
 
   it("says this page was owned, not that the catalogue is empty, when a size is still stated", () => {
@@ -102,7 +121,7 @@ describe("every situation the grid cannot show cards in says which one it is", (
       const kind = deriveGridState(situation({ view: emptyPageOfALargeCatalogue, ...narrowing }));
 
       expect(kind).toBe("everySceneOnThisPageIsOwned");
-      const sentence = emptyStateFor("everySceneOnThisPageIsOwned");
+      const sentence = describeGridState("everySceneOnThisPageIsOwned").sentence;
       expect(sentence).toBe(EVERY_SCENE_ON_THIS_PAGE_IS_OWNED);
       expect(sentence).not.toBe(NO_SCENES_WITHOUT_SUB_STUDIOS);
       expect(sentence).not.toBe(NOTHING_MISSING);
@@ -124,8 +143,8 @@ describe("every situation the grid cannot show cards in says which one it is", (
 
       expect(kind).toBe("scenesStillArriving");
     }
-    expect(emptyStateFor("scenesStillArriving")).toBe(SCENES_STILL_ARRIVING);
-    expect(refreshIsOffered("scenesStillArriving")).toBe(true);
+    expect(describeGridState("scenesStillArriving").sentence).toBe(SCENES_STILL_ARRIVING);
+    expect(describeGridState("scenesStillArriving").refreshIsOffered).toBe(true);
   });
 
   it("says only new releases are followed, not that scenes are still arriving, under that scope", () => {
@@ -138,58 +157,60 @@ describe("every situation the grid cannot show cards in says which one it is", (
     const kind = deriveGridState(situation({ view: excludedBackCatalogue, scope: "futureScenes" }));
 
     expect(kind).toBe("onlyNewReleasesFollowed");
-    expect(emptyStateFor("onlyNewReleasesFollowed")).toBe(ONLY_NEW_RELEASES_FOLLOWED);
-    expect(refreshIsOffered("onlyNewReleasesFollowed")).toBe(false);
+    expect(describeGridState("onlyNewReleasesFollowed").sentence).toBe(ONLY_NEW_RELEASES_FOLLOWED);
+    expect(describeGridState("onlyNewReleasesFollowed").refreshIsOffered).toBe(false);
   });
 
   it("says the filters match nothing rather than that the reader owns everything", () => {
     const kind = deriveGridState(situation({ filtersActive: true }));
 
     expect(kind).toBe("noScenesMatchTheseFilters");
-    expect(emptyStateFor(kind!)).toBe(NO_SCENES_MATCH_THESE_FILTERS);
+    expect(describeGridState(kind!).sentence).toBe(NO_SCENES_MATCH_THESE_FILTERS);
     expect(describeGridState("noScenesMatchTheseFilters").clearFiltersIsOffered).toBe(true);
-    expect(refreshIsOffered("noScenesMatchTheseFilters")).toBe(false);
+    expect(describeGridState("noScenesMatchTheseFilters").refreshIsOffered).toBe(false);
   });
 
   it("says the search matches nothing, and offers a way to clear it", () => {
     const kind = deriveGridState(situation({ searchActive: true }));
 
     expect(kind).toBe("noTitlesMatch");
-    expect(emptyStateFor("noTitlesMatch")).toBe(NO_TITLES_MATCH);
+    expect(describeGridState("noTitlesMatch").sentence).toBe(NO_TITLES_MATCH);
     expect(describeGridState("noTitlesMatch").clearSearchIsOffered).toBe(true);
-    expect(refreshIsOffered("noTitlesMatch")).toBe(false);
+    expect(describeGridState("noTitlesMatch").refreshIsOffered).toBe(false);
   });
 
   it("offers a retry when the provider did not answer", () => {
     const kind = deriveGridState(situation({ view: pageOf([], "providerUnreachable") }));
 
     expect(kind).toBe("providerUnreachable");
-    expect(emptyStateFor("providerUnreachable")).toBe(PROVIDER_UNREACHABLE);
-    expect(refreshIsOffered("providerUnreachable")).toBe(true);
+    expect(describeGridState("providerUnreachable").sentence).toBe(PROVIDER_UNREACHABLE);
+    expect(describeGridState("providerUnreachable").refreshIsOffered).toBe(true);
   });
 
   it("names the metadata source Cove has not been given", () => {
     const kind = deriveGridState(situation({ view: pageOf([], "noMetadataProviderConfigured") }));
 
     expect(kind).toBe("noMetadataProviderConfigured");
-    expect(emptyStateFor("noMetadataProviderConfigured")).toBe(NO_METADATA_PROVIDER_CONFIGURED);
-    expect(refreshIsOffered("noMetadataProviderConfigured")).toBe(false);
+    expect(describeGridState("noMetadataProviderConfigured").sentence).toBe(
+      NO_METADATA_PROVIDER_CONFIGURED,
+    );
+    expect(describeGridState("noMetadataProviderConfigured").refreshIsOffered).toBe(false);
   });
 
   it("says there is no catalogue to check when the entity carries no provider id", () => {
     const kind = deriveGridState(situation({ view: pageOf([], "noProviderIdForEntity") }));
 
     expect(kind).toBe("noProviderIdForEntity");
-    expect(emptyStateFor("noProviderIdForEntity")).toBe(NO_PROVIDER_ID_FOR_ENTITY);
-    expect(refreshIsOffered("noProviderIdForEntity")).toBe(false);
+    expect(describeGridState("noProviderIdForEntity").sentence).toBe(NO_PROVIDER_ID_FOR_ENTITY);
+    expect(describeGridState("noProviderIdForEntity").refreshIsOffered).toBe(false);
   });
 
   it("names the connection that is missing rather than leaving the grid blank", () => {
     const kind = deriveGridState(situation({ view: pageOf([], "noInstanceConnected") }));
 
     expect(kind).toBe("noInstanceConnected");
-    expect(emptyStateFor("noInstanceConnected")).toBe(NO_INSTANCE_CONNECTED);
-    expect(refreshIsOffered("noInstanceConnected")).toBe(false);
+    expect(describeGridState("noInstanceConnected").sentence).toBe(NO_INSTANCE_CONNECTED);
+    expect(describeGridState("noInstanceConnected").refreshIsOffered).toBe(false);
   });
 
   it("does not blame the sub-studios when nothing is connected", () => {
@@ -202,7 +223,7 @@ describe("every situation the grid cannot show cards in says which one it is", (
         subStudioContentIsExcluded: true,
       }),
     );
-    const stated = emptyStateFor(kind ?? "nothingMissing");
+    const stated = describeGridState(kind ?? "nothingMissing").sentence;
 
     expect(stated).not.toBe(NO_SCENES_WITHOUT_SUB_STUDIOS);
     expect(stated).toBe(NO_INSTANCE_CONNECTED);
@@ -217,8 +238,8 @@ describe("every situation the grid cannot show cards in says which one it is", (
     );
 
     expect(kind).toBe("readIsStale");
-    expect(emptyStateFor("readIsStale")).toBe(READ_IS_STALE);
-    expect(refreshIsOffered("readIsStale")).toBe(true);
+    expect(describeGridState("readIsStale").sentence).toBe(READ_IS_STALE);
+    expect(describeGridState("readIsStale").refreshIsOffered).toBe(true);
     expect(describeGridState("readIsStale").replacesTheGrid).toBe(false);
   });
 
@@ -255,8 +276,10 @@ describe("the exclusion list that did not arrive", () => {
   });
 
   it("offers a retry, because the list may arrive whole on the next ask", () => {
-    expect(refreshIsOffered("whisparrExclusionsNotRead")).toBe(true);
-    expect(emptyStateFor("whisparrExclusionsNotRead")).toBe(WHISPARR_EXCLUSIONS_NOT_READ);
+    expect(describeGridState("whisparrExclusionsNotRead").refreshIsOffered).toBe(true);
+    expect(describeGridState("whisparrExclusionsNotRead").sentence).toBe(
+      WHISPARR_EXCLUSIONS_NOT_READ,
+    );
   });
 
   it("states the empty reason instead when the page carries no card", () => {
@@ -269,7 +292,7 @@ describe("the exclusion list that did not arrive", () => {
 describe("the vocabulary itself", () => {
   it("states a sentence for every kind", () => {
     for (const kind of MISSING_GRID_STATE_KINDS) {
-      expect(emptyStateFor(kind), kind).not.toBe("");
+      expect(describeGridState(kind).sentence, kind).not.toBe("");
     }
   });
 

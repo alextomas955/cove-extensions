@@ -5,10 +5,10 @@
 import { StatusPill } from "@cove-extensions/ui-shared";
 
 import { StateGlyph } from "./StateGlyph";
-import { describeState, type WhisparrEntityState } from "./stateVocabularyLogic";
+import { STATE_VOCABULARY, type WhisparrEntityState } from "./stateVocabularyLogic";
 
 export function StateChip({ state }: Readonly<{ state: WhisparrEntityState }>) {
-  const description = describeState(state);
+  const description = STATE_VOCABULARY[state];
   return (
     <StatusPill variant={description.variant} icon={<StateGlyph iconKey={description.iconKey} />}>
       {description.label}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { countLine } from "../common/ui/copy";
-import { ceilingIsDisclosed, countLineParts } from "./missingCountLogic";
+import { countLineParts } from "./missingCountLogic";
 
 // Provider responses recorded against the live services, transcribed rather than invented. The
 // ceiling case cannot be produced by hand: it needs a set larger than the ten thousand rows
@@ -57,12 +57,5 @@ describe("the count line states the provider's figures", () => {
 
   it("does not mark an empty catalogue as a floor", () => {
     expect(countLineParts({ ...RECORDED.noScenes, sizeIsLowerBound: true }).atCeiling).toBe(false);
-  });
-});
-
-describe("one answer about the ceiling", () => {
-  it("agrees with the count line's own mark", () => {
-    expect(ceilingIsDisclosed(RECORDED.thePornDbAtTheCeiling)).toBe(true);
-    expect(ceilingIsDisclosed(RECORDED.thePornDbBelowTheCeiling)).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ import { useState } from "react";
 import type { FolderAgreementRootLine, FolderAgreementView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { OptionallyDisabled } from "../common/ui/DisabledControl";
-import { StateGlyph } from "../common/ui/StateGlyph";
+import { StateGlyph, type GlyphKey } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import {
   folderAgreementTriedSummary,
@@ -30,10 +30,9 @@ import {
 import {
   agreementLines,
   asksForAPath,
-  hasAnythingToShow,
   reasonFor,
   saveAnswerSentence,
-  stateLabel,
+  STATE_LABELS,
   stateOf,
   withdrawsOnly,
   type FolderAgreementState,
@@ -43,7 +42,7 @@ import {
 // A tint and a mark, never a tint alone: every other status pill the product draws carries one.
 const PILL_FACE: Record<
   FolderAgreementState,
-  { variant: "green" | "amber" | "gray"; glyph: string }
+  { variant: "green" | "amber" | "gray"; glyph: GlyphKey }
 > = {
   settled: { variant: "green", glyph: "check" },
   needsAPath: { variant: "amber", glyph: "circleAlert" },
@@ -79,7 +78,7 @@ export function FolderAgreementSection({
   return (
     <AsyncRegion
       // A failed read must still draw something. Drawing nothing reads as no folders outstanding.
-      available={hasAnythingToShow(view) || read.failed}
+      available={lines.length > 0 || read.failed}
       state={deriveAsyncRegionState(read)}
       reading={null}
       empty={null}
@@ -149,7 +148,7 @@ function Prompt({
           shape="tag"
           icon={<StateGlyph iconKey={PILL_FACE[state].glyph} />}
         >
-          {stateLabel(state)}
+          {STATE_LABELS[state]}
         </StatusPill>
         <span className="font-mono text-sm text-primary">{line.root}</span>
         <span className="text-muted">→</span>

@@ -5,7 +5,6 @@
  * the library holds and what the reader excluded over the whole catalogue before it pages, so the
  * total is what a reader could page through and the range is a window into it.
  */
-import type { MissingPageView } from "../wire";
 
 export interface CountLineParts {
   readonly from: number;
@@ -27,12 +26,4 @@ export function countLineParts(view: {
   const from = total === 0 ? 0 : Math.max(0, view.rangeFrom);
   const to = total === 0 ? 0 : Math.max(from, view.rangeTo);
   return { from, to, total, atCeiling: total > 0 && view.sizeIsLowerBound };
-}
-
-/**
- * Whether the figure beside the grid is a floor the provider will not serve past. The one place
- * that question is answered, so the count line and the pager cannot disagree.
- */
-export function ceilingIsDisclosed(view: Pick<MissingPageView, "sizeIsLowerBound">): boolean {
-  return view.sizeIsLowerBound;
 }

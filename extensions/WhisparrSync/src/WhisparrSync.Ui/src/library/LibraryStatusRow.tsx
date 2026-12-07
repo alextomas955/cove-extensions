@@ -18,9 +18,9 @@ import {
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import {
-  describeState,
   FILE_MARKER,
   NOT_LINKED_MARKER,
+  STATE_VOCABULARY,
   type StateDescription,
   type WhisparrEntityState,
 } from "../common/ui/stateVocabularyLogic";
@@ -93,12 +93,16 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
           className={`flex flex-wrap items-center gap-2 transition-opacity ${counting ? "opacity-60" : ""}`}
         >
           {PILL_ORDER.map((state) => (
-            <CountPill key={state} description={describeState(state)} count={tally.states[state]} />
+            <CountPill
+              key={state}
+              description={STATE_VOCABULARY[state]}
+              count={tally.states[state]}
+            />
           ))}
           {/* Only where a card is in it, so an answered page owes the reader no entry. */}
           {tally.states.statusUnknown === 0 ? null : (
             <CountPill
-              description={describeState("statusUnknown")}
+              description={STATE_VOCABULARY.statusUnknown}
               count={tally.states.statusUnknown}
             />
           )}

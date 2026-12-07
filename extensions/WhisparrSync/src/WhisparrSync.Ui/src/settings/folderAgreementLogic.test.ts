@@ -7,9 +7,6 @@ import type {
   FolderMappingSaveResult,
 } from "../wire";
 import {
-  FOLDER_AGREEMENT_NEEDS_A_PATH,
-  FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
-  FOLDER_AGREEMENT_SETTLED,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NO_FILE_TO_PROBE_WITH,
   FOLDER_NOTHING_RESOLVED,
@@ -23,17 +20,25 @@ import {
 import {
   agreementLines,
   asksForAPath,
-  describeFolderRefusal,
-  FOLDER_AGREEMENT_REFUSALS,
-  hasAnythingToShow,
   reasonFor,
   saveAnswerSentence,
   saveSettled,
-  stateLabel,
   stateOf,
   withdrawsOnly,
   type FolderSaveAnswer,
 } from "./folderAgreementLogic";
+
+type FolderRefusal = NonNullable<FolderAgreementRefusal>;
+
+// Transcribed by hand from the C# enum. A list derived from the module under test would always agree.
+const FOLDER_AGREEMENT_REFUSALS: readonly FolderRefusal[] = [
+  "instanceDeclaresNoRoot",
+  "noFileToProbeWith",
+  "nothingResolved",
+  "moreThanOneResolved",
+  "probeCouldNotBeRead",
+  "folderUnderNoLibraryRoot",
+];
 
 function lineFor(
   root: string,
@@ -57,18 +62,12 @@ function answered(result: FolderMappingSaveResult): FolderSaveAnswer {
 }
 
 describe("a page with every folder settled has nothing to show", () => {
-  it("says there is nothing to ask about for an answer with no folders", () => {
-    expect(hasAnythingToShow(viewOf())).toBe(false);
+  it("lists no folder for an answer with no folders", () => {
     expect(agreementLines(viewOf())).toEqual([]);
   });
 
-  it("says the same before the read has answered at all", () => {
-    expect(hasAnythingToShow(null)).toBe(false);
+  it("lists no folder before the read has answered at all", () => {
     expect(agreementLines(null)).toEqual([]);
-  });
-
-  it("has something to ask about as soon as one folder is unsettled", () => {
-    expect(hasAnythingToShow(viewOf(lineFor("/media", "nothingResolved")))).toBe(true);
   });
 });
 
@@ -93,26 +92,20 @@ describe("each folder says what happened to it", () => {
     expect(asksForAPath(lineFor("/media", "noFileToProbeWith"))).toBe(false);
   });
 
-  it("gives each state a label of its own", () => {
-    const labels = (["settled", "needsAPath", "nothingToSettle"] as const).map(stateLabel);
-
-    expect(labels).toEqual([
-      FOLDER_AGREEMENT_SETTLED,
-      FOLDER_AGREEMENT_NEEDS_A_PATH,
-      FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
-    ]);
-  });
-
   it("gives every refusal a sentence of its own", () => {
-    const sentences = FOLDER_AGREEMENT_REFUSALS.map(describeFolderRefusal);
+    const sentences = FOLDER_AGREEMENT_REFUSALS.map((refusal) =>
+      reasonFor(lineFor("/media", refusal)),
+    );
 
     for (const sentence of sentences) {
-      expect(sentence.length).toBeGreaterThan(0);
+      expect(sentence?.length).toBeGreaterThan(0);
     }
     expect(new Set(sentences).size).toBe(FOLDER_AGREEMENT_REFUSALS.length);
 
     // An answer that could not be read is held apart from an answer of no.
-    expect(describeFolderRefusal("probeCouldNotBeRead")).toBe(FOLDER_PROBE_COULD_NOT_BE_READ);
+    expect(reasonFor(lineFor("/media", "probeCouldNotBeRead"))).toBe(
+      FOLDER_PROBE_COULD_NOT_BE_READ,
+    );
   });
 
   it("asks for a path for every refusal a stated one could settle", () => {
@@ -141,10 +134,6 @@ describe("a folder whose stated path is working", () => {
   it("asks for a path, so the stated one can be withdrawn", () => {
     expect(asksForAPath(settledLineFor("/media", "/data/media"))).toBe(true);
     expect(withdrawsOnly(settledLineFor("/media", "/data/media"))).toBe(false);
-  });
-
-  it("is something to show on a page holding nothing else", () => {
-    expect(hasAnythingToShow(viewOf(settledLineFor("/media", "/data/media")))).toBe(true);
   });
 });
 

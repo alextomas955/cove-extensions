@@ -26,24 +26,12 @@ export const NO_REPORTED_ROOT = "";
 export const NEWEST_PATHS_SHOWN = 3;
 
 // Total by type, so a cause added to the wire enum fails the build instead of compiling silently.
-const CAUSE_SENTENCES: Record<ImportRefusalCause, string> = {
+export const CAUSE_SENTENCES: Record<ImportRefusalCause, string> = {
   notFoundUnderAnyRoot: IMPORT_CAUSE_NOT_FOUND,
   ambiguousCandidates: IMPORT_CAUSE_AMBIGUOUS,
   unreadable: IMPORT_CAUSE_UNREADABLE,
   notPlacedInLibrary: IMPORT_CAUSE_NOT_PLACED,
 };
-
-/** The causes. Spellings transcribed by hand from the server's enum. */
-export const IMPORT_REFUSAL_CAUSES: readonly ImportRefusalCause[] = [
-  "notFoundUnderAnyRoot",
-  "ambiguousCandidates",
-  "unreadable",
-  "notPlacedInLibrary",
-];
-
-export function describeCause(cause: ImportRefusalCause): string {
-  return CAUSE_SENTENCES[cause];
-}
 
 /** The lines to render: named roots sorted by root, then the line with no reported root. */
 export function bannerLines(view: ImportBannerView | null): readonly ImportBannerRootLine[] {

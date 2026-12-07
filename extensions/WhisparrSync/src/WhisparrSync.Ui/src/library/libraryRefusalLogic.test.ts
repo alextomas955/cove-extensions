@@ -7,23 +7,30 @@ import {
   THE_STATUS_READ_DID_NOT_COMPLETE,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
-import { libraryRefusalSentence, LIBRARY_PAGE_REFUSALS } from "./libraryRefusalLogic";
+import { LIBRARY_REFUSAL_SENTENCES, type LibraryPageRefusal } from "./libraryRefusalLogic";
+
+const LIBRARY_PAGE_REFUSALS: readonly LibraryPageRefusal[] = [
+  "none",
+  "noInstanceConnected",
+  "instanceUnreachable",
+  "statusCouldNotBeRead",
+];
 
 // The reason for which nothing left Cove, so no claim about Whisparr can be made either way.
 const NOTHING_WAS_ASKED = ["noInstanceConnected"] as const;
 
 test("an answered page states nothing", () => {
-  expect(libraryRefusalSentence("none")).toBeNull();
+  expect(LIBRARY_REFUSAL_SENTENCES.none).toBeNull();
 });
 
 test("each reason states its own sentence", () => {
-  expect(libraryRefusalSentence("noInstanceConnected")).toBe(NO_WHISPARR_CONNECTED);
-  expect(libraryRefusalSentence("instanceUnreachable")).toBe(WHISPARR_STATUS_COULD_NOT_BE_READ);
-  expect(libraryRefusalSentence("statusCouldNotBeRead")).toBe(THE_STATUS_READ_DID_NOT_COMPLETE);
+  expect(LIBRARY_REFUSAL_SENTENCES.noInstanceConnected).toBe(NO_WHISPARR_CONNECTED);
+  expect(LIBRARY_REFUSAL_SENTENCES.instanceUnreachable).toBe(WHISPARR_STATUS_COULD_NOT_BE_READ);
+  expect(LIBRARY_REFUSAL_SENTENCES.statusCouldNotBeRead).toBe(THE_STATUS_READ_DID_NOT_COMPLETE);
 });
 
 test("no two reasons share a sentence", () => {
-  const stated = LIBRARY_PAGE_REFUSALS.map(libraryRefusalSentence).filter(
+  const stated = LIBRARY_PAGE_REFUSALS.map((refusal) => LIBRARY_REFUSAL_SENTENCES[refusal]).filter(
     (sentence) => sentence !== null,
   );
 
@@ -33,7 +40,7 @@ test("no two reasons share a sentence", () => {
 
 test("a reason for which nothing was asked claims nothing about reaching Whisparr", () => {
   for (const refusal of NOTHING_WAS_ASKED) {
-    const stated = libraryRefusalSentence(refusal) ?? "";
+    const stated = LIBRARY_REFUSAL_SENTENCES[refusal] ?? "";
 
     expect(stated, refusal).not.toBe("");
     expect(stated.toLowerCase(), `${refusal} claims Whisparr could not be reached`).not.toContain(

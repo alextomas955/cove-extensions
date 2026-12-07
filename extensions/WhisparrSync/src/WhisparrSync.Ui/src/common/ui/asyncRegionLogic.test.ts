@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveAsyncRegionState, INITIAL_ASYNC_READ, type AsyncRead } from "./asyncRegionLogic";
+import { deriveAsyncRegionState, type AsyncRead } from "./asyncRegionLogic";
 
 const read = (over: Partial<AsyncRead>): AsyncRead => ({
   reading: false,
@@ -48,14 +48,5 @@ describe("a refresh that failed over content on screen", () => {
       status: "content",
       outage: true,
     });
-  });
-});
-
-describe("the initial read", () => {
-  it("does not derive the same state as a genuinely empty answer", () => {
-    const initial = deriveAsyncRegionState(INITIAL_ASYNC_READ);
-    const emptySuccess = deriveAsyncRegionState(read({}));
-    expect(initial).not.toEqual(emptySuccess);
-    expect(initial.status).not.toBe("empty");
   });
 });

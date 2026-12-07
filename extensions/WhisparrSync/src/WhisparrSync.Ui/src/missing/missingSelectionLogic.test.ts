@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { RUN_WAS_NOT_STARTED, NO_INSTANCE_CONNECTED } from "../common/ui/copy";
 import {
   invertSelection,
-  SELECTION_REFUSAL_KINDS,
   selectionActionsFor,
   selectionOutcomeIn,
   selectionOutcomeLine,
@@ -64,12 +63,6 @@ describe("selectionRefusalLine", () => {
   it("states the specified sentence for each kind", () => {
     expect(selectionRefusalLine("noInstanceConnected")).toBe(NO_INSTANCE_CONNECTED);
     expect(selectionRefusalLine("notStarted")).toBe(RUN_WAS_NOT_STARTED);
-  });
-
-  it("states a sentence for every kind", () => {
-    for (const kind of SELECTION_REFUSAL_KINDS) {
-      expect(selectionRefusalLine(kind), `${kind} states nothing`).not.toBe("");
-    }
   });
 });
 

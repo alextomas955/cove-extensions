@@ -12,21 +12,6 @@ import {
 } from "../common/ui/copy";
 
 /**
- * The query parameter a hand-pasted address carries its secret in.
- *
- * Transcribed by hand from the server's own constant.
- */
-const SECRET_QUERY_PARAMETER = "s";
-
-export function carriesSecretInAddress(address: string): boolean {
-  const separator = address.indexOf("?");
-  if (separator === -1) {
-    return false;
-  }
-  return new URLSearchParams(address.slice(separator + 1)).has(SECRET_QUERY_PARAMETER);
-}
-
-/**
  * The four ways the status reads.
  *
  * Registered with no events is its own rendering, not a shade of registered. That combination is

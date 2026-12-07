@@ -16,6 +16,7 @@ import {
   SCOPE_FUTURE_SCENES,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
+import { membersOf } from "../common/lib/totalTableLogic";
 import {
   bulkMonitorActions,
   controlNotice,
@@ -26,9 +27,6 @@ import {
   monitorMenu,
   refusalNoticeFor,
   routeFor,
-  MONITOR_REFUSAL_KINDS,
-  SCOPE_ORDER,
-  SECONDARY_ACTIONS,
   type MonitorMenu,
   type MonitorMenuItem,
   type MonitorScopeChoice,
@@ -38,6 +36,29 @@ import {
 
 // The kinds the menu is opened from. A tag has no Whisparr entry.
 const ENTITY_KINDS: readonly WhisparrEntityKind[] = ["studio", "performer"];
+
+// What each kind must state beneath the control, transcribed by hand from `common/ui/copy.ts`.
+// Importing the constants would make this table agree with the record under test.
+//
+// Typed over the wire union, so a kind added to the enum fails the build here.
+const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
+  none: null,
+  notConfigured: null,
+  callerMayNotReachThisEntity: null,
+  noIdentityInThisNamespace: null,
+  severalIdentitiesInThisNamespace: null,
+  noQualityProfile: "Whisparr has no quality profile. Add one there and try again.",
+  noRootFolder: "Whisparr has no root folder. Add one there and try again.",
+  noAgreedRootForThisEntity:
+    "Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page.",
+  instanceRefused: "Whisparr would not do this. Nothing here was changed.",
+  answerTooLargeToRead: "Whisparr's answer was too large to read. Reload for its current state.",
+  instanceHoldsNoSuchEntity: "Whisparr no longer holds this. Reload for its current state.",
+  instanceDidNotReportTheChange:
+    "Whisparr took the change but doesn't report it. Reload for its current state.",
+};
+
+const MONITOR_REFUSAL_KINDS = membersOf(EXPECTED_NOTICE);
 
 function view(
   over: Partial<EntityMonitoringView> & { kind: WhisparrEntityKind },
@@ -65,11 +86,6 @@ function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
 }
 
 describe("the item set is written down for every combination the wire enums allow", () => {
-  it("names each wire enum's members against a hand-written count", () => {
-    expect(SCOPE_ORDER).toHaveLength(2);
-    expect(SECONDARY_ACTIONS).toHaveLength(3);
-  });
-
   it("offers no secondary action at all until the entity is monitored", () => {
     for (const kind of ENTITY_KINDS) {
       const menu = monitorMenu(view({ kind, monitored: false }), false);
@@ -271,35 +287,7 @@ describe("one refusal, one sentence", () => {
   });
 });
 
-// What each kind must state beneath the control, transcribed by hand from `common/ui/copy.ts`.
-// Importing the constants would make this table agree with the record under test.
-//
-// Typed over the wire union, so a kind added to the enum fails the build here.
-const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
-  none: null,
-  notConfigured: null,
-  callerMayNotReachThisEntity: null,
-  noIdentityInThisNamespace: null,
-  severalIdentitiesInThisNamespace: null,
-  noQualityProfile: "Whisparr has no quality profile. Add one there and try again.",
-  noRootFolder: "Whisparr has no root folder. Add one there and try again.",
-  noAgreedRootForThisEntity:
-    "Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page.",
-  instanceRefused: "Whisparr would not do this. Nothing here was changed.",
-  answerTooLargeToRead: "Whisparr's answer was too large to read. Reload for its current state.",
-  instanceHoldsNoSuchEntity: "Whisparr no longer holds this. Reload for its current state.",
-  instanceDidNotReportTheChange:
-    "Whisparr took the change but doesn't report it. Reload for its current state.",
-};
-
 describe("which refusal speaks beneath the control, and which speaks at it", () => {
-  // The roster is `readonly MonitorRefusalKind[]`, so a subset of the wire enum type-checks and a
-  // kind left out drops silently out of every enumeration below. `EXPECTED_NOTICE` is a record
-  // over the union and cannot be a subset, so it is what the roster is measured against.
-  it("holds every kind the wire enum declares, with nothing named twice", () => {
-    expect([...MONITOR_REFUSAL_KINDS].sort()).toEqual(Object.keys(EXPECTED_NOTICE).sort());
-  });
-
   it("gives a notice to every kind that leaves something to offer, and to no other", () => {
     for (const kind of MONITOR_REFUSAL_KINDS) {
       expect(refusalNoticeFor(kind), kind).toBe(EXPECTED_NOTICE[kind]);

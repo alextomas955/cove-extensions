@@ -20,12 +20,6 @@ export interface AsyncRead {
 }
 
 /**
- * A region before its first read completes. Reading, not empty: an initial value equal to the
- * empty-success value makes a momentary blank read as a factual zero.
- */
-export const INITIAL_ASYNC_READ: AsyncRead = { reading: true, failed: false, hasContent: false };
-
-/**
  * Which of the four states `read` is in.
  *
  * A read in flight over content keeps the content, and a failed read over content keeps it and
