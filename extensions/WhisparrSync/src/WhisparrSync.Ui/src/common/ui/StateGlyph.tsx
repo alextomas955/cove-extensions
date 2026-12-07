@@ -9,7 +9,6 @@ import {
   Bookmark,
   BookmarkMinus,
   Check,
-  Circle,
   CircleAlert,
   CircleDashed,
   CircleHelp,
@@ -21,7 +20,7 @@ import {
 // as well as in the version resolved for typechecking. `CircleHelp` does, `CircleQuestionMark`
 // does not. A named import the host module lacks takes the whole bundle down at load time, and a
 // build and a typecheck cannot see it.
-const GLYPH: Record<string, typeof Bookmark> = {
+const GLYPH = {
   bookmark: Bookmark,
   bookmarkMinus: BookmarkMinus,
   circleDashed: CircleDashed,
@@ -33,21 +32,21 @@ const GLYPH: Record<string, typeof Bookmark> = {
   // holds nothing to answer for.
   check: Check,
   circleAlert: CircleAlert,
-};
+} satisfies Record<string, typeof Bookmark>;
+
+export type GlyphKey = keyof typeof GLYPH;
 
 /** Drawn filled, so the state that leads the axis reads heavier than the rest. */
-const FILLED = new Set(["bookmark"]);
+const FILLED = new Set<GlyphKey>(["bookmark"]);
 
 export function StateGlyph({
   iconKey,
   className = "h-3.5 w-3.5",
 }: Readonly<{
-  iconKey: string;
+  iconKey: GlyphKey;
   className?: string;
 }>) {
-  // A key with no glyph draws the plain circle, not nothing. A chip with no mark leaves the state
-  // distinguished by its tint alone.
-  const Icon = GLYPH[iconKey] ?? Circle;
+  const Icon = GLYPH[iconKey];
   return (
     <Icon
       className={className}

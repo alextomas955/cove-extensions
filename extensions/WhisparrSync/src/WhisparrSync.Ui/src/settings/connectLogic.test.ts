@@ -11,14 +11,25 @@ import {
   clearsTransientResult,
   isAddressEdit,
   normaliseAddress,
-  NO_REFUSAL_VALUES,
   recordedRead,
-  REFUSAL_KINDS,
   sentenceForKind,
   testUnavailability,
   valuesOf,
+  type RefusalKind,
   type RefusalValues,
 } from "./connectLogic";
+
+// Transcribed by hand from the C# enum, less "connected". A list derived from the module under test
+// would always agree.
+const REFUSAL_KINDS: readonly RefusalKind[] = [
+  "notConfigured",
+  "unreachable",
+  "keyRejected",
+  "notTheWhisparrApi",
+  "versionNotManaged",
+];
+
+const NO_REFUSAL_VALUES: RefusalValues = { address: null, version: null, otherApplication: null };
 
 // All values present, so a sentence that names one is exercised naming it.
 const NAMED: RefusalValues = {

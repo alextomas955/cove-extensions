@@ -243,22 +243,19 @@ const SCOPE_DETAIL: Record<MonitorScopeChoice, string | null> = {
   allScenes: null,
 };
 
-/** The refusal kinds, so a caller covering all of them cannot miss one. */
-export const MONITOR_REFUSAL_KINDS: readonly MonitorRefusalKind[] = membersOf(REFUSALS);
-
 /**
  * The scopes, in the order they render.
  *
  * The order is the label table's own rather than derived from the state: a varying order puts the
  * cheap option under the cursor sometimes and the expensive one others.
  */
-export const SCOPE_ORDER: readonly MonitorScopeChoice[] = membersOf(SCOPE_LABEL);
+const SCOPE_ORDER: readonly MonitorScopeChoice[] = membersOf(SCOPE_LABEL);
 
 /** The scope taken when the reader takes none. */
 const DEFAULT_SCOPE: MonitorScopeChoice = "futureScenes";
 
 /** The secondary actions, in the order they render. */
-export const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
+const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
 
 /**
  * How `kind` reads, and whether it leaves anything to offer.

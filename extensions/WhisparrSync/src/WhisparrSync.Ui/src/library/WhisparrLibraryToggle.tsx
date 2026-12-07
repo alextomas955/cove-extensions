@@ -14,7 +14,7 @@ import {
 } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import { cardStatusRefusal, registeredCardCount, subscribeCardStatus } from "./cardStatusStore";
-import { libraryRefusalSentence } from "./libraryRefusalLogic";
+import { LIBRARY_REFUSAL_SENTENCES } from "./libraryRefusalLogic";
 import {
   TOGGLE_CLASS,
   TOGGLE_MARK_CLASS,
@@ -61,7 +61,9 @@ export function WhisparrLibraryToggle() {
   // With no visible label the accessible name is the only name there is, so the name leads and the
   // reason follows it.
   const pageReason =
-    settled && registered === 0 ? NO_PLACE_FOR_A_CARD_STATUS_HERE : libraryRefusalSentence(refusal);
+    settled && registered === 0
+      ? NO_PLACE_FOR_A_CARD_STATUS_HERE
+      : LIBRARY_REFUSAL_SENTENCES[refusal];
   const reason = on ? pageReason : null;
   const spoken = reason === null ? name : `${name}. ${reason}`;
 

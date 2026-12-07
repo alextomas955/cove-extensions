@@ -21,22 +21,10 @@ export type LibraryPageRefusal = LibraryStatusRefusalKind | "statusCouldNotBeRea
 
 // Total by type, so a reason added to either vocabulary fails the build rather than compiling with
 // no decision made about it.
-const REASONS: Record<LibraryPageRefusal, string | null> = {
+/** The sentence each refusal states beside the control's name, or null where the page was answered. */
+export const LIBRARY_REFUSAL_SENTENCES: Record<LibraryPageRefusal, string | null> = {
   none: null,
   noInstanceConnected: NO_WHISPARR_CONNECTED,
   instanceUnreachable: WHISPARR_STATUS_COULD_NOT_BE_READ,
   statusCouldNotBeRead: THE_STATUS_READ_DID_NOT_COMPLETE,
 };
-
-/** Every reason, so a caller that must cover them all cannot miss one. */
-export const LIBRARY_PAGE_REFUSALS: readonly LibraryPageRefusal[] = [
-  "none",
-  "noInstanceConnected",
-  "instanceUnreachable",
-  "statusCouldNotBeRead",
-];
-
-/** The sentence `refusal` states beside the control's name, or null where the page was answered. */
-export function libraryRefusalSentence(refusal: LibraryPageRefusal): string | null {
-  return REASONS[refusal];
-}

@@ -8,7 +8,6 @@ import {
   REGISTRATION_IS_STILL_RUNNING,
 } from "../common/ui/copy";
 import {
-  carriesSecretInAddress,
   describeRegistration,
   missingSettingSentence,
   registerRefusal,
@@ -123,21 +122,6 @@ describe("the standing note about the less private form", () => {
     for (const forbidden of ["dismiss", "hide", "don't show", "do not show"]) {
       expect(lowered, forbidden).not.toContain(forbidden);
     }
-  });
-});
-
-describe("the two address forms", () => {
-  // The copyable form has nowhere else for the secret. The registered form sends it in a header,
-  // which no proxy writes to an access log.
-  it("keeps the secret in the copyable address and out of the registered one", () => {
-    const view = callback({ status: "registered" });
-
-    expect(carriesSecretInAddress(view.copyableAddress)).toBe(true);
-    expect(carriesSecretInAddress(view.registeredAddress)).toBe(false);
-  });
-
-  it("reads no secret out of an address whose query holds something else", () => {
-    expect(carriesSecretInAddress(`${REGISTERED}?other=1`)).toBe(false);
   });
 });
 

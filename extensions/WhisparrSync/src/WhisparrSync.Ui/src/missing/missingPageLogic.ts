@@ -21,10 +21,6 @@ export function lastReachablePage(bounds: PageBounds): number {
   return Math.max(1, bounds.lastPage);
 }
 
-export function pageIsReachable(page: number, bounds: PageBounds): boolean {
-  return Number.isInteger(page) && page >= 1 && page <= lastReachablePage(bounds);
-}
-
 export function clampToReachable(page: number, bounds: PageBounds): number {
   if (!Number.isInteger(page) || page < 1) {
     return 1;

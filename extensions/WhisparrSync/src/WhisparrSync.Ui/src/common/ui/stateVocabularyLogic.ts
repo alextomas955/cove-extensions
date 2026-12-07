@@ -13,6 +13,7 @@ import {
   STATE_STATUS_UNKNOWN,
   STATE_UNMONITORED,
 } from "./copy";
+import type { GlyphKey } from "./StateGlyph";
 
 /** In the spelling the shared `StatusPill` takes. */
 type Variant = "accent" | "amber" | "red" | "green" | "cyan" | "violet" | "gray";
@@ -25,7 +26,7 @@ export interface StateDescription {
    * A leading mark, so a state is never distinguished by colour alone. A key, not the mark itself,
    * because this module is pure. `StateGlyph` is the one place a key becomes a drawn glyph.
    */
-  readonly iconKey: string;
+  readonly iconKey: GlyphKey;
   readonly label: string;
   readonly variant: Variant;
 }
@@ -72,10 +73,6 @@ export const NOT_LINKED_MARKER: StateDescription = {
   label: MARKER_NOT_LINKED,
   variant: "violet",
 };
-
-export function describeState(state: WhisparrEntityState): StateDescription {
-  return STATE_VOCABULARY[state];
-}
 
 /** No file field: file presence is not on this axis. */
 export interface EntityStateInput {

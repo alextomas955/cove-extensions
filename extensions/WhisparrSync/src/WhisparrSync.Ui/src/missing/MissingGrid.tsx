@@ -14,7 +14,6 @@ import { GRID_CLASS, GRID_TEMPLATE_COLUMNS } from "./missingClasses";
 import {
   deriveGridState,
   describeGridState,
-  emptyStateFor,
   fillNames,
   type MissingGridStateKind,
 } from "./missingStatesLogic";
@@ -77,12 +76,12 @@ export function MissingGrid({
   const state = kind === null ? null : describeGridState(kind);
 
   const stated =
-    kind === null ? null : (
+    kind === null || state === null ? null : (
       <MissingGridStates
         kind={kind}
-        sentence={fillNames(emptyStateFor(kind), surroundings.provider, surroundings.entityName)}
+        sentence={fillNames(state.sentence, surroundings.provider, surroundings.entityName)}
         // One notice for the whole page, never one per card.
-        affectedControls={state?.replacesTheGrid === false ? Math.max(1, cards.length) : 1}
+        affectedControls={state.replacesTheGrid ? 1 : Math.max(1, cards.length)}
         actions={{
           onRefresh: surroundings.onRefresh,
           onClearFilters: surroundings.onClearFilters,

@@ -13,7 +13,7 @@ import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { IMPORT_REPORT_UNREADABLE, IMPORTS_UNREADABLE } from "../common/ui/copy";
 import {
   bannerLines,
-  describeCause,
+  CAUSE_SENTENCES,
   hasAnythingToSay,
   headingFor,
   passedOverLine,
@@ -62,7 +62,7 @@ export function ImportBanner({ read, view, now }: Readonly<ImportBannerProps>) {
                             {/* Two blocks rather than one line: a path can contain spaces, so a
                                 space does not read as a boundary between it and the cause. */}
                             <p className="break-all font-mono">{path.path}</p>
-                            <p className="pl-4">{describeCause(path.cause)}</p>
+                            <p className="pl-4">{CAUSE_SENTENCES[path.cause]}</p>
                           </li>
                         ))}
                       </ul>

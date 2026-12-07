@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  clampToReachable,
-  lastReachablePage,
-  pageIsReachable,
-  pagerTotalFor,
-} from "./missingPageLogic";
+import { clampToReachable, lastReachablePage, pagerTotalFor } from "./missingPageLogic";
 
 // Paging measured against the live providers. ThePornDB serves at most ten thousand rows for
 // any query and reports a total of `min(actual, 10000)`, so at the ceiling its reported size is
@@ -46,21 +41,15 @@ describe("no page the pager offers repeats another", () => {
     const bounds = RECORDED.thePornDbAtTheCeiling;
 
     expect(lastReachablePage(bounds)).toBe(250);
-    expect(pageIsReachable(250, bounds)).toBe(true);
     // 251 answered 200 with the rows of page 250 and reported `current_page` as 250.
-    expect(pageIsReachable(251, bounds)).toBe(false);
-    expect(pageIsReachable(400, bounds)).toBe(false);
+    expect(clampToReachable(251, bounds)).toBe(250);
   });
 
-  it("refuses a page below the first and a page that is not whole", () => {
+  it("brings a page below the first or a page that is not whole back to the first", () => {
     const bounds = RECORDED.stashDb;
 
-    expect(pageIsReachable(0, bounds)).toBe(false);
-    expect(pageIsReachable(-1, bounds)).toBe(false);
-    expect(pageIsReachable(1.5, bounds)).toBe(false);
-    expect(pageIsReachable(1, bounds)).toBe(true);
-    expect(pageIsReachable(4059, bounds)).toBe(true);
-    expect(pageIsReachable(4064, bounds)).toBe(false);
+    expect(clampToReachable(-1, bounds)).toBe(1);
+    expect(clampToReachable(1.5, bounds)).toBe(1);
   });
 
   it("brings a page from a shared link inside the range rather than asking for it", () => {
@@ -75,7 +64,6 @@ describe("no page the pager offers repeats another", () => {
     const bounds = { lastPage: 0, perPage: 40 };
 
     expect(lastReachablePage(bounds)).toBe(1);
-    expect(pageIsReachable(1, bounds)).toBe(true);
-    expect(pageIsReachable(2, bounds)).toBe(false);
+    expect(clampToReachable(2, bounds)).toBe(1);
   });
 });

@@ -39,26 +39,9 @@ const REFUSAL_SENTENCES: Record<FolderRefusal, string> = {
   folderUnderNoLibraryRoot: FOLDER_UNDER_NO_LIBRARY_ROOT,
 };
 
-/**
- * Every refusal a folder can carry, spelled as the server's enum spells it. Transcribed by hand,
- * because a list computed from the generated module would agree with it whatever it says.
- */
-export const FOLDER_AGREEMENT_REFUSALS: readonly FolderRefusal[] = [
-  "instanceDeclaresNoRoot",
-  "noFileToProbeWith",
-  "nothingResolved",
-  "moreThanOneResolved",
-  "probeCouldNotBeRead",
-  "folderUnderNoLibraryRoot",
-];
-
 // Refusals a stated path cannot settle. Cove holds no file under the folder, so no typed path
 // would change anything.
 const NOTHING_TO_STATE: ReadonlySet<FolderRefusal> = new Set(["noFileToProbeWith"]);
-
-export function describeFolderRefusal(refusal: FolderRefusal): string {
-  return REFUSAL_SENTENCES[refusal];
-}
 
 /**
  * Whether the path in force on `line` can only be withdrawn. A save re-runs the read that produced
@@ -87,10 +70,6 @@ export function agreementLines(
   return view?.roots ?? [];
 }
 
-export function hasAnythingToShow(view: FolderAgreementView | null): boolean {
-  return agreementLines(view).length > 0;
-}
-
 /** What a folder's own row says about it at a glance. */
 export type FolderAgreementState = "settled" | "needsAPath" | "nothingToSettle";
 
@@ -105,19 +84,15 @@ export function stateOf(line: FolderAgreementRootLine): FolderAgreementState {
   return NOTHING_TO_STATE.has(line.refusal) ? "nothingToSettle" : "needsAPath";
 }
 
-const STATE_LABELS: Record<FolderAgreementState, string> = {
+export const STATE_LABELS: Record<FolderAgreementState, string> = {
   settled: FOLDER_AGREEMENT_SETTLED,
   needsAPath: FOLDER_AGREEMENT_NEEDS_A_PATH,
   nothingToSettle: FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
 };
 
-export function stateLabel(state: FolderAgreementState): string {
-  return STATE_LABELS[state];
-}
-
 /** Why the folder is not settled, or null where it is. */
 export function reasonFor(line: FolderAgreementRootLine): string | null {
-  return line.refusal === null ? null : describeFolderRefusal(line.refusal);
+  return line.refusal === null ? null : REFUSAL_SENTENCES[line.refusal];
 }
 
 export function saveAnswerSentence(answer: FolderSaveAnswer): string {
@@ -140,7 +115,7 @@ export function saveAnswerSentence(answer: FolderSaveAnswer): string {
       // settled outcomes carry none.
       return refusal === null
         ? folderAgreementTriedSentence(tried)
-        : [describeFolderRefusal(refusal), folderAgreementTriedSentence(tried)].join(" ");
+        : [REFUSAL_SENTENCES[refusal], folderAgreementTriedSentence(tried)].join(" ");
   }
 }
 

@@ -4,10 +4,9 @@ import { minutesAgo } from "../common/ui/copy";
 import type { ImportBannerRootLine, ImportBannerView, ImportRefusalCause } from "../wire";
 import {
   bannerLines,
-  describeCause,
+  CAUSE_SENTENCES,
   hasAnythingToSay,
   headingFor,
-  IMPORT_REFUSAL_CAUSES,
   NEWEST_PATHS_SHOWN,
   NO_REPORTED_ROOT,
   passedOverLine,
@@ -44,12 +43,8 @@ function passedOver(count: number, at: string | null): ImportBannerView {
 const NOW_MS = Date.parse("2026-08-31T09:00:00Z");
 
 describe("the cause vocabulary", () => {
-  it("has exactly the four causes the server emits", () => {
-    expect(IMPORT_REFUSAL_CAUSES).toEqual(CAUSES);
-  });
-
   it("gives every cause a sentence of its own", () => {
-    const sentences = CAUSES.map((cause) => describeCause(cause));
+    const sentences = CAUSES.map((cause) => CAUSE_SENTENCES[cause]);
 
     for (const [index, sentence] of sentences.entries()) {
       expect(sentence, CAUSES[index]).not.toBe("");
