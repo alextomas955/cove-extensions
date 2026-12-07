@@ -52,7 +52,10 @@ internal sealed partial class WhisparrInstance
 
         var path = string.Create(CultureInfo.InvariantCulture, $"{StudioPath}/{entityId}");
         var held = await ReadAsync(path, ct).ConfigureAwait(false);
-        if (MonitoringProjector.AsObject(held.Body) is not { } studio)
+
+        // A refusal carries a JSON object of its own, so the status is read before the body.
+        if (WhisparrTransport.Refused(held)
+            || MonitoringProjector.AsObject(held.Body) is not { } studio)
         {
             return held;
         }
