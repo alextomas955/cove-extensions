@@ -99,6 +99,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
             && string.Equals(readBack.StoredAddress, callbackAddress, StringComparison.Ordinal)
                 ? null
                 : RefusalIn(written)
+                    ?? StillHolding(ErrorMessageIn(written, secret), readBack.StoredAddress)
                     ?? DescribeMismatch(written.StatusCode, readBack.StoredAddress, callbackAddress);
 
         if (refusal is not null)
@@ -255,9 +256,42 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
             : $"the instance refused {property ?? "an unnamed property"} ({errorCode ?? "no error code"})";
     }
 
+    // v5 tests a webhook before it saves it, and an address the instance cannot reach fails that
+    // test as a 500 whose message names the failure. Only the message of an error answer is quoted,
+    // with the secret taken out: an accepted write echoes the registration back, carrier fields
+    // included.
+    private static string? ErrorMessageIn(WhisparrResponse answered, string secret)
+    {
+        if (answered.StatusCode < 400)
+        {
+            return null;
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(answered.Body);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        var message = parsed is JsonObject entry ? StringOf(entry, "message") : null;
+        return string.IsNullOrWhiteSpace(message)
+            ? null
+            : $"the write answered {answered.StatusCode}: "
+                + message.Replace(secret, "(secret)", StringComparison.Ordinal);
+    }
+
+    // A refused update leaves the earlier registration in place and still delivering there.
+    private static string? StillHolding(string? refused, string? storedAddress)
+        => refused is null || storedAddress is null
+            ? refused
+            : $"{refused}; the instance still holds '{storedAddress}' under this name";
+
     // The write's status is named beside what the read-back found, because "accepted, and it did not
-    // take" and "refused" send a user somewhere different. No part of the write's body is quoted:
-    // the instance echoes the registration back, carrier fields included.
+    // take" and "refused" send a user somewhere different.
     private static string DescribeMismatch(int writeStatus, string? storedAddress, string callbackAddress)
         => storedAddress is null
             ? $"the write answered {writeStatus} and the instance holds no connection under this name"

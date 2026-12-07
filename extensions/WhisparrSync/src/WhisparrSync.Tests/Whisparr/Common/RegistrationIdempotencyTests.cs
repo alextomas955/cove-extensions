@@ -151,6 +151,55 @@ public sealed class RegistrationIdempotencyTests
             outcome.Refusal);
     }
 
+    // v5 tests a webhook before it saves it, and answers a test that cannot reach the address with a
+    // 500 whose message names the failure. The message is shown with the secret taken out.
+    [Theory]
+    [InlineData(
+        "Connection refused (localhost:5073)",
+        "the write answered 500: Connection refused (localhost:5073)")]
+    [InlineData(
+        "Invalid URI: http://cove/callback?s=not-a-real-secret",
+        "the write answered 500: Invalid URI: http://cove/callback?s=(secret)")]
+    public async Task AFailedWriteNamesTheMessageTheInstanceAnsweredWith(string message, string refusal)
+    {
+        var client = ClientAnswering(listBefore: "[]", listAfter: "[]");
+        client.Answering(
+            nameof(IWhisparrClient.CreateNotificationAsync),
+            RecordingWhisparrClient.Json(
+                500,
+                new JsonObject { ["message"] = message, ["description"] = "a stack trace" }
+                    .ToJsonString()));
+
+        var outcome = await new NotificationPort(new FixedInstanceFactory(client), NullLogger.Instance)
+            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+
+        Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
+        Assert.Equal(refusal, outcome.Refusal);
+    }
+
+    // A refused update leaves the earlier registration in place and still delivering there.
+    [Fact]
+    public async Task AFailedUpdateNamesTheAddressTheInstanceStillHolds()
+    {
+        var client = ClientAnswering(
+            listBefore: ListHolding(Address), listAfter: ListHolding(Address));
+        client.Answering(
+            nameof(IWhisparrClient.UpdateNotificationAsync),
+            RecordingWhisparrClient.Json(
+                500, new JsonObject { ["message"] = "Connection refused (media.example.com:443)" }
+                    .ToJsonString()));
+
+        var outcome = await new NotificationPort(new FixedInstanceFactory(client), NullLogger.Instance)
+            .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
+
+        Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
+        Assert.Equal(
+            "the write answered 500: Connection refused (media.example.com:443); the instance still "
+                + "holds 'http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback' under "
+                + "this name",
+            outcome.Refusal);
+    }
+
     [Fact]
     public async Task TheRegistrationCarriesTheSecretInTheHeadersField()
     {
