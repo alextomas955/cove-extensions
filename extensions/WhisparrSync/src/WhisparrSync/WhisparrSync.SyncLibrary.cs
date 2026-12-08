@@ -238,8 +238,7 @@ public sealed partial class WhisparrSync
                 async (identity, placement, sceneCt) => SyncRegistration.Offered(
                     await register(identity, placement, sceneCt).ConfigureAwait(false)),
                 MonitorFor(alsoMonitor, target),
-                Link: await LinkOwnedAimAsync(target, source, services, runCt)
-                    .ConfigureAwait(false),
+                Link: await LinkOwnedAimAsync(target, services, runCt).ConfigureAwait(false),
                 RootOrder: ranked.Order,
                 OutOfReach: ranked.OutOfReach,
                 Tree: TreeFor(services, source),
@@ -247,7 +246,10 @@ public sealed partial class WhisparrSync
                     services.GetRequiredService<ITreeLinkPort>(),
                     services.GetRequiredService<TimeProvider>()),
                 Tally: new LinkTally(),
-                Relocate: RelocatingScenesThrough(target));
+                Relocate: RelocatingScenesThrough(target),
+                IdentifyFiles: IdentifyingFilesIn(services, source),
+                ReadFile: (file, readCt) => ContainedAsync(
+                    () => target.Instance.ReadFileAsync(file, readCt), target, _log, readCt));
         }
     }
 
@@ -355,19 +357,12 @@ public sealed partial class WhisparrSync
     }
 
     private async Task<ReflectOwnedAim> LinkOwnedAimAsync(
-        MonitoringTarget target, MetadataSource source, IServiceProvider services, CancellationToken ct)
+        MonitoringTarget target, IServiceProvider services, CancellationToken ct)
     {
         var decision = await ReflectOwnedDecisionAsync(target, ct).ConfigureAwait(false);
 
         return decision.Act
-            ? new ReflectOwnedAim(
-                AimedAt(target, services) with
-                {
-                    Identify = IdentifyingFilesIn(services, source),
-                    ReadFile = (file, readCt) => ContainedAsync(
-                        () => target.Instance.ReadFileAsync(file, readCt), target, _log, readCt),
-                },
-                null)
+            ? new ReflectOwnedAim(AimedAt(target, services), null)
             : new ReflectOwnedAim(null, decision.Reason);
     }
 
