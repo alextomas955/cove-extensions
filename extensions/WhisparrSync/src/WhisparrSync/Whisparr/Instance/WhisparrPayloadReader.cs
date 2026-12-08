@@ -1,8 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Import;
 
 namespace WhisparrSync.Whisparr;
 
@@ -144,8 +144,15 @@ internal static class WhisparrPayloadReader
         return Identifier(record["movie"] as JsonObject, "foreignId");
     }
 
+    // An identifier rendered as the number zero is unset. Taken as an identifier it would make
+    // every unmatched scene the same scene, and an arrival carrying it would then re-point onto
+    // whichever item was stamped with it first.
     private static string? Identifier(JsonObject? owner, string member)
-        => RemoteIdGuard.Identifying(RenderedText(owner, member));
+        => RenderedText(owner, member) is { } rendered && !IsZero(rendered) ? rendered : null;
+
+    private static bool IsZero(string rendered)
+        => long.TryParse(rendered, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            && number == 0;
 
     // Which monitor scope a studio's answer puts in force. This product sets no date gate on a
     // performer, so a performer answers null.
