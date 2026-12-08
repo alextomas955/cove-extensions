@@ -14,30 +14,26 @@ import { createPortal } from "react-dom";
 import { useOverlayKeys } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
-import { VERB_GLYPH, type WhisparrVerb } from "../common/ui/verbGlyphs";
+import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { monitorMenuItemKey } from "./monitorMenuLogic";
 import type { MonitorMenu, MonitorMenuItem, MonitorMenuItemKey } from "./monitorMenuLogic";
 import { useAnchoredTo } from "./useAnchoredTo";
 
 /**
- * Which shared verb each row carries out. Total by type, so an item added later fails the build
- * rather than drawing no glyph.
+ * The glyph each item draws, read from the shared verb it carries out, so one verb keeps one glyph
+ * wherever it is offered. Total by type, so an item added later fails the build rather than drawing
+ * no glyph.
  */
-const ITEM_VERB: Record<MonitorMenuItemKey, WhisparrVerb> = {
-  "scope:futureScenes": "monitorNewReleases",
-  "scope:allScenes": "monitorBackCatalogue",
-  monitor: "monitor",
-  unmonitor: "unmonitor",
-  "secondary:addAllMissing": "add",
-  "secondary:reflectOwned": "reflectOwned",
-  "secondary:searchAllMonitored": "search",
+export const MONITOR_ITEM_ICON: Record<MonitorMenuItemKey, RowIcon> = {
+  "scope:futureScenes": VERB_GLYPH.monitorNewReleases,
+  "scope:allScenes": VERB_GLYPH.monitorBackCatalogue,
+  monitor: VERB_GLYPH.monitor,
+  unmonitor: VERB_GLYPH.unmonitor,
+  "secondary:addAllMissing": VERB_GLYPH.add,
+  "secondary:reflectOwned": VERB_GLYPH.reflectOwned,
+  "secondary:searchAllMonitored": VERB_GLYPH.search,
 };
-
-/** The glyph each item draws, so one verb keeps one glyph wherever it is offered. */
-export const MONITOR_ITEM_ICON: Record<MonitorMenuItemKey, RowIcon> = Object.fromEntries(
-  Object.entries(ITEM_VERB).map(([key, verb]) => [key, VERB_GLYPH[verb]]),
-) as Record<MonitorMenuItemKey, RowIcon>;
 
 // A reason disables and an absent reason enables, so a dimmed row with nothing to hear cannot be
 // expressed. A plain button rather than the shared `DisabledControl`, which wraps a primitive that
