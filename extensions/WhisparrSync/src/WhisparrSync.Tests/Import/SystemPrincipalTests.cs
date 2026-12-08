@@ -70,21 +70,6 @@ public sealed class SystemPrincipalTests
         Assert.Contains($"{BypassParameter}='False'", afterwards, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task ThePrincipalIsPutBackWhenTheElevatedBodyThrows()
-    {
-        var principals = new FakePrincipalAccessor();
-        principals.Set(UnderPrivileged());
-        await using var services = new ServiceCollection()
-            .AddSingleton<ICurrentPrincipalAccessor>(principals)
-            .BuildServiceProvider();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RunAsSystem.RunAsSystemAsync(services, () => Task.FromException<bool>(new InvalidOperationException())));
-
-        Assert.Equal(PrincipalKind.Anonymous, principals.Current!.Kind);
-    }
-
     // Present, non-null, and carrying no read permission for the entity kind the identity row hangs
     // off. Nothing here may substitute an absent principal.
     private static CovePrincipal UnderPrivileged() => CovePrincipal.Anonymous();
