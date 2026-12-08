@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
-using WhisparrSync.Addressing;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Contracts;
@@ -108,37 +107,4 @@ public sealed record FolderAgreementRootLine(
 /// </para>
 /// <para>Roots lists the refused roots in stored order, then the roots a path is stored for.</para>
 /// </remarks>
-public sealed record FolderAgreementView(IReadOnlyList<FolderAgreementRootLine> Roots)
-{
-    /// <summary>What <paramref name="refusals"/> and <paramref name="mappings"/> read as.</summary>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="refusals"/> or <paramref name="mappings"/> is null.
-    /// </exception>
-    public static FolderAgreementView From(
-        IReadOnlyList<OutboundRootRefusal> refusals, IReadOnlyList<OutboundRootMapping> mappings)
-    {
-        ArgumentNullException.ThrowIfNull(refusals);
-        ArgumentNullException.ThrowIfNull(mappings);
-
-        var refused = new HashSet<string>(
-            refusals.Select(entry => ImportRootRefusals.NormaliseRoot(entry.Root)),
-            StringComparer.Ordinal);
-
-        return new FolderAgreementView(
-            [
-                // A folder under none of the library roots is refused with no root at all, and no
-                // path can answer that, so it gets no line. The run's own report states it.
-                .. refusals
-                    .Where(entry => !string.IsNullOrEmpty(entry.Root))
-                    .Select(entry => new FolderAgreementRootLine(
-                        entry.Root,
-                        entry.Refusal,
-                        [.. entry.PathsTried],
-                        OutboundRefusalProjector.MappingFor(mappings, entry.Root))),
-                .. mappings
-                    .Where(entry => !refused.Contains(ImportRootRefusals.NormaliseRoot(entry.CoveRoot)))
-                    .Select(entry => new FolderAgreementRootLine(
-                        entry.CoveRoot, Refusal: null, PathsTried: [], entry.InstanceRoot)),
-            ]);
-    }
-}
+public sealed record FolderAgreementView(IReadOnlyList<FolderAgreementRootLine> Roots);

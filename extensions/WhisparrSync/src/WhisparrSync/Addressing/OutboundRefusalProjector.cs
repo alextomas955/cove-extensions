@@ -1,3 +1,4 @@
+using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 
@@ -50,6 +51,38 @@ internal static class OutboundRefusalProjector
         return string.IsNullOrWhiteSpace(instanceRoot)
             ? [.. without]
             : [.. without, new OutboundRootMapping { CoveRoot = key, InstanceRoot = instanceRoot }];
+    }
+
+    /// <summary>What <paramref name="refusals"/> and <paramref name="mappings"/> read as.</summary>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="refusals"/> or <paramref name="mappings"/> is null.
+    /// </exception>
+    internal static FolderAgreementView View(
+        IReadOnlyList<OutboundRootRefusal> refusals, IReadOnlyList<OutboundRootMapping> mappings)
+    {
+        ArgumentNullException.ThrowIfNull(refusals);
+        ArgumentNullException.ThrowIfNull(mappings);
+
+        var refused = new HashSet<string>(
+            refusals.Select(entry => ImportRootRefusals.NormaliseRoot(entry.Root)),
+            StringComparer.Ordinal);
+
+        return new FolderAgreementView(
+            [
+                // A folder under none of the library roots is refused with no root at all, and no
+                // path can answer that, so it gets no line. The run's own report states it.
+                .. refusals
+                    .Where(entry => !string.IsNullOrEmpty(entry.Root))
+                    .Select(entry => new FolderAgreementRootLine(
+                        entry.Root,
+                        entry.Refusal,
+                        [.. entry.PathsTried],
+                        MappingFor(mappings, entry.Root))),
+                .. mappings
+                    .Where(entry => !refused.Contains(ImportRootRefusals.NormaliseRoot(entry.CoveRoot)))
+                    .Select(entry => new FolderAgreementRootLine(
+                        entry.CoveRoot, Refusal: null, PathsTried: [], entry.InstanceRoot)),
+            ]);
     }
 
     internal static string? MappingFor(

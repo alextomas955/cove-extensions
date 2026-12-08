@@ -205,7 +205,7 @@ public sealed partial class WhisparrSync
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var instance = stored.InstanceSettings;
         return TypedResults.Ok(
-            FolderAgreementView.From(instance.OutboundRefusals, instance.OutboundMappings));
+            OutboundRefusalProjector.View(instance.OutboundRefusals, instance.OutboundMappings));
     }
 
     // A typed mapping is stored only where the probe found the library's own sample file at the
