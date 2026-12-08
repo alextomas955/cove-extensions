@@ -1,7 +1,7 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace WhisparrSync.Jobs;
+namespace WhisparrSync;
 
 /// <summary>What an endpoint needs to hand work to the host's job list and run it off the request.</summary>
 /// <remarks>

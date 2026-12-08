@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;

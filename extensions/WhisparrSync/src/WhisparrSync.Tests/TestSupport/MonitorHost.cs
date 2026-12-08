@@ -18,7 +18,6 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
-using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;

@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using Cove.Core.Auth;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 

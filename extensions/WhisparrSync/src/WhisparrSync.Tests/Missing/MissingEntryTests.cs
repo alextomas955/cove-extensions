@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 

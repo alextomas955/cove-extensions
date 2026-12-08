@@ -4,11 +4,11 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
+using WhisparrSync.Scene;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Scene;
 
 public sealed class SceneBatchJobTests
 {

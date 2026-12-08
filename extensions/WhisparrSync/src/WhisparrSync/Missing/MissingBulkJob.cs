@@ -5,7 +5,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Jobs;
+namespace WhisparrSync.Missing;
 
 /// <summary>Which scenes one enqueued selection is about, and what to do with them.</summary>
 public sealed record MissingBulkBatch(

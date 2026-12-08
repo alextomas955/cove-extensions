@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Import;
-using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;

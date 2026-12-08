@@ -3,7 +3,7 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 public sealed class BulkReflectOwnedTests
 {

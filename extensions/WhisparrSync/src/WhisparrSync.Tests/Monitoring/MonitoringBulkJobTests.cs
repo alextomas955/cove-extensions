@@ -2,10 +2,10 @@ using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 public sealed class MonitoringBulkJobTests
 {

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Jobs;
+namespace WhisparrSync.Missing;
 
 /// <summary>Which catalogue one whole-entity marking run is about.</summary>
 /// <remarks>Carries the narrowing, never the scenes, so the run does not grow with the catalogue.</remarks>

@@ -4,10 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Library;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Jobs;
+namespace WhisparrSync.Library;
 
 // Resolved at run start, not at enqueue: which instance is connected is a setting a person edits.
 // Instance is the address the count is held under; Source is the metadata source the library's

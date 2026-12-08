@@ -8,7 +8,7 @@ using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 // The library the instance refuses today: two entities whose files sit in one folder. The instance
 // holds one entity per folder, so without a folder of its own the second entity registers nowhere.

@@ -6,7 +6,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 // The batch body runs elevated, so the only thing that can keep a scoped account off an entity it
 // cannot see is the caller copied at the request.

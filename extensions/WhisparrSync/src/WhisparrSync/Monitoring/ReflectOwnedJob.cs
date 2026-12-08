@@ -5,9 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
-using WhisparrSync.Monitoring;
 
-namespace WhisparrSync.Jobs;
+namespace WhisparrSync.Monitoring;
 
 // Resolved when the run starts, not when it was enqueued. The hard-link setting decides whether a
 // matched file is linked or copied in full, and it is the instance's to change at any time.

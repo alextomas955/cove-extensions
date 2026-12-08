@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 

@@ -4,7 +4,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 // Whisparr answers an add with a created status and an echo that drops the monitored field. A
 // click recovers because the browser reads the entity back; a batch has no browser, so the unit is

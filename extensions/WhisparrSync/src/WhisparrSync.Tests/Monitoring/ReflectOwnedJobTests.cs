@@ -5,14 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
-using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 using MonitorIdentity = WhisparrSync.Monitoring.IdentityResolution;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 // The run's line is the only place this path is reported, so it has to carry the reason. Every
 // expected sentence is transcribed by hand from the source. Composing one from SentenceFor would

@@ -1,8 +1,7 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 // A run that reached the instance for nothing has both counts at zero, and "0 recorded by Whisparr, 0 refused."
 // reads as a clean pass over every folder. This line is the only place the run is reported, so the

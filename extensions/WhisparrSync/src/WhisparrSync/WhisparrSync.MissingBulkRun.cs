@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Jobs;
+using WhisparrSync.Missing;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;

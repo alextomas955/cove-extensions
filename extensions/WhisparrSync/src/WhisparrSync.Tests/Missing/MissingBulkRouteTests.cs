@@ -4,7 +4,7 @@ using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
+using WhisparrSync.Missing;
 using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;

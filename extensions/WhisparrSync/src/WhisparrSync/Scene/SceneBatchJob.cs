@@ -2,8 +2,9 @@ using System.Globalization;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Monitoring;
 
-namespace WhisparrSync.Jobs;
+namespace WhisparrSync.Scene;
 
 internal enum SceneBatchRunOutcome
 {

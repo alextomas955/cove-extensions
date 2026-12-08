@@ -4,7 +4,7 @@ using System.Text.Json;
 using Cove.Extensions.Shared;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 // The bodies are raw strings rather than serialized records. A serialized record always carries
 // every member it declares, so it cannot send a body that leaves one out.
