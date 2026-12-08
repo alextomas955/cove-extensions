@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   catalogueStillArriving,
+  MISSING_PAGES,
   MONITORING_COULD_NOT_BE_READ,
   NO_PROVIDER_ID_FOR_ENTITY,
   THE_METADATA_SOURCE,
@@ -22,9 +23,9 @@ import { trackRefusal } from "./missingTrackLogic";
 import { fillNames } from "./missingStatesLogic";
 import type { WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
-import { useMultiSelect } from "@cove/runtime/components";
+import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
 import { MissingGrid } from "./MissingGrid";
-import { MissingPager } from "./MissingPager";
+import { clampToReachable, pagerTotalFor } from "./missingPageLogic";
 import { MissingSelectionBar } from "./MissingSelectionBar";
 import { MissingToolbar } from "./MissingToolbar";
 import { useMissing } from "./useMissing";
@@ -174,13 +175,13 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       )}
       {page === null ? null : (
         <div className="mt-4">
-          <MissingPager
-            page={page.page}
-            perPage={page.perPage}
-            lastPage={page.lastPage}
-            onPage={(next) => {
-              setView({ ...view, page: next });
+          <DetailListPagination
+            filter={{ page: clampToReachable(page.page, page), perPage: page.perPage }}
+            onFilterChange={(filter) => {
+              setView({ ...view, page: clampToReachable(filter.page ?? 1, page) });
             }}
+            totalCount={pagerTotalFor(page)}
+            ariaLabel={MISSING_PAGES}
           />
         </div>
       )}
