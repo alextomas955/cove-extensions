@@ -207,9 +207,40 @@ internal sealed class MissingPagePlanner(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(context);
 
-        if (context.Provider is null)
+        // Derived the way the page under the tab derives it, so the figure cannot count a scene the
+        // page does not show. A figure the reader cannot reconcile with the list is worse than none.
+        var derived = await RemainingForAsync(request, context, NullLogger.Instance, ct)
+            .ConfigureAwait(false);
+
+        return new MissingCountView(derived?.Remaining?.Count);
+    }
+
+    // Every scene the grid draws for the request's narrowing, in the grid's order, derived once
+    // rather than page by page. Null where the set could not be derived whole, which includes an
+    // exclusion list that did not arrive: the set would then carry the scenes the reader excluded.
+    internal async Task<IReadOnlyList<string>?> NarrowedSceneIdsAsync(
+        MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
+    {
+        if (await RemainingForAsync(request, context, log, ct).ConfigureAwait(false)
+            is not { Refusal: MissingRefusalKind.None, Remaining: { } remaining })
         {
-            return new MissingCountView(null);
+            return null;
+        }
+
+        return [.. InstanceCatalogueLogic
+            .NarrowedInOrder(remaining, request.Sort, request.TitleSearch, request.Filters)
+            .Select(scene => scene.ProviderSceneId)];
+    }
+
+    // Null where no provider is configured or the entity has no identifier at the source.
+    private async Task<(
+        List<WhisparrCatalogueScene>? Remaining, MissingRefusalKind Refusal, int Listed)?>
+        RemainingForAsync(
+            MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
+    {
+        if (context.Provider is not { } provider)
+        {
+            return null;
         }
 
         var identity = await identities
@@ -218,16 +249,11 @@ internal sealed class MissingPagePlanner(
 
         if (identity.ProviderEntityId is not { Length: > 0 } providerEntityId)
         {
-            return new MissingCountView(null);
+            return null;
         }
 
-        // Derived the way the page under the tab derives it, so the figure cannot count a scene the
-        // page does not show. A figure the reader cannot reconcile with the list is worse than none.
-        var derived = await RemainingAsync(
-            request.Kind, providerEntityId, context.Provider, context, NullLogger.Instance, ct)
+        return await RemainingAsync(request.Kind, providerEntityId, provider, context, log, ct)
             .ConfigureAwait(false);
-
-        return new MissingCountView(derived.Remaining?.Count);
     }
 
     // The entity's missing set before any narrowing or paging: what the instance lists, less what

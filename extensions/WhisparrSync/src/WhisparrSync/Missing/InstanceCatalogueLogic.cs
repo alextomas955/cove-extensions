@@ -40,6 +40,18 @@ internal static class InstanceCatalogueLogic
         new ProviderSortOption(TitleAscending, "Title A-Z"),
     ];
 
+    internal static List<WhisparrCatalogueScene> NarrowedInOrder(
+        IReadOnlyList<WhisparrCatalogueScene> scenes,
+        string? sort,
+        string? titleSearch,
+        IReadOnlyDictionary<string, string> filters)
+    {
+        ArgumentNullException.ThrowIfNull(scenes);
+        ArgumentNullException.ThrowIfNull(filters);
+
+        return Ordered(Narrowed(scenes, titleSearch, filters), sort);
+    }
+
     /// <summary>One page of the catalogue, after narrowing and ordering.</summary>
     internal static InstanceCataloguePage PageOf(
         IReadOnlyList<WhisparrCatalogueScene> scenes,
@@ -49,10 +61,7 @@ internal static class InstanceCatalogueLogic
         string? titleSearch,
         IReadOnlyDictionary<string, string> filters)
     {
-        ArgumentNullException.ThrowIfNull(scenes);
-        ArgumentNullException.ThrowIfNull(filters);
-
-        var narrowed = Ordered(Narrowed(scenes, titleSearch, filters), sort);
+        var narrowed = NarrowedInOrder(scenes, sort, titleSearch, filters);
         var size = narrowed.Count;
 
         // Counted from one, and a page past the end answers empty rather than the last page again:

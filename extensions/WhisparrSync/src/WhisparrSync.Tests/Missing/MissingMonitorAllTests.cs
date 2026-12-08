@@ -216,6 +216,25 @@ public sealed class MissingMonitorAllTests
         Assert.Equal(Catalogue, offered.Distinct(StringComparer.Ordinal).Count());
     }
 
+    // The source's catalogue size qualifies a page a reader looks at. A run draws no page, so it
+    // spends none of the source's request allowance on one.
+    [Fact]
+    public async Task TheRunAsksTheSourceForNoCatalogueSize()
+    {
+        var catalogue = PagedCatalogue();
+        await using var host = await HostOverAsync(catalogue);
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+        var offered = await RunAndReadOfferedAsync(host);
+
+        Assert.Equal(Catalogue, offered.Count);
+        Assert.Equal(0, catalogue.SizeReads);
+    }
+
     [Fact]
     public async Task TheRunIssuesTheSceneAddAndNoOtherVerb()
     {
@@ -314,7 +333,7 @@ public sealed class MissingMonitorAllTests
             Assert.Single(progress.Reports).SubTask);
     }
 
-    // A page the instance's own list could not be read for is not a page with nothing missing on it.
+    // A catalogue the instance's own list could not be read for is not one with nothing missing.
     [Fact]
     public async Task ARunWhoseCatalogueCouldNotBeReadStopsAndIsRecordedAsFailed()
     {
@@ -330,11 +349,11 @@ public sealed class MissingMonitorAllTests
             () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Equal(
-            "0 monitored, 0 already monitored, 0 refused, then stopped at a page that could not be read.",
+            "Nothing was monitored, because the list of missing scenes could not be read.",
             Assert.Single(progress.Reports).SubTask);
     }
 
-    // Without the exclusion list the page carries the scenes the reader excluded in Whisparr, so
+    // Without the exclusion list the set carries the scenes the reader excluded in Whisparr, so
     // marking it would want them again.
     [Fact]
     public async Task ARunWhosePageCouldNotSubtractTheExclusionsMarksNothing()
@@ -356,7 +375,7 @@ public sealed class MissingMonitorAllTests
 
         Assert.Empty(FlipsIn(host));
         Assert.Equal(
-            "0 monitored, 0 already monitored, 0 refused, then stopped at a page that could not be read.",
+            "Nothing was monitored, because the list of missing scenes could not be read.",
             Assert.Single(progress.Reports).SubTask);
     }
 

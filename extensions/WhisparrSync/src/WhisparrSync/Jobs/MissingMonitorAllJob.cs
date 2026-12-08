@@ -16,11 +16,12 @@ public sealed record MissingMonitorAllBatch(
 
 /// <summary>
 /// The whole-catalogue marking job's id, its (de)serialization onto the host's string-only parameter
-/// map, and the page walk one run goes through.
+/// map, and the run over the narrowed set.
 /// </summary>
 /// <remarks>
-/// The run carries a query, not a list of scenes, so nothing it holds grows with the catalogue: each
-/// page is derived, marked and dropped before the next is read.
+/// The run carries a query, not a list of scenes, so the parameter map does not grow with the
+/// catalogue. The set is derived once when the run starts, from the instance's catalogue the
+/// derivation already holds.
 /// </remarks>
 public static class MissingMonitorAllJob
 {
@@ -80,10 +81,9 @@ public static class MissingMonitorAllJob
 
     // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
     // anonymous reader with zero rows and no error.
-    // A page that could not be derived, or one derived under a refusal, ends the walk and the run
-    // reports where it stopped. Continuing past it would skip a page in silence and report a
-    // completed run over a set that was never whole. A refused page's cards are not marked: under
-    // an unread exclusion list they carry the scenes the reader excluded.
+    // A set that could not be derived whole marks nothing, and the run reports why. Marking part of
+    // it would report a completed run over a set that was never whole, and under an unread
+    // exclusion list the set carries the scenes the reader excluded.
     // A stop classifies as cancelled, not failed: what was already marked is in the instance's
     // catalogue and there is nothing to undo.
     internal static Task<MissingBulkRun> RunAsync(
@@ -91,14 +91,14 @@ public static class MissingMonitorAllJob
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken,
             Task<Func<string, CancellationToken, Task<WhisparrResponse?>>?>> aiming,
-        Func<IServiceProvider, MissingMonitorAllBatch, int, CancellationToken, Task<MissingPageView?>>
-            readPage,
+        Func<IServiceProvider, MissingMonitorAllBatch, CancellationToken,
+            Task<IReadOnlyList<string>?>> readScenes,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(batch);
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(aiming);
-        ArgumentNullException.ThrowIfNull(readPage);
+        ArgumentNullException.ThrowIfNull(readScenes);
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
@@ -109,46 +109,28 @@ public static class MissingMonitorAllJob
             }
 
             return await MarkAsync(
-                page => readPage(services, batch, page, ct), mark, ct).ConfigureAwait(false);
+                () => readScenes(services, batch, ct), mark, ct).ConfigureAwait(false);
         });
     }
 
-    // Repeats are dropped within a page, not across the walk: a set spanning the walk would grow
-    // with the catalogue. Offering one scene twice costs one add answered as already held.
     private static async Task<MissingBulkRun> MarkAsync(
-        Func<int, Task<MissingPageView?>> readPage,
+        Func<Task<IReadOnlyList<string>?>> readScenes,
         Func<string, CancellationToken, Task<WhisparrResponse?>> mark,
         CancellationToken ct)
     {
         var tally = new MissingBulkTally();
-        var page = 1;
 
         try
         {
-            while (true)
+            if (await readScenes().ConfigureAwait(false) is not { } providerSceneIds)
+            {
+                return tally.StoppedAs(MissingBulkRunOutcome.ScenesNotRead);
+            }
+
+            foreach (var providerSceneId in providerSceneIds.Distinct(StringComparer.Ordinal))
             {
                 ct.ThrowIfCancellationRequested();
-
-                if (await readPage(page).ConfigureAwait(false) is not { } view
-                    || view.Refusal != MissingRefusalKind.None)
-                {
-                    return tally.StoppedAs(MissingBulkRunOutcome.StoppedAtAnUnreadPage);
-                }
-
-                foreach (var providerSceneId in view.Cards
-                    .Select(card => card.ProviderSceneId)
-                    .Distinct(StringComparer.Ordinal))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    await tally.OfferAsync(providerSceneId, mark, ct).ConfigureAwait(false);
-                }
-
-                if (page >= view.LastPage)
-                {
-                    break;
-                }
-
-                page++;
+                await tally.OfferAsync(providerSceneId, mark, ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
