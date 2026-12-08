@@ -139,9 +139,6 @@ describe("whether the callback can be registered", () => {
   // Whether the host locks down turns on the address Whisparr calls, where the call comes from and
   // the host's own trusted-host list. None of that is readable here, so the risk is stated on the
   // page and the press stays available: refusing on it blocked setups the host would have allowed.
-  // Whether the host locks down turns on the address Whisparr calls, where the call comes from and
-  // the host's own trusted-host list. None of that is readable here, so the risk is stated on the
-  // page and the press stays available: refusing on it blocked setups the host would have allowed.
   it("never refuses the press over what this Cove might do to itself", () => {
     expect(registerRefusal(AT_REST)).toBeNull();
   });
