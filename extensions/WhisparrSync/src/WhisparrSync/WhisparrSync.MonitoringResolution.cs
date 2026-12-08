@@ -124,7 +124,7 @@ public sealed partial class WhisparrSync
     // holds files as holding none, and the add would go to the wrong root with no error.
     // The readings are recorded because the settings page offers a root only once a reading exists
     // for it, and the refusal tells the reader to state that folder's path there.
-    private static Func<AddDefaults, CancellationToken, Task<EntityAddDefaultsResolution>>
+    private static Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootThrough(
             IServiceScopeFactory scopes,
             MonitoringTarget target,
@@ -152,7 +152,7 @@ public sealed partial class WhisparrSync
             return composed;
         };
 
-    private static Func<AddDefaults, CancellationToken, Task<EntityAddDefaultsResolution>>
+    private static Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootIn(
             IServiceProvider services,
             MonitoringTarget target,
@@ -164,7 +164,7 @@ public sealed partial class WhisparrSync
     // background run composing through EntityRootIn. An add-all-missing run's roots were read and
     // filed when the route enqueued it, and a bulk monitor files what its own linking pass reads. A
     // selection's run and a whole-catalogue run file none.
-    private static Task<EntityAddDefaultsResolution> ComposeWithEntityRootAsync(
+    private static Task<AddDefaultsResolution> ComposeWithEntityRootAsync(
         IServiceProvider services,
         MonitoringTarget target,
         Func<IEntityFolderPort, string, CancellationToken, Task<int>> countUnder,
@@ -176,7 +176,7 @@ public sealed partial class WhisparrSync
         var agreedRoot = AgreedRootThrough(
             target, services.GetRequiredService<FolderAddressPort>());
 
-        return EntityAddDefaults.ComposeAsync(
+        return EntityRootStep.ComposeAsync(
             runWide,
             services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
             (coveRoot, countCt) => countUnder(files, coveRoot, countCt),
@@ -194,10 +194,10 @@ public sealed partial class WhisparrSync
     // The profile and the root an add names are the instance's own, read rather than assumed: an add
     // naming either one the instance does not hold is refused by it. Null where either read did not
     // arrive. A caller passing no composeAdd keeps the run-wide root.
-    private static async Task<EntityAddDefaultsResolution?> ReadAddDefaultsAsync(
+    private static async Task<AddDefaultsResolution?> ReadAddDefaultsAsync(
         MonitoringTarget target,
         ILogger log,
-        Func<AddDefaults, CancellationToken, Task<EntityAddDefaultsResolution>>? composeAdd,
+        Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>>? composeAdd,
         CancellationToken ct)
     {
         var profiles = await ContainedAsync(
@@ -212,14 +212,12 @@ public sealed partial class WhisparrSync
         }
 
         var defaults = AddDefaultsProjector.From(profiles.Body, roots.Body);
-        if (defaults.Defaults is not { } runWide)
+        if (defaults.Defaults is not { } runWide || composeAdd is null)
         {
-            return new EntityAddDefaultsResolution(null, defaults.Refusal);
+            return defaults;
         }
 
-        return composeAdd is null
-            ? new EntityAddDefaultsResolution(runWide, MonitorRefusalKind.None)
-            : await composeAdd(runWide, ct).ConfigureAwait(false);
+        return await composeAdd(runWide, ct).ConfigureAwait(false);
     }
 
     private static KindActing ActingOn(
