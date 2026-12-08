@@ -10,7 +10,7 @@ namespace WhisparrSync.Tests.TestSupport;
 // rather than an empty result, which an implementation that called and discarded would also
 // produce.
 internal sealed class StubProviderCatalogue(
-    int catalogueSize = 0, ProviderIdentityLookup? lookup = null) : IProviderCatalogue
+    int? catalogueSize = 0, ProviderIdentityLookup? lookup = null) : IProviderCatalogue
 {
     public int SizeReads { get; private set; }
 
@@ -24,7 +24,7 @@ internal sealed class StubProviderCatalogue(
     public Task<int?> ReadCatalogueSizeAsync(ProviderCatalogueRequest request, CancellationToken ct)
     {
         SizeReads++;
-        return Task.FromResult<int?>(catalogueSize);
+        return Task.FromResult(catalogueSize);
     }
 
     public Task<ProviderIdentityLookup> LookUpByNameAsync(
@@ -43,12 +43,16 @@ internal sealed class StubProviderCatalogue(
         => Task.FromResult(ProviderFacetSearch.NotReached);
 }
 
-internal sealed class StubEntityIdentities(string? foreignId) : IEntityIdentityPort
+internal sealed class StubEntityIdentities(IdentityResolution answer) : IEntityIdentityPort
 {
+    public StubEntityIdentities(string? foreignId)
+        : this(foreignId is null ? IdentityResolution.Unmatched : IdentityResolution.At(foreignId))
+    {
+    }
+
     public Task<IdentityResolution> ResolveAsync(
         WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
-        => Task.FromResult(
-            foreignId is null ? IdentityResolution.Unmatched : IdentityResolution.At(foreignId));
+        => Task.FromResult(answer);
 }
 
 internal sealed class StubOwnedScenes(params string[] owned) : IOwnedScenePort
