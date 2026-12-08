@@ -5,8 +5,14 @@ import { test, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, hostCalls, onRoute, resetHost, type HostCall } from "../common/lib/testHost";
-import { jsonResponse } from "../common/lib/testResponses";
+import {
+  callsTo,
+  type HostCall,
+  hostCalls,
+  jsonResponse,
+  onRoute,
+  resetHost,
+} from "../common/lib/testHost";
 import type { WhisparrConnectionOffer } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));

@@ -4,10 +4,9 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // First, because the generated client it reaches binds the host module this file mocks.
-import { callsTo, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import { jsonResponse } from "../common/lib/testResponses";
 import * as copy from "../common/ui/copy";
 import type { SceneActionResult, SceneDetailView } from "../wire";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";

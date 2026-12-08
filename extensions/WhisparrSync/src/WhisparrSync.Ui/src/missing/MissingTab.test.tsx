@@ -5,10 +5,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { onRoute, resetHost } from "../common/lib/testHost";
+import { jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { missingCard, missingPage } from "../common/lib/testMissing";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { jsonResponse } from "../common/lib/testResponses";
 import type { MissingPageView, MonitorScope } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
