@@ -44,7 +44,7 @@ public sealed class BulkReadBackTests
         await host.RunEnqueuedBatchAsync(progress);
 
         var unit = Assert.Single(progress.Units);
-        Assert.NotEqual(JobUnitOutcome.Succeeded, unit.Outcome);
+        Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
         Assert.Equal(nameof(MonitorRefusalKind.InstanceDidNotReportTheChange), unit.Message);
     }
 
@@ -105,7 +105,7 @@ public sealed class BulkReadBackTests
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.NotEqual(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.Equal((1d, "0 applied, 1 refused."), Assert.Single(progress.Reports));
     }
 
@@ -128,7 +128,7 @@ public sealed class BulkReadBackTests
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.SetStudioMonitoredAsync)
                 && call.Monitored == true);
-        Assert.NotEqual(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
     [Fact]

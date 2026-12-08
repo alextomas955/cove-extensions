@@ -138,7 +138,7 @@ public sealed class ReflectOwnedRouteTests
             nameof(IWhisparrClient.AddMonitoredStudioAsync), MonitorHost.Json(400, ""));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
-        Assert.NotEqual(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, (await host.MonitorAsync(studioId)).Refusal);
         Assert.Empty(host.Jobs.Enqueued);
     }
 

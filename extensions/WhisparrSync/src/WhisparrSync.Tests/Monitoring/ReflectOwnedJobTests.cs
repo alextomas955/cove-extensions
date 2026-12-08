@@ -88,7 +88,6 @@ public sealed class ReflectOwnedJobTests
 
         var line = ReflectOwnedJob.SummaryOf(run);
         Assert.Equal(SettingUnreadable, line);
-        Assert.NotEqual(SettingIsOff, line);
     }
 
     // The root list is what the cross-root guard compares against, and an import that crosses two

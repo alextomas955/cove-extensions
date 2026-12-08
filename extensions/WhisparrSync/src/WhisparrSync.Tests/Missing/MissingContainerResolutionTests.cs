@@ -37,7 +37,7 @@ public sealed class MissingContainerResolutionTests : IAsyncLifetime
         using var provider = BuildProvider();
         using var scope = provider.CreateScope();
 
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService(service));
+        Assert.Null(Record.Exception(() => scope.ServiceProvider.GetRequiredService(service)));
     }
 
     // Pacing has to hold across concurrent requests. Held per scope, each request would spend a

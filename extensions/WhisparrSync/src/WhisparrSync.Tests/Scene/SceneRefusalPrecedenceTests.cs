@@ -80,8 +80,7 @@ public sealed class SceneRefusalPrecedenceTests
 
         var result = await host.SceneActionAsync(coveId, Search);
 
-        Assert.NotEqual(SceneRefusalKind.SeveralIdentitiesInThisNamespace, result.Refusal);
-        Assert.NotEqual(SceneRefusalKind.NoIdentityInThisNamespace, result.Refusal);
+        Assert.Equal(SceneRefusalKind.WhisparrHasNoEntryForScene, result.Refusal);
     }
 
     // An instance holding no entry holds no identifier for the command to name.
