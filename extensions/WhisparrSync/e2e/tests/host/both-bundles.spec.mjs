@@ -16,15 +16,13 @@ import { test as base, expect } from "@cove-extensions/e2e";
 import { startHarness } from "@cove-extensions/e2e/harness";
 import { RENAMER_EXTENSION } from "../../../../Renamer/e2e/lib/renamer-fixtures.mjs";
 import { RenamerSettingsPage } from "../../../../Renamer/e2e/lib/pages/renamer-settings-page.mjs";
-import { SETTINGS_PANEL_SENTENCE } from "../../lib/contract.mjs";
+import { SETTINGS_PAGE_PATH, SETTINGS_PANEL_SENTENCE } from "../../lib/contract.mjs";
+import { visit } from "../../lib/steps.mjs";
 import { WHISPARR_SYNC_EXTENSION } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const RUN_FLAG = "COVE_E2E_BOTH_BUNDLES";
 
-const WHISPARR_SYNC_SETTINGS_PATH = "/settings/whisparr-sync";
-
 const ATTEMPT_BUDGET_MS = 60_000;
-const ATTEMPTS = 3;
 
 const bothBundles = base.extend({
   // Its own instance, not the worker-shared one: this installs two extensions and restarts the
@@ -87,23 +85,17 @@ bothBundles.describe("both extension bundles in one Cove", () => {
       ).toBeVisible();
 
       // Second: the new extension's own surface, so a pass cannot mean its bundle was simply absent.
-      const panel = page.getByText(SETTINGS_PANEL_SENTENCE, { exact: true });
-      const panelUrl = `${baseUrl}${WHISPARR_SYNC_SETTINGS_PATH}`;
       // The host carries an unknown settings key only until it finishes loading extensions, then
       // rewrites the address to its first built-in tab. Nothing after that rewrite can reach the
       // panel, and only a fresh navigation recovers it.
-      for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-        await page.goto(panelUrl);
-        const rendered = await panel
-          .waitFor({ state: "visible", timeout: ATTEMPT_BUDGET_MS })
-          .then(() => true)
-          .catch(() => false);
-        if (rendered) break;
-      }
-      await expect(
-        panel,
-        `Whisparr Sync's panel sentence never rendered at ${panelUrl} across ${ATTEMPTS} navigation(s); the page is now at ${page.url()}`,
-      ).toBeVisible();
+      await visit(
+        page,
+        baseUrl,
+        SETTINGS_PAGE_PATH,
+        page.getByText(SETTINGS_PANEL_SENTENCE, { exact: true }),
+        "Whisparr Sync's settings panel",
+        { budgetMs: ATTEMPT_BUDGET_MS },
+      );
     },
   );
 });
