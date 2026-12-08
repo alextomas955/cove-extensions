@@ -529,6 +529,11 @@ export function groupThousands(n: number): string {
   return n < 0 ? `-${grouped}` : grouped;
 }
 
+/** "a", "a and b", "a, b and c". */
+function listWithAnd(items: readonly string[]): string {
+  return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
 /**
  * What the tab states while Whisparr is still building the entity's catalogue.
  *
@@ -733,9 +738,7 @@ export function folderAgreementTriedSentence(tried: readonly string[]): string {
   if (tried.length === 0) {
     return "Cove asked Whisparr about no path at all.";
   }
-  const asked =
-    tried.length === 1 ? tried[0] : `${tried.slice(0, -1).join(", ")} and ${tried.at(-1)}`;
-  return `Cove asked Whisparr about ${asked}.`;
+  return `Cove asked Whisparr about ${listWithAnd(tried)}.`;
 }
 
 /** The card holding the address Whisparr reports its imports to, named at its head. */
@@ -1054,8 +1057,7 @@ export const FIELD_NAME_UPGRADE_BEHAVIOR = "the replacement-file behaviour";
  * @param names the field names, in the order the page draws the controls that hold them
  */
 export function unsavedFieldsSentence(names: readonly string[]): string {
-  const list =
-    names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const list = listWithAnd(names);
   return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${
     names.length === 1 ? "is" : "are"
   } not saved yet.`;
@@ -1179,33 +1181,18 @@ export const SYNC_RUNS_IN_THE_JOB_DRAWER =
 /** The reason the confirmation exists, stated at every size. */
 export const SYNC_DOWNLOADS_NOTHING = "Registering a scene downloads nothing.";
 
-/** What the confirmation covers where the run offers one scene. */
-export const SYNC_OFFERS_ONE_SCENE = "Offers 1 scene to Whisparr";
-
-/**
- * What the confirmation covers at any size but one.
- *
- * @param grouped the figure, already grouped, so this module stays free of a number format
- */
-export function syncOffersScenes(grouped: string): string {
-  return `Offers ${grouped} scenes to Whisparr`;
+/** What the confirmation covers. */
+export function syncOffersScenes(count: number): string {
+  return `Offers ${groupThousands(count)} ${count === 1 ? "scene" : "scenes"} to Whisparr`;
 }
 
 /**
- * What the confirmation says about the entries the run passes over, where the count found one.
+ * What the confirmation says about the entries the run passes over, where the count found any.
  *
  * Follows what the run covers rather than standing alone, so it opens on a comma.
  */
-export const SYNC_SKIPS_ONE = ", skipping 1 it can't identify";
-
-/**
- * The same at any other size.
- *
- * @param grouped the figure, already grouped
- * @see SYNC_SKIPS_ONE
- */
-export function syncSkipsMany(grouped: string): string {
-  return `, skipping ${grouped} it can't identify`;
+export function syncSkips(count: number): string {
+  return `, skipping ${groupThousands(count)} it can't identify`;
 }
 
 /**
@@ -1214,12 +1201,9 @@ export function syncSkipsMany(grouped: string): string {
  *
  * Names where the figure was counted rather than saying "of them". It follows the clause about
  * what the run skips, so "them" read as the skipped ones, which is the opposite set.
- *
- * @param grouped the figure, already grouped
- * @param count the same figure, which the verb agrees with
  */
-export function syncStillToHandOver(grouped: string, count: number): string {
-  return `${grouped} of those ${count === 1 ? "has" : "have"} no file in Whisparr yet.`;
+export function syncStillToHandOver(count: number): string {
+  return `${groupThousands(count)} of those ${count === 1 ? "has" : "have"} no file in Whisparr yet.`;
 }
 
 /** What the monitor choice adds to the run. */
