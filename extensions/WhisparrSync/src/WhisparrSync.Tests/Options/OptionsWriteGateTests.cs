@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Cove.Plugins;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -11,6 +10,8 @@ namespace WhisparrSync.Tests.Options;
 // file releases, so the moment one writer has loaded and not yet saved is one the test chooses.
 public sealed class OptionsWriteGateTests
 {
+    private const int RefusedMutationEventId = 2116;
+
     private const string MovedHost = "http://cove.example:8080";
     private const string StoredWatermark = "2026-01-01T00:00:00+00:00";
 
@@ -186,7 +187,7 @@ public sealed class OptionsWriteGateTests
         var store = new FakeStore();
         await store.SetAsync(OptionsStore.Key, UnbindableBlob, TestCt);
         var options = new OptionsStore(store, NullLogger.Instance);
-        var log = new CountingLogger();
+        var log = new CapturingLogger<OptionsWriteGate>();
         using var gate = new OptionsWriteGate(log);
         var writes = store.SetCallCount;
 
@@ -197,7 +198,7 @@ public sealed class OptionsWriteGateTests
         Assert.Equal(UnbindableBlob, persisted);
         Assert.Equal(writes, store.SetCallCount);
         Assert.Equal(0, answered.ImportHealth.RecordsContained);
-        Assert.Equal(1, log.Refusals);
+        Assert.Single(log.Entries, entry => entry.EventId == RefusedMutationEventId);
     }
 
     // An absent blob and an unbindable one are different states. Without this, a gate that refused
@@ -207,7 +208,7 @@ public sealed class OptionsWriteGateTests
     {
         var store = new FakeStore();
         var options = new OptionsStore(store, NullLogger.Instance);
-        var log = new CountingLogger();
+        var log = new CapturingLogger<OptionsWriteGate>();
         using var gate = new OptionsWriteGate(log);
 
         var answered = await gate.MutateAsync(options, CountAContainedRecord, TestCt);
@@ -216,7 +217,7 @@ public sealed class OptionsWriteGateTests
         Assert.Equal(1, store.SetCallCount);
         var reloaded = await options.LoadAsync(TestCt);
         Assert.Equal(1, reloaded.ImportHealth.RecordsContained);
-        Assert.Equal(0, log.Refusals);
+        Assert.DoesNotContain(log.Entries, entry => entry.EventId == RefusedMutationEventId);
     }
 
     // The fold a backstop pass runs when it could not take a record.
@@ -224,31 +225,6 @@ public sealed class OptionsWriteGateTests
         => stored with { ImportHealth = stored.ImportHealth with { RecordsContained = 1 } };
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    private sealed class CountingLogger : ILogger<OptionsWriteGate>
-    {
-        private const int RefusedMutationEventId = 2116;
-
-        public int Refusals { get; private set; }
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            if (eventId.Id == RefusedMutationEventId)
-            {
-                Refusals++;
-            }
-        }
-    }
 
     // A store whose load parks until the test releases it. Cancellation is deliberately not
     // honoured, so a cancelled call can only be answered by the gate's own wait.

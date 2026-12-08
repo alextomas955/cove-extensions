@@ -204,13 +204,13 @@ public sealed class SyncPreviewJobTests
     public async Task AReadThatTimedOutLeavesNoCountAndSaysTheCountDidNotFinish()
     {
         var cache = new SyncPreviewCache(TimeProvider.System);
-        var recorded = new RecordingLogger(CountDidNotFinishEventId);
+        var recorded = new CapturingLogger<SyncPreviewJobTests>();
         var timedOut = new TaskCanceledException("the read timed out");
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => RunInterruptedAsync(timedOut, cache, recorded));
 
-        Assert.Single(recorded.Lines);
+        Assert.Single(recorded.Entries, entry => entry.EventId == CountDidNotFinishEventId);
         Assert.Null(cache.Held(InstanceKey));
     }
 
@@ -308,31 +308,6 @@ public sealed class SyncPreviewJobTests
             .AddSingleton(identities)
             .AddSingleton(cache)
             .BuildServiceProvider();
-
-    private sealed class RecordingLogger(int kept) : ILogger
-    {
-        public List<string> Lines { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-
-            if (eventId.Id == kept)
-            {
-                Lines.Add(formatter(state, exception));
-            }
-        }
-    }
 
     private sealed class HeldScenes(
         IEnumerable<string> held,

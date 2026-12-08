@@ -2,7 +2,6 @@ using Cove.Core.DTOs;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Import;
 using WhisparrSync.Tests.TestSupport;
 
@@ -12,6 +11,8 @@ namespace WhisparrSync.Tests.Import;
 // indexes, transactions and per-principal query filters are the real ones.
 public sealed class CoveLibraryPortTests
 {
+    private const int ContainedHostImportEventId = 2111;
+
     private const string ConfiguredEndpoint = "https://stashdb.org/graphql";
     private const string OtherSpelling = "https://api.stashdb.org/graphql";
     private const string RemoteId = "e1a5c0d2-0000-4000-8000-000000000001";
@@ -70,7 +71,7 @@ public sealed class CoveLibraryPortTests
     [InlineData(typeof(InvalidOperationException))]
     public async Task AHostImportThatRaisesIsContainedRatherThanPropagated(Type raised)
     {
-        var log = new RecordingLogger();
+        var log = new CapturingLogger<CoveLibraryPortTests>();
         await using var library = await LibraryFixture.CreateAsync(
             scan: new RaisingScanService((Exception)Activator.CreateInstance(raised)!), log: log);
 
@@ -78,7 +79,7 @@ public sealed class CoveLibraryPortTests
 
         Assert.Equal(LibraryImportOutcome.HostRefused, imported.Outcome);
         Assert.Null(imported.VideoId);
-        Assert.Single(log.ContainedHostImportLines);
+        Assert.Single(log.Entries, entry => entry.EventId == ContainedHostImportEventId);
     }
 
     // FileNotFoundException is one of the two the host's import raises, and the runtime composes
@@ -88,15 +89,15 @@ public sealed class CoveLibraryPortTests
     public async Task AContainedHostImportIsLoggedWithoutThePathTheFailureNames()
     {
         const string path = "/data/whisparr-verified/scene.mp4";
-        var log = new RecordingLogger();
+        var log = new CapturingLogger<CoveLibraryPortTests>();
         await using var library = await LibraryFixture.CreateAsync(
             scan: new RaisingScanService(new FileNotFoundException(message: null, fileName: path)),
             log: log);
 
         await library.Port.ImportVideoAsync(path, null, Ct);
 
-        var line = Assert.Single(log.ContainedHostImportLines);
-        Assert.DoesNotContain(path, line, StringComparison.Ordinal);
+        var contained = Assert.Single(log.Entries, entry => entry.EventId == ContainedHostImportEventId);
+        Assert.DoesNotContain(path, $"{contained.Message} {contained.Error}", StringComparison.Ordinal);
     }
 
     // The control for the containment above: without it, a catch of every exception would satisfy the
@@ -337,33 +338,6 @@ public sealed class CoveLibraryPortTests
         {
             apply(video);
             return Task.FromResult(true);
-        }
-    }
-
-    private sealed class RecordingLogger : ILogger
-    {
-        private const int ContainedHostImportEventId = 2111;
-
-        private readonly List<string> _lines = [];
-
-        public IReadOnlyList<string> ContainedHostImportLines => _lines;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            if (eventId.Id == ContainedHostImportEventId)
-            {
-                _lines.Add($"{formatter(state, exception)} {exception}");
-            }
         }
     }
 }
