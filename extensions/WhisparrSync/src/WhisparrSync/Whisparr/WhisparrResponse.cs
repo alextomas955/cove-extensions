@@ -2,17 +2,6 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>How many attempts a read is allowed.</summary>
-/// <remarks>
-/// Only a read is re-issued, because re-issuing one creates nothing. Every other request is sent
-/// once: a second attempt after an answer that did not arrive would act twice, and a second search
-/// is a second download.
-/// </remarks>
-public static class WhisparrRetryPolicy
-{
-    public const int ReadAttempts = 2;
-}
-
 /// <summary>What one Whisparr request answered with.</summary>
 /// <remarks>
 /// The content type is the header as received, unparsed. A rejected key answers with none, so an

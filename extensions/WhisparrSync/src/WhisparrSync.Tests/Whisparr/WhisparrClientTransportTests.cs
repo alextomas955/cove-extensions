@@ -150,7 +150,7 @@ public sealed class WhisparrClientTransportTests
                 await stream.WriteAsync(Encoding.ASCII.GetBytes("""[{"id":1}]"""));
                 await stream.FlushAsync();
             },
-            connections: WhisparrRetryPolicy.ReadAttempts);
+            connections: WhisparrTransport.ReadAttempts);
         using var http = new HttpClient();
 
         var failure = await Assert.ThrowsAnyAsync<Exception>(() => ReadThroughAsync(http, port));

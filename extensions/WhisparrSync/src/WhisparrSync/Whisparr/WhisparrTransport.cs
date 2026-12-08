@@ -24,6 +24,11 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     // A login redirect is a real deployment; an unbounded chain of them is not.
     internal const int MaxRedirects = 3;
 
+    // Only a read is re-issued, because re-issuing one creates nothing. Every other request is sent
+    // once: a second attempt after an answer that did not arrive would act twice, and a second
+    // search is a second download.
+    internal const int ReadAttempts = 2;
+
     // How much of one answer is held in memory before it is refused. Exceeding it answers
     // MonitorRefusalKind.AnswerTooLargeToRead with an empty body, never a short body that would
     // parse as a valid page.
@@ -106,7 +111,7 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
         WhisparrTarget target, Func<GeneratedClientRegistry.Lease, Task<TResponse>> call)
         where TResponse : IApiResponse
     {
-        var attempts = WhisparrRetryPolicy.ReadAttempts;
+        var attempts = ReadAttempts;
         for (var attempt = 1; attempt < attempts; attempt++)
         {
             try

@@ -199,9 +199,9 @@ public sealed class ThePornDbCatalogueTests
         await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
 
         Assert.Equal(ConfiguredSpelling, identity.IdentityEndpoint);
-        Assert.NotEqual(ProviderApiBase.ThePornDb, identity.IdentityEndpoint);
+        Assert.NotEqual(ThePornDbCatalogue.ApiBase, identity.IdentityEndpoint);
         Assert.True(
-            EndpointMatchGuard.SameSource(ProviderApiBase.ThePornDb, identity.IdentityEndpoint));
+            EndpointMatchGuard.SameSource(ThePornDbCatalogue.ApiBase, identity.IdentityEndpoint));
         Assert.StartsWith("/scenes", handler.Targets[0], StringComparison.Ordinal);
     }
 

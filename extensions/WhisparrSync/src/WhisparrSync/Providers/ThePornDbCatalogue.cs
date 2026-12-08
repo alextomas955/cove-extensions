@@ -22,6 +22,11 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // spelling identity rows are written under.
     internal const string SiteBase = "https://theporndb.net";
 
+    // Where ThePornDB serves its API. It must never stand in for the identity spelling, or every
+    // scene in the library reads as missing. EndpointMatchGuard.SameSource does not catch that
+    // substitution, because both addresses share one registrable domain.
+    internal const string ApiBase = "https://api.theporndb.net";
+
     // The exact-name walk is bounded by the search result, not by the library. A search is
     // relevance-ordered, so an exact match not found within these pages is not found by reading on.
     internal const int MaxLookupPages = 5;
@@ -380,7 +385,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         ResolvedProvider resolved, string collection, string query)
     {
         var message = new HttpRequestMessage(
-            HttpMethod.Get, $"{ProviderApiBase.ThePornDb}/{collection}{query}");
+            HttpMethod.Get, $"{ApiBase}/{collection}{query}");
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", resolved.ApiKey);
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return message;
