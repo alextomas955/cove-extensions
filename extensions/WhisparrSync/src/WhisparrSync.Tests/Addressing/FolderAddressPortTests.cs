@@ -176,7 +176,7 @@ public sealed class FolderAddressPortTests
             InstanceRoots.Of("/data/media"),
             new OptionsStore(new FakeStore()),
             new FolderAgreementCache(TimeProvider.System),
-            NullLogger.Instance);
+            NullLogger<FolderAddressPort>.Instance);
 
         var addressed = await port.AddressAsync(
             Target(handler), "/shared/media/Blue Harbor", TestCt);
@@ -211,7 +211,7 @@ public sealed class FolderAddressPortTests
                 InstanceRoots.ReadFrom(declared),
                 new OptionsStore(new FakeStore()),
                 new FolderAgreementCache(TimeProvider.System),
-                NullLogger.Instance),
+                NullLogger<FolderAddressPort>.Instance),
             handler);
     }
 

@@ -134,11 +134,21 @@ public sealed partial class WhisparrSync : FullExtensionBase
             services.GetRequiredService<TimeProvider>(),
             _log));
 
+        services.AddScoped<LibraryStatusPort>();
+        services.AddScoped<ILibraryCardIdentityPort, LibraryCardIdentityPort>();
+        services.AddScoped<ILibrarySceneIdentityPort, LibrarySceneIdentityPort>();
+
+        // One reading serves every folder under a root, so a cache held per scope would take the
+        // reading again on every request.
+        services.AddSingleton<FolderAgreementCache>();
+        services.AddScoped<ISampleFilePort, SampleFilePort>();
+        services.AddScoped<FolderAddressPort>();
+
+        // Holds nothing between calls: each one reaches the filesystem.
+        services.AddSingleton<ITreeLinkPort, TreeLinkPort>();
+
         services.AddMissingProviders();
         services.AddMissingDerivation();
-        services.AddLibraryStatus(_log);
-        services.AddFolderAddressing(_log);
-        services.AddTreeLinking();
     }
 
     public override async Task InitializeAsync(

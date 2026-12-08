@@ -249,7 +249,7 @@ public sealed class FolderAgreementMappingTests
             InstanceRoots.ReadFrom(declared),
             options,
             cache ?? new FolderAgreementCache(TimeProvider.System),
-            NullLogger.Instance);
+            NullLogger<FolderAddressPort>.Instance);
 
     private static async Task<OptionsStore> StoringAsync(string? mapping)
     {
