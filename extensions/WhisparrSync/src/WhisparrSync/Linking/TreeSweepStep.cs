@@ -5,22 +5,15 @@ namespace WhisparrSync.Linking;
 /// <summary>What one pass over the names in an entity's folder did with them.</summary>
 /// <remarks>
 /// Counts, never names. The folder holds one name per file the entity owns, and an entity reaches
-/// the size of the library.
-/// <para>
-/// <c>Refused</c> covers the names this pass could settle nothing about: one whose identity could
-/// not be read, one the composition would put outside the folder, and one the seam declined to
-/// remove. Each leaves the name where it is, and none is retried inside the pass.
-/// </para>
+/// the size of the library. Only the counts a run reports are kept.
 /// </remarks>
 internal sealed record TreeSweep(
     int Removed,
-    int StillNamedElsewhere,
     int WaitingToSettle,
-    int NotComposedHere,
-    int Refused)
+    int NotComposedHere)
 {
     /// <summary>A pass that looked at no name.</summary>
-    internal static TreeSweep Nothing { get; } = new(0, 0, 0, 0, 0);
+    internal static TreeSweep Nothing { get; } = new(0, 0, 0);
 
     /// <summary>Folds one folder's pass into the total a pass over the tree carries.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="other"/> is null.</exception>
@@ -30,10 +23,8 @@ internal sealed record TreeSweep(
 
         return new TreeSweep(
             Removed + other.Removed,
-            StillNamedElsewhere + other.StillNamedElsewhere,
             WaitingToSettle + other.WaitingToSettle,
-            NotComposedHere + other.NotComposedHere,
-            Refused + other.Refused);
+            NotComposedHere + other.NotComposedHere);
     }
 }
 
@@ -138,18 +129,18 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
         // long listing under a window a fraction wider than the ones at its start.
         var now = clock.GetUtcNow();
         var removed = 0;
-        var stillNamedElsewhere = 0;
         var waitingToSettle = 0;
         var notComposedHere = 0;
-        var refused = 0;
 
+        // A name this pass can settle nothing about is left where it is and not retried inside the
+        // pass: one the composition would put outside the folder, one whose identity could not be
+        // read, one the library still names elsewhere, and one the seam declined to remove.
         foreach (var name in links.NamesIn(entityFolder))
         {
             ct.ThrowIfCancellationRequested();
 
             if (PathCandidateGuard.CandidateUnder(entityFolder, name) is not { } namePath)
             {
-                refused++;
                 continue;
             }
 
@@ -161,33 +152,24 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
                 case TreeNameKept.NotComposedHere:
                     notComposedHere++;
                     continue;
-                case TreeNameKept.StillNamedElsewhere:
-                    stillNamedElsewhere++;
-                    continue;
                 case TreeNameKept.WaitingToSettle:
                     waitingToSettle++;
                     continue;
                 case { }:
-                    refused++;
                     continue;
                 default:
                     break;
             }
 
-            // A name nothing holds by the time the removal is issued is counted with the refusals
-            // rather than with what this pass freed: the listing and the removal are two moments,
-            // and only the first of them is this pass's own work.
+            // A name nothing holds by the time the removal is issued is not counted with what this
+            // pass freed: the listing and the removal are two moments, and only the first of them is
+            // this pass's own work.
             if (links.Remove(treeRoot, namePath) is NameRemoval.Removed)
             {
                 removed++;
             }
-            else
-            {
-                refused++;
-            }
         }
 
-        return new TreeSweep(
-            removed, stillNamedElsewhere, waitingToSettle, notComposedHere, refused);
+        return new TreeSweep(removed, waitingToSettle, notComposedHere);
     }
 }

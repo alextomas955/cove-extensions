@@ -50,7 +50,7 @@ public sealed class TreeSweepStepTests
         var swept = Sweep(port);
 
         Assert.Equal(0, swept.Removed);
-        Assert.Equal(1, swept.StillNamedElsewhere);
+        Assert.DoesNotContain(port.Calls, call => call.Verb == "remove");
         Assert.Single(port.NamesIn(EntityFolder));
     }
 
@@ -123,7 +123,7 @@ public sealed class TreeSweepStepTests
     }
 
     [Fact]
-    public void ARemovalTheSeamRefusesIsCountedRatherThanRetried()
+    public void ARemovalTheSeamRefusesIsNotCountedOrRetried()
     {
         var port = new RecordingTreeLinkPort();
         var link = Linked(port, LibraryFolder + "/scene.mp4", new FileIdentity(114, 544903));
@@ -133,7 +133,6 @@ public sealed class TreeSweepStepTests
         var swept = Sweep(port);
 
         Assert.Equal(0, swept.Removed);
-        Assert.Equal(1, swept.Refused);
         Assert.Equal(1, port.Calls.Count(call => call.Verb == "remove"));
     }
 
