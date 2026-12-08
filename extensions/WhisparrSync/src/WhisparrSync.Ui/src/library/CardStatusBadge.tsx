@@ -13,10 +13,7 @@ import { NotLinkedChip } from "./NotLinkedChip";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useCardStatus } from "./useCardStatus";
 
-export function CardStatusBadge({
-  kind,
-  coveId,
-}: Readonly<{ kind: LibraryCardKind; coveId: number }>) {
+function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; coveId: number }>) {
   const on = useLibraryStatusOn();
   const { reading, settled, running, pageRefused, source } = useCardStatus(kind, coveId, on);
 
@@ -40,4 +37,20 @@ export function CardStatusBadge({
       )}
     </div>
   );
+}
+
+// The host spreads its slot context as top-level props, so a read through a nested context object
+// throws into the card's error boundary. Only the Cove id is read; the identity the host object also
+// carries is re-resolved on the server.
+
+export function WhisparrVideoCardBadge({ video }: Readonly<{ video: { id: number } }>) {
+  return <CardStatusBadge kind="video" coveId={video.id} />;
+}
+
+export function WhisparrStudioCardBadge({ studio }: Readonly<{ studio: { id: number } }>) {
+  return <CardStatusBadge kind="studio" coveId={studio.id} />;
+}
+
+export function WhisparrPerformerCardBadge({ performer }: Readonly<{ performer: { id: number } }>) {
+  return <CardStatusBadge kind="performer" coveId={performer.id} />;
 }

@@ -37,8 +37,7 @@ vi.mock("@cove-extensions/ui-shared", () => ({
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { WhisparrVideoLibraryRow, WhisparrStudioLibraryRow } = await import("./LibraryStatusRow");
-const { WhisparrVideoCardBadge } = await import("./WhisparrVideoCardBadge");
-const { WhisparrStudioCardBadge } = await import("./WhisparrEntityCardBadge");
+const { WhisparrVideoCardBadge, WhisparrStudioCardBadge } = await import("./CardStatusBadge");
 const { libraryStatusOn, toggleLibraryStatus } = await import("./libraryToggleStore");
 const { cardStatusSettled, requestCardStatus } = await import("./cardStatusStore");
 
