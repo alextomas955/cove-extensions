@@ -208,15 +208,22 @@ describe("a performer", () => {
 });
 
 describe("one refusal, one sentence", () => {
-  it("gives every kind the wire enum carries exactly one sentence, or none for a refusal that is not one", () => {
-    for (const kind of MONITOR_REFUSAL_KINDS) {
-      const sentence = monitorMenu(view({ kind: "studio", refusal: kind }), false).reason;
-      if (kind === "none") {
-        expect(sentence).toBeNull();
-      } else {
-        expect(typeof sentence, kind).toBe("string");
-        expect((sentence ?? "").length, kind).toBeGreaterThan(0);
-      }
+  // The three kinds stated against the entity and its source are pinned by the next test.
+  it("gives every other kind the wire enum carries its own sentence, or none for a refusal that is not one", () => {
+    const againstTheEntity: readonly MonitorRefusalKind[] = [
+      "callerMayNotReachThisEntity",
+      "noIdentityInThisNamespace",
+      "severalIdentitiesInThisNamespace",
+    ];
+    for (const kind of MONITOR_REFUSAL_KINDS.filter((one) => !againstTheEntity.includes(one))) {
+      const expected =
+        kind === "notConfigured"
+          ? "No Whisparr instance is connected. Connect one on the Whisparr Sync settings page."
+          : EXPECTED_NOTICE[kind];
+
+      expect(monitorMenu(view({ kind: "studio", refusal: kind }), false).reason, kind).toBe(
+        expected,
+      );
     }
   });
 
