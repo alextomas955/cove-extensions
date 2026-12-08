@@ -18,13 +18,11 @@ internal sealed partial class WhisparrInstance(
     ILogger log)
     : IWhisparrClient
 {
-    // Relative, so they compose onto a base address carrying a URL base. They are declared across
-    // the types the outbound seam is made of, and the route invariant reads that named set rather
-    // than one type.
+    // Relative, so they compose onto a base address carrying a URL base (a reverse-proxy subpath).
     internal const string StudioPath = "api/v5/studio";
-    internal const string PerformerPath = "api/v5/performer";
     internal const string ExclusionsPath = "api/v5/exclusions";
     internal const string ScenePath = "api/v5/movie";
+    internal const string NotificationPath = "api/v5/notification";
 
     // The identifier comes from a stored identity row rather than from a caller. The generated client
     // escapes it as one path segment, so a value carrying a separator names no other route.
