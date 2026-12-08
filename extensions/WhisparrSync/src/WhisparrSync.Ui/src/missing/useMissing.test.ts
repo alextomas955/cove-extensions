@@ -5,6 +5,7 @@ import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { missingCard, missingPage } from "../common/lib/testMissing";
 import { jsonResponse } from "../common/lib/testResponses";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import type { MissingPageView } from "../wire";
@@ -20,36 +21,11 @@ const MISSING = "entity/studio/42/missing";
 const STARTED = { jobId: "job-1", refusal: "none" };
 
 function pageAnswer(page: number, cards: string[] = []): MissingPageView {
-  return {
-    cards: cards.map((providerSceneId) => ({
-      providerSceneId,
-      title: "A Scene",
-      releaseDate: null,
-      coverUrl: null,
-      sceneUrl: null,
-      studioName: null,
-      description: null,
-      performers: [],
-      tags: [],
-      performerCount: 0,
-      tagCount: 0,
-      state: "notAdded",
-    })),
-    catalogueSize: 0,
-    sizeIsLowerBound: false,
-    instanceCatalogueCount: 0,
-    providerCatalogueCount: null,
+  return missingPage({
+    cards: cards.map((providerSceneId) => missingCard({ providerSceneId })),
     page,
-    perPage: 40,
     lastPage: 3,
-    rangeFrom: 0,
-    rangeTo: 0,
-    refusal: "none",
-    facets: [],
-    sorts: [],
-    sortInForce: "DATE",
-    providerName: "a source",
-  };
+  });
 }
 
 beforeEach(() => {

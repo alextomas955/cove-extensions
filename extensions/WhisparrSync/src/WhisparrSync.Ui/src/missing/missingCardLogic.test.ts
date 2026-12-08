@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { missingCard } from "../common/lib/testMissing";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
@@ -23,21 +24,13 @@ function chip(id: string): MissingPerformerChip {
 }
 
 function scene(overrides: Partial<MissingCard> = {}): MissingCard {
-  return {
-    providerSceneId: "scene-1",
-    title: "A title",
+  return missingCard({
     releaseDate: "2026-01-02",
     coverUrl: "https://provider.example/cover.jpg",
-    sceneUrl: null,
     studioName: "A studio",
     description: "A description",
-    performers: [],
-    tags: [],
-    performerCount: 0,
-    tagCount: 0,
-    state: "notAdded",
     ...overrides,
-  };
+  });
 }
 
 describe("a row the provider gave no value for is omitted", () => {
