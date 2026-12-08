@@ -17,6 +17,41 @@ internal enum SceneRegistration
     Refused,
 }
 
+// How the offers of one run ended. A value this does not name throws rather than counting as
+// refused, so a new registration outcome cannot be dropped into another figure.
+internal sealed class RegistrationTally
+{
+    internal int Registered { get; private set; }
+
+    internal int AlreadyHeld { get; private set; }
+
+    internal int Moved { get; private set; }
+
+    internal int Refused { get; private set; }
+
+    internal void Record(SceneRegistration registration)
+    {
+        switch (registration)
+        {
+            case SceneRegistration.Registered:
+                Registered++;
+                break;
+            case SceneRegistration.AlreadyHeld:
+                AlreadyHeld++;
+                break;
+            case SceneRegistration.Moved:
+                Moved++;
+                break;
+            case SceneRegistration.Refused:
+                Refused++;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(
+                    nameof(registration), registration, "This is not a registration outcome.");
+        }
+    }
+}
+
 internal enum AddAllMissingRunOutcome
 {
     Completed,
@@ -80,9 +115,7 @@ internal static class AddAllMissingPlanner
         ArgumentNullException.ThrowIfNull(register);
         ArgumentNullException.ThrowIfNull(refreshCatalogue);
 
-        var registered = 0;
-        var alreadyHeld = 0;
-        var refused = 0;
+        var tally = new RegistrationTally();
         var offered = 0;
 
         try
@@ -93,24 +126,13 @@ internal static class AddAllMissingPlanner
                 ct.ThrowIfCancellationRequested();
                 offered++;
 
-                switch (Classify(await register(identity, ct).ConfigureAwait(false)))
-                {
-                    case SceneRegistration.Registered:
-                        registered++;
-                        break;
-                    case SceneRegistration.AlreadyHeld:
-                        alreadyHeld++;
-                        break;
-                    default:
-                        refused++;
-                        break;
-                }
+                tally.Record(Classify(await register(identity, ct).ConfigureAwait(false)));
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return new AddAllMissingRun(
-                AddAllMissingRunOutcome.Cancelled, registered, alreadyHeld, refused);
+                AddAllMissingRunOutcome.Cancelled, tally.Registered, tally.AlreadyHeld, tally.Refused);
         }
 
         if (offered == 0)
@@ -121,7 +143,7 @@ internal static class AddAllMissingPlanner
         await refreshCatalogue(ct).ConfigureAwait(false);
 
         return new AddAllMissingRun(
-            AddAllMissingRunOutcome.Completed, registered, alreadyHeld, refused);
+            AddAllMissingRunOutcome.Completed, tally.Registered, tally.AlreadyHeld, tally.Refused);
     }
 
     private static bool NamesASceneAlreadyHeld(string? body)

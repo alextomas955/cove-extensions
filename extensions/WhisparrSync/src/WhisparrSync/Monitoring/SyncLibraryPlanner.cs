@@ -247,32 +247,12 @@ internal static class SyncLibraryPlanner
     // what happened rather than carrying its locals through it.
     private sealed class SyncLibraryTally
     {
+        private readonly RegistrationTally _counts = new();
         private SceneMonitorTally _monitoring = SceneMonitorTally.Nothing;
-        private int _registered;
-        private int _alreadyHeld;
-        private int _refused;
-        private int _moved;
 
         internal int Offered { get; set; }
 
-        internal void Record(SyncRegistration answered)
-        {
-            switch (answered.Registration)
-            {
-                case SceneRegistration.Registered:
-                    _registered++;
-                    break;
-                case SceneRegistration.AlreadyHeld:
-                    _alreadyHeld++;
-                    break;
-                case SceneRegistration.Moved:
-                    _moved++;
-                    break;
-                default:
-                    _refused++;
-                    break;
-            }
-        }
+        internal void Record(SyncRegistration answered) => _counts.Record(answered.Registration);
 
         internal void RecordMonitoring(SceneMonitorTally marked)
             => _monitoring = _monitoring.Plus(marked);
@@ -280,13 +260,13 @@ internal static class SyncLibraryPlanner
         internal SyncLibraryRun Ended(SyncLibraryRunOutcome outcome)
             => new(
                 outcome,
-                _registered,
-                _alreadyHeld,
-                _refused,
+                _counts.Registered,
+                _counts.AlreadyHeld,
+                _counts.Refused,
                 _monitoring.Monitored,
                 _monitoring.Refused,
                 Offered,
-                _moved);
+                _counts.Moved);
     }
 
     // Composed under the invariant culture with a grouped format, so one figure reads the same
