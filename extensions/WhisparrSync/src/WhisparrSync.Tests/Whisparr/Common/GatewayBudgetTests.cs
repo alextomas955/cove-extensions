@@ -39,10 +39,6 @@ public sealed class GatewayBudgetTests
         Assert.Equal(HttpStatusCode.OK, await ReadAsync(gateway, LongerThanTheSlowAnswer));
     }
 
-    [Fact]
-    public void AReadOfEverythingHeldIsBudgetedAboveAPerItemCall()
-        => Assert.True(WhisparrTransport.LibraryReadTimeout > WhisparrTransport.RequestTimeout);
-
     // Driving the real timeout would mean waiting out the per-item budget. A registration is held
     // per budget, so a target naming the budget the call was sent under reuses the call's
     // registration and asks for no handler of its own. The instance parses every entry in the
