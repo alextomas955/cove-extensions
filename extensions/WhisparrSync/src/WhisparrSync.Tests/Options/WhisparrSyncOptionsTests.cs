@@ -239,9 +239,7 @@ public sealed class WhisparrSyncOptionsTests
         var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
 
         Assert.Equal(stored, loaded.BackstopIntervalSeconds);
-        Assert.Equal(
-            TimeSpan.FromSeconds(WhisparrSyncOptions.BackstopIntervalFloorSeconds),
-            loaded.BackstopInterval);
+        Assert.Equal(TimeSpan.FromSeconds(30), loaded.BackstopInterval);
     }
 
     [Theory]
