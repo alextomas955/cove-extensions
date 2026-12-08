@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
@@ -215,7 +214,7 @@ internal static class ReflectOwnedPlanner
 
     private static ReflectOwnedDecision LinksIntoPlace(string? mediaManagement)
     {
-        if (MonitoringProjector.AsObject(mediaManagement) is not { } settings
+        if (WhisparrPayloadReader.ObjectIn(mediaManagement) is not { } settings
             || settings[HardLinkSetting] is not JsonValue setting
             || !setting.TryGetValue<bool>(out var linksIntoPlace))
         {
@@ -235,7 +234,7 @@ internal static class ReflectOwnedPlanner
     // rather than to an off nobody read.
     private static ReflectOwnedDecision LeavesNamesAlone(string? naming)
     {
-        var settings = MonitoringProjector.AsObject(naming);
+        var settings = WhisparrPayloadReader.ObjectIn(naming);
         bool? renaming = null;
         foreach (var member in WhisparrPayloadReader.RenamingMembers)
         {
@@ -271,7 +270,7 @@ internal static class ReflectOwnedPlanner
     {
         ArgumentNullException.ThrowIfNull(instanceRoots);
 
-        if (AsArray(importable) is not { } rows)
+        if (WhisparrPayloadReader.ArrayIn(importable) is not { } rows)
         {
             return PlannedFiles.Nothing;
         }
@@ -401,7 +400,7 @@ internal static class ReflectOwnedPlanner
     // What the instance read for the file it was asked about, or null where it read no quality.
     private static (JsonObject Quality, JsonArray Languages)? ReadingOf(string? body)
     {
-        if (AsArray(body) is not { } rows
+        if (WhisparrPayloadReader.ArrayIn(body) is not { } rows
             || rows.OfType<JsonObject>().FirstOrDefault() is not { } row
             || row["quality"] is not JsonObject quality
             || !WhisparrPayloadReader.StatesAQuality(quality))
@@ -625,22 +624,5 @@ internal static class ReflectOwnedPlanner
             ["movieId"] = movieId,
             ["movieFileId"] = row["movieFileId"]?.DeepClone(),
         };
-    }
-
-    private static JsonArray? AsArray(string? body)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonNode.Parse(body) as JsonArray;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 }

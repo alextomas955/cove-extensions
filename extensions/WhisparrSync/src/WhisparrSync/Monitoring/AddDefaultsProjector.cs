@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
@@ -89,24 +88,8 @@ internal static class AddDefaultsProjector
     }
 
     private static JsonValue? FirstOffered(string? offered, string member)
-    {
-        if (string.IsNullOrWhiteSpace(offered))
-        {
-            return null;
-        }
-
-        JsonNode? parsed;
-        try
-        {
-            parsed = JsonNode.Parse(offered);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        return parsed is JsonArray array && array.Count > 0 && array[0] is JsonObject first
-            ? first[member] as JsonValue
-            : null;
-    }
+        => WhisparrPayloadReader.ArrayIn(offered) is { Count: > 0 } array
+            && array[0] is JsonObject first
+                ? first[member] as JsonValue
+                : null;
 }

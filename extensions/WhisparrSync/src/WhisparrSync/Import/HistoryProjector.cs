@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
@@ -32,19 +31,7 @@ internal static class HistoryProjector
     // Null when the body is not a paged answer. The caller refuses on that rather than reading it
     // as an empty page, because an empty page ends a walk.
     internal static JsonArray? RecordsIn(string body)
-    {
-        JsonNode? parsed;
-        try
-        {
-            parsed = JsonNode.Parse(body);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        return (parsed as JsonObject)?[RecordsMember] as JsonArray;
-    }
+        => WhisparrPayloadReader.ObjectIn(body)?[RecordsMember] as JsonArray;
 
     // Each record's instant in page order, or null when one cannot be read. A page with an undated
     // record is refused whole: a walk that stops at a stored instant cannot place it, and guessing

@@ -129,7 +129,7 @@ internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<N
         var answered = await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false);
         return (Parsed(answered) as JsonArray)?
             .OfType<JsonObject>()
-            .FirstOrDefault(entry => StringOf(entry, "implementation") == WebhookImplementation);
+            .FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation);
     }
 
     private async Task<JsonObject?> FindRegistrationAsync(
@@ -142,7 +142,7 @@ internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<N
     private static JsonObject? RegistrationIn(JsonArray list)
         => list
             .OfType<JsonObject>()
-            .FirstOrDefault(entry => StringOf(entry, "name") == RegistrationName);
+            .FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "name") == RegistrationName);
 
     // The implementation identifiers and the trigger flags are echoed from the schema entry the
     // instance returned, never written as literals.
@@ -175,13 +175,13 @@ internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<N
         var body = (JsonObject)listed.DeepClone();
         var replacing = FieldsFor(callbackAddress, secret)
             .OfType<JsonObject>()
-            .ToDictionary(field => StringOf(field, "name")!, field => field, StringComparer.Ordinal);
+            .ToDictionary(field => WhisparrPayloadReader.Text(field, "name")!, field => field, StringComparer.Ordinal);
 
         var fields = body["fields"] as JsonArray ?? [];
         var merged = new JsonArray();
         foreach (var field in fields.OfType<JsonObject>())
         {
-            var name = StringOf(field, "name");
+            var name = WhisparrPayloadReader.Text(field, "name");
             if (name is not null && replacing.Remove(name, out var replacement))
             {
                 merged.Add(replacement.DeepClone());
@@ -241,8 +241,8 @@ internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<N
     private static string? RefusalIn(JsonNode? body)
     {
         var first = (body as JsonArray)?.OfType<JsonObject>().FirstOrDefault();
-        var property = first is null ? null : StringOf(first, "propertyName");
-        var errorCode = first is null ? null : StringOf(first, "errorCode");
+        var property = first is null ? null : WhisparrPayloadReader.Text(first, "propertyName");
+        var errorCode = first is null ? null : WhisparrPayloadReader.Text(first, "errorCode");
         if (property is null && errorCode is null)
         {
             return null;
@@ -264,7 +264,7 @@ internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<N
             return null;
         }
 
-        var message = body is JsonObject entry ? StringOf(entry, "message") : null;
+        var message = body is JsonObject entry ? WhisparrPayloadReader.Text(entry, "message") : null;
         return string.IsNullOrWhiteSpace(message)
             ? null
             : $"the write answered {status}: "
@@ -291,14 +291,10 @@ internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<N
             : throw new InvalidOperationException(
                 "A listed notification carried no id, so there is nothing to update in place.");
 
-    // A member of another kind reads as null rather than throwing.
-    private static string? StringOf(JsonObject entry, string name)
-        => entry[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
-
     private static JsonNode? FieldValue(JsonObject entry, string name)
         => (entry["fields"] as JsonArray)?
             .OfType<JsonObject>()
-            .FirstOrDefault(field => StringOf(field, "name") == name)?["value"];
+            .FirstOrDefault(field => WhisparrPayloadReader.Text(field, "name") == name)?["value"];
 
     // Read off the shape rather than the status: a list route and a validation refusal both answer
     // an array. Each answer is parsed once, so one that is not JSON is logged once. An empty body is

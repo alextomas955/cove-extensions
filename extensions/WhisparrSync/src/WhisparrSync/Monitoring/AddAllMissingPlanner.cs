@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
@@ -126,26 +125,9 @@ internal static class AddAllMissingPlanner
     }
 
     private static bool NamesASceneAlreadyHeld(string? body)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return false;
-        }
-
-        JsonArray? refusals;
-        try
-        {
-            refusals = JsonNode.Parse(body) as JsonArray;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-
-        return refusals is not null
+        => WhisparrPayloadReader.ArrayIn(body) is { } refusals
             && refusals.OfType<JsonObject>().Any(
                 refusal => refusal["errorCode"] is JsonValue code
                     && code.TryGetValue<string>(out var named)
                     && string.Equals(named, AlreadyHeldErrorCode, StringComparison.Ordinal));
-    }
 }

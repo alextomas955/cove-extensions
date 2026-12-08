@@ -21,7 +21,12 @@ internal static class WhisparrPayloadReader
     internal static IReadOnlyList<string> RenamingMembers { get; } = ["renameMovies", "renameScenes"];
 
     // Null where the body is not a JSON array at all.
-    internal static JsonArray? ArrayIn(string? body)
+    internal static JsonArray? ArrayIn(string? body) => Parsed(body) as JsonArray;
+
+    // Null where the body is not a JSON object at all.
+    internal static JsonObject? ObjectIn(string? body) => Parsed(body) as JsonObject;
+
+    private static JsonNode? Parsed(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
@@ -30,7 +35,7 @@ internal static class WhisparrPayloadReader
 
         try
         {
-            return JsonNode.Parse(body) as JsonArray;
+            return JsonNode.Parse(body);
         }
         catch (JsonException)
         {
