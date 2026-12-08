@@ -98,7 +98,6 @@ public sealed class SceneBatchBoundTests
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
         Assert.Equal("TOO_MANY_SEARCH_IDS", refusal!.Code);
-        Assert.NotEqual("TOO_MANY_IDS", refusal.Code);
         Assert.Equal(SearchBound, refusal.Max);
         Assert.Empty(host.Jobs.Enqueued);
     }
