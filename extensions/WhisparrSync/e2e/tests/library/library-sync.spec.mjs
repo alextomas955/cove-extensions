@@ -47,6 +47,7 @@ import {
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
+import { visit } from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own copy module, never imported: a spec importing the
 // string it asserts on agrees with whatever that module says.
@@ -77,40 +78,11 @@ const PAGE_BUDGET_MS = 60_000;
 const COUNT_BUDGET_MS = 180_000;
 const RUN_BUDGET_MS = 240_000;
 
-// How many navigations the settings visit is allowed. The host resolves an unknown settings key only
-// once extensions have loaded, and rewrites the address away from this panel when it resolves none;
-// nothing but a fresh navigation recovers that.
-const VISIT_ATTEMPTS = 3;
-
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 /** The figure drawn beside one count's label, as a reader sees it. */
 const countValue = (page, label) =>
   page.getByText(label, { exact: true }).locator("xpath=following-sibling::span[1]");
-
-/**
- * Opens the extension's settings panel, retrying the navigation itself.
- *
- * @see ../settings/settings-panel.spec.mjs for why the retry here is a navigation and not a wait.
- */
-async function visitSettings(page, baseUrl) {
-  const panelUrl = `${baseUrl}${SETTINGS_PAGE_PATH}`;
-  const counter = page.getByRole("button", { name: new RegExp(`^(${COUNT}|${RECOUNT})$`) });
-
-  for (let attempt = 1; attempt <= VISIT_ATTEMPTS; attempt++) {
-    await page.goto(panelUrl);
-    const mounted = await counter
-      .waitFor({ state: "visible", timeout: PAGE_BUDGET_MS })
-      .then(() => true)
-      .catch(() => false);
-    if (mounted) return;
-  }
-
-  await expect(
-    counter,
-    `the sync section never rendered at ${panelUrl} across ${VISIT_ATTEMPTS} navigation(s); the page is now at ${page.url()}`,
-  ).toBeVisible();
-}
 
 /** Presses the count control and reads back the three figures the section then draws. */
 async function countAndRead(page, name) {
@@ -213,7 +185,14 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   ).toEqual({ indexers: 0, downloadClients: 0 });
   const before = await whisparrActivity(instance);
 
-  await visitSettings(page, baseUrl);
+  await visit(
+    page,
+    baseUrl,
+    SETTINGS_PAGE_PATH,
+    page.getByRole("button", { name: new RegExp(`^(${COUNT}|${RECOUNT})$`) }),
+    "the sync section",
+    { budgetMs: PAGE_BUDGET_MS },
+  );
 
   const counted = await countAndRead(page, COUNT);
   expect(counted, "the count disagreed with the library this test seeded").toEqual({
