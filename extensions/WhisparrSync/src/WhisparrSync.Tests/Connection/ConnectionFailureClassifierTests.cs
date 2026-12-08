@@ -8,14 +8,11 @@ public sealed class ConnectionFailureClassifierTests
 {
     private const string JsonContentType = "application/json; charset=utf-8";
 
-    [Theory]
-    [InlineData(ConnectionTransportFailure.NoResponse)]
-    [InlineData(ConnectionTransportFailure.Timeout)]
-    [InlineData(ConnectionTransportFailure.Tls)]
-    public void Step1_EveryTransportFailure_IsUnreachable(ConnectionTransportFailure failure)
+    [Fact]
+    public void Step1_ATransportFailure_IsUnreachable()
         => Assert.Equal(
             ConnectionFailureKind.Unreachable,
-            ConnectionFailureClassifier.Classify(ConnectionObservation.TransportFailed(failure)));
+            ConnectionFailureClassifier.Classify(ConnectionObservation.TransportFailed()));
 
     // Whisparr answers a rejected key with 401 and an empty content-type, so a
     // table that tested content type before status would read this input as not the API.

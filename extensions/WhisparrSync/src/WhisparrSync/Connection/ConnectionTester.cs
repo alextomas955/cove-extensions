@@ -36,9 +36,9 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
         {
             // The caller turns this into an answer for the user, so nothing here rethrows and the
             // swallowed failure emits exactly one line.
-            var category = CategoryOf(failure);
-            WhisparrSyncLog.ConnectionTransportFailure(logger, category, baseAddress.Host);
-            observation = ConnectionObservation.TransportFailed(category);
+            WhisparrSyncLog.ConnectionTestProducedNoResponse(
+                logger, WhisparrSyncLog.Classify(failure), baseAddress.Host);
+            observation = ConnectionObservation.TransportFailed();
         }
 
         return Describe(observation, baseAddress);
@@ -73,14 +73,6 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
     internal static bool IsSameAddress(string? left, string? right)
         => string.Equals(
             NormaliseAddress(left), NormaliseAddress(right), StringComparison.OrdinalIgnoreCase);
-
-    private static ConnectionTransportFailure CategoryOf(Exception failure) => failure switch
-    {
-        HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError }
-            => ConnectionTransportFailure.Tls,
-        TaskCanceledException => ConnectionTransportFailure.Timeout,
-        _ => ConnectionTransportFailure.NoResponse,
-    };
 
     private static ConnectionTestView Describe(ConnectionObservation observation, Uri baseAddress)
     {

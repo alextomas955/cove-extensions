@@ -5,19 +5,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>Why a connection attempt produced no response at all.</summary>
-public enum ConnectionTransportFailure
-{
-    /// <summary>The connection never established: an unresolvable host, a refusal, a reset.</summary>
-    NoResponse,
-
-    /// <summary>The request outlived the client's timeout.</summary>
-    Timeout,
-
-    /// <summary>TLS negotiation failed, which includes a certificate the host does not trust.</summary>
-    Tls,
-}
-
 /// <summary>Everything one connection attempt produced, in the form the classifier reads.</summary>
 /// <remarks>
 /// Build one through the factories rather than the constructor, so a caller cannot assemble a
@@ -28,21 +15,21 @@ public enum ConnectionTransportFailure
 /// </para>
 /// </remarks>
 public sealed record ConnectionObservation(
-    ConnectionTransportFailure? Transport,
+    bool NoResponse,
     int? StatusCode,
     string? ContentType,
     WhisparrStatusDocument? Document)
 {
     /// <summary>A request was made and produced no response.</summary>
-    public static ConnectionObservation TransportFailed(ConnectionTransportFailure failure)
-        => new(failure, null, null, null);
+    public static ConnectionObservation TransportFailed()
+        => new(true, null, null, null);
 
     /// <summary>A request was made and something answered it.</summary>
     public static ConnectionObservation Answered(
         int statusCode,
         string? contentType,
         WhisparrStatusDocument? document)
-        => new(null, statusCode, contentType, document);
+        => new(false, statusCode, contentType, document);
 }
 
 /// <summary>
@@ -62,7 +49,7 @@ public static class ConnectionFailureClassifier
     {
         ArgumentNullException.ThrowIfNull(observation);
 
-        if (observation.Transport is not null)
+        if (observation.NoResponse)
         {
             return ConnectionFailureKind.Unreachable;
         }
