@@ -34,10 +34,15 @@ public sealed class MissingAbstentionTests
         Assert.Empty(view.Cards);
     }
 
-    [Fact]
-    public async Task ASourceThatRefusedTheNameLookupIsNeverReadAsAnEntityItHasNoIdFor()
+    // A source that refused the name lookup is never read as one that names no such entity, and a
+    // source that names none is still the entity refusal.
+    [Theory]
+    [InlineData(true, MissingRefusalKind.ProviderUnreachable)]
+    [InlineData(false, MissingRefusalKind.NoProviderIdForEntity)]
+    public async Task AnEntityTheSourceFoundNoIdForIsRefusedForWhyItFoundNone(
+        bool sourceRefuses, MissingRefusalKind expected)
     {
-        var catalogue = RefusingCatalogue();
+        IProviderCatalogue catalogue = sourceRefuses ? RefusingCatalogue() : new StubProviderCatalogue();
 
         var view = await PlannerOver(
                 catalogue, identity: null, names: new StubEntityNames(new EntityName("Brazzers", [])))
@@ -47,24 +52,7 @@ public sealed class MissingAbstentionTests
                 NullLogger.Instance,
                 TestCt);
 
-        Assert.Equal(MissingRefusalKind.ProviderUnreachable, view.Refusal);
-        Assert.Empty(view.Cards);
-    }
-
-    [Fact]
-    public async Task ASourceThatNamesNoSuchEntityIsStillTheEntityRefusal()
-    {
-        var catalogue = new StubProviderCatalogue();
-
-        var view = await PlannerOver(
-                catalogue, identity: null, names: new StubEntityNames(new EntityName("Brazzers", [])))
-            .PlanAsync(
-                Request(menusAlreadyHeld: true),
-                Context(new RecordingWhisparrClient()),
-                NullLogger.Instance,
-                TestCt);
-
-        Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
+        Assert.Equal(expected, view.Refusal);
         Assert.Empty(view.Cards);
     }
 

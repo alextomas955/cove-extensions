@@ -62,26 +62,16 @@ public sealed class EntityFolderPortTests
 
     // The request that reads a folder throws on a blank path rather than answering nothing. A real
     // folder is seeded beside the blank one, so excluding the blank is told apart from answering
-    // nothing at all.
-    [Fact]
-    public async Task AFileWhoseParentFolderPathIsBlankYieldsNoFolder()
+    // nothing at all. The whitespace case uses spaces rather than a tab: the two engines this runs
+    // against trim different sets, and a space is in both.
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task AFileWhoseParentFolderPathIsBlankYieldsNoFolder(string blank)
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, string.Empty);
-        await host.SeedStudioFileAsync(studioId, Later);
-
-        Assert.Equal([Later], await FoldersOf(host, WhisparrEntityKind.Studio, studioId));
-    }
-
-    // Spaces rather than a tab: the two engines this runs against trim different sets, and a space
-    // is in both. The case pins the predicate to whitespace emptiness.
-    [Fact]
-    public async Task AFileWhoseParentFolderPathIsOnlySpacesYieldsNoFolder()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, "   ");
+        await host.SeedStudioFileAsync(studioId, blank);
         await host.SeedStudioFileAsync(studioId, Later);
 
         Assert.Equal([Later], await FoldersOf(host, WhisparrEntityKind.Studio, studioId));

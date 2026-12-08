@@ -25,15 +25,6 @@ public sealed class AddDefaultsProjectorTests
 
     private const string SceneOnTheProvider = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
-    [Fact]
-    public void AnEmptyProfileListRefusesAndComposesNothing()
-    {
-        var resolved = AddDefaultsProjector.From(EmptyList, MonitorHost.OneRootFolder);
-
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal);
-        Assert.Null(resolved.Defaults);
-    }
-
     // A fresh instance is exactly this case, and an add then answers a conflict carrying a full
     // stack trace.
     [Fact]
@@ -90,6 +81,7 @@ public sealed class AddDefaultsProjectorTests
     // The instance accepts a zero profile id and echoes it back. An entity stored with it monitors and can
     // never acquire anything, so no answer from the instance reveals the mistake.
     [Theory]
+    [InlineData(EmptyList)]
     [InlineData(ZeroFirstProfile)]
     [InlineData("""[{"id":0,"name":"Any"}]""")]
     [InlineData("""[{"id":-1,"name":"Any"}]""")]
