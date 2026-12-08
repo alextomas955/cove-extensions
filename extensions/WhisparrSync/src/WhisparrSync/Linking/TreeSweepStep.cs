@@ -144,10 +144,10 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
                 continue;
             }
 
-            var verdict = TreeLinkRemovalGuard.Decide(
+            var kept = TreeLinkRemovalGuard.Decide(
                 entityFolder, namePath, links.Identify(namePath), now);
 
-            switch (verdict.Kept)
+            switch (kept)
             {
                 case TreeNameKept.NotComposedHere:
                     notComposedHere++;

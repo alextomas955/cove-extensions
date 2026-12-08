@@ -21,14 +21,6 @@ internal enum TreeNameKept
     IdentityCouldNotBeRead,
 }
 
-/// <summary>What may be done with one name in an entity's folder.</summary>
-internal sealed record TreeNameVerdict(TreeNameKept? Kept)
-{
-    internal static TreeNameVerdict MayBeRemoved { get; } = new(Kept: null);
-
-    internal static TreeNameVerdict Keep(TreeNameKept why) => new(why);
-}
-
 /// <summary>Whether one name in an entity's folder may be removed.</summary>
 /// <remarks>
 /// Removing a name frees the file's bytes once it is the last one, so this is the only check in
@@ -75,14 +67,17 @@ internal static class TreeLinkRemovalGuard
     /// </remarks>
     private static readonly TimeSpan SettleWindow = TimeSpan.FromHours(1);
 
-    /// <summary>What may be done with <paramref name="namePath"/> in <paramref name="entityFolder"/>.</summary>
+    /// <summary>
+    /// Why <paramref name="namePath"/> in <paramref name="entityFolder"/> is kept, or null where it may
+    /// be removed.
+    /// </summary>
     /// <remarks>
     /// <paramref name="read"/> is the identity read at the name itself, null where nothing could be
     /// read there. The caller decides only after the run read the library to the end.
     /// <paramref name="now"/> is the run's own clock reading, taken once for the folder.
     /// </remarks>
     /// <exception cref="ArgumentException">Either path argument is blank.</exception>
-    internal static TreeNameVerdict Decide(
+    internal static TreeNameKept? Decide(
         string entityFolder,
         string namePath,
         ProbedLink? read,
@@ -93,29 +88,29 @@ internal static class TreeLinkRemovalGuard
 
         if (NameDirectlyIn(entityFolder, namePath) is not { } name)
         {
-            return TreeNameVerdict.Keep(TreeNameKept.OutsideTheEntityFolder);
+            return TreeNameKept.OutsideTheEntityFolder;
         }
 
         if (read is not { } file)
         {
-            return TreeNameVerdict.Keep(TreeNameKept.IdentityCouldNotBeRead);
+            return TreeNameKept.IdentityCouldNotBeRead;
         }
 
         if (!TreePathGuard.IsComposedName(name, file.Identity))
         {
-            return TreeNameVerdict.Keep(TreeNameKept.NotComposedHere);
+            return TreeNameKept.NotComposedHere;
         }
 
         // More than one name is the library's own name still there, which is what a rename on
         // either side and a move within one drive both leave behind.
         if (file.Names > 1)
         {
-            return TreeNameVerdict.Keep(TreeNameKept.StillNamedElsewhere);
+            return TreeNameKept.StillNamedElsewhere;
         }
 
         return now - file.Changed < SettleWindow
-            ? TreeNameVerdict.Keep(TreeNameKept.WaitingToSettle)
-            : TreeNameVerdict.MayBeRemoved;
+            ? TreeNameKept.WaitingToSettle
+            : null;
     }
 
     // The entity folder itself, the tree root above it, another entity's folder and anything nested

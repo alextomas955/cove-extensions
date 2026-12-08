@@ -87,7 +87,7 @@ internal sealed class ImportCore(
                 : Task.FromResult<string?>(null),
             filesystem.Links,
             ct).ConfigureAwait(false);
-        if (placement.Path is not { } libraryPath)
+        if (placement is not { } libraryPath)
         {
             return await RefusedAsync(
                 candidate,

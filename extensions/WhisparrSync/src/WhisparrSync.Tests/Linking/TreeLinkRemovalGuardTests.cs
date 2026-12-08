@@ -26,7 +26,7 @@ public sealed class TreeLinkRemovalGuardTests
     {
         var verdict = Decide(Read(names: 1));
 
-        Assert.Null(verdict.Kept);
+        Assert.Null(verdict);
     }
 
     // The file the instance downloaded into the folder and the one a reader dropped there. Neither
@@ -42,7 +42,7 @@ public sealed class TreeLinkRemovalGuardTests
             Read(names: 1),
             Now);
 
-        Assert.Equal(TreeNameKept.NotComposedHere, verdict.Kept);
+        Assert.Equal(TreeNameKept.NotComposedHere, verdict);
     }
 
     // A rename by the reader, by the Renamer or by the instance, and a move within one drive, all
@@ -53,7 +53,7 @@ public sealed class TreeLinkRemovalGuardTests
     {
         var verdict = Decide(Read(names: 2));
 
-        Assert.Equal(TreeNameKept.StillNamedElsewhere, verdict.Kept);
+        Assert.Equal(TreeNameKept.StillNamedElsewhere, verdict);
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public sealed class TreeLinkRemovalGuardTests
         var verdict = TreeLinkRemovalGuard.Decide(
             EntityFolder, path, Read(names: 1), Now);
 
-        Assert.Equal(TreeNameKept.OutsideTheEntityFolder, verdict.Kept);
+        Assert.Equal(TreeNameKept.OutsideTheEntityFolder, verdict);
     }
 
     // Removable by every other reading, and in the folder of the entity beside this one. A pass
@@ -82,7 +82,7 @@ public sealed class TreeLinkRemovalGuardTests
             Read(names: 1),
             Now);
 
-        Assert.Equal(TreeNameKept.OutsideTheEntityFolder, verdict.Kept);
+        Assert.Equal(TreeNameKept.OutsideTheEntityFolder, verdict);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class TreeLinkRemovalGuardTests
     {
         var verdict = Decide(read: null);
 
-        Assert.Equal(TreeNameKept.IdentityCouldNotBeRead, verdict.Kept);
+        Assert.Equal(TreeNameKept.IdentityCouldNotBeRead, verdict);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class TreeLinkRemovalGuardTests
         var verdict = Decide(
             new ProbedLink(Identity, 1, Now - TimeSpan.FromMinutes(59)));
 
-        Assert.Equal(TreeNameKept.WaitingToSettle, verdict.Kept);
+        Assert.Equal(TreeNameKept.WaitingToSettle, verdict);
     }
 
     private static string EntityFolder
@@ -111,7 +111,7 @@ public sealed class TreeLinkRemovalGuardTests
 
     private static ProbedLink Read(int names) => new(Identity, names, LongSettled);
 
-    private static TreeNameVerdict Decide(ProbedLink? read)
+    private static TreeNameKept? Decide(ProbedLink? read)
         => TreeLinkRemovalGuard.Decide(
             EntityFolder, ComposedName, read, Now);
 }
