@@ -64,7 +64,6 @@ public sealed partial class WhisparrSync
 
         var (_, _, _, log) = whisparr;
 
-        // Re-checked here because the route declaration enforces nothing on a minimal API.
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
@@ -253,7 +252,6 @@ public sealed partial class WhisparrSync
         var route = new EntityRoute(kind, coveId);
         var (_, _, _, log) = whisparr;
 
-        // Re-checked here because the route declaration enforces nothing on a minimal API.
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();

@@ -84,7 +84,6 @@ public sealed partial class WhisparrSync
 
         var (_, _, _, log) = whisparr;
 
-        // Re-checked here because the route declaration enforces nothing on a minimal API.
         if (!HasReadPermission(principal))
         {
             return new ForbiddenProblem();

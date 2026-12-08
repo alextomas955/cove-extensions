@@ -72,8 +72,6 @@ public sealed partial class WhisparrSync
     {
         var (jobs, scopes) = work;
 
-        // The host's permission filter is inert on a minimal-API endpoint, and the manifest's
-        // required permission only hides a button, so the gate is re-checked here.
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();

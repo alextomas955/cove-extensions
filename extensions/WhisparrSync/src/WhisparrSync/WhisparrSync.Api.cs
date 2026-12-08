@@ -61,9 +61,8 @@ public sealed partial class WhisparrSync
 
     /// <summary>Registers every endpoint, each declaring the gate its own handler re-checks.</summary>
     /// <remarks>
-    /// The host reads and audits the declaration. The in-handler check stays because the host's
-    /// <c>[RequiresPermission]</c> filter is MVC-only and inert on a minimal-API endpoint, so on a
-    /// host predating policy enforcement the declaration enforces nothing.
+    /// The host enforces and audits each declaration before the handler runs, and each handler checks
+    /// the same array again.
     /// </remarks>
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {

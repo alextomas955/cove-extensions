@@ -105,8 +105,8 @@ public sealed class SearchGrabbingRouteTests
         Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
     }
 
-    // The host's declaration filter is inert on a minimal-API endpoint, so the in-handler gate is
-    // the enforcing one and this is what reads it.
+    // The host enforces the declaration in middleware this test host does not run, so this reads the
+    // in-handler gate.
     [Fact]
     public async Task ACallerHoldingOnlyReadIsRefused()
     {

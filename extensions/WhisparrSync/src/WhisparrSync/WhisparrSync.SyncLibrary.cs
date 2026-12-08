@@ -65,8 +65,6 @@ public sealed partial class WhisparrSync
     {
         var (jobs, scopes) = work;
 
-        // Checked in the handler, because the route's own declaration enforces nothing on a minimal
-        // API.
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
@@ -166,8 +164,6 @@ public sealed partial class WhisparrSync
     {
         var (jobs, scopes) = work;
 
-        // Checked in the handler, because the route's own declaration enforces nothing on a minimal
-        // API.
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();

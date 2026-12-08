@@ -39,7 +39,6 @@ public sealed partial class WhisparrSync
             ILibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        // Re-checked here because the route declaration enforces nothing on a minimal API.
         if (!HasReadPermission(principal))
         {
             return new ForbiddenProblem();
