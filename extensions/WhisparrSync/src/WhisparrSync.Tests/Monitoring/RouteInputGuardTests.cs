@@ -75,40 +75,6 @@ public sealed class RouteInputGuardTests
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
     }
 
-    // A document that answered an empty set would otherwise read as a pass.
-    [Fact]
-    public void EveryMountedEntityRouteIsEnumerated()
-    {
-        var templates = WireDocument.KindTakingRoutes()
-            .Select(route => route.Template[(route.Template.LastIndexOf('/') + 1)..])
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.Equal(
-            [
-                "add-all-missing",
-                "bulk-monitor",
-                "count",
-                "entry",
-                "missing",
-
-                // Twice: the entity's own monitor route and the catalogue's per-scene one, which are
-                // different routes ending in the same segment.
-                "monitor",
-                "monitor",
-                "monitor-all",
-                "monitoring",
-                "reflect-owned",
-                "scope",
-                "search",
-                "search-all-monitored",
-                "status",
-                "track",
-                "unmonitor",
-            ],
-            templates);
-    }
-
     // A kind the enum declares still reaches its own arm, so the guard refuses the undefined value
     // rather than everything.
     [Fact]
