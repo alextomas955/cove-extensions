@@ -2,7 +2,8 @@
 // checks would agree with itself and report nothing.
 import { describe, expect, it } from "vitest";
 
-import * as copy from "./copy";
+import * as copy from "./common/ui/copy";
+import * as settingsCopy from "./settings/settingsCopy";
 
 // Whisparr's API models a scene as a movie. That model must not reach a user, so none of these
 // words may appear in shipped copy.
@@ -22,9 +23,10 @@ const FORBIDDEN_ANYWHERE = [
   "older version",
 ];
 
-// Every string constant `copy.ts` exports. The sentence-building functions are skipped.
-const CONSTANTS: [string, string][] = Object.entries(copy).flatMap(([name, value]) =>
-  typeof value === "string" ? [[name, value] as [string, string]] : [],
+// Every string constant each copy module exports. The sentence-building functions are skipped. A
+// new copy module is spread in here, or none of these checks reads it.
+const CONSTANTS: [string, string][] = Object.entries({ ...copy, ...settingsCopy }).flatMap(
+  ([name, value]) => (typeof value === "string" ? [[name, value] as [string, string]] : []),
 );
 
 function contains(sentence: string, phrase: string): boolean {
@@ -126,18 +128,18 @@ describe("the whole-catalogue confirmation names the figure and what it is not",
 describe("a folder Whisparr could not be shown to hold names what was asked", () => {
   // A composer that dropped the path would still read as a complete sentence.
   it("names every path the instance was asked about", () => {
-    const sentence = copy.folderAgreementTriedSentence(["/data/media", "/mnt/media"]);
+    const sentence = settingsCopy.folderAgreementTriedSentence(["/data/media", "/mnt/media"]);
 
     expect(sentence).toContain("/data/media");
     expect(sentence).toContain("/mnt/media");
   });
 
   it("says a folder was asked about at all where nothing was", () => {
-    expect(copy.folderAgreementTriedSentence([]).length).toBeGreaterThan(0);
+    expect(settingsCopy.folderAgreementTriedSentence([]).length).toBeGreaterThan(0);
   });
 
   it("counts the paths on the disclosure that holds them", () => {
-    expect(copy.folderAgreementTriedSummary(3)).toContain("3");
+    expect(settingsCopy.folderAgreementTriedSummary(3)).toContain("3");
   });
 });
 

@@ -12,8 +12,8 @@ import type { CallbackView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { READ_IS_STALE } from "../common/ui/copy";
 import {
-  READ_IS_STALE,
   WEBHOOK_ADDRESS,
   WEBHOOK_ADDRESS_COPIED,
   WEBHOOK_ADDRESS_HELPER,
@@ -30,7 +30,7 @@ import {
   LESS_PRIVATE_FORM_NOTE,
   webhookRefusedSentence,
   webhookRegistrationFailedSentence,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import type { CopyResult } from "./useRegistration";
 import {
   describeRegistration,

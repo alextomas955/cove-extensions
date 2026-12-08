@@ -13,7 +13,7 @@ import {
   KEY_WILL_BE_REMOVED_ON_SAVE,
   NEW_KEY_WILL_BE_SAVED,
   VERSION_NOT_VERIFIED_YET,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { ConnectionSection } from "./ConnectionSection";
 import type { TransientTest } from "./connectLogic";

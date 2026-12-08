@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { minutesAgo } from "../common/ui/copy";
+import { minutesAgo } from "./settingsCopy";
 import type { ImportBannerRootLine, ImportBannerView } from "../wire";
 import {
   bannerLines,

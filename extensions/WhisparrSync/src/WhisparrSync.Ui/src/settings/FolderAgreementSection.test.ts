@@ -19,7 +19,7 @@ import {
   FOLDER_AGREEMENT_WITHDRAW,
   FOLDER_NOTHING_RESOLVED,
   FOLDER_SAVE_STORED,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 
 vi.mock("@cove-extensions/ui-shared", async () => {
   const { createElement: h } = await import("react");

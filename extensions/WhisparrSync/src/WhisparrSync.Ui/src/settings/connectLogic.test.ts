@@ -5,7 +5,7 @@ import {
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
   TEST_IS_STILL_RUNNING,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import {
   isAddressEdit,
   recordedRead,

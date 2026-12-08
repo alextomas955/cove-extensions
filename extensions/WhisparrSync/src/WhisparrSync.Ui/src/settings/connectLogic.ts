@@ -24,7 +24,7 @@ import {
   recordedVersionSentence,
   TEST_IS_STILL_RUNNING,
   VERSION_NOT_VERIFIED_YET,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import { describeInstant } from "./relativeTimeLogic";
 
 export type RefusalKind = Exclude<ConnectionFailureKind, "connected">;

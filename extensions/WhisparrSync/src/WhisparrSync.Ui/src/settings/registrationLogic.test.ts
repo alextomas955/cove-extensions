@@ -5,7 +5,7 @@ import {
   LESS_PRIVATE_FORM_NOTE,
   NOTHING_TO_REGISTER,
   REGISTRATION_IS_STILL_RUNNING,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import {
   describeRegistration,
   missingSettingSentence,

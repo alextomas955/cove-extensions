@@ -6,7 +6,7 @@ import {
   SETTINGS_SAVED,
   settingsSaveFailedSentence,
   UNSAVED_CHANGES,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { ConnectionSection } from "./ConnectionSection";

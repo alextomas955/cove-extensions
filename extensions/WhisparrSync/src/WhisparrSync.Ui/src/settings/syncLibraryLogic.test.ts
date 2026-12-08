@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { ACTION_REFRESH } from "../common/ui/copy";
 import {
-  ACTION_REFRESH,
   CONNECT_NOT_CONFIGURED,
   SYNC_ALREADY_RUNNING,
   SYNC_COUNT,
@@ -10,7 +10,7 @@ import {
   SYNC_IS_STARTING,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import {
   countControl,
   monitorToggleReason,

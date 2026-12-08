@@ -10,7 +10,7 @@ import type { ImportBannerView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { IMPORT_REPORT_UNREADABLE, IMPORTS_UNREADABLE } from "../common/ui/copy";
+import { IMPORT_REPORT_UNREADABLE, IMPORTS_UNREADABLE } from "./settingsCopy";
 import {
   bannerLines,
   CAUSE_SENTENCES,
