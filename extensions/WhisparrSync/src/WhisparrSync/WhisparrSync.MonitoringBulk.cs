@@ -199,15 +199,21 @@ public sealed partial class WhisparrSync
 
         private async Task<MonitoringBulkJob.MonitorBulkAim> AimOneAsync(
             IServiceProvider services, int coveId, CancellationToken entityCt)
-            => await Target.OfAsync(services, entityCt).ConfigureAwait(false) is not { } resolved
-                ? new MonitoringBulkJob.MonitorBulkAim(null, MonitorRefusalKind.NotConfigured)
-                : await AimSearchAsync(
-                    kind,
-                    coveId,
-                    resolved,
-                    services.GetRequiredService<IEntityIdentityPort>(),
-                    owner._log,
-                    entityCt).ConfigureAwait(false);
+        {
+            if (await Target.OfAsync(services, entityCt).ConfigureAwait(false) is not { } resolved)
+            {
+                return new MonitoringBulkJob.MonitorBulkAim(null, MonitorRefusalKind.NotConfigured);
+            }
+
+            var reading = await ReadHeldEntityAsync(
+                kind,
+                coveId,
+                resolved,
+                services.GetRequiredService<IEntityIdentityPort>(),
+                owner._log,
+                entityCt).ConfigureAwait(false);
+            return new MonitoringBulkJob.MonitorBulkAim(reading.Held?.EntityId, reading.Refusal);
+        }
 
         // The instance answers the command, not the ids inside it, so its one answer is every named
         // entity's outcome.
@@ -269,7 +275,7 @@ public sealed partial class WhisparrSync
                     resolved,
                     identities,
                     owner._log,
-                    ActingFor(kind, resolved, batch.Scope ?? resolved.DefaultMonitorScope),
+                    batch.Scope ?? resolved.DefaultMonitorScope,
                     EntityRootIn(services, resolved, FilesOfEntity(kind, coveId)),
                     entityCt).ConfigureAwait(false),
                 MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(

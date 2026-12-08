@@ -117,7 +117,10 @@ public sealed partial class WhisparrSync
         ICredentialPort credentials,
         CancellationToken ct)
         => HasConfigurePermission(principal)
-            ? TypedResults.Ok(await ProjectSettingsAsync(options, credentials, ct).ConfigureAwait(false))
+            ? TypedResults.Ok(
+                await ProjectSettingsAsync(
+                    await options.LoadAsync(ct).ConfigureAwait(false), credentials, ct)
+                    .ConfigureAwait(false))
             : new ForbiddenProblem();
 
     internal static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> SaveSettingsAsync(
@@ -311,15 +314,6 @@ public sealed partial class WhisparrSync
             ImportRootRefusals.NormaliseRoot(left),
             ImportRootRefusals.NormaliseRoot(right),
             StringComparison.Ordinal);
-
-    private static async Task<WhisparrSyncSettingsView> ProjectSettingsAsync(
-        OptionsStore options, ICredentialPort credentials, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-
-        return await ProjectSettingsAsync(
-            await options.LoadAsync(ct).ConfigureAwait(false), credentials, ct).ConfigureAwait(false);
-    }
 
     private static async Task<WhisparrSyncSettingsView> ProjectSettingsAsync(
         WhisparrSyncOptions stored, ICredentialPort credentials, CancellationToken ct)

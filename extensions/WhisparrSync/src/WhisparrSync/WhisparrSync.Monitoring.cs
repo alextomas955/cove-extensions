@@ -112,8 +112,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        var reading = await ReadResolvedAsync(
-            entityKind, coveId, target, identities, log, ReadingEntity(entityKind, target), ct)
+        var reading = await ReadResolvedAsync(entityKind, coveId, target, identities, log, ct)
             .ConfigureAwait(false);
 
         return TypedResults.Ok(reading);
@@ -195,7 +194,7 @@ public sealed partial class WhisparrSync
             target,
             identities,
             log,
-            ActingFor(entityKind, target, scope),
+            scope,
             EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)),
             ct).ConfigureAwait(false);
 
@@ -328,41 +327,27 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        // Identity first, so a refusal costs no outbound request. The outbound identifier is resolved
-        // server-side from the stored rows, and nothing a caller supplied reaches it.
-        var identity = await IdentityOfAsync(identities, entityKind, coveId, target, ct)
+        // The outbound identifier is resolved server-side from the stored rows, and nothing a caller
+        // supplied reaches it.
+        var reading = await ReadHeldEntityAsync(entityKind, coveId, target, identities, log, ct)
             .ConfigureAwait(false);
 
-        if (identity.ForeignId is not { } named)
+        if (reading.Held is not { } held)
         {
             return TypedResults.Ok(
-                EntityMonitoringView.Unidentified(entityKind, identity.Refusal, target.Source));
-        }
-
-        var read = await ContainedAsync(
-                () => HeldActingFor(entityKind, target)(named).ReadEntity(ct), target, log, ct)
-            .ConfigureAwait(false);
-
-        if (read is null)
-        {
-            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.InstanceRefused));
-        }
-
-        var answer = MonitoringProjector.Classify(read);
-        if (answer.Reading != MonitoringProjector.EntityReading.Held
-            || MonitoringProjector.EntityIdIn(read.Body) is not { } entityId)
-        {
-            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, RefusalIn(answer)));
+                reading.Unidentified
+                    ? EntityMonitoringView.Unidentified(entityKind, reading.Refusal, target.Source)
+                    : EntityMonitoringView.Refused(entityKind, reading.Refusal));
         }
 
         // Read before the search and answered after it: a search changes what the instance goes
         // looking for and never the flag, so reporting the flag the search itself set would report
         // something that did not happen.
-        var monitored = MonitoringProjector.MonitoredIn(read.Body);
+        var monitored = MonitoringProjector.MonitoredIn(held.Body);
 
         var searched = await ContainedAsync(
             () => target.Instance.SearchMonitoredAsync(
-                entityKind, [entityId], ct),
+                entityKind, [held.EntityId], ct),
             target,
             log,
             ct).ConfigureAwait(false);
@@ -375,7 +360,7 @@ public sealed partial class WhisparrSync
                         entityKind,
                         present: true,
                         monitored,
-                        MonitoringProjector.ScopeIn(entityKind, monitored, read.Body)));
+                        MonitoringProjector.ScopeIn(entityKind, monitored, held.Body)));
     }
 
     // A kind expressing no scope answers a bad request rather than a refusal: the field a scope is

@@ -107,7 +107,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(whisparr);
 
-        var running = SyncRunIsInFlight(jobs);
+        var running = SyncRunInFlight(jobs) is not null;
         if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
             is not { } binding)
         {
@@ -246,8 +246,10 @@ public sealed partial class WhisparrSync
 
             return new SyncLibraryAiming(
                 source,
-                (identity, placement, sceneCt) =>
-                    OfferSceneAsync(register, identity, placement, sceneCt),
+                // The add's own refusal is what tells a scene the instance already holds from one it
+                // declines.
+                async (identity, placement, sceneCt) => SyncRegistration.Offered(
+                    await register(identity, placement, sceneCt).ConfigureAwait(false)),
                 MonitorFor(batch, target),
                 Link: await LinkOwnedAimAsync(target, source, services, runCt)
                     .ConfigureAwait(false),
@@ -267,15 +269,6 @@ public sealed partial class WhisparrSync
     private const string SourceNotRead =
         "Which metadata source Whisparr identifies scenes by could not be read, so nothing was "
             + "compared.";
-
-    // The add's own refusal is what tells a scene the instance already holds from one it declines.
-    private static async Task<SyncRegistration> OfferSceneAsync(
-        Func<string, EntityPlacement, CancellationToken, Task<WhisparrResponse?>> register,
-        string identity,
-        EntityPlacement placement,
-        CancellationToken ct)
-        => SyncRegistration.Offered(
-            await register(identity, placement, ct).ConfigureAwait(false));
 
     // Resolved out of the run's elevated services, and one step per run: it remembers which library
     // roots it has already written the host's ignore file at, so a run over a library of scenes
@@ -441,8 +434,6 @@ public sealed partial class WhisparrSync
                 ct).ConfigureAwait(false)
             : null;
     }
-
-    private bool SyncRunIsInFlight(IJobService jobs) => SyncRunInFlight(jobs) is not null;
 
     private JobInfo? SyncRunInFlight(IJobService jobs)
         => jobs.GetAllJobs().FirstOrDefault(job =>

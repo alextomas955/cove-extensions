@@ -153,7 +153,7 @@ public sealed partial class WhisparrSync
             target,
             identities,
             log,
-            ActingFor(kind, target, scope),
+            scope,
             EntityRootThrough(scopes, target, FilesOfEntity(kind, coveId)),
             ct).ConfigureAwait(false);
 
