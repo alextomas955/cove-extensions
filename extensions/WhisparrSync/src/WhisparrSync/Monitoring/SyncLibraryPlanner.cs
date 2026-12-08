@@ -10,12 +10,11 @@ namespace WhisparrSync.Monitoring;
 // add's own refusal.
 //
 // InstanceId is read off the answer the offer already has, so reaching the entry afterwards costs
-// no further request. Root is null where the offer composed no root of its own.
+// no further request.
 internal sealed record SyncRegistration(
     SceneRegistration Registration,
     WhisparrResponse? Answer,
-    int? InstanceId,
-    EntityRoot? Root = null)
+    int? InstanceId)
 {
     internal static SyncRegistration Offered(WhisparrResponse? answered)
         => new(
@@ -55,9 +54,7 @@ internal enum SyncLibraryRunOutcome
 
 // Counts only; a member listing identifiers would grow with the library. Monitored and
 // MonitorRefused count scenes, the rest count entries, and Moved is apart from Registered and
-// AlreadyHeld because the run changed the instance without adding. WithoutAnAgreedRoot overlaps
-// both Refused and AlreadyHeld, since either can lack a root; what a reader fixes is the folder
-// mapping. RootsLeftBehind names roots an operator created by hand, so it too is bounded.
+// AlreadyHeld because the run changed the instance without adding.
 internal sealed record SyncLibraryRun(
     SyncLibraryRunOutcome Outcome,
     int Registered,
@@ -66,11 +63,7 @@ internal sealed record SyncLibraryRun(
     int Monitored,
     int MonitorRefused,
     int Offered,
-    int Moved,
-    int SplitAcrossRoots,
-    int FilesLeftElsewhere,
-    int WithoutAnAgreedRoot,
-    IReadOnlyList<string> RootsLeftBehind);
+    int Moved);
 
 // What a run walks and what it does with each identifier.
 //
@@ -253,21 +246,14 @@ internal static class SyncLibraryPlanner
     }
 
     // The counters one run accumulates. Mutable and private to the run, so the offer loop states
-    // what happened rather than carrying thirteen locals through it.
+    // what happened rather than carrying its locals through it.
     private sealed class SyncLibraryTally
     {
-        // Bounded by the configured library root count, which an operator creates by hand. It holds
-        // root names only, never an entry and never a file, so it does not grow with the library.
-        private readonly List<string> _rootsLeftBehind = [];
-
         private SceneMonitorTally _monitoring = SceneMonitorTally.Nothing;
         private int _registered;
         private int _alreadyHeld;
         private int _refused;
         private int _moved;
-        private int _splitAcrossRoots;
-        private int _filesLeftElsewhere;
-        private int _withoutAnAgreedRoot;
 
         internal int Offered { get; set; }
 
@@ -288,11 +274,6 @@ internal static class SyncLibraryPlanner
                     _refused++;
                     break;
             }
-
-            if (answered.Root is { } root)
-            {
-                RecordRoot(root);
-            }
         }
 
         internal void RecordMonitoring(SceneMonitorTally marked)
@@ -307,35 +288,7 @@ internal static class SyncLibraryPlanner
                 _monitoring.Monitored,
                 _monitoring.Refused,
                 Offered,
-                _moved,
-                _splitAcrossRoots,
-                _filesLeftElsewhere,
-                _withoutAnAgreedRoot,
-                _rootsLeftBehind);
-
-        private void RecordRoot(EntityRoot root)
-        {
-            if (root.Refusal is MonitorRefusalKind.NoAgreedRootForThisEntity)
-            {
-                _withoutAnAgreedRoot++;
-            }
-
-            if (root.RootsLeftBehind.Count == 0)
-            {
-                return;
-            }
-
-            _splitAcrossRoots++;
-            _filesLeftElsewhere += root.FilesLeftElsewhere;
-
-            foreach (var left in root.RootsLeftBehind)
-            {
-                if (!_rootsLeftBehind.Contains(left, StringComparer.Ordinal))
-                {
-                    _rootsLeftBehind.Add(left);
-                }
-            }
-        }
+                _moved);
     }
 
     // Composed under the invariant culture with a grouped format, so one figure reads the same
@@ -362,40 +315,8 @@ internal static class SyncLibraryPlanner
         return string.Create(
             CultureInfo.InvariantCulture,
             $"{run.Registered:N0} {registered} registered, {run.AlreadyHeld:N0} already in "
-                + $"Whisparr{Relocated(run)}, {run.Refused:N0} refused{Unagreed(run)}"
-                + $"{Monitoring(run, monitoring)}{ending}.")
-            + Split(run);
-    }
-
-    // Stated beside the other figures rather than inside the refused one: these entries are spread
-    // across two of the figures, so a parenthetical inside either would read as a subset of it.
-    private static string Unagreed(SyncLibraryRun run)
-        => run.WithoutAnAgreedRoot == 0
-            ? string.Empty
-            : string.Create(
-                CultureInfo.InvariantCulture,
-                $", {run.WithoutAnAgreedRoot:N0} with no agreed root");
-
-    // Absent where nothing was split. Only the library roots are named, and the line says the files
-    // were left where they are: a reader told an entry moved could otherwise take it that the files
-    // moved with it.
-    private static string Split(SyncLibraryRun run)
-    {
-        if (run.SplitAcrossRoots == 0 || run.RootsLeftBehind.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var entries = run.SplitAcrossRoots == 1 ? "scene has" : "scenes have";
-        var files = run.FilesLeftElsewhere == 1
-            ? "file was left where it is"
-            : "files were left where they are";
-
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $" {run.SplitAcrossRoots:N0} {entries} files under more than one library root: "
-                + $"{run.FilesLeftElsewhere:N0} {files} under "
-                + $"{string.Join(", ", run.RootsLeftBehind)}, and nothing was copied.");
+                + $"Whisparr{Relocated(run)}, {run.Refused:N0} refused"
+                + $"{Monitoring(run, monitoring)}{ending}.");
     }
 
     // Stated only where there is a figure to act on: a permanent zero would read as something that
@@ -408,7 +329,7 @@ internal static class SyncLibraryPlanner
                 $", {run.Moved:N0} moved to the root holding their files");
 
     internal static SyncLibraryRun Nothing { get; } =
-        new(SyncLibraryRunOutcome.NothingToRegister, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, []);
+        new(SyncLibraryRunOutcome.NothingToRegister, 0, 0, 0, 0, 0, 0, 0);
 
     private static SyncLibraryRun Ending(
         SyncLibraryRun run, bool monitoring, IJobProgress progress)

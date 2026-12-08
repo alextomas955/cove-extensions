@@ -20,30 +20,20 @@ public sealed class EntityRootStepTests
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     // A 45 to 40 split is near enough to even that a majority threshold would refuse it. Refusing
-    // would leave the 45 unlinked to avoid guessing about the 40. A root holding nothing is not a
-    // root left behind.
+    // would leave the 45 unlinked to avoid guessing about the 40.
     [Theory]
-    [InlineData(2, 883, 883, 2, new[] { FirstRoot })]
-    [InlineData(40, 45, 45, 40, new[] { FirstRoot })]
-    [InlineData(0, 12, 12, 0, new string[0])]
-    [InlineData(1, 9, 9, 1, new[] { FirstRoot })]
-    public async Task TheRootHoldingMostOfTheFilesIsTakenAndTheRestAreNamed(
-        int atFirstRoot,
-        int atSecondRoot,
-        int filesAtChosenRoot,
-        int filesLeftElsewhere,
-        string[] rootsLeftBehind)
+    [InlineData(2, 883)]
+    [InlineData(40, 45)]
+    [InlineData(0, 12)]
+    [InlineData(1, 9)]
+    public async Task TheRootHoldingMostOfTheFilesIsTaken(int atFirstRoot, int atSecondRoot)
     {
         var asked = new List<string>();
 
         var resolved = await ResolveAsync(
             new() { [FirstRoot] = atFirstRoot, [SecondRoot] = atSecondRoot }, asked);
 
-        Assert.Equal(SecondRoot, resolved.CoveRoot);
         Assert.Equal(Agreed(SecondRoot), resolved.InstanceRoot);
-        Assert.Equal(filesAtChosenRoot, resolved.FilesAtChosenRoot);
-        Assert.Equal(filesLeftElsewhere, resolved.FilesLeftElsewhere);
-        Assert.Equal(rootsLeftBehind, resolved.RootsLeftBehind);
         Assert.Equal([SecondRoot], asked);
     }
 
@@ -63,10 +53,8 @@ public sealed class EntityRootStepTests
         var first = await ResolveAsync(counts, asked);
         var second = await ResolveAsync(counts, asked);
 
-        Assert.Equal(FirstRoot, first.CoveRoot);
-        Assert.Equal(FirstRoot, second.CoveRoot);
-        Assert.Equal(40, first.FilesLeftElsewhere);
-        Assert.Equal([SecondRoot], first.RootsLeftBehind);
+        Assert.Equal(Agreed(FirstRoot), first.InstanceRoot);
+        Assert.Equal(Agreed(FirstRoot), second.InstanceRoot);
         Assert.Equal([FirstRoot, FirstRoot], asked);
     }
 
@@ -81,13 +69,12 @@ public sealed class EntityRootStepTests
             new() { [FirstRoot] = 0, [SecondRoot] = 0 }, asked);
 
         Assert.Null(resolved.InstanceRoot);
-        Assert.Null(resolved.CoveRoot);
         Assert.Equal(MonitorRefusalKind.None, resolved.Refusal);
         Assert.Empty(asked);
     }
 
     [Fact]
-    public async Task AChosenRootThatAgreedOnNothingStillNamesWhatWasLeft()
+    public async Task AChosenRootThatAgreedOnNothingIsRefused()
     {
         var resolved = await EntityRootStep.ResolveAsync(
             BothRoots,
@@ -98,8 +85,6 @@ public sealed class EntityRootStepTests
 
         Assert.Null(resolved.InstanceRoot);
         Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, resolved.Refusal);
-        Assert.Equal(SecondRoot, resolved.CoveRoot);
-        Assert.Equal([FirstRoot], resolved.RootsLeftBehind);
     }
 
     // That library root as the instance spells it.

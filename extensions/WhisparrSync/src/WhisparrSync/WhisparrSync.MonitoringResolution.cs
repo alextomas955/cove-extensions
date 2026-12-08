@@ -192,10 +192,6 @@ public sealed partial class WhisparrSync
         return EntityAddDefaults.ComposeAsync(
             runWide,
             services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
-
-            // No folder. What this registers is a studio or a performer, which is registered on its
-            // root; folders are built for scenes.
-            folderFor: null,
             (coveRoot, countCt) => countUnder(files, coveRoot, countCt),
             observe is null
                 ? agreedRoot
