@@ -72,10 +72,6 @@ public interface ICredentialPort
     /// A row carrying no address is not a connection. Nothing is sent for it, and the refusal names
     /// the address as the setting that is missing.
     /// </para>
-    /// <para>
-    /// A read that is not allowed also returns null, so a background read runs as System rather than
-    /// reporting a permission problem as a missing connection.
-    /// </para>
     /// </remarks>
     Task<WhisparrStoredConnection?> ReadConnectionAsync(CancellationToken ct);
 
