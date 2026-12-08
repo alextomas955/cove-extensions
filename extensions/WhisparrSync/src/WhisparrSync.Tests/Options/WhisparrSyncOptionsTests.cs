@@ -209,7 +209,6 @@ public sealed class WhisparrSyncOptionsTests
         var load = await new OptionsStore(store, NullLogger.Instance).LoadReportedAsync();
 
         Assert.Equal(MonitorScope.FutureScenes, load.Options.DefaultMonitorScope);
-        Assert.NotEqual(MonitorScope.AllScenes, load.Options.DefaultMonitorScope);
     }
 
     // The blob is hand-written, because the point of flooring on the read is that a value which
