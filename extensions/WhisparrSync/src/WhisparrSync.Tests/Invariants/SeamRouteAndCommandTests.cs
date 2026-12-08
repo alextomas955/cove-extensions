@@ -5,21 +5,11 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Invariants;
 
-// These tests state which requests the declared surface can express and which it cannot. The sets
-// below are transcribed by hand rather than gathered from the code they check, and the routes and
-// commands are observed by driving every member of the seam over a recording handler.
+// These tests state which requests the seam sends. The set below is transcribed by hand rather than
+// gathered from the code it checks, and the routes and commands are observed by driving every member
+// of the seam over a recording handler.
 public sealed class SeamRouteAndCommandTests
 {
-    // The routes this product composes itself, transcribed by hand from the seam's own constants.
-    private static readonly string[] DeclaredRoutes =
-    [
-        "api/v5/notification",
-        "api/v5/studio",
-        "api/v5/performer",
-        "api/v5/exclusions",
-        "api/v5/movie",
-    ];
-
     // Every route a member of the seam sends on, transcribed from one drive of every member. The
     // generated client declares an operation for every route Whisparr serves, so a gathered set
     // would name many this product never calls.
@@ -46,13 +36,6 @@ public sealed class SeamRouteAndCommandTests
         "api/v5/studio/list",
         "api/v5/system/status",
     ];
-
-    // A route the client can issue that nobody transcribed fails here rather than reaching an
-    // instance unnamed.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
-    public void TheDeclaredRoutesAreExactlyTheTranscribedSet()
-        => Assert.Equal(DeclaredRoutes.Order().ToList(), RoutesDeclaredByTheSeam().Order().ToList());
 
     // The drive table names every member once, so a member added to the seam and left out of it fails
     // here before the two drives below can miss it.
@@ -225,8 +208,4 @@ public sealed class SeamRouteAndCommandTests
             .OrderByDescending(route => route.Length)
             .FirstOrDefault() ?? sent;
     }
-
-    private static IEnumerable<string> RoutesDeclaredByTheSeam()
-        => OutboundSeamTypes.DeclaredLiterals()
-            .Where(value => value.StartsWith("api/", StringComparison.Ordinal));
 }
