@@ -12,14 +12,16 @@
 // than off the page, because the page is what is under test.
 import { test as base, expect, createApiClient } from "@cove-extensions/e2e";
 import { startWhisparr } from "@cove-extensions/e2e/whisparr";
-import { CALLBACK_STATUS_ROUTE, EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
+import {
+  CALLBACK_STATUS_ROUTE,
+  EXTENSION_ID,
+  SETTINGS_PAGE_PATH,
+  SETTINGS_ROUTE,
+} from "../../lib/contract.mjs";
+import { connectionSection, visit } from "../../lib/steps.mjs";
 import { isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
 
-const PANEL_PATH = "/settings/whisparr-sync";
 const STATUS_PATH = "/api/v5/system/status";
-
-// The connection card's own heading, transcribed by hand from the shipped copy.
-const CONNECTION_TITLE = "Connection";
 
 // An address of the right shape that a save stores without testing it. The step that saves it puts
 // the real address back afterwards.
@@ -65,18 +67,10 @@ test.setTimeout(12 * 60_000);
  */
 async function openPanel(page, baseUrl) {
   const addressField = page.getByPlaceholder("http://whisparr:6969");
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    await page.goto(`${baseUrl}${PANEL_PATH}`);
-    const rendered = await addressField
-      .waitFor({ state: "visible", timeout: ATTEMPT_BUDGET_MS })
-      .then(() => true)
-      .catch(() => false);
-    if (rendered) break;
-  }
-  await expect(
-    addressField,
-    `the connection panel never rendered across ${ATTEMPTS} navigation(s); the page is now at ${page.url()}`,
-  ).toBeVisible();
+  await visit(page, baseUrl, SETTINGS_PAGE_PATH, addressField, "the connection panel", {
+    attempts: ATTEMPTS,
+    budgetMs: ATTEMPT_BUDGET_MS,
+  });
 
   return {
     addressField,
@@ -92,13 +86,6 @@ async function openPanel(page, baseUrl) {
     // the front rather than whole.
     syncButton: page.getByRole("button", { name: /^Sync library to Whisparr/ }),
   };
-}
-
-/** The connection card, which the fields this spec edits are drawn inside. */
-function connectionSection(page) {
-  return page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: CONNECTION_TITLE, exact: true }) });
 }
 
 /**

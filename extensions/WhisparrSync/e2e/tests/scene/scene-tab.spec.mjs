@@ -35,7 +35,7 @@ import {
   test,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { hostDetailTabs, visit } from "../../lib/steps.mjs";
 
 // The tab's label, transcribed by hand from the manifest that advertises it. A spec importing the
 // same constant the manifest declares would be asserting that a string equals itself.
@@ -100,9 +100,6 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 /** The tab, by the only name the host draws it under. */
 const whisparrTab = (page) => page.getByRole("tab", { name: TAB_LABEL, exact: true }).first();
-
-/** The host's own detail-tab strip, which tells a page that has rendered from one still loading. */
-const hostDetailTabs = (page) => page.getByRole("tablist").first();
 
 /**
  * Seeds one scene on both sides and answers with the Cove video and the state the INSTANCE reports.

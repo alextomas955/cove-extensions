@@ -33,12 +33,18 @@ import {
   STASHDB_ENDPOINT,
   test,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
+import {
+  hostDetailTabs,
+  MISSING_TAB_LABEL,
+  missingCards,
+  missingTab,
+  statedReasons,
+  visit,
+} from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The tab's label and the four pill words, transcribed by hand from the shipped vocabulary. A spec
-// importing the constants the product declares would be asserting that a string equals itself.
-const TAB_LABEL = "Missing";
+// The four pill words, transcribed by hand from the shipped vocabulary. A spec importing the
+// constants the product declares would be asserting that a string equals itself.
 const UNKNOWN_PILL = "Unknown";
 /** The sentence the tab states when the instance could not be asked, with its slot filled out. */
 const CATALOGUE_NOT_READ_SENTENCE = WHISPARR_CATALOGUE_NOT_READ.split("{entity}")[0];
@@ -56,24 +62,6 @@ const REGION_BUDGET_MS = 90_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ providers: ["stashdb"] });
-
-/** The tab, by the only name the host draws it under. */
-const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
-
-/** The host's own detail-tab strip, which tells a page that has rendered from one still loading. */
-const hostDetailTabs = (page) => page.getByRole("tablist").first();
-
-/** The cards the grid drew. */
-const cards = (page) => page.locator("article").filter({ has: page.locator("img, h3") });
-
-/**
- * Any sentence the tab stated in place of a grid.
- *
- * Taken from below the host's own tab strip. The tab's root carries no marker of its own, and the
- * host draws copy of its own above the strip, which a page-wide paragraph filter matches.
- */
-const statedReasons = (page) =>
-  hostDetailTabs(page).locator("xpath=following::p").filter({ hasText: /\S/ });
 
 /** One page of the catalogue, as the extension's own route answers it. */
 async function readMissingPage(api, kind, coveId) {
@@ -127,7 +115,7 @@ test("the two reasons a status is unknown are different answers, in a real host"
       await visit(page, baseUrl, path, hostDetailTabs(page), where);
       await expect(
         missingTab(page),
-        `${where}: the host drew its own detail tabs and no ${TAB_LABEL} tab.`,
+        `${where}: the host drew its own detail tabs and no ${MISSING_TAB_LABEL} tab.`,
       ).toBeVisible({ timeout: TAB_BUDGET_MS });
 
       await missingTab(page).click();
@@ -135,10 +123,13 @@ test("the two reasons a status is unknown are different answers, in a real host"
       // Either cards or a stated reason, and never a blank region: a tab that mounted and drew
       // nothing is the failure a reader cannot tell from a catalogue that is genuinely empty.
       await expect
-        .poll(async () => (await cards(page).count()) + (await statedReasons(page).count()), {
-          timeout: REGION_BUDGET_MS,
-          message: `${where}: the tab mounted and rendered neither a card nor a sentence.`,
-        })
+        .poll(
+          async () => (await missingCards(page).count()) + (await statedReasons(page).count()),
+          {
+            timeout: REGION_BUDGET_MS,
+            message: `${where}: the tab mounted and rendered neither a card nor a sentence.`,
+          },
+        )
         .toBeGreaterThan(0);
     }
 
@@ -166,7 +157,7 @@ test("the two reasons a status is unknown are different answers, in a real host"
       `no card carries a title this spec seeded, so the grid is drawing a catalogue it did not serve: ${catalogue.map((one) => one.title).join(", ")}`,
     ).toContain(catalogue[0].title);
 
-    const firstCard = cards(page).first();
+    const firstCard = missingCards(page).first();
     await visit(
       page,
       baseUrl,
@@ -221,7 +212,7 @@ test("the two reasons a status is unknown are different answers, in a real host"
       "the tab drew neither a grid nor a reason, so the reader is told nothing at all",
     ).toBeVisible({ timeout: REGION_BUDGET_MS });
     await expect(
-      cards(page),
+      missingCards(page),
       "the instance was stopped, so the grid has nothing to draw",
     ).toHaveCount(0);
   } finally {

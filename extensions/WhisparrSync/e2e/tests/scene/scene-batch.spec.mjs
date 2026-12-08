@@ -41,7 +41,7 @@ import {
   test,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { cardToggles, chooserPanel, visit } from "../../lib/steps.mjs";
 
 // The button's label, transcribed by hand from the registration that declares it. A spec importing
 // the same constant would be asserting that a string equals itself.
@@ -108,10 +108,6 @@ const ROW_BUDGET_MS = 20_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const batchButton = (page) => page.getByRole("button", { name: BATCH_BUTTON_LABEL, exact: true });
-// The panel heads itself with the product's name and the count of what is selected, and that header
-// is its accessible name.
-const chooserPanel = (page) =>
-  page.getByRole("menu", { name: `Whisparr · ${SEEDED_SCENES} selected` });
 
 /**
  * Every contributed selection-action button the host drew, by the glyph it draws on all of them.
@@ -121,9 +117,6 @@ const chooserPanel = (page) =>
  */
 const contributedSelectionButtons = (page) =>
   page.locator("main").locator("button:has(svg.lucide-puzzle)");
-
-/** Every card's own selection toggle on a list page, in DOM order. */
-const cardToggles = (page) => page.getByRole("button", { name: /^(Select|Deselect) item$/ });
 
 /**
  * Selects the first `count` cards, addressing each by position and reading the selection back.
@@ -246,10 +239,10 @@ test.describe("scene batch", () => {
     // The rows, read as an ordered list of the names they announce.
     await batchButton(page).click();
     await expect(
-      chooserPanel(page),
+      chooserPanel(page, SEEDED_SCENES),
       "the Whisparr button opened no chooser, so nothing below is about the rows",
     ).toBeVisible();
-    const offered = await chooserPanel(page)
+    const offered = await chooserPanel(page, SEEDED_SCENES)
       .getByRole("menuitem")
       .evaluateAll((rows) => rows.map((row) => row.textContent?.trim()));
     expect(
@@ -259,16 +252,19 @@ test.describe("scene batch", () => {
 
     // One glyph and one name per row, and no paragraph anywhere inside the panel.
     expect(
-      await chooserPanel(page).locator("p").count(),
+      await chooserPanel(page, SEEDED_SCENES).locator("p").count(),
       "the chooser draws a paragraph, so a row states prose the panel is no longer meant to carry",
     ).toBe(0);
 
     // The cancel path, taken FIRST so the assertion that nothing was sent is made before this spec
     // has sent anything at all.
-    await chooserPanel(page)
+    await chooserPanel(page, SEEDED_SCENES)
       .getByRole("menuitem", { name: BULK_CANCEL, exact: true })
       .click({ timeout: ROW_BUDGET_MS });
-    await expect(chooserPanel(page), "cancelling did not close the chooser").toBeHidden();
+    await expect(
+      chooserPanel(page, SEEDED_SCENES),
+      "cancelling did not close the chooser",
+    ).toBeHidden();
     await page.waitForTimeout(CANCEL_DWELL_MS);
     expect(
       batchRequests,
@@ -288,14 +284,14 @@ test.describe("scene batch", () => {
     // Monitor is the row whose effect this harness can both cause and read back off the instance.
     await batchButton(page).click();
     await expect(
-      chooserPanel(page),
+      chooserPanel(page, SEEDED_SCENES),
       "the Whisparr button did not reopen its chooser",
     ).toBeVisible();
     const enqueued = page.waitForResponse(
       (response) => new URL(response.url()).pathname === BATCH_ROUTE,
       { timeout: ENQUEUE_BUDGET_MS },
     );
-    await chooserPanel(page)
+    await chooserPanel(page, SEEDED_SCENES)
       .getByRole("menuitem", { name: MONITOR, exact: true })
       .click({ timeout: ROW_BUDGET_MS });
     const response = await enqueued;
@@ -390,10 +386,10 @@ test.describe("scene batch", () => {
 
     await batchButton(page).click();
     await expect(
-      chooserPanel(page),
+      chooserPanel(page, SEEDED_SCENES),
       "the Whisparr button did not reopen its chooser",
     ).toBeVisible();
-    await chooserPanel(page)
+    await chooserPanel(page, SEEDED_SCENES)
       .getByRole("menuitem", { name: SEARCH, exact: true })
       .click({ timeout: ROW_BUDGET_MS });
 

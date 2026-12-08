@@ -36,7 +36,7 @@ import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 import { randomUUID } from "node:crypto";
 
 import { SETTINGS_PAGE_PATH, SETTINGS_PANEL_SENTENCE } from "../../lib/contract.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { hostEditButton, visit } from "../../lib/steps.mjs";
 import {
   expect,
   extensionRoute,
@@ -101,9 +101,6 @@ const monitorControl = (page) =>
 
 const monitoredControl = (page) =>
   page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) });
-
-/** Cove's own primary action on either detail page, which the slot has to render to the left of. */
-const hostEditButton = (page) => page.getByRole("button", { name: "Edit", exact: true });
 
 /** Asserts the extension's control renders in the hero action row, ahead of Cove's own Edit. */
 async function expectControlLeftOfEdit(page, where) {

@@ -30,13 +30,12 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect, SETTLE_DWELL_MS, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
-  monitoredMenu,
   monitorStudio,
   pressReflectOwned,
   pressReflectOwnedAnswering,
   setHardLinks,
 } from "../../lib/reflect-owned-steps.mjs";
-import { followJob, reportedLine } from "../../lib/steps.mjs";
+import { followJob, monitoredMenu, reportedLine } from "../../lib/steps.mjs";
 import {
   ownedEntryHoldsFile,
   ownedFileRows,

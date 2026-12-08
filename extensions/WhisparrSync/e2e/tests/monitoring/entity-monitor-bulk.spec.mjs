@@ -42,7 +42,7 @@ import {
   whisparrActivity,
   whisparrEntity,
 } from "../../lib/connected-fixture.mjs";
-import { followJob, visit } from "../../lib/steps.mjs";
+import { cardToggles, chooserPanel, followJob, visit } from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own registration and copy module, never imported.
 const BULK_ACTION_LABEL = "Whisparr";
@@ -91,20 +91,6 @@ const ROW_BUDGET_MS = 20_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const bulkButton = (page) => page.getByRole("button", { name: BULK_ACTION_LABEL, exact: true });
-// The panel heads itself with the product's name and the count of what is selected, and that header
-// is its accessible name.
-const chooserPanel = (page) =>
-  page.getByRole("menu", { name: `Whisparr · ${SEEDED_STUDIOS} selected` });
-
-/**
- * Every card's own selection toggle on an entity list page, in DOM order.
- *
- * Matched on the anchored pair rather than on "Select item" alone. Playwright's `name` option is a
- * case-insensitive SUBSTRING match unless it is a regular expression, and "Select item" is a
- * substring of the "Deselect item" the same control renames itself to once it is selected - so the
- * plain-string locator walks back onto an already-selected card and deselects it.
- */
-const cardToggles = (page) => page.getByRole("button", { name: /^(Select|Deselect) item$/ });
 
 /**
  * Selects the first `count` cards on an entity list page, addressing each by position.
@@ -218,13 +204,16 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
   // has sent anything at all.
   await bulkButton(page).click();
   await expect(
-    chooserPanel(page),
+    chooserPanel(page, SEEDED_STUDIOS),
     "the bulk button opened no chooser, so there was nothing to cancel",
   ).toBeVisible();
-  await chooserPanel(page)
+  await chooserPanel(page, SEEDED_STUDIOS)
     .getByRole("menuitem", { name: BULK_CANCEL, exact: true })
     .click({ timeout: ROW_BUDGET_MS });
-  await expect(chooserPanel(page), "cancelling did not close the chooser").toBeHidden();
+  await expect(
+    chooserPanel(page, SEEDED_STUDIOS),
+    "cancelling did not close the chooser",
+  ).toBeHidden();
   await page.waitForTimeout(CANCEL_DWELL_MS);
   expect(
     bulkRequests,
@@ -237,24 +226,30 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
 
   // The gesture itself, on the same selection.
   await bulkButton(page).click();
-  await expect(chooserPanel(page), "the bulk button did not reopen its chooser").toBeVisible();
   await expect(
-    chooserPanel(page).getByRole("menuitem", { name: UNMONITOR, exact: true }),
+    chooserPanel(page, SEEDED_STUDIOS),
+    "the bulk button did not reopen its chooser",
+  ).toBeVisible();
+  await expect(
+    chooserPanel(page, SEEDED_STUDIOS).getByRole("menuitem", { name: UNMONITOR, exact: true }),
     "the chooser offers no unmonitor verb, so it is not reading what the connection offers",
   ).toBeVisible();
   // Present and never pressed. It is the one row here that makes the instance download, and this
   // spec asserts below that no searching command reached the instance at all.
   await expect(
-    chooserPanel(page).getByRole("menuitem", { name: SEARCH_ALL_MONITORED, exact: true }),
+    chooserPanel(page, SEEDED_STUDIOS).getByRole("menuitem", {
+      name: SEARCH_ALL_MONITORED,
+      exact: true,
+    }),
     "the chooser offers no search verb, so the selection bar is not offering what the entity menu carries out",
   ).toBeVisible();
   // One glyph and one name per row, and no paragraph anywhere inside the panel.
   expect(
-    await chooserPanel(page).locator("p").count(),
+    await chooserPanel(page, SEEDED_STUDIOS).locator("p").count(),
     "the chooser draws a paragraph, so a row states prose the panel is no longer meant to carry",
   ).toBe(0);
   expect(
-    await chooserPanel(page).getByRole("menuitem").count(),
+    await chooserPanel(page, SEEDED_STUDIOS).getByRole("menuitem").count(),
     "the chooser offers a row count this build does not draw",
   ).toBe(5);
 
@@ -262,7 +257,7 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
     (response) => new URL(response.url()).pathname === BULK_ROUTE,
     { timeout: ENQUEUE_BUDGET_MS },
   );
-  await chooserPanel(page)
+  await chooserPanel(page, SEEDED_STUDIOS)
     .getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true })
     .click({ timeout: ROW_BUDGET_MS });
   const response = await enqueued;

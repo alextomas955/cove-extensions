@@ -14,7 +14,7 @@ import {
   WHISPARR_NOT_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect } from "./connected-fixture.mjs";
-import { visit } from "./steps.mjs";
+import { monitoredMenu, visit } from "./steps.mjs";
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
 const MEDIA_MANAGEMENT_PATH = "/api/v5/config/mediamanagement";
@@ -26,9 +26,6 @@ const RENAMING_MEMBERS = ["renameMovies", "renameScenes"];
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
-
-/** The menu a monitored entity's control opens. */
-export const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
 
 /**
  * Turns the instance's hard-link setting on or off.
