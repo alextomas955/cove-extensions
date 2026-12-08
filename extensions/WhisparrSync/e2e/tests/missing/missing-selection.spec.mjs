@@ -33,15 +33,13 @@ import {
 } from "../../lib/connected-fixture.mjs";
 import {
   hostDetailTabs,
+  hostJobs,
   missingCard,
   missingCards,
   missingPage,
   missingTab,
   visit,
 } from "../../lib/steps.mjs";
-
-const HOST_JOBS = "/api/jobs";
-const HOST_JOB_HISTORY = "/api/jobs/history";
 
 /** How this extension types the run a selection starts, transcribed from the job's own constant. */
 const BULK_JOB_TYPE = `ext:${EXTENSION_ID}:missing-bulk`;
@@ -300,9 +298,7 @@ test("missing selection: ticking a page, its shortcuts, and the run a press star
 
   // Both the running list and the history, because a run over a recorded page of scenes the instance
   // holds nothing for finishes fast enough to have moved between them.
-  const listed = await Promise.all([coveApi.get(HOST_JOBS), coveApi.get(HOST_JOB_HISTORY)]).then(
-    (answers) => answers.flatMap((answer) => (Array.isArray(answer.json) ? answer.json : [])),
-  );
+  const listed = await hostJobs(coveApi);
   expect(
     listed.some((job) => String(job.id ?? "") === String(answered.jobId)),
     `the host's job area holds no entry for the run that was started: ${JSON.stringify(listed.map((job) => [job.id, job.type])).slice(0, 400)}`,
