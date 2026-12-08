@@ -305,4 +305,8 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         // would otherwise make the skipped count read as a negative number on the page.
         return Math.Max(0, scenes - identified);
     }
+
+    // One identifier the library carries, and the folder it was placed under. A null folder means
+    // the library holds no file for it.
+    private sealed record PlacedIdentity(string Endpoint, string? RemoteId, string? Folder);
 }
