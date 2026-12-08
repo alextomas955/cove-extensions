@@ -391,7 +391,6 @@ export const test = base.extend({
         run,
         cleanup,
         media: mediaFor({ ownedMedia, instanceMount, libraryLayout }, isolatedCove),
-        layout: libraryLayout,
       });
       const instance = seeded.whisparr.api;
 
