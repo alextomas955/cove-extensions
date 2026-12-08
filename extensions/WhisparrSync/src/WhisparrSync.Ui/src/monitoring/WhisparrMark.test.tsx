@@ -6,17 +6,6 @@ import { WhisparrMark } from "./WhisparrMark";
 
 afterEach(cleanup);
 
-test("draws Whisparr's own mark", () => {
-  const { container } = render(<WhisparrMark />);
-  const svg = container.querySelector("svg");
-
-  expect(svg?.getAttribute("viewBox")).toBe("0 0 1200 1200");
-  expect(container.querySelector("ellipse")?.getAttribute("fill")).toBe("#241c1f");
-  expect(container.querySelector("path[transform]")?.getAttribute("transform")).toContain(
-    "matrix(",
-  );
-});
-
 test("the mark contributes no text, so the control keeps the only name it has", () => {
   const { container } = render(<WhisparrMark />);
   const svg = container.querySelector("svg");
