@@ -22,11 +22,12 @@ internal static class ProviderServiceRegistration
         // Singleton: pacing has to hold across concurrent requests.
         services.AddSingleton<ProviderPacer>();
 
-        // Each provider carries its own timeout and handler rather than sharing the instance
-        // transport's. The bound is read off it so one setting bounds one attempt everywhere.
+        // Each provider carries its own client rather than sharing the instance transport's. The
+        // timeout and the handler are read off the transport so one setting bounds one attempt
+        // everywhere.
         services
             .AddHttpClient<StashDbCatalogue>(client => client.Timeout = WhisparrTransport.RequestTimeout)
-            .ConfigurePrimaryHttpMessageHandler(Handler)
+            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler)
             .AddTypedClient((client, provider) => new StashDbCatalogue(
                 client,
                 provider.GetRequiredService<ProviderEndpointPort>(),
@@ -37,7 +38,7 @@ internal static class ProviderServiceRegistration
         services
             .AddHttpClient<ThePornDbCatalogue>(client =>
                 client.Timeout = WhisparrTransport.RequestTimeout)
-            .ConfigurePrimaryHttpMessageHandler(Handler)
+            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler)
             .AddTypedClient((client, provider) => new ThePornDbCatalogue(
                 client,
                 provider.GetRequiredService<ProviderEndpointPort>(),
@@ -59,11 +60,4 @@ internal static class ProviderServiceRegistration
 
         return services;
     }
-
-    private static HttpClientHandler Handler()
-        => new()
-        {
-            AllowAutoRedirect = true,
-            MaxAutomaticRedirections = WhisparrTransport.MaxRedirects,
-        };
 }
