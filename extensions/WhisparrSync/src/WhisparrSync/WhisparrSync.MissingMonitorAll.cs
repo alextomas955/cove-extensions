@@ -4,6 +4,7 @@ using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,13 +23,11 @@ public sealed partial class WhisparrSync
     private void MapMissingMonitorAllEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(MissingMonitorAllRoute,
-            ([AsParameters] EntityRoute route, string? q, string? filters,
-             ICurrentPrincipalAccessor principal, BackgroundWork work,
-             WhisparrAccess whisparr,
-             CancellationToken ct)
+            ([AsParameters] EntityRoute route, [AsParameters] MissingCountNarrowing narrowing,
+             ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
+             BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
                 => EnqueueMissingMonitorAllAsync(
-                    route, q, filters, principal, work, whisparr,
-                    ct))
+                    route, narrowing, principal, authz, work, whisparr, ct))
             .WithName("WhisparrSyncMonitorAllMissing")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -40,14 +39,15 @@ public sealed partial class WhisparrSync
     internal async Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>>
         EnqueueMissingMonitorAllAsync(
             EntityRoute route,
-            string? q,
-            string? filters,
+            MissingCountNarrowing narrowing,
             ICurrentPrincipalAccessor principal,
+            IAuthorizationService authz,
             BackgroundWork work,
             WhisparrAccess whisparr,
             CancellationToken ct)
     {
         var (_, coveId) = route;
+        var (q, filters) = narrowing;
 
         if (!HasConfigurePermission(principal))
         {
@@ -58,6 +58,11 @@ public sealed partial class WhisparrSync
             || entityKind == WhisparrEntityKind.Tag)
         {
             return TypedResults.BadRequest();
+        }
+
+        if (!await CallerMayReadAsync(authz, principal, entityKind, coveId, ct).ConfigureAwait(false))
+        {
+            return new ForbiddenProblem();
         }
 
         if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null)

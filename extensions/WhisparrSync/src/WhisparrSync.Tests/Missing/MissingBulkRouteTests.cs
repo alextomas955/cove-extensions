@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Cove.Core.Auth;
+using Cove.Core.Entities;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Tests.Invariants;
@@ -102,6 +103,20 @@ public sealed class MissingBulkRouteTests
             await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(page)));
 
         Assert.Single(host.Jobs.Enqueued);
+    }
+
+    // The run reads the studio as System, so the route is the last place the caller's reach is known.
+    [Fact]
+    public async Task AStudioTheCallerCannotReadIsRefusedAndNothingIsEnqueued()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await StudioIn(host);
+        host.Authz.Denying(EntityKinds.Studio, studioId);
+
+        var answered = await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene));
+
+        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
+        Assert.Empty(host.Jobs.Enqueued);
     }
 
     [Fact]

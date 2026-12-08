@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
@@ -163,6 +164,22 @@ public sealed class MissingMonitorAllTests
 
         Assert.NotNull(enqueued.JobId);
         Assert.Single(host.Jobs.Enqueued);
+    }
+
+    // The run reads the studio as System, so the route is the last place the caller's reach is known.
+    [Fact]
+    public async Task AStudioTheCallerCannotReadIsRefusedAndNothingIsEnqueued()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        host.Authz.Denying(EntityKinds.Studio, studioId);
+
+        var answered = await host.Http.PostAsync(
+            host.RouteFor("studio", studioId, MonitorAll), content: null, TestCt);
+
+        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
+        Assert.Empty(host.Jobs.Enqueued);
     }
 
     [Fact]

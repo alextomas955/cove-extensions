@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -23,10 +22,9 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost(MissingSceneMonitorRoute,
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, IEntityIdentityPort identities,
-             [FromServices] InstanceCatalogueCache cache, IServiceScopeFactory scopes, CancellationToken ct)
-                => MonitorMissingSceneAsync(
-                    scene, principal, whisparr, identities, cache, scopes, ct))
+             [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
+             MissingEntryAccess entry, CancellationToken ct)
+                => MonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
             .WithName("WhisparrSyncMonitorMissingScene")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -51,14 +49,15 @@ public sealed partial class WhisparrSync
         MonitorMissingSceneAsync(
             MissingSceneRoute scene,
             ICurrentPrincipalAccessor principal,
+            IAuthorizationService authz,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
-            InstanceCatalogueCache cache,
-            IServiceScopeFactory scopes,
+            MissingEntryAccess entry,
             CancellationToken ct)
     {
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
+        var (identities, cache, work) = entry;
+        var (_, scopes) = work;
 
         var (_, _, _, log) = whisparr;
 
@@ -70,6 +69,11 @@ public sealed partial class WhisparrSync
         if (!TryReadEntity(route, out var owning) || !IsBoundedSceneId(providerSceneId))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (!await CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
+        {
+            return new ForbiddenProblem();
         }
 
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)

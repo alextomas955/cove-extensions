@@ -132,7 +132,8 @@ Press **Search** on a scene Whisparr has no entry for and it says so rather than
 failure: mark the scene wanted first, then search.
 
 Both buttons need permission to configure extensions. Reading the tab needs Cove's **Videos** view
-permission (`videos.read`).
+permission (`videos.read`). Nothing is marked wanted under a studio or performer your Cove account
+cannot see.
 
 ## Act on several scenes at once
 
