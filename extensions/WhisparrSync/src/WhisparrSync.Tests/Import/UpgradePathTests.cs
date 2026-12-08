@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
