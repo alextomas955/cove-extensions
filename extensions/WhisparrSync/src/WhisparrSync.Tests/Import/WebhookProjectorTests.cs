@@ -45,6 +45,24 @@ public sealed class WebhookProjectorTests
         Assert.Equal(expected, WebhookProjector.Read(source, body).Candidate?.RemoteId);
     }
 
+    // One lineage carries its identifier as a number whose unset value is zero, so a scene that was
+    // never matched still renders one, as a number or as text. The last three are the bound: an
+    // identifier is refused for being zero, not for beginning with a zero digit.
+    [Theory]
+    [InlineData("0", null)]
+    [InlineData("\"0\"", null)]
+    [InlineData("\"00\"", null)]
+    [InlineData("\"01\"", "01")]
+    [InlineData("\"0abc\"", "0abc")]
+    [InlineData("\"0e2e0e2e\"", "0e2e0e2e")]
+    public void AZeroIdentifierNamesNoScene(string stashId, string? expected)
+    {
+        var body = Captured();
+        ((JsonObject)body["movie"]!)["stashId"] = JsonNode.Parse(stashId);
+
+        Assert.Equal(expected, WebhookProjector.Read(MetadataSource.StashDb, body).Candidate?.RemoteId);
+    }
+
     // An instance whose source could not be read still delivers a file to register.
     [Fact]
     public void ADeliveryReadWithNoSourceProjectsWithNoIdentifier()
