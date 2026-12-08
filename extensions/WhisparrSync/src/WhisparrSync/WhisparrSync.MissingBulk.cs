@@ -105,21 +105,24 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
     {
         var batch = MissingBulkJob.Decode(parameters);
-        var run = await MissingBulkJob
-            .RunAsync(
-                batch,
-                scopes,
-                (services, runCt) => ComposeSceneMarkAsync(
-                    batch.Kind, batch.CoveId, batch.Verb, services, runCt),
-                ct)
-            .ConfigureAwait(false);
-
-        // The run wrote to the instance, so what the catalogue held describes a state that has
-        // moved. Left held, the page read after this run draws the flags from before it and the
-        // reader sees their own gesture do nothing.
-        using (var scope = scopes.CreateScope())
+        MissingBulkRun run;
+        try
         {
-            scope.ServiceProvider.GetRequiredService<InstanceCatalogueCache>().Forget();
+            run = await MissingBulkJob
+                .RunAsync(
+                    batch,
+                    scopes,
+                    (services, runCt) => ComposeSceneMarkAsync(
+                        batch.Kind, batch.CoveId, batch.Verb, services, runCt),
+                    ct)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            // The run wrote to the instance, so what the catalogue held describes a state that has
+            // moved. Left held, the page read after this run draws the flags from before it and the
+            // reader sees their own gesture do nothing. A run that threw may have written first.
+            ForgetHeldCatalogue(scopes);
         }
 
         // The host's progress carries no summary field, so the run's one line rides the final
@@ -132,6 +135,12 @@ public sealed partial class WhisparrSync
         {
             throw new InvalidOperationException(summary);
         }
+    }
+
+    private static void ForgetHeldCatalogue(IServiceScopeFactory scopes)
+    {
+        using var scope = scopes.CreateScope();
+        scope.ServiceProvider.GetRequiredService<InstanceCatalogueCache>().Forget();
     }
 
     // Which marker one marking run uses, whether its scenes came from a selection or from a whole
