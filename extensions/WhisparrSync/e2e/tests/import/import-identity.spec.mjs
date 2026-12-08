@@ -23,7 +23,7 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { registerRootFolder, startWhisparr } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
 import { connectWhisparr, isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
-import { CALLBACK_ROUTE, COVE_ROOT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { CALLBACK_ROUTE, COVE_ROOT, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
   deliver,
@@ -34,11 +34,6 @@ import {
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
-
-// Transcribed by hand from the extension's own constant for the source the fixture instance is locked
-// to. This is what the stamp falls back to where the host is configured with no source, which it is
-// here.
-const STASHDB_ENDPOINT = "https://stashdb.org/graphql";
 
 const IMPORT_BUDGET_MS = 120_000;
 

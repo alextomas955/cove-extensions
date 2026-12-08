@@ -12,10 +12,12 @@
 // The test owns its installation: the connection is a global setting, and a shared one would be
 // written out from under every sibling spec in the same worker.
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { EXTENSION_ID } from "../../lib/contract.mjs";
+import {
+  CALLBACK_REGISTER_ROUTE,
+  CALLBACK_STATUS_ROUTE,
+  EXTENSION_ID,
+} from "../../lib/contract.mjs";
 
-const REGISTER_PATH = `/api/extensions/${EXTENSION_ID}/callback/register`;
-const STATUS_PATH = `/api/extensions/${EXTENSION_ID}/callback/status`;
 const NOTIFICATION_PATH = "/api/v5/notification";
 
 // Transcribed by hand from the port's own frozen constant. Written out rather than imported, so a
@@ -82,7 +84,7 @@ test("registering twice leaves one notification, moved to the second address", a
   //
   // Three states, and this is the third. "Not checked yet" is not "not registered": the instance
   // has not been asked.
-  const before = await api.get(STATUS_PATH);
+  const before = await api.get(CALLBACK_STATUS_ROUTE);
   expect(before.status, before.text.slice(0, 300)).toBe(200);
   expect(before.json.status).toBe("notCheckedYet");
 
@@ -91,7 +93,7 @@ test("registering twice leaves one notification, moved to the second address", a
   expect(before.json.lastEventSecretPosition ?? null).toBeNull();
 
   // ── First registration ─────────────────────────────────────────────────────────────────────
-  const first = await api.post(REGISTER_PATH, {
+  const first = await api.post(CALLBACK_REGISTER_ROUTE, {
     callbackAddress: `${firstHost}/api/extensions/${EXTENSION_ID}/callback`,
   });
 
@@ -116,7 +118,7 @@ test("registering twice leaves one notification, moved to the second address", a
   expect(first.json.copyableAddress).toContain("?s=");
 
   // ── Second registration, at a different address ────────────────────────────────────────────
-  const second = await api.post(REGISTER_PATH, {
+  const second = await api.post(CALLBACK_REGISTER_ROUTE, {
     callbackAddress: `${secondHost}/api/extensions/${EXTENSION_ID}/callback`,
   });
   expect(
@@ -139,7 +141,7 @@ test("registering twice leaves one notification, moved to the second address", a
   ).toBe(afterFirst[0].id);
 
   // ── The status after ───────────────────────────────────────────────────────────────────────
-  const after = await api.get(STATUS_PATH);
+  const after = await api.get(CALLBACK_STATUS_ROUTE);
   expect(after.status, after.text.slice(0, 300)).toBe(200);
   expect(after.json.status).toBe("registered");
   expect(after.json.registeredAddress).toBe(

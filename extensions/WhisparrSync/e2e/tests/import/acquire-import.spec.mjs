@@ -44,7 +44,11 @@ import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 
 import { provisionAcquirePipeline, seedAcquirableScene } from "../../lib/acquire-pipeline.mjs";
 import { cleanupStack, expect, test } from "../../lib/connected-fixture.mjs";
-import { extensionRoute } from "../../lib/contract.mjs";
+import {
+  CALLBACK_REGISTER_ROUTE,
+  CALLBACK_STATUS_ROUTE,
+  IMPORT_BANNER_ROUTE,
+} from "../../lib/contract.mjs";
 import { startFakeIndexer } from "../../lib/fake-indexer.mjs";
 import { startQBittorrent } from "../../lib/qbittorrent-container.mjs";
 import { videoPathsIn } from "../../lib/steps.mjs";
@@ -120,7 +124,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     // product put there, secret and all. The address is given because the default is derived
     // from the request the browser made, and localhost inside the Whisparr container is
     // Whisparr.
-    const registered = await api.post(extensionRoute("callback/register"), {
+    const registered = await api.post(CALLBACK_REGISTER_ROUTE, {
       callbackAddress: isolatedCove.internalBaseUrl,
     });
     expect(
@@ -322,7 +326,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
       // paths, so a video at that path is on its own consistent with a scan having found it and
       // no notification ever arriving. This is the extension recording that one presented its
       // secret.
-      const delivered = await api.get(extensionRoute("callback/status"));
+      const delivered = await api.get(CALLBACK_STATUS_ROUTE);
       expect(
         delivered.status,
         `the callback status was not read: ${String(delivered.status)} ${String(delivered.text).slice(0, 300)}`,
@@ -334,7 +338,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     } catch (failure) {
       // Which half broke. The callback status says whether a delivery ever arrived, which tells
       // a notification Whisparr never sent from one Cove received and could not act on.
-      const status = await api.get(extensionRoute("callback/status"));
+      const status = await api.get(CALLBACK_STATUS_ROUTE);
       console.error(
         "ACQUIRE DIAGNOSTIC callback:",
         JSON.stringify({
@@ -342,7 +346,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
           lastEventSecretPosition: status.json?.lastEventSecretPosition,
         }),
       );
-      const banner = await api.get(extensionRoute("import/banner"));
+      const banner = await api.get(IMPORT_BANNER_ROUTE);
       console.error("ACQUIRE DIAGNOSTIC banner:", banner.text?.slice(0, 700));
       const where = await container.exec([
         "sh",
