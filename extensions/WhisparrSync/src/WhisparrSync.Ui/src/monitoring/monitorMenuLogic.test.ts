@@ -195,21 +195,22 @@ describe("a performer", () => {
 });
 
 describe("one refusal, one sentence", () => {
-  // The three kinds stated against the entity and its source are pinned by the next test.
-  it("gives every other kind the wire enum carries its own sentence, or none for a refusal that is not one", () => {
-    const againstTheEntity: readonly MonitorRefusalKind[] = [
-      "callerMayNotReachThisEntity",
-      "noIdentityInThisNamespace",
-      "severalIdentitiesInThisNamespace",
-    ];
-    for (const kind of MONITOR_REFUSAL_KINDS.filter((one) => !againstTheEntity.includes(one))) {
-      const expected =
-        kind === "notConfigured"
-          ? "No Whisparr instance is connected. Connect one on the Whisparr Sync settings page."
-          : EXPECTED_NOTICE[kind];
+  // A studio whose answer named no source. The next test pins the sentences that name one.
+  it("gives every kind the wire enum carries its own sentence, or none for a refusal that is not one", () => {
+    const expected: Record<MonitorRefusalKind, string | null> = {
+      ...EXPECTED_NOTICE,
+      notConfigured:
+        "No Whisparr instance is connected. Connect one on the Whisparr Sync settings page.",
+      callerMayNotReachThisEntity: "Your account can't see this studio, so Cove left it alone.",
+      noIdentityInThisNamespace:
+        "Cove has no link for this studio from the source your Whisparr uses. Link it to that source in Cove first.",
+      severalIdentitiesInThisNamespace:
+        "This studio has conflicting links from the source your Whisparr uses. Keep the right one and remove the others, on its page in Cove.",
+    };
 
+    for (const kind of MONITOR_REFUSAL_KINDS) {
       expect(monitorMenu(view({ kind: "studio", refusal: kind }), false).reason, kind).toBe(
-        expected,
+        expected[kind],
       );
     }
   });
