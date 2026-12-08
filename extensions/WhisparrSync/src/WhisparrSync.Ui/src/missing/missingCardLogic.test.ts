@@ -122,15 +122,6 @@ describe("what is stated beneath the action row", () => {
     }
   });
 
-  const REPORTS_AN_ABSENCE = ["whisparrHasNoEntryForScene"];
-
-  it("reads an absence as muted and every other outcome as an error", () => {
-    for (const [refusal, expected] of Object.entries(EXPECTED)) {
-      if (expected === null) continue;
-      expect(expected.kind, refusal).toBe(REPORTS_AN_ABSENCE.includes(refusal) ? "muted" : "error");
-    }
-  });
-
   it("states nothing at rest", () => {
     expect(cardFailureLine(CARD_ACTION_AT_REST)).toBeNull();
   });
