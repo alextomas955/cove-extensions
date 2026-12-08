@@ -1,11 +1,11 @@
-// The steps a spec takes to get a reflect-owned run started.
+// The steps a spec takes to get a reflect-owned run started, and to read what it left behind.
 //
 // None of these asserts anything about the folder this product hands an instance. They set the
-// instance's hard-link setting, monitor the seeded studio and press the row: the arrangement a
-// spec needs before its own assertions begin. A copy in every spec that drives a run drifts, and a
+// instance's hard-link setting, monitor the seeded studio, press the row and read the instance's
+// file rows afterwards: the arrangement a spec needs around its own assertions. A copy in every spec that drives a run drifts, and a
 // drifted copy is a spec doing something slightly different from the one beside it for no reason
 // anybody chose.
-import { pollUntil } from "@cove-extensions/e2e/poll";
+import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 
 import {
   ACTION_REFLECT_OWNED,
@@ -15,6 +15,7 @@ import {
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect } from "./connected-fixture.mjs";
 import { monitoredMenu, visit } from "./steps.mjs";
+import { ownedFileRows } from "./whisparr-sync-fixtures.mjs";
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
 const MEDIA_MANAGEMENT_PATH = "/api/v5/config/mediamanagement";
@@ -26,6 +27,7 @@ const RENAMING_MEMBERS = ["renameMovies", "renameScenes"];
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
+const JOB_BUDGET_MS = 120_000;
 
 /**
  * Turns the instance's hard-link setting on or off.
@@ -156,4 +158,23 @@ export async function pressReflectOwned(page) {
     `the route answered ${JSON.stringify(body)} with no job id, so nothing could follow the run it started`,
   ).toBeTruthy();
   return body;
+}
+
+/**
+ * The instance's own file rows for the seeded entry, polled until it holds one: its queue runs
+ * behind a finished run. Answers with whether a row arrived, the rows, and the last read.
+ */
+export async function fileRowsAfter(instance, entryId) {
+  return await attemptUntil(
+    async (_signal, record) => {
+      const rows = await ownedFileRows(instance, entryId);
+      record(`${String(rows.length)} file row(s)`);
+      return rows.length > 0 ? { value: rows } : null;
+    },
+    {
+      timeoutMs: JOB_BUDGET_MS,
+      intervalMs: 1_000,
+      label: "the instance's own file rows for the seeded entry",
+    },
+  );
 }

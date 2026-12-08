@@ -18,13 +18,18 @@
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying rather than
 // the code under test.
-import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+import { pollUntil } from "@cove-extensions/e2e/poll";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
-import { monitorStudio, pressReflectOwned, setHardLinks } from "../../lib/reflect-owned-steps.mjs";
+import {
+  fileRowsAfter,
+  monitorStudio,
+  pressReflectOwned,
+  setHardLinks,
+} from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine } from "../../lib/steps.mjs";
 
 /** The volume as Cove reaches it, and the library path naming the instance's own catalogue root. */
@@ -35,7 +40,6 @@ const COVE_ROOT = `${COVE_SHARED}/media`;
 const COVE_ROOTS = ["/data", "/data2", COVE_SHARED];
 
 const GESTURE_BUDGET_MS = 60_000;
-const JOB_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -68,18 +72,7 @@ test("an instance mounting the library's volume elsewhere still ends up holding 
     settled: linked,
     value: linkedFiles,
     note,
-  } = await attemptUntil(
-    async (_signal, record) => {
-      const rows = await ownedFileRows(instance, owned.entryId);
-      record(`${String(rows.length)} file row(s)`);
-      return rows.length > 0 ? { value: rows } : null;
-    },
-    {
-      timeoutMs: JOB_BUDGET_MS,
-      intervalMs: 1_000,
-      label: "the instance's own file rows for the seeded entry",
-    },
-  );
+  } = await fileRowsAfter(instance, owned.entryId);
   expect(
     linked,
     `the run reported "${String(reportedLine(settled))}" and the instance holds no file for the entry the library named; its file rows last read ${note}`,

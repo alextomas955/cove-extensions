@@ -22,7 +22,7 @@
 // If this spec goes red, read the run log for a container-not-running line before debugging the UI.
 // A red end-to-end run in this repository is usually the Cove container dying rather than the page
 // under test.
-import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import {
   REFLECT_OWNED_SKIPPED,
@@ -30,6 +30,7 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect, SETTLE_DWELL_MS, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
+  fileRowsAfter,
   monitorStudio,
   pressReflectOwned,
   pressReflectOwnedAnswering,
@@ -47,7 +48,6 @@ import {
 const MANUAL_IMPORT_COMMAND = "ManualImport";
 
 const GESTURE_BUDGET_MS = 60_000;
-const JOB_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -193,18 +193,7 @@ test("the menu hands the instance a file the library holds, and says so when the
     settled: linked,
     value: linkedFiles,
     note: linkedNote,
-  } = await attemptUntil(
-    async (_signal, record) => {
-      const rows = await ownedFileRows(instance, owned.entryId);
-      record(`${String(rows.length)} file row(s)`);
-      return rows.length > 0 ? { value: rows } : null;
-    },
-    {
-      timeoutMs: JOB_BUDGET_MS,
-      intervalMs: 1_000,
-      label: "the instance's own file rows for the seeded entry",
-    },
-  );
+  } = await fileRowsAfter(instance, owned.entryId);
   expect(
     linked,
     `the run reported "${String(reportedLine(reflectRun, /\d+ recorded by Whisparr, \d+ refused/))}" and the instance holds no file for the entry the library named; its file rows last read ${linkedNote}`,

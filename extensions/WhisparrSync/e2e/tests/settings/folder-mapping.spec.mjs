@@ -19,7 +19,6 @@
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying rather than
 // the code under test.
-import { attemptUntil } from "@cove-extensions/e2e/poll";
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import {
@@ -31,6 +30,7 @@ import {
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import {
+  fileRowsAfter,
   monitorStudio,
   openMonitoredMenu,
   pressReflectOwned,
@@ -46,7 +46,6 @@ const COVE_SHARED = "/shared";
 const WRONG_MOUNT = "/nowhere/at/all";
 
 const CONTROL_BUDGET_MS = 60_000;
-const JOB_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -187,22 +186,7 @@ test("a path stated at the settings page is refused until it resolves, the run t
     "the reflect-owned run",
   );
 
-  const {
-    settled: linked,
-    value: rows,
-    note,
-  } = await attemptUntil(
-    async (_signal, record) => {
-      const found = await ownedFileRows(instance, owned.entryId);
-      record(`${String(found.length)} file row(s)`);
-      return found.length > 0 ? { value: found } : null;
-    },
-    {
-      timeoutMs: JOB_BUDGET_MS,
-      intervalMs: 1_000,
-      label: "the instance's own file rows for the seeded entry",
-    },
-  );
+  const { settled: linked, value: rows, note } = await fileRowsAfter(instance, owned.entryId);
   expect(
     linked,
     `the run after the stated path reported "${String(reportedLine(second))}" and the instance holds no file for the entry the library named; its file rows last read ${note}`,

@@ -20,14 +20,13 @@
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying.
-import { attemptUntil } from "@cove-extensions/e2e/poll";
-
 import {
   REFLECT_OWNED_SKIPPED_RENAMING_ON,
   WHISPARR_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
+  fileRowsAfter,
   monitorStudio,
   openMonitoredMenu,
   pressReflectOwnedAnswering,
@@ -38,21 +37,8 @@ import { followJob, reportedLine } from "../../lib/steps.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const GESTURE_BUDGET_MS = 60_000;
-const JOB_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-/** The instance's own file rows for the seeded entry, polled: its queue runs behind a finished run. */
-async function fileRowsAfter(instance, entryId, label) {
-  return await attemptUntil(
-    async (_signal, record) => {
-      const rows = await ownedFileRows(instance, entryId);
-      record(`${String(rows.length)} file row(s)`);
-      return rows.length > 0 ? { value: rows } : null;
-    },
-    { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label },
-  );
-}
 
 test.use({ ownedMedia: true });
 
@@ -115,11 +101,7 @@ test("an instance set to rename links nothing and says what to change, and turni
   ).toBeTruthy();
   const settled = await followJob(api, enqueued.jobId, "the reflect-owned run");
 
-  const { settled: linked, note } = await fileRowsAfter(
-    instance,
-    owned.entryId,
-    "the instance's own file rows for the seeded entry",
-  );
+  const { settled: linked, note } = await fileRowsAfter(instance, owned.entryId);
   expect(
     linked,
     `the run reported "${String(reportedLine(settled))}" and the instance holds no file for the entry the library named; its file rows last read ${note}`,
