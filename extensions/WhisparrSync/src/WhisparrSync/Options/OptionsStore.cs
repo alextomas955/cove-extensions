@@ -5,14 +5,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace WhisparrSync.Options;
 
-/// <summary>The options a load answered, and whether the stored blob is what produced them.</summary>
-/// <remarks>
-/// Bound is false when a blob is stored and the model could not bind it, so the options are the
-/// defaults the load manufactured rather than anything a user configured. It is true for a store
-/// that has never been written to, whose defaults are the correct answer.
-/// </remarks>
-public sealed record OptionsLoad(WhisparrSyncOptions Options, bool Bound);
-
 /// <summary>
 /// Persists <see cref="WhisparrSyncOptions"/> as a single JSON blob under the <c>"options"</c> key.
 /// </summary>
@@ -31,11 +23,10 @@ public sealed class OptionsStore(
     /// <remarks>
     /// The base load answers a blob the model cannot bind with defaults, which reads exactly as a
     /// store nobody has written to yet. A writer that cannot tell those apart folds onto the
-    /// defaults and saves them over the stored configuration.
+    /// defaults and saves them over the stored configuration. <c>Bound</c> is false only for that
+    /// unbindable blob; a store that has never been written to is bound.
     /// </remarks>
-    public async Task<OptionsLoad> LoadBoundAsync(CancellationToken ct = default)
-    {
-        var read = await LoadReportedAsync(ct).ConfigureAwait(false);
-        return new OptionsLoad(read.Options, read.Bound);
-    }
+    public Task<(WhisparrSyncOptions Options, bool Bound)> LoadBoundAsync(
+        CancellationToken ct = default)
+        => LoadReportedAsync(ct);
 }
