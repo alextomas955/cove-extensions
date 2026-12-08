@@ -6,7 +6,7 @@
  * to another entity paints nothing.
  */
 import type { MissingPageView, MissingSceneActionResult, WhisparrEntityKind } from "../wire";
-import { runIsWaitingOn, runWaitingOn, type MissingRun } from "./missingRunLogic";
+import type { MissingRun } from "./missingRunLogic";
 import { CARD_ACTION_AT_REST, type CardActionState, type CardVerb } from "./missingCardLogic";
 import { SELECTION_AT_REST, type SelectionOutcome } from "./missingSelectionLogic";
 
@@ -155,14 +155,14 @@ export function createMissingStore(): MissingStore {
         bulk: outcome,
         running:
           outcome.kind === "started" && state.running !== null
-            ? runWaitingOn(state.running, outcome.jobId)
+            ? { ...state.running, jobId: outcome.jobId }
             : null,
       });
     },
 
     runEnded(entity, jobId) {
       if (!sameEntity(onScreen, entity)) return;
-      if (!runIsWaitingOn(state.running, jobId)) return;
+      if (state.running?.jobId !== jobId) return;
       emit({ ...state, bulk: SELECTION_AT_REST, running: null });
     },
   };
