@@ -5,7 +5,6 @@ using Cove.Core.Auth;
 using Cove.Core.Entities;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
-using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -193,7 +192,7 @@ public sealed class MissingBulkRouteTests
         Assert.All(
             host.Client.Verbs,
             sent => Assert.NotEqual(
-                WhisparrVerbClass.Grab, Invariants.OutboundSeam.VerbClassByMember[sent]));
+                WhisparrVerbClass.Grab, OutboundSeam.VerbClassByMember[sent]));
     }
 
     [Fact]
