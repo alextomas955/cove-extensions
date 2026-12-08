@@ -20,13 +20,13 @@ vi.mock("@cove-extensions/ui-shared", () => ({
   ),
 }));
 
-const { DisabledControl, OptionallyDisabled } = await import("./DisabledControl");
+const { DisabledControl } = await import("./DisabledControl");
 
 const NAME = "Monitor";
 const REASON = WAITING_FOR_WHISPARR;
 
 test("the reason is not drawn on screen beside every control", () => {
-  render(<DisabledControl name={NAME} reason={REASON} disabled onClick={() => undefined} />);
+  render(<DisabledControl name={NAME} reason={REASON} onClick={() => undefined} />);
 
   const carrier = screen.getByText(REASON);
   expect(carrier.style.position).toBe("absolute");
@@ -34,7 +34,9 @@ test("the reason is not drawn on screen beside every control", () => {
 });
 
 test("an enabled control announces only its own name", () => {
-  const { container } = render(<DisabledControl name={NAME} onClick={() => undefined} />);
+  const { container } = render(
+    <DisabledControl name={NAME} reason={null} onClick={() => undefined} />,
+  );
 
   const button = screen.getByRole("button", { name: NAME });
   expect(button).toHaveProperty("disabled", false);
@@ -42,31 +44,16 @@ test("an enabled control announces only its own name", () => {
 });
 
 test("a control with an empty reason still announces its own name", () => {
-  render(<DisabledControl name={NAME} reason="" disabled onClick={() => undefined} />);
+  render(<DisabledControl name={NAME} reason="" onClick={() => undefined} />);
 
   expect(screen.getByRole("button", { name: new RegExp(`^${NAME}`) })).toBeDefined();
 });
 
 test("the name is what is drawn on screen and the reason alone is what hovers", () => {
-  render(<DisabledControl name={NAME} reason={REASON} disabled onClick={() => undefined} />);
+  render(<DisabledControl name={NAME} reason={REASON} onClick={() => undefined} />);
 
   const button = screen.getByRole("button", { name: `${NAME} ${REASON}` });
+  expect(button).toHaveProperty("disabled", true);
   expect(visibleText(button)).toBe(NAME);
   expect(screen.getByTitle(REASON)).toBeDefined();
-});
-
-test("an optionally disabled control is enabled without a reason and disabled with one", () => {
-  const available = render(
-    <OptionallyDisabled name={NAME} reason={null} onClick={() => undefined} />,
-  );
-
-  expect(screen.getByRole("button", { name: NAME })).toHaveProperty("disabled", false);
-  available.unmount();
-
-  render(<OptionallyDisabled name={NAME} reason={REASON} onClick={() => undefined} />);
-
-  expect(screen.getByRole("button", { name: `${NAME} ${REASON}` })).toHaveProperty(
-    "disabled",
-    true,
-  );
 });

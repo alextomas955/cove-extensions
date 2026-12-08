@@ -10,7 +10,7 @@ import { StatusText } from "@cove-extensions/ui-shared";
 import type { SceneDetailView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { OptionallyDisabled } from "../common/ui/DisabledControl";
+import { DisabledControl } from "../common/ui/DisabledControl";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateChip } from "../common/ui/StateChip";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
@@ -101,7 +101,7 @@ function SceneSurface({
               key={control.key}
               className={index === 0 ? "px-3 py-2" : "border-t border-border px-3 py-2"}
             >
-              <OptionallyDisabled
+              <DisabledControl
                 name={control.label}
                 onClick={() => {
                   scene.act(control.verb);
