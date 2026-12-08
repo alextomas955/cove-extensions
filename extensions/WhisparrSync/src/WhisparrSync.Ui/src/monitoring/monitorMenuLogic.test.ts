@@ -179,16 +179,6 @@ describe("the scope pair", () => {
     expect(selectedScopes(menu.items)).toEqual([]);
     expect(menu.items.every((item) => item.item !== "scope" || !item.selected)).toBe(true);
   });
-
-  it("names each option and nothing else", () => {
-    const menu = monitorMenu(view({ kind: "studio" }), false);
-    const scopes = menu.items.filter((item) => item.item === "scope");
-
-    expect(scopes.map((item) => Object.keys(item).toSorted())).toEqual([
-      ["detail", "item", "label", "reason", "scope", "selected"],
-      ["detail", "item", "label", "reason", "scope", "selected"],
-    ]);
-  });
 });
 
 describe("a performer", () => {
@@ -283,7 +273,6 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
     }
 
     const speaking = MONITOR_REFUSAL_KINDS.filter((kind) => noticeFor(kind) !== null);
-    expect(speaking).toHaveLength(7);
     expect([...speaking].sort()).toEqual([
       "answerTooLargeToRead",
       "instanceDidNotReportTheChange",

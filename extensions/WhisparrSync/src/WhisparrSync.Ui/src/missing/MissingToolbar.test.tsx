@@ -279,13 +279,14 @@ test("clearing the search from outside the box leaves it cleared after the settl
 });
 
 // The control for the case above: the box is still the one that decides while a reader types.
-test("a typed search is still written once typing settles", async () => {
+test("a typed search is written once typing settles, and not before", async () => {
   const user = typingWithFakeTimers();
   try {
     render(<OnTheAddress onRefresh={() => undefined} onMonitorAll={() => undefined} />);
 
     const box = screen.getByRole<HTMLInputElement>("textbox");
     await user.type(box, "harbor");
+    expect(window.location.search).not.toContain("harbor");
     settle();
 
     expect(window.location.search).toContain("harbor");
