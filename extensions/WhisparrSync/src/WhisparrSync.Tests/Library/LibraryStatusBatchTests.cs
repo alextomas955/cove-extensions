@@ -52,7 +52,7 @@ public sealed class LibraryStatusBatchTests
         var instance = new RecordingWhisparrClient();
         instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldEntitiesAsync));
 
-        var read = await new LibraryStatusPort(Resolving, NullLogger.Instance)
+        var read = await new LibraryStatusPort(Resolving, NullLogger<LibraryStatusPort>.Instance)
             .ReadEntityCardsAsync(
                 instance,
                 WhisparrEntityKind.Studio,
@@ -71,7 +71,7 @@ public sealed class LibraryStatusBatchTests
     {
         var instance = new RecordingWhisparrClient();
 
-        var read = await new LibraryStatusPort(Unmatched, NullLogger.Instance)
+        var read = await new LibraryStatusPort(Unmatched, NullLogger<LibraryStatusPort>.Instance)
             .ReadEntityCardsAsync(
                 instance,
                 WhisparrEntityKind.Studio,
@@ -92,7 +92,7 @@ public sealed class LibraryStatusBatchTests
         var instance = new RecordingWhisparrClient();
         instance.HeldSceneCards[Held] = new WhisparrHeldCard(true, true);
 
-        var readings = (await new LibraryStatusPort(Unmatched, NullLogger.Instance)
+        var readings = (await new LibraryStatusPort(Unmatched, NullLogger<LibraryStatusPort>.Instance)
             .ReadSceneCardsAsync(
                 instance,
                 Bound(),
@@ -114,7 +114,7 @@ public sealed class LibraryStatusBatchTests
 
     private static async Task<IReadOnlyList<LibraryStatusRow>> ReadEntitiesAsync(
         RecordingWhisparrClient instance, IReadOnlyList<int> coveIds)
-        => (await new LibraryStatusPort(Resolving, NullLogger.Instance)
+        => (await new LibraryStatusPort(Resolving, NullLogger<LibraryStatusPort>.Instance)
             .ReadEntityCardsAsync(
                 instance,
                 WhisparrEntityKind.Studio,

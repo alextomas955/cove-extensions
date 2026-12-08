@@ -216,7 +216,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton<IJobService>(host.Jobs);
         host.Identities = new EntityIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.Identities);
-        builder.Services.AddSingleton(new LibraryStatusPort(host.Identities, NullLogger.Instance));
+        builder.Services.AddSingleton(new LibraryStatusPort(host.Identities, NullLogger<LibraryStatusPort>.Instance));
         host.CardIdentities = new LibraryCardIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.CardIdentities);
         host.Folders = new CountRecordingFolders(new EntityFolderPort(host._db), host.RootCounts);
@@ -243,7 +243,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 resolved.GetRequiredService<ReportedRootPort>(),
                 options,
                 new FolderAgreementCache(TimeProvider.System),
-                NullLogger.Instance));
+                NullLogger<FolderAddressPort>.Instance));
         host.SceneIdentities = new EntitySceneIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.SceneIdentities);
         host.LibraryScenes = new LibrarySceneIdentityPort(host._db, options);

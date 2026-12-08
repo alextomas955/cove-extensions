@@ -1,3 +1,6 @@
+using Cove.Plugins;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
@@ -40,7 +43,7 @@ public sealed class LibraryStatusPortTests
     {
         var instance = new RecordingWhisparrClient { ExclusionListDoesNotArrive = true };
 
-        var answered = await new LibraryStatusPort(Nothing, NullLogger.Instance)
+        var answered = await new LibraryStatusPort(Nothing, NullLogger<LibraryStatusPort>.Instance)
             .ReadSceneCardsAsync(instance, Bound(), SceneIdentities(1), TestCt);
 
         Assert.True(answered.AnyReadDropped);
@@ -68,7 +71,7 @@ public sealed class LibraryStatusPortTests
         instance.Excluded.Add(SceneIdentifier(2));
         instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldSceneCardsAsync));
 
-        var answered = await new LibraryStatusPort(Nothing, NullLogger.Instance)
+        var answered = await new LibraryStatusPort(Nothing, NullLogger<LibraryStatusPort>.Instance)
             .ReadSceneCardsAsync(instance, Bound(), SceneIdentities(1, 2), TestCt);
 
         Assert.True(answered.AnyReadDropped);
@@ -81,7 +84,7 @@ public sealed class LibraryStatusPortTests
     [Fact]
     public async Task ABatchThatOutlivedTheClientsTimeoutIsUnestablishedCards()
     {
-        var answered = await new LibraryStatusPort(Resolving, NullLogger.Instance)
+        var answered = await new LibraryStatusPort(Resolving, NullLogger<LibraryStatusPort>.Instance)
             .ReadEntityCardsAsync(
                 new TimingOut(), WhisparrEntityKind.Studio, Bound(), MetadataSource.StashDb, [1, 2], TestCt);
 
@@ -99,7 +102,7 @@ public sealed class LibraryStatusPortTests
         await stopping.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            async () => await new LibraryStatusPort(Resolving, NullLogger.Instance)
+            async () => await new LibraryStatusPort(Resolving, NullLogger<LibraryStatusPort>.Instance)
                 .ReadEntityCardsAsync(
                     new TimingOut(),
                     WhisparrEntityKind.Studio,
@@ -116,7 +119,7 @@ public sealed class LibraryStatusPortTests
         await stopping.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            async () => await new LibraryStatusPort(Nothing, NullLogger.Instance)
+            async () => await new LibraryStatusPort(Nothing, NullLogger<LibraryStatusPort>.Instance)
                 .ReadSceneCardsAsync(
                     new TimingOut(), Bound(), SceneIdentities(1), stopping.Token));
     }
@@ -134,6 +137,37 @@ public sealed class LibraryStatusPortTests
         Assert.Single(recorded.ContainedLines);
         Assert.Contains("HttpRequestException", recorded.ContainedLines[0], StringComparison.Ordinal);
         Assert.Contains(Address.Host, recorded.ContainedLines[0], StringComparison.Ordinal);
+    }
+
+    // Resolved from the container the extension composes and read after the host initializes the
+    // extension, so the line reaches the host's logger rather than one taken before initialization.
+    [Fact]
+    public async Task TheComposedPortWritesItsLineToTheHostLogger()
+    {
+        var recorded = new RecordingLogger();
+        var services = new ServiceCollection()
+            .AddLogging(logging => logging.AddProvider(new RecordingProvider(recorded)));
+        var extension = WhisparrSyncFixture.Create();
+        extension.ConfigureServices(
+            services,
+            new ExtensionContext
+            {
+                Configuration = new ConfigurationBuilder().Build(),
+                DataDirectory = string.Empty,
+                CoveVersion = string.Empty,
+            });
+        services.AddScoped(_ => Resolving);
+        await using var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true });
+        await extension.InitializeAsync(provider, TestCt);
+        using var scope = provider.CreateScope();
+        var instance = new RecordingWhisparrClient();
+        instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldEntitiesAsync));
+
+        await scope.ServiceProvider.GetRequiredService<LibraryStatusPort>().ReadEntityCardsAsync(
+            instance, WhisparrEntityKind.Studio, Bound(), MetadataSource.StashDb, [1], TestCt);
+
+        Assert.Single(recorded.ContainedLines);
     }
 
     [Fact]
@@ -164,8 +198,8 @@ public sealed class LibraryStatusPortTests
     private static Uri Address => new("http://whisparr.invalid");
 
     private static async Task<IReadOnlyList<LibraryStatusRow>> ReadEntitiesAsync(
-        RecordingWhisparrClient instance, IReadOnlyList<int> coveIds, ILogger? log = null)
-        => (await new LibraryStatusPort(Resolving, log ?? NullLogger.Instance)
+        RecordingWhisparrClient instance, IReadOnlyList<int> coveIds, ILogger<LibraryStatusPort>? log = null)
+        => (await new LibraryStatusPort(Resolving, log ?? NullLogger<LibraryStatusPort>.Instance)
             .ReadEntityCardsAsync(
                 instance,
                 WhisparrEntityKind.Studio,
@@ -176,7 +210,7 @@ public sealed class LibraryStatusPortTests
 
     private static async Task<IReadOnlyDictionary<int, LibraryCardReading>> ReadScenesAsync(
         RecordingWhisparrClient instance, IReadOnlyList<LibraryCardIdentity> identities)
-        => (await new LibraryStatusPort(Nothing, NullLogger.Instance)
+        => (await new LibraryStatusPort(Nothing, NullLogger<LibraryStatusPort>.Instance)
             .ReadSceneCardsAsync(instance, Bound(), identities, TestCt)).Readings;
 
     // An instance whose batch reads outlive the client's own timeout. That failure reaches the port
@@ -192,8 +226,17 @@ public sealed class LibraryStatusPortTests
             => throw new TaskCanceledException();
     }
 
+    private sealed class RecordingProvider(RecordingLogger logger) : ILoggerProvider
+    {
+        public ILogger CreateLogger(string categoryName) => logger;
+
+        public void Dispose()
+        {
+        }
+    }
+
     // Keeps the contained-request lines, by event id, as a sink would write them.
-    private sealed class RecordingLogger : ILogger
+    private sealed class RecordingLogger : ILogger<LibraryStatusPort>
     {
         private const int ContainedRequestEventId = 2117;
 

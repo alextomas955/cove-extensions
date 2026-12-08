@@ -88,7 +88,7 @@ internal sealed class FolderAddressPort(
     ReportedRootPort instanceRoots,
     OptionsStore options,
     FolderAgreementCache cache,
-    ILogger log)
+    ILogger<FolderAddressPort> log)
 {
     private WhisparrSyncOptions? _stored;
 
