@@ -9,17 +9,14 @@
 import { createElement } from "react";
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
-import { ProblemError } from "../common/lib/wireErrors";
 import { announceWhenRunEnds } from "../common/lib/cardsChanged";
 import {
   allScenesConfirmation,
   BULK_ACTIONS_COULD_NOT_BE_OFFERED,
-  bulkSelectionIsOverTheBoundSentence,
-  RUN_WAS_NOT_STARTED,
   searchAllMonitoredConfirmation,
 } from "../common/ui/copy";
 import { whisparrSyncBulkMonitor, whisparrSyncGetConnectionOffer } from "../wire";
-import { chooseForSelection } from "../common/ui/selectionChoice";
+import { chooseForSelection, selectionRefusalSentence } from "../common/ui/selectionChoice";
 import { MONITOR_ITEM_ICON } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "@cove/runtime/components";
 import {
@@ -81,7 +78,7 @@ export async function monitorSelected(
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay the offer path reaches when it has nothing to offer.
-    await chooseForSelection([], payload.entityIds.length, refusalSentenceFor(refusal));
+    await chooseForSelection([], payload.entityIds.length, selectionRefusalSentence(refusal));
     return { cancelled: true };
   }
 
@@ -122,16 +119,6 @@ async function confirmed(action: BulkMonitorAction, message: string): Promise<bo
   );
 
   return answer !== null;
-}
-
-// The instance answers a refusal with a body carrying a full stack trace, so the body is read for
-// its declared members alone and the reader sees a sentence from the copy module. The bound is the
-// one the route refused above; a refusal naming no bound falls through, because a number invented
-// here would read as the server's.
-function refusalSentenceFor(refusal: unknown): string {
-  return refusal instanceof ProblemError && refusal.code === "TOO_MANY_IDS" && refusal.max !== null
-    ? bulkSelectionIsOverTheBoundSentence(refusal.max)
-    : RUN_WAS_NOT_STARTED;
 }
 
 async function offeredFor(kind: SelectableKind): Promise<BulkMonitorOffer> {

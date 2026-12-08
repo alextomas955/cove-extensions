@@ -11,19 +11,15 @@
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../common/lib/cardsChanged";
-import { ProblemError } from "../common/lib/wireErrors";
 import { whisparrSyncSceneBatch } from "../wire";
 import {
-  batchSearchIsOverTheBoundSentence,
-  bulkSelectionIsOverTheBoundSentence,
   MENU_ADD,
   MENU_EXCLUDE,
   MENU_MONITOR,
   MENU_UNMONITOR,
-  RUN_WAS_NOT_STARTED,
   SCENE_SEARCH,
 } from "../common/ui/copy";
-import { chooseForSelection } from "../common/ui/selectionChoice";
+import { chooseForSelection, selectionRefusalSentence } from "../common/ui/selectionChoice";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
@@ -69,7 +65,7 @@ export async function sceneBatchSelected(
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay, where the choice was made.
-    await chooseForSelection([], payload.entityIds.length, refusalSentenceFor(refusal));
+    await chooseForSelection([], payload.entityIds.length, selectionRefusalSentence(refusal));
     return { cancelled: true };
   }
 
@@ -78,21 +74,4 @@ export async function sceneBatchSelected(
   void announceWhenRunEnds("video", payload.entityIds, jobId);
 
   return {};
-}
-
-// Chosen on the code the answer names, never on its text: a refusal body can carry a full stack
-// trace. The bound is the one the route refused above, so the sentence cannot name a limit the
-// server does not hold. A refusal naming no bound falls through: a number invented here would read
-// as the server's.
-function refusalSentenceFor(refusal: unknown): string {
-  if (!(refusal instanceof ProblemError) || refusal.max === null) return RUN_WAS_NOT_STARTED;
-
-  switch (refusal.code) {
-    case "TOO_MANY_IDS":
-      return bulkSelectionIsOverTheBoundSentence(refusal.max);
-    case "TOO_MANY_SEARCH_IDS":
-      return batchSearchIsOverTheBoundSentence(refusal.max);
-    default:
-      return RUN_WAS_NOT_STARTED;
-  }
 }
