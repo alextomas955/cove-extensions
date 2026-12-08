@@ -8,8 +8,8 @@ namespace WhisparrSync.Whisparr;
 /// <remarks>
 /// Validated where it is built, so a binding that exists is one a request can be sent on. The
 /// address is rebuilt from scheme, authority and path, so user-info a person embedded cannot travel
-/// on it. The key is kept out of what the record renders,
-/// because a value carrying a secret discloses it wherever it is logged or recorded.
+/// on it. The key is kept out of what the record renders, because a value carrying a secret
+/// discloses it wherever it is logged or recorded.
 /// <para>
 /// The two are held together rather than beside each other so a caller cannot take a key from one
 /// instance and an address from another.
