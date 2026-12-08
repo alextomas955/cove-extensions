@@ -19,8 +19,8 @@ using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
 namespace WhisparrSync.Tests.Api;
 
-// The host's [RequiresPermission] filter is MVC-only and does nothing for a minimal-API endpoint,
-// so each handler enforces its gate through ICurrentPrincipalAccessor. Each deny case is paired
+// The host enforces each declaration in middleware this test host does not run, so the deny cases
+// read the gate each handler checks through ICurrentPrincipalAccessor. Each deny case is paired
 // with a caller who holds the gate: a 403 alone could mean the handler is broken for everyone.
 public sealed class EndpointPermissionTests
 {

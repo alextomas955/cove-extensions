@@ -75,8 +75,7 @@ public sealed class SyncLibraryRouteTests
         Assert.Single(host.Jobs.Enqueued);
     }
 
-    // The route declares the configure tier and the handler re-checks it, because the host's
-    // permission filter is inert on a minimal-API endpoint.
+    // The route declares the configure tier and the handler re-checks it.
     [Fact]
     public async Task ACallerWithoutTheConfigureTierIsRefusedBeforeAnythingIsEnqueued()
     {

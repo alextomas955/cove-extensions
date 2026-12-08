@@ -47,7 +47,6 @@ public sealed partial class WhisparrSync
 
         var (_, coveId) = route;
 
-        // Re-checked here because the route declaration enforces nothing on a minimal API.
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
