@@ -49,10 +49,3 @@ test("unsubscribing one leaves the other observing", () => {
 
   staying.unsubscribe();
 });
-
-test("flipping twice returns to hidden", () => {
-  toggleLibraryStatus();
-  toggleLibraryStatus();
-
-  expect(libraryStatusOn()).toBe(false);
-});

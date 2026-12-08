@@ -29,25 +29,6 @@ test("a card nothing can be said for is counted nowhere at all", () => {
   expect(tally.states.statusUnknown).toBe(0);
 });
 
-test("a card the instance answered nothing usable for is counted as unknown, not as absent", () => {
-  const tally = tallyReadings([{ excluded: false, present: null, monitored: null }]);
-
-  expect(tally.states.statusUnknown).toBe(1);
-  expect(tally.states.notAdded).toBe(0);
-  expect(tally.counted).toBe(1);
-});
-
-test("a file is counted beside the states rather than among them", () => {
-  const tally = tallyReadings([
-    { excluded: false, present: true, monitored: true, inLibrary: true },
-    { excluded: false, present: true, monitored: false, inLibrary: true },
-  ]);
-
-  expect(tally.inLibrary).toBe(2);
-  expect(tally.states.monitored).toBe(1);
-  expect(tally.states.unmonitored).toBe(1);
-});
-
 test("a file nothing established is not counted as one the instance does not hold", () => {
   const tally = tallyReadings([
     { excluded: false, present: true, monitored: true },

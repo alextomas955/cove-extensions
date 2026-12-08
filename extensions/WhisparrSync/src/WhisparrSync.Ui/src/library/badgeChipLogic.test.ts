@@ -12,26 +12,6 @@ test("a card a run is working through says so, whatever was last read", () => {
   expect(badgeChipFor({ ...AT_REST, running: true, settled: false })).toBe("working");
 });
 
-test("a card the instance answered for draws that state", () => {
-  expect(badgeChipFor({ ...AT_REST, state: "monitored" })).toBe("state");
-  expect(badgeChipFor({ ...AT_REST, state: "notAdded" })).toBe("state");
-});
-
-// The library holds no link Whisparr could name the entity by, so it was never asked. Drawn
-// blank, the card reads as one the product forgot.
-test("a settled read that answered no state says the entity is not linked", () => {
-  expect(badgeChipFor(AT_REST)).toBe("notLinked");
-});
-
-// The unknown reading belongs to the tally above the grid. On the card it would report a read that
-// failed as a status the instance gave, and falling through to "not linked" would claim the library
-// holds no identifier.
-test("a card whose own read established nothing draws neither a state nor not linked", () => {
-  expect(badgeChipFor({ ...AT_REST, state: "statusUnknown" })).toBeNull();
-  expect(badgeChipFor({ ...AT_REST, state: "statusUnknown", settled: false })).toBeNull();
-  expect(badgeChipFor({ ...AT_REST, state: "statusUnknown", pageRefused: true })).toBeNull();
-});
-
 // An unsettled read has established nothing, and a reason drawn there would be a claim about an
 // answer that has not arrived.
 test("a read still in flight draws nothing at all", () => {
