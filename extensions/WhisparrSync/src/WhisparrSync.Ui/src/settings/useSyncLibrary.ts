@@ -37,6 +37,8 @@ export interface UseSyncLibrary {
   readonly preview: AsyncRead;
   readonly counting: boolean;
   readonly count: () => void;
+  /** Whether the last read answered that no instance is connected. */
+  readonly noConnection: boolean;
   /** Whether a library sync is in flight, as the last read answered. */
   readonly syncRunning: boolean;
   /** The monitor choice as it stands, off on every load. */
@@ -166,6 +168,7 @@ export function useSyncLibrary(): UseSyncLibrary {
     preview,
     counting,
     count,
+    noConnection: read?.refusal === "noInstanceConnected",
     syncRunning: read?.syncRunning ?? false,
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,

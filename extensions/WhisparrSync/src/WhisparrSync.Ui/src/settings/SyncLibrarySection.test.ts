@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
+import type { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
@@ -9,9 +10,11 @@ import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryC
 
 import {
   whisparrSyncGetSyncPreviewQueryKey,
+  type CallbackView,
   type SyncEnqueued,
   type SyncPreviewRead,
   type SyncPreviewView,
+  type WhisparrSyncSettingsView,
 } from "../wire";
 import {
   ACTION_REFRESH,
@@ -36,7 +39,7 @@ import {
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
 } from "../common/ui/copy";
-import { deriveAsyncRegionState, type AsyncRegionState } from "../common/ui/asyncRegionLogic";
+import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 
 vi.mock("@cove-extensions/ui-shared", async () => {
   const { createElement: h } = await import("react");
@@ -45,6 +48,7 @@ vi.mock("@cove-extensions/ui-shared", async () => {
     "@cove-extensions/ui-shared",
   );
   return {
+    ...shared,
     SectionCard: (props: { title?: string; description?: string; children: ReactNode }) =>
       h(
         "section",
@@ -99,7 +103,7 @@ vi.mock("@cove/runtime/components", () => ({
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { SyncLibrarySection } = await import("./SyncLibrarySection");
-const { useSyncLibrary } = await import("./useSyncLibrary");
+const { WhisparrSyncPage } = await import("./WhisparrSyncPage");
 
 const NOW = Date.parse("2026-09-10T12:00:00Z");
 
@@ -166,32 +170,38 @@ function section(overrides: {
   });
 }
 
-// The section as the settings page wires it to the hook.
-function Live() {
-  const sync = useSyncLibrary();
-  return createElement(SyncLibrarySection, {
-    counts: sync.read?.view ?? null,
-    preview: deriveAsyncRegionState(sync.preview),
-    counting: sync.counting,
-    now: NOW,
-    onCount: sync.count,
-    sharedReason: null,
-    noConnection: sync.read?.refusal === "noInstanceConnected",
-    syncRunning: sync.syncRunning,
-    starting: sync.starting,
-    started: sync.started,
-    refused: sync.refused,
-    monitorAlso: sync.monitorAlso,
-    onMonitorAlso: sync.chooseMonitorAlso,
-    onSync: sync.sync,
-  });
-}
+const STORED_SETTINGS: WhisparrSyncSettingsView = {
+  upgradeBehavior: "add",
+  connection: {
+    address: "http://whisparr:6969",
+    keyIsSet: true,
+    recordedVersion: null,
+    versionVerifiedAtUtc: null,
+    lastReachableAtUtc: null,
+  },
+};
 
-async function renderLive(): Promise<void> {
-  render(withQueryClient(createElement(Live)));
+// The section as the host mounts it: inside the settings page, with the page's other reads answered.
+async function renderPage(): Promise<QueryClient> {
+  onRoute("GET", "settings", STORED_SETTINGS);
+  onRoute("GET", "callback/status", {
+    status: "notRegistered",
+    copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
+    registeredAddress: "",
+    lastEventSecretPosition: null,
+    missingSetting: null,
+    refusal: null,
+    registrationIsSafe: true,
+  } satisfies CallbackView);
+  onRoute("GET", "addressing/folder-mappings", { roots: [] });
+  onRoute("GET", "import/banner", { roots: [], recordsContained: 0, lastContainedAtUtc: null });
+  const client = createTestQueryClient();
+  render(withQueryClient(createElement(WhisparrSyncPage), client));
   await waitFor(() => {
     expect(callsTo("GET", PREVIEW)).toHaveLength(1);
+    expect(client.isFetching(), "the page's reads never answered").toBe(0);
   });
+  return client;
 }
 
 // The real clock keeps running, so a scripted reply still settles while the poll's timer is faked.
@@ -310,17 +320,17 @@ describe("the count control", () => {
 describe("every way a count can fail leaves the same failed state", () => {
   test("nothing is counted on mount: the read starts no run", async () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
-    await renderLive();
+    await renderPage();
 
     expect(await screen.findByText(SYNC_NOTHING_COUNTED_YET)).toBeDefined();
-    expect(hostCalls).toHaveLength(1);
-    expect(hostCalls[0]).toMatchObject({ method: "GET", route: PREVIEW });
+    expect(callsTo("GET", PREVIEW)).toHaveLength(1);
+    expect(hostCalls.filter((call) => call.method !== "GET")).toEqual([]);
     expect(countButton().disabled).toBe(false);
   });
 
   test("a refused enqueue is a failed count", async () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
-    await renderLive();
+    await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: null, refusal: "noInstanceConnected" });
     await userEvent.click(countButton());
@@ -334,11 +344,7 @@ describe("every way a count can fail leaves the same failed state", () => {
   // failure whether or not it was cleared.
   test("a failed count gives way to what the server holds once the counts are read again", async () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
-    const client = createTestQueryClient();
-    render(withQueryClient(createElement(Live), client));
-    await waitFor(() => {
-      expect(callsTo("GET", PREVIEW)).toHaveLength(1);
-    });
+    const client = await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: null, refusal: "noInstanceConnected" });
     await userEvent.click(countButton());
@@ -353,7 +359,7 @@ describe("every way a count can fail leaves the same failed state", () => {
 
   test("a job that reports failed is a failed count", async () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
-    await renderLive();
+    await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
     onRoute("GET", "job-status/job-1", { id: "job-1", status: "failed" });
@@ -366,7 +372,7 @@ describe("every way a count can fail leaves the same failed state", () => {
   test("a job the server can no longer find is a failed count", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, NO_COUNTS);
-    await renderLive();
+    await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-2", refusal: "none" });
     onRoute("GET", "job-status/job-2", () =>
@@ -384,7 +390,7 @@ describe("every way a count can fail leaves the same failed state", () => {
   test("a completed job's counts reach the region as content, and the poll stops", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, NO_COUNTS);
-    await renderLive();
+    await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-3", refusal: "none" });
     onRoute("GET", "job-status/job-3", { id: "job-3", status: "running" });
@@ -633,7 +639,7 @@ describe("the run the section enqueues", () => {
 
   test("a refused enqueue says the run was not started", async () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
-    await renderLive();
+    await renderPage();
 
     onRoute("POST", RUN, { jobId: null, refusal: "alreadyRunning" } satisfies SyncEnqueued);
     await confirmSync(userEvent.setup());
@@ -645,7 +651,7 @@ describe("the run the section enqueues", () => {
   test("an accepted run says it started until the run stops, then reads the counts again", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, HELD_COUNTS);
-    await renderLive();
+    await renderPage();
 
     onRoute("POST", RUN, { jobId: "run-1", refusal: "none" } satisfies SyncEnqueued);
     onRoute("GET", "job-status/run-1", { id: "run-1", status: "running" });
@@ -681,7 +687,7 @@ describe("nothing the host says about the run reaches a reader", () => {
   test("a job status carrying its summary, sub-task and progress renders none of them", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, NO_COUNTS);
-    await renderLive();
+    await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-4", refusal: "none" });
     onRoute("GET", "job-status/job-4", {
