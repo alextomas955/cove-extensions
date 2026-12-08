@@ -44,7 +44,7 @@ import {
 import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
 
 /** The volume both containers reach, which the installation already declares as a library root. */
-const COVE_ROOT = "/shared";
+const COVE_SHARED = "/shared";
 
 /** What each arrangement is called in a test's own name, so a failure says which one it was. */
 const ARRANGED = {
@@ -67,7 +67,7 @@ for (const [arrangement, layout] of Object.entries(LIBRARY_LAYOUTS)) {
       const { instance, layout: seeded } = connected;
       const cove = isolatedCove.container;
 
-      await sharedBetweenBothProducts(cove, COVE_ROOT);
+      await sharedBetweenBothProducts(cove, COVE_SHARED);
 
       // The premise, read rather than assumed. Every entity's files in ONE folder is what the
       // instance refuses to register, and a fixture that put each entity's files somewhere of
@@ -82,9 +82,9 @@ for (const [arrangement, layout] of Object.entries(LIBRARY_LAYOUTS)) {
         }
       }
 
-      const libraryFiles = await mediaUnder(cove, COVE_ROOT);
-      const filesBefore = await distinctMediaUnder(cove, COVE_ROOT);
-      const treeRoot = `${COVE_ROOT}/${TREE_FOLDER}`;
+      const libraryFiles = await mediaUnder(cove, COVE_SHARED);
+      const filesBefore = await distinctMediaUnder(cove, COVE_SHARED);
+      const treeRoot = `${COVE_SHARED}/${TREE_FOLDER}`;
       expect(
         await namesIn(cove, treeRoot),
         "a tree is already there before the run, so anything found after it would prove nothing",
@@ -122,11 +122,11 @@ for (const [arrangement, layout] of Object.entries(LIBRARY_LAYOUTS)) {
       // Nothing was copied. Both halves are read: the identity count alone would also hold for a
       // run that linked nothing at all.
       expect(
-        await mediaUnder(cove, COVE_ROOT),
+        await mediaUnder(cove, COVE_SHARED),
         "the library root holds no more names than before, so nothing was linked into the tree",
       ).toHaveLength(libraryFiles.length + linkedNames);
       expect(
-        await distinctMediaUnder(cove, COVE_ROOT),
+        await distinctMediaUnder(cove, COVE_SHARED),
         "the number of files under the library root changed, so something was copied rather than linked",
       ).toBe(filesBefore);
     });
