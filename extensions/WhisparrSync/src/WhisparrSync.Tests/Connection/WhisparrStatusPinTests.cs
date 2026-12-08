@@ -10,22 +10,14 @@ public sealed class WhisparrStatusPinTests
 {
     private const string StatusFixture = "whisparr-v5-5.0.0.320-system-status.json";
 
-    [Fact]
-    public void TheBuildReportsItsVersionBranchAndAppName()
-    {
-        var document = Read();
-
-        Assert.Equal("5.0.0.320", document.Version);
-        Assert.Equal("develop", document.Branch);
-        Assert.Equal("Whisparr", document.AppName);
-    }
-
     // The branch the build reported is not one a managed reading may depend on.
     [Fact]
-    public void TheCapturedDocumentReadsAsAVersionThisProductManages()
+    public void TheCapturedDocumentNamesWhisparrAndReadsAsAVersionThisProductManages()
     {
-        var reading = VersionDetector.Read(Read());
+        var document = Read();
+        var reading = VersionDetector.Read(document);
 
+        Assert.Equal("Whisparr", document.AppName);
         Assert.True(reading.Managed);
         Assert.Equal("5.0.0.320", reading.Version);
         Assert.Equal("develop", reading.Branch);

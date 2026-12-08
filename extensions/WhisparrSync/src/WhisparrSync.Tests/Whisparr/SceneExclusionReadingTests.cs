@@ -27,7 +27,7 @@ public sealed class SceneExclusionReadingTests
     }
 
     [Fact]
-    public async Task TheAnswerIsBoundedByThePageAndNotByTheResponse()
+    public async Task TheAnswerIsBoundedByThePageAndCarriesTheCallersOwnInstances()
     {
         var rows = RecordedRowsElement();
         var page = ForeignIdsFrom(rows, 40);
@@ -43,6 +43,9 @@ public sealed class SceneExclusionReadingTests
             reading.Excluded.Count <= page.Count,
             $"{reading.Excluded.Count} identifiers came back for a page of {page.Count}.");
         Assert.Equal([.. page.Order()], [.. reading.Excluded.Order()]);
+        Assert.All(
+            reading.Excluded,
+            named => Assert.Contains(page, asked => ReferenceEquals(asked, named)));
     }
 
     [Fact]
@@ -58,24 +61,6 @@ public sealed class SceneExclusionReadingTests
 
         Assert.True(reading.ReadCompleted);
         Assert.Equal([.. named.Order()], [.. reading.Excluded.Order()]);
-    }
-
-    [Fact]
-    public async Task EveryIdentifierTheAnswerCarriesIsTheCallersOwnInstance()
-    {
-        var rows = RecordedRowsElement();
-        var page = ForeignIdsFrom(rows, 40);
-        var handler = BodyRecordingHandler.Answering(
-            HttpStatusCode.OK, ManyRowsAround(rows, 5_000));
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http);
-
-        var reading = await client.ReduceExclusionsAsync(page, TestCt);
-
-        Assert.NotEmpty(reading.Excluded);
-        Assert.All(
-            reading.Excluded,
-            named => Assert.Contains(page, asked => ReferenceEquals(asked, named)));
     }
 
     // Not an empty list. A caller told nothing is excluded removes nothing from what it shows and
