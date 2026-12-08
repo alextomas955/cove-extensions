@@ -46,7 +46,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
         base.ConfigureServices(services, context);
 
         // Singletons: a registration per request would be a handler pool per request.
-        services.AddSingleton<WhisparrGateway>();
+        services.AddSingleton(_ => new GeneratedClientRegistry(
+            target => WhisparrTransport.Register(target, WhisparrTransport.CreateHandler)));
 
         // The host stands the AddHttpClient stack up before this call.
         services.AddHttpClient<WhisparrTransport>(WhisparrTransport.Configure)

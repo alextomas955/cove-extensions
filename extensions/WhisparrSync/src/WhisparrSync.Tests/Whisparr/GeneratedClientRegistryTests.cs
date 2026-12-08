@@ -3,9 +3,9 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// The gateways reach this registry once per request and dispose it with the container. What they
-// cannot stage is a reach caught part way through registering, because the handler a gateway hands
-// the registration is not asked for until a request resolves an api. Taken here against the
+// The transport reaches this registry once per request and the container disposes it. A case
+// driven through the transport cannot stage a reach caught part way through registering, because
+// the handler is not asked for until a request resolves an api. Taken here against the
 // registry, where registering is the test's own callback and can be held open.
 public sealed class GeneratedClientRegistryTests
 {
@@ -18,7 +18,7 @@ public sealed class GeneratedClientRegistryTests
 
     // A reach that read an undisposed registry and is still registering when disposal starts. The
     // provider it goes on to build is discarded once the request holding it releases it, so nothing
-    // outlives the gateway. The reach may also be refused outright, which leaves nothing to
+    // outlives the registry. The reach may also be refused outright, which leaves nothing to
     // discard.
     [Fact]
     public async Task AReachStillRegisteringWhenDisposalStartsLeavesNoProviderBehind()

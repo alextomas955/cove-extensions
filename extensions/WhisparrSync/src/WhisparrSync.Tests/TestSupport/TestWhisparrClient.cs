@@ -37,12 +37,12 @@ internal static class TestWhisparrClient
 
     public static WhisparrTransport TransportOver(
         HttpClient http, HttpMessageHandler? handler = null)
-        => new(http, GatewayOver(handler), NullLogger<WhisparrTransport>.Instance);
+        => new(
+            http,
+            RegistryOver(handler is null ? WhisparrTransport.CreateHandler : () => handler),
+            NullLogger<WhisparrTransport>.Instance);
 
-    private static WhisparrGateway GatewayOver(HttpMessageHandler? handler)
-    {
-        Func<HttpMessageHandler> primary =
-            handler is null ? WhisparrTransport.CreateHandler : () => handler;
-        return new WhisparrGateway(primary);
-    }
+    // Registered the way ConfigureServices registers, over the handler a case supplies.
+    public static GeneratedClientRegistry RegistryOver(Func<HttpMessageHandler> primary)
+        => new(target => WhisparrTransport.Register(target, primary));
 }

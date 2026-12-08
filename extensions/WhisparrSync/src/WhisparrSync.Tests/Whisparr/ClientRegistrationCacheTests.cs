@@ -7,8 +7,8 @@ namespace WhisparrSync.Tests.Whisparr;
 
 // Each case asserts what a caller can observe: how many handlers the registration asked the factory
 // for, and whether a provider from a discarded registration still answers. A case reading the cache
-// itself would pass on a gateway that held one registration and used none of it.
-public sealed class GatewayRegistrationTests
+// itself would pass on a registry that held one registration and used none of it.
+public sealed class ClientRegistrationCacheTests
 {
     private const string SomeKey = "0123456789abcdef0123456789abcdef";
     private const string OtherKey = "fedcba9876543210fedcba9876543210";
@@ -20,15 +20,15 @@ public sealed class GatewayRegistrationTests
     {
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}");
         var askedFor = 0;
-        using var gateway = new WhisparrGateway(() =>
+        using var registry = TestWhisparrClient.RegistryOver(() =>
         {
             askedFor++;
             return handler;
         });
 
-        await ReadThroughAsync(gateway, SomeAddress, SomeKey);
+        await ReadThroughAsync(registry, SomeAddress, SomeKey);
         var afterFirst = askedFor;
-        await ReadThroughAsync(gateway, SomeAddress, SomeKey);
+        await ReadThroughAsync(registry, SomeAddress, SomeKey);
 
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal(afterFirst, askedFor);
@@ -41,15 +41,15 @@ public sealed class GatewayRegistrationTests
     {
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}");
         var askedFor = 0;
-        using var gateway = new WhisparrGateway(() =>
+        using var registry = TestWhisparrClient.RegistryOver(() =>
         {
             askedFor++;
             return handler;
         });
 
-        await ReadThroughAsync(gateway, SomeAddress, SomeKey);
+        await ReadThroughAsync(registry, SomeAddress, SomeKey);
         var afterFirst = askedFor;
-        await ReadThroughAsync(gateway, SomeAddress, OtherKey);
+        await ReadThroughAsync(registry, SomeAddress, OtherKey);
 
         Assert.True(askedFor > afterFirst, "a registration bound to the replaced key was reused");
     }
@@ -61,7 +61,7 @@ public sealed class GatewayRegistrationTests
     {
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}");
         var askedFor = 0;
-        using var gateway = new WhisparrGateway(() =>
+        using var registry = TestWhisparrClient.RegistryOver(() =>
         {
             askedFor++;
             return handler;
@@ -69,11 +69,11 @@ public sealed class GatewayRegistrationTests
 
         for (var pair = 1; pair <= 9; pair++)
         {
-            await ReadThroughAsync(gateway, AddressNumbered(pair), SomeKey);
+            await ReadThroughAsync(registry, AddressNumbered(pair), SomeKey);
         }
 
         var afterNinePairs = askedFor;
-        await ReadThroughAsync(gateway, AddressNumbered(1), SomeKey);
+        await ReadThroughAsync(registry, AddressNumbered(1), SomeKey);
 
         Assert.True(askedFor > afterNinePairs, "the least recently reached pair was kept");
     }
@@ -83,12 +83,12 @@ public sealed class GatewayRegistrationTests
     [Fact]
     public void ARegistrationAPairIsHoldingOutlivesTheCap()
     {
-        using var gateway = new WhisparrGateway();
+        using var registry = TestWhisparrClient.RegistryOver(WhisparrTransport.CreateHandler);
 
-        using var held = gateway.For(new WhisparrTarget(AddressNumbered(1), SomeKey));
+        using var held = registry.Reach(new WhisparrTarget(AddressNumbered(1), SomeKey));
         for (var pair = 2; pair <= 9; pair++)
         {
-            gateway.For(new WhisparrTarget(AddressNumbered(pair), SomeKey)).Dispose();
+            registry.Reach(new WhisparrTarget(AddressNumbered(pair), SomeKey)).Dispose();
         }
 
         Assert.NotNull(held.Api<WhisparrApi.IHistoryApi>());
@@ -100,26 +100,26 @@ public sealed class GatewayRegistrationTests
     [Fact]
     public void DisposalDiscardsEveryRegistrationAndRefusesAFurtherReach()
     {
-        var gateway = new WhisparrGateway();
-        var first = gateway.For(new WhisparrTarget(AddressNumbered(1), SomeKey));
-        var second = gateway.For(new WhisparrTarget(AddressNumbered(2), SomeKey));
+        var registry = TestWhisparrClient.RegistryOver(WhisparrTransport.CreateHandler);
+        var first = registry.Reach(new WhisparrTarget(AddressNumbered(1), SomeKey));
+        var second = registry.Reach(new WhisparrTarget(AddressNumbered(2), SomeKey));
         first.Dispose();
         second.Dispose();
 
-        gateway.Dispose();
+        registry.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => first.Api<WhisparrApi.IHistoryApi>());
         Assert.Throws<ObjectDisposedException>(() => second.Api<WhisparrApi.IHistoryApi>());
         Assert.Throws<ObjectDisposedException>(
-            () => gateway.For(new WhisparrTarget(AddressNumbered(3), SomeKey)));
+            () => registry.Reach(new WhisparrTarget(AddressNumbered(3), SomeKey)));
     }
 
     private static Uri AddressNumbered(int pair) => new($"http://whisparr{pair}:6969");
 
     private static async Task<WhisparrApi.IGetHistoryApiResponse> ReadThroughAsync(
-        WhisparrGateway gateway, Uri address, string apiKey)
+        GeneratedClientRegistry registry, Uri address, string apiKey)
     {
-        using var apis = gateway.For(new WhisparrTarget(address, apiKey));
+        using var apis = registry.Reach(new WhisparrTarget(address, apiKey));
         return await apis
             .Api<WhisparrApi.IHistoryApi>()
             .GetHistoryAsync(cancellationToken: TestContext.Current.CancellationToken);

@@ -1,7 +1,9 @@
 using System.Net.Mime;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Whisparr5.Net;
 using Whisparr5.Net.Client;
 using WhisparrSync.Contracts;
 
@@ -9,7 +11,8 @@ namespace WhisparrSync.Whisparr;
 
 // What every outbound request crosses. The bounds live here as one set, so an attempt's timeout, its
 // redirect cap and the size of answer that will be read are stated once.
-internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway, ILogger<WhisparrTransport> log)
+internal sealed class WhisparrTransport(
+    HttpClient http, GeneratedClientRegistry registry, ILogger<WhisparrTransport> log)
 {
     // The header the instance authenticates an API request with.
     internal const string ApiKeyHeader = "X-Api-Key";
@@ -55,6 +58,27 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     {
         ArgumentNullException.ThrowIfNull(client);
         client.Timeout = RequestTimeout;
+    }
+
+    // One registration of the generated Whisparr client. That client fixes its address and key at
+    // registration and both are settings a person edits, so the registry holds one per
+    // address-and-key pair rather than one per process. The redirect cap, the read bound and the
+    // target's budget are applied to every typed client the registration creates. None is the
+    // generated client's default.
+    internal static ServiceProvider Register(WhisparrTarget target, Func<HttpMessageHandler> handler)
+    {
+        var services = new ServiceCollection();
+        services.AddWhisparr5(new Whisparr5Options
+        {
+            BaseUrl = target.BaseAddress.ToString(),
+            ApiKey = target.ApiKey,
+            ConfigureHttpClient = builder => builder
+                .ConfigurePrimaryHttpMessageHandler(handler)
+                .AddHttpMessageHandler(static () => new BoundedResponseHandler(MaxResponseBytes))
+                .ConfigureHttpClient(client => client.Timeout = target.Budget),
+        });
+
+        return services.BuildServiceProvider();
     }
 
     // Certificate validation stays at its default, so a self-signed Whisparr reports as unreachable
@@ -132,8 +156,8 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     {
         try
         {
-            using var apis = gateway.For(target);
-            return WhisparrGateway.Answered(await call(apis).ConfigureAwait(false));
+            using var apis = registry.Reach(target);
+            return Answered(await call(apis).ConfigureAwait(false));
         }
         catch (AnswerTooLargeException beyond)
         {
@@ -146,6 +170,15 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
             };
         }
     }
+
+    // Status and body are taken as received. The generated accessor deserialises on exactly one
+    // status and answers null on every other, which would lose the difference between a refusal and
+    // an empty answer.
+    private static WhisparrResponse Answered(IApiResponse answered)
+        => new(
+            (int)answered.StatusCode,
+            answered.ContentHeaders?.ContentType?.ToString(),
+            answered.RawContent ?? string.Empty);
 
     // For a read whose rows are consumed as they arrive. The bounded send buffers a whole answer
     // within the read bound, which a list whose length grows with the library cannot be held in.
