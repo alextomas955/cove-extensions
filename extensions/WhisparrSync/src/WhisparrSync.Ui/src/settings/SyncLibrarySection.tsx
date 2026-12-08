@@ -192,9 +192,7 @@ function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number
       <CountRow label={syncSkippedLabel(counts.source)} value={counts.skipped} />
 
       <StatusText kind="muted">
-        {age === null
-          ? syncSkippedReason(counts.source)
-          : syncCountedSentence(age.text, counts.source)}
+        {age === null ? syncSkippedReason(counts.source) : syncCountedSentence(age, counts.source)}
       </StatusText>
     </div>
   );

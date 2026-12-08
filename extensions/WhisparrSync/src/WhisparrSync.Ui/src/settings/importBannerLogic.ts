@@ -56,7 +56,7 @@ export function passedOverLine(view: ImportBannerView | null, nowMs: number): st
   }
   const when =
     view.lastContainedAtUtc === null ? null : describeInstant(view.lastContainedAtUtc, nowMs);
-  return importsPassedOverSentence(view.recordsContained, when?.text ?? null);
+  return importsPassedOverSentence(view.recordsContained, when);
 }
 
 /**
