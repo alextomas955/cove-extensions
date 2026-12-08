@@ -10,18 +10,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
+  ADD_TO_WHISPARR_DID_NOT_TAKE,
   catalogueStillArriving,
   MISSING_PAGES,
   MONITORING_COULD_NOT_BE_READ,
+  NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  NO_INSTANCE_CONNECTED,
   NO_PROVIDER_ID_FOR_ENTITY,
   THE_METADATA_SOURCE,
+  WHISPARR_HOLDS_NO_ADD_DEFAULTS,
 } from "../common/ui/copy";
 import { scenesStillArriving } from "./missingIngestLogic";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { missingEntryChoice, type MissingEntryChoice } from "./missingEntryLogic";
-import { trackRefusal } from "./missingTrackLogic";
 import { fillNames } from "./missingStatesLogic";
-import type { WhisparrEntityKind } from "../wire";
+import type { MissingTrackOutcome, WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
 import { MissingGrid } from "./MissingGrid";
@@ -35,6 +38,18 @@ import { useMissingUrlState } from "./useMissingUrlState";
 const OFFER_NOT_READ: MissingEntryChoice = {
   rows: [],
   reason: MONITORING_COULD_NOT_BE_READ,
+};
+
+// What each answer to the add that tracks the entity's catalogue says, with its name slots still to
+// fill. Total by type, so an outcome added to the wire enum fails this build.
+const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
+  added: "",
+  noInstanceConnected: NO_INSTANCE_CONNECTED,
+  noIdentifier: NO_PROVIDER_ID_FOR_ENTITY,
+  noAddDefaults: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
+  noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  refused: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
 };
 
 export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>) {
@@ -140,7 +155,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             inFlight: track.kind === "inFlight",
             refusal:
               track.kind === "refused"
-                ? fillNames(trackRefusal(track.outcome), THE_METADATA_SOURCE, entityName)
+                ? fillNames(TRACK_REFUSAL[track.outcome], THE_METADATA_SOURCE, entityName)
                 : null,
           },
           onClearFilters: () => {
