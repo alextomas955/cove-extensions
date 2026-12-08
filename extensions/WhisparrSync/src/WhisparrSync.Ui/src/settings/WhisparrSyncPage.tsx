@@ -96,7 +96,7 @@ export function WhisparrSyncPage() {
         now={now}
         onCount={sync.count}
         sharedReason={sharedReason}
-        noConnection={sync.read?.refusal === "noInstanceConnected"}
+        noConnection={sync.noConnection}
         syncRunning={sync.syncRunning}
         starting={sync.starting}
         started={sync.started}
