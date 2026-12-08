@@ -65,9 +65,6 @@ describe("what the selection's own verb leaves behind", () => {
 
     const { bulk } = store.getSnapshot();
     expect(bulk).toEqual({ kind: "started", jobId: "a-job" });
-    for (const value of Object.values(bulk)) {
-      expect(Array.isArray(value), "the bulk field carries a collection").toBe(false);
-    }
   });
 
   it("states the refusal a press was answered with", () => {

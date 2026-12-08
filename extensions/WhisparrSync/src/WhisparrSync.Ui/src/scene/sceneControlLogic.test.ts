@@ -194,16 +194,7 @@ describe("a refusal is stated in one place", () => {
 });
 
 describe("a verb in flight", () => {
-  it("states the waiting reason on all four controls, not only the pressed one", () => {
-    expect(reasons("monitored", { acting: true })).toEqual([
-      WAITING_FOR_WHISPARR,
-      WAITING_FOR_WHISPARR,
-      WAITING_FOR_WHISPARR,
-      WAITING_FOR_WHISPARR,
-    ]);
-  });
-
-  it("states it in every state, so no state leaves one control pressable mid-flight", () => {
+  it("states the waiting reason on all four controls in every state, so none is pressable mid-flight", () => {
     for (const state of EVERY_STATE) {
       expect(reasons(state, { acting: true }), state).toEqual([
         WAITING_FOR_WHISPARR,

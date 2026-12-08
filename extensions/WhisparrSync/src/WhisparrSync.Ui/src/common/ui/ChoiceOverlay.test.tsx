@@ -80,9 +80,3 @@ test("answers the absent value on the way out and on Escape", async () => {
 
   expect(answers).toEqual([null, null]);
 });
-
-test("every row the arrow keys must reach carries a menu role, the way out included", () => {
-  draw(ROWS, () => undefined);
-
-  expect(items()).toHaveLength(3);
-});

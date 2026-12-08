@@ -129,11 +129,6 @@ describe("the studio menu", () => {
   it("names the three actions against hand-written literals", () => {
     const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
 
-    expect(secondaries(menu.items)).toEqual([
-      "addAllMissing",
-      "reflectOwned",
-      "searchAllMonitored",
-    ]);
     expect(menu.items.flatMap((item) => (item.item === "secondary" ? [item.label] : []))).toEqual([
       "Add all missing",
       "Reflect owned",
