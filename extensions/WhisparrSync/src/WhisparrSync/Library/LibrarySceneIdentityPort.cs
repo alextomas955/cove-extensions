@@ -19,7 +19,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     public async IAsyncEnumerable<string> SceneIdentities(
         MetadataSource source, [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
 
         var carried = db.Set<VideoRemoteId>()
             .AsNoTracking()
@@ -31,8 +31,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
 
         await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
         {
-            if (EndpointMatchGuard.SameSource(row.Endpoint, namespaced)
-                && !string.IsNullOrWhiteSpace(row.RemoteId))
+            if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             {
                 yield return row.RemoteId;
             }
@@ -46,7 +45,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveFolder);
 
-        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
 
         var carried = db.Set<VideoFile>()
             .AsNoTracking()
@@ -61,7 +60,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
 
         await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
         {
-            if (Offerable(row.Endpoint, row.RemoteId, namespaced))
+            if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             {
                 yield return new LibraryFileIdentity(NameOf(row.Path), row.RemoteId);
             }
@@ -83,7 +82,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         string coveRoot,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
         var prefix = PathCandidateGuard.Normalize(coveRoot).TrimEnd('/') + "/";
 
         var carried = db.Set<VideoFile>()
@@ -137,13 +136,13 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         IReadOnlyList<string> rootOrder,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
 
         // Offered before any folder, so an identifier the library holds no file for is registered
         // whatever the walk reaches afterwards. It links nothing: there is no folder to link.
         await foreach (var row in Placed().WithCancellation(ct).ConfigureAwait(false))
         {
-            if (row.Folder is null && Offerable(row.Endpoint, row.RemoteId, namespaced))
+            if (row.Folder is null && IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             {
                 yield return new LibrarySceneInFolder(null, row.RemoteId);
             }
@@ -198,7 +197,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
                 && string.Equals(identities.Current.Folder, folder, StringComparison.Ordinal))
             {
                 var row = identities.Current;
-                if (Offerable(row.Endpoint, row.RemoteId, namespaced))
+                if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
                 {
                     carriedHere = true;
                     yield return new LibrarySceneInFolder(folder, row.RemoteId);
@@ -274,17 +273,13 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
             .Distinct()
             .OrderBy(path => path);
 
-    private static bool Offerable(string endpoint, string? remoteId, string namespaced)
-        => EndpointMatchGuard.SameSource(endpoint, namespaced)
-            && !string.IsNullOrWhiteSpace(remoteId);
-
     // Derived as the library's scene count minus the videos an identity row names, because the
     // same-source rule cannot be expressed as a query. The rows arrive ordered by video, so a video
     // already counted is recognised from the one before it and the walk holds one row at a time.
     public async Task<int> CountUnidentifiedAsync(
         MetadataSource source, CancellationToken ct)
     {
-        var namespaced = await NamespacedFor(source, ct).ConfigureAwait(false);
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
         var scenes = await db.Set<Video>().AsNoTracking().CountAsync(ct).ConfigureAwait(false);
 
         var carried = db.Set<VideoRemoteId>()
@@ -299,8 +294,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
         {
             if (row.VideoId != counted
-                && EndpointMatchGuard.SameSource(row.Endpoint, namespaced)
-                && !string.IsNullOrWhiteSpace(row.RemoteId))
+                && IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             {
                 identified++;
                 counted = row.VideoId;
@@ -310,11 +304,5 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         // Never below zero. The two reads are separate statements, so a video deleted between them
         // would otherwise make the skipped count read as a negative number on the page.
         return Math.Max(0, scenes - identified);
-    }
-
-    private async Task<string> NamespacedFor(MetadataSource source, CancellationToken ct)
-    {
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        return IdentityEndpoint.PreferredFor(source, stored.MetadataProviderEndpoints);
     }
 }

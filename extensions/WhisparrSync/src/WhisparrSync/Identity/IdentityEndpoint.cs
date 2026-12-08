@@ -54,6 +54,20 @@ internal static class IdentityEndpoint
         return string.IsNullOrWhiteSpace(chosen) ? StandardFor(source) : chosen.Trim();
     }
 
+    // The endpoint spelling an identity row has to share a source with to name a scene in this one.
+    internal static async Task<string> NamespacedAsync(
+        OptionsStore options, MetadataSource source, CancellationToken ct)
+    {
+        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
+        return PreferredFor(source, stored.MetadataProviderEndpoints);
+    }
+
+    // A row under another source's namespace names nothing on the instance, and a blank identifier
+    // names nothing anywhere.
+    internal static bool Offers(string endpoint, string? remoteId, string namespaced)
+        => EndpointMatchGuard.SameSource(endpoint, namespaced)
+            && !string.IsNullOrWhiteSpace(remoteId);
+
     private static string StandardFor(MetadataSource source)
         => source == MetadataSource.StashDb ? StashDb : ThePornDb;
 }
