@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { EntityMonitoringView, MonitorRefusalKind } from "../wire";
 import {
@@ -359,6 +361,39 @@ describe("the verbs this build carries out", () => {
     if (item === undefined) throw new Error(`the menu offers no ${action} row`);
     return item;
   }
+
+  // Whether a route exists is a fact about the server that the browser cannot see: an item wired to
+  // a route nobody mounted posts into a 404, and a route with no item is a verb no reader can reach.
+  // Both read as nothing happening. The wire document is emitted from the shipped route
+  // registrations, so it is the one place that knows.
+  function mountedVerbs(): string[] {
+    const wireDocument = path.resolve(import.meta.dirname, "../../../../wire/openapi.json");
+    const document = JSON.parse(readFileSync(wireDocument, "utf8")) as {
+      paths: Record<string, Record<string, unknown>>;
+    };
+    return Object.entries(document.paths)
+      .filter(([, methods]) => "post" in methods)
+      .map(([route]) => /\/entity\/\{kind\}\/\{coveId\}\/([A-Za-z-]+)$/.exec(route)?.[1])
+      .filter((verb): verb is string => verb !== undefined)
+      .sort();
+  }
+
+  // Every verb a menu item reaches, over both kinds Whisparr holds an entry for, monitored or not.
+  function offeredVerbs(): string[] {
+    const verbs = new Set<string>();
+    for (const kind of ENTITY_KINDS) {
+      for (const monitored of [false, true]) {
+        for (const item of monitorMenu(view({ kind, present: true, monitored }), false).items) {
+          verbs.add(routeFor(item, monitored));
+        }
+      }
+    }
+    return [...verbs].sort();
+  }
+
+  it("reaches every verb the server mounts and no other", () => {
+    expect(offeredVerbs()).toEqual(mountedVerbs());
+  });
 
   it("carries reflect owned out at its own route", () => {
     const reflect = secondaryItem("reflectOwned");
