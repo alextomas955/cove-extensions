@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
@@ -53,7 +54,42 @@ public static class MonitoringBulkJob
 
         var outcomes = new List<MonitorBulkOutcome>(selected.Count);
 
-        return await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        var completed = await RunSelectionAsync(
+                selected,
+                scopes,
+                reach,
+                act,
+                MonitorRefusalKind.CallerMayNotReachThisEntity,
+                (coveId, refusal) =>
+                {
+                    outcomes.Add(new MonitorBulkOutcome(coveId, refusal));
+                    return UnitOutcomeFor(refusal);
+                },
+                progress,
+                ct)
+            .ConfigureAwait(false);
+
+        return completed ? MonitorBulkRun.Completed(outcomes) : MonitorBulkRun.Cancelled(outcomes);
+    }
+
+    // The per-id loop a deduplicated selection runs through, under System. An id outside the
+    // caller's reach is answered with unreached and never acted on. Settle takes each answer and
+    // says how its unit closes. Each refusal enum declares None first, as its zero, and None is the
+    // one answer that carries no message onto its unit. Answers false where a stop ended the run
+    // part way.
+    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
+        Justification = "Each parameter is a part the two selection runs differ in or hand through.")]
+    internal static Task<bool> RunSelectionAsync<TRefusal>(
+        IReadOnlyList<int> selected,
+        IServiceScopeFactory scopes,
+        AllowedSelection reach,
+        Func<IServiceProvider, int, CancellationToken, Task<TRefusal>> act,
+        TRefusal unreached,
+        Func<int, TRefusal, JobUnitOutcome> settle,
+        IJobProgress progress,
+        CancellationToken ct)
+        where TRefusal : struct, Enum
+        => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             try
             {
@@ -66,19 +102,19 @@ public static class MonitoringBulkJob
                     using var unit = progress.StartUnit(UnitOf(coveId));
                     var refusal = allowed.Contains(coveId)
                         ? await act(services, coveId, ct).ConfigureAwait(false)
-                        : MonitorRefusalKind.CallerMayNotReachThisEntity;
-                    outcomes.Add(new MonitorBulkOutcome(coveId, refusal));
-                    unit.Complete(UnitOutcomeFor(refusal), refusal == MonitorRefusalKind.None ? null : refusal.ToString());
+                        : unreached;
+                    unit.Complete(
+                        settle(coveId, refusal),
+                        refusal.Equals(default(TRefusal)) ? null : refusal.ToString());
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                return MonitorBulkRun.Cancelled(outcomes);
+                return false;
             }
 
-            return MonitorBulkRun.Completed(outcomes);
-        }).ConfigureAwait(false);
-    }
+            return true;
+        });
 
     // A null EntityId means the entity cannot be named on the instance at all.
     internal sealed record MonitorBulkAim(int? EntityId, MonitorRefusalKind Refusal);
