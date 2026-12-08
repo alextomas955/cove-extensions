@@ -38,9 +38,13 @@ import type {
   WhisparrEntityKind,
 } from "../wire";
 import { ConfirmDialog } from "@cove/runtime/components";
-import { countLineParts } from "./missingCountLogic";
-import { facetMenuRows, toggleFacetValue } from "./missingFacetLogic";
-import { monitorAllOffered, searchSettleDelayMs, sortOptionsFor } from "./missingToolbarLogic";
+import {
+  countLineParts,
+  facetMenuRows,
+  searchSettleDelayMs,
+  sortOptionsFor,
+  toggleFacetValue,
+} from "./missingToolbarLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
 
 // Cove's own list toolbar surface.
@@ -199,7 +203,10 @@ export function MissingToolbar({
           {ACTION_REFRESH}
         </button>
 
-        {catalogue === undefined || !monitorAllOffered(catalogue.kind) ? null : (
+        {/* A studio's and a performer's catalogue is bounded by the entity, so the server can walk
+            it. A tag's spans the library and is unbounded, so the control is absent rather than
+            disabled: nothing the reader can do would make it available. */}
+        {catalogue === undefined || catalogue.kind === "tag" ? null : (
           <button
             type="button"
             onClick={() => {
