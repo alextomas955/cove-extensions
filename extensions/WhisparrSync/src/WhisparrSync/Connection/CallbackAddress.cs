@@ -1,4 +1,5 @@
 using System.Globalization;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -38,7 +39,7 @@ public static class CallbackAddress
         var route = RouteFor(extensionId);
         if (string.IsNullOrWhiteSpace(editedAddress)
             || !Uri.TryCreate(editedAddress.Trim(), UriKind.Absolute, out var parsed)
-            || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
+            || !WhisparrTransport.IsAddressable(parsed))
         {
             return "";
         }
