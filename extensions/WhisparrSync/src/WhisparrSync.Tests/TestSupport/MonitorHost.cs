@@ -268,7 +268,9 @@ internal sealed class MonitorHost : IAsyncDisposable
 
         // The catalogue tab's add takes it, and a route parameter the container cannot resolve is
         // bound from the request body instead, which answers a route input guard something else.
-        builder.Services.AddSingleton(new InstanceCatalogueCache(TimeProvider.System));
+        // One instance for the routes and the page planner, as the host's one singleton is.
+        var catalogueCache = new InstanceCatalogueCache(TimeProvider.System);
+        builder.Services.AddSingleton(catalogueCache);
         host.Options = options;
         builder.Services.AddSingleton(options);
 
@@ -295,7 +297,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                     host.Identities, catalogues, new EntityNamePort(host._db)),
                 catalogues,
                 new OwnedScenePort(host._db),
-                new InstanceCatalogueCache(TimeProvider.System)));
+                catalogueCache));
 
         // Minimal-API binding resolves a handler's services before the handler runs, so a route a
         // case drives for its gate alone still needs one.
