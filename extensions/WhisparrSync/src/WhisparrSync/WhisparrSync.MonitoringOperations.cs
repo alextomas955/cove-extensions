@@ -62,7 +62,7 @@ public sealed partial class WhisparrSync
         IEntityIdentityPort identities,
         ILogger log,
         MonitorScope scope,
-        Func<AddDefaults, CancellationToken, Task<EntityAddDefaultsResolution>> composeAdd,
+        Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
         var (kind, coveId) = entity;

@@ -1,6 +1,7 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
@@ -16,6 +17,8 @@ public sealed class EntityRootStepTests
     private const string SecondRoot = "I:/Downloads/P";
 
     private static readonly string[] BothRoots = [FirstRoot, SecondRoot];
+
+    private static readonly AddDefaults RunWide = new(4, "/config/library");
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -33,7 +36,7 @@ public sealed class EntityRootStepTests
         var resolved = await ResolveAsync(
             new() { [FirstRoot] = atFirstRoot, [SecondRoot] = atSecondRoot }, asked);
 
-        Assert.Equal(Agreed(SecondRoot), resolved.InstanceRoot);
+        Assert.Equal(Agreed(SecondRoot), resolved.Defaults?.RootFolderPath);
         Assert.Equal([SecondRoot], asked);
     }
 
@@ -53,22 +56,22 @@ public sealed class EntityRootStepTests
         var first = await ResolveAsync(counts, asked);
         var second = await ResolveAsync(counts, asked);
 
-        Assert.Equal(Agreed(FirstRoot), first.InstanceRoot);
-        Assert.Equal(Agreed(FirstRoot), second.InstanceRoot);
+        Assert.Equal(Agreed(FirstRoot), first.Defaults?.RootFolderPath);
+        Assert.Equal(Agreed(FirstRoot), second.Defaults?.RootFolderPath);
         Assert.Equal([FirstRoot, FirstRoot], asked);
     }
 
     // Nothing to derive a root from is a different fact from a root the instance would not agree
     // to, so this is not a refusal and the caller keeps its run-wide value.
     [Fact]
-    public async Task AnEntityOwningNoFileAnswersNoRootAndNoRefusal()
+    public async Task AnEntityOwningNoFileKeepsTheRunWideRootAndIsNotRefused()
     {
         var asked = new List<string>();
 
         var resolved = await ResolveAsync(
             new() { [FirstRoot] = 0, [SecondRoot] = 0 }, asked);
 
-        Assert.Null(resolved.InstanceRoot);
+        Assert.Same(RunWide, resolved.Defaults);
         Assert.Equal(MonitorRefusalKind.None, resolved.Refusal);
         Assert.Empty(asked);
     }
@@ -76,14 +79,15 @@ public sealed class EntityRootStepTests
     [Fact]
     public async Task AChosenRootThatAgreedOnNothingIsRefused()
     {
-        var resolved = await EntityRootStep.ResolveAsync(
+        var resolved = await EntityRootStep.ComposeAsync(
+            RunWide,
             BothRoots,
             (coveRoot, _) => Task.FromResult(coveRoot == SecondRoot ? 883 : 2),
             (coveRoot, _) => Task.FromResult(
                 new AddressedFolder(null, FolderAgreementRefusal.NothingResolved, coveRoot, [])),
             TestCt);
 
-        Assert.Null(resolved.InstanceRoot);
+        Assert.Null(resolved.Defaults);
         Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, resolved.Refusal);
     }
 
@@ -92,9 +96,10 @@ public sealed class EntityRootStepTests
         => "/on-the-instance" + coveRoot[2..].Replace('/', '-');
 
     // Records which roots the agreement was asked about.
-    private static Task<EntityRoot> ResolveAsync(
+    private static Task<AddDefaultsResolution> ResolveAsync(
         Dictionary<string, int> counts, List<string> asked)
-        => EntityRootStep.ResolveAsync(
+        => EntityRootStep.ComposeAsync(
+            RunWide,
             BothRoots,
             (coveRoot, _) => Task.FromResult(counts[coveRoot]),
             (coveRoot, _) =>

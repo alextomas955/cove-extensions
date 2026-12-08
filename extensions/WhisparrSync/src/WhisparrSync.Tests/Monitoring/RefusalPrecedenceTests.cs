@@ -174,7 +174,7 @@ public sealed class RefusalPrecedenceTests
     // Answered by the one seam an add body's root is composed through, for an entity whose own
     // library root the instance agreed no spelling for.
     private static async Task<MonitorRefusalKind> TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync()
-        => (await EntityAddDefaults.ComposeAsync(
+        => (await EntityRootStep.ComposeAsync(
             new AddDefaults(4, "/config/library"),
             ["G:/Downloads/P"],
             (_, _) => Task.FromResult(1),
