@@ -344,8 +344,8 @@ public sealed partial class WhisparrSync
 
         // Null where no instance was reached to aim at, which the summary states as an absence
         // rather than as a run that linked nothing.
-        internal MonitorBulkLinking? Summary => _aimed
-            ? new MonitorBulkLinking(
+        internal LinkedTally? Summary => _aimed
+            ? new LinkedTally(
                 _skipped,
                 _filesAttached,
                 _foldersRefused,
@@ -353,7 +353,7 @@ public sealed partial class WhisparrSync
                 _entriesLeftUnderAnotherRoot,
                 _rootsCouldNotBeRead,
                 _filesWithoutAnEntry,
-                _filesRefused)
+                NotRecorded: _filesRefused)
             : null;
 
         internal async Task LinkAsync(

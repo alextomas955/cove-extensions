@@ -4,7 +4,6 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Jobs;
 
@@ -15,19 +14,6 @@ namespace WhisparrSync.Jobs;
 /// </remarks>
 public sealed record MonitorBulkBatch(
     string EntityType, MonitorBulkVerb? Verb, MonitorScope? Scope, int[] EntityIds);
-
-// The hard-link setting is the instance's, not the entity's, so a batch is skipped whole or acts
-// whole and the reason is one for the run. Counts and one entry per library root, never one entry
-// per entity or per file.
-internal sealed record MonitorBulkLinking(
-    ReflectOwnedSkipReason? Skipped,
-    int FilesAttached,
-    int FoldersRefused,
-    IReadOnlyList<FolderAddressRefusal>? AddressRefusals = null,
-    int EntriesLeftUnderAnotherRoot = 0,
-    bool RootsCouldNotBeRead = false,
-    int FilesWithoutAnEntry = 0,
-    int FilesRefused = 0);
 
 /// <summary>
 /// The bulk monitoring job's id, its (de)serialization onto the host's string-only parameter map,
@@ -263,7 +249,7 @@ public static class MonitoringBulkJob
     // per-entity answers are the run's own units.
     // The linking work is reported apart from the monitor outcomes, because a monitor that took
     // while linking was passed over is not a refused monitor.
-    internal static string SummaryOf(MonitorBulkRun run, MonitorBulkLinking? linking = null)
+    internal static string SummaryOf(MonitorBulkRun run, LinkedTally? linking = null)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -278,23 +264,10 @@ public static class MonitoringBulkJob
 
         return string.Create(
                 CultureInfo.InvariantCulture, $"{applied} applied, {refused} refused{ending}.")
-            + (linking is { } linked ? " " + LinkingIn(linked) : string.Empty);
+            + (linking is { } linked
+                ? " " + ReflectOwnedJob.LineFor(linked, cancelled: false)
+                : string.Empty);
     }
-
-    // Composed by the same member a single entity's run is, so a selection cannot say something
-    // different about the same linking work.
-    private static string LinkingIn(MonitorBulkLinking linking)
-        => ReflectOwnedJob.LineFor(
-            new LinkedTally(
-                linking.Skipped,
-                linking.FilesAttached,
-                linking.FoldersRefused,
-                linking.AddressRefusals,
-                linking.EntriesLeftUnderAnotherRoot,
-                linking.RootsCouldNotBeRead,
-                linking.FilesWithoutAnEntry,
-                NotRecorded: linking.FilesRefused),
-            cancelled: false);
 
     // Every member is named and there is no discard arm, so a refusal kind added later stops the
     // build rather than arriving under whichever outcome a fallthrough chose.
