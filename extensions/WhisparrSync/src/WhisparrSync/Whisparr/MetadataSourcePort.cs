@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Whisparr;
@@ -50,7 +52,7 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
             return null;
         }
 
-        if (WhisparrPayloadReader.MetadataSourceIn(answered) is not { } reading)
+        if (MetadataSourceIn(answered) is not { } reading)
         {
             return null;
         }
@@ -61,5 +63,36 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
         }
 
         return reading.Source;
+    }
+
+    // The scene source a metadata source answer names, and whether the instance has locked it.
+    // Null where the answer is not one, or names a source this product does not read.
+    private static (MetadataSource Source, bool Locked)? MetadataSourceIn(WhisparrResponse answered)
+    {
+        if (answered.Outcome() is not MonitorRefusalKind.None
+            || WhisparrPayloadReader.ObjectIn(answered.Body) is not { } body)
+        {
+            return null;
+        }
+
+        var locked = WhisparrPayloadReader.Flag(body, "locked") == true;
+        return SourceNamed(body["sceneMetadataSource"]) is { } source ? (source, locked) : null;
+    }
+
+    private static MetadataSource? SourceNamed(JsonNode? member)
+    {
+        if (member is not JsonValue value || !value.TryGetValue<string>(out var named))
+        {
+            return null;
+        }
+
+        if (string.Equals(named, "stashDb", StringComparison.OrdinalIgnoreCase))
+        {
+            return MetadataSource.StashDb;
+        }
+
+        return string.Equals(named, "tpdb", StringComparison.OrdinalIgnoreCase)
+            ? MetadataSource.ThePornDb
+            : null;
     }
 }

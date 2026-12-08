@@ -359,4 +359,14 @@ internal static class WhisparrBodyProjector
         ArgumentException.ThrowIfNullOrWhiteSpace(defaults.RootFolderPath);
         ArgumentOutOfRangeException.ThrowIfLessThan(defaults.QualityProfileId, 1);
     }
+
+    // Whether the quality the instance answered for a file it was asked to read is a reading of that
+    // file. The submit that attaches the file requires a quality, and the instance is handed the
+    // unknown quality when it is asked to read one. It answers that one back unchanged where it read
+    // none, so the value it was given is the one answer that states nothing.
+    internal static bool StatesAQuality(JsonObject quality)
+        => quality["quality"] is JsonObject named
+            && named["id"] is JsonValue id
+            && id.TryGetValue<int>(out var value)
+            && value != UnknownQualityId;
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -187,9 +188,11 @@ public sealed class MonitorBodyPinTests
             absent.Select(member => member.Key).Order());
 
         Assert.Equal(
-            MonitorScope.FutureScenes, WhisparrPayloadReader.ScopeIn(WhisparrEntityKind.Studio, set));
+            MonitorScope.FutureScenes,
+            MonitoringProjector.ScopeIn(WhisparrEntityKind.Studio, monitored: true, set.ToJsonString()));
         Assert.Equal(
-            MonitorScope.AllScenes, WhisparrPayloadReader.ScopeIn(WhisparrEntityKind.Studio, absent));
+            MonitorScope.AllScenes,
+            MonitoringProjector.ScopeIn(WhisparrEntityKind.Studio, monitored: true, absent.ToJsonString()));
     }
 
     // Measured on the pinned build: a just-added entity reports a catalogue of zero before anything

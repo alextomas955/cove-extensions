@@ -73,8 +73,15 @@ internal static class WebhookProjector
                 source,
                 path,
                 LongAt(file, "size"),
-                source is { } read ? WhisparrPayloadReader.WebhookRemoteId(body, read) : null));
+                source is { } read ? RemoteId(body, read) : null));
     }
+
+    // The webhook's movie carries no foreign id. It names the scene under the member of the source
+    // the instance reads, and only that member identifies it.
+    private static string? RemoteId(JsonObject body, MetadataSource source)
+        => WhisparrPayloadReader.RemoteId(
+            body["movie"] as JsonObject,
+            source == MetadataSource.ThePornDb ? "tpdbId" : "stashId");
 
     private static JsonObject? ObjectAt(JsonObject? parent, string name)
         => parent?[name] as JsonObject;
