@@ -6,7 +6,7 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Tests.Scene;
 
 // The refusal order is fixed: no connection, then no identity or several identities, then an
-// absent capability, then no entry, then not monitoring. Each case sets up the step under test
+// absent capability, then no entry. Each case sets up the step under test
 // together with every step beneath it, so a handler asking in another order answers a refusal
 // further down and fails.
 public sealed class SceneRefusalPrecedenceTests
@@ -84,10 +84,9 @@ public sealed class SceneRefusalPrecedenceTests
         Assert.NotEqual(SceneRefusalKind.NoIdentityInThisNamespace, result.Refusal);
     }
 
-    // An instance holding no entry holds no flag either, so a handler reading the flag first
-    // answers not monitoring for a scene the instance never named.
+    // An instance holding no entry holds no identifier for the command to name.
     [Fact]
-    public async Task NoEntryOutranksNotMonitoring()
+    public async Task NoEntryIsTheLastStepAndSendsNothing()
     {
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, MonitorHost.StoredEndpoint, SceneId);
@@ -99,23 +98,6 @@ public sealed class SceneRefusalPrecedenceTests
 
         Assert.Equal(SceneRefusalKind.WhisparrHasNoEntryForScene, result.Refusal);
         Assert.False(result.SearchIsWithWhisparr);
-        Assert.Empty(host.Client.Acting);
-    }
-
-    [Fact]
-    public async Task NotMonitoringIsTheLastStepAndStillSendsNothing()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, MonitorHost.StoredEndpoint, SceneId);
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            MonitorHost.Json(200, """[{"id":812,"monitored":false}]"""));
-
-        var result = await host.SceneActionAsync(coveId, Search);
-
-        Assert.Equal(SceneRefusalKind.WhisparrIsNotMonitoringThisScene, result.Refusal);
-        Assert.False(result.SearchIsWithWhisparr);
-        Assert.Single(host.Client.SceneStatuses);
         Assert.Empty(host.Client.Acting);
     }
 

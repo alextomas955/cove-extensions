@@ -89,7 +89,7 @@ public sealed partial class WhisparrSync
                     sceneCards,
                     sceneCt).ConfigureAwait(false),
                 SceneBatchVerb.Search => await SearchSceneResolvedAsync(
-                    coveId, resolved, exclusions, whisparr, sceneCards, sceneCt)
+                    coveId, resolved, exclusions, monitoredOnly: true, whisparr, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.Exclude => await ExcludeSceneResolvedAsync(
                     coveId, resolved, whisparr, sceneCards, sceneCt)
