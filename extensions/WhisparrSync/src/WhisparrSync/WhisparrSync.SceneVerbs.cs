@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -34,16 +35,17 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             await AddSceneResolvedAsync(
-                coveId, known: null, whisparr, sceneCards, scopes, ct)
+                coveId, known: null, selection: null, whisparr, sceneCards, scopes, ct)
                 .ConfigureAwait(false));
     }
 
     // Reached by the route once it has checked the tier, and by a batch run that carries no
-    // principal of its own. With known supplied the instance is not resolved again, so a selection
-    // costs one stored read rather than one per scene.
+    // principal of its own. With known and selection supplied neither the instance nor the
+    // exclusion list is read again, so a selection costs one read of each rather than one per scene.
     private static async Task<SceneActionResult> AddSceneResolvedAsync(
         int coveId,
         MonitoringTarget? known,
+        SceneExclusionReading? selection,
         WhisparrAccess whisparr,
         ILibraryCardIdentityPort sceneCards,
         IServiceScopeFactory scopes,
@@ -56,6 +58,12 @@ public sealed partial class WhisparrSync
         if (ground is null)
         {
             return ActionRefused(refusal);
+        }
+
+        if (await ExclusionRefusalAsync(ground.Resolved, selection, log, ct).ConfigureAwait(false)
+            is var excluded and not SceneRefusalKind.None)
+        {
+            return ActionRefused(excluded);
         }
 
         if (ground.Row.State != MissingSceneState.NotAdded)
@@ -115,7 +123,7 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             await SetSceneMonitoringResolvedAsync(
-                monitored: true, coveId, known: null, whisparr, sceneCards, ct)
+                monitored: true, coveId, known: null, selection: null, whisparr, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
@@ -140,7 +148,7 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             await SetSceneMonitoringResolvedAsync(
-                monitored: false, coveId, known: null, whisparr, sceneCards, ct)
+                monitored: false, coveId, known: null, selection: null, whisparr, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
@@ -272,13 +280,14 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             await SearchSceneResolvedAsync(
-                coveId, known: null, whisparr, sceneCards, ct)
+                coveId, known: null, selection: null, whisparr, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
     private static async Task<SceneActionResult> SearchSceneResolvedAsync(
         int coveId,
         MonitoringTarget? known,
+        SceneExclusionReading? selection,
         WhisparrAccess whisparr,
         ILibraryCardIdentityPort sceneCards,
         CancellationToken ct)
@@ -290,6 +299,12 @@ public sealed partial class WhisparrSync
         if (ground is null)
         {
             return ActionRefused(refusal);
+        }
+
+        if (await ExclusionRefusalAsync(ground.Resolved, selection, log, ct).ConfigureAwait(false)
+            is var excluded and not SceneRefusalKind.None)
+        {
+            return ActionRefused(excluded);
         }
 
         if (ground.Row.State == MissingSceneState.NotAdded)

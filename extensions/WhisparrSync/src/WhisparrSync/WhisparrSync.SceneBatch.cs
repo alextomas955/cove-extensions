@@ -11,6 +11,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -99,6 +100,9 @@ public sealed partial class WhisparrSync
 
         var target = new BatchTarget();
 
+        // Read on the first scene an add, a monitor or a search reaches, and kept for the rest.
+        SceneExclusionReading? exclusions = null;
+
         var run = batch.Verb is { } verb
             ? await SceneBatchJob.RunAsync(
                     batch.CoveIds, scopes, ReachAsync, ActOnOneAsync, progress, ct)
@@ -131,17 +135,25 @@ public sealed partial class WhisparrSync
             var whisparr = services.GetRequiredService<WhisparrAccess>();
             var sceneCards = services.GetRequiredService<ILibraryCardIdentityPort>();
 
+            if (verb is SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search)
+            {
+                exclusions ??= await ReadSelectionExclusionsAsync(
+                    batch.CoveIds, resolved, sceneCards, whisparr.Log, sceneCt)
+                    .ConfigureAwait(false);
+            }
+
             // The same verbs the single-scene routes reach, so a selection cannot behave
             // differently from a click. A refusal is answered per scene and the run carries on.
             var acted = verb switch
             {
                 SceneBatchVerb.Add => await AddSceneResolvedAsync(
-                    coveId, resolved, whisparr, sceneCards, scopes, sceneCt)
+                    coveId, resolved, exclusions, whisparr, sceneCards, scopes, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.Monitor => await SetSceneMonitoringResolvedAsync(
                     monitored: true,
                     coveId,
                     resolved,
+                    exclusions,
                     whisparr,
                     sceneCards,
                     sceneCt).ConfigureAwait(false),
@@ -149,11 +161,12 @@ public sealed partial class WhisparrSync
                     monitored: false,
                     coveId,
                     resolved,
+                    selection: null,
                     whisparr,
                     sceneCards,
                     sceneCt).ConfigureAwait(false),
                 SceneBatchVerb.Search => await SearchSceneResolvedAsync(
-                    coveId, resolved, whisparr, sceneCards, sceneCt)
+                    coveId, resolved, exclusions, whisparr, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.Exclude => await ExcludeSceneResolvedAsync(
                     coveId, resolved, whisparr, sceneCards, sceneCt)

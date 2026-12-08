@@ -123,6 +123,7 @@ public sealed class SceneSearchReadBackTests
             [
                 nameof(IWhisparrClient.ReadMetadataSourceAsync),
                 nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+                nameof(IWhisparrClient.FindSceneExclusionAsync),
                 nameof(IWhisparrClient.SearchSceneAsync),
                 nameof(IWhisparrClient.ReadCommandAsync),
             ],
