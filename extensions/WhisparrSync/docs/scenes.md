@@ -92,7 +92,8 @@ separate flag for one, so a second control would send the same thing under anoth
 mistake is fixed there, and you do not have to go into Whisparr's own settings for it.
 
 While a scene is excluded, Add, Monitor and Search now are unavailable and say why. Your Whisparr
-will not act on an excluded scene.
+itself would still act on an excluded scene, so Cove refuses these three for it, on the tab and in a
+selection.
 
 **An exclusion Cove creates carries the scene's identifier as its name.** In your Whisparr's own
 exclusion list the row reads `Scene <identifier>` rather than the scene's title. The row is correct
@@ -104,15 +105,15 @@ point that it could send instead.
 A control that cannot act is disabled and carries its own reason. Hover it, or read it with a screen
 reader, and the reason is the second half of the control's name. Cove gives one reason, not several.
 
-| What you read                                                                                             | When                                                                 |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Whisparr already holds this scene, so there is nothing to add.                                            | On Add, once your Whisparr holds the scene.                          |
-| Whisparr has no entry for this scene, so there is nothing to monitor. Add it first.                       | On Monitor, while your Whisparr has no entry.                        |
-| Whisparr has no entry for this scene, so there is nothing to search for. Add it first.                    | On Search now, while your Whisparr has no entry.                     |
-| Whisparr only looks for a scene it is monitoring, so nothing was sent. Monitor it first.                  | On Search now, on a scene your Whisparr holds and is not monitoring. |
-| This scene is on Whisparr's exclusion list, so Whisparr will not act on it. Remove the exclusion first.   | On Add, Monitor and Search now, on an excluded scene.                |
-| Cove could not read what Whisparr monitors for this. That is not the same as Whisparr monitoring nothing. | On all four, while the state is unknown.                             |
-| Waiting for Whisparr to answer the last thing you asked for.                                              | On all four, while any one press is on its way.                      |
+| What you read                                                                                                   | When                                                                 |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Whisparr already holds this scene, so there is nothing to add.                                                  | On Add, once your Whisparr holds the scene.                          |
+| Whisparr has no entry for this scene, so there is nothing to monitor. Add it first.                             | On Monitor, while your Whisparr has no entry.                        |
+| Whisparr has no entry for this scene, so there is nothing to search for. Add it first.                          | On Search now, while your Whisparr has no entry.                     |
+| Whisparr only looks for a scene it is monitoring, so nothing was sent. Monitor it first.                        | On Search now, on a scene your Whisparr holds and is not monitoring. |
+| This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene.                |
+| Cove could not read what Whisparr monitors for this. That is not the same as Whisparr monitoring nothing.       | On all four, while the state is unknown.                             |
+| Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.                      |
 
 A press that fails states its reason beneath the controls. The controls return to pressable, so you
 can fix the instance and press again. After a refused Add, Add stays unavailable with the same reason
@@ -185,7 +186,8 @@ counts:
 - **Failed** is a scene your Whisparr declined, or one the request did not reach it for.
 - **Skipped** is a scene passed over for a stated reason: no instance connected, a scene your Cove
   account cannot see, no usable link, your Whisparr offering no quality profile or no library root, a
-  scene it already holds, a scene it has no entry for, or a scene it is not monitoring.
+  scene it already holds, a scene it has no entry for, a scene it is not monitoring, or, for Add,
+  Monitor and Search now, a scene on its exclusion list.
 
 Nothing is sent to Whisparr for a scene your Cove account cannot see.
 

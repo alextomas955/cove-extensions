@@ -172,7 +172,7 @@ public static class SceneBatchJob
     // Every member is named, so a refusal kind added without an arm throws rather than arriving
     // under whichever count a fallthrough chose.
     // An instance that already holds the scene is neither applied nor refused. An instance holding
-    // no entry, or one it is not monitoring, is refused: the verb was not applied.
+    // no entry, one it is not monitoring, or one it excludes, is refused: the verb was not applied.
     private static SceneBatchTally TallyFor(SceneRefusalKind refusal)
         => refusal switch
         {
@@ -188,7 +188,8 @@ public static class SceneBatchJob
                 or SceneRefusalKind.InstanceOffersNoRootFolder
                 or SceneRefusalKind.NoAgreedRootForThisEntity
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
-                or SceneRefusalKind.WhisparrIsNotMonitoringThisScene => SceneBatchTally.Refused,
+                or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
+                or SceneRefusalKind.SceneIsExcluded => SceneBatchTally.Refused,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no count written down for it."),
         };
@@ -210,7 +211,8 @@ public static class SceneBatchJob
                 or SceneRefusalKind.NoAgreedRootForThisEntity
                 or SceneRefusalKind.WhisparrAlreadyHoldsThisScene
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
-                or SceneRefusalKind.WhisparrIsNotMonitoringThisScene => JobUnitOutcome.Skipped,
+                or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
+                or SceneRefusalKind.SceneIsExcluded => JobUnitOutcome.Skipped,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
         };

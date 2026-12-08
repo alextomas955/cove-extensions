@@ -155,6 +155,7 @@ public sealed partial class WhisparrSync
         bool monitored,
         int coveId,
         MonitoringTarget? known,
+        SceneExclusionReading? selection,
         WhisparrAccess whisparr,
         ILibraryCardIdentityPort sceneCards,
         CancellationToken ct)
@@ -166,6 +167,15 @@ public sealed partial class WhisparrSync
         if (ground is null)
         {
             return ActionRefused(refusal);
+        }
+
+        // Only the monitoring direction is refused: an unmonitor stops the instance wanting the
+        // scene, which the exclusion asks for too.
+        if (monitored
+            && await ExclusionRefusalAsync(ground.Resolved, selection, log, ct).ConfigureAwait(false)
+                is var excluded and not SceneRefusalKind.None)
+        {
+            return ActionRefused(excluded);
         }
 
         if (ground.Row.State == MissingSceneState.NotAdded)
@@ -240,18 +250,86 @@ public sealed partial class WhisparrSync
             : (null, SceneRefusalKind.DidNotReachWhisparr);
     }
 
+    private static Task<SceneExclusionLookup> FindExclusionAsync(
+        SceneVerbTarget resolved,
+        ILogger log,
+        CancellationToken ct)
+        => ContainedExclusionReadAsync(
+            () => resolved.Target.Instance.FindSceneExclusionAsync(resolved.RemoteId, ct),
+            resolved.Target,
+            SceneExclusionLookup.DidNotComplete,
+            log,
+            ct);
+
+    // An add, a monitor and a search are refused on an excluded scene, because the instance would
+    // take each of them. A selection passes the list it read once for the whole run; a single
+    // scene reads the list for itself. A list that did not arrive whole refuses the verb, since it
+    // cannot say the scene is not excluded.
+    private static async Task<SceneRefusalKind> ExclusionRefusalAsync(
+        SceneVerbTarget resolved,
+        SceneExclusionReading? selection,
+        ILogger log,
+        CancellationToken ct)
+    {
+        bool readCompleted;
+        bool excluded;
+        if (selection is not null)
+        {
+            readCompleted = selection.ReadCompleted;
+            excluded = selection.Excluded.Contains(resolved.RemoteId);
+        }
+        else
+        {
+            var held = await FindExclusionAsync(resolved, log, ct).ConfigureAwait(false);
+            readCompleted = held.ReadCompleted;
+            excluded = held.ExclusionId is not null;
+        }
+
+        if (!readCompleted)
+        {
+            return SceneRefusalKind.DidNotReachWhisparr;
+        }
+
+        return excluded ? SceneRefusalKind.SceneIsExcluded : SceneRefusalKind.None;
+    }
+
+    // One exclusion read for a whole selection rather than one per scene in it. The identifiers
+    // stay in this process: the list is read whole and reduced here.
+    private static async Task<SceneExclusionReading> ReadSelectionExclusionsAsync(
+        IReadOnlyList<int> coveIds,
+        MonitoringTarget target,
+        ILibraryCardIdentityPort sceneCards,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (target.Source is not { } source)
+        {
+            return SceneExclusionReading.DidNotComplete;
+        }
+
+        var identities = await sceneCards.ResolveAsync(coveIds, source, ct).ConfigureAwait(false);
+
+        return await ContainedExclusionReadAsync(
+            () => target.Instance.ReduceExclusionsAsync(
+                [.. identities.Select(identity => identity.RemoteId)], ct),
+            target,
+            SceneExclusionReading.DidNotComplete,
+            log,
+            ct).ConfigureAwait(false);
+    }
+
     // Contained the way every other request off this surface is: a read that raised produced no
     // whole answer, which is not the same as a list naming no exclusion.
-    private static async Task<SceneExclusionLookup> FindExclusionAsync(
-        SceneVerbTarget resolved,
+    private static async Task<T> ContainedExclusionReadAsync<T>(
+        Func<Task<T>> read,
+        MonitoringTarget target,
+        T dropped,
         ILogger log,
         CancellationToken ct)
     {
         try
         {
-            return await resolved.Target.Instance.FindSceneExclusionAsync(
-                resolved.RemoteId, ct)
-                .ConfigureAwait(false);
+            return await read().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -263,8 +341,8 @@ public sealed partial class WhisparrSync
             WhisparrSyncLog.MonitoringRequestContained(
                 log,
                 WhisparrSyncLog.Classify(failure),
-                resolved.Target.Binding.BaseAddress.Host);
-            return SceneExclusionLookup.DidNotComplete;
+                target.Binding.BaseAddress.Host);
+            return dropped;
         }
     }
 }

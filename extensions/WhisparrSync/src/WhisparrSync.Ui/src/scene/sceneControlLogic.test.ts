@@ -342,6 +342,7 @@ const EVERY_REFUSAL: readonly SceneRefusalKind[] = [
   "whisparrHasNoEntryForScene",
   "whisparrAlreadyHoldsThisScene",
   "whisparrIsNotMonitoringThisScene",
+  "sceneIsExcluded",
 ];
 
 describe("every refusal the server can answer reaches somewhere", () => {
@@ -353,13 +354,14 @@ describe("every refusal the server can answer reaches somewhere", () => {
         controls.statusLine !== null ||
         controls.add.reason !== SCENE_IS_ALREADY_IN_WHISPARR;
 
-      // The three members naming a state say nothing of their own: the re-read that follows every
-      // verb puts that state on the chip and on the control reasons.
+      // The members naming a state say nothing of their own: the re-read that follows every verb
+      // puts that state on the chip and on the control reasons.
       const theFactsSayIt = [
         "none",
         "whisparrHasNoEntryForScene",
         "whisparrAlreadyHoldsThisScene",
         "whisparrIsNotMonitoringThisScene",
+        "sceneIsExcluded",
       ].includes(kind);
 
       expect(stated, kind).toBe(!theFactsSayIt);

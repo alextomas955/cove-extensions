@@ -4023,7 +4023,8 @@
           "noAgreedRootForThisEntity",
           "whisparrHasNoEntryForScene",
           "whisparrAlreadyHoldsThisScene",
-          "whisparrIsNotMonitoringThisScene"
+          "whisparrIsNotMonitoringThisScene",
+          "sceneIsExcluded"
         ]
       },
       "SyncEnqueued": {

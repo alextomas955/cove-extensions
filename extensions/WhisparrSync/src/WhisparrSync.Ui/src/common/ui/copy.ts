@@ -278,7 +278,7 @@ export const SCENE_IS_ALREADY_IN_WHISPARR = "Whisparr already holds this scene."
 
 /** Why the other three controls are unavailable on an excluded scene. */
 export const SCENE_IS_ON_THE_EXCLUSION_LIST =
-  "This scene is excluded in Whisparr. Remove the exclusion first.";
+  "This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first.";
 
 /** What confirms a search, read back off the instance by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR =

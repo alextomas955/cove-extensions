@@ -247,6 +247,34 @@ public sealed class SceneBatchJobTests
             progress.Units);
     }
 
+    // The instance would take all three on a scene it excludes, so the run is what keeps the
+    // exclusion. Each row is one the verb would otherwise act on.
+    [Theory]
+    [InlineData("add", NoSceneRow)]
+    [InlineData("monitor", """[{"id":812,"monitored":false}]""")]
+    [InlineData("search", """[{"id":812,"monitored":true}]""")]
+    public async Task AnExcludedSceneIsRefusedUnsent(string verb, string row)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Excluded.Add(SceneId);
+        var coveId = await SeedSceneAsync(host, row);
+
+        await EnqueueAsync(host, verb, coveId);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Empty(host.Client.Acting);
+        Assert.Equal(
+            [
+                new ReportedUnit(
+                    coveId.ToString(CultureInfo.InvariantCulture),
+                    JobUnitOutcome.Skipped,
+                    nameof(SceneRefusalKind.SceneIsExcluded),
+                    Disposed: true),
+            ],
+            progress.Units);
+    }
+
     // The run acts elevated, so the only thing that keeps an account off a scene it cannot see is
     // the caller copied at the request.
     [Fact]

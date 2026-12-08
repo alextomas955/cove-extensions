@@ -89,6 +89,13 @@ public enum SceneRefusalKind
     /// find nothing whatever the indexers hold.
     /// </remarks>
     WhisparrIsNotMonitoringThisScene,
+
+    /// <summary>The scene is on the instance's exclusion list, so nothing was sent.</summary>
+    /// <remarks>
+    /// Answered for an add, a monitor and a search. The instance itself would act on all three, so
+    /// the exclusion holds only because Cove refuses them.
+    /// </remarks>
+    SceneIsExcluded,
 }
 
 /// <summary>What one selection of scenes is asked to do.</summary>
