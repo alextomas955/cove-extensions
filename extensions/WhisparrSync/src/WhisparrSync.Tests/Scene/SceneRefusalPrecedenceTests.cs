@@ -27,7 +27,7 @@ public sealed class SceneRefusalPrecedenceTests
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(endpoint: null, remoteId: null);
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            MonitorHost.Json(200, "[]"));
+            RecordingWhisparrClient.Json(200, "[]"));
 
         var result = await host.SceneActionAsync(coveId, Search);
 
@@ -76,7 +76,7 @@ public sealed class SceneRefusalPrecedenceTests
         await host.AddSceneIdentityAsync(coveId, MonitorHost.StoredEndpoint, SceneId);
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            MonitorHost.Json(200, "[]"));
+            RecordingWhisparrClient.Json(200, "[]"));
 
         var result = await host.SceneActionAsync(coveId, Search);
 
@@ -91,7 +91,7 @@ public sealed class SceneRefusalPrecedenceTests
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            MonitorHost.Json(200, "[]"));
+            RecordingWhisparrClient.Json(200, "[]"));
 
         var result = await host.SceneActionAsync(coveId, Search);
 

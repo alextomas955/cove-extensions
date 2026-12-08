@@ -102,7 +102,7 @@ public sealed class MissingEntryTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.TrackStudioCatalogueAsync),
-            MonitorHost.Json(201, MonitorHost.AddedStudio));
+            RecordingWhisparrClient.Json(201, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -145,7 +145,7 @@ public sealed class MissingEntryTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.TrackStudioCatalogueAsync),
-            MonitorHost.Json(201, MonitorHost.AddedStudio));
+            RecordingWhisparrClient.Json(201, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

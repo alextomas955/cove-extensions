@@ -69,10 +69,10 @@ public sealed class SceneSearchReadBackTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.SearchSceneAsync),
-                MonitorHost.Json(201, CommandRow(CommandOnTheInstance)))
+                RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
-                MonitorHost.Json(200, CommandRow(CommandOnTheInstance + 1)));
+                RecordingWhisparrClient.Json(200, CommandRow(CommandOnTheInstance + 1)));
 
         var result = await host.SceneActionAsync(coveId, Search);
 
@@ -87,7 +87,7 @@ public sealed class SceneSearchReadBackTests
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
             nameof(IWhisparrClient.SearchSceneAsync),
-            MonitorHost.Json(201, CommandRowWithNoReadableId));
+            RecordingWhisparrClient.Json(201, CommandRowWithNoReadableId));
 
         var result = await host.SceneActionAsync(coveId, Search);
 
@@ -103,7 +103,7 @@ public sealed class SceneSearchReadBackTests
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
             nameof(IWhisparrClient.SearchSceneAsync),
-            MonitorHost.Json(201, CommandRow(CommandOnTheInstance)));
+            RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)));
         host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
 
         var result = await host.SceneActionAsync(coveId, Search);
@@ -161,7 +161,7 @@ public sealed class SceneSearchReadBackTests
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
             nameof(IWhisparrClient.SearchSceneAsync),
-            MonitorHost.Json(201, CommandRowWithNoReadableId));
+            RecordingWhisparrClient.Json(201, CommandRowWithNoReadableId));
 
         var result = await MissingSearchAsync(host, studioId);
 
@@ -177,7 +177,7 @@ public sealed class SceneSearchReadBackTests
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
             nameof(IWhisparrClient.SearchSceneAsync),
-            MonitorHost.Json(201, CommandRow(CommandOnTheInstance)));
+            RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)));
         host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
 
         var result = await MissingSearchAsync(host, studioId);
@@ -198,10 +198,10 @@ public sealed class SceneSearchReadBackTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.SearchSceneAsync),
-                MonitorHost.Json(201, CommandRow(CommandOnTheInstance)))
+                RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
-                MonitorHost.Json(404, ""));
+                RecordingWhisparrClient.Json(404, ""));
 
         var onTheSceneTab = await host.SceneActionAsync(coveId, Search);
         var onTheMissingTab = await MissingSearchAsync(host, studioId);
@@ -216,15 +216,15 @@ public sealed class SceneSearchReadBackTests
         => host.Client
             .Answering(
                 nameof(IWhisparrClient.SearchSceneAsync),
-                MonitorHost.Json(201, CommandRow(commandId)))
+                RecordingWhisparrClient.Json(201, CommandRow(commandId)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
-                MonitorHost.Json(200, CommandRow(commandId)));
+                RecordingWhisparrClient.Json(200, CommandRow(commandId)));
 
     private static void SceneAnswering(MonitorHost host, string row)
         => host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            MonitorHost.Json(200, row));
+            RecordingWhisparrClient.Json(200, row));
 
     private static async Task<int> SeedSceneAsync(MonitorHost host, string row)
     {

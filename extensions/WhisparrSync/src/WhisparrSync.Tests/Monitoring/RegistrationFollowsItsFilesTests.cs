@@ -119,7 +119,7 @@ public sealed class RegistrationFollowsItsFilesTests
     public async Task ARunTheInstanceDeclinedTheMoveOnCountsItRefusedAndNamesNoScene()
     {
         await using var host = await HostAsync(
-            recordedAt: FolderOn(DriveA), moveAnswer: MonitorHost.Json(400, "{}"));
+            recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.Json(400, "{}"));
         await SeedSceneOnAsync(host, DriveB);
 
         var ending = await RunAsync(host);
@@ -152,27 +152,27 @@ public sealed class RegistrationFollowsItsFilesTests
             });
 
         host.Client
-            .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), MonitorHost.Json(200, TwoRoots))
+            .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, TwoRoots))
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                MonitorHost.Json(200, LinksIntoPlace))
+                RecordingWhisparrClient.Json(200, LinksIntoPlace))
             .Answering(
                 nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
+                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
-                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"))
+                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"))
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
-                MonitorHost.Json(400, AlreadyHeld))
+                RecordingWhisparrClient.Json(400, AlreadyHeld))
             .Answering(
                 nameof(IWhisparrClient.MoveEntityFolderAsync),
-                moveAnswer ?? MonitorHost.Json(202, Accepted));
+                moveAnswer ?? RecordingWhisparrClient.Json(202, Accepted));
 
         // The row the per-scene read answers, which is the only thing that says where the instance
         // records a scene: an add for one it already holds is refused and says nothing about it.
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            MonitorHost.Json(
+            RecordingWhisparrClient.Json(
                 200,
                 $$"""[{"id":31,"monitored":true,"path":"{{recordedAt}}"}]"""));
 

@@ -203,7 +203,7 @@ public sealed class RegisteredInItsOwnFolderTests
         => HostAsync(host => host.Client
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
-                MonitorHost.Json(201, ProbeFixtures.Read(AcceptedFixture))));
+                RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture))));
 
     private static async Task<MonitorHost> HostAsync(Action<MonitorHost> answering)
     {
@@ -213,12 +213,12 @@ public sealed class RegisteredInItsOwnFolderTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                MonitorHost.Json(200, LinksIntoPlace))
+                RecordingWhisparrClient.Json(200, LinksIntoPlace))
             .Answering(
                 nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
+                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
-                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
 
         answering(host);
         return host;

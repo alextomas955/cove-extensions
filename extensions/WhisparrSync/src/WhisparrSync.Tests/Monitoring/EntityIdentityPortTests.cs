@@ -68,11 +68,11 @@ public sealed class EntityIdentityPortTests
     public async Task EveryActionRouteSendsWhenTheEntityCarriesOneIdentity(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, MonitorHost.AddedStudio));
+            RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -253,10 +253,10 @@ public sealed class EntityIdentityPortTests
     public async Task UnmonitoringAMonitoredStudioSendsTheFlagFalseOnceAndAnswersNoScope()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, StudioWithADateGate));
+            RecordingWhisparrClient.Json(200, StudioWithADateGate));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -293,10 +293,10 @@ public sealed class EntityIdentityPortTests
     public async Task AScopeChangeSendsAndAnswersTheScopeAskedForAndLeavesTheFlagAsTheInstanceReportsIt()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, StudioWithADateGate));
+            RecordingWhisparrClient.Json(200, StudioWithADateGate));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

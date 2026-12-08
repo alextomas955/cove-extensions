@@ -159,18 +159,18 @@ internal sealed class MonitorHost : IAsyncDisposable
         // below are written under.
         host.Client = new RecordingWhisparrClient()
             .ReadingStashDb()
-            .Answering(nameof(IWhisparrClient.ReadQualityProfilesAsync), Json(200, UnsortedProfiles))
-            .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), Json(200, OneRootFolder))
+            .Answering(nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(200, UnsortedProfiles))
+            .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, OneRootFolder))
             .Answering(
-                nameof(IWhisparrClient.ReadStudioAsync), Json(404, ""), Json(200, AddedStudio))
-            .Answering(nameof(IWhisparrClient.AddMonitoredStudioAsync), Json(201, AddedStudio))
+                nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(404, ""), RecordingWhisparrClient.Json(200, AddedStudio))
+            .Answering(nameof(IWhisparrClient.AddMonitoredStudioAsync), RecordingWhisparrClient.Json(201, AddedStudio))
             .Answering(
                 nameof(IWhisparrClient.ReadPerformerAsync),
-                Json(404, ""),
-                Json(200, AddedPerformer))
+                RecordingWhisparrClient.Json(404, ""),
+                RecordingWhisparrClient.Json(200, AddedPerformer))
             .Answering(
                 nameof(IWhisparrClient.AddMonitoredPerformerAsync),
-                Json(201, AddedPerformer));
+                RecordingWhisparrClient.Json(201, AddedPerformer));
 
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
@@ -340,9 +340,6 @@ internal sealed class MonitorHost : IAsyncDisposable
         host.Http = host._app.GetTestClient();
         return host;
     }
-
-    public static WhisparrResponse Json(int status, string body)
-        => RecordingWhisparrClient.Json(status, body);
 
     public string RouteFor(string kind, int coveId, string verb)
         => string.Create(CultureInfo.InvariantCulture, $"{RouteBase}/entity/{kind}/{coveId}/{verb}");
@@ -520,7 +517,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     public async Task ShareTheLibraryMountAsync()
         => Client.Answering(
             nameof(IWhisparrClient.ReadInstanceFolderAsync),
-            Json(200, await SharedMountListingAsync()));
+            RecordingWhisparrClient.Json(200, await SharedMountListingAsync()));
 
     // A folder already seeded at the given path is reused, so a case can put two of one entity's
     // files in a single folder and see whether the folder is answered twice.

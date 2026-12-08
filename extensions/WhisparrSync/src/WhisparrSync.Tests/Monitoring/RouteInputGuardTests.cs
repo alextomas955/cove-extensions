@@ -89,7 +89,7 @@ public sealed class RouteInputGuardTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, MonitorHost.AddedStudio));
+            RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

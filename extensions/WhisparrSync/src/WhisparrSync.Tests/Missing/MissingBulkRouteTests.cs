@@ -156,7 +156,7 @@ public sealed class MissingBulkRouteTests
     public async Task TheRunOffersEachTickedSceneOnceAndReachesNoGrabbingVerb()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
@@ -182,7 +182,7 @@ public sealed class MissingBulkRouteTests
     public async Task TheRunActsOnTheTickedScenesAndOnNoOther()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
@@ -208,7 +208,7 @@ public sealed class MissingBulkRouteTests
                 RecordingWhisparrClient.CatalogueScene(SecondScene, instanceSceneId: 812),
             ];
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
@@ -230,9 +230,9 @@ public sealed class MissingBulkRouteTests
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
             [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
@@ -252,7 +252,7 @@ public sealed class MissingBulkRouteTests
         (timedOut ? host.Client.TimingOut : host.Client.Unreachable)
             .Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
@@ -269,7 +269,7 @@ public sealed class MissingBulkRouteTests
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
             [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
@@ -293,7 +293,7 @@ public sealed class MissingBulkRouteTests
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
             [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(409, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(409, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
@@ -319,8 +319,8 @@ public sealed class MissingBulkRouteTests
             ];
         host.Client.Answering(
             nameof(RecordingWhisparrClient.SetSceneMonitoredAsync),
-            MonitorHost.Json(200, "{}"),
-            MonitorHost.Json(409, "{}"));
+            RecordingWhisparrClient.Json(200, "{}"),
+            RecordingWhisparrClient.Json(409, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
@@ -339,7 +339,7 @@ public sealed class MissingBulkRouteTests
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
