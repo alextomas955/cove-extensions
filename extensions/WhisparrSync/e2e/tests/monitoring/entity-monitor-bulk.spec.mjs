@@ -43,7 +43,7 @@ import {
   whisparrActivity,
   whisparrEntity,
 } from "../../lib/connected-fixture.mjs";
-import { cardToggles, chooserPanel, followJob, visit } from "../../lib/steps.mjs";
+import { cardToggles, chooserPanel, followJob, hostJobs, visit } from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own registration and copy module, never imported.
 const BULK_ACTION_LABEL = "Whisparr";
@@ -55,12 +55,6 @@ const SEARCH_ALL_MONITORED = "Search all monitored";
 // The route the overlay's choice is sent to. Watched on the wire, because "nothing was enqueued" is
 // only observable as a request that was never made.
 const BULK_ROUTE = extensionRoute("entities/bulk-monitor");
-
-// The host's own job list, which an unrestricted account can read. The extension's status route
-// answers one job by id and so cannot say how many a gesture started, which is the whole of the
-// one-job claim below.
-const HOST_JOBS = "/api/jobs";
-const HOST_JOB_HISTORY = "/api/jobs/history";
 
 // How this extension's own jobs are typed, and the two types a selection could produce. A monitor
 // gesture over a selection runs the per-entity linking INSIDE its one job; enqueuing one run per
@@ -305,12 +299,10 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
 
   // One job for the whole selection, and the per-entity linking inside it. Enqueuing one linking
   // run per entity was the measured alternative, and a selection of a thousand entities is exactly
-  // where that difference stops being cosmetic.
-  const ownJobs = await Promise.all([coveApi.get(HOST_JOBS), coveApi.get(HOST_JOB_HISTORY)]).then(
-    (answers) =>
-      answers
-        .flatMap((answer) => (Array.isArray(answer.json) ? answer.json : []))
-        .filter((job) => String(job.type ?? "").startsWith(OWN_JOB_PREFIX)),
+  // where that difference stops being cosmetic. Read off the host's own job list: the extension's
+  // status route answers one job by id and so cannot say how many a gesture started.
+  const ownJobs = (await hostJobs(coveApi)).filter((job) =>
+    String(job.type ?? "").startsWith(OWN_JOB_PREFIX),
   );
   expect(
     ownJobs.filter((job) => job.type === BULK_JOB_TYPE).length,

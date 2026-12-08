@@ -47,7 +47,7 @@ import {
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { hostJobs, visit } from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own copy module, never imported: a spec importing the
 // string it asserts on agrees with whatever that module says.
@@ -61,10 +61,6 @@ const SKIPPED = "Skipped, no StashDB link";
 
 /** How this extension's own library runs are typed on the host's job list. */
 const SYNC_JOB_TYPE = `ext:${EXTENSION_ID}:sync-library`;
-
-// The host's own job surfaces. A finished job moves off the first onto the second, so both are read.
-const HOST_JOBS = "/api/jobs";
-const HOST_JOB_HISTORY = "/api/jobs/history";
 
 // What this spec puts in the library, stated rather than derived from a read. One scene the instance
 // already holds, two whose identifiers it cannot resolve, and one carrying no identifier at all.
@@ -117,9 +113,7 @@ async function syncAndWait(page, api, alreadyFinished) {
   const ended = (
     await pollUntil(
       async () => {
-        const running = (await api.get(HOST_JOBS)).json ?? [];
-        const history = (await api.get(HOST_JOB_HISTORY)).json ?? [];
-        return [...running, ...history].filter(
+        return (await hostJobs(api)).filter(
           (job) =>
             job?.type === SYNC_JOB_TYPE &&
             !alreadyFinished.has(job.id) &&

@@ -42,7 +42,7 @@ import {
   test,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
-import { cardToggles, chooserPanel, visit } from "../../lib/steps.mjs";
+import { cardToggles, chooserPanel, hostJobs, visit } from "../../lib/steps.mjs";
 
 // The button's label, transcribed by hand from the registration that declares it. A spec importing
 // the same constant would be asserting that a string equals itself.
@@ -77,9 +77,7 @@ const OVER_THE_SEARCH_BOUND = JSON.stringify({
   max: 100,
 });
 
-// The host's own job list, and how this extension's runs are typed in it.
-const HOST_JOBS = "/api/jobs";
-const HOST_JOB_HISTORY = "/api/jobs/history";
+// How this extension's runs are typed on the host's job list.
 const OWN_JOB_PREFIX = `ext:${EXTENSION_ID}:`;
 const SCENE_BATCH_JOB_TYPE = `${OWN_JOB_PREFIX}scene-batch`;
 
@@ -168,11 +166,8 @@ async function seedScene(coveApi, whisparr, index, run) {
 
 /** Every job this extension owns that the host's own drawer holds, running or finished. */
 async function ownJobs(coveApi) {
-  return await Promise.all([coveApi.get(HOST_JOBS), coveApi.get(HOST_JOB_HISTORY)]).then(
-    (answers) =>
-      answers
-        .flatMap((answer) => (Array.isArray(answer.json) ? answer.json : []))
-        .filter((job) => String(job.type ?? "").startsWith(OWN_JOB_PREFIX)),
+  return (await hostJobs(coveApi)).filter((job) =>
+    String(job.type ?? "").startsWith(OWN_JOB_PREFIX),
   );
 }
 

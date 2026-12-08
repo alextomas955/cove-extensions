@@ -18,7 +18,7 @@
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { runLibrary } from "../../lib/steps.mjs";
+import { hostJobs, runLibrary } from "../../lib/steps.mjs";
 import {
   distinctMediaUnder,
   mediaUnder,
@@ -66,11 +66,7 @@ function figuresIn(summary) {
 async function followHostJob(api, jobId, label) {
   const { settled, value, note } = await attemptUntil(
     async (_signal, record) => {
-      const listed = await api.get("/api/jobs");
-      const history = await api.get("/api/jobs/history");
-      const found = [...(listed.json ?? []), ...(history.json ?? [])].find(
-        (job) => job.id === jobId,
-      );
+      const found = (await hostJobs(api)).find((job) => job.id === jobId);
       record(`state ${String(found?.status ?? "absent")}`);
       return /complete|fail|cancel/i.test(String(found?.status)) ? { value: found } : null;
     },
