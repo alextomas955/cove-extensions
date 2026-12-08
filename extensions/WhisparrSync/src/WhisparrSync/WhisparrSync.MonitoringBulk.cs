@@ -47,6 +47,24 @@ public sealed partial class WhisparrSync
 
     private string OwnJobTypePrefix => "ext:" + Id + ":";
 
+    // The bound is applied before anything is encoded, so nothing is partially applied, and the
+    // refusal carries the bound so the browser can name the limit. An empty selection is refused
+    // rather than enqueued, because a run that does nothing still reads as work in the host's job
+    // list.
+    private static BadRequestProblem? SelectionRefusal(
+        int count, int bound, string tooManyCode, string named)
+    {
+        if (count > bound)
+        {
+            return new BadRequestProblem(
+                tooManyCode, $"The request named more than {bound} {named}.", bound);
+        }
+
+        return count == 0
+            ? new BadRequestProblem("NOTHING_SELECTED", "The request named an empty selection.")
+            : null;
+    }
+
     internal Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> BulkMonitorEnqueue(
         MonitorBulkRequest request,
         ICurrentPrincipalAccessor principal,
@@ -82,17 +100,10 @@ public sealed partial class WhisparrSync
             return new BadRequestProblem("MISSING_ENTITY_IDS", "The request named no entities.");
         }
 
-        if (entityIds.Length > MaxEntityIdsPerRequest)
+        if (SelectionRefusal(entityIds.Length, MaxEntityIdsPerRequest, "TOO_MANY_IDS", "entities")
+            is { } refused)
         {
-            return new BadRequestProblem(
-                "TOO_MANY_IDS",
-                $"The request named more than {MaxEntityIdsPerRequest} entities.",
-                MaxEntityIdsPerRequest);
-        }
-
-        if (entityIds.Length == 0)
-        {
-            return new BadRequestProblem("NOTHING_SELECTED", "The request named an empty selection.");
+            return refused;
         }
 
         var parameters = MonitoringBulkJob.Encode(
