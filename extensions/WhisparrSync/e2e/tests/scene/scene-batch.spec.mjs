@@ -34,6 +34,7 @@ import {
   expect,
   EXTENSION_ID,
   extensionRoute,
+  searching,
   seedCoveVideo,
   SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
@@ -84,9 +85,6 @@ const SCENE_BATCH_JOB_TYPE = `${OWN_JOB_PREFIX}scene-batch`;
 
 // The job entry's members a reader is shown in the drawer, which are the ones nothing may grow in.
 const READER_FACING_STRINGS = ["description", "subTask", "summary", "error"];
-
-// @see entity-monitor-bulk.spec.mjs - the same pattern, so this file names no verb that downloads.
-const SEARCH_COMMAND = /search/i;
 
 // How many scenes this spec puts in front of the host, stated rather than derived from a page.
 const SEEDED_SCENES = 2;
@@ -421,7 +419,7 @@ test.describe("scene batch", () => {
     await page.waitForTimeout(SETTLE_DWELL_MS);
     const after = await whisparrActivity(instance);
     expect(
-      after.commandNames.filter((name) => SEARCH_COMMAND.test(name)),
+      searching(after.commandNames),
       `the instance's command roster holds a searching command after this spec ran. The whole roster was ${JSON.stringify(after.commandNames)}`,
     ).toEqual([]);
   });

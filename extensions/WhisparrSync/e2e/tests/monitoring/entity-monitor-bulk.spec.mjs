@@ -32,6 +32,7 @@ import {
   expect,
   EXTENSION_ID,
   extensionRoute,
+  searching,
   seedCovePerformer,
   seedCoveStudio,
   SETTLE_DWELL_MS,
@@ -54,9 +55,6 @@ const SEARCH_ALL_MONITORED = "Search all monitored";
 // The route the overlay's choice is sent to. Watched on the wire, because "nothing was enqueued" is
 // only observable as a request that was never made.
 const BULK_ROUTE = extensionRoute("entities/bulk-monitor");
-
-// @see entity-monitor.spec.mjs - the same pattern, so this file names no verb that downloads.
-const SEARCH_COMMAND = /search/i;
 
 // The host's own job list, which an unrestricted account can read. The extension's status route
 // answers one job by id and so cannot say how many a gesture started, which is the whole of the
@@ -357,7 +355,7 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
   await page.waitForTimeout(SETTLE_DWELL_MS);
   const after = await whisparrActivity(instance);
   expect(
-    after.commandNames.filter((name) => SEARCH_COMMAND.test(name)),
+    searching(after.commandNames),
     `the instance's command roster holds a searching command after the bulk gesture. The whole roster was ${JSON.stringify(after.commandNames)}`,
   ).toEqual([]);
 

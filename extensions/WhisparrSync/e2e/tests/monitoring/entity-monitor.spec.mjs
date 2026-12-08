@@ -40,6 +40,7 @@ import { hostEditButton, visit } from "../../lib/steps.mjs";
 import {
   expect,
   extensionRoute,
+  searching,
   seedCovePerformer,
   seedCoveStudio,
   SETTLE_DWELL_MS,
@@ -68,11 +69,6 @@ const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =
 
 // The refusal kind meaning nothing was refused, in the wire spelling the server answers it in.
 const MONITOR_REFUSAL_NONE = "none";
-
-// A command whose name carries this is the observable form of a started search.
-// A pattern rather than the three command names, so this file names no verb that downloads and the
-// source check over it stays at zero.
-const SEARCH_COMMAND = /search/i;
 
 // Each budget names the operation it bounds, so a failure says which one blew it rather than
 // reporting the whole test as a timeout naming nothing.
@@ -366,7 +362,7 @@ test("the control renders and works on both real detail pages, and the instance 
   const after = await whisparrActivity(instance);
 
   expect(
-    after.commandNames.filter((name) => SEARCH_COMMAND.test(name)),
+    searching(after.commandNames),
     `the instance's command roster holds a searching command after the monitor gesture, so the gesture started an acquisition. The whole roster was ${JSON.stringify(after.commandNames)}`,
   ).toEqual([]);
   expect(

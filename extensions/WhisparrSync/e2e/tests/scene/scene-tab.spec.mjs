@@ -28,6 +28,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   expect,
+  searching,
   seedCoveVideo,
   SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
@@ -736,7 +737,7 @@ test.describe("scene tab", () => {
 
     const activity = await whisparrActivity(instance);
     expect(
-      activity.commandNames.some((name) => /search/i.test(name)),
+      searching(activity.commandNames).length > 0,
       `the instance's own command roster names no search after the press: ${activity.commandNames.join(", ")}`,
     ).toBe(true);
 
