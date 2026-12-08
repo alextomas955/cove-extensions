@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -186,6 +187,31 @@ public sealed class EntityRootOnEveryAddTests
         var answered = await fixture.Host.SceneActionAsync(videoId, "add");
 
         Assert.Equal(SceneRefusalKind.NoAgreedRootForThisEntity, answered.Refusal);
+        Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
+    }
+
+    [Fact]
+    public async Task ASelectionAddOverASceneWhoseRootAgreedOnNothingSkipsItAndCompletes()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(instanceHoldsTheSample: false);
+        var videoId = await fixture.Host.SeedStudioSceneAsync(
+            fixture.StudioId, MonitorHost.StoredEndpoint, FirstScene);
+        await fixture.Host.SeedSceneFileAsync(videoId, Folder);
+        var progress = new RecordingJobProgress();
+
+        var enqueued = await fixture.Host.PostSceneBatchAsync(
+            $$"""{"entityType":"video","verb":"add","coveIds":[{{videoId}}]}""");
+        enqueued.EnsureSuccessStatusCode();
+        await fixture.Host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            new ReportedUnit(
+                videoId.ToString(CultureInfo.InvariantCulture),
+                JobUnitOutcome.Skipped,
+                nameof(SceneRefusalKind.NoAgreedRootForThisEntity),
+                Disposed: true),
+            Assert.Single(progress.Units));
+        Assert.Equal("0 applied, 0 already so, 1 refused.", progress.Reports[^1].SubTask);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
     }
 

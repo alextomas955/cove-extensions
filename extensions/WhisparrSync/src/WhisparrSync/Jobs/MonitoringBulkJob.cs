@@ -269,8 +269,8 @@ public static class MonitoringBulkJob
                 : string.Empty);
     }
 
-    // Every member is named and there is no discard arm, so a refusal kind added later stops the
-    // build rather than arriving under whichever outcome a fallthrough chose.
+    // Every member is named, so a refusal kind added without an arm throws rather than arriving
+    // under whichever outcome a fallthrough chose.
     // A refusal taken before contacting the instance is a skip; only an answer from the instance is
     // a failure. An instance holding no such entity is the one instance answer that is still a skip,
     // because nothing was sent that failed. A change the instance did not report is a failure: the
