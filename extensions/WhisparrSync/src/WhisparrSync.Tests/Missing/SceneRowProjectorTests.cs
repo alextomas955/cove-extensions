@@ -6,7 +6,7 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Missing;
 
-public sealed class SceneStatusPortTests
+public sealed class SceneRowProjectorTests
 {
     private const string FixtureName = "whisparr-v5-5.0.0.320-movie-by-stashid.json";
 
@@ -38,7 +38,7 @@ public sealed class SceneStatusPortTests
     {
         var row = JsonDocument.Parse(RecordedRow()).RootElement[0];
 
-        var read = SceneStatusPort.ReadRow(
+        var read = SceneRowProjector.ReadRow(
             new WhisparrResponse(200, "application/json", RowWithMonitored(row, monitored)));
 
         Assert.Equal(expected, read.State);
@@ -53,7 +53,7 @@ public sealed class SceneStatusPortTests
             .RootElement.GetProperty("absentResponse")
             .GetRawText();
 
-        var read = SceneStatusPort.ReadRow(new WhisparrResponse(200, "application/json", absent));
+        var read = SceneRowProjector.ReadRow(new WhisparrResponse(200, "application/json", absent));
 
         Assert.Equal(MissingSceneState.NotAdded, read.State);
     }

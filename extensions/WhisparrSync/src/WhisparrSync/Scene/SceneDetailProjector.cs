@@ -17,7 +17,7 @@ internal static class SceneDetailProjector
     internal static SceneDetailView Project(
         WhisparrResponse scene, WhisparrResponse? profiles, bool excluded)
     {
-        var row = SceneStatusPort.ReadRow(scene);
+        var row = SceneRowProjector.ReadRow(scene);
         if (row.State == MissingSceneState.StatusUnknown)
         {
             return new SceneDetailView(
@@ -83,7 +83,7 @@ internal static class SceneDetailProjector
                 return default;
             }
 
-            return new HeldValues(QualityNameOn(row), NumberIn(row, "qualityProfileId"));
+            return new HeldValues(QualityNameOn(row), SceneCutoffProjector.NumberIn(row, "qualityProfileId"));
         }
     }
 
@@ -91,7 +91,7 @@ internal static class SceneDetailProjector
         => ObjectIn(row, "movieFile") is { } file
             && ObjectIn(file, "quality") is { } model
             && ObjectIn(model, "quality") is { } quality
-                ? TextIn(quality, "name")
+                ? SceneCutoffProjector.TextIn(quality, "name")
                 : null;
 
     private static bool? PresenceIn(MissingSceneState state)
@@ -116,18 +116,4 @@ internal static class SceneDetailProjector
         => holder.TryGetProperty(member, out var named) && named.ValueKind == JsonValueKind.Object
             ? named
             : null;
-
-    private static int? NumberIn(JsonElement holder, string member)
-        => holder.TryGetProperty(member, out var named)
-            && named.ValueKind == JsonValueKind.Number
-            && named.TryGetInt32(out var held)
-                ? held
-                : null;
-
-    private static string? TextIn(JsonElement holder, string member)
-        => holder.TryGetProperty(member, out var named)
-            && named.ValueKind == JsonValueKind.String
-            && named.GetString() is { Length: > 0 } held
-                ? held
-                : null;
 }

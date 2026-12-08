@@ -13,7 +13,7 @@ namespace WhisparrSync.Missing;
 /// </remarks>
 public sealed record SceneOnInstance(MissingSceneState State, int? InstanceId, string? Path = null);
 
-internal static class SceneStatusPort
+internal static class SceneRowProjector
 {
     // No row is an absence rather than a failure, which is the one distinction a reader acts on
     // differently.
