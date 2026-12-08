@@ -71,8 +71,9 @@ public sealed class ContainedTransportFailureTests
 
     // One line per swallowed failure. The count is asserted, not merely a presence: a second line
     // for one failure is the defect the rule names. The line carries no exception, because a sink
-    // writes one whole, message and path included. The two reads share one member, so a case
-    // driving only the first could not tell whether the second reaches the line at all.
+    // writes one whole, message and path included. The quality-profile and root-folder reads share
+    // one member, so a case driving only the first could not tell whether the second reaches the
+    // line at all.
     [Theory]
     [InlineData("POST", "/studio")]
     [InlineData("GET", "/qualityprofile")]
