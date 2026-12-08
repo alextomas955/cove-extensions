@@ -305,8 +305,7 @@ public sealed class SafetyInvariantTests
     }
 
     // Asserted on the declared shapes rather than on what one run put in them: a run observed at
-    // one library size says nothing about the next. A member bounded by something other than the
-    // library is allowed only by naming it below with its bound.
+    // one library size says nothing about the next.
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
     public void NeitherTheCountAnswerNorEitherRunsResultCarriesAMemberThatGrowsWithTheLibrary()
@@ -326,20 +325,10 @@ public sealed class SafetyInvariantTests
                         && typeof(System.Collections.IEnumerable)
                             .IsAssignableFrom(property.PropertyType))
                     .Select(property => $"{shape.Name}.{property.Name}")
-                    .Where(member => !BoundedBySomethingOtherThanTheLibrary.Contains(member))
                     .ToList();
 
                 Assert.Empty(unbounded);
             });
-
-    // The library roots hold one entry per root an operator configured by hand, each named once,
-    // and carry root names only: never an entry, a folder or a file. A member added here has to
-    // state its own bound the same way.
-    private static readonly HashSet<string> BoundedBySomethingOtherThanTheLibrary =
-        new(StringComparer.Ordinal)
-        {
-            $"{nameof(SyncLibraryRun)}.{nameof(SyncLibraryRun.RootsLeftBehind)}",
-        };
 
     private const string SyncScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
