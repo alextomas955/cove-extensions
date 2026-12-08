@@ -1,34 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { MissingEntryMode } from "../wire";
+import { MissingEntryDialog } from "./MissingEntryDialog";
 import { missingEntryChoice } from "./missingEntryLogic";
 
 afterEach(cleanup);
-
-vi.mock("@cove/runtime/components", () => ({
-  ConfirmDialog: (props: {
-    title: string;
-    message: string;
-    confirmLabel: string;
-    onConfirm: () => void;
-    onCancel: () => void;
-  }) => (
-    <div role="dialog" aria-label={props.title}>
-      <p>{props.message}</p>
-      <button type="button" onClick={props.onConfirm}>
-        {props.confirmLabel}
-      </button>
-      <button type="button" onClick={props.onCancel}>
-        Cancel
-      </button>
-    </div>
-  ),
-}));
-
-const { MissingEntryDialog } = await import("./MissingEntryDialog");
 
 const EVERY_MODE: MissingEntryMode[] = ["trackOnly", "monitorNewReleases", "monitorAllScenes"];
 

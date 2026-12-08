@@ -3,32 +3,11 @@ import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { MissingToolbar } from "./MissingToolbar";
 import { searchSettleDelayMs } from "./missingToolbarLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
 import { ACTION_REFRESH, MISSING_MONITOR_ALL, MISSING_SORT_MENU } from "../common/ui/copy";
 import type { MissingFacetMenu, MissingPageView, MissingSortOption } from "../wire";
-
-vi.mock("@cove/runtime/components", () => ({
-  ConfirmDialog: (props: {
-    title: string;
-    message: string;
-    confirmLabel: string;
-    onConfirm: () => void;
-    onCancel: () => void;
-  }) => (
-    <div role="dialog" aria-label={props.title}>
-      <p>{props.message}</p>
-      <button type="button" onClick={props.onConfirm}>
-        {props.confirmLabel}
-      </button>
-      <button type="button" onClick={props.onCancel}>
-        Cancel
-      </button>
-    </div>
-  ),
-}));
-
-const { MissingToolbar } = await import("./MissingToolbar");
 
 type ToolbarProps = Parameters<typeof MissingToolbar>[0];
 
