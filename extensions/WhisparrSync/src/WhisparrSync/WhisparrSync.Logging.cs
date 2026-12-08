@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 
@@ -34,9 +33,9 @@ internal static partial class WhisparrSyncLog
     [LoggerMessage(
         EventId = 2100, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a connection test to {Host} produced no response ({Failure})")]
-    internal static partial void ConnectionTransportFailure(
+    internal static partial void ConnectionTestProducedNoResponse(
         ILogger logger,
-        ConnectionTransportFailure failure,
+        string failure,
         string host);
 
     [LoggerMessage(
