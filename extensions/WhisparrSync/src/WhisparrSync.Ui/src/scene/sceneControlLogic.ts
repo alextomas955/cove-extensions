@@ -38,15 +38,9 @@ const CALLER_MAY_NOT_REACH_THIS_SCENE = callerMayNotReach("scene");
 export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
 
 /** Two verbs share the exclusion control. */
-export type SceneControlKey = "add" | "monitor" | "search" | "exclude";
+type SceneControlKey = "add" | "monitor" | "search" | "exclude";
 
-/** In the order the tab draws them. */
-export const SCENE_CONTROL_KEYS: readonly SceneControlKey[] = [
-  "add",
-  "monitor",
-  "search",
-  "exclude",
-];
+const SCENE_CONTROL_KEYS: readonly SceneControlKey[] = ["add", "monitor", "search", "exclude"];
 
 export interface SceneControl {
   readonly key: SceneControlKey;
@@ -59,10 +53,8 @@ export interface SceneControl {
 }
 
 export interface SceneControlState {
-  readonly add: SceneControl;
-  readonly monitor: SceneControl;
-  readonly search: SceneControl;
-  readonly exclude: SceneControl;
+  /** The four controls, in the order the tab draws them. */
+  readonly controls: readonly SceneControl[];
   /**
    * A reason two or more controls share, stated above them, or null. A reason stopping one control
    * rides that control instead.
@@ -224,11 +216,6 @@ function namingTheSource(
   return sentence;
 }
 
-/** The four controls, in the order the tab draws them. */
-export function sceneControls(state: SceneControlState): readonly SceneControl[] {
-  return SCENE_CONTROL_KEYS.map((key) => state[key]);
-}
-
 /** What the tab draws beneath the fact block for one answered read. */
 export function deriveSceneControls(input: SceneControlInput): SceneControlState {
   const { view } = input;
@@ -270,20 +257,17 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
   const excluded = state === "excluded";
 
   return {
-    add: control("add", SCENE_ADD, "add", addReason),
-    monitor: monitoring
-      ? control("monitor", STOP_MONITORING_IN_WHISPARR, "unmonitor", stateReason.monitor)
-      : control("monitor", MONITOR_IN_WHISPARR, "monitor", stateReason.monitor),
-    search: control(
-      "search",
-      SCENE_SEARCH,
-      "search",
-      place === "search" ? refused : stateReason.search,
-    ),
-    // One control with two labels, so the tab never shows both.
-    exclude: excluded
-      ? control("exclude", SCENE_REMOVE_EXCLUSION, "removeExclusion", stateReason.exclude)
-      : control("exclude", SCENE_EXCLUDE, "exclude", stateReason.exclude),
+    controls: [
+      control("add", SCENE_ADD, "add", addReason),
+      monitoring
+        ? control("monitor", STOP_MONITORING_IN_WHISPARR, "unmonitor", stateReason.monitor)
+        : control("monitor", MONITOR_IN_WHISPARR, "monitor", stateReason.monitor),
+      control("search", SCENE_SEARCH, "search", place === "search" ? refused : stateReason.search),
+      // One control with two labels, so the tab never shows both.
+      excluded
+        ? control("exclude", SCENE_REMOVE_EXCLUSION, "removeExclusion", stateReason.exclude)
+        : control("exclude", SCENE_EXCLUDE, "exclude", stateReason.exclude),
+    ],
     sharedReason: place === "sharedNotice" ? refused : null,
     affectedControls: place === "sharedNotice" ? EVERY_CONTROL : 0,
     statusLine: statusLine(input, place, refused),

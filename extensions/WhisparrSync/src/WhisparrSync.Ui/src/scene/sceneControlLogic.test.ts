@@ -24,14 +24,7 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
-import {
-  deriveSceneControls,
-  sceneControls,
-  sceneReadRefusal,
-  SCENE_CONTROL_KEYS,
-  type SceneControlInput,
-  type SceneControlKey,
-} from "./sceneControlLogic";
+import { deriveSceneControls, sceneReadRefusal, type SceneControlInput } from "./sceneControlLogic";
 
 // The views built here name no source, so a missing link names none either.
 const NO_LINK_FROM_AN_UNNAMED_SOURCE =
@@ -75,24 +68,28 @@ function input(
 }
 
 const labels = (state: WhisparrEntityState, over?: Partial<Omit<SceneControlInput, "view">>) =>
-  sceneControls(deriveSceneControls(input(state, over))).map((control) => control.label);
+  deriveSceneControls(input(state, over)).controls.map((control) => control.label);
 
 const reasons = (state: WhisparrEntityState, over?: Partial<Omit<SceneControlInput, "view">>) =>
-  sceneControls(deriveSceneControls(input(state, over))).map((control) => control.reason);
+  deriveSceneControls(input(state, over)).controls.map((control) => control.reason);
+
+const verbs = (state: WhisparrEntityState) =>
+  deriveSceneControls(input(state)).controls.map((control) => control.verb);
 
 const primaries = (state: WhisparrEntityState) =>
-  sceneControls(deriveSceneControls(input(state)))
-    .filter((control) => control.variant === "primary")
+  deriveSceneControls(input(state))
+    .controls.filter((control) => control.variant === "primary")
     .map((control) => control.key);
 
 describe("a scene the instance does not hold", () => {
   it("offers the add control with the accent fill and nothing to hear", () => {
-    const controls = deriveSceneControls(input("notAdded"));
-
-    expect(controls.add.label).toBe(SCENE_ADD);
-    expect(controls.add.reason).toBeNull();
-    expect(controls.add.variant).toBe("primary");
-    expect(controls.add.verb).toBe("add");
+    expect(deriveSceneControls(input("notAdded")).controls[0]).toEqual({
+      key: "add",
+      label: SCENE_ADD,
+      variant: "primary",
+      reason: null,
+      verb: "add",
+    });
   });
 
   it("stops monitor and search, each in its own words, and leaves exclude open", () => {
@@ -131,18 +128,19 @@ describe("a scene the instance monitors", () => {
       SCENE_EXCLUDE,
     ]);
     expect(reasons("monitored")).toEqual([SCENE_IS_ALREADY_IN_WHISPARR, null, null, null]);
-    expect(deriveSceneControls(input("monitored")).monitor.verb).toBe("unmonitor");
+    expect(verbs("monitored")).toEqual(["add", "unmonitor", "search", "exclude"]);
   });
 });
 
 describe("a scene on the instance's exclusion list", () => {
   it("becomes the removing half, with the accent fill, and stops the other three", () => {
-    const controls = deriveSceneControls(input("excluded"));
-
-    expect(controls.exclude.label).toBe(SCENE_REMOVE_EXCLUSION);
-    expect(controls.exclude.verb).toBe("removeExclusion");
-    expect(controls.exclude.reason).toBeNull();
-    expect(controls.exclude.variant).toBe("primary");
+    expect(deriveSceneControls(input("excluded")).controls[3]).toEqual({
+      key: "exclude",
+      label: SCENE_REMOVE_EXCLUSION,
+      variant: "primary",
+      reason: null,
+      verb: "removeExclusion",
+    });
     expect(reasons("excluded")).toEqual([
       SCENE_IS_ON_THE_EXCLUSION_LIST,
       SCENE_IS_ON_THE_EXCLUSION_LIST,
@@ -173,12 +171,12 @@ describe("a refusal is stated in one place", () => {
   it("states a reason two or more controls share once, through the notice", () => {
     for (const kind of ["noInstanceConnected", "noIdentityInThisNamespace"] as const) {
       const controls = deriveSceneControls(input("monitored", { actionRefusal: kind }));
-      expect(controls.affectedControls).toBe(SCENE_CONTROL_KEYS.length);
+      expect(controls.affectedControls).toBe(4);
       expect(controls.sharedReason).toBe(
         kind === "noInstanceConnected" ? NO_INSTANCE_CONNECTED : NO_LINK_FROM_AN_UNNAMED_SOURCE,
       );
       expect(
-        sceneControls(controls).map((control) => control.reason),
+        controls.controls.map((control) => control.reason),
         "a shared reason was repeated on the controls the notice already speaks for",
       ).toEqual([SCENE_IS_ALREADY_IN_WHISPARR, null, null, null]);
     }
@@ -189,15 +187,22 @@ describe("a refusal is stated in one place", () => {
       input("notAdded", { actionRefusal: "instanceOffersNoRootFolder" }),
     );
 
-    expect(controls.add.reason).toBe(INSTANCE_OFFERS_NO_ROOT_FOLDER);
+    expect(reasons("notAdded", { actionRefusal: "instanceOffersNoRootFolder" })).toEqual([
+      INSTANCE_OFFERS_NO_ROOT_FOLDER,
+      SCENE_MONITOR_NEEDS_AN_ENTRY,
+      SCENE_SEARCH_NEEDS_AN_ENTRY,
+      null,
+    ]);
     expect(controls.sharedReason).toBeNull();
     expect(controls.affectedControls).toBe(0);
 
     // The other setting reaches the same control under its own sentence.
-    expect(
-      deriveSceneControls(input("notAdded", { actionRefusal: "instanceOffersNoQualityProfile" }))
-        .add.reason,
-    ).toBe(INSTANCE_OFFERS_NO_QUALITY_PROFILE);
+    expect(reasons("notAdded", { actionRefusal: "instanceOffersNoQualityProfile" })).toEqual([
+      INSTANCE_OFFERS_NO_QUALITY_PROFILE,
+      SCENE_MONITOR_NEEDS_AN_ENTRY,
+      SCENE_SEARCH_NEEDS_AN_ENTRY,
+      null,
+    ]);
   });
 });
 
@@ -270,16 +275,18 @@ describe("the control set covers the vocabulary and fills at most one control", 
   });
 
   it("never fills the search control and never fills the excluding half", () => {
-    const filled: SceneControlKey[] = EVERY_STATE.flatMap((state) => [...primaries(state)]);
+    const filled = EVERY_STATE.flatMap((state) => [...primaries(state)]);
 
     expect(
       filled,
       "a search spends indexer traffic and disk, so its fill invites the press",
     ).not.toContain("search");
     for (const state of EVERY_STATE) {
-      const controls = deriveSceneControls(input(state));
+      const { controls } = deriveSceneControls(input(state));
       expect(
-        controls.exclude.variant === "primary" && controls.exclude.label === SCENE_EXCLUDE,
+        controls.some(
+          (control) => control.variant === "primary" && control.label === SCENE_EXCLUDE,
+        ),
         state,
       ).toBe(false);
     }
@@ -288,9 +295,9 @@ describe("the control set covers the vocabulary and fills at most one control", 
   it("names the same four controls in every state", () => {
     for (const state of EVERY_STATE) {
       expect(
-        sceneControls(deriveSceneControls(input(state))).map((control) => control.key),
+        deriveSceneControls(input(state)).controls.map((control) => control.key),
         state,
-      ).toEqual(SCENE_CONTROL_KEYS);
+      ).toEqual(["add", "monitor", "search", "exclude"]);
     }
   });
 });
@@ -299,7 +306,7 @@ describe("what a read's own refusal states", () => {
   it("states the read sentence for a refusal a read can answer, over all four surfaces", () => {
     expect(sceneReadRefusal("didNotReachWhisparr", null)).toEqual({
       sentence: WHISPARR_STATUS_COULD_NOT_BE_READ,
-      affectedControls: SCENE_CONTROL_KEYS.length,
+      affectedControls: 4,
     });
   });
 
@@ -313,7 +320,7 @@ describe("what a read's own refusal states", () => {
 describe("the four controls between them", () => {
   it("carry out every verb", () => {
     const verbs = EVERY_STATE.flatMap((state) =>
-      sceneControls(deriveSceneControls(input(state))).map((control) => control.verb),
+      deriveSceneControls(input(state)).controls.map((control) => control.verb),
     );
 
     expect(new Set(verbs).size).toBe(6);
@@ -346,7 +353,9 @@ describe("every refusal the server can answer reaches somewhere", () => {
       const stated =
         controls.sharedReason !== null ||
         controls.statusLine !== null ||
-        controls.add.reason !== SCENE_IS_ALREADY_IN_WHISPARR;
+        controls.controls.some(
+          (control) => control.key === "add" && control.reason !== SCENE_IS_ALREADY_IN_WHISPARR,
+        );
 
       // The members naming a state say nothing of their own: the re-read that follows every verb
       // puts that state on the chip and on the control reasons.

@@ -22,7 +22,7 @@ import {
   THE_STATUS_READ_DID_NOT_COMPLETE,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
-import { deriveSceneControls, sceneControls, sceneReadRefusal } from "./sceneControlLogic";
+import { deriveSceneControls, sceneReadRefusal } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
@@ -61,7 +61,7 @@ function SceneSurface({
     );
   }
 
-  const controls = deriveSceneControls({
+  const panel = deriveSceneControls({
     view,
     acting: scene.acting,
     actionFailed: scene.actionFailed,
@@ -82,21 +82,18 @@ function SceneSurface({
             {SCENE_HEADER_WHISPARR}
           </span>
         </div>
-        <StateChip state={controls.state} />
+        <StateChip state={panel.state} />
       </div>
       {view.profileReadDidNotComplete ? (
         <StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>
       ) : null}
       <SceneFacts view={view} />
-      {controls.sharedReason === null ? null : (
-        <RefusalNotice
-          reason={controls.sharedReason}
-          affectedControls={controls.affectedControls}
-        />
+      {panel.sharedReason === null ? null : (
+        <RefusalNotice reason={panel.sharedReason} affectedControls={panel.affectedControls} />
       )}
       <div className="space-y-2">
         <div className="rounded-lg border border-border">
-          {sceneControls(controls).map((control, index) => (
+          {panel.controls.map((control, index) => (
             <div
               key={control.key}
               className={index === 0 ? "px-3 py-2" : "border-t border-border px-3 py-2"}
@@ -113,9 +110,9 @@ function SceneSurface({
             </div>
           ))}
         </div>
-        {controls.statusLine === null ? null : (
-          <StatusText kind={controls.statusLine.failed ? "error" : "success"}>
-            {controls.statusLine.sentence}
+        {panel.statusLine === null ? null : (
+          <StatusText kind={panel.statusLine.failed ? "error" : "success"}>
+            {panel.statusLine.sentence}
           </StatusText>
         )}
       </div>
