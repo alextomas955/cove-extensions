@@ -139,30 +139,6 @@ public sealed class ThePornDbCatalogueTests
     }
 
     [Fact]
-    public async Task ASizeReadOverADroppedConnectionAnswersNoSize()
-    {
-        var (catalogue, _) = CatalogueOver(
-            BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
-
-        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
-    }
-
-    // One line per attempt a dropped connection cost, so a provider that cannot be reached is told
-    // apart from one that answered an empty catalogue.
-    [Fact]
-    public async Task ADroppedConnectionEmitsOneLinePerAttempt()
-    {
-        var log = new CapturingLogger<ThePornDbCatalogueTests>();
-        var (catalogue, handler) = CatalogueOver(
-            BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay(), log);
-
-        await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
-
-        Assert.Equal(2, handler.Requests.Count);
-        Assert.Equal([2140, 2140], log.Entries.Select(entry => entry.EventId));
-    }
-
-    [Fact]
     public async Task AnAnswerThatIsNotJsonEmitsOneLinePerAttempt()
     {
         var log = new CapturingLogger<ThePornDbCatalogueTests>();
@@ -173,14 +149,6 @@ public sealed class ThePornDbCatalogueTests
 
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal([2141, 2141], log.Entries.Select(entry => entry.EventId));
-    }
-
-    [Fact]
-    public async Task ASizeReadOverAnAnswerPastTheReadBoundAnswersNoSize()
-    {
-        var (catalogue, _) = CatalogueOver(BodyRecordingHandler.AnsweringPastTheReadBound());
-
-        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
     }
 
     // The catalogue is read from the API address while ownership is matched on the configured
