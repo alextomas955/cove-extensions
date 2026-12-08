@@ -31,7 +31,7 @@ import {
 import { namesIn, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 
 /** The volume both containers reach, which the installation already declares as a library root. */
-const COVE_ROOT = "/shared";
+const COVE_SHARED = "/shared";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -45,10 +45,10 @@ test("the instance reporting back a file the run handed it leaves the library as
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  await registerRootFolder(connected.whisparr.container, connected.instance, COVE_ROOT);
-  await sharedBetweenBothProducts(cove, COVE_ROOT);
+  await registerRootFolder(connected.whisparr.container, connected.instance, COVE_SHARED);
+  await sharedBetweenBothProducts(cove, COVE_SHARED);
 
-  const entityFolder = `${COVE_ROOT}/${TREE_FOLDER}/${owned.registeredAs}`;
+  const entityFolder = `${COVE_SHARED}/${TREE_FOLDER}/${owned.registeredAs}`;
 
   const run = await runLibrary(api, "the library run");
 
@@ -64,7 +64,7 @@ test("the instance reporting back a file the run handed it leaves the library as
   const size = await sizeOnDisk(isolatedCove, linkPath);
 
   const videosBefore = await videosIn(api);
-  const atTheTopBefore = await namesIn(cove, COVE_ROOT);
+  const atTheTopBefore = await namesIn(cove, COVE_SHARED);
 
   await deliver(
     whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
@@ -85,7 +85,7 @@ test("the instance reporting back a file the run handed it leaves the library as
   // The second NAME as well as the second row. A name at the top of the library root outlives
   // the row being deleted, and is what a reader is left tidying up.
   expect(
-    await namesIn(cove, COVE_ROOT),
+    await namesIn(cove, COVE_SHARED),
     "the delivery left a second name at the top of the library root",
   ).toEqual(atTheTopBefore);
 });

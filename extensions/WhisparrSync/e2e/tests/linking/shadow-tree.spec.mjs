@@ -37,7 +37,7 @@ import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
  * tree goes under the root most of its files sit under, and a second root nested inside the first
  * makes that a tie the configured order settles rather than the layout.
  */
-const COVE_ROOT = "/shared";
+const COVE_SHARED = "/shared";
 
 const SCAN_BUDGET_MS = 240_000;
 
@@ -98,14 +98,14 @@ test("the entity gets a folder of its own holding a second name for its file, an
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  await sharedBetweenBothProducts(cove, COVE_ROOT);
+  await sharedBetweenBothProducts(cove, COVE_SHARED);
 
-  const treeRoot = `${COVE_ROOT}/${TREE_FOLDER}`;
+  const treeRoot = `${COVE_SHARED}/${TREE_FOLDER}`;
   const entityFolder = `${treeRoot}/${owned.registeredAs}`;
 
   // The bounds the claims below are measured against, read before the run rather than assumed.
-  const libraryFiles = await mediaUnder(cove, COVE_ROOT);
-  const filesBefore = await distinctMediaUnder(cove, COVE_ROOT);
+  const libraryFiles = await mediaUnder(cove, COVE_SHARED);
+  const filesBefore = await distinctMediaUnder(cove, COVE_SHARED);
   const videosBefore = await videoCount(api);
   expect(
     libraryFiles,
@@ -126,7 +126,7 @@ test("the entity gets a folder of its own holding a second name for its file, an
   const diagnostics = JSON.stringify({
     summary: run?.summary,
     treeRoot: await namesIn(cove, treeRoot),
-    libraryRoot: await namesIn(cove, COVE_ROOT),
+    libraryRoot: await namesIn(cove, COVE_SHARED),
     libraryFiles,
     entityFolderOnDisk: await identityOf(cove, entityFolder),
     whereTheInstanceHoldsIt: await entryPath(connected.instance, owned.entryId),
@@ -151,11 +151,11 @@ test("the entity gets a folder of its own holding a second name for its file, an
   // Names rise by one per link and identities do not. Both halves are read: the identity count
   // alone would also hold for a run that linked nothing.
   expect(
-    await mediaUnder(cove, COVE_ROOT),
+    await mediaUnder(cove, COVE_SHARED),
     "the library root holds no more names than before, so nothing was linked into the tree",
   ).toHaveLength(libraryFiles.length + linkNames.length);
   expect(
-    await distinctMediaUnder(cove, COVE_ROOT),
+    await distinctMediaUnder(cove, COVE_SHARED),
     "the number of files under the library root changed, so something was copied rather than linked",
   ).toBe(filesBefore);
 

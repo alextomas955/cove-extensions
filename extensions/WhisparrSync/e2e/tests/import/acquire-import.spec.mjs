@@ -65,12 +65,12 @@ const SPEC_BUDGET_MS = 600_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 /** Whisparr's root folder and the download directory, both on the shared volume. */
-const WHISPARR_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
+const WHISPARR_MEDIA_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
 const WHISPARR_DOWNLOADS = `${WHISPARR_DATA_MOUNT}/downloads`;
 
 /** The same volume as the Cove container reaches it. */
 const COVE_SHARED = "/shared";
-const COVE_ROOT = `${COVE_SHARED}/media`;
+const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
 
 /**
  * The name Whisparr reaches Cove by, which is the compose service's own network alias.
@@ -114,7 +114,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
 
     // The Cove library path naming the same directory as Whisparr's root. Without it the
     // reported path re-roots under /shared alone and lands a directory above the file.
-    await addCoveLibraryRoot(api, COVE_ROOT, ["/data", "/data2", COVE_SHARED]);
+    await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, ["/data", "/data2", COVE_SHARED]);
 
     // Registered through the extension's own route, so what Whisparr posts to is what the
     // product put there, secret and all. The address is given because the default is derived
@@ -131,7 +131,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     // The tree, made before the entry is moved into it: the instance refuses a root folder that
     // is not there, and a folder the instance cannot write is an import that reports success and
     // attaches no file.
-    const treeRoot = `${WHISPARR_ROOT}/${TREE_FOLDER}`;
+    const treeRoot = `${WHISPARR_MEDIA_ROOT}/${TREE_FOLDER}`;
     await container.exec(["mkdir", "-p", treeRoot], { user: "root" });
     await container.exec(["chown", "-R", WHISPARR_APP_USER, WHISPARR_DATA_MOUNT], {
       user: "root",
@@ -139,7 +139,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
 
     const target = await seedAcquirableScene({
       whisparr,
-      rootFolder: WHISPARR_ROOT,
+      rootFolder: WHISPARR_MEDIA_ROOT,
       treeRoot,
       run,
     });
@@ -150,7 +150,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
       user: "root",
     });
     // After the ownership pass, which would otherwise take the root back off Cove.
-    await sharedBetweenBothProducts(isolatedCove.container, COVE_ROOT);
+    await sharedBetweenBothProducts(isolatedCove.container, COVE_MEDIA_ROOT);
 
     // Cove is deliberately left holding nothing for this scene, so a video it holds at the end
     // can only have come from the file it opened. Read by path and not by title: a video Cove
@@ -275,7 +275,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     // first is the tree path the instance goes on recording; the second is where the reader
     // keeps their files, which is the top of the library root the tree sits under.
     const arrivalAsCoveReachesIt = whisparrPath.replace(WHISPARR_DATA_MOUNT, COVE_SHARED);
-    const expectedCovePath = `${COVE_ROOT}/${arrivalAsCoveReachesIt.split("/").pop()}`;
+    const expectedCovePath = `${COVE_MEDIA_ROOT}/${arrivalAsCoveReachesIt.split("/").pop()}`;
 
     // The claim this spec exists for. Whisparr raised its own notification, Cove received it,
     // resolved the path it named under a library root of its own, and opened the file that was
@@ -367,7 +367,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
       const owners = await container.exec([
         "sh",
         "-c",
-        `id; ls -la ${WHISPARR_DATA_MOUNT} ${WHISPARR_ROOT} 2>&1`,
+        `id; ls -la ${WHISPARR_DATA_MOUNT} ${WHISPARR_MEDIA_ROOT} 2>&1`,
       ]);
       console.error("ACQUIRE DIAGNOSTIC ownership:", owners.output.trim().slice(0, 900));
 

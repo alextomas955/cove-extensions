@@ -34,7 +34,7 @@ import { followJob, reportedLine } from "../../lib/steps.mjs";
 
 /** The volume as Cove reaches it, and the library path naming the instance's own catalogue root. */
 const COVE_SHARED = "/shared";
-const COVE_ROOT = `${COVE_SHARED}/media`;
+const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
 
 /** What the installation declares before anything here writes to its configuration. */
 const COVE_ROOTS = ["/data", "/data2", COVE_SHARED];
@@ -54,7 +54,7 @@ test("an instance mounting the library's volume elsewhere still ends up holding 
 }) => {
   const { api, instance, owned, run, studio, studioMonitored } = connected;
 
-  await addCoveLibraryRoot(api, COVE_ROOT, COVE_ROOTS);
+  await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, COVE_ROOTS);
   await setHardLinks(instance, true);
 
   // The bound on the claim below, read off the instance. An entry already carrying a file would

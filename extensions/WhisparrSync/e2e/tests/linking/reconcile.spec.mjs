@@ -41,10 +41,10 @@ import {
 } from "../../lib/tree-steps.mjs";
 
 /** The volume both containers reach, which the installation already declares as a library root. */
-const COVE_ROOT = "/shared";
+const COVE_SHARED = "/shared";
 
 /** A second folder under the same root, so a move stays on one drive as a rename does. */
-const MOVED_TO = `${COVE_ROOT}/moved`;
+const MOVED_TO = `${COVE_SHARED}/moved`;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -58,15 +58,15 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  await sharedBetweenBothProducts(cove, COVE_ROOT);
+  await sharedBetweenBothProducts(cove, COVE_SHARED);
 
   // Two files, because a deletion below takes one of them away and an entity that owns none is
   // no longer an entity the library pass walks.
   const second = await owned.ownAnother();
-  const entityFolder = `${COVE_ROOT}/${TREE_FOLDER}/${owned.registeredAs}`;
+  const entityFolder = `${COVE_SHARED}/${TREE_FOLDER}/${owned.registeredAs}`;
 
   // Both were written moments ago, and this journey is about names rather than about the clock.
-  const library = await mediaUnder(cove, COVE_ROOT);
+  const library = await mediaUnder(cove, COVE_SHARED);
   for (const path of library) {
     await changedLongAgo(cove, path);
   }
@@ -83,11 +83,11 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   expect(
     linked.length,
     `nothing was linked into ${entityFolder}: ${JSON.stringify({
-      libraryRoot: await namesIn(cove, COVE_ROOT),
-      library: await mediaUnder(cove, COVE_ROOT),
+      libraryRoot: await namesIn(cove, COVE_SHARED),
+      library: await mediaUnder(cove, COVE_SHARED),
     })}`,
   ).toBe(2);
-  const filesBefore = await distinctMediaUnder(cove, COVE_ROOT);
+  const filesBefore = await distinctMediaUnder(cove, COVE_SHARED);
 
   // A move the library's own record follows, which is what the Renamer leaves behind.
   await cove.exec(["mkdir", "-p", MOVED_TO], { user: "root" });
@@ -120,7 +120,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "a rename changed the names in the folder, so the pairing is following paths",
   ).toEqual(linked);
   expect(
-    await distinctMediaUnder(cove, COVE_ROOT),
+    await distinctMediaUnder(cove, COVE_SHARED),
     "the number of files under the library root changed, so something was copied",
   ).toBe(filesBefore);
 
@@ -165,7 +165,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "the link to the deleted file is still there, holding every byte of it",
   ).toEqual(linked.filter((name) => name !== goneLink));
   expect(
-    await distinctMediaUnder(cove, COVE_ROOT),
+    await distinctMediaUnder(cove, COVE_SHARED),
     "the bytes the removed link was holding are still on the reader's disk",
   ).toBe(filesBefore - 1);
 

@@ -35,7 +35,7 @@ import {
 } from "../../lib/tree-steps.mjs";
 
 /** The volume both containers reach, which the installation already declares as a library root. */
-const COVE_ROOT = "/shared";
+const COVE_SHARED = "/shared";
 
 /** The installation's second library root, on a device of its own. */
 const OTHER_DRIVE = "/data2";
@@ -54,7 +54,7 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  await sharedBetweenBothProducts(cove, COVE_ROOT);
+  await sharedBetweenBothProducts(cove, COVE_SHARED);
   await sharedBetweenBothProducts(cove, owned.folder);
   // The mount comes back root-owned after the restart the install performs, so the host cannot
   // write here until it is handed over.
@@ -64,13 +64,13 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
 
   // The premise, read rather than assumed. A move that stayed on one device would keep the
   // file's identity, and every assertion below would pass for a reason that is not the product.
-  const [here, there] = [await identityOf(cove, COVE_ROOT), await identityOf(cove, OTHER_DRIVE)];
+  const [here, there] = [await identityOf(cove, COVE_SHARED), await identityOf(cove, OTHER_DRIVE)];
   expect(
     here?.device === there?.device,
-    `the premise did not hold: ${COVE_ROOT} and ${OTHER_DRIVE} are one device (${String(here?.device)}), so nothing below is a cross-drive move`,
+    `the premise did not hold: ${COVE_SHARED} and ${OTHER_DRIVE} are one device (${String(here?.device)}), so nothing below is a cross-drive move`,
   ).toBe(false);
 
-  const treeRoot = `${COVE_ROOT}/${TREE_FOLDER}`;
+  const treeRoot = `${COVE_SHARED}/${TREE_FOLDER}`;
   const entityFolder = `${treeRoot}/${owned.registeredAs}`;
 
   await runLibrary(api, "the pass before the move");
@@ -116,16 +116,16 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
   ).toBe(1);
 
   const heldBefore =
-    (await distinctMediaUnder(cove, COVE_ROOT)) + (await distinctMediaUnder(cove, OTHER_DRIVE));
+    (await distinctMediaUnder(cove, COVE_SHARED)) + (await distinctMediaUnder(cove, OTHER_DRIVE));
 
   await runLibrary(api, "the pass after the move");
 
   expect(
     await namesIn(cove, entityFolder),
-    `the name on ${COVE_ROOT} is still there, holding every byte of the file that left`,
+    `the name on ${COVE_SHARED} is still there, holding every byte of the file that left`,
   ).toEqual([]);
   expect(
-    (await distinctMediaUnder(cove, COVE_ROOT)) + (await distinctMediaUnder(cove, OTHER_DRIVE)),
+    (await distinctMediaUnder(cove, COVE_SHARED)) + (await distinctMediaUnder(cove, OTHER_DRIVE)),
     "the file that was left behind is still on disk, so nothing was freed",
   ).toBe(heldBefore - 1);
   expect(
