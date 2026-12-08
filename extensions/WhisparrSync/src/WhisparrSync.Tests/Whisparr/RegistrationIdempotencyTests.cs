@@ -234,6 +234,12 @@ public sealed class RegistrationIdempotencyTests
         Assert.Equal(
             "url method headers",
             string.Join(' ', fields.Select(field => field!["name"]!.GetValue<string>())));
+        // What the number names is not established. What is established is that deliveries arrived
+        // with the method field set to this.
+        Assert.Equal(
+            1,
+            fields.Single(field => field!["name"]!.GetValue<string>() == "method")!["value"]!
+                .GetValue<int>());
         Assert.DoesNotContain(Secret, UrlFieldOf(body), StringComparison.Ordinal);
         Assert.Contains(Secret, body.ToJsonString(), StringComparison.Ordinal);
     }
