@@ -1,4 +1,3 @@
-using WhisparrSync.Import;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -102,13 +101,7 @@ internal sealed class RecordingTreeLinkPort : ITreeLinkPort
     {
         Calls.Add(new TreeLinkCall("names", folder));
 
-        var prefix = TreePathSpelling.PrefixOf(folder);
-        return _placed.Keys
-            .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .Select(path => path[prefix.Length..])
-            .Where(name => !name.Contains('/', StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        return TreePathSpelling.NamesIn(_placed.Keys, folder);
     }
 
     // A folder is one a caller made and one a placed path sits under, because a case states what is
@@ -134,8 +127,7 @@ internal sealed class RecordingTreeLinkPort : ITreeLinkPort
     {
         Calls.Add(new TreeLinkCall("remove", path, treeRoot));
 
-        if (PathCandidateGuard.TailBelow(path, treeRoot) is null
-            || _refusedRemovals.Contains(TreePathSpelling.Spelled(path)))
+        if (_refusedRemovals.Contains(TreePathSpelling.Spelled(path)))
         {
             return NameRemoval.Refused;
         }
