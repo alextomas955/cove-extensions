@@ -112,7 +112,7 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     // the only request granted more than one attempt. The last attempt is the plain send, so its
     // failure propagates rather than being counted again.
     internal async Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
-        WhisparrTarget target, Func<WhisparrApis, Task<TResponse>> call)
+        WhisparrTarget target, Func<GeneratedClientRegistry.Lease, Task<TResponse>> call)
         where TResponse : IApiResponse
     {
         var attempts = WhisparrRetryPolicy.ReadAttempts;
@@ -134,7 +134,7 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     // Sent once: a request whose answer did not arrive is not the same as one that says nothing
     // happened. GeneratedReadAsync is the one caller that re-issues it.
     internal async Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
-        WhisparrTarget target, Func<WhisparrApis, Task<TResponse>> call)
+        WhisparrTarget target, Func<GeneratedClientRegistry.Lease, Task<TResponse>> call)
         where TResponse : IApiResponse
     {
         try

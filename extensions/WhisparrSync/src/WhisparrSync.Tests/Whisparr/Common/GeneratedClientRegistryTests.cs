@@ -26,7 +26,7 @@ public sealed class GeneratedClientRegistryTests
         using var registering = new ManualResetEventSlim();
         using var released = new ManualResetEventSlim();
         ProviderProbe? built = null;
-        var registry = new GeneratedClientRegistry<WhisparrTarget>(_ =>
+        var registry = new GeneratedClientRegistry(_ =>
         {
             registering.Set();
             released.Wait(Held);
@@ -38,7 +38,7 @@ public sealed class GeneratedClientRegistryTests
             return provider;
         });
 
-        GeneratedClientRegistry<WhisparrTarget>.Lease? reached = null;
+        GeneratedClientRegistry.Lease? reached = null;
         ObjectDisposedException? refused = null;
         var reaching = Task.Run(() =>
         {
