@@ -324,12 +324,6 @@ public sealed record MissingCountView(int? Count);
 public sealed record MissingSceneActionResult(
     MissingSceneState State, MissingSceneActionRefusal Refusal);
 
-/// <summary>What a caller may say when it asks for a whole selection to be marked.</summary>
-/// <remarks>
-/// The identifiers are bound explicitly, which the single-entity requests in this product do not do.
-/// The route names the Cove entity and cannot name which of a page's scenes were ticked, so there is
-/// nothing on the server to read them from.
-/// </remarks>
 /// <summary>Which way a selection of scenes is being marked.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MissingBulkVerb
@@ -343,8 +337,13 @@ public enum MissingBulkVerb
 
 /// <summary>One selection of scenes, and what to do with it.</summary>
 /// <remarks>
+/// The identifiers are bound explicitly, which the single-entity requests in this product do not do.
+/// The route names the Cove entity and cannot name which of a page's scenes were ticked, so there is
+/// nothing on the server to read them from.
+/// <para>
 /// The verb defaults to monitoring, so a body from a browser that names none still reads as the
 /// gesture this route has always carried out.
+/// </para>
 /// </remarks>
 public sealed record MissingBulkRequest(
     IReadOnlyList<string> ProviderSceneIds,

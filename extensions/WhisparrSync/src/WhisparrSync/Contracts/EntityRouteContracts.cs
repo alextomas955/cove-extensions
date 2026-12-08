@@ -12,6 +12,3 @@ internal sealed record EntityRoute(string Kind, int CoveId);
 /// <remarks>Every member binds by name from the route. The identifier is the provider's, not the
 /// instance's.</remarks>
 internal sealed record MissingSceneRoute(string Kind, int CoveId, string ProviderSceneId);
-
-/// <summary>The entity a verb acts on, once the route's spelling has been parsed.</summary>
-internal sealed record MonitoredEntity(WhisparrEntityKind Kind, int CoveId);
