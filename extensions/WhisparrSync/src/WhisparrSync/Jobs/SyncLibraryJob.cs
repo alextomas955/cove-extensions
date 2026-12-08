@@ -236,8 +236,8 @@ public static class SyncLibraryJob
 
         // Null where the folder sits under no library root, where the build produced no folder, or
         // where the instance cannot be told which path that folder is. Each leaves the caller
-        // registering the way it did before, rather than at a path one of the two systems does not
-        // hold.
+        // registering under the root that reaches the library folder, rather than at a path one of
+        // the two systems does not hold.
         private async Task<SceneInTree?> InTreeAsync(
             string folder, string remoteId, CancellationToken ct)
         {

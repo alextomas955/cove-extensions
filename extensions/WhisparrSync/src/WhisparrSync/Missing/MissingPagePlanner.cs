@@ -199,8 +199,8 @@ internal sealed class MissingPagePlanner(
         return missing;
     }
 
-    // The catalogue's own size, never the number missing. Null and zero are different answers: zero
-    // is a catalogue listing nothing, and null claims nothing at all.
+    // The number of scenes missing, not the catalogue's size. Null and zero are different answers:
+    // zero is nothing missing, and null claims nothing at all.
     internal async Task<MissingCountView> CountAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
