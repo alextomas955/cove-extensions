@@ -54,10 +54,11 @@ public class ExtensionOptionsStore<TOptions>(
     /// <remarks>
     /// <c>Bound</c> is false only where a blob is stored and the model could not bind it, so the
     /// options are the defaults this load manufactured. A store nothing has written to is bound: its
-    /// defaults are the answer. Every load reaches here, so <see cref="OnLoaded"/> observes all of
-    /// them.
+    /// defaults are the answer. A writer that cannot tell the two apart folds onto the defaults and
+    /// saves them over the stored configuration. Every load reaches here, so
+    /// <see cref="OnLoaded"/> observes all of them.
     /// </remarks>
-    protected async Task<(TOptions Options, bool Bound)> LoadReportedAsync(
+    public async Task<(TOptions Options, bool Bound)> LoadReportedAsync(
         CancellationToken ct = default)
     {
         var read = await ReadAsync(ct);

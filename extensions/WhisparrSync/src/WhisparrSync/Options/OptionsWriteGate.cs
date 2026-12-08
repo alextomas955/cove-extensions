@@ -79,7 +79,7 @@ public sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDispos
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var load = await options.LoadBoundAsync(ct).ConfigureAwait(false);
+            var load = await options.LoadReportedAsync(ct).ConfigureAwait(false);
             var stored = load.Options;
 
             if (write is not null)
