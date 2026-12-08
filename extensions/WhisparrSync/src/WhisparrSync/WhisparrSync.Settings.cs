@@ -252,7 +252,7 @@ public sealed partial class WhisparrSync
 
         var aimed = new FolderAddressTarget(target.Binding, target.Instance);
         var addressed = await addressing
-            .AddressAsync(aimed, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
+            .ProbeSuppliedRootAsync(aimed, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
 
         if (addressed.InstancePath is not { } agreed)
         {

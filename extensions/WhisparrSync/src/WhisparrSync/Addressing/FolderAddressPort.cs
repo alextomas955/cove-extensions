@@ -140,7 +140,7 @@ internal sealed class FolderAddressPort(
     /// <exception cref="ArgumentException">
     /// <paramref name="coveRoot"/> or <paramref name="supplied"/> is blank.
     /// </exception>
-    public async Task<AddressedFolder> AddressAsync(
+    public async Task<AddressedFolder> ProbeSuppliedRootAsync(
         FolderAddressTarget target, string coveRoot, string supplied, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(target);
