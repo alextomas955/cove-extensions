@@ -13,6 +13,7 @@ import {
   whisparrSyncGetLibraryStatus,
   type LibraryCardKind,
   type LibraryCardReading,
+  type LibraryStatusRefusalKind,
   type MetadataSource,
 } from "../wire";
 import {
@@ -20,7 +21,14 @@ import {
   type BatchCoalescer,
   type FetchedBatch,
 } from "./batchCoalescerLogic";
-import type { LibraryPageRefusal } from "./libraryRefusalLogic";
+
+/**
+ * Why a page could not be answered for, including the one reason the browser establishes itself.
+ *
+ * `LibraryStatusRefusalKind` is the server's vocabulary. A request that produced no body carries a
+ * reason of its own rather than one naming a conclusion nobody reached.
+ */
+export type LibraryPageRefusal = LibraryStatusRefusalKind | "statusCouldNotBeRead";
 
 const coalescers = new Map<LibraryCardKind, BatchCoalescer<LibraryCardReading>>();
 const refusals = new Map<LibraryCardKind, LibraryPageRefusal>();
