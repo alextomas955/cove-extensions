@@ -144,16 +144,12 @@ public sealed record SceneActionResult(
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
 /// <remarks>
-/// The state is carried as the three booleans the browser's own vocabulary derives from, so the
-/// words a reader sees are declared in one place and this answer cannot introduce a sixth state.
-/// <para>
 /// Every named value is nullable, and the surface states a null in that value's own place. The tab
 /// draws the same rows for every scene, so an absent value never reads as a failed read.
 /// <c>CutoffName</c> is the quality the profile stops taking better files at, and is null where the
 /// profile resolves its own cutoff to nothing. <c>ProfileReadDidNotComplete</c> says the profile
 /// read answered nothing while the scene read succeeded, so the two profile-derived values are
 /// absent for a reason that is not about the scene.
-/// </para>
 /// <para>
 /// <c>Source</c> is the metadata source the instance identifies scenes by. It is carried with a
 /// refusal about the scene's own links, so the sentence can name the source a link is missing from,
@@ -162,9 +158,7 @@ public sealed record SceneActionResult(
 /// </remarks>
 public sealed record SceneDetailView(
     SceneRefusalKind Refusal,
-    bool Excluded,
-    bool? Present,
-    bool? Monitored,
+    WhisparrEntityState State,
     string? QualityName,
     string? QualityProfileName,
     string? CutoffName,

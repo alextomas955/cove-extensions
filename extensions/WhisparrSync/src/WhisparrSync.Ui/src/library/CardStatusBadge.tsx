@@ -6,7 +6,6 @@
  */
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import { deriveState, type WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
 import type { LibraryCardKind } from "../wire";
 import { badgeChipFor } from "./badgeChipLogic";
 import { NotLinkedChip } from "./NotLinkedChip";
@@ -17,7 +16,7 @@ function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; cov
   const on = useLibraryStatusOn();
   const { reading, settled, running, pageRefused, source } = useCardStatus(kind, coveId, on);
 
-  const state: WhisparrEntityState | null = reading === null ? null : deriveState(reading);
+  const state = reading === null ? null : reading.state;
 
   const chip = badgeChipFor({ running, settled, state, pageRefused });
 

@@ -61,9 +61,7 @@ afterEach(cleanup);
 function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
   return {
     refusal: "none",
-    excluded: false,
-    present: true,
-    monitored: true,
+    state: "monitored",
     qualityName: null,
     qualityProfileName: null,
     cutoffName: null,
@@ -105,7 +103,7 @@ test("a scene the instance named nothing for draws no fact rows at all", async (
 });
 
 test("a scene the instance does not hold draws no fact rows and still states its state", async () => {
-  await mount(view({ present: false, monitored: null }));
+  await mount(view({ state: "notAdded" }));
 
   expect(labels()).toEqual([]);
 });
@@ -145,7 +143,7 @@ test("a profile read that established nothing keeps the named fact and says so",
 });
 
 test("the four controls draw as bars, each announcing its own name", async () => {
-  await mount(view({ present: false, monitored: null }));
+  await mount(view({ state: "notAdded" }));
 
   // A disabled control announces its own name and then its reason, so the two it stops carry both.
   const controls = screen.getAllByRole<HTMLButtonElement>("button");
@@ -180,8 +178,7 @@ test.each([
     "scene/1",
     view({
       refusal,
-      present: null,
-      monitored: null,
+      state: "statusUnknown",
       source: "stashDb",
     }),
   );
@@ -258,7 +255,7 @@ test("an add the instance cannot place is stated on screen, not only inside the 
   onRoute("POST", "scene/1/add", () =>
     jsonResponse(answer({ refusal: "noAgreedRootForThisEntity" })),
   );
-  await mount(view({ present: false, monitored: null }));
+  await mount(view({ state: "notAdded" }));
 
   await user.click(control(copy.SCENE_ADD));
 

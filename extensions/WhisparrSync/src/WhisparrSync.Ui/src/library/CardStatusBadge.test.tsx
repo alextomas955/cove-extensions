@@ -116,7 +116,7 @@ test("a badge sends nothing at all until a reader asks for the badges", async ()
 });
 
 test("the answered reading is drawn on the card, and a row with none says it is not linked", async () => {
-  answering([{ coveId: 7, reading: { excluded: false, present: true, monitored: true } }]);
+  answering([{ coveId: 7, reading: { state: "monitored" } }]);
   showBadges();
 
   render(<WhisparrStudioCardBadge studio={HOST_OBJECT} />);
@@ -137,7 +137,7 @@ test("the answered reading is drawn on the card, and a row with none says it is 
 test("a card whose status could not be read claims nothing at all", async () => {
   // What the server sends for a card whose batch was dropped or whose read failed: it is on the
   // list, and neither presence nor the monitored flag was established.
-  answering([{ coveId: 7, reading: { excluded: false, present: null, monitored: null } }]);
+  answering([{ coveId: 7, reading: { state: "statusUnknown" } }]);
   showBadges();
 
   const { container } = render(<WhisparrStudioCardBadge studio={HOST_OBJECT} />);

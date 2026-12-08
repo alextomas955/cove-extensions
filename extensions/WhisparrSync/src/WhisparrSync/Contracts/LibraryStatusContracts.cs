@@ -44,23 +44,42 @@ public enum LibraryStatusRefusalKind
 /// </remarks>
 public sealed record LibraryStatusRequest(IReadOnlyList<int> CoveIds);
 
+/// <summary>What the connected instance holds for one entity, on the one axis every view draws.</summary>
+/// <remarks>
+/// The axis is the instance's monitored flag. Holding a file is not on it, and is carried beside it
+/// where a surface reports one. Exclusion is decided first, so a scene that is both excluded and
+/// unheld is excluded.
+/// </remarks>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum WhisparrEntityState
+{
+    /// <summary>The instance holds no entry for the entity.</summary>
+    NotAdded,
+
+    /// <summary>The instance holds the entity and monitors it.</summary>
+    Monitored,
+
+    /// <summary>The instance holds the entity and does not monitor it.</summary>
+    Unmonitored,
+
+    /// <summary>The instance's user has put the scene on its exclusion list.</summary>
+    Excluded,
+
+    /// <summary>No state could be established, so nothing about the instance is claimed.</summary>
+    StatusUnknown,
+}
+
 /// <summary>What the connected instance holds for one card.</summary>
-/// <param name="Excluded">
-/// Whether the instance's user has excluded it. Always false on the studio and performer path: the
-/// exclusion list this extension reads names scenes only, and a true here would report a fact no
-/// instance answered.
+/// <param name="State">
+/// The card's state. Never excluded on the studio and performer path: the exclusion list this
+/// extension reads names scenes only.
 /// </param>
-/// <param name="Present">
-/// Whether the instance holds an entry for the entity, or null where nothing was established.
-/// </param>
-/// <param name="Monitored">The instance's own flag, or null where nothing was established.</param>
 /// <param name="InLibrary">
 /// Whether the instance holds a file for it, or null where nothing was established. Always null on
 /// the studio and performer path: a file is a fact about one scene, and no answer on that path
 /// carries one.
 /// </param>
-public sealed record LibraryCardReading(
-    bool Excluded, bool? Present, bool? Monitored, bool? InLibrary = null);
+public sealed record LibraryCardReading(WhisparrEntityState State, bool? InLibrary = null);
 
 /// <summary>One requested card's answer.</summary>
 /// <remarks>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { LibraryStatusView } from "../wire";
+import type { LibraryCardReading, LibraryStatusView } from "../wire";
 import { callsTo, hostCalls, onRoute, resetHost, type HostCall } from "../common/lib/testHost";
 import { jsonResponse } from "../common/lib/testResponses";
 
@@ -68,8 +68,8 @@ test("a row carrying no reading answers null, which is a card with no badge", as
   ).toBe(true);
 });
 
-test("a row carrying a reading answers its three members unchanged", async () => {
-  const reading = { excluded: false, present: true, monitored: true };
+test("a row carrying a reading answers it unchanged", async () => {
+  const reading: LibraryCardReading = { state: "monitored" };
   answering({ rows: [{ coveId: 2, reading }], refusal: "none" });
 
   register(2);
@@ -81,7 +81,7 @@ test("a row carrying a reading answers its three members unchanged", async () =>
 test("one request carries every card registered in the same tick", async () => {
   answering({
     rows: [
-      { coveId: 3, reading: { excluded: false, present: false, monitored: false } },
+      { coveId: 3, reading: { state: "notAdded" } },
       { coveId: 4, reading: null },
     ],
     refusal: "none",
@@ -169,7 +169,7 @@ test("a page whose cards all answered states no reason after a page that failed"
   releases = [];
 
   answering({
-    rows: [{ coveId: 501, reading: { excluded: false, present: true, monitored: true } }],
+    rows: [{ coveId: 501, reading: { state: "monitored" } }],
     refusal: "none",
   });
   register(501);
@@ -189,7 +189,7 @@ function truncatingAt(perPage: number, refusal: LibraryStatusView["refusal"] = "
       kind: "studio",
       rows: answered.map((coveId) => ({
         coveId,
-        reading: { excluded: false, present: true, monitored: true },
+        reading: { state: "monitored" },
       })),
       refusal,
       moreNotAnswered: answered.length < asked.length,

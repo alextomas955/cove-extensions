@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { SceneDetailView, SceneRefusalKind } from "../wire";
-import type { WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
+import type { SceneRefusalKind, WhisparrEntityState } from "../wire";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
@@ -30,18 +29,6 @@ import { deriveSceneControls, sceneReadRefusal, type SceneControlInput } from ".
 const NO_LINK_FROM_AN_UNNAMED_SOURCE =
   "Cove has no link for this scene from the source your Whisparr uses. Link it to that source in Cove first.";
 
-// The three booleans each state is derived from, keyed by the state they produce.
-const FACTS_FOR: Record<
-  WhisparrEntityState,
-  Pick<SceneDetailView, "excluded" | "present" | "monitored">
-> = {
-  notAdded: { excluded: false, present: false, monitored: null },
-  unmonitored: { excluded: false, present: true, monitored: false },
-  monitored: { excluded: false, present: true, monitored: true },
-  excluded: { excluded: true, present: true, monitored: true },
-  statusUnknown: { excluded: false, present: null, monitored: null },
-};
-
 // Transcribed by hand, so a sixth state has no row here.
 const EVERY_STATE = Object.keys(STATE_VOCABULARY) as WhisparrEntityState[];
 
@@ -57,7 +44,7 @@ function input(
       cutoffName: null,
       profileReadDidNotComplete: false,
       source: null,
-      ...FACTS_FOR[state],
+      state,
     },
     acting: false,
     actionFailed: false,

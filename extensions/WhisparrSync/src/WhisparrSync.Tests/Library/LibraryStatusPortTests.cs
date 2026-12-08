@@ -36,8 +36,8 @@ public sealed class LibraryStatusPortTests
             [nameof(IWhisparrClient.ReduceExclusionsAsync), nameof(IWhisparrClient.ReadHeldSceneCardsAsync)],
             instance.Verbs);
         Assert.Equal([1, 2, 3], readings.Keys.Order());
-        Assert.Equal(new LibraryCardReading(false, true, true, true), readings[1]);
-        Assert.Equal(new LibraryCardReading(false, false, null, false), readings[2]);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.Monitored, true), readings[1]);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.NotAdded, false), readings[2]);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class LibraryStatusPortTests
     {
         var read = await ReadEntitiesAsync(Holding(ForeignId, monitored: true), [1]);
 
-        Assert.Equal(new LibraryCardReading(false, true, true), read.Rows[0].Reading);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.Monitored), read.Rows[0].Reading);
     }
 
     // An identifier the answer carries no row for is the instance stating it holds none.
@@ -65,7 +65,7 @@ public sealed class LibraryStatusPortTests
     {
         var read = await ReadEntitiesAsync(new RecordingWhisparrClient(), [1]);
 
-        Assert.Equal(new LibraryCardReading(false, false, null), read.Rows[0].Reading);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.NotAdded), read.Rows[0].Reading);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class LibraryStatusPortTests
 
         var readings = await ReadScenesAsync(instance, SceneIdentities(1));
 
-        Assert.Equal(new LibraryCardReading(true, false, null, false), readings[1]);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.Excluded, false), readings[1]);
     }
 
     // The exclusion read still answers for each card when the batch drops, so only the members the
@@ -126,8 +126,8 @@ public sealed class LibraryStatusPortTests
             .ReadSceneCardsAsync(instance, Bound(), SceneIdentities(1, 2), TestCt);
 
         Assert.True(answered.AnyReadDropped);
-        Assert.Equal(new LibraryCardReading(false, null, null), answered.Readings[1]);
-        Assert.Equal(new LibraryCardReading(true, null, null), answered.Readings[2]);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), answered.Readings[1]);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.Excluded), answered.Readings[2]);
     }
 
     // An instance that accepts the connection and then hangs reaches the port as a cancellation
@@ -141,7 +141,7 @@ public sealed class LibraryStatusPortTests
 
         Assert.True(answered.AnyReadDropped);
         Assert.All(
-            answered.Rows, row => Assert.Equal(new LibraryCardReading(false, null, null), row.Reading));
+            answered.Rows, row => Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), row.Reading));
     }
 
     // A shutdown is not a verdict about the instance, so it leaves the port rather than reading as
@@ -189,7 +189,8 @@ public sealed class LibraryStatusPortTests
 
         Assert.True(read.AnyReadDropped);
         Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
-        Assert.All(read.Rows, row => Assert.Equal(new LibraryCardReading(false, null, null), row.Reading));
+        Assert.All(
+            read.Rows, row => Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), row.Reading));
         var line = Assert.Single(recorded.Entries, entry => entry.EventId == ContainedRequestEventId).Message;
         Assert.Contains("HttpRequestException", line, StringComparison.Ordinal);
         Assert.Contains(Address.Host, line, StringComparison.Ordinal);

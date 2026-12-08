@@ -3207,26 +3207,12 @@
       },
       "LibraryCardReading": {
         "required": [
-          "excluded",
-          "present",
-          "monitored"
+          "state"
         ],
         "type": "object",
         "properties": {
-          "excluded": {
-            "type": "boolean"
-          },
-          "present": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "monitored": {
-            "type": [
-              "null",
-              "boolean"
-            ]
+          "state": {
+            "$ref": "#/components/schemas/WhisparrEntityState"
           },
           "inLibrary": {
             "type": [
@@ -3947,9 +3933,7 @@
       "SceneDetailView": {
         "required": [
           "refusal",
-          "excluded",
-          "present",
-          "monitored",
+          "state",
           "qualityName",
           "qualityProfileName",
           "cutoffName",
@@ -3961,20 +3945,8 @@
           "refusal": {
             "$ref": "#/components/schemas/SceneRefusalKind"
           },
-          "excluded": {
-            "type": "boolean"
-          },
-          "present": {
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "monitored": {
-            "type": [
-              "null",
-              "boolean"
-            ]
+          "state": {
+            "$ref": "#/components/schemas/WhisparrEntityState"
           },
           "qualityName": {
             "type": [
@@ -4147,6 +4119,15 @@
           "studio",
           "performer",
           "tag"
+        ]
+      },
+      "WhisparrEntityState": {
+        "enum": [
+          "notAdded",
+          "monitored",
+          "unmonitored",
+          "excluded",
+          "statusUnknown"
         ]
       },
       "WhisparrSyncConnectionSaveRequest": {

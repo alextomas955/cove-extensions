@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 
@@ -21,9 +22,7 @@ internal static class SceneDetailProjector
         {
             return new SceneDetailView(
                 SceneRefusalKind.DidNotReachWhisparr,
-                Excluded: false,
-                Present: null,
-                Monitored: null,
+                WhisparrEntityState.StatusUnknown,
                 QualityName: null,
                 QualityProfileName: null,
                 CutoffName: null,
@@ -35,31 +34,11 @@ internal static class SceneDetailProjector
 
         return new SceneDetailView(
             SceneRefusalKind.None,
-            Excluded: excluded,
-            Present: PresenceIn(row.State),
-            Monitored: MonitoringIn(row.State),
+            EntityStateProjector.StateOf(excluded, row.State),
             QualityName: row.QualityName,
             QualityProfileName: named.ProfileName,
             CutoffName: named.CutoffName,
             ProfileReadDidNotComplete: named.ReadDidNotComplete,
             Source: null);
     }
-
-    private static bool? PresenceIn(MissingSceneState state)
-        => state switch
-        {
-            MissingSceneState.NotAdded => false,
-            MissingSceneState.StatusUnknown => null,
-            _ => true,
-        };
-
-    // An entry the instance holds no record of is not an unmonitored one, so an absence answers
-    // null. A false would read as a fact about a scene the instance never named.
-    private static bool? MonitoringIn(MissingSceneState state)
-        => state switch
-        {
-            MissingSceneState.Monitored => true,
-            MissingSceneState.Unmonitored => false,
-            _ => null,
-        };
 }

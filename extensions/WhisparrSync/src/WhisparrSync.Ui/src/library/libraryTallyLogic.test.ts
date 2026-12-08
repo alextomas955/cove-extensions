@@ -6,10 +6,10 @@ import { tallyReadings } from "./libraryTallyLogic";
 
 test("the four states partition the cards that were answered for", () => {
   const tally = tallyReadings([
-    { excluded: false, present: true, monitored: true },
-    { excluded: false, present: true, monitored: false },
-    { excluded: false, present: false, monitored: null },
-    { excluded: true, present: false, monitored: null },
+    { state: "monitored" },
+    { state: "unmonitored" },
+    { state: "notAdded" },
+    { state: "excluded" },
   ]);
 
   expect(tally.states).toEqual({
@@ -23,17 +23,14 @@ test("the four states partition the cards that were answered for", () => {
 });
 
 test("a card nothing can be said for is counted nowhere at all", () => {
-  const tally = tallyReadings([null, null, { excluded: false, present: true, monitored: true }]);
+  const tally = tallyReadings([null, null, { state: "monitored" }]);
 
   expect(tally.counted).toBe(1);
   expect(tally.states.statusUnknown).toBe(0);
 });
 
 test("a file nothing established is not counted as one the instance does not hold", () => {
-  const tally = tallyReadings([
-    { excluded: false, present: true, monitored: true },
-    { excluded: false, present: true, monitored: true, inLibrary: null },
-  ]);
+  const tally = tallyReadings([{ state: "monitored" }, { state: "monitored", inLibrary: null }]);
 
   expect(tally.inLibrary).toBe(0);
   expect(tally.counted).toBe(2);

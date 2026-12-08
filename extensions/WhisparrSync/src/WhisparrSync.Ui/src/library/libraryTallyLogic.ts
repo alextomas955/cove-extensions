@@ -7,8 +7,7 @@
  * The four states partition the cards that were answered for, so they sum to `counted`. `inLibrary`
  * cross-cuts them: a monitored and an unmonitored card can each hold a file.
  */
-import { deriveState, type WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
-import type { LibraryCardReading } from "../wire";
+import type { LibraryCardReading, WhisparrEntityState } from "../wire";
 
 export interface LibraryTally {
   /** One entry per state, including the unknown one. */
@@ -41,7 +40,7 @@ export function tallyReadings(readings: readonly (LibraryCardReading | null)[]):
   for (const reading of readings) {
     if (reading === null) continue;
     counted++;
-    states[deriveState(reading)]++;
+    states[reading.state]++;
     if (reading.inLibrary === true) inLibrary++;
   }
 

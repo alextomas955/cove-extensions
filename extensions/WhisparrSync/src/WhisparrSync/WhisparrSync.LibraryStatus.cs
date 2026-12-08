@@ -123,14 +123,19 @@ public sealed partial class WhisparrSync
     }
 
     // A page-wide refusal needs both halves: a read left for the instance and did not come back, and
-    // no card on the page established anything. An instance that answered establishes no page-wide
-    // reason, whatever it answered, because an unresolved or unreadable identifier is a fact about
-    // one card and that card already shows it by drawing no badge.
+    // no card on the page established whether the instance holds it. An instance that answered
+    // establishes no page-wide reason, whatever it answered, because an unresolved or unreadable
+    // identifier is a fact about one card and that card already shows it by drawing no badge. An
+    // excluded card comes off the exclusion list, which says nothing about whether the batch
+    // answered, so it counts with the cards nothing was established for.
     private static LibraryStatusRefusalKind RefusalOver(
         IReadOnlyList<LibraryStatusRow> rows, bool anyReadDropped)
     {
         var asked = rows.Count(row => row.Reading is not null);
-        var unestablished = rows.Count(row => row.Reading is { Present: null });
+        var unestablished = rows.Count(row => row.Reading is
+        {
+            State: WhisparrEntityState.StatusUnknown or WhisparrEntityState.Excluded,
+        });
 
         return anyReadDropped && asked == unestablished
             ? LibraryStatusRefusalKind.InstanceUnreachable

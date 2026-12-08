@@ -13,13 +13,11 @@ import {
   STATE_STATUS_UNKNOWN,
   STATE_UNMONITORED,
 } from "./copy";
+import type { WhisparrEntityState } from "../../wire";
 import type { GlyphKey } from "./StateGlyph";
 
 /** In the spelling the shared `StatusPill` takes. */
 type Variant = "accent" | "amber" | "red" | "green" | "cyan" | "violet" | "gray";
-
-export type WhisparrEntityState =
-  "monitored" | "unmonitored" | "notAdded" | "excluded" | "statusUnknown";
 
 export interface StateDescription {
   /**
@@ -73,34 +71,3 @@ export const NOT_LINKED_MARKER: StateDescription = {
   label: MARKER_NOT_LINKED,
   variant: "violet",
 };
-
-/** No file field: file presence is not on this axis. */
-export interface EntityStateInput {
-  /** On Whisparr's exclusion list. */
-  readonly excluded: boolean;
-  /** Whether Whisparr holds the entity, or null where that could not be established. */
-  readonly present: boolean | null;
-  /** Whisparr's monitored flag, or null where that could not be established. */
-  readonly monitored: boolean | null;
-}
-
-/**
- * Exclusion is tested first, so an entity that is both excluded and absent reads as excluded. An
- * input that establishes neither presence nor the flag returns the unknown state rather than one
- * the caller would read as a fact.
- */
-export function deriveState(input: EntityStateInput): WhisparrEntityState {
-  if (input.excluded) {
-    return "excluded";
-  }
-  if (input.present === null) {
-    return "statusUnknown";
-  }
-  if (!input.present) {
-    return "notAdded";
-  }
-  if (input.monitored === null) {
-    return "statusUnknown";
-  }
-  return input.monitored ? "monitored" : "unmonitored";
-}

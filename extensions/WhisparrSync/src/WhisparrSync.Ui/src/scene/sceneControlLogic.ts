@@ -4,9 +4,12 @@
  * A reason disables a control and a null reason enables it, so a disabled control with no stated
  * reason is unrepresentable. At most one control takes the primary variant for any input.
  */
-import type { MetadataSource, SceneDetailView, SceneRefusalKind } from "../wire";
-import type { WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
-import { deriveState } from "../common/ui/stateVocabularyLogic";
+import type {
+  MetadataSource,
+  SceneDetailView,
+  SceneRefusalKind,
+  WhisparrEntityState,
+} from "../wire";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   callerMayNotReach,
@@ -219,11 +222,7 @@ function namingTheSource(
 /** What the tab draws beneath the fact block for one answered read. */
 export function deriveSceneControls(input: SceneControlInput): SceneControlState {
   const { view } = input;
-  const state = deriveState({
-    excluded: view.excluded,
-    present: view.present,
-    monitored: view.monitored,
-  });
+  const { state } = view;
 
   const refusal = input.actionRefusal;
   const place = refusal === null ? "theFactsSayIt" : PLACE_FOR_A_VERB_REFUSAL[refusal];
