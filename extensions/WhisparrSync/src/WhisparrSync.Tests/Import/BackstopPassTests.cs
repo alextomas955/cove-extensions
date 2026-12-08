@@ -672,7 +672,7 @@ public sealed class BackstopPassTests
                     new WhisparrBinding(
                         new Uri(string.IsNullOrWhiteSpace(address) ? Address : address), ApiKey))
                 .ReadingStashDb();
-            _options = new OptionsStore(Store);
+            _options = new OptionsStore(Store, NullLogger.Instance);
             _options
                 .SaveAsync(
                     new WhisparrSyncOptions
@@ -695,7 +695,7 @@ public sealed class BackstopPassTests
 
         public void Dispose() => _tables.Dispose();
 
-        public OptionsWriteGate Gate { get; } = new();
+        public OptionsWriteGate Gate { get; } = new(NullLogger<OptionsWriteGate>.Instance);
 
         public RecordingWhisparrClient Client { get; }
 

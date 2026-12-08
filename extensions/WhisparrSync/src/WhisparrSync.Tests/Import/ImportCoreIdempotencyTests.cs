@@ -161,7 +161,7 @@ public sealed class ImportCoreIdempotencyTests
 
         public FakeStore Store { get; } = new();
 
-        public OptionsWriteGate Gate { get; } = new();
+        public OptionsWriteGate Gate { get; } = new(NullLogger<OptionsWriteGate>.Instance);
 
         public RecordingLibrary Library { get; } = new(reached: true, ["/data"]);
 
@@ -176,7 +176,7 @@ public sealed class ImportCoreIdempotencyTests
         // One outstanding refusal in the blob, so a clearing write would show.
         public async Task SeedRefusalAsync(string root = WhisparrRoot)
         {
-            var options = new OptionsStore(Store);
+            var options = new OptionsStore(Store, NullLogger.Instance);
             var stored = await options.LoadAsync(TestContext.Current.CancellationToken);
             await options.SaveAsync(
                 stored with
@@ -194,7 +194,7 @@ public sealed class ImportCoreIdempotencyTests
         }
 
         public Task<WhisparrSyncOptions> StoredAsync()
-            => new OptionsStore(Store).LoadAsync(TestContext.Current.CancellationToken);
+            => new OptionsStore(Store, NullLogger.Instance).LoadAsync(TestContext.Current.CancellationToken);
 
         public Task<ImportOutcome> DeliverAsync(
             string? remoteId = RemoteId, string reportedPath = ReportedPath)
@@ -202,7 +202,7 @@ public sealed class ImportCoreIdempotencyTests
                     InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
-                    new OptionsWriting(new OptionsStore(Store), Gate),
+                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), Gate),
                     FollowUp,
                     NullLogger.Instance)
                 .IngestAsync(

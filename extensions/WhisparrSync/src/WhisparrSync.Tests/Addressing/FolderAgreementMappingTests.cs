@@ -215,7 +215,7 @@ public sealed class FolderAgreementMappingTests
     public async Task TwoFoldersUnderOneRootWithAStoredPathAreProbedForOnce()
     {
         var store = new FakeStore();
-        var options = new OptionsStore(store);
+        var options = new OptionsStore(store, NullLogger.Instance);
         await options.SaveAsync(Mapping("/mnt/media"), TestCt);
         var declared = InstanceRoots.Declaring("/data");
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, HoldingTheSample);
@@ -253,7 +253,7 @@ public sealed class FolderAgreementMappingTests
 
     private static async Task<OptionsStore> StoringAsync(string? mapping)
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(Mapping(mapping), TestCt);
         return options;
     }
@@ -275,7 +275,7 @@ public sealed class FolderAgreementMappingTests
     private static async Task<(FolderAddressPort Port, BodyRecordingHandler Handler,
         RecordingWhisparrClient Declared)> OverMappingAsync(string listing, string mapping)
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
             new WhisparrSyncOptions
             {

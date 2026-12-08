@@ -63,7 +63,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     public const string AddedPerformer =
         """{"id":2,"foreignId":"9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10","monitored":true}""";
 
-    private readonly OptionsWriteGate _writeGate = new();
+    private readonly OptionsWriteGate _writeGate = new(NullLogger<OptionsWriteGate>.Instance);
     private WebApplication _app = null!;
     private HttpClient? _http;
     private DbContext _db = null!;
@@ -172,7 +172,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 nameof(IWhisparrClient.AddMonitoredPerformerAsync),
                 Json(201, AddedPerformer));
 
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
             new WhisparrSyncOptions
             {

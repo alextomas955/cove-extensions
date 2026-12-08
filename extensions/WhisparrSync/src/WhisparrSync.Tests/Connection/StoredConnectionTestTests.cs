@@ -140,7 +140,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     [Fact]
     public async Task NothingStoredRefusesByNamingTheAddressAndMakesNoRequest()
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
 
         var view = await NewRunner(instance, options, _tables.Credentials)
@@ -186,7 +186,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     public async Task AStoredTestKeepsAWriteCommittedWhileTheProbeWasInFlight()
     {
         var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
-        using var gate = new OptionsWriteGate();
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         var instance = StatusRecordingHandler.Reporting(
             "5.0.0.320",
             ct => global::WhisparrSync.WhisparrSync.RecordSecretPositionAsync(
@@ -426,7 +426,7 @@ public sealed class StoredConnectionTestTests : IDisposable
         => new(
             instance.Tester(),
             options,
-            new OptionsWriteGate(),
+            new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
             credentials,
             new NotificationPort((notifications ?? Listing(Registered)).Bound, NullLogger<NotificationPort>.Instance),
             new FixedClock(Now),
@@ -461,7 +461,7 @@ public sealed class StoredConnectionTestTests : IDisposable
         DateTimeOffset? lastReachableAt,
         RegistrationStatus registration = RegistrationStatus.NotCheckedYet)
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
             new WhisparrSyncOptions
             {

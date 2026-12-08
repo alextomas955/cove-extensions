@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Cove.Plugins;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 
@@ -31,8 +32,8 @@ public sealed class OptionsWriteGateTests
     public async Task TwoMutationsThatMeetBothSurviveInTheStoredBlob()
     {
         var store = new ParkingStore();
-        var options = new OptionsStore(store);
-        using var gate = new OptionsWriteGate();
+        var options = new OptionsStore(store, NullLogger.Instance);
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
 
         var host = gate.MutateAsync(options, stored => stored with { CallbackHost = MovedHost }, TestCt);
         await store.LoadBegun;
@@ -59,8 +60,8 @@ public sealed class OptionsWriteGateTests
     public async Task AWriteBeforeTheFoldRunsInsideTheSameHold()
     {
         var store = new ParkingStore();
-        var options = new OptionsStore(store);
-        using var gate = new OptionsWriteGate();
+        var options = new OptionsStore(store, NullLogger.Instance);
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         var steps = new ConcurrentQueue<string>();
 
         var first = gate.MutateAfterAsync(
@@ -113,10 +114,10 @@ public sealed class OptionsWriteGateTests
     public async Task AFoldThatChangesNothingWritesNothing()
     {
         var store = new FakeStore();
-        var options = new OptionsStore(store);
+        var options = new OptionsStore(store, NullLogger.Instance);
         await options.SaveAsync(new WhisparrSyncOptions { CallbackHost = MovedHost }, TestCt);
         var writes = store.SetCallCount;
-        using var gate = new OptionsWriteGate();
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
 
         var answered = await gate.MutateAsync(
             options, stored => stored with { CallbackHost = MovedHost }, TestCt);
@@ -128,8 +129,8 @@ public sealed class OptionsWriteGateTests
     [Fact]
     public async Task AFoldThatThrowsLeavesTheGateOpenForTheNextMutation()
     {
-        var options = new OptionsStore(new FakeStore());
-        using var gate = new OptionsWriteGate();
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(
             () => gate.MutateAsync(
@@ -151,8 +152,8 @@ public sealed class OptionsWriteGateTests
     public async Task ACancelledWaitIsCancelledAndTakesNothingWithIt()
     {
         var store = new ParkingStore();
-        var options = new OptionsStore(store);
-        using var gate = new OptionsWriteGate();
+        var options = new OptionsStore(store, NullLogger.Instance);
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
 
         var held = gate.MutateAsync(options, stored => stored with { CallbackHost = MovedHost }, TestCt);
         await store.LoadBegun;
@@ -184,7 +185,7 @@ public sealed class OptionsWriteGateTests
     {
         var store = new FakeStore();
         await store.SetAsync(OptionsStore.Key, UnbindableBlob, TestCt);
-        var options = new OptionsStore(store);
+        var options = new OptionsStore(store, NullLogger.Instance);
         var log = new CountingLogger();
         using var gate = new OptionsWriteGate(log);
         var writes = store.SetCallCount;
@@ -205,7 +206,7 @@ public sealed class OptionsWriteGateTests
     public async Task AnEmptyStoreLoadsDefaultsAndTheSameMutationIsSaved()
     {
         var store = new FakeStore();
-        var options = new OptionsStore(store);
+        var options = new OptionsStore(store, NullLogger.Instance);
         var log = new CountingLogger();
         using var gate = new OptionsWriteGate(log);
 

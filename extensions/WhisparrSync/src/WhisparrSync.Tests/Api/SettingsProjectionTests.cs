@@ -3,6 +3,7 @@ using System.Text.Json;
 using Cove.Core.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -21,7 +22,7 @@ public sealed class SettingsProjectionTests
     {
         const string key = "a4b8c1d5e9f20738a4b8c1d5e9f20738";
         var store = new FakeStore();
-        var options = new OptionsStore(store);
+        var options = new OptionsStore(store, NullLogger.Instance);
         using var tables = new ExtensionTables().Holding("http://whisparr:6969", key);
         var credentials = tables.Credentials;
 
@@ -39,7 +40,7 @@ public sealed class SettingsProjectionTests
                 new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, key)),
             FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
             options,
-            new OptionsWriteGate(),
+            new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
             credentials,
             TimeProvider.System,
             TestContext.Current.CancellationToken);

@@ -135,7 +135,7 @@ public sealed class MissingQueryBindingTests
     // The bundle a handler reaches the instance through, over a client a case supplies.
     private static WhisparrAccess WhisparrOver(IWhisparrClient client)
         => new(
-            new OptionsStore(new FakeStore()),
+            new OptionsStore(new FakeStore(), NullLogger.Instance),
             ExtensionTables.HoldingTheTestInstance(),
             TestWhisparrClient.SourceOf(client),
             new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),

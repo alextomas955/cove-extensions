@@ -144,7 +144,7 @@ public sealed class SettingsEndpointTests : IDisposable
     public async Task ARegistrationKeepsAWriteCommittedWhileItWasInFlight()
     {
         var (_, options) = await SeededAsync();
-        using var gate = new OptionsWriteGate();
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         _tables.Holding(StoredAddress, StoredKey);
 
         var view = await RegisterAsync(
@@ -181,7 +181,7 @@ public sealed class SettingsEndpointTests : IDisposable
         bool? signInOn, bool ownerExists, bool registrationIsSafe)
     {
         var (_, options) = await SeededAsync();
-        using var gate = new OptionsWriteGate();
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         var lockdown = signInOn is { } enabled
             ? new HostLockdownPort(
                 new CoveConfiguration { Auth = { Enabled = enabled } }, new OwnerUsers(ownerExists))
@@ -227,7 +227,7 @@ public sealed class SettingsEndpointTests : IDisposable
                 request,
                 Configure(),
                 options,
-                new OptionsWriteGate(),
+                new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
                 _tables.Credentials,
                 new FixedClock(Now),
                 TestCt));
@@ -273,7 +273,7 @@ public sealed class SettingsEndpointTests : IDisposable
     private static async Task<(FakeStore Store, OptionsStore Options)> SeededAsync()
     {
         var store = new FakeStore();
-        var options = new OptionsStore(store);
+        var options = new OptionsStore(store, NullLogger.Instance);
         await options.SaveAsync(
             new WhisparrSyncOptions
             {

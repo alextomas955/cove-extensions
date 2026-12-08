@@ -1,7 +1,6 @@
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace WhisparrSync.Options;
 
@@ -10,12 +9,12 @@ namespace WhisparrSync.Options;
 /// </summary>
 public sealed class OptionsStore(
     IExtensionStore store,
-    ILogger? logger = null)
+    ILogger logger)
     : ExtensionOptionsStore<WhisparrSyncOptions>(
         store,
         WhisparrSyncOptions.JsonOptions,
         static () => new WhisparrSyncOptions(),
-        logger ?? NullLogger.Instance)
+        logger)
 {
     /// <summary>
     /// Loads the persisted options and reports whether they were bound from the stored blob.

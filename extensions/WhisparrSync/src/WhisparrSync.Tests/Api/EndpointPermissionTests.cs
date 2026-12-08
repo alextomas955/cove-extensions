@@ -178,7 +178,7 @@ public sealed class EndpointPermissionTests : IDisposable
     {
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
         var (_, options) = NewStore();
-        using var gate = new OptionsWriteGate();
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         var runner = new ConnectionTestRunner(
             instance.Tester(),
             options,
@@ -236,7 +236,7 @@ public sealed class EndpointPermissionTests : IDisposable
             save,
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             options,
-            new OptionsWriteGate(),
+            new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
             credentials,
             TimeProvider.System,
             TestCt);
@@ -246,7 +246,7 @@ public sealed class EndpointPermissionTests : IDisposable
         Assert.Equal(0, store.SetCallCount);
 
         var answered = await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
-            save, Configure(), options, new OptionsWriteGate(), credentials, TimeProvider.System, TestCt);
+            save, Configure(), options, new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance), credentials, TimeProvider.System, TestCt);
 
         Assert.NotEqual(403, StatusOf(answered));
         Assert.Equal("a-key", _tables.StoredConnection()?.ApiKey);
@@ -386,7 +386,7 @@ public sealed class EndpointPermissionTests : IDisposable
     private static (FakeStore Store, OptionsStore Options) NewStore()
     {
         var store = new FakeStore();
-        return (store, new OptionsStore(store));
+        return (store, new OptionsStore(store, NullLogger.Instance));
     }
 
     private static string Describe(RouteEndpoint route)

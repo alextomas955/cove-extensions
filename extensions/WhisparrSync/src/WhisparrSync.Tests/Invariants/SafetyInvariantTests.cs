@@ -336,7 +336,7 @@ public sealed class SafetyInvariantTests
                 HistoryNaming(BackstopTail),
                 RecordingWhisparrClient.Json(200, """{"records":[]}"""));
 
-            _options = new OptionsStore(Store);
+            _options = new OptionsStore(Store, NullLogger.Instance);
             _options
                 .SaveAsync(
                     new WhisparrSyncOptions
@@ -385,7 +385,7 @@ public sealed class SafetyInvariantTests
                 TestCt);
 
         // The one gate every write in a case goes through, as the container has it.
-        public OptionsWriteGate Gate { get; } = new();
+        public OptionsWriteGate Gate { get; } = new(NullLogger<OptionsWriteGate>.Instance);
 
         public void Dispose() => _tables.Dispose();
 

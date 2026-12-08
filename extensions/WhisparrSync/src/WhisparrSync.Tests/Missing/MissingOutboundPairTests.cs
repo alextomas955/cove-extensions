@@ -59,7 +59,7 @@ public sealed class MissingOutboundPairTests : IDisposable
 
     private async Task ReadPageAsync(RecordingClientSource instances)
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
             new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() },
             TestCt);

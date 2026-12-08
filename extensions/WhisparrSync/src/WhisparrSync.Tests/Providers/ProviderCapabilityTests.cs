@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
@@ -30,7 +31,7 @@ public sealed class ProviderCapabilityTests
     {
         var services = new ServiceCollection();
         services.AddSingleton(TestProviderCatalogues.Configured("https://stashdb.org/graphql"));
-        services.AddScoped(_ => new OptionsStore(new FakeStore()));
+        services.AddScoped(_ => new OptionsStore(new FakeStore(), NullLogger.Instance));
         services.AddMissingProviders();
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();

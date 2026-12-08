@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Cove.Core.Auth;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
@@ -303,7 +304,7 @@ public sealed class ImportBannerEndpointTests
         WhisparrSyncOptions stored)
     {
         var store = new FakeStore();
-        var options = new OptionsStore(store);
+        var options = new OptionsStore(store, NullLogger.Instance);
         await options.SaveAsync(stored, TestContext.Current.CancellationToken);
         return (store, options);
     }
