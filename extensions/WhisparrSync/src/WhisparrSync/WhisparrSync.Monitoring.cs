@@ -84,7 +84,7 @@ public sealed partial class WhisparrSync
             IEntityIdentityPort identities,
             CancellationToken ct)
     {
-        var (kind, coveId) = route;
+        var (_, coveId) = route;
 
         var (_, _, _, log) = whisparr;
 
@@ -93,12 +93,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        // Both halves in one expression, at every entity route. The parse succeeds for an integer
-        // naming no member, and every arm below throws for a kind it cannot express, so the parse
-        // alone lets untrusted route input reach a throw inside a handler whose declared results hold
-        // no failure.
-        if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind)
+        if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
@@ -158,7 +153,7 @@ public sealed partial class WhisparrSync
     {
         var (_, scopes) = work;
 
-        var (kind, coveId) = route;
+        var (_, coveId) = route;
 
         var (_, _, _, log) = whisparr;
 
@@ -170,8 +165,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(identities);
 
-        if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind)
+        if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
@@ -222,7 +216,7 @@ public sealed partial class WhisparrSync
             IEntityIdentityPort identities,
             CancellationToken ct)
     {
-        var (kind, coveId) = route;
+        var (_, coveId) = route;
 
         var (_, _, _, log) = whisparr;
 
@@ -233,8 +227,7 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(identities);
 
-        if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind)
+        if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
@@ -303,7 +296,7 @@ public sealed partial class WhisparrSync
             IEntityIdentityPort identities,
             CancellationToken ct)
     {
-        var (kind, coveId) = route;
+        var (_, coveId) = route;
 
         var (_, _, _, log) = whisparr;
 
@@ -314,8 +307,7 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(identities);
 
-        if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind)
+        if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
@@ -379,7 +371,7 @@ public sealed partial class WhisparrSync
             IEntityIdentityPort identities,
             CancellationToken ct)
     {
-        var (kind, coveId) = route;
+        var (_, coveId) = route;
 
         var (_, _, _, log) = whisparr;
 
@@ -391,8 +383,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(identities);
 
-        if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind)
+        if (!TryReadEntity(route, out var entityKind)
             || !ExpressesAScope(entityKind)
             || request.Scope is not { } scope)
         {
