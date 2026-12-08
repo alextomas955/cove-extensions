@@ -1,6 +1,5 @@
 import { SaveBar, type SaveOutcome } from "@cove-extensions/ui-shared";
 
-import { useNow } from "../common/lib/useNow";
 import {
   CONNECTION_IS_STILL_BEING_READ,
   NOTHING_CAN_ACT_ON_AN_UNREAD_CONNECTION,
@@ -16,6 +15,7 @@ import { ImportBanner } from "./ImportBanner";
 import { ImportBehaviorSection } from "./ImportBehaviorSection";
 import { ImportWebhookSection } from "./ImportWebhookSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
+import { useNow } from "./useNow";
 import { testsStoredConnection, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
 import { useSettingsDraft, type SaveState } from "./useSettingsDraft";
 import { useImportBanner } from "./useImportBanner";
