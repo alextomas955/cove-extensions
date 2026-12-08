@@ -1,4 +1,3 @@
-using WhisparrSync.Import;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -75,16 +74,7 @@ internal sealed class InMemoryTreeLinks : ITreeLinkPort
         return true;
     }
 
-    public IEnumerable<string> NamesIn(string folder)
-    {
-        var prefix = TreePathSpelling.PrefixOf(folder);
-
-        return [.. _links.Keys
-            .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .Select(path => path[prefix.Length..])
-            .Where(name => !name.Contains('/', StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal)];
-    }
+    public IEnumerable<string> NamesIn(string folder) => TreePathSpelling.NamesIn(_links.Keys, folder);
 
     public IEnumerable<string> FoldersIn(string folder)
     {
@@ -102,16 +92,7 @@ internal sealed class InMemoryTreeLinks : ITreeLinkPort
     }
 
     public NameRemoval Remove(string treeRoot, string path)
-    {
-        if (PathCandidateGuard.TailBelow(path, treeRoot) is null)
-        {
-            return NameRemoval.Refused;
-        }
-
-        return _links.Remove(TreePathSpelling.Spelled(path))
-            ? NameRemoval.Removed
-            : NameRemoval.NotThere;
-    }
+        => _links.Remove(TreePathSpelling.Spelled(path)) ? NameRemoval.Removed : NameRemoval.NotThere;
 
     public bool WriteIgnore(string treeRoot)
     {
