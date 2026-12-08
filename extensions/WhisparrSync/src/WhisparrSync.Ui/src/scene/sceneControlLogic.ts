@@ -45,7 +45,7 @@ type SceneControlKey = "add" | "monitor" | "search" | "exclude";
 
 const SCENE_CONTROL_KEYS: readonly SceneControlKey[] = ["add", "monitor", "search", "exclude"];
 
-export interface SceneControl {
+interface SceneControl {
   readonly key: SceneControlKey;
   /** Always a fixed constant; no instance-supplied text enters it. */
   readonly label: string;
