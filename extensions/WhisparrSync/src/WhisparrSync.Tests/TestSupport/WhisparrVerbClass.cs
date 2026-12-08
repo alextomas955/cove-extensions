@@ -1,4 +1,4 @@
-namespace WhisparrSync.Tests.Invariants;
+namespace WhisparrSync.Tests.TestSupport;
 
 // The class of work each member of the outbound seam does, as the invariant tests classify it.
 public enum WhisparrVerbClass

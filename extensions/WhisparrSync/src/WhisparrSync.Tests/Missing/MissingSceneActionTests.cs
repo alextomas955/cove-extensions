@@ -5,8 +5,6 @@ using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
-using WhisparrSync.Tests.Invariants;
-using WhisparrSync.Tests.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -74,7 +72,7 @@ public sealed class MissingSceneActionTests
         Assert.All(
             host.Client.Verbs,
             sent => Assert.NotEqual(
-                WhisparrVerbClass.Grab, Invariants.OutboundSeam.VerbClassByMember[sent]));
+                WhisparrVerbClass.Grab, OutboundSeam.VerbClassByMember[sent]));
     }
 
     [Fact]
@@ -558,10 +556,10 @@ public sealed class MissingSceneActionTests
         Assert.All(
             monitorVerbs,
             sent => Assert.NotEqual(
-                WhisparrVerbClass.Grab, Invariants.OutboundSeam.VerbClassByMember[sent]));
+                WhisparrVerbClass.Grab, OutboundSeam.VerbClassByMember[sent]));
         Assert.Contains(
             host.Client.Verbs.Skip(monitorVerbs.Count),
-            sent => Invariants.OutboundSeam.VerbClassByMember[sent] == WhisparrVerbClass.Grab);
+            sent => OutboundSeam.VerbClassByMember[sent] == WhisparrVerbClass.Grab);
     }
 
     [Theory]

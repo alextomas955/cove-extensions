@@ -1,6 +1,5 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
