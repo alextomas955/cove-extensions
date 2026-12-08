@@ -242,9 +242,9 @@ public sealed record MissingFacetValue(string Value, string Label);
 
 /// <summary>One facet menu, built from the scenes the tab lists as missing.</summary>
 /// <remarks>
-/// The values are every value those scenes carry, on every page of the tab, and not only the page
-/// shown. A facet none of those scenes carries a value for is absent from this list rather than
-/// present and empty. <c>ReportedValueCount</c> is how many values the menu carries.
+/// The values are every value those scenes carry. The page shown, the title search and a picked
+/// value do not narrow them. A facet none of those scenes carries a value for is absent from this
+/// list rather than present and empty. <c>ReportedValueCount</c> is how many values the menu carries.
 /// </remarks>
 public sealed record MissingFacetMenu(
     string Key,
