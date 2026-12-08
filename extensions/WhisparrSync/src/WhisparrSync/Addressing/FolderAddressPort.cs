@@ -79,27 +79,19 @@ internal sealed class FolderAddressPort(
                 null, FolderAgreementRefusal.FolderUnderNoLibraryRoot, string.Empty, []);
         }
 
-        // Read before the cache is asked, not inside the establishing path: a held reading taken
-        // under a path that has since been withdrawn or changed must lose to the store.
-        var stated = OutboundRefusalProjector.MappingFor(
-            (await StoredAsync(ct).ConfigureAwait(false))
-                .InstanceSettings.OutboundMappings,
-            coveRoot);
-
-        var reading = cache.Held(target, coveRoot, stated)
-            ?? await EstablishAsync(target, coveRoot, stated, ct).ConfigureAwait(false);
-
-        if (reading.InstanceRoot is not { } agreed)
+        var root = await AgreedRootAsync(target, coveRoot, ct).ConfigureAwait(false);
+        if (root.InstancePath is not { } agreed)
         {
-            return new AddressedFolder(null, reading.Refusal, coveRoot, reading.Tried);
+            return root;
         }
 
-        var addressed = FolderAgreement.Address(folder, coveRoot, agreed);
-
-        return addressed is null
-            ? new AddressedFolder(
-                null, FolderAgreementRefusal.FolderUnderNoLibraryRoot, coveRoot, reading.Tried)
-            : new AddressedFolder(addressed, null, coveRoot, reading.Tried);
+        return FolderAgreement.Address(folder, coveRoot, agreed) is { } addressed
+            ? root with { InstancePath = addressed }
+            : root with
+            {
+                InstancePath = null,
+                Refusal = FolderAgreementRefusal.FolderUnderNoLibraryRoot,
+            };
     }
 
     public async Task<AddressedFolder> AddressAsync(
@@ -128,7 +120,8 @@ internal sealed class FolderAddressPort(
         ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
-        // Read before the cache is asked, for the reason the folder overload states.
+        // Read before the cache is asked, not inside the establishing path: a held reading taken
+        // under a path that has since been withdrawn or changed must lose to the store.
         var stated = OutboundRefusalProjector.MappingFor(
             (await StoredAsync(ct).ConfigureAwait(false))
                 .InstanceSettings.OutboundMappings,
