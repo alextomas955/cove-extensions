@@ -166,42 +166,6 @@ internal sealed class MissingPagePlanner(
         }
     }
 
-    // The instance's own list for one entity, held briefly so the count beside the tab and the page
-    // under it are one read. A transport failure is contained and reported as not read: the tab
-    // states it and offers a retry.
-    private async Task<WhisparrEntityCatalogue> CatalogueAsync(
-        WhisparrEntityKind kind,
-        string providerEntityId,
-        MissingPageContext context,
-        ILogger log,
-        CancellationToken ct)
-    {
-        if (cache.Held(context.Binding, context.Source, kind, providerEntityId) is { } held)
-        {
-            return WhisparrEntityCatalogue.Listing(held);
-        }
-
-        WhisparrEntityCatalogue answered;
-        try
-        {
-            answered = await context.Instance.ReadEntityCatalogueAsync(kind, providerEntityId, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
-        {
-            WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
-            return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
-        }
-
-        if (answered.Scenes is { } scenes)
-        {
-            cache.Hold(context.Binding, context.Source, kind, providerEntityId, scenes);
-        }
-
-        return answered;
-    }
 
     private static MissingRefusalKind RefusalFor(WhisparrCatalogueRefusal refusal)
         => refusal == WhisparrCatalogueRefusal.EntityNotHeld
@@ -287,7 +251,8 @@ internal sealed class MissingPagePlanner(
             ILogger log,
             CancellationToken ct)
     {
-        var listed = await CatalogueAsync(kind, providerEntityId, context, log, ct)
+        var listed = await cache.ReadAsync(
+                context.Binding, context.Instance, context.Source, kind, providerEntityId, log, ct)
             .ConfigureAwait(false);
         if (listed.Scenes is not { } scenes)
         {
