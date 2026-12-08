@@ -51,6 +51,11 @@ export interface MissingGridState {
   readonly clearSearchIsOffered: boolean;
   /** The reason is cleared by adding the entity to Whisparr, which the surface offers. */
   readonly addIsOffered: boolean;
+  /**
+   * No retry and no change of view could answer, so the grid is omitted rather than given an empty
+   * state that would read as a factual zero.
+   */
+  readonly noAnswerIsPossible: boolean;
 }
 
 const NEITHER_ESCAPE = {
@@ -65,18 +70,21 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     sentence: NOTHING_MISSING,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   scenesStillArriving: {
     sentence: SCENES_STILL_ARRIVING,
     refreshIsOffered: true,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   onlyNewReleasesFollowed: {
     sentence: ONLY_NEW_RELEASES_FOLLOWED,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   // A page emptied by the owned subtraction, not a catalogue with nothing in it. The count beside
@@ -85,12 +93,14 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     sentence: EVERY_SCENE_ON_THIS_PAGE_IS_OWNED,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   noScenesMatchTheseFilters: {
     sentence: NO_SCENES_MATCH_THESE_FILTERS,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     clearFiltersIsOffered: true,
     clearSearchIsOffered: false,
     addIsOffered: false,
@@ -99,6 +109,7 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     sentence: NO_TITLES_MATCH,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     clearFiltersIsOffered: false,
     clearSearchIsOffered: true,
     addIsOffered: false,
@@ -107,24 +118,28 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     sentence: PROVIDER_UNREACHABLE,
     refreshIsOffered: true,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   noMetadataProviderConfigured: {
     sentence: NO_METADATA_PROVIDER_CONFIGURED,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: true,
     ...NEITHER_ESCAPE,
   },
   noProviderIdForEntity: {
     sentence: NO_PROVIDER_ID_FOR_ENTITY,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: true,
     ...NEITHER_ESCAPE,
   },
   noInstanceConnected: {
     sentence: NO_INSTANCE_CONNECTED,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: true,
     ...NEITHER_ESCAPE,
   },
   // The one state a reader clears by adding the entity: Whisparr lists scenes only for an entity it
@@ -133,6 +148,7 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     sentence: ENTITY_NOT_IN_WHISPARR,
     refreshIsOffered: false,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     clearFiltersIsOffered: false,
     clearSearchIsOffered: false,
     addIsOffered: true,
@@ -141,6 +157,7 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     sentence: WHISPARR_CATALOGUE_NOT_READ,
     refreshIsOffered: true,
     replacesTheGrid: true,
+    noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   whisparrExclusionsNotRead: {
@@ -149,12 +166,14 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     // Stated above the cards, not in their place: the catalogue was read and only the exclusion
     // subtraction was lost, so the list is still worth showing with what is wrong with it said.
     replacesTheGrid: false,
+    noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   readIsStale: {
     sentence: READ_IS_STALE,
     refreshIsOffered: true,
     replacesTheGrid: false,
+    noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
 };
