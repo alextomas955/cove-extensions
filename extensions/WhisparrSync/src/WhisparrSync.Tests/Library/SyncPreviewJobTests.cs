@@ -6,12 +6,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Library;
 
 public sealed class SyncPreviewJobTests
 {

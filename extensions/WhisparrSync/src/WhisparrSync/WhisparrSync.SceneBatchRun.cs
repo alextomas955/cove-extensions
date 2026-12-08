@@ -4,8 +4,8 @@ using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
 using WhisparrSync.Library;
+using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 

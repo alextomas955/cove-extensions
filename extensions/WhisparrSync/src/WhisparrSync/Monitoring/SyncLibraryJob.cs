@@ -5,10 +5,9 @@ using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Jobs;
+namespace WhisparrSync.Monitoring;
 
 // The scene pass's tree: the step that builds one entity's folder, the library roots a tree can sit
 // at the top of, and the entity's own files under one of them.

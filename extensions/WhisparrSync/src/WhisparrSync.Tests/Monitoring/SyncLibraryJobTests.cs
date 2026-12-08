@@ -3,14 +3,13 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
-using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 // The job-status projection copies the host's Summary straight onto the wire. A run whose last
 // progress call is not its own summary therefore publishes the host's sentence, which a test

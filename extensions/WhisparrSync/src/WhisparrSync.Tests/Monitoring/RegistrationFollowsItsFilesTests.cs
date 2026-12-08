@@ -6,7 +6,7 @@ using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Jobs;
+namespace WhisparrSync.Tests.Monitoring;
 
 // A library on two drives, and a scene whose file is on the second one while the instance still
 // records it on the first.

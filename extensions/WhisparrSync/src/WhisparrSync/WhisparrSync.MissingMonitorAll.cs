@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
 using WhisparrSync.Missing;
 
 namespace WhisparrSync;

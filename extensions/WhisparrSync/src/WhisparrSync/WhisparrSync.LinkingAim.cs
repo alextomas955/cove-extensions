@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 
 namespace WhisparrSync;

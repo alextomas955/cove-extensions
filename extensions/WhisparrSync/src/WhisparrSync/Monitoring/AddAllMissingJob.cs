@@ -3,10 +3,9 @@ using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Jobs;
+namespace WhisparrSync.Monitoring;
 
 // Resolved when the run starts, not when it was enqueued: the instance can change the profile and
 // the root at any time.
