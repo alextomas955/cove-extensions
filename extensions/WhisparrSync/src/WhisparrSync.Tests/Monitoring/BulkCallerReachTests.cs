@@ -31,7 +31,7 @@ public sealed class BulkCallerReachTests
         host.Authz.Denying(EntityKinds.Studio, hidden);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [reachable, hidden]));
+        await host.PostBulkAsync(Studios, "monitor", reachable, hidden);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
@@ -56,7 +56,7 @@ public sealed class BulkCallerReachTests
         host.Authz.Denying(EntityKinds.Studio, first).Denying(EntityKinds.Studio, second);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [first, second]));
+        await host.PostBulkAsync(Studios, "monitor", first, second);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
@@ -77,7 +77,7 @@ public sealed class BulkCallerReachTests
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Equal(
@@ -95,7 +95,7 @@ public sealed class BulkCallerReachTests
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Empty(host.Authz.Asked);
@@ -118,7 +118,7 @@ public sealed class BulkCallerReachTests
         var hidden = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, OtherStudioRemoteId);
         host.Authz.Denying(EntityKinds.Studio, hidden);
 
-        await host.PostBulkAsync(BodyOf(Studios, "searchAllMonitored", [reachable, hidden]));
+        await host.PostBulkAsync(Studios, "searchAllMonitored", reachable, hidden);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         var searched = Assert.Single(
@@ -129,11 +129,4 @@ public sealed class BulkCallerReachTests
     }
 
     private static string Named(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
-
-    private static string BodyOf(string entityType, string verb, IReadOnlyList<int> ids)
-        => string.Create(
-            CultureInfo.InvariantCulture,
-            $$"""
-            {"entityType":"{{entityType}}","verb":"{{verb}}","scope":"futureScenes","entityIds":[{{string.Join(',', ids)}}]}
-            """);
 }

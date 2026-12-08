@@ -7,6 +7,8 @@ namespace WhisparrSync.Tests.Monitoring;
 
 public sealed class BulkReflectOwnedTests
 {
+    private const string Studios = "studios";
+
     private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
 
     private const string CopiesInstead = """{"copyUsingHardlinks":false}""";
@@ -24,7 +26,7 @@ public sealed class BulkReflectOwnedTests
         var seeded = await SeedAsync(host, 3);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(MonitorBody(seeded.Ids));
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(seeded.Folders, FoldersRead(host));
@@ -38,7 +40,7 @@ public sealed class BulkReflectOwnedTests
         host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
 
-        await host.PostBulkAsync(MonitorBody(seeded.Ids));
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Single(host.Jobs.Enqueued);
@@ -52,7 +54,7 @@ public sealed class BulkReflectOwnedTests
         host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
 
-        await host.PostBulkAsync(MonitorBody(seeded.Ids));
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Single(
@@ -69,7 +71,7 @@ public sealed class BulkReflectOwnedTests
         var seeded = await SeedAsync(host, 3);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(MonitorBody(seeded.Ids));
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Empty(FoldersRead(host));
@@ -89,7 +91,7 @@ public sealed class BulkReflectOwnedTests
         var unidentified = await host.SeedStudioAsync(null, null);
         await host.SeedStudioFileAsync(unidentified, "/library/unidentified");
 
-        await host.PostBulkAsync(MonitorBody([.. seeded.Ids, unidentified]));
+        await host.PostBulkAsync(Studios, "monitor", [.. seeded.Ids, unidentified]);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Equal(seeded.Folders, FoldersRead(host));
@@ -102,7 +104,7 @@ public sealed class BulkReflectOwnedTests
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var seeded = await SeedAsync(host, 2);
 
-        await host.PostBulkAsync(BodyOf("unmonitor", seeded.Ids));
+        await host.PostBulkAsync(Studios, "unmonitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.DoesNotContain(
@@ -123,7 +125,7 @@ public sealed class BulkReflectOwnedTests
         var kept = new RecordingJobProgress();
         using var stopping = new CancellationTokenSource();
 
-        await host.PostBulkAsync(MonitorBody(seeded.Ids));
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
 
         // The run rethrows after writing its summary, so the host classifies it as cancelled rather
         // than completed while the reader is still told what it managed to do.
@@ -145,7 +147,7 @@ public sealed class BulkReflectOwnedTests
         var seeded = await SeedAsync(host, 3);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(MonitorBody(seeded.Ids));
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal((1d, "3 applied, 0 refused. 3 recorded by Whisparr, 0 refused."), Assert.Single(progress.Reports));
@@ -158,7 +160,7 @@ public sealed class BulkReflectOwnedTests
         var seeded = await SeedAsync(host, 2);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(MonitorBody(seeded.Ids));
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
@@ -174,7 +176,7 @@ public sealed class BulkReflectOwnedTests
         var seeded = await SeedAsync(host, 2);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf("unmonitor", seeded.Ids));
+        await host.PostBulkAsync(Studios, "unmonitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal((1d, "2 applied, 0 refused."), Assert.Single(progress.Reports));
@@ -223,13 +225,6 @@ public sealed class BulkReflectOwnedTests
             .OfType<string>()];
 
     private static string Unit(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
-
-    private static string MonitorBody(IReadOnlyList<int> ids) => BodyOf("monitor", ids);
-
-    private static string BodyOf(string verb, IReadOnlyList<int> ids)
-        => $$"""
-        {"entityType":"studios","verb":"{{verb}}","scope":"futureScenes","entityIds":[{{string.Join(',', ids)}}]}
-        """;
 
     private sealed class StoppingWhenUnitStarts(
         RecordingJobProgress kept, string stopAt, CancellationTokenSource stopping) : IJobProgress
