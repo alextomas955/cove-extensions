@@ -23,13 +23,9 @@
 // If this spec goes red, read the run log for a container-not-running line before debugging the UI.
 // A red end-to-end run in this repository is usually the Cove container dying rather than the page
 // under test.
-import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+import { attemptUntil } from "@cove-extensions/e2e/poll";
 
-import {
-  ACTION_SEARCH_ALL_MONITORED,
-  SCOPE_FUTURE_SCENES,
-  WHISPARR_NOT_MONITORED,
-} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { ACTION_SEARCH_ALL_MONITORED } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   expect,
   searching,
@@ -39,17 +35,14 @@ import {
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
 import { SETTLE_DWELL_MS } from "../../lib/contract.mjs";
-import { monitoredMenu, visit } from "../../lib/steps.mjs";
+import { monitorStudio } from "../../lib/reflect-owned-steps.mjs";
+import { monitoredMenu } from "../../lib/steps.mjs";
 
 // Each budget names the operation it bounds, so a failure says which one blew it rather than
 // reporting the whole test as a timeout naming nothing.
-const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-const notMonitoredControl = (page) =>
-  page.getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) }).first();
 
 test("the menu asks the instance to search what the entity monitors, and the instance records it", async ({
   page,
@@ -73,31 +66,10 @@ test("the menu asks the instance to search what the entity monitors, and the ins
     `the instance had already been asked to search before anything was pressed. Its whole roster was ${JSON.stringify(before.commandNames)}`,
   ).toEqual([]);
 
-  const control = notMonitoredControl(page);
-  await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
-  await expect(
-    control,
-    `the control does not report the seeded studio as unmonitored within ${String(CONTROL_BUDGET_MS)}ms, so the read did not reach the instance`,
-  ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
-
   // The verb under test is offered only on an entity the instance already monitors, so the
-  // monitoring gesture comes first. The narrower scope, which marks no back-catalogue wanted:
-  // the wider one would spend the instance's own traffic to arrange the same state.
-  await control.click();
-  const menu = page.getByRole("menu", { name: WHISPARR_NOT_MONITORED });
-  await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
-  await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
-  await pollUntil(studioMonitored, (monitored) => monitored === true, {
-    timeoutMs: GESTURE_BUDGET_MS,
-    label: "the instance's own row after the monitor gesture",
-  });
-
-  // The menu stays open across an action and redraws in the state that was read back, so the row
-  // this spec is about is reached from the menu already on screen.
-  await expect(
-    monitoredMenu(page),
-    "the menu closed on the monitor gesture, so the rows a monitored entity offers are out of reach",
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  // monitoring gesture comes first. The menu stays open across it, so the row this spec is about is
+  // reached from the menu already on screen.
+  await monitorStudio(page, baseUrl, studio, studioMonitored);
   const row = monitoredMenu(page).getByRole("menuitem", {
     name: ACTION_SEARCH_ALL_MONITORED,
     exact: true,

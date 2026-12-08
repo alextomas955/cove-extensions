@@ -132,6 +132,42 @@ export const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_M
  */
 export const cardToggles = (page) => page.getByRole("button", { name: /^(Select|Deselect) item$/ });
 
+const CARD_BUDGET_MS = 60_000;
+
+/**
+ * Selects the first `count` cards on a list page, addressing each by position, and reads the
+ * selection back off the cards.
+ *
+ * Positional rather than by label, because the label a card carries depends on the state the
+ * previous click left it in. A selection that did not take is otherwise indistinguishable from a
+ * bulk button the host declined to render, and only one of those is the caller's subject.
+ *
+ * `onlyCards` also insists the page holds exactly `count` cards, for a caller whose list holds
+ * nothing but what it seeded.
+ */
+export async function selectFirstCards(page, count, where, { onlyCards = false } = {}) {
+  const toggles = cardToggles(page);
+  await expect(
+    toggles.first(),
+    `${where}: no selectable card rendered within ${String(CARD_BUDGET_MS)}ms, so nothing could be selected`,
+  ).toBeVisible({ timeout: CARD_BUDGET_MS });
+  if (onlyCards) {
+    await expect(
+      toggles,
+      `${where}: the page does not hold the ${String(count)} cards that were seeded`,
+    ).toHaveCount(count);
+  }
+
+  for (let index = 0; index < count; index++) {
+    await toggles.nth(index).click();
+  }
+
+  await expect(
+    page.getByRole("button", { name: "Deselect item", exact: true }),
+    `${where}: the cards do not report ${String(count)} selected after ${String(count)} click(s), so the selection the caller needs never happened`,
+  ).toHaveCount(count);
+}
+
 /**
  * The panel the bulk control opens over `selected` cards.
  *
