@@ -119,7 +119,8 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
-        // The add is a write, so what the instance now holds is its own to state on the next read.
+        // An add that arrived can give the instance a row the held copy does not list, so the next
+        // read reaches the instance.
         cache.Forget();
 
         return TypedResults.Ok(
