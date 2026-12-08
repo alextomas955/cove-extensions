@@ -61,9 +61,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // The address and key are a stored setting read per request, so an instance registered here
         // would predate the connection it describes.
         services.AddTransient<IWhisparrInstanceFactory>(services => new WhisparrInstanceFactory(
-            services.GetRequiredService<WhisparrTransport>(),
-            services.GetRequiredService<WhisparrGateway>(),
-            _log));
+            services.GetRequiredService<WhisparrTransport>(), _log));
 
         services.AddSingleton(TimeProvider.System);
 

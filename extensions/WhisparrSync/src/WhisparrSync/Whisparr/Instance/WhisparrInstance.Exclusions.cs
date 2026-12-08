@@ -108,48 +108,19 @@ internal sealed partial class WhisparrInstance
     //
     // The whole list is read: the reduce asks about a batch of identifiers at once, which no single
     // filter value on the route expresses. The answer is read as it arrives and each row is dropped
-    // before the next, so nothing here grows with what the instance holds. Sent once, since nothing
-    // is retained between rows.
+    // before the next, so nothing here grows with what the instance holds.
     private async Task<bool> OverExclusionRowsAsync(Func<ExclusionRow, bool> visit, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get, WhisparrTransport.RequestUri(binding.BaseAddress, ExclusionsPath));
-        request.Headers.Add(WhisparrTransport.ApiKeyHeader, binding.ApiKey);
-
-        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        attempt.CancelAfter(transport.AttemptBudget);
-
         try
         {
-            using var response = await transport
-                .OpenAsync(request, attempt.Token)
+            return await transport
+                .StreamAsync(
+                    binding.BaseAddress,
+                    binding.ApiKey,
+                    ExclusionsPath,
+                    (response, token) => VisitRowsAsync(response, visit, token),
+                    ct)
                 .ConfigureAwait(false);
-
-            if (!WhisparrTransport.IsSuccess((int)response.StatusCode))
-            {
-                WhisparrSyncLog.ExclusionsReadContained(
-                    log,
-                    $"answered {(int)response.StatusCode}",
-                    binding.BaseAddress.Host);
-                return false;
-            }
-
-            var stream = await response.Content.ReadAsStreamAsync(attempt.Token).ConfigureAwait(false);
-            await using (stream.ConfigureAwait(false))
-            {
-                var rows = JsonSerializer.DeserializeAsyncEnumerable<ExclusionRow>(
-                    stream, ExclusionRowShape, attempt.Token);
-
-                await foreach (var row in rows.ConfigureAwait(false))
-                {
-                    if (row is not null && !visit(row))
-                    {
-                        break;
-                    }
-                }
-            }
-
-            return true;
         }
         catch (Exception failure)
             when (failure is HttpRequestException or IOException or JsonException
@@ -159,5 +130,35 @@ internal sealed partial class WhisparrInstance
                 log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
             return false;
         }
+    }
+
+    private async Task<bool> VisitRowsAsync(
+        HttpResponseMessage response, Func<ExclusionRow, bool> visit, CancellationToken ct)
+    {
+        if (!WhisparrTransport.IsSuccess((int)response.StatusCode))
+        {
+            WhisparrSyncLog.ExclusionsReadContained(
+                log,
+                $"answered {(int)response.StatusCode}",
+                binding.BaseAddress.Host);
+            return false;
+        }
+
+        var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            var rows = JsonSerializer.DeserializeAsyncEnumerable<ExclusionRow>(
+                stream, ExclusionRowShape, ct);
+
+            await foreach (var row in rows.ConfigureAwait(false))
+            {
+                if (row is not null && !visit(row))
+                {
+                    break;
+                }
+            }
+        }
+
+        return true;
     }
 }

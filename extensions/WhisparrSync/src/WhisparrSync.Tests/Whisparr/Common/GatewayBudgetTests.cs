@@ -96,7 +96,6 @@ public sealed class GatewayBudgetTests
             });
             Client = new WhisparrInstanceFactory(
                     new WhisparrTransport(http, _gateway, NullLogger.Instance),
-                    _gateway,
                     NullLogger.Instance)
                 .Bound(new WhisparrBinding(SomeAddress, SomeKey));
         }

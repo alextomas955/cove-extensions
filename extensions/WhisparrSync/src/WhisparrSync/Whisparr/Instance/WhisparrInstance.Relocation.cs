@@ -1,6 +1,7 @@
 using System.Globalization;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
@@ -22,8 +23,10 @@ internal sealed partial class WhisparrInstance
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
         ArgumentException.ThrowIfNullOrWhiteSpace(rootFolderPath);
 
-        var path = string.Create(CultureInfo.InvariantCulture, $"{ScenePath}/{entityId}");
-        var held = await ReadAsync(path, ct).ConfigureAwait(false);
+        var held = await GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IMovieApi>().GetMovieByIdAsync(
+                    entityId.ToString(CultureInfo.InvariantCulture), ct))
+            .ConfigureAwait(false);
         if (WhisparrTransport.Refused(held))
         {
             return held;
@@ -42,6 +45,7 @@ internal sealed partial class WhisparrInstance
             return held with { Refusal = MonitorRefusalKind.InstanceRefused };
         }
 
+        var path = string.Create(CultureInfo.InvariantCulture, $"{ScenePath}/{entityId}");
         var moved = await ActAsync(HttpMethod.Put, path, body, ct).ConfigureAwait(false);
         if (WhisparrTransport.Refused(moved))
         {

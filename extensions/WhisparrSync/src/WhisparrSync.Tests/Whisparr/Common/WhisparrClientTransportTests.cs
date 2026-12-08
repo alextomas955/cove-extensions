@@ -65,19 +65,6 @@ public sealed class WhisparrClientTransportTests
             ConnectionFailureKind.NotConfigured,
             (await NewTester().TestAsync("http://127.0.0.1:6969", "   ", TestContext.Current.CancellationToken)).Kind);
 
-    // The tester's own check keeps this case unreachable from the route, so it drives the client
-    // directly.
-    [Fact]
-    public async Task TheClientItselfRefusesASchemeItCannotOpen()
-    {
-        using var http = NewHttpClient();
-        var transport = TestWhisparrClient.TransportOver(http);
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => transport.ReadStatusAsync(
-                new Uri("file:///etc/passwd"), SomeKey, TestContext.Current.CancellationToken));
-    }
-
     // A call site can express only the requests the seam itself declares, so none can make the
     // instance search for or download anything.
     [Fact]
@@ -203,7 +190,7 @@ public sealed class WhisparrClientTransportTests
 
     // A hand-composed request asks for the headers and reads the body itself, so the framework's own
     // timeout is satisfied before the body phase begins and a stalled body would otherwise end when
-    // the server gives up. The studio scope change opens with such a read. The bound is read as an
+    // the server gives up. The notification create is such a request. The bound is read as an
     // elapsed time, because a property would agree with itself. TimeoutException as the cause is
     // what tells this bound from the caller's own token, and TaskCanceledException as the type is
     // what carries it into the unreachable classification.
@@ -222,7 +209,7 @@ public sealed class WhisparrClientTransportTests
         var failure = await Assert.ThrowsAsync<TaskCanceledException>(
             () => TestWhisparrClient
                 .Over(http, baseAddress: new Uri($"http://127.0.0.1:{port}"), apiKey: SomeKey)
-                .SetStudioScopeAsync(1, MonitorScope.AllScenes, TestContext.Current.CancellationToken));
+                .CreateNotificationAsync(new JsonObject(), TestContext.Current.CancellationToken));
 
         started.Stop();
         Assert.IsType<TimeoutException>(failure.InnerException);

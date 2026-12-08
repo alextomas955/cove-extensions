@@ -50,8 +50,10 @@ internal sealed partial class WhisparrInstance
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
 
-        var path = string.Create(CultureInfo.InvariantCulture, $"{StudioPath}/{entityId}");
-        var held = await ReadAsync(path, ct).ConfigureAwait(false);
+        var held = await GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IStudioApi>().GetStudioByIdAsync(
+                    entityId.ToString(CultureInfo.InvariantCulture), ct))
+            .ConfigureAwait(false);
 
         // A refusal carries a JSON object of its own, so the status is read before the body.
         if (WhisparrTransport.Refused(held)
@@ -60,6 +62,7 @@ internal sealed partial class WhisparrInstance
             return held;
         }
 
+        var path = string.Create(CultureInfo.InvariantCulture, $"{StudioPath}/{entityId}");
         return await ActAsync(
             HttpMethod.Put, path, WhisparrBodyProjector.WithScope(studio, scope, DateTimeOffset.UtcNow), ct)
             .ConfigureAwait(false);

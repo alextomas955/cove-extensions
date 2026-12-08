@@ -15,7 +15,6 @@ namespace WhisparrSync.Whisparr;
 internal sealed partial class WhisparrInstance(
     WhisparrBinding binding,
     WhisparrTransport transport,
-    WhisparrGateway gateway,
     ILogger log)
     : IWhisparrClient
 {
@@ -68,27 +67,11 @@ internal sealed partial class WhisparrInstance(
             api => api.Api<WhisparrApi.ICommandApi>().GetCommandByIdAsync(commandId, ct));
     }
 
-    // The read class through the generated client. Re-issued on the same failure and for the same
-    // reason the hand-composed read is: a re-read creates nothing.
-    private async Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
+
+    private Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
         Func<WhisparrApis, Task<TResponse>> call, TimeSpan? budget = null)
         where TResponse : GeneratedClient.IApiResponse
-    {
-        var attempts = WhisparrRetryPolicy.ReadAttempts;
-        for (var attempt = 1; attempt < attempts; attempt++)
-        {
-            try
-            {
-                return await GeneratedSendAsync(call, budget).ConfigureAwait(false);
-            }
-            catch (Exception failure) when (failure is HttpRequestException or IOException)
-            {
-                // No whole answer arrived, which is the one failure a read may be re-issued after.
-            }
-        }
-
-        return await GeneratedSendAsync(call, budget).ConfigureAwait(false);
-    }
+        => transport.GeneratedReadAsync(Target(budget), call);
 
     // Every instance-side action goes through the one command route, sent once. The searches reach
     // it through this send too, so an attempt count added here would cover the requests that
@@ -101,48 +84,15 @@ internal sealed partial class WhisparrInstance(
             api => api.Api<WhisparrApi.CommandApi>().SendCommandAsync(name, payload, ct));
     }
 
-    // Sent once: a request whose answer did not arrive is not the same as one that says nothing
-    // happened. GeneratedReadAsync is the one caller that re-issues it.
-    private async Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
+    private Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
         Func<WhisparrApis, Task<TResponse>> call, TimeSpan? budget = null)
         where TResponse : GeneratedClient.IApiResponse
-    {
-        var target = new WhisparrTarget(
-            binding.BaseAddress, binding.ApiKey, budget ?? WhisparrTransport.RequestTimeout);
-        try
-        {
-            using var apis = gateway.For(target);
-            return WhisparrGateway.Answered(await call(apis).ConfigureAwait(false));
-        }
-        catch (AnswerTooLargeException beyond)
-        {
-            return transport.BeyondReadBound(binding.BaseAddress, beyond);
-        }
-    }
+        => transport.GeneratedSendAsync(Target(budget), call);
 
-    // Re-issuing a read creates nothing, so a read is the only request granted more than one
-    // attempt. The last attempt is the plain send, so its failure propagates rather than being
-    // counted again.
-    private async Task<WhisparrResponse> ReadAsync(string path, CancellationToken ct)
-    {
-        var attempts = WhisparrRetryPolicy.ReadAttempts;
-        for (var attempt = 1; attempt < attempts; attempt++)
-        {
-            if (await transport
-                .TrySendAsync(binding.BaseAddress, binding.ApiKey, HttpMethod.Get, path, null, ct)
-                .ConfigureAwait(false) is { } answered)
-            {
-                return answered;
-            }
-        }
+    private WhisparrTarget Target(TimeSpan? budget)
+        => new(binding.BaseAddress, binding.ApiKey, budget ?? WhisparrTransport.RequestTimeout);
 
-        return await transport
-            .SendAsync(binding.BaseAddress, binding.ApiKey, HttpMethod.Get, path, null, ct)
-            .ConfigureAwait(false);
-    }
-
-    // Sent once, for the reason GeneratedSendAsync gives.
     private Task<WhisparrResponse> ActAsync(
         HttpMethod method, string path, JsonNode body, CancellationToken ct)
-        => transport.SentOnceAsync(binding.BaseAddress, binding.ApiKey, method, path, body, ct);
+        => transport.SendAsync(binding.BaseAddress, binding.ApiKey, method, path, body, ct);
 }
