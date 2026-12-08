@@ -14,7 +14,7 @@
 // deliveries below are paths to those recordings, not transcriptions of them.
 import { join } from "node:path";
 
-import { CONNECT_ADDRESS_HELPER } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { CONNECT_ADDRESS_HELPER } from "../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 
 /** This extension's own id, as its manifest declares it. */
 export const EXTENSION_ID = "com.alextomas955.whisparrsync";
