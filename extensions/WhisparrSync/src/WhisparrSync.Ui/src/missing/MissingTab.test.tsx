@@ -10,12 +10,13 @@ import userEvent from "@testing-library/user-event";
 import { onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { jsonResponse } from "../common/lib/testResponses";
-import type { MissingPageView, MonitorScope } from "../wire";
+import type { MissingCard, MissingPageView, MonitorScope } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 vi.mock("@cove-extensions/ui-shared", () => ({
   Spinner: () => <span>reading</span>,
+  StatusPill: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   StatusText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
 
@@ -64,7 +65,7 @@ function page(overrides: Partial<MissingPageView>): MissingPageView {
   };
 }
 
-function tabOver(view: MissingPageView, scope: MonitorScope = "allScenes") {
+function tabOver(view: MissingPageView, scope: MonitorScope = "allScenes", address = "/studios/7") {
   onRoute("GET", "entity/studio/7/missing", view);
   onRoute("GET", "entity/studio/7/monitoring", {
     kind: "studio",
@@ -73,7 +74,7 @@ function tabOver(view: MissingPageView, scope: MonitorScope = "allScenes") {
     refusal: "none",
     scope,
   });
-  window.history.replaceState({}, "", "/studios/7");
+  window.history.replaceState({}, "", address);
   render(withQueryClient(<WhisparrMissingTab entityId={7} />));
 }
 
@@ -141,6 +142,71 @@ test("says every scene is owned when a studio has nothing missing", async () => 
   expect(
     await screen.findByText("You own every scene a source lists for this studio."),
   ).toBeDefined();
+});
+
+const CARD: MissingCard = {
+  providerSceneId: "9d1f0e5c-0000-4000-8000-000000000001",
+  title: "A scene the library does not hold",
+  releaseDate: "2019-04-02",
+  coverUrl: null,
+  sceneUrl: null,
+  studioName: "Brazzers Exxtra",
+  description: null,
+  performers: [],
+  tags: [],
+  performerCount: 0,
+  tagCount: 0,
+  state: "notAdded",
+};
+
+test("a Refresh that fails keeps the cards on screen and says they are the last ones read", async () => {
+  const onePage = page({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 });
+  tabOver(onePage);
+  onRoute("GET", "entity/studio/7/missing", (call) =>
+    call.query.get("fresh") === "true" ? jsonResponse(null, 500) : jsonResponse(onePage),
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  expect(
+    await screen.findByText(
+      "Cove couldn't check this just now. These are the last values it read.",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(CARD.title)).toBeDefined();
+});
+
+test("a page read without the exclusions shows its cards and warns they may include excluded scenes", async () => {
+  tabOver(
+    page({
+      cards: [CARD],
+      catalogueSize: 1,
+      rangeFrom: 1,
+      rangeTo: 1,
+      refusal: "whisparrExclusionsNotRead",
+    }),
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  expect(
+    screen.getByText(
+      "Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. Try again shortly.",
+    ),
+  ).toBeDefined();
+});
+
+test("a search that matches nothing offers Clear search, which reads the list without it", async () => {
+  tabOver(page({}), "allScenes", "/studios/7?wsmQ=nothing");
+  onRoute("GET", "entity/studio/7/missing", (call) =>
+    jsonResponse(
+      call.query.has("q") ? page({}) : page({ cards: [CARD], catalogueSize: 1, rangeTo: 1 }),
+    ),
+  );
+
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Clear search" }));
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
 });
 
 // The range above the grid is the other sentence the tab states, and it renders either way, so a
