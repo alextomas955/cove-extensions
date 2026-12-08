@@ -32,19 +32,13 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(403, contentType: null, document: null)));
 
-    // A wrong address, and an unknown path at the site root, both answer 200 text/html, so a
-    // status test cannot reach this. An empty content-type on a non-401 lands here too,
-    // the measured shape of a 404 under /api/v5.
-    [Theory]
-    [InlineData(200, "text/html")]
-    [InlineData(200, "text/html; charset=utf-8")]
-    [InlineData(404, "")]
-    [InlineData(200, null)]
-    public void Step3_ANonJsonMediaType_IsNotTheWhisparrApi(int status, string? contentType)
+    // An empty content-type on a non-401 is the measured shape of a 404 under /api/v5.
+    [Fact]
+    public void Step3_ANotFoundWithNoContentType_IsNotTheWhisparrApi()
         => Assert.Equal(
             ConnectionFailureKind.NotTheWhisparrApi,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(status, contentType, document: null)));
+                ConnectionObservation.Answered(404, "", document: null)));
 
     [Fact]
     public void Step4_JsonThatDidNotParse_IsNotTheWhisparrApi()
@@ -124,21 +118,27 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureClassifier.Classify(Answered(Document(version, branch, "Whisparr"))));
 
     // The measured content types, including the form with no space after the semicolon, which a
-    // comparison against the raw header string would miss.
+    // comparison against the raw header string would miss. A wrong address, and an unknown path at
+    // the site root, both answer 200 text/html, so a status test cannot refuse them.
     [Theory]
-    [InlineData("application/json", true)]
-    [InlineData("application/json; charset=utf-8", true)]
-    [InlineData("application/json;charset=utf-8", true)]
-    [InlineData("APPLICATION/JSON", true)]
-    [InlineData("application/problem+json; charset=utf-8", true)]
-    [InlineData("text/json", true)]
-    [InlineData("text/html", false)]
-    [InlineData("text/html; charset=utf-8", false)]
-    [InlineData("", false)]
-    [InlineData(null, false)]
-    [InlineData("not a media type at all", false)]
-    public void AMediaTypeIsJudgedOnItsMediaTypeAlone(string? contentType, bool isJson)
-        => Assert.Equal(isJson, ConnectionFailureClassifier.IsJsonMediaType(contentType));
+    [InlineData("application/json", ConnectionFailureKind.Connected)]
+    [InlineData("application/json; charset=utf-8", ConnectionFailureKind.Connected)]
+    [InlineData("application/json;charset=utf-8", ConnectionFailureKind.Connected)]
+    [InlineData("APPLICATION/JSON", ConnectionFailureKind.Connected)]
+    [InlineData("application/problem+json; charset=utf-8", ConnectionFailureKind.Connected)]
+    [InlineData("text/json", ConnectionFailureKind.Connected)]
+    [InlineData("text/html", ConnectionFailureKind.NotTheWhisparrApi)]
+    [InlineData("text/html; charset=utf-8", ConnectionFailureKind.NotTheWhisparrApi)]
+    [InlineData("", ConnectionFailureKind.NotTheWhisparrApi)]
+    [InlineData(null, ConnectionFailureKind.NotTheWhisparrApi)]
+    [InlineData("not a media type at all", ConnectionFailureKind.NotTheWhisparrApi)]
+    public void AMediaTypeIsJudgedOnItsMediaTypeAlone(
+        string? contentType, ConnectionFailureKind expected)
+        => Assert.Equal(
+            expected,
+            ConnectionFailureClassifier.Classify(
+                ConnectionObservation.Answered(
+                    200, contentType, Document("5.0.0.320", "develop", "Whisparr"))));
 
     private static ConnectionObservation Answered(WhisparrStatusDocument document)
         => ConnectionObservation.Answered(200, JsonContentType, document);

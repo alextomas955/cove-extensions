@@ -43,7 +43,7 @@ public sealed record ConnectionObservation(
 public static class ConnectionFailureClassifier
 {
     // The value appName carries on Whisparr.
-    internal const string WhisparrAppName = "Whisparr";
+    private const string WhisparrAppName = "Whisparr";
 
     public static ConnectionFailureKind Classify(ConnectionObservation observation)
     {
@@ -95,7 +95,7 @@ public static class ConnectionFailureClassifier
 
     // Parsed and compared on the media type alone: the measured values carry a charset parameter,
     // with and without a space after the semicolon. A +json suffix counts.
-    internal static bool IsJsonMediaType(string? contentType)
+    private static bool IsJsonMediaType(string? contentType)
     {
         if (!MediaTypeHeaderValue.TryParse(contentType, out var parsed) || parsed.MediaType is not { } mediaType)
         {
