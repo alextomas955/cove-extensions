@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
-using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
@@ -160,13 +158,7 @@ public sealed class ImportCoreIdentityTests
         public Task<ImportOutcome> DeliverAsync(
             MetadataSource source = MetadataSource.StashDb,
             string? remoteId = RemoteId)
-            => new ImportCore(
-                    InstanceRoots.Of(WhisparrRoot),
-                    Library,
-                    new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
-                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
-                    new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
-                    log ?? NullLogger.Instance)
+            => ImportCores.Over(WhisparrRoot, Library, Paths, Store, log: log)
                 .IngestAsync(
                     new ImportCandidate(
                         source, ReportedPath, ReportedSize, remoteId),

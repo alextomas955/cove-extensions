@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
@@ -188,13 +187,8 @@ public sealed class ImportCoreArrivalTests
             => new OptionsStore(Store, NullLogger.Instance).LoadAsync(TestContext.Current.CancellationToken);
 
         public Task<ImportOutcome> DeliverAsync(string reportedPath = ReportedArrival)
-            => new ImportCore(
-                    InstanceRoots.Of(WhisparrRoot),
-                    Library,
-                    new ImportFilesystem(Paths, Links),
-                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
-                    new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
-                    NullLogger.Instance)
+            => ImportCores.Over(
+                    WhisparrRoot, Library, Paths, Store, links: Links)
                 .IngestAsync(
                     new ImportCandidate(
                         MetadataSource.StashDb, reportedPath, ReportedSize, RemoteId),

@@ -208,13 +208,8 @@ public sealed class FollowUpScanCoalescerTests
         public Task<ImportOutcome> DeliverMissingAsync() => IngestAsync(WhisparrRoot + "/absent.mp4");
 
         private Task<ImportOutcome> IngestAsync(string reportedPath)
-            => new ImportCore(
-                    InstanceRoots.Of(WhisparrRoot),
-                    Library,
-                    new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
-                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
-                    FollowUp,
-                    NullLogger.Instance)
+            => ImportCores.Over(
+                    WhisparrRoot, Library, Paths, Store, followUp: FollowUp)
                 .IngestAsync(
                     new ImportCandidate(
                         MetadataSource.StashDb, reportedPath, ReportedSize, null),

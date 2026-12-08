@@ -198,13 +198,13 @@ public sealed class ImportCoreIdempotencyTests
 
         public Task<ImportOutcome> DeliverAsync(
             string? remoteId = RemoteId, string reportedPath = ReportedPath)
-            => new ImportCore(
-                    InstanceRoots.Of(WhisparrRoot),
+            => ImportCores.Over(
+                    WhisparrRoot,
                     Library,
-                    new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
-                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), Gate),
-                    FollowUp,
-                    NullLogger.Instance)
+                    Paths,
+                    Store,
+                    gate: Gate,
+                    followUp: FollowUp)
                 .IngestAsync(
                     new ImportCandidate(
                         MetadataSource.StashDb, reportedPath, ReportedSize, remoteId),

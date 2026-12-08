@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
@@ -119,13 +118,7 @@ public sealed class UpgradePathTests
         public Task<ImportOutcome> DeliverAsync(string basename)
         {
             Paths.Present["/data/" + basename] = ReportedSize;
-            return new ImportCore(
-                    InstanceRoots.Of(WhisparrRoot),
-                    Library,
-                    new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
-                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
-                    new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
-                    NullLogger.Instance)
+            return ImportCores.Over(WhisparrRoot, Library, Paths, Store)
                 .IngestAsync(
                     new ImportCandidate(
                         MetadataSource.StashDb,
