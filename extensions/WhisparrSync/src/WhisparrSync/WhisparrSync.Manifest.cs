@@ -15,10 +15,13 @@ public sealed partial class WhisparrSync
 
     private const int MissingTabOrder = 150;
 
-    // Composed from the same base the route is mapped under, so the endpoint the host calls and the
-    // endpoint this extension mounts cannot drift apart.
+    // Derived from the mapped route, so the endpoint the host calls and the endpoint this extension
+    // mounts cannot drift apart. The host fills in only {entityId}; the mapped route names it
+    // {coveId} for the binding every entity route shares.
     private string MissingCountEndpointFor(string kind)
-        => RouteBase + "/entity/" + kind + "/{entityId}/missing/count";
+        => MissingCountRoute
+            .Replace("{kind}", kind, StringComparison.Ordinal)
+            .Replace("{coveId}", "{entityId}", StringComparison.Ordinal);
 
     private const string SceneTabKey = "whisparr-scene";
 
