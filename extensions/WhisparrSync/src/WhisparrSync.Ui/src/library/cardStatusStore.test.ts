@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { LibraryCardReading, LibraryStatusView } from "../wire";
-import { callsTo, hostCalls, onRoute, resetHost, type HostCall } from "../common/lib/testHost";
-import { jsonResponse } from "../common/lib/testResponses";
+import {
+  callsTo,
+  type HostCall,
+  hostCalls,
+  jsonResponse,
+  onRoute,
+  resetHost,
+} from "../common/lib/testHost";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 

@@ -4,9 +4,8 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
-import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { missingCard, missingPage } from "../common/lib/testMissing";
-import { jsonResponse } from "../common/lib/testResponses";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import type { MissingPageView } from "../wire";
 

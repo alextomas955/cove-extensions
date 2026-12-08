@@ -6,8 +6,7 @@ import { useState } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { hostCalls, onRoute, resetHost, type HostCall } from "../common/lib/testHost";
-import { jsonResponse } from "../common/lib/testResponses";
+import { type HostCall, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import {
   STATE_EXCLUDED,

@@ -11,8 +11,6 @@
  */
 import "./wireErrors";
 
-import { jsonResponse } from "./testResponses";
-
 const PREFIX = "/api/extensions/com.alextomas955.whisparrsync/";
 
 /** One request the code under test sent, with the route relative to this extension's prefix. */
@@ -40,6 +38,19 @@ export function onRoute(method: string, route: string, reply: Reply | object): v
   scripted.set(
     `${method} ${route}`,
     typeof reply === "function" ? (reply as Reply) : () => jsonResponse(reply),
+  );
+}
+
+// The generated client reads a reply by its Content-Type, so a fake that answers with a bare
+// Response and no header takes a different path through the client than the server does.
+
+/** A reply the client can parse. `undefined` sends no body, which is what a 204 answers. */
+export function jsonResponse(value: unknown, status = 200): Promise<Response> {
+  return Promise.resolve(
+    new Response(value === undefined ? null : JSON.stringify(value), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    }),
   );
 }
 

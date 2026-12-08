@@ -4,8 +4,7 @@ import { createElement } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
-import { jsonResponse } from "../common/lib/testResponses";
+import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 
 import {

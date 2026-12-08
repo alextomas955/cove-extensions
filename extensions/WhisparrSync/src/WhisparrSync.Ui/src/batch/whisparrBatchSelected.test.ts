@@ -5,8 +5,7 @@ import { test, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, onRoute, resetHost, type HostCall } from "../common/lib/testHost";
-import { jsonResponse } from "../common/lib/testResponses";
+import { callsTo, type HostCall, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 
 let opened = 0;
 

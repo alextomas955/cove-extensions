@@ -2,9 +2,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
-import { callsTo, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import { jsonResponse } from "../common/lib/testResponses";
 import {
   whisparrSyncGetMonitoringQueryKey,
   type ConnectionTestView,
