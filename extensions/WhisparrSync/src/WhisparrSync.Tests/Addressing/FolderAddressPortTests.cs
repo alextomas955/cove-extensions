@@ -174,7 +174,7 @@ public sealed class FolderAddressPortTests
             new CountingSampleFiles(new SampleFile(nestedSample, SampleSize)),
             new StubLibraryRoots(["/shared", "/shared/media"]),
             InstanceRoots.Of("/data/media"),
-            new OptionsStore(new FakeStore()),
+            new OptionsStore(new FakeStore(), NullLogger.Instance),
             new FolderAgreementCache(TimeProvider.System),
             NullLogger<FolderAddressPort>.Instance);
 
@@ -209,7 +209,7 @@ public sealed class FolderAddressPortTests
                 samples ?? new CountingSampleFiles(new SampleFile(Sample, SampleSize)),
                 new StubLibraryRoots(),
                 InstanceRoots.ReadFrom(declared),
-                new OptionsStore(new FakeStore()),
+                new OptionsStore(new FakeStore(), NullLogger.Instance),
                 new FolderAgreementCache(TimeProvider.System),
                 NullLogger<FolderAddressPort>.Instance),
             handler);

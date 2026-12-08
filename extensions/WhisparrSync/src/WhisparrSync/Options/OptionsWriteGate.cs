@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace WhisparrSync.Options;
 
@@ -22,10 +21,10 @@ namespace WhisparrSync.Options;
 /// </para>
 /// </para>
 /// </remarks>
-public sealed class OptionsWriteGate(ILogger<OptionsWriteGate>? logger = null) : IDisposable
+public sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly ILogger _log = logger ?? NullLogger<OptionsWriteGate>.Instance;
+    private readonly ILogger _log = logger;
 
     /// <summary>
     /// Applies <paramref name="fold"/> to the stored options and answers what is persisted after the

@@ -181,14 +181,14 @@ public sealed class RefusalBeforeRequestTests : IDisposable
 
     private async Task<ConnectionTestRunner> RunnerOverAsync(StatusRecordingHandler sent)
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
             new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() }, TestCt);
 
         return new ConnectionTestRunner(
             sent.Tester(),
             options,
-            new OptionsWriteGate(),
+            new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
             _tables.Credentials,
             new NotificationPort(
                 TestWhisparrClient.SourceOf(new RecordingWhisparrClient().Answering(

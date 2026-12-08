@@ -157,7 +157,7 @@ public sealed class UpgradePathTests
         public StubPaths Paths { get; } = new();
 
         public Task StoreAsync(UpgradeBehavior behaviour)
-            => new OptionsStore(Store).SaveAsync(
+            => new OptionsStore(Store, NullLogger.Instance).SaveAsync(
                 new WhisparrSyncOptions { UpgradeBehavior = behaviour }, Ct);
 
         public Task<ImportOutcome> DeliverAsync(string basename)
@@ -167,7 +167,7 @@ public sealed class UpgradePathTests
                     InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
-                    new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
+                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
                     new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
                     NullLogger.Instance)
                 .IngestAsync(

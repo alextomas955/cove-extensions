@@ -166,7 +166,7 @@ public sealed class ImportCoreRefusalTests
                     InstanceRoots.Of(root),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
-                    new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
+                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
                     new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
                     NullLogger.Instance)
                 .IngestAsync(
@@ -174,6 +174,6 @@ public sealed class ImportCoreRefusalTests
                     TestContext.Current.CancellationToken);
 
         public Task<WhisparrSyncOptions> StoredAsync()
-            => new OptionsStore(Store).LoadAsync(TestContext.Current.CancellationToken);
+            => new OptionsStore(Store, NullLogger.Instance).LoadAsync(TestContext.Current.CancellationToken);
     }
 }

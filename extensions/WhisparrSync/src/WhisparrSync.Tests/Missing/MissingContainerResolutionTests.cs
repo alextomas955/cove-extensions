@@ -2,6 +2,7 @@ using Cove.Core.Interfaces;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
@@ -97,7 +98,7 @@ public sealed class MissingContainerResolutionTests : IAsyncLifetime
         services.AddSingleton<IJobService>(new RecordingJobService());
         services.AddScoped<BackgroundWork>();
         services.AddScoped(_ => _db);
-        services.AddScoped(_ => new OptionsStore(new FakeStore()));
+        services.AddScoped(_ => new OptionsStore(new FakeStore(), NullLogger.Instance));
         services.AddScoped<IEntityIdentityPort>(
             services => new EntityIdentityPort(
                 services.GetRequiredService<DbContext>(),

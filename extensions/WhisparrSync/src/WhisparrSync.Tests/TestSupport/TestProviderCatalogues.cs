@@ -39,7 +39,7 @@ internal static class TestProviderCatalogues
         => new(
             http,
             new ProviderEndpointPort(Configured(endpoint)),
-            new OptionsStore(new FakeStore()),
+            new OptionsStore(new FakeStore(), NullLogger.Instance),
             new ProviderPacer(),
             log ?? NullLogger.Instance);
 
@@ -48,7 +48,7 @@ internal static class TestProviderCatalogues
         => new(
             http,
             new ProviderEndpointPort(Configured(endpoint, apiKey)),
-            new OptionsStore(new FakeStore()),
+            new OptionsStore(new FakeStore(), NullLogger.Instance),
             new ProviderPacer(),
             log ?? NullLogger.Instance);
 }

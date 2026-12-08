@@ -189,7 +189,7 @@ public sealed class FollowUpScanCoalescerTests
         private FollowUpScanCoalescer? _followUp;
 
         public Task SeedAsync()
-            => new OptionsStore(Store).SaveAsync(
+            => new OptionsStore(Store, NullLogger.Instance).SaveAsync(
                 new WhisparrSyncOptions { CallbackHost = "http://cove:5073" },
                 TestContext.Current.CancellationToken);
 
@@ -209,7 +209,7 @@ public sealed class FollowUpScanCoalescerTests
                     InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
-                    new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
+                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
                     FollowUp,
                     NullLogger.Instance)
                 .IngestAsync(

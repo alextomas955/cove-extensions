@@ -5,6 +5,7 @@ using Cove.Plugins;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
@@ -41,7 +42,7 @@ public sealed class RenameChunkPlanningLoadTests
     {
         var ext = RenamerFixture.Create();
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(options);
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
         ((IStatefulExtension)ext).SetStore(store);
         await ext.InitializeAsync(provider);
         return ext;

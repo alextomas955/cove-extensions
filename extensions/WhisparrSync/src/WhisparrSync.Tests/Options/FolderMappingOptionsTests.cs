@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -114,8 +115,8 @@ public sealed class FolderMappingOptionsTests
         var store = new FakeStore();
         var saved = Populated();
 
-        await new OptionsStore(store).SaveAsync(saved, TestCt);
-        var loaded = await new OptionsStore(store).LoadAsync(TestCt);
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(saved, TestCt);
+        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync(TestCt);
 
         Assert.Equal(WhisparrSyncOptions.Persisted(saved), WhisparrSyncOptions.Persisted(loaded));
         Assert.Equal(2, loaded.InstanceSettings.OutboundRefusals.Count);
@@ -128,7 +129,7 @@ public sealed class FolderMappingOptionsTests
     {
         var store = new FakeStore();
 
-        await new OptionsStore(store).SaveAsync(Populated(), TestCt);
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(Populated(), TestCt);
 
         var blob = await store.GetAsync(OptionsStore.Key, TestCt);
         Assert.Contains("\"nothingResolved\"", blob, StringComparison.Ordinal);
@@ -145,7 +146,7 @@ public sealed class FolderMappingOptionsTests
             """{"instanceSettings":{"outboundRefusals":null,"outboundMappings":null}}""",
             TestCt);
 
-        var loaded = await new OptionsStore(store).LoadAsync(TestCt);
+        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync(TestCt);
 
         Assert.Empty(loaded.InstanceSettings.OutboundRefusals);
         Assert.Empty(loaded.InstanceSettings.OutboundMappings);
@@ -164,7 +165,7 @@ public sealed class FolderMappingOptionsTests
             """,
             TestCt);
 
-        var loaded = await new OptionsStore(store).LoadAsync(TestCt);
+        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync(TestCt);
 
         Assert.Empty(Assert.Single(loaded.InstanceSettings.OutboundRefusals).PathsTried);
     }

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Cove.Plugins;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -64,7 +65,7 @@ public sealed class OptionsMigrationInitializeTests
         await LoadAsync(library, store, DramaRoot);
 
         Assert.Equal(OptionsMigration.CurrentSchema, await store.GetAsync(OptionsMigration.SchemaKey));
-        var options = await new OptionsStore(store).LoadAsync();
+        var options = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
         Assert.Equal([13], options.ExcludeTagIds);
         Assert.Equal(DramaRoot, options.TagDestinations[14].Root);
     }
@@ -98,7 +99,7 @@ public sealed class OptionsMigrationInitializeTests
         var stored = JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!;
         Assert.Equal(DramaRoot, (string?)stored["TagDestinations"]!["14"]!["Root"]);
         Assert.Equal("", (string?)stored["TagDestinations"]!["14"]!["Template"]);
-        Assert.Equal([13], (await new OptionsStore(store).LoadAsync()).ExcludeTagIds);
+        Assert.Equal([13], (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).ExcludeTagIds);
     }
 
     [Fact]
@@ -111,7 +112,7 @@ public sealed class OptionsMigrationInitializeTests
 
         await LoadAsync(library, store, DramaRoot);
 
-        var options = await new OptionsStore(store).LoadAsync();
+        var options = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
         Assert.Empty(options.ExcludeTagIds);
         Assert.Equal(DramaRoot, options.TagDestinations[14].Root);
     }
@@ -158,7 +159,7 @@ public sealed class OptionsMigrationInitializeTests
         // A fresh install already stores ids and destination objects. It must not pay for a library read,
         // and - the dangerous half - its int-spelled TagDestinations keys must never be re-read as names.
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions
             {
                 TagDestinations = { [14] = Dest.At(DramaRoot, "$studio") },
@@ -178,7 +179,7 @@ public sealed class OptionsMigrationInitializeTests
         // The stamp is the one write: the settings blob was left alone rather than rewritten identically.
         Assert.Equal(setsBefore + 1, store.SetCallCount);
 
-        var options = await new OptionsStore(store).LoadAsync();
+        var options = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
         Assert.Equal(
             new Dictionary<int, Destination> { [14] = Dest.At(DramaRoot, "$studio") },
             options.TagDestinations);
@@ -205,7 +206,7 @@ public sealed class OptionsMigrationInitializeTests
         ((IStatefulExtension)ext).SetStore(failing);
         await ext.InitializeAsync(library.BuildProvider(DramaRoot));
 
-        Assert.Equal([13], (await new OptionsStore(store).LoadAsync()).ExcludeTagIds);
+        Assert.Equal([13], (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).ExcludeTagIds);
         Assert.Contains(log.Entries, e => e.EventId == RuleDroppedEvent);
 
         // The store is left unstamped so a later load retries.
@@ -232,7 +233,7 @@ public sealed class OptionsMigrationInitializeTests
         Assert.Equal(OptionsMigration.CurrentSchema, await store.GetAsync(OptionsMigration.SchemaKey));
         Assert.Equal(
             "NameAsc", (string?)JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!["Performers"]!["Sort"]);
-        Assert.Equal("$title", (await new OptionsStore(store).LoadAsync()).FilenameTemplate);
+        Assert.Equal("$title", (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).FilenameTemplate);
     }
 
     // The dropped-rule warning, the only trace of a rule the conversion discarded.

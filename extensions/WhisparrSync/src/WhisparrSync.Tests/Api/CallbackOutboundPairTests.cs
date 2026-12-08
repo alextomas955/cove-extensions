@@ -81,7 +81,7 @@ public sealed class CallbackOutboundPairTests : IDisposable
     [Fact]
     public async Task ARegistrationWhoseAddressMovedUnderTheCallRecordsNoStatus()
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         _tables.Holding(StoredAddress, MovedKey);
         var instance = new Instance(
             ct => _tables.Credentials.ApplyAsync(CredentialWrite.Keep, MovedAddress, Now, ct));
@@ -97,7 +97,7 @@ public sealed class CallbackOutboundPairTests : IDisposable
     [Fact]
     public async Task ARegistrationTheRowStillNamesRecordsItsStatus()
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         _tables.Holding(StoredAddress, MovedKey);
 
         await RegisterCallbackAsync(new Instance(), options: options);
@@ -111,12 +111,12 @@ public sealed class CallbackOutboundPairTests : IDisposable
         string? editedAddress = null,
         OptionsStore? options = null)
     {
-        options ??= new OptionsStore(new FakeStore());
+        options ??= new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
             new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() },
             TestCt);
 
-        using var gate = new OptionsWriteGate();
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         using var registrations = new RegistrationGate();
         return ValueOf(
             await global::WhisparrSync.WhisparrSync.RegisterCallbackAsync(

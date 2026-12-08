@@ -195,7 +195,7 @@ public sealed class CallbackBodyTests : IDisposable
 
     private static async Task<OptionsStore> SeededAsync(bool storeConnection)
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
             new WhisparrSyncOptions
             {
@@ -229,7 +229,7 @@ public sealed class CallbackBodyTests : IDisposable
         CredentialPort? credentials = null)
         => new ServiceCollection()
             .AddScoped(_ => _tables.Secrets)
-            .AddScoped(_ => options ?? new OptionsStore(new FakeStore()))
+            .AddScoped(_ => options ?? new OptionsStore(new FakeStore(), NullLogger.Instance))
             .AddScoped(services => new WhisparrAccess(
                 services.GetRequiredService<OptionsStore>(),
                 credentials ?? ExtensionTables.HoldingTheTestInstance(),

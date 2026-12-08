@@ -470,7 +470,7 @@ public sealed class BackgroundLifecycleTests
         FollowUpScanCoalescer followUp,
         ICoveLibraryPort? library)
     {
-        var options = new OptionsStore(store);
+        var options = new OptionsStore(store, NullLogger.Instance);
         var services = new ServiceCollection()
             .AddSingleton(clock)
             .AddSingleton(followUp)
@@ -492,7 +492,7 @@ public sealed class BackgroundLifecycleTests
     private static BackstopPass NewPass(
         PassInstance instance, TimeProvider clock, FollowUpScanCoalescer followUp, OptionsWriteGate gate)
     {
-        var options = new OptionsStore(new FakeStore());
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         options
             .SaveAsync(
                 new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() },
@@ -527,7 +527,7 @@ public sealed class BackgroundLifecycleTests
     private static FakeStore SeededStore(int intervalSeconds)
     {
         var store = new FakeStore();
-        new OptionsStore(store)
+        new OptionsStore(store, NullLogger.Instance)
             .SaveAsync(
                 new WhisparrSyncOptions { BackstopIntervalSeconds = intervalSeconds },
                 TestContext.Current.CancellationToken)

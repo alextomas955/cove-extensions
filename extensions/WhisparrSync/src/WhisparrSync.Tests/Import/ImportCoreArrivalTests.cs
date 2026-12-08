@@ -185,14 +185,14 @@ public sealed class ImportCoreArrivalTests
         }
 
         public Task<WhisparrSyncOptions> StoredAsync()
-            => new OptionsStore(Store).LoadAsync(TestContext.Current.CancellationToken);
+            => new OptionsStore(Store, NullLogger.Instance).LoadAsync(TestContext.Current.CancellationToken);
 
         public Task<ImportOutcome> DeliverAsync(string reportedPath = ReportedArrival)
             => new ImportCore(
                     InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, Links),
-                    new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
+                    new OptionsWriting(new OptionsStore(Store, NullLogger.Instance), new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
                     new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
                     NullLogger.Instance)
                 .IngestAsync(
