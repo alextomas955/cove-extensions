@@ -72,6 +72,13 @@ interface MenuItemFace {
   readonly reason: string | null;
 }
 
+/** Which row an item is, apart from how it reads. The menu and the selection overlay share it. */
+type MenuRow =
+  | { readonly item: "scope"; readonly scope: MonitorScopeChoice }
+  | { readonly item: "monitor" }
+  | { readonly item: "unmonitor" }
+  | { readonly item: "secondary"; readonly action: SecondaryAction };
+
 /** One item the menu offers. */
 export type MonitorMenuItem =
   | (MenuItemFace & {
@@ -263,7 +270,7 @@ function describeMonitorRefusal(
  * True of the wider scope row, and of the standalone monitor row, which is what a kind expressing no
  * scope pair is offered and covers the back catalogue with no scope to name.
  */
-export function marksTheBackCatalogue(item: MonitorMenuItem): boolean {
+export function marksTheBackCatalogue(item: MenuRow): boolean {
   return item.item === "monitor" || (item.item === "scope" && item.scope === "allScenes");
 }
 
@@ -411,7 +418,7 @@ export function routeFor(item: MonitorMenuItem, monitored: boolean): MonitorActi
 export type MonitorMenuItemKey =
   `scope:${MonitorScopeChoice}` | "monitor" | "unmonitor" | `secondary:${SecondaryAction}`;
 
-export function monitorMenuItemKey(item: MonitorMenuItem): MonitorMenuItemKey {
+export function monitorMenuItemKey(item: MenuRow): MonitorMenuItemKey {
   switch (item.item) {
     case "scope":
       return `scope:${item.scope}`;
@@ -468,44 +475,39 @@ export function bulkMonitorActions(kind: SelectableKind, configured: boolean): B
     return { actions: [], reason: NO_INSTANCE_CONNECTED };
   }
 
-  const monitor: BulkMonitorAction[] = OFFERS_A_SCOPE_PAIR[kind]
-    ? SCOPE_ORDER.map((scope) => ({
-        key: `scope:${scope}` as const,
-        label: SCOPE_LABEL[scope],
-        verb: "monitor" as const,
-        scope,
-        marksTheBackCatalogue: scope === "allScenes",
-      }))
-    : [
-        {
-          key: "monitor",
-          label: MENU_MONITOR,
-          verb: "monitor",
-          scope: null,
-          marksTheBackCatalogue: true,
-        },
-      ];
+  // The key and the back-catalogue flag come from the row, through the same rules the menu uses.
+  const action = (
+    row: MenuRow,
+    label: string,
+    verb: BulkVerb,
+    scope: MonitorScopeChoice | null,
+  ): BulkMonitorAction => ({
+    key: monitorMenuItemKey(row),
+    label,
+    verb,
+    scope,
+    marksTheBackCatalogue: marksTheBackCatalogue(row),
+  });
 
-  const unmonitor: BulkMonitorAction = {
-    key: "unmonitor",
-    label: MENU_UNMONITOR,
-    verb: "unmonitor",
-    scope: null,
-    marksTheBackCatalogue: false,
-  };
+  const monitor = OFFERS_A_SCOPE_PAIR[kind]
+    ? SCOPE_ORDER.map((scope) =>
+        action({ item: "scope", scope }, SCOPE_LABEL[scope], "monitor", scope),
+      )
+    : [action({ item: "monitor" }, MENU_MONITOR, "monitor", null)];
 
-  const secondary = SECONDARY_ACTIONS.flatMap((action): BulkMonitorAction[] => {
-    const verb = SECONDARY_BULK_VERB[action];
+  const unmonitor = action({ item: "unmonitor" }, MENU_UNMONITOR, "unmonitor", null);
+
+  const secondary = SECONDARY_ACTIONS.flatMap((secondaryAction) => {
+    const verb = SECONDARY_BULK_VERB[secondaryAction];
     return verb === null
       ? []
       : [
-          {
-            key: `secondary:${action}`,
-            label: SECONDARY_LABEL[action],
+          action(
+            { item: "secondary", action: secondaryAction },
+            SECONDARY_LABEL[secondaryAction],
             verb,
-            scope: null,
-            marksTheBackCatalogue: false,
-          },
+            null,
+          ),
         ];
   });
 
