@@ -240,13 +240,11 @@ public sealed record MissingCard(
 /// <remarks>The value is the opaque string the provider itself issued.</remarks>
 public sealed record MissingFacetValue(string Value, string Label);
 
-/// <summary>One facet menu, as the provider filled it.</summary>
+/// <summary>One facet menu, built from the scenes the tab lists as missing.</summary>
 /// <remarks>
-/// A facet the provider can neither list nor filter by is absent from this list rather than present
-/// and empty, so nothing on the toolbar states a capability that does not exist. The key is the
-/// opaque one the provider itself issued, and the values are whole-catalogue rather than
-/// page-derived. <c>ReportedValueCount</c> is how many values the provider reported, and the menu
-/// carries at most one page of them.
+/// The values are every value those scenes carry, on every page of the tab, and not only the page
+/// shown. A facet none of those scenes carries a value for is absent from this list rather than
+/// present and empty. <c>ReportedValueCount</c> is how many values the menu carries.
 /// </remarks>
 public sealed record MissingFacetMenu(
     string Key,
