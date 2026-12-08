@@ -1,12 +1,14 @@
 /**
- * Pure rules for the panel that adds an entity: which rows exist, what each one is called, and
- * which of them marks the back catalogue.
+ * Pure rules for the panel that adds an entity: which rows exist, what each one is called and
+ * says, and which of them marks the back catalogue.
  *
  * The offer carries the modes the connected instance can carry out for the entity, so a mode it
  * cannot is absent rather than drawn and refused on press.
  */
 import {
   ADD_TO_WHISPARR_TRACK_ONLY,
+  ADD_TO_WHISPARR_TRACKS_ONLY,
+  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   NO_INSTANCE_CONNECTED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -19,6 +21,13 @@ const ENTRY_LABEL: Record<MissingEntryMode, string> = {
   trackOnly: ADD_TO_WHISPARR_TRACK_ONLY,
   monitorNewReleases: SCOPE_FUTURE_SCENES,
   monitorAllScenes: SCOPE_ALL_SCENES,
+};
+
+/** What a row does that its name does not say. The wider scope asks for confirmation instead. */
+const ENTRY_DETAIL: Record<MissingEntryMode, string | null> = {
+  trackOnly: ADD_TO_WHISPARR_TRACKS_ONLY,
+  monitorNewReleases: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  monitorAllScenes: null,
 };
 
 /**
@@ -41,6 +50,7 @@ const ENTRY_MODE_ORDER: readonly MissingEntryMode[] = membersOf(ENTRY_LABEL);
 export interface MissingEntryRow {
   readonly mode: MissingEntryMode;
   readonly label: string;
+  readonly detail: string | null;
   /** Whether choosing it marks every scene Whisparr already lists as wanted. */
   readonly marksTheBackCatalogue: boolean;
 }
@@ -65,6 +75,7 @@ export function missingEntryChoice(offer: MissingEntryOffer): MissingEntryChoice
   const rows = ENTRY_MODE_ORDER.filter((mode) => named.has(mode)).map((mode) => ({
     mode,
     label: ENTRY_LABEL[mode],
+    detail: ENTRY_DETAIL[mode],
     marksTheBackCatalogue: MARKS_THE_BACK_CATALOGUE[mode],
   }));
 
