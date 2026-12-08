@@ -270,12 +270,6 @@ public sealed class CallbackBodyTests : IDisposable
         return http;
     }
 
-    private static int StatusOf(IResult result)
-        => Assert.IsAssignableFrom<IStatusCodeHttpResult>(Unwrap(result)).StatusCode ?? 0;
-
-    private static T ValueOf<T>(IResult result)
-        => Assert.IsType<T>(Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(result)).Value);
-
     // The ordering assertion cannot be made on the handler's answer: a handler that read the body and
     // then compared the secret answers a wrong secret exactly as this one does.
     private sealed class WatchedStream(byte[] contents) : Stream

@@ -394,7 +394,4 @@ public sealed class EndpointPermissionTests : IDisposable
         var methods = route.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [];
         return $"{string.Join('|', methods)} /{route.RoutePattern.RawText?.TrimStart('/')}";
     }
-
-    private static int StatusOf(IResult result)
-        => Assert.IsAssignableFrom<IStatusCodeHttpResult>(Unwrap(result)).StatusCode ?? 0;
 }

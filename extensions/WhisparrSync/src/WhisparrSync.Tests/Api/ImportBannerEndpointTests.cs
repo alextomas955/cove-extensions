@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Cove.Core.Auth;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
@@ -63,7 +62,7 @@ public sealed class ImportBannerEndpointTests
     {
         var (_, options) = await StoredAsync();
 
-        var view = ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+        var view = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt));
 
         Assert.NotNull(view.Roots);
@@ -81,7 +80,7 @@ public sealed class ImportBannerEndpointTests
             RootWith("/whisparr-elsewhere", 2, 2),
             RootWith("/whisparr-third", 1, 1));
 
-        var view = ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+        var view = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt));
 
         Assert.Equal(
@@ -103,7 +102,7 @@ public sealed class ImportBannerEndpointTests
             RootWith(ImportRefusalProjector.NoReportedRoot, 4, 1),
             RootWith("/whisparr-media", 1, 1));
 
-        var view = ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+        var view = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt));
 
         Assert.Equal(["", "/whisparr-media"], view.Roots.Select(line => line.Root));
@@ -137,7 +136,7 @@ public sealed class ImportBannerEndpointTests
             ],
         });
 
-        var view = ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+        var view = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt));
 
         Assert.Equal(
@@ -161,7 +160,7 @@ public sealed class ImportBannerEndpointTests
                 NewestPaths = [new ImportRefusalEntry { Path = "/whisparr-media/a.mp4", Cause = cause }],
             });
 
-            var body = Serialize(ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+            var body = Serialize(ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
                 Configure(), options, TestCt)));
 
             Assert.Contains($"\"cause\":\"{wire}\"", body, StringComparison.Ordinal);
@@ -183,7 +182,7 @@ public sealed class ImportBannerEndpointTests
             InstanceSettings = new() { ImportRefusals = [RootWith("/whisparr-media", 2, 1)] },
         });
 
-        var view = ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+        var view = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt));
 
         Assert.Equal(41, view.RecordsContained);
@@ -204,7 +203,7 @@ public sealed class ImportBannerEndpointTests
             },
         });
 
-        var view = ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+        var view = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt));
 
         Assert.Empty(view.Roots);
@@ -244,7 +243,7 @@ public sealed class ImportBannerEndpointTests
             },
         });
 
-        var body = Serialize(ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+        var body = Serialize(ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt)));
 
         Assert.Equal(
@@ -264,10 +263,6 @@ public sealed class ImportBannerEndpointTests
 
     private static string Serialize(ImportBannerView view)
         => JsonSerializer.Serialize(view, HostJsonOptions);
-
-    private static ImportBannerView ViewIn(IResult result)
-        => Assert.IsType<ImportBannerView>(
-            Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(result)).Value);
 
     private static ImportRootRefusals RootWith(string root, int count, int paths)
         => new()
@@ -296,7 +291,4 @@ public sealed class ImportBannerEndpointTests
         await options.SaveAsync(stored, TestContext.Current.CancellationToken);
         return (store, options);
     }
-
-    private static int StatusOf(IResult result)
-        => Assert.IsAssignableFrom<IStatusCodeHttpResult>(Unwrap(result)).StatusCode ?? 0;
 }
