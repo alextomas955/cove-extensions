@@ -394,7 +394,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
       const coveLog = await isolatedCove.container.exec([
         "sh",
         "-c",
-        "grep -hE 'WhisparrSync.WhisparrSync|ERR|WRN' /config/logs/*.log /config/logs/*.txt 2>/dev/null | tail -n 20",
+        "grep -hE 'WhisparrSync[.]|ERR|WRN' /config/logs/*.log /config/logs/*.txt 2>/dev/null | tail -n 20",
       ]);
       console.error("ACQUIRE DIAGNOSTIC cove log:", coveLog.output.trim().slice(0, 1800));
 
