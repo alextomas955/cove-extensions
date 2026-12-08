@@ -66,18 +66,17 @@ export interface Missing {
   readonly state: MissingState;
   /** Reads the current view again, keeping whatever is on screen while it runs. */
   readonly refresh: () => void;
-  /** Marks one scene wanted in Whisparr. Acquires nothing. */
-  readonly monitorScene: (providerSceneId: string) => void;
-  /** Asks Whisparr to look for one scene. The one verb on this surface that downloads. */
-  readonly searchScene: (providerSceneId: string) => void;
-  /** Monitors the ticked scenes as one background run. Acquires nothing. */
-  readonly monitorSelection: (providerSceneIds: readonly string[]) => void;
   /**
-   * Stops monitoring the ticked scenes, as one background run.
-   *
-   * Retracts nothing already downloaded: what it changes is whether the instance goes on looking.
+   * Presses one card's verb. `monitor` marks the scene wanted in Whisparr and acquires nothing;
+   * `search` asks Whisparr to look for it, the one verb on this surface that downloads.
    */
-  readonly unmonitorSelection: (providerSceneIds: readonly string[]) => void;
+  readonly pressCard: (verb: CardVerb, providerSceneId: string) => void;
+  /**
+   * Monitors or stops monitoring the ticked scenes, as one background run. Neither acquires
+   * anything, and `unmonitor` retracts nothing already downloaded: what it changes is whether the
+   * instance goes on looking.
+   */
+  readonly pressSelection: (verb: MissingBulkVerb, providerSceneIds: readonly string[]) => void;
   /**
    * Marks everything the current narrowing covers wanted, as one background run. It sends no
    * scene identifiers; the server re-derives the set from the search and the facets in force.
@@ -325,34 +324,20 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     enabled: false,
   });
 
-  const { mutate: pressCard } = cardAction;
-  const monitorScene = useCallback(
-    (providerSceneId: string) => {
-      pressCard({ entity: { kind, coveId }, verb: "monitor", providerSceneId });
+  const { mutate: mutateCard } = cardAction;
+  const pressCard = useCallback(
+    (verb: CardVerb, providerSceneId: string) => {
+      mutateCard({ entity: { kind, coveId }, verb, providerSceneId });
     },
-    [pressCard, kind, coveId],
+    [mutateCard, kind, coveId],
   );
 
-  const searchScene = useCallback(
-    (providerSceneId: string) => {
-      pressCard({ entity: { kind, coveId }, verb: "search", providerSceneId });
+  const { mutate: mutateSelection } = selection;
+  const pressSelection = useCallback(
+    (verb: MissingBulkVerb, providerSceneIds: readonly string[]) => {
+      mutateSelection({ entity: { kind, coveId }, providerSceneIds, verb });
     },
-    [pressCard, kind, coveId],
-  );
-
-  const { mutate: pressSelection } = selection;
-  const monitorSelection = useCallback(
-    (providerSceneIds: readonly string[]) => {
-      pressSelection({ entity: { kind, coveId }, providerSceneIds, verb: "monitor" });
-    },
-    [pressSelection, kind, coveId],
-  );
-
-  const unmonitorSelection = useCallback(
-    (providerSceneIds: readonly string[]) => {
-      pressSelection({ entity: { kind, coveId }, providerSceneIds, verb: "unmonitor" });
-    },
-    [pressSelection, kind, coveId],
+    [mutateSelection, kind, coveId],
   );
 
   const { mutate: pressEverything } = everything;
@@ -388,10 +373,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       scope: monitoringQuery.data?.scope,
     },
     refresh,
-    monitorScene,
-    searchScene,
-    monitorSelection,
-    unmonitorSelection,
+    pressCard,
+    pressSelection,
     monitorAll,
     readEntryOffer,
     entryOffer: entryOfferOf(offerQuery),

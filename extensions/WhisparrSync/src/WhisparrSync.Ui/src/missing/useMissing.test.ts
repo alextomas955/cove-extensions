@@ -90,7 +90,7 @@ test("the selection asks for the bulk route and carries exactly the ticked scene
   const { result } = await mounted();
 
   act(() => {
-    result.current.monitorSelection([FIRST_SCENE, SECOND_SCENE]);
+    result.current.pressSelection("monitor", [FIRST_SCENE, SECOND_SCENE]);
   });
 
   await waitFor(() => {
@@ -109,7 +109,7 @@ test("unmonitoring the selection asks the same route with the other verb", async
   const { result } = await mounted();
 
   act(() => {
-    result.current.unmonitorSelection([FIRST_SCENE, SECOND_SCENE]);
+    result.current.pressSelection("unmonitor", [FIRST_SCENE, SECOND_SCENE]);
   });
 
   await waitFor(() => {
@@ -128,9 +128,9 @@ test("nothing the tab sends reaches the whole-entity route", async () => {
   const { result } = await mounted();
 
   act(() => {
-    result.current.monitorSelection([FIRST_SCENE, SECOND_SCENE]);
-    result.current.monitorScene(FIRST_SCENE);
-    result.current.searchScene(FIRST_SCENE);
+    result.current.pressSelection("monitor", [FIRST_SCENE, SECOND_SCENE]);
+    result.current.pressCard("monitor", FIRST_SCENE);
+    result.current.pressCard("search", FIRST_SCENE);
     result.current.refresh();
   });
 
@@ -225,7 +225,7 @@ test("a card press that took reads the page again and gives way to it", async ()
   const { result } = await mounted();
 
   act(() => {
-    result.current.monitorScene(FIRST_SCENE);
+    result.current.pressCard("monitor", FIRST_SCENE);
   });
 
   await waitFor(() => {
