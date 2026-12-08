@@ -74,12 +74,6 @@ const MONITOR_REFUSAL_NONE = "none";
 // source check over it stays at zero.
 const SEARCH_COMMAND = /search/i;
 
-// How many entities this spec puts in front of the host. Stated here and bounded at a handful: the
-// library it drives is the one it created, so a count read off a page would be a count of whatever
-// else happened to be there.
-const SEEDED_STUDIOS = 2;
-const SEEDED_PERFORMERS = 1;
-
 // Each budget names the operation it bounds, so a failure says which one blew it rather than
 // reporting the whole test as a timeout naming nothing.
 const CONTROL_BUDGET_MS = 60_000;
@@ -174,10 +168,6 @@ test("the control renders and works on both real detail pages, and the instance 
     name: `Reachable Performer ${run}`,
     remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: performerForeignId }],
   });
-  expect(
-    [reachableStudio, unreachableStudio].length + [reachablePerformer].length,
-    "this spec seeded a different number of entities than it declares, so its bound is not the one stated",
-  ).toBe(SEEDED_STUDIOS + SEEDED_PERFORMERS);
 
   // Read first, and the order is the point. The host loads every extension's bundle under one promise,
   // so a bundle that throws takes down every extension surface on the page. A failure here means

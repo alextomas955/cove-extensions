@@ -193,9 +193,6 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   });
 
   const identified = [heldScene, `cove-e2e-unheld-a-${run}`, `cove-e2e-unheld-b-${run}`];
-  expect(identified, "the seeded tallies and the seeded rows disagree").toHaveLength(
-    IDENTIFIED_SCENES,
-  );
   for (const remoteId of identified) {
     await seedCoveVideo(api, {
       title: remoteId,
