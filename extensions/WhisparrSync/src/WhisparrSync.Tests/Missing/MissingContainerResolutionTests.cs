@@ -7,6 +7,7 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
@@ -92,6 +93,9 @@ public sealed class MissingContainerResolutionTests : IAsyncLifetime
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(new CoveConfiguration());
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IJobService>(new RecordingJobService());
+        services.AddScoped<BackgroundWork>();
         services.AddScoped(_ => _db);
         services.AddScoped(_ => new OptionsStore(new FakeStore()));
         services.AddScoped<IEntityIdentityPort>(
