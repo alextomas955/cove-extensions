@@ -118,17 +118,6 @@ public sealed class SearchGrabbingRouteTests
         Assert.Empty(host.Client.Verbs);
     }
 
-    [Fact]
-    public async Task AKindTheRouteCannotParseIsABadRequest()
-    {
-        await using var host = await HoldingHost(HeldAndMonitored);
-
-        var answered = await SearchAsync(host, "gallery", 1);
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Client.Verbs);
-    }
-
     // The whole monitor gesture, the whole unmonitor gesture, a whole scope change and a whole
     // reflect-owned run, each driven to completion on one host so the ordered verb log holds all
     // four. Every index rather than the last: a grab issued before an act would be just as

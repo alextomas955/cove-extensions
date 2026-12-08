@@ -16,19 +16,23 @@ public sealed class RouteInputGuardTests
     // succeeds is not the same as a value the arms downstream can act on.
     private const string UndefinedKind = "7";
 
+    // A word naming no member, which fails to parse at all.
+    private const string UnparsableKind = "gallery";
+
     // Two of the routes bind a body and the rest take none, so every route is sent this.
     private const string ScopeBody = """{"scope":"futureScenes"}""";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    public static TheoryData<string, string> KindTakingRoutes
+    public static TheoryData<string, string, string> KindTakingRoutes
     {
         get
         {
-            TheoryData<string, string> routes = [];
+            TheoryData<string, string, string> routes = [];
             foreach (var route in WireDocument.KindTakingRoutes())
             {
-                routes.Add(route.Method, route.Template);
+                routes.Add(route.Method, route.Template, UndefinedKind);
+                routes.Add(route.Method, route.Template, UnparsableKind);
             }
 
             return routes;
@@ -37,14 +41,16 @@ public sealed class RouteInputGuardTests
 
     [Theory]
     [MemberData(nameof(KindTakingRoutes))]
-    public async Task AKindNamingNoMemberIsARefusedRequestOnEveryRoute(string method, string template)
+    public async Task AKindNamingNoMemberIsARefusedRequestOnEveryRoute(
+        string method, string template, string kind)
     {
         await using var host = await MonitorHost.CreateAsync();
         await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
-        var answered = await SendAsync(host, method, Address(template, UndefinedKind));
+        var answered = await SendAsync(host, method, Address(template, kind));
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        Assert.Empty(host.Client.Verbs);
     }
 
     public static TheoryData<string, string> EntityIdTakingRoutes

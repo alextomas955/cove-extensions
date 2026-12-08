@@ -133,17 +133,6 @@ public sealed class AddAllMissingRouteTests
         Assert.Empty(host.Client.Verbs);
     }
 
-    [Fact]
-    public async Task AKindTheRouteCannotParseIsABadRequest()
-    {
-        await using var host = await HoldingHost();
-
-        var answered = await host.AddAllMissingAsync("gallery", 1);
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Client.Verbs);
-    }
-
     // The refresh names the instance's own row id for the entity, read from its own record, so no
     // value a caller could supply reaches it.
     [Fact]

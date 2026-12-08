@@ -213,18 +213,6 @@ public sealed class EntityIdentityPortTests
         Assert.Empty(host.Client.Verbs);
     }
 
-    [Theory]
-    [MemberData(nameof(ActionVerbs))]
-    public async Task EveryActionRouteRefusesAKindItCannotRead(string verb)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        using var answered = await host.PostRawAsync("banana", 1, verb, ScopedBody);
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Client.Verbs);
-    }
-
     // The field a narrower scope is carried in exists on one resource only, so a scope named for
     // any other kind is a request the contract cannot express.
     [Fact]
