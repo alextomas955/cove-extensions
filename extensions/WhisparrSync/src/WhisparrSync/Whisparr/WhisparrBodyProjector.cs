@@ -80,17 +80,18 @@ internal static class WhisparrBodyProjector
             // A studio-only flag for movie-type items, needing a metadata link this product never
             // adds. Scenes are governed by the monitored flag alone.
             moviesMonitored: false,
-            afterDate: AfterDateFor(scope, now));
+            afterDate: AfterDateFor(scope, now) is { } afterDate
+                ? new Option<string?>(afterDate)
+                : default);
     }
 
     // The gate's absence is the whole catalogue. Its help text says an empty value is ignored, so
-    // omission is the only expression of it.
-    private static Option<string?> AfterDateFor(MonitorScope scope, DateTimeOffset now)
+    // omission is the only expression of it, and null here means the member is left out.
+    private static string? AfterDateFor(MonitorScope scope, DateTimeOffset now)
         => scope switch
         {
-            MonitorScope.FutureScenes =>
-                new Option<string?>(now.ToString(AfterDateFormat, CultureInfo.InvariantCulture)),
-            MonitorScope.AllScenes => default,
+            MonitorScope.FutureScenes => now.ToString(AfterDateFormat, CultureInfo.InvariantCulture),
+            MonitorScope.AllScenes => null,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(scope), scope, "This is not a monitor scope this product expresses."),
         };
@@ -337,17 +338,13 @@ internal static class WhisparrBodyProjector
             addOptions["searchForMovie"] = NoAcquisition;
         }
 
-        switch (scope)
+        if (AfterDateFor(scope, now) is { } afterDate)
         {
-            case MonitorScope.FutureScenes:
-                body["afterDate"] = now.ToString(AfterDateFormat, CultureInfo.InvariantCulture);
-                break;
-            case MonitorScope.AllScenes:
-                body.Remove("afterDate");
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(
-                    nameof(scope), scope, "This is not a monitor scope this product expresses.");
+            body["afterDate"] = afterDate;
+        }
+        else
+        {
+            body.Remove("afterDate");
         }
 
         return body;
