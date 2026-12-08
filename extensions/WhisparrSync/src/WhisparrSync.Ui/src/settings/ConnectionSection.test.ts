@@ -9,6 +9,7 @@ import {
   CONNECT_TEST,
   CONNECT_TESTING,
   KEY_IS_SET,
+  KEY_NOT_STORED,
   KEY_WILL_BE_REMOVED_ON_SAVE,
   NEW_KEY_WILL_BE_SAVED,
   VERSION_NOT_VERIFIED_YET,
@@ -154,13 +155,54 @@ test("the key pill reports that a key is set without disclosing any of it", () =
   );
   expect(pill, "the key field reported nothing about the stored key").toHaveLength(1);
 
+  // A mark beside the word, as every other status pill the product draws carries one.
+  expect(pill[0]?.querySelector("svg"), "the pill says it with a tint and a word alone").not.toBe(
+    null,
+  );
+
   // The response carries no key; SettingsProjectionTests asserts that. So a leak here could only
   // come from the field's own draft.
   const typed = "e2ewriteonly7c41b9a6d2f80e35a1c4";
   const { container: withDraft } = render(section({ draft: { ...NO_DRAFT, apiKey: typed } }));
 
+  expect(within(withDraft).getByLabelText<HTMLInputElement>(CONNECT_API_KEY).type).toBe("password");
   expect(withDraft.textContent).not.toContain(typed);
   expect(withDraft.textContent).not.toContain(typed.slice(0, 4));
+});
+
+test("no stored key is its own state, not the absence of the pill", () => {
+  const { container: host } = render(section({ stored: { ...NEVER_VERIFIED, keyIsSet: false } }));
+
+  expect(host.textContent).toContain(KEY_NOT_STORED);
+});
+
+test("stored values that have not arrived claim nothing about the key", () => {
+  const { container: host } = render(section({ stored: null }));
+
+  expect(host.textContent).not.toContain(KEY_IS_SET);
+  expect(host.textContent).not.toContain(KEY_NOT_STORED);
+});
+
+test("a press over the key pill reaches the field under it", () => {
+  const { container: host } = render(section({}));
+
+  const pill = [...host.querySelectorAll("span")].find((span) => span.textContent === KEY_IS_SET);
+  const positioned = pill?.closest(".absolute");
+  expect(positioned, "the pill is not positioned over the field").not.toBeNull();
+  expect(
+    positioned?.classList.contains("pointer-events-none"),
+    "the pill takes presses meant for the field",
+  ).toBe(true);
+});
+
+test("the key field refuses the credential a browser saved for this origin", () => {
+  const { container: host } = render(section({}));
+
+  // `off` is ignored on a password field, so the sign-in password gets filled in here and reads as
+  // a typed key. Only `new-password` suppresses it.
+  expect(within(host).getByLabelText(CONNECT_API_KEY).getAttribute("autocomplete")).toBe(
+    "new-password",
+  );
 });
 
 test("what the next save will do to the key is stated apart from what is stored", () => {
