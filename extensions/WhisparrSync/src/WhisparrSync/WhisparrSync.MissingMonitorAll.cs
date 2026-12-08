@@ -103,15 +103,19 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
     {
         var batch = MissingMonitorAllJob.Decode(parameters);
-        var run = await MissingMonitorAllJob
-            .RunAsync(batch, scopes, AimAsync, ReadScenesAsync, ct)
-            .ConfigureAwait(false);
-
-        // The run wrote to the instance, so what the catalogue held describes a state that has
-        // moved. Left held, the page read after this run draws the flags from before it.
-        using (var scope = scopes.CreateScope())
+        MissingBulkRun run;
+        try
         {
-            scope.ServiceProvider.GetRequiredService<InstanceCatalogueCache>().Forget();
+            run = await MissingMonitorAllJob
+                .RunAsync(batch, scopes, AimAsync, ReadScenesAsync, ct)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            // The run wrote to the instance, so what the catalogue held describes a state that has
+            // moved. Left held, the page read after this run draws the flags from before it. A run
+            // that threw may have written first.
+            ForgetHeldCatalogue(scopes);
         }
 
         // The host's progress carries no summary field, so the run's one line rides the final
