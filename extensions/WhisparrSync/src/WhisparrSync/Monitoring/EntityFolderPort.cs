@@ -74,17 +74,24 @@ internal sealed class EntityFolderPort(DbContext db) : IEntityFolderPort
             .ConfigureAwait(false);
     }
 
-    // A studio's files are reached through the column its videos carry; a performer's through the
-    // join table, which holds no studio row. Neither query reaches the other's entity.
-    private IQueryable<VideoFile> FilesOf(WhisparrEntityKind kind, int coveId)
+    // A studio's videos are reached through the column they carry; a performer's through the join
+    // table, which holds no studio row. Neither query reaches the other's entity.
+    internal static IQueryable<int> VideoIdsOf(DbContext db, WhisparrEntityKind kind, int coveId)
         => kind switch
         {
-            WhisparrEntityKind.Studio => db.Set<VideoFile>()
-                .Where(file => file.Video!.StudioId == coveId),
-            WhisparrEntityKind.Performer => db.Set<VideoFile>()
-                .Where(file => db.Set<VideoPerformer>()
-                    .Any(linked => linked.PerformerId == coveId && linked.VideoId == file.VideoId)),
+            WhisparrEntityKind.Studio => db.Set<Video>()
+                .Where(video => video.StudioId == coveId)
+                .Select(video => video.Id),
+            WhisparrEntityKind.Performer => db.Set<VideoPerformer>()
+                .Where(linked => linked.PerformerId == coveId)
+                .Select(linked => linked.VideoId),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };
+
+    private IQueryable<VideoFile> FilesOf(WhisparrEntityKind kind, int coveId)
+    {
+        var videos = VideoIdsOf(db, kind, coveId);
+        return db.Set<VideoFile>().Where(file => videos.Any(id => id == file.VideoId));
+    }
 }

@@ -56,17 +56,9 @@ internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options
         }
     }
 
-    // A studio's scenes are reached through the column its videos carry; a performer's through the
-    // join table, which holds no studio row.
     private IQueryable<VideoRemoteId> CarriedBy(WhisparrEntityKind kind, int coveId)
-        => kind switch
-        {
-            WhisparrEntityKind.Studio => db.Set<VideoRemoteId>()
-                .Where(row => row.Video!.StudioId == coveId),
-            WhisparrEntityKind.Performer => db.Set<VideoRemoteId>()
-                .Where(row => db.Set<VideoPerformer>()
-                    .Any(linked => linked.PerformerId == coveId && linked.VideoId == row.VideoId)),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "This is not an entity kind this product expresses."),
-        };
+    {
+        var videos = EntityFolderPort.VideoIdsOf(db, kind, coveId);
+        return db.Set<VideoRemoteId>().Where(row => videos.Any(id => id == row.VideoId));
+    }
 }
