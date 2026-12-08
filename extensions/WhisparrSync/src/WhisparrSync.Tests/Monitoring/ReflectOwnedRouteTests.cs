@@ -51,7 +51,7 @@ public sealed class ReflectOwnedRouteTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-            MonitorHost.Json(200, CopiesInstead));
+            RecordingWhisparrClient.Json(200, CopiesInstead));
         var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
 
@@ -74,7 +74,7 @@ public sealed class ReflectOwnedRouteTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-            MonitorHost.Json(500, "not json at all"));
+            RecordingWhisparrClient.Json(500, "not json at all"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         var enqueued = await host.ReflectOwnedViewAsync("studio", studioId);
@@ -135,7 +135,7 @@ public sealed class ReflectOwnedRouteTests
     {
         await using var host = await LinkingHost();
         host.Client.Answering(
-            nameof(IWhisparrClient.AddMonitoredStudioAsync), MonitorHost.Json(400, ""));
+            nameof(IWhisparrClient.AddMonitoredStudioAsync), RecordingWhisparrClient.Json(400, ""));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         Assert.Equal(MonitorRefusalKind.InstanceRefused, (await host.MonitorAsync(studioId)).Refusal);
@@ -163,10 +163,10 @@ public sealed class ReflectOwnedRouteTests
     public async Task TheEnqueuedRunReadsEachFolderOnceAndAttachesWhatItParsed()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ListImportableFilesAsync),
-            MonitorHost.Json(200, AttachableRow));
+            RecordingWhisparrClient.Json(200, AttachableRow));
         var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
         await host.SeedStudioFileAsync(studioId, Later);
@@ -217,7 +217,7 @@ public sealed class ReflectOwnedRouteTests
         await using var host = await LinkingHost();
         host.Client.Answering(
             nameof(IWhisparrClient.ListImportableFilesAsync),
-            MonitorHost.Json(200, string.Empty)
+            RecordingWhisparrClient.Json(200, string.Empty)
                 with
             { Refusal = MonitorRefusalKind.AnswerTooLargeToRead });
         var studioId = await host.SeedIdentifiedStudioAsync();
@@ -241,7 +241,7 @@ public sealed class ReflectOwnedRouteTests
         await using var host = await LinkingHost();
         host.Client.Answering(
             nameof(IWhisparrClient.ListImportableFilesAsync),
-            MonitorHost.Json(200, "[]"));
+            RecordingWhisparrClient.Json(200, "[]"));
         var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
         await host.ShareTheLibraryMountAsync();
@@ -260,7 +260,7 @@ public sealed class ReflectOwnedRouteTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                MonitorHost.Json(200, LinksIntoPlace))
+                RecordingWhisparrClient.Json(200, LinksIntoPlace))
             .AnsweringThatNamesAreLeftAlone();
         return host;
     }

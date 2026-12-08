@@ -112,7 +112,7 @@ public sealed class MissingMonitorAllTests
     private static void AnsweringThePageReads(MonitorHost host)
     {
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
     }
 
     private static async Task<List<string>> RunAndReadOfferedAsync(MonitorHost host)
@@ -201,8 +201,8 @@ public sealed class MissingMonitorAllTests
     public async Task TheRunOffersTheScenesTheGridDrawsForTheSameNarrowing()
     {
         await using var host = await HostOverAsync(PagedCatalogue());
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -225,8 +225,8 @@ public sealed class MissingMonitorAllTests
     public async Task AnUnnarrowedRunReachesEveryPage(string? query)
     {
         await using var host = await HostOverAsync(PagedCatalogue());
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -244,8 +244,8 @@ public sealed class MissingMonitorAllTests
     {
         var catalogue = PagedCatalogue();
         await using var host = await HostOverAsync(catalogue);
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -260,8 +260,8 @@ public sealed class MissingMonitorAllTests
     public async Task TheRunIssuesTheSceneAddAndNoOtherVerb()
     {
         await using var host = await HostOverAsync(PagedCatalogue());
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -292,7 +292,7 @@ public sealed class MissingMonitorAllTests
         HoldingRows(host, at => 900 + at);
         AnsweringThePageReads(host);
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -311,9 +311,9 @@ public sealed class MissingMonitorAllTests
         HoldingRows(host, at => at % 2 == 0 ? 900 + at : 0);
         AnsweringThePageReads(host);
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -340,9 +340,9 @@ public sealed class MissingMonitorAllTests
         HoldingRows(host, _ => 0);
         AnsweringThePageReads(host);
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -365,7 +365,7 @@ public sealed class MissingMonitorAllTests
         HoldingRows(host, at => 900 + at);
         AnsweringThePageReads(host);
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(409, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(409, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -410,7 +410,7 @@ public sealed class MissingMonitorAllTests
         AnsweringThePageReads(host);
         host.Client.ExclusionListDoesNotArrive = true;
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -436,8 +436,8 @@ public sealed class MissingMonitorAllTests
         AnsweringThePageReads(host);
         host.Client.Answering(
             nameof(RecordingWhisparrClient.SetSceneMonitoredAsync),
-            MonitorHost.Json(200, "{}"),
-            MonitorHost.Json(409, "{}"));
+            RecordingWhisparrClient.Json(200, "{}"),
+            RecordingWhisparrClient.Json(409, "{}"));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

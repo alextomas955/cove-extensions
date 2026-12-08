@@ -142,12 +142,12 @@ public sealed class SyncLibraryRouteTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
-                MonitorHost.Json(201, ProbeFixtures.Read(AcceptedFixture)),
-                MonitorHost.Json(400, ProbeFixtures.Read(AlreadyHeldFixture)))
+                RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)),
+                RecordingWhisparrClient.Json(400, ProbeFixtures.Read(AlreadyHeldFixture)))
             .Answering(
                 nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-                MonitorHost.Json(200, HeldRow))
-            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(202, "{}"));
+                RecordingWhisparrClient.Json(200, HeldRow))
+            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"));
 
         var studioId = await host.SeedStudioAsync(null, null);
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
@@ -262,7 +262,7 @@ public sealed class SyncLibraryRouteTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
-                MonitorHost.Json(201, ProbeFixtures.Read(AcceptedFixture)))
+                RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)))
             .AnsweringThatLinkingWouldCopy();
         return host;
     }
@@ -274,16 +274,16 @@ public sealed class SyncLibraryRouteTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
-                MonitorHost.Json(201, ProbeFixtures.Read(AcceptedFixture)))
+                RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)))
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                MonitorHost.Json(200, setting))
+                RecordingWhisparrClient.Json(200, setting))
             .Answering(
                 nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
+                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
                 nameof(RecordingWhisparrClient.AttachOwnedFilesAsync),
-                MonitorHost.Json(200, "{}"));
+                RecordingWhisparrClient.Json(200, "{}"));
         return host;
     }
 

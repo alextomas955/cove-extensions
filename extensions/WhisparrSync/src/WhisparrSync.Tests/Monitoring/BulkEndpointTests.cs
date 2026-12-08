@@ -205,7 +205,7 @@ public sealed class BulkEndpointTests
     public async Task ASelectionCarryingOneEntityTwiceActsOnItOnce()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var progress = new RecordingJobProgress();
 
@@ -234,16 +234,16 @@ public sealed class BulkEndpointTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                MonitorHost.Json(200, """{"copyUsingHardlinks":true}"""))
+                RecordingWhisparrClient.Json(200, """{"copyUsingHardlinks":true}"""))
             .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
-                MonitorHost.Json(
+                RecordingWhisparrClient.Json(
                     200,
                     """[{"id":1,"path":"/config/library"},{"id":2,"path":"/config/library/rootB"}]"""))
             .Answering(
                 nameof(IWhisparrClient.ListImportableFilesAsync),
-                MonitorHost.Json(200, InboxRowMatchedToAnotherRoot));
+                RecordingWhisparrClient.Json(200, InboxRowMatchedToAnotherRoot));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         await host.SeedStudioFileAsync(studio, "/config/library/inbox", 41);
@@ -274,10 +274,10 @@ public sealed class BulkEndpointTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                MonitorHost.Json(200, """{"copyUsingHardlinks":true}"""))
+                RecordingWhisparrClient.Json(200, """{"copyUsingHardlinks":true}"""))
             .Answering(
                 nameof(IWhisparrClient.ReadInstanceFolderAsync),
-                MonitorHost.Json(200, """{"parent":"/config/library/","directories":[],"files":[]}"""));
+                RecordingWhisparrClient.Json(200, """{"parent":"/config/library/","directories":[],"files":[]}"""));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         await host.SeedStudioFileAsync(studio, coveRoot + "/Blue Harbor", 41);
@@ -297,10 +297,10 @@ public sealed class BulkEndpointTests
     public async Task TheUnmonitorVerbReachesTheUnmonitorPathAndNotTheAddOne()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, MonitorHost.AddedStudio));
+            RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
         var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         await host.PostBulkAsync(BodyOf(Studios, "unmonitor", [studio]));

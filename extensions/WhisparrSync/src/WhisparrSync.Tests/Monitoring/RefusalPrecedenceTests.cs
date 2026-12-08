@@ -132,7 +132,7 @@ public sealed class RefusalPrecedenceTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync), MonitorHost.Json(404, string.Empty));
+            nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(404, string.Empty));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

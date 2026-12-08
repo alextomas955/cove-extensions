@@ -149,7 +149,7 @@ public sealed class AddDefaultsProjectorTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrClient.ReadQualityProfilesAsync), MonitorHost.Json(200, EmptyList));
+            nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(200, EmptyList));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -167,7 +167,7 @@ public sealed class AddDefaultsProjectorTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrClient.ReadRootFoldersAsync), MonitorHost.Json(200, EmptyList));
+            nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, EmptyList));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -194,8 +194,8 @@ public sealed class AddDefaultsProjectorTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-                MonitorHost.Json(200, "[]"))
-            .Answering(offeringNothing, MonitorHost.Json(200, EmptyList));
+                RecordingWhisparrClient.Json(200, "[]"))
+            .Answering(offeringNothing, RecordingWhisparrClient.Json(200, EmptyList));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var coveId = await host.SeedStudioSceneAsync(
@@ -213,11 +213,11 @@ public sealed class AddDefaultsProjectorTests
     public async Task AnEntityTheInstanceAlreadyHoldsIsNeverReadForDefaults()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, """{"id":1,"foreignId":"x","monitored":false}"""),
-            MonitorHost.Json(200, """{"id":1,"foreignId":"x","monitored":true}"""));
+            RecordingWhisparrClient.Json(200, """{"id":1,"foreignId":"x","monitored":false}"""),
+            RecordingWhisparrClient.Json(200, """{"id":1,"foreignId":"x","monitored":true}"""));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

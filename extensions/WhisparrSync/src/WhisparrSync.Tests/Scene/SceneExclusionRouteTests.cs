@@ -44,7 +44,7 @@ public sealed class SceneExclusionRouteTests
     public async Task ExcludingASceneTheListDoesNotNameSendsTheSceneIdentifier()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneExclusionAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneExclusionAsync), RecordingWhisparrClient.Json(200, "{}"));
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
 
         var result = await host.SceneActionAsync(coveId, Exclude);
@@ -59,7 +59,7 @@ public sealed class SceneExclusionRouteTests
     public async Task RemovingAnExclusionTheListNamesSendsTheExclusionsOwnIdentifier()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.RemoveSceneExclusionAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.RemoveSceneExclusionAsync), RecordingWhisparrClient.Json(200, "{}"));
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         host.Client.ExclusionIdByScene[SceneId] = ExclusionOnTheInstance;
 
@@ -114,7 +114,7 @@ public sealed class SceneExclusionRouteTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
-            MonitorHost.Json(200, SceneTheInstanceHolds));
+            RecordingWhisparrClient.Json(200, SceneTheInstanceHolds));
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         if (onTheList)
         {
@@ -136,7 +136,7 @@ public sealed class SceneExclusionRouteTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
-            MonitorHost.Json(200, SceneTheInstanceHolds));
+            RecordingWhisparrClient.Json(200, SceneTheInstanceHolds));
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         host.Client.ExclusionReadCompletes = false;
 

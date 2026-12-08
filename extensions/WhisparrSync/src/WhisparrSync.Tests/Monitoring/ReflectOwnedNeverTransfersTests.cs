@@ -127,18 +127,18 @@ public sealed class ReflectOwnedNeverTransfersTests
     public async Task TheAutomaticRunAddsNoReadToTheClickThatStartsIt()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                MonitorHost.Json(200, LinksIntoPlace))
+                RecordingWhisparrClient.Json(200, LinksIntoPlace))
             .Answering(
                 nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
+                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),
-                MonitorHost.Json(200, """{"id":9,"monitored":false}"""),
-                MonitorHost.Json(200, """{"id":9,"monitored":true}"""));
+                RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false}"""),
+                RecordingWhisparrClient.Json(200, """{"id":9,"monitored":true}"""));
         var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
 

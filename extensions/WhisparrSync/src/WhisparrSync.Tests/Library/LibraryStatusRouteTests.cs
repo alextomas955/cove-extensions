@@ -150,7 +150,7 @@ public sealed class LibraryStatusRouteTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Excluded.Add(FirstScene);
         host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), MonitorHost.Json(404, ""));
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(404, ""));
         var videoId = await host.SeedStudioSceneAsync(
             await host.SeedStudioAsync(null, null), MonitorHost.StoredEndpoint, FirstScene);
 

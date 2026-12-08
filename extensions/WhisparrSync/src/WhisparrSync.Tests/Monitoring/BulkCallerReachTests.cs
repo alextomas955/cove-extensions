@@ -24,7 +24,7 @@ public sealed class BulkCallerReachTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         var reachable = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var hidden = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, OtherStudioRemoteId);
@@ -73,7 +73,7 @@ public sealed class BulkCallerReachTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -90,7 +90,7 @@ public sealed class BulkCallerReachTests
         await using var host = await MonitorHost.CreateAsync(
             principal: FakePrincipalAccessor.WithPermissions(Permissions.All));
         host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var progress = new RecordingJobProgress();
@@ -110,9 +110,9 @@ public sealed class BulkCallerReachTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
-                nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"))
+                nameof(RecordingWhisparrClient.SearchMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"))
             .Answering(
-                nameof(IWhisparrClient.ReadStudioAsync), MonitorHost.Json(200, HeldMonitored));
+                nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, HeldMonitored));
         var reachable = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var hidden = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, OtherStudioRemoteId);

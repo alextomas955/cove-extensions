@@ -32,11 +32,11 @@ public sealed class BulkReadBackTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddMonitoredStudioAsync),
-                MonitorHost.Json(201, AcceptedWithTheFieldDropped))
+                RecordingWhisparrClient.Json(201, AcceptedWithTheFieldDropped))
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),
-                MonitorHost.Json(404, NotHeld),
-                MonitorHost.Json(200, HeldUnmonitored));
+                RecordingWhisparrClient.Json(404, NotHeld),
+                RecordingWhisparrClient.Json(200, HeldUnmonitored));
         var studio = await SeedAsync(host);
         var progress = new RecordingJobProgress();
 
@@ -55,11 +55,11 @@ public sealed class BulkReadBackTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddMonitoredStudioAsync),
-                MonitorHost.Json(201, AcceptedWithTheFieldDropped))
+                RecordingWhisparrClient.Json(201, AcceptedWithTheFieldDropped))
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),
-                MonitorHost.Json(404, NotHeld),
-                MonitorHost.Json(200, HeldUnmonitored));
+                RecordingWhisparrClient.Json(404, NotHeld),
+                RecordingWhisparrClient.Json(200, HeldUnmonitored));
         var studio = await SeedAsync(host);
         var progress = new RecordingJobProgress();
 
@@ -73,11 +73,11 @@ public sealed class BulkReadBackTests
     public async Task AnAcceptedAddWhoseReadBackReportsMonitoredIsSucceeded()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(404, NotHeld),
-            MonitorHost.Json(200, HeldMonitored));
+            RecordingWhisparrClient.Json(404, NotHeld),
+            RecordingWhisparrClient.Json(200, HeldMonitored));
         var studio = await SeedAsync(host);
         var progress = new RecordingJobProgress();
 
@@ -97,8 +97,8 @@ public sealed class BulkReadBackTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(404, NotHeld),
-            MonitorHost.Json(500, NotHeld));
+            RecordingWhisparrClient.Json(404, NotHeld),
+            RecordingWhisparrClient.Json(500, NotHeld));
         var studio = await SeedAsync(host);
         var progress = new RecordingJobProgress();
 
@@ -113,11 +113,11 @@ public sealed class BulkReadBackTests
     public async Task AFlipOnAnEntityTheInstanceHoldsIsAlsoClassifiedFromAReadBack()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, HeldUnmonitored),
-            MonitorHost.Json(200, HeldUnmonitored));
+            RecordingWhisparrClient.Json(200, HeldUnmonitored),
+            RecordingWhisparrClient.Json(200, HeldUnmonitored));
         var studio = await SeedAsync(host);
         var progress = new RecordingJobProgress();
 
@@ -135,12 +135,12 @@ public sealed class BulkReadBackTests
     public async Task AFlipTheInstanceThenReportsMonitoredIsSucceeded()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, HeldUnmonitored),
-            MonitorHost.Json(200, HeldMonitored));
+            RecordingWhisparrClient.Json(200, HeldUnmonitored),
+            RecordingWhisparrClient.Json(200, HeldMonitored));
         var studio = await SeedAsync(host);
         var progress = new RecordingJobProgress();
 
@@ -156,11 +156,11 @@ public sealed class BulkReadBackTests
     public async Task AOneEntityBatchReadsTheEntityTwiceAndNoMore()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(404, NotHeld),
-            MonitorHost.Json(200, HeldMonitored));
+            RecordingWhisparrClient.Json(404, NotHeld),
+            RecordingWhisparrClient.Json(200, HeldMonitored));
         var studio = await SeedAsync(host);
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
@@ -186,11 +186,11 @@ public sealed class BulkReadBackTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddMonitoredStudioAsync),
-                MonitorHost.Json(201, AcceptedWithTheFieldDropped))
+                RecordingWhisparrClient.Json(201, AcceptedWithTheFieldDropped))
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),
-                MonitorHost.Json(404, NotHeld),
-                MonitorHost.Json(200, HeldUnmonitored));
+                RecordingWhisparrClient.Json(404, NotHeld),
+                RecordingWhisparrClient.Json(200, HeldUnmonitored));
         var studio = await SeedAsync(host);
 
         var view = await host.MonitorAsync(studio);

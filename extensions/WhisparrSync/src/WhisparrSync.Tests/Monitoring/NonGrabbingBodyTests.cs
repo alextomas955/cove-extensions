@@ -199,16 +199,16 @@ public sealed class NonGrabbingBodyTests
         {
             await using var host = await MonitorHost.CreateAsync(
                 libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
-            host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
-            host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), MonitorHost.Json(200, "{}"));
-            host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+            host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
+            host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
+            host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
             host.Client
                 .Answering(
                     nameof(IWhisparrClient.ReadStudioAsync),
-                    MonitorHost.Json(200, """{"id":9,"monitored":false}"""))
+                    RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false}"""))
                 .Answering(
                     nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                    MonitorHost.Json(200, """{"copyUsingHardlinks":true}"""))
+                    RecordingWhisparrClient.Json(200, """{"copyUsingHardlinks":true}"""))
                 .AnsweringThatNamesAreLeftAlone();
 
             var studioId = await host.SeedStudioAsync(
@@ -259,7 +259,7 @@ public sealed class NonGrabbingBodyTests
         foreach (var verb in nonGrabbing)
         {
             await using var host = await MonitorHost.CreateAsync();
-            host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+            host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
             var studioId = await host.SeedStudioAsync(
                 MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

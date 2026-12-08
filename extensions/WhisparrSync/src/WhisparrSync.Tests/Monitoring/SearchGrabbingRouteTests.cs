@@ -38,7 +38,7 @@ public sealed class SearchGrabbingRouteTests
     public async Task AHeldStudioIsSearchedOnceWithTheInstancesOwnIdentifier()
     {
         await using var host = await HoldingHost(HeldAndMonitored);
-        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         var answered = await SearchAsync(host, "studio", studioId);
@@ -62,7 +62,7 @@ public sealed class SearchGrabbingRouteTests
     public async Task OnePressIssuesOneGrabbingClassVerbAndNoSecond()
     {
         await using var host = await HoldingHost(HeldAndMonitored);
-        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         Assert.Equal(MonitorRefusalKind.None, (await SearchViewAsync(host, "studio", studioId)).Refusal);
@@ -127,9 +127,9 @@ public sealed class SearchGrabbingRouteTests
     public async Task NoOtherMountedGestureReachesAGrabbingVerbAtAnyPosition()
     {
         await using var host = await HoldingHost(HeldNotMonitored, HeldAndMonitored);
-        host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, "/library/vixen/2026");
         await host.ShareTheLibraryMountAsync();
@@ -159,7 +159,7 @@ public sealed class SearchGrabbingRouteTests
     {
         await using var host = await AnsweringStudioReads(
             Held(HeldAndMonitored), Held(SecondHeldAndMonitored));
-        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var first = await host.SeedIdentifiedStudioAsync();
         var second = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
@@ -184,7 +184,7 @@ public sealed class SearchGrabbingRouteTests
     public async Task AnEntityTheInstanceDoesNotHoldIsLeftOutAndTheRestAreStillSearched()
     {
         await using var host = await AnsweringStudioReads(NotHeld, Held(HeldAndMonitored));
-        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var absent = await host.SeedIdentifiedStudioAsync();
         var held = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
@@ -269,16 +269,16 @@ public sealed class SearchGrabbingRouteTests
             .Answering(nameof(IWhisparrClient.ReadStudioAsync), answers)
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                MonitorHost.Json(200, LinksIntoPlace))
+                RecordingWhisparrClient.Json(200, LinksIntoPlace))
             .Answering(
                 nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                MonitorHost.Json(200, RecordingWhisparrClient.LeavesNamesAlone));
+                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone));
         return host;
     }
 
-    private static WhisparrResponse Held(string studio) => MonitorHost.Json(200, studio);
+    private static WhisparrResponse Held(string studio) => RecordingWhisparrClient.Json(200, studio);
 
-    private static WhisparrResponse NotHeld => MonitorHost.Json(404, "");
+    private static WhisparrResponse NotHeld => RecordingWhisparrClient.Json(404, "");
 
     private static Task<HttpResponseMessage> SearchAsync(MonitorHost host, string kind, int coveId)
         => host.Http.PostAsync(host.RouteFor(kind, coveId, SearchRoute), content: null, TestCt);

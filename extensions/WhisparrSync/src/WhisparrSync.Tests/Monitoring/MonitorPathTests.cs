@@ -170,7 +170,7 @@ public sealed class MonitorPathTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync), MonitorHost.Json(404, string.Empty));
+            nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(404, string.Empty));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -190,7 +190,7 @@ public sealed class MonitorPathTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(404, string.Empty),
+            RecordingWhisparrClient.Json(404, string.Empty),
             new WhisparrResponse(200, "application/json", string.Empty)
             {
                 Refusal = MonitorRefusalKind.AnswerTooLargeToRead,
