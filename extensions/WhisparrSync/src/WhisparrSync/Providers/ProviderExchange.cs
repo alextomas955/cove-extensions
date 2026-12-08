@@ -64,9 +64,7 @@ internal sealed class ProviderExchange(
 
             return read(response, answered);
         }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is OperationCanceledException && !ct.IsCancellationRequested))
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.ProviderReadContained(
                 log, providerName, WhisparrSyncLog.Classify(failure));

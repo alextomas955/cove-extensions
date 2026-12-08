@@ -254,7 +254,7 @@ public sealed partial class WhisparrSync
         SceneVerbTarget resolved,
         ILogger log,
         CancellationToken ct)
-        => ContainedExclusionReadAsync(
+        => ContainedAsync(
             () => resolved.Target.Instance.FindSceneExclusionAsync(resolved.RemoteId, ct),
             resolved.Target,
             SceneExclusionLookup.DidNotComplete,
@@ -309,40 +309,12 @@ public sealed partial class WhisparrSync
 
         var identities = await sceneCards.ResolveAsync(coveIds, source, ct).ConfigureAwait(false);
 
-        return await ContainedExclusionReadAsync(
+        return await ContainedAsync(
             () => target.Instance.ReduceExclusionsAsync(
                 [.. identities.Select(identity => identity.RemoteId)], ct),
             target,
             SceneExclusionReading.DidNotComplete,
             log,
             ct).ConfigureAwait(false);
-    }
-
-    // Contained the way every other request off this surface is: a read that raised produced no
-    // whole answer, which is not the same as a list naming no exclusion.
-    private static async Task<T> ContainedExclusionReadAsync<T>(
-        Func<Task<T>> read,
-        MonitoringTarget target,
-        T dropped,
-        ILogger log,
-        CancellationToken ct)
-    {
-        try
-        {
-            return await read().ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
-        {
-            WhisparrSyncLog.MonitoringRequestContained(
-                log,
-                WhisparrSyncLog.Classify(failure),
-                target.Binding.BaseAddress.Host);
-            return dropped;
-        }
     }
 }

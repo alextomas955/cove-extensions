@@ -129,9 +129,7 @@ internal sealed class ConnectionTestRunner(
         {
             return (await notifications.ReadAsync(binding, ct).ConfigureAwait(false)).Status;
         }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.RegistrationReadContained(
                 log,

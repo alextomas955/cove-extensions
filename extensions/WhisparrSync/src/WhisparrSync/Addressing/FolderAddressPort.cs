@@ -257,13 +257,7 @@ internal sealed class FolderAddressPort(
                 .ReadInstanceFolderAsync(candidate[..separator], ct)
                 .ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // A shutdown is not a reading about the instance, so it must not be held as one.
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.FolderProbeFailed(log, target.Binding.BaseAddress.Host);
             return null;

@@ -114,8 +114,7 @@ internal sealed partial class WhisparrInstance
                 .ConfigureAwait(false);
         }
         catch (Exception failure)
-            when (failure is HttpRequestException or IOException or JsonException
-                || (failure is OperationCanceledException && !ct.IsCancellationRequested))
+            when (failure is JsonException || OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.ExclusionsReadContained(
                 log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);

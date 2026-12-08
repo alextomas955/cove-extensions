@@ -101,14 +101,7 @@ public static class SyncPreviewJob
                 await AskAsync().ConfigureAwait(false);
             }
         }
-        // Ahead of the containment below, which names a shape a stop also arrives in: a stop read as
-        // a count that did not finish would be reported as this product's own failure.
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.SyncCountDidNotFinish(log, WhisparrSyncLog.Classify(failure));
             throw new InvalidOperationException(

@@ -202,14 +202,7 @@ internal sealed class BackstopPass(
         {
             return await instance.ReadHistoryAsync(page, PageSize, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Above the broad catch, so a shutdown classifies as cancelled rather than as a failed
-            // pass.
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             return null;
         }
