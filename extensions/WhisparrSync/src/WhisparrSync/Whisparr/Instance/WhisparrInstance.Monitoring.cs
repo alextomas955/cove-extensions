@@ -50,6 +50,8 @@ internal sealed partial class WhisparrInstance
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
 
+        // The same path the foreign-id read above takes. Whisparr routes a numeric segment to its
+        // own id lookup instead, so this reads the studio the replace below writes.
         var held = await GeneratedReadAsync(
                 api => api.Api<WhisparrApi.IStudioApi>().GetStudioByIdAsync(
                     entityId.ToString(CultureInfo.InvariantCulture), ct))
