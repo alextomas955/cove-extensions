@@ -85,8 +85,7 @@ internal sealed class MissingPagePlanner(
         }
 
         var derived = await RemainingAsync(
-                request.Kind, providerEntityId, provider, context, unheld: false, log, ct)
-            .ConfigureAwait(false);
+            request.Kind, providerEntityId, provider, context, log, ct).ConfigureAwait(false);
         if (derived.Remaining is not { } remaining)
         {
             return Refused(request, derived.Refusal, catalogue);
@@ -210,8 +209,7 @@ internal sealed class MissingPagePlanner(
 
         // Derived the way the page under the tab derives it, so the figure cannot count a scene the
         // page does not show. A figure the reader cannot reconcile with the list is worse than none.
-        var derived = await RemainingForAsync(
-                request, context, unheld: false, NullLogger.Instance, ct)
+        var derived = await RemainingForAsync(request, context, NullLogger.Instance, ct)
             .ConfigureAwait(false);
 
         return new MissingCountView(derived?.Remaining?.Count);
@@ -220,13 +218,10 @@ internal sealed class MissingPagePlanner(
     // Every scene the grid draws for the request's narrowing, in the grid's order, derived once
     // rather than page by page. Null where the set could not be derived whole, which includes an
     // exclusion list that did not arrive: the set would then carry the scenes the reader excluded.
-    //
-    // A run that marks the set reads it from the instance as it stands now, so it is derived past
-    // the held copy and leaves that copy as the pages drew it.
     internal async Task<IReadOnlyList<string>?> NarrowedSceneIdsAsync(
         MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
     {
-        if (await RemainingForAsync(request, context, unheld: true, log, ct).ConfigureAwait(false)
+        if (await RemainingForAsync(request, context, log, ct).ConfigureAwait(false)
             is not { Refusal: MissingRefusalKind.None, Remaining: { } remaining })
         {
             return null;
@@ -241,11 +236,7 @@ internal sealed class MissingPagePlanner(
     private async Task<(
         List<WhisparrCatalogueScene>? Remaining, MissingRefusalKind Refusal, int Listed)?>
         RemainingForAsync(
-            MissingPageRequest request,
-            MissingPageContext context,
-            bool unheld,
-            ILogger log,
-            CancellationToken ct)
+            MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
     {
         if (context.Provider is not { } provider)
         {
@@ -261,8 +252,7 @@ internal sealed class MissingPagePlanner(
             return null;
         }
 
-        return await RemainingAsync(
-                request.Kind, providerEntityId, provider, context, unheld, log, ct)
+        return await RemainingAsync(request.Kind, providerEntityId, provider, context, log, ct)
             .ConfigureAwait(false);
     }
 
@@ -277,8 +267,6 @@ internal sealed class MissingPagePlanner(
     // Null names a refusal that left no set at all, which is distinct from an empty one: an empty
     // set is the instance listing a catalogue this reader is missing none of. A set answered beside
     // a refusal is one the refusal says something about rather than one it withheld.
-    //
-    // Unheld reads the instance's list past the held copy and does not fill it.
     private async Task<(
         List<WhisparrCatalogueScene>? Remaining, MissingRefusalKind Refusal, int Listed)>
         RemainingAsync(
@@ -286,17 +274,12 @@ internal sealed class MissingPagePlanner(
             string providerEntityId,
             ResolvedProvider provider,
             MissingPageContext context,
-            bool unheld,
             ILogger log,
             CancellationToken ct)
     {
-        var listed = unheld
-            ? await InstanceCatalogueCache
-                .ReadUnheldAsync(context.Instance, kind, providerEntityId, log, ct)
-                .ConfigureAwait(false)
-            : await cache.ReadAsync(
-                    context.Binding, context.Instance, context.Source, kind, providerEntityId, log, ct)
-                .ConfigureAwait(false);
+        var listed = await cache.ReadAsync(
+                context.Binding, context.Instance, context.Source, kind, providerEntityId, log, ct)
+            .ConfigureAwait(false);
         if (listed.Scenes is not { } scenes)
         {
             return (null, RefusalFor(listed.Refusal), 0);

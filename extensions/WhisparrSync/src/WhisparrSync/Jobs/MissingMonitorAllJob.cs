@@ -20,8 +20,8 @@ public sealed record MissingMonitorAllBatch(
 /// </summary>
 /// <remarks>
 /// The run carries a query, not a list of scenes, so the parameter map does not grow with the
-/// catalogue. The set is derived once when the run starts, from the instance's catalogue as it
-/// stands then.
+/// catalogue. The set is derived once when the run starts, from the instance's catalogue the
+/// derivation already holds.
 /// </remarks>
 public static class MissingMonitorAllJob
 {
