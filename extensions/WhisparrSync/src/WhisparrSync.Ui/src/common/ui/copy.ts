@@ -315,10 +315,6 @@ export const ONLY_NEW_RELEASES_FOLLOWED =
 export const EVERY_SCENE_ON_THIS_PAGE_IS_OWNED =
   "You own every scene on this page. Later pages hold the ones you do not.";
 
-/** A parent studio read without its sub-studios, which the provider attributes every scene to. */
-export const NO_SCENES_WITHOUT_SUB_STUDIOS =
-  "{provider} lists these scenes under sub-studios. Turn on “Include sub-studio content” above.";
-
 /** Cove names no metadata source, so there is nothing to read a catalogue from. */
 export const NO_METADATA_PROVIDER_CONFIGURED =
   "Set up a {provider} source under Settings → Scraping → Metadata servers.";

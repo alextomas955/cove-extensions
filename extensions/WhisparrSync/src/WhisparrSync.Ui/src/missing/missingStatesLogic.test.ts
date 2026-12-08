@@ -7,7 +7,6 @@ import {
   NO_METADATA_PROVIDER_CONFIGURED,
   NO_PROVIDER_ID_FOR_ENTITY,
   NO_SCENES_MATCH_THESE_FILTERS,
-  NO_SCENES_WITHOUT_SUB_STUDIOS,
   NO_TITLES_MATCH,
   ONLY_NEW_RELEASES_FOLLOWED,
   PROVIDER_UNREACHABLE,
@@ -29,7 +28,6 @@ const MISSING_GRID_STATE_KINDS: readonly MissingGridStateKind[] = [
   "scenesStillArriving",
   "onlyNewReleasesFollowed",
   "everySceneOnThisPageIsOwned",
-  "noScenesWithoutSubStudios",
   "noScenesMatchTheseFilters",
   "noTitlesMatch",
   "providerUnreachable",
@@ -83,7 +81,6 @@ function situation(over: Partial<MissingGridSituation> = {}): MissingGridSituati
     view: pageOf([], "none"),
     filtersActive: false,
     searchActive: false,
-    subStudioContentIsExcluded: false,
     scope: "allScenes",
     ...over,
   };
@@ -98,34 +95,18 @@ describe("every situation the grid cannot show cards in says which one it is", (
     expect(describeGridState("nothingMissing").refreshIsOffered).toBe(false);
   });
 
-  it("says the scenes sit under the sub-studios when a studio was read without them", () => {
-    const kind = deriveGridState(situation({ subStudioContentIsExcluded: true }));
-
-    expect(kind).toBe("noScenesWithoutSubStudios");
-    expect(describeGridState("noScenesWithoutSubStudios").sentence).toBe(
-      NO_SCENES_WITHOUT_SUB_STUDIOS,
-    );
-    expect(describeGridState("noScenesWithoutSubStudios").refreshIsOffered).toBe(false);
-  });
-
   it("says this page was owned, not that the catalogue is empty, when a size is still stated", () => {
     // Owned scenes are removed after a page arrives and a page is never topped back up, so a
     // page can empty while later pages still hold scenes. Every other empty reason claims the
     // catalogue itself is empty, which the size beside the grid contradicts.
     const emptyPageOfALargeCatalogue = { ...pageOf([], "none"), catalogueSize: 665, lastPage: 17 };
 
-    for (const narrowing of [
-      { subStudioContentIsExcluded: true },
-      { subStudioContentIsExcluded: false },
-    ]) {
-      const kind = deriveGridState(situation({ view: emptyPageOfALargeCatalogue, ...narrowing }));
+    const kind = deriveGridState(situation({ view: emptyPageOfALargeCatalogue }));
 
-      expect(kind).toBe("everySceneOnThisPageIsOwned");
-      const sentence = describeGridState("everySceneOnThisPageIsOwned").sentence;
-      expect(sentence).toBe(EVERY_SCENE_ON_THIS_PAGE_IS_OWNED);
-      expect(sentence).not.toBe(NO_SCENES_WITHOUT_SUB_STUDIOS);
-      expect(sentence).not.toBe(NOTHING_MISSING);
-    }
+    expect(kind).toBe("everySceneOnThisPageIsOwned");
+    const sentence = describeGridState("everySceneOnThisPageIsOwned").sentence;
+    expect(sentence).toBe(EVERY_SCENE_ON_THIS_PAGE_IS_OWNED);
+    expect(sentence).not.toBe(NOTHING_MISSING);
   });
 
   it("says Whisparr is still adding scenes, not that the reader owns them all, while it lists fewer than the source", () => {
@@ -135,14 +116,9 @@ describe("every situation the grid cannot show cards in says which one it is", (
       providerCatalogueCount: 3806,
     };
 
-    for (const narrowing of [
-      { subStudioContentIsExcluded: true },
-      { subStudioContentIsExcluded: false },
-    ]) {
-      const kind = deriveGridState(situation({ view: justMonitored, ...narrowing }));
+    const kind = deriveGridState(situation({ view: justMonitored }));
 
-      expect(kind).toBe("scenesStillArriving");
-    }
+    expect(kind).toBe("scenesStillArriving");
     expect(describeGridState("scenesStillArriving").sentence).toBe(SCENES_STILL_ARRIVING);
     expect(describeGridState("scenesStillArriving").refreshIsOffered).toBe(true);
   });
@@ -211,22 +187,6 @@ describe("every situation the grid cannot show cards in says which one it is", (
     expect(kind).toBe("noInstanceConnected");
     expect(describeGridState("noInstanceConnected").sentence).toBe(NO_INSTANCE_CONNECTED);
     expect(describeGridState("noInstanceConnected").refreshIsOffered).toBe(false);
-  });
-
-  it("does not blame the sub-studios when nothing is connected", () => {
-    // A studio read without its sub-studios and with no instance connected. Both are in force
-    // and only one is the cause, so the sub-studio sentence is named as the string that must
-    // not appear.
-    const kind = deriveGridState(
-      situation({
-        view: pageOf([], "noInstanceConnected"),
-        subStudioContentIsExcluded: true,
-      }),
-    );
-    const stated = describeGridState(kind ?? "nothingMissing").sentence;
-
-    expect(stated).not.toBe(NO_SCENES_WITHOUT_SUB_STUDIOS);
-    expect(stated).toBe(NO_INSTANCE_CONNECTED);
   });
 
   it("keeps the list and says it is stale when a refresh failed over it", () => {

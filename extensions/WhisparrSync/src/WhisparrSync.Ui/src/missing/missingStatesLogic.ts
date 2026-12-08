@@ -11,7 +11,6 @@ import {
   NO_METADATA_PROVIDER_CONFIGURED,
   NO_PROVIDER_ID_FOR_ENTITY,
   NO_SCENES_MATCH_THESE_FILTERS,
-  NO_SCENES_WITHOUT_SUB_STUDIOS,
   NO_TITLES_MATCH,
   ONLY_NEW_RELEASES_FOLLOWED,
   PROVIDER_UNREACHABLE,
@@ -29,7 +28,6 @@ export type MissingGridStateKind =
   | "scenesStillArriving"
   | "onlyNewReleasesFollowed"
   | "everySceneOnThisPageIsOwned"
-  | "noScenesWithoutSubStudios"
   | "noScenesMatchTheseFilters"
   | "noTitlesMatch"
   | "providerUnreachable"
@@ -85,12 +83,6 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   // the grid still states a size, so claiming the catalogue is empty would contradict it.
   everySceneOnThisPageIsOwned: {
     sentence: EVERY_SCENE_ON_THIS_PAGE_IS_OWNED,
-    refreshIsOffered: false,
-    replacesTheGrid: true,
-    ...NEITHER_ESCAPE,
-  },
-  noScenesWithoutSubStudios: {
-    sentence: NO_SCENES_WITHOUT_SUB_STUDIOS,
     refreshIsOffered: false,
     replacesTheGrid: true,
     ...NEITHER_ESCAPE,
@@ -173,12 +165,6 @@ export interface MissingGridSituation {
   readonly view: MissingPageView | null;
   readonly filtersActive: boolean;
   readonly searchActive: boolean;
-  /**
-   * A studio read without the scenes the provider attributes to its sub-studios. It is the
-   * host's own toggle, so an empty answer here is not the reader owning everything: the scenes
-   * sit one level down and were never asked for.
-   */
-  readonly subStudioContentIsExcluded: boolean;
   /** The entity's monitor scope; null where it has none, undefined before it is read. */
   readonly scope: MonitorScope | null | undefined;
 }
@@ -242,12 +228,9 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
     return "onlyNewReleasesFollowed";
   }
   // Whisparr adds a newly monitored entity's scenes over the following minutes, so an empty list
-  // before it catches up says nothing about ownership or sub-studios.
+  // before it catches up says nothing about ownership.
   if (scenesStillArriving(view, situation.scope) !== null) {
     return "scenesStillArriving";
-  }
-  if (situation.subStudioContentIsExcluded) {
-    return "noScenesWithoutSubStudios";
   }
   return "nothingMissing";
 }

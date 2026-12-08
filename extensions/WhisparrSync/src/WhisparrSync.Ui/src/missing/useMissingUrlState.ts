@@ -30,7 +30,7 @@ function notify(view: MissingView): void {
  *
  * @returns the function that stops the calls
  */
-export function followAddress(listener: () => void): () => void {
+function followAddress(listener: () => void): () => void {
   window.addEventListener("popstate", listener);
   window.addEventListener(HOST_LOCATION_CHANGE, listener);
   return () => {

@@ -31,8 +31,6 @@ export interface MissingGridSurroundings {
   readonly entityName: string;
   readonly filtersActive: boolean;
   readonly searchActive: boolean;
-  /** A studio read without the scenes the provider attributes to its sub-studios. */
-  readonly subStudioContentIsExcluded: boolean;
   readonly scope: MonitorScope | null | undefined;
   readonly onRefresh: (() => void) | null;
   readonly onClearFilters: (() => void) | null;
