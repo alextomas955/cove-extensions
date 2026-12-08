@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -172,7 +171,7 @@ public sealed class FolderAddressPortTests
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, listing);
         var port = new FolderAddressPort(
             new CountingSampleFiles(new SampleFile(nestedSample, SampleSize)),
-            new StubLibraryRoots(["/shared", "/shared/media"]),
+            new RecordingLibrary(reached: true, ["/shared", "/shared/media"]),
             InstanceRoots.Of("/data/media"),
             new OptionsStore(new FakeStore(), NullLogger.Instance),
             new FolderAgreementCache(TimeProvider.System),
@@ -207,47 +206,11 @@ public sealed class FolderAddressPortTests
         return (
             new FolderAddressPort(
                 samples ?? new CountingSampleFiles(new SampleFile(Sample, SampleSize)),
-                new StubLibraryRoots(),
+                new RecordingLibrary(reached: true, [CoveRoot]),
                 InstanceRoots.ReadFrom(declared),
                 new OptionsStore(new FakeStore(), NullLogger.Instance),
                 new FolderAgreementCache(TimeProvider.System),
                 NullLogger<FolderAddressPort>.Instance),
             handler);
-    }
-
-    // Only the roots are supplied. Every other member raises, so a test reaching one fails rather
-    // than reading a value nobody configured.
-    private sealed class StubLibraryRoots(IReadOnlyList<string>? roots = null) : ICoveLibraryPort
-    {
-        public IReadOnlyList<string> LibraryRoots { get; } = roots ?? [CoveRoot];
-
-        public IReadOnlyList<string> ConfiguredMetadataEndpoints
-            => throw new NotSupportedException();
-
-        public Task<LibraryImport> ImportVideoAsync(string path, int? videoId, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<HeldFile?> HeldFileAtAsync(string path, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<string?> HeldFilePathOfAsync(int videoId, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<int> DetachSupersededFilesAsync(int videoId, string keptPath, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public bool StartFollowUpScan(IReadOnlyList<string> paths) => throw new NotSupportedException();
-
-        public Task<IdentityResolution> ResolveByRemoteIdAsync(
-            string endpoint, string remoteId, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<bool> StampIdentityAsync(
-            int videoId, string endpoint, string remoteId, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<bool> EnrichAsync(
-            int videoId, string endpoint, string remoteId, CancellationToken ct)
-            => throw new NotSupportedException();
     }
 }
