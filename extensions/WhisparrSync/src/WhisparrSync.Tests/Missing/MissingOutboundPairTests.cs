@@ -81,7 +81,7 @@ public sealed class MissingOutboundPairTests : IDisposable
                     TestProviderCatalogues.Naming(new StubProviderCatalogue()),
                     new StubEntityNames()),
                 TestProviderCatalogues.Naming(new StubProviderCatalogue()),
-                new StubOwnedScenes(),
+                new RecordingOwnedScenes(),
                 new InstanceCatalogueCache(TimeProvider.System)),
             TestCt);
     }
