@@ -53,6 +53,9 @@ public sealed partial class WhisparrSync
         }
     }
 
+    // The entity a verb acts on, once the route's spelling has been parsed.
+    private sealed record MonitoredEntity(WhisparrEntityKind Kind, int CoveId);
+
     // The scope reaches the instance through the add and is never answered from here: every branch
     // answers what a read reports.
     private static async Task<EntityMonitoringView> MonitorResolvedAsync(
