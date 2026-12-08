@@ -19,6 +19,15 @@ export interface AsyncRead {
   readonly hasContent: boolean;
 }
 
+/** The read a query's own flags describe: in flight while it fetches, content once it has data. */
+export function asyncReadOf(query: {
+  isFetching: boolean;
+  isError: boolean;
+  data: unknown;
+}): AsyncRead {
+  return { reading: query.isFetching, failed: query.isError, hasContent: query.data !== undefined };
+}
+
 /**
  * The read of a stored answer, where `hasContent` is null until the answer has arrived.
  *
