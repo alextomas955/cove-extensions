@@ -68,7 +68,7 @@ public sealed class MissingOutboundPairTests
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             new WhisparrAccess(options, credentials, instances, NullLogger.Instance)
             {
-                Sources = new MetadataSourcePort(NullLogger.Instance),
+                Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
             },
             new ProviderEndpointPort(null),
             new MissingPagePlanner(

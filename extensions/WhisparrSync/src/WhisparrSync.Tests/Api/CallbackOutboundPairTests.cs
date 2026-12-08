@@ -150,7 +150,7 @@ public sealed class CallbackOutboundPairTests
                 new CallbackRegistering(
                     gate,
                     credentials,
-                    new NotificationPort(instance.Factory, NullLogger.Instance),
+                    new NotificationPort(instance.Factory, NullLogger<NotificationPort>.Instance),
                     registrations),
                 TestCt));
     }

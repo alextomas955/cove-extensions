@@ -19,7 +19,7 @@ public sealed record CallbackRegistrationOutcome(
     string? Refusal);
 
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
-internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogger log)
+internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogger<NotificationPort> log)
 {
     // The registration is found again by this name alone, so changing it leaves the old registration
     // in place and delivering, and creates a second. The instance does not refuse a second entry

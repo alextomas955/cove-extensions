@@ -51,14 +51,11 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         // The host stands the AddHttpClient stack up before this call.
         services.AddHttpClient<WhisparrTransport>(WhisparrTransport.Configure)
-            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler)
-            .AddTypedClient((http, provider) => new WhisparrTransport(
-                http, provider.GetRequiredService<WhisparrGateway>(), _log));
+            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler);
 
         // The address and key are a stored setting read per request, so an instance registered here
         // would predate the connection it describes.
-        services.AddTransient<IWhisparrInstanceFactory>(services => new WhisparrInstanceFactory(
-            services.GetRequiredService<WhisparrTransport>(), _log));
+        services.AddTransient<IWhisparrInstanceFactory, WhisparrInstanceFactory>();
 
         services.AddSingleton(TimeProvider.System);
 
@@ -79,10 +76,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<ICredentialPort, CredentialPort>();
         services.AddScoped<IHostLockdownPort>(services => new HostLockdownPort(
             services.GetService<CoveConfiguration>(), services.GetService<IUserService>()));
-        services.AddScoped<ICallbackSecretPort>(
-            services => new CallbackSecretPort(services.GetRequiredService<DbContext>(), _log));
-        services.AddScoped(services => new NotificationPort(
-            services.GetRequiredService<IWhisparrInstanceFactory>(), _log));
+        services.AddScoped<ICallbackSecretPort, CallbackSecretPort>();
+        services.AddScoped<NotificationPort>();
         services.AddScoped(_ => NewOptionsStore());
         services.AddScoped<IEntityIdentityPort, EntityIdentityPort>();
         services.AddScoped<IEntityFolderPort, EntityFolderPort>();
@@ -92,17 +87,13 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // gate would serialise nothing, the registration gate would not close a window spanning two
         // requests, a locked metadata source would be asked for again on every request, the root cache would take a reading per delivered file, and the preview slot
         // would be filled by a background run the later reader never sees.
-        services.AddSingleton(_ => new OptionsWriteGate(_log));
+        services.AddSingleton<OptionsWriteGate>();
         services.AddSingleton<RegistrationGate>();
-        services.AddSingleton(_ => new MetadataSourcePort(_log));
+        services.AddSingleton<MetadataSourcePort>();
         services.AddSingleton<ReportedRootCache>();
         services.AddSingleton<SyncPreviewCache>();
         services.AddScoped<IImportPathPort, ImportPathPort>();
-        services.AddScoped(services => new ReportedRootPort(
-            services.GetRequiredService<IWhisparrInstanceFactory>(),
-            services.GetRequiredService<ICredentialPort>(),
-            services.GetRequiredService<ReportedRootCache>(),
-            _log));
+        services.AddScoped<ReportedRootPort>();
 
         // Both host services are optional: a container that cannot produce one still builds the
         // port, and the ingest reports the refusal instead of failing to resolve.
@@ -114,15 +105,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
             _log));
         // The pending batch is what makes a burst of deliveries one scan instead of one each, and a
         // batch held per scope would be a batch per delivery.
-        services.AddSingleton(services => new FollowUpScanCoalescer(
-            services.GetRequiredService<TimeProvider>(), _log));
-        services.AddScoped(services => new BackstopPass(
-            services.GetRequiredService<WhisparrAccess>(),
-            services.GetRequiredService<OptionsWriteGate>(),
-            services.GetRequiredService<ImportCore>(),
-            services.GetRequiredService<TimeProvider>(),
-            services.GetRequiredService<FollowUpScanCoalescer>(),
-            services.GetRequiredService<ICoveLibraryPort>()));
+        services.AddSingleton<FollowUpScanCoalescer>();
+        services.AddScoped<BackstopPass>();
         services.AddScoped(services => new ImportCore(
             services.GetRequiredService<ReportedRootPort>(),
             services.GetRequiredService<ICoveLibraryPort>(),

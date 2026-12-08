@@ -793,7 +793,7 @@ public sealed class BackstopPassTests
 
         public RecordingWhisparrClient Client { get; }
 
-        public FollowUpScanCoalescer FollowUp { get; } = new(new FixedClock(Now), NullLogger.Instance);
+        public FollowUpScanCoalescer FollowUp { get; } = new(new FixedClock(Now), NullLogger<FollowUpScanCoalescer>.Instance);
 
         public RecordingLibrary Library { get; } = new(reached: true, ["/data"]);
 
@@ -819,7 +819,7 @@ public sealed class BackstopPassTests
                         Instances,
                         NullLogger.Instance)
                     {
-                        Sources = new MetadataSourcePort(NullLogger.Instance),
+                        Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                     },
                     Gate,
                     new ImportCore(

@@ -14,7 +14,7 @@ namespace WhisparrSync.Whisparr;
 /// read it and asked again on the next one.
 /// </para>
 /// </remarks>
-internal sealed class MetadataSourcePort(ILogger log)
+internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
 {
     // Keyed by address. A binding is built only from the stored connection, so the set holds the
     // addresses that connection has named.

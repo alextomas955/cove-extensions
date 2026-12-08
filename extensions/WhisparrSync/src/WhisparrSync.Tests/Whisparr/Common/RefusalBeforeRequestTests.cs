@@ -168,7 +168,7 @@ public sealed class RefusalBeforeRequestTests
             new FixedInstanceFactory(client),
             credentials,
             new ReportedRootCache(clock),
-            NullLogger.Instance);
+            NullLogger<ReportedRootPort>.Instance);
     }
 
     private sealed class MovableClock(DateTimeOffset start) : TimeProvider
@@ -208,7 +208,7 @@ public sealed class RefusalBeforeRequestTests
                 new FixedInstanceFactory(new RecordingWhisparrClient().Answering(
                     nameof(IWhisparrClient.ListNotificationsAsync),
                     RecordingWhisparrClient.Json(200, "[]"))),
-                NullLogger.Instance),
+                NullLogger<NotificationPort>.Instance),
             TimeProvider.System,
             NullLogger<ConnectionTestRunner>.Instance);
     }

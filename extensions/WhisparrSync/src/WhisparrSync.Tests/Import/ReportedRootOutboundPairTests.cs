@@ -52,7 +52,7 @@ public sealed class ReportedRootOutboundPairTests
                 instances,
                 credentials,
                 new ReportedRootCache(TimeProvider.System),
-                NullLogger.Instance)
+                NullLogger<ReportedRootPort>.Instance)
             .ReadAsync(TestCt);
     }
 }

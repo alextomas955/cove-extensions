@@ -245,7 +245,7 @@ public sealed class BackgroundLifecycleTests
         var clock = new ManualTimeProvider(Start);
         var pass = new PassInstance(clock, blocking: false);
         var noted = new RecordingLibrary(reached: true, ["/data"]);
-        var followUp = new FollowUpScanCoalescer(clock, NullLogger.Instance);
+        var followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(
             clock, pass, WatchedSeeded(EveryWake), followUp, library: null);
@@ -287,7 +287,7 @@ public sealed class BackgroundLifecycleTests
             clock,
             pass,
             store,
-            new FollowUpScanCoalescer(clock, NullLogger.Instance),
+            new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance),
             new RecordingLibrary(reached: true, ["/data"]));
         using var stop = new CancellationTokenSource();
 
@@ -334,7 +334,7 @@ public sealed class BackgroundLifecycleTests
                 stop.Cancel();
                 return new OperationCanceledException();
             }),
-            new FollowUpScanCoalescer(clock, NullLogger.Instance),
+            new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance),
             new RecordingLibrary(reached: true, ["/data"]));
 
         var worker = extension.RunAsync(services, stop.Token);
@@ -363,7 +363,7 @@ public sealed class BackgroundLifecycleTests
             clock,
             pass,
             new RaisingStore(() => new TaskCanceledException()),
-            new FollowUpScanCoalescer(clock, NullLogger.Instance),
+            new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance),
             new RecordingLibrary(reached: true, ["/data"]));
         using var stop = new CancellationTokenSource();
 
@@ -392,7 +392,7 @@ public sealed class BackgroundLifecycleTests
     {
         var clock = new ManualTimeProvider(Start);
         var library = new RecordingLibrary(reached: true, ["/data"]);
-        var followUp = new FollowUpScanCoalescer(clock, NullLogger.Instance);
+        var followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
         var store = WatchedSeeded(EveryThirdWake);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(
@@ -423,7 +423,7 @@ public sealed class BackgroundLifecycleTests
     {
         var clock = new ManualTimeProvider(Start);
         var library = new RecordingLibrary(reached: true, ["/data"]);
-        var followUp = new FollowUpScanCoalescer(clock, NullLogger.Instance);
+        var followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(
             clock, new PassInstance(clock, blocking: false), WatchedSeeded(EveryWake), followUp, library);
@@ -449,7 +449,7 @@ public sealed class BackgroundLifecycleTests
     private static ServiceProvider WorkerServices()
         => new ServiceCollection()
             .AddSingleton(TimeProvider.System)
-            .AddSingleton(new FollowUpScanCoalescer(TimeProvider.System, NullLogger.Instance))
+            .AddSingleton(new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance))
             .BuildServiceProvider();
 
     private static ServiceProvider WorkerServices(
@@ -458,7 +458,7 @@ public sealed class BackgroundLifecycleTests
             clock,
             pass,
             store,
-            new FollowUpScanCoalescer(clock, NullLogger.Instance),
+            new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance),
             new RecordingLibrary(reached: true, ["/data"]));
 
     // A null library is registered as no library at all, which is what the resolve inside the
@@ -508,7 +508,7 @@ public sealed class BackgroundLifecycleTests
                 new FixedInstanceFactory(instance),
                 NullLogger.Instance)
             {
-                Sources = new MetadataSourcePort(NullLogger.Instance),
+                Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
             },
             gate,
             new ImportCore(

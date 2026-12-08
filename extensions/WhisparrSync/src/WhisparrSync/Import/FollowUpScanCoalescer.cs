@@ -9,7 +9,7 @@ namespace WhisparrSync.Import;
 // extension storage.
 // A path is taken by exactly one batch: the take and the note run under one lock, so a path noted
 // while a batch starts belongs to the next batch.
-internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger log)
+internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUpScanCoalescer> log)
 {
     public static readonly TimeSpan QuietPeriod = TimeSpan.FromSeconds(5);
 

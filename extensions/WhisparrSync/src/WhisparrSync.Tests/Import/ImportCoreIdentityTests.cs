@@ -161,7 +161,7 @@ public sealed class ImportCoreIdentityTests
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
-                    new FollowUpScanCoalescer(TimeProvider.System, NullLogger.Instance),
+                    new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
                     TimeProvider.System,
                     log ?? NullLogger.Instance)
                 .IngestAsync(

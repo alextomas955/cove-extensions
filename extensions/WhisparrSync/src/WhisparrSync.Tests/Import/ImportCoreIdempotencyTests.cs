@@ -210,7 +210,7 @@ public sealed class ImportCoreIdempotencyTests
 
         public void HoldsDetached(string path) => Library.Held[path] = new HeldFile(null);
 
-        public FollowUpScanCoalescer FollowUp { get; } = new(new FixedClock(Now), NullLogger.Instance);
+        public FollowUpScanCoalescer FollowUp { get; } = new(new FixedClock(Now), NullLogger<FollowUpScanCoalescer>.Instance);
 
         // One outstanding refusal in the blob, so a clearing write would show.
         public async Task SeedRefusalAsync(string root = WhisparrRoot)

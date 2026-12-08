@@ -19,7 +19,7 @@ public sealed class MetadataSourcePortTests
         var client = Answering(
             """{"sceneMetadataSource":"stashDb","locked":true}""",
             """{"sceneMetadataSource":"tpdb","locked":true}""");
-        var port = new MetadataSourcePort(NullLogger.Instance);
+        var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
 
         var first = await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
         var second = await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
@@ -36,7 +36,7 @@ public sealed class MetadataSourcePortTests
         var client = Answering(
             """{"sceneMetadataSource":"stashDb","locked":false}""",
             """{"sceneMetadataSource":"tpdb","locked":false}""");
-        var port = new MetadataSourcePort(NullLogger.Instance);
+        var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
 
         var first = await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
         var second = await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
@@ -52,7 +52,7 @@ public sealed class MetadataSourcePortTests
         var client = Answering(
             """{"sceneMetadataSource":"stashDb","locked":true}""",
             """{"sceneMetadataSource":"tpdb","locked":true}""");
-        var port = new MetadataSourcePort(NullLogger.Instance);
+        var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
 
         await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
         var elsewhere = await port.ReadAsync(

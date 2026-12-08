@@ -195,7 +195,7 @@ public sealed class ImportCoreArrivalTests
                     Library,
                     new ImportFilesystem(Paths, Links),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
-                    new FollowUpScanCoalescer(TimeProvider.System, NullLogger.Instance),
+                    new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
                     new FixedClock(Now),
                     NullLogger.Instance)
                 .IngestAsync(

@@ -226,7 +226,7 @@ public sealed class OptionsWriteGateTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    private sealed class CountingLogger : ILogger
+    private sealed class CountingLogger : ILogger<OptionsWriteGate>
     {
         private const int RefusedMutationEventId = 2116;
 

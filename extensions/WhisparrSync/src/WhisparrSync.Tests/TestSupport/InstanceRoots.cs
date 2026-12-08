@@ -29,7 +29,7 @@ internal static class InstanceRoots
             new FixedInstanceFactory(instance),
             new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
             new ReportedRootCache(TimeProvider.System),
-            NullLogger.Instance);
+            NullLogger<ReportedRootPort>.Instance);
 
     public static int Reads(this RecordingWhisparrClient instance)
         => instance.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadRootFoldersAsync));
