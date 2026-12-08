@@ -302,10 +302,12 @@ public sealed class EndpointPermissionTests
 
     private static WhisparrAccess Access(
         OptionsStore options, ICredentialPort credentials, IWhisparrClient client)
-        => new(options, credentials, new FixedInstanceFactory(client), NullLogger.Instance)
-        {
-            Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-        };
+        => new(
+            options,
+            credentials,
+            new FixedInstanceFactory(client),
+            new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+            NullLogger.Instance);
 
     private sealed class UnreachableScopes : IServiceScopeFactory
     {

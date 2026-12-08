@@ -20,7 +20,5 @@ internal sealed record WhisparrAccess(
     OptionsStore Options,
     ICredentialPort Credentials,
     IWhisparrInstanceFactory Instances,
-    ILogger Log)
-{
-    public required MetadataSourcePort Sources { get; init; }
-}
+    MetadataSourcePort Sources,
+    ILogger Log);

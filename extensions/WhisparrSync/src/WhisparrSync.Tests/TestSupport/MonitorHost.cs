@@ -306,10 +306,8 @@ internal sealed class MonitorHost : IAsyncDisposable
                 options,
                 credentials,
                 services.GetRequiredService<IWhisparrInstanceFactory>(),
-                host.Log)
-            {
-                Sources = host.Sources,
-            });
+                host.Sources,
+                host.Log));
         builder.Services.AddSingleton(
             services => new BackgroundWork(
                 services.GetRequiredService<IJobService>(),

@@ -59,7 +59,7 @@ public sealed partial class WhisparrSync
         var (identities, cache, work) = entry;
         var (_, scopes) = work;
 
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         if (!HasConfigurePermission(principal))
         {
@@ -212,7 +212,7 @@ public sealed partial class WhisparrSync
     {
         var (kind, coveId, providerSceneId) = addressed;
         var route = new EntityRoute(kind, coveId);
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         if (!HasConfigurePermission(principal))
         {

@@ -92,7 +92,7 @@ public sealed partial class WhisparrSync
     {
         var (_, coveId) = route;
 
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         if (!HasConfigurePermission(principal))
         {

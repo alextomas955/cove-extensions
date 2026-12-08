@@ -394,10 +394,8 @@ public sealed class SafetyInvariantTests
                         _options,
                         _credentials,
                         new FixedInstanceFactory(Client),
-                        NullLogger.Instance)
-                    {
-                        Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-                    },
+                        new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                        NullLogger.Instance),
                     Gate,
                     Core(),
                     new FixedClock(Now),

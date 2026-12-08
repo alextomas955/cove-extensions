@@ -73,7 +73,7 @@ public sealed partial class WhisparrSync
         WhisparrAccess whisparr,
         CancellationToken ct)
     {
-        var (options, credentials, instances, _) = whisparr;
+        var (options, credentials, instances, _, _) = whisparr;
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
