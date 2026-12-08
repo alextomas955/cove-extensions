@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WhisparrSync.Contracts;
+using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
@@ -43,7 +44,7 @@ internal static class SceneCutoffProjector
                 }
 
                 return new SceneProfileNames(
-                    TextIn(profile, "name"),
+                    SceneRowProjector.TextIn(profile, "name"),
                     NumberIn(profile, "cutoff") is { } cutoff ? NameOf(profile, cutoff) : null,
                     ReadDidNotComplete: false);
             }
@@ -72,7 +73,7 @@ internal static class SceneCutoffProjector
 
             if (NumberIn(item, "id") == cutoff)
             {
-                return TextIn(item, "name");
+                return SceneRowProjector.TextIn(item, "name");
             }
 
             if (QualityNameIn(item, cutoff) is { } named)
@@ -114,7 +115,7 @@ internal static class SceneCutoffProjector
         => item.TryGetProperty("quality", out var quality)
             && quality.ValueKind == JsonValueKind.Object
             && NumberIn(quality, "id") == cutoff
-                ? TextIn(quality, "name")
+                ? SceneRowProjector.TextIn(quality, "name")
                 : null;
 
     private static bool Parsed(WhisparrResponse answered, out JsonDocument parsed)
@@ -136,17 +137,10 @@ internal static class SceneCutoffProjector
         }
     }
 
-    internal static int? NumberIn(JsonElement holder, string member)
+    private static int? NumberIn(JsonElement holder, string member)
         => holder.TryGetProperty(member, out var named)
             && named.ValueKind == JsonValueKind.Number
             && named.TryGetInt32(out var held)
-                ? held
-                : null;
-
-    internal static string? TextIn(JsonElement holder, string member)
-        => holder.TryGetProperty(member, out var named)
-            && named.ValueKind == JsonValueKind.String
-            && named.GetString() is { Length: > 0 } held
                 ? held
                 : null;
 }

@@ -7,11 +7,16 @@ namespace WhisparrSync.Missing;
 /// <summary>What one instance row says about one scene, read once.</summary>
 /// <remarks>
 /// Every answer comes off the same row, so the state a card shows, the identifier a per-scene verb
-/// names and the folder a relocation compares against cannot disagree about which scene they
-/// describe. The identifier and the folder are null where the answer carried no row or the row
-/// carried nothing usable.
+/// names, the folder a relocation compares against and the quality the detail view names cannot
+/// disagree about which scene they describe. Every member but the state is null where the answer
+/// carried no row or the row carried nothing usable.
 /// </remarks>
-public sealed record SceneOnInstance(MissingSceneState State, int? InstanceId, string? Path = null);
+public sealed record SceneOnInstance(
+    MissingSceneState State,
+    int? InstanceId,
+    string? Path = null,
+    int? QualityProfileId = null,
+    string? QualityName = null);
 
 internal static class SceneRowProjector
 {
@@ -66,25 +71,42 @@ internal static class SceneRowProjector
                 monitored.GetBoolean()
                     ? MissingSceneState.Monitored
                     : MissingSceneState.Unmonitored,
-                InstanceIdIn(row),
-                PathIn(row));
+                PositiveIn(row, "id"),
+                TextIn(row, "path"),
+                PositiveIn(row, "qualityProfileId"),
+                QualityNameOn(row));
         }
     }
 
-    private static string? PathIn(JsonElement row)
-        => row.TryGetProperty("path", out var path)
-            && path.ValueKind == JsonValueKind.String
-            && path.GetString() is { Length: > 0 } held
+    // The quality name is nested three deep on the file: the file carries a quality model, which
+    // carries the quality, which carries the name. A scene the instance holds no file for carries
+    // no file member at all.
+    private static string? QualityNameOn(JsonElement row)
+        => ObjectIn(row, "movieFile") is { } file
+            && ObjectIn(file, "quality") is { } model
+            && ObjectIn(model, "quality") is { } quality
+                ? TextIn(quality, "name")
+                : null;
+
+    internal static string? TextIn(JsonElement holder, string member)
+        => holder.TryGetProperty(member, out var named)
+            && named.ValueKind == JsonValueKind.String
+            && named.GetString() is { Length: > 0 } held
                 ? held
                 : null;
 
-    private static int? InstanceIdIn(JsonElement row)
-        => row.TryGetProperty("id", out var id)
-            && id.ValueKind == JsonValueKind.Number
-            && id.TryGetInt32(out var held)
+    private static int? PositiveIn(JsonElement holder, string member)
+        => holder.TryGetProperty(member, out var named)
+            && named.ValueKind == JsonValueKind.Number
+            && named.TryGetInt32(out var held)
             && held > 0
                 ? held
                 : null;
+
+    private static JsonElement? ObjectIn(JsonElement holder, string member)
+        => holder.TryGetProperty(member, out var named) && named.ValueKind == JsonValueKind.Object
+            ? named
+            : null;
 
     private static SceneOnInstance Absent { get; } = new(MissingSceneState.NotAdded, null);
 

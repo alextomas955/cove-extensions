@@ -1,4 +1,3 @@
-using System.Text.Json;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
@@ -32,67 +31,19 @@ internal static class SceneDetailProjector
                 Source: null);
         }
 
-        var held = HeldValuesIn(scene);
-        var named = SceneCutoffProjector.Project(profiles, held.QualityProfileId);
+        var named = SceneCutoffProjector.Project(profiles, row.QualityProfileId);
 
         return new SceneDetailView(
             SceneRefusalKind.None,
             Excluded: excluded,
             Present: PresenceIn(row.State),
             Monitored: MonitoringIn(row.State),
-            QualityName: held.QualityName,
+            QualityName: row.QualityName,
             QualityProfileName: named.ProfileName,
             CutoffName: named.CutoffName,
             ProfileReadDidNotComplete: named.ReadDidNotComplete,
             Source: null);
     }
-
-    private readonly record struct HeldValues(string? QualityName, int? QualityProfileId);
-
-    // The quality name is nested three deep on the file: the file carries a quality model, which
-    // carries the quality, which carries the name. A scene the instance holds no file for carries
-    // no file member at all.
-    private static HeldValues HeldValuesIn(WhisparrResponse scene)
-    {
-        if (scene.Outcome() is not MonitorRefusalKind.None)
-        {
-            return default;
-        }
-
-        JsonDocument parsed;
-        try
-        {
-            parsed = JsonDocument.Parse(scene.Body);
-        }
-        catch (JsonException)
-        {
-            return default;
-        }
-
-        using (parsed)
-        {
-            if (parsed.RootElement.ValueKind != JsonValueKind.Array
-                || parsed.RootElement.GetArrayLength() == 0)
-            {
-                return default;
-            }
-
-            var row = parsed.RootElement[0];
-            if (row.ValueKind != JsonValueKind.Object)
-            {
-                return default;
-            }
-
-            return new HeldValues(QualityNameOn(row), SceneCutoffProjector.NumberIn(row, "qualityProfileId"));
-        }
-    }
-
-    private static string? QualityNameOn(JsonElement row)
-        => ObjectIn(row, "movieFile") is { } file
-            && ObjectIn(file, "quality") is { } model
-            && ObjectIn(model, "quality") is { } quality
-                ? SceneCutoffProjector.TextIn(quality, "name")
-                : null;
 
     private static bool? PresenceIn(MissingSceneState state)
         => state switch
@@ -111,9 +62,4 @@ internal static class SceneDetailProjector
             MissingSceneState.Unmonitored => false,
             _ => null,
         };
-
-    private static JsonElement? ObjectIn(JsonElement holder, string member)
-        => holder.TryGetProperty(member, out var named) && named.ValueKind == JsonValueKind.Object
-            ? named
-            : null;
 }
