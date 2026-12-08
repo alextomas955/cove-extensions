@@ -31,7 +31,8 @@
       "entry": [
         "vite/createExtensionViteConfig.ts",
         "scripts/*.{mjs,cjs}",
-        "src/coveRuntime*Stub.{ts,tsx}"
+        "src/coveRuntime*Stub.{ts,tsx}",
+        "src/**/*.test.tsx"
       ],
       "includeEntryExports": true,
       "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts", "scripts/**/*.{mjs,cjs}"],
