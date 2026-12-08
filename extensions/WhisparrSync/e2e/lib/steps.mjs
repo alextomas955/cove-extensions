@@ -9,11 +9,12 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { createApiClient, expect } from "@cove-extensions/e2e";
-import { attemptUntil } from "@cove-extensions/e2e/poll";
+import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
 import { WHISPARR_MONITORED } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
+  BACKSTOP_INTERVAL_FLOOR_SECONDS,
   CALLBACK_STATUS_ROUTE,
   CAPTURED_DELIVERY,
   COVE_ROOT,
@@ -389,6 +390,26 @@ export const refusalLineFor = (refusals, root) => refusals.find((entry) => entry
 export async function writeOptions(api, change) {
   const written = await api.put(`${DATA_ROUTE}/${OPTIONS_KEY}`, JSON.stringify(change));
   expect(written.status, `PUT the options key answered: ${written.text.slice(0, 300)}`).toBe(200);
+}
+
+const BACKSTOP_PASS_BUDGET_MS = 240_000;
+
+/**
+ * Stores `options` with the backstop interval at the floor, restarts the worker so a pass runs, and
+ * answers with the stored options once that pass has recorded where the instance's history ends.
+ *
+ * The interval has no control in the settings page, so it is written through Cove's own
+ * extension-data route. Driving it to the floor is what makes the backstop path reachable inside a
+ * container that cannot fake a clock.
+ */
+export async function armBackstop(api, options, label) {
+  await writeOptions(api, { ...options, BackstopIntervalSeconds: BACKSTOP_INTERVAL_FLOOR_SECONDS });
+  await restartWorker(api);
+  return await pollUntil(
+    () => readOptions(api),
+    (stored) => Boolean(storedConnection(stored)?.BackstopWatermarkUtc),
+    { timeoutMs: BACKSTOP_PASS_BUDGET_MS, intervalMs: 2_000, label },
+  );
 }
 
 /** Stores one upgrade behaviour, leaving the stored credential alone, and answers with what took. */

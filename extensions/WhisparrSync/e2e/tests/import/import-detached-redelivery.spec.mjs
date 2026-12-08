@@ -25,25 +25,23 @@ import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
-  BACKSTOP_INTERVAL_FLOOR_SECONDS,
   CALLBACK_ROUTE,
   extensionRoute,
   SETTINGS_ROUTE,
   SETTLE_DWELL_MS,
 } from "../../lib/contract.mjs";
 import {
+  armBackstop,
   callbackSecret,
   deliveryNaming,
   instanceSettings,
   placeForDelivery,
   readOptions,
-  restartWorker,
   storedConnection,
   storedOptions,
   videoDetail,
   videosIn,
   whisparrCaller,
-  writeOptions,
 } from "../../lib/steps.mjs";
 import { historyEventTypeId } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -212,21 +210,10 @@ test("a redelivery naming a path the extension detached answers inside its contr
   // ACT FOUR. The other channel, over the row the redelivery has just detached in turn. A history
   // record names no identifier, so this is the detached path with nothing to re-point it to -
   // and a throw here does not answer one record badly, it freezes the mark for ever.
-  const configured = await storedOptions(api);
-  await writeOptions(api, {
-    ...configured,
-    BackstopIntervalSeconds: BACKSTOP_INTERVAL_FLOOR_SECONDS,
-  });
-  await restartWorker(api);
-
-  const marked = await pollUntil(
-    () => readOptions(api),
-    (options) => Boolean(storedConnection(options)?.BackstopWatermarkUtc),
-    {
-      timeoutMs: WATERMARK_BUDGET_MS,
-      intervalMs: 2_000,
-      label: "a backstop pass to record where the instance's history ends",
-    },
+  const marked = await armBackstop(
+    api,
+    await storedOptions(api),
+    "a backstop pass to record where the instance's history ends",
   );
   const markBefore = Date.parse(storedConnection(marked).BackstopWatermarkUtc);
   expect(markBefore, "the recorded mark is not a readable instant").not.toBeNaN();
