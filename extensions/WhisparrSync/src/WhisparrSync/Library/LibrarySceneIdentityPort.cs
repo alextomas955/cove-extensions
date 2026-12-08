@@ -39,14 +39,6 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         }
     }
 
-    // Two ordered reads walked in step rather than one joined query: the identity half has to be
-    // filtered by the same-source rule in memory, which a join would have to apply before it could
-    // decide whether a folder carries an identifier at all.
-    //
-    // Each identifier is placed under the first folder its files sit in, so the set and the count
-    // this yields are the identity stream's own. Both reads are narrowed to one root at a time and
-    // ordered by path, so they meet in step and the walk holds one row from each however large the
-    // library is.
     public async IAsyncEnumerable<LibraryFileIdentity> FileIdentitiesIn(
         string coveFolder,
         MetadataSource source,
@@ -125,6 +117,14 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         return cut < 0 ? normalized : normalized[(cut + 1)..];
     }
 
+    // Two ordered reads walked in step rather than one joined query: the identity half has to be
+    // filtered by the same-source rule in memory, which a join would have to apply before it could
+    // decide whether a folder carries an identifier at all.
+    //
+    // Each identifier is placed under the first folder its files sit in, so the set and the count
+    // this yields are the identity stream's own. Both reads are narrowed to one root at a time and
+    // ordered by path, so they meet in step and the walk holds one row from each however large the
+    // library is.
     public IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
         MetadataSource source, IReadOnlyList<string> rootOrder, CancellationToken ct)
     {

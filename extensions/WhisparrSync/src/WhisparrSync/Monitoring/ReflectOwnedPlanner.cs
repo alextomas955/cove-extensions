@@ -76,9 +76,8 @@ internal sealed record ReflectOwnedRun(
     int LinksRemoved = 0,
     // Names whose file changed too recently to decide about, left where they are for the next run.
     int LinksWaiting = 0,
-    // Entities this run gave a folder of its own and registered there, which is the figure the
-    // phase's whole point is read off: an entity with a folder is one the instance accepted at a
-    // path of this product's choosing rather than one of the reader's.
+    // Entities this run gave a folder of its own and registered there. An entity with a folder is
+    // one the instance accepted at a path of this product's choosing rather than one of the reader's.
     int EntitiesGivenAFolder = 0,
     // Second names made, and second names already there from an earlier run. Apart, because the
     // first is what this run did and the second is what it found done.
@@ -305,12 +304,11 @@ internal static class ReflectOwnedPlanner
 
     // One folder's files, composed from what the library owns rather than from a listing of the
     // directory. The instance answers a folder listing only once it has walked and parsed every
-    // entry in it, which on a directory of a few hundred files takes minutes and answers about files
-    // the reader does not own; this asks about the files the reader does own and nothing else.
+    // entry in it, which is slow on a large directory and answers about files the reader does not
+    // own; this asks about the files the reader does own and nothing else.
     //
     // The quality and the languages are the instance's own reading of each file, never composed
     // here. A file it reads no quality for is left out rather than sent with one nobody stated.
-    //
     internal static IAsyncEnumerable<PlannedFiles> ComposedFilesAsync(
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
@@ -432,13 +430,6 @@ internal static class ReflectOwnedPlanner
         };
     }
 
-    // A cancellation classifies the run as cancelled, never failed, and what was attached stays
-    // attached. A folder whose listing was refused counts as refused; a folder listing nothing
-    // attachable counts as neither, because that is a complete answer about the folder.
-    //
-    // The path handed to the read is always the instance's own. A folder with none is not read at
-    // all: the library's spelling would produce a legitimately empty listing, and the run would
-    // report a clean zero over a folder nothing looked in.
     // One line per library root, keyed by the root: every folder under one root reaches the same
     // reason, so a second folder there adds nothing a reader has not been told.
     private static void NoteUnaddressed(
@@ -488,6 +479,13 @@ internal static class ReflectOwnedPlanner
             sent ? 0 : files.Count);
     }
 
+    // A cancellation classifies the run as cancelled, never failed, and what was attached stays
+    // attached. A folder whose listing was refused counts as refused; a folder listing nothing
+    // attachable counts as neither, because that is a complete answer about the folder.
+    //
+    // The path handed to the read is always the instance's own. A folder with none is not read at
+    // all: the library's spelling would produce a legitimately empty listing, and the run would
+    // report a clean zero over a folder nothing looked in.
     internal static async Task<ReflectOwnedRun> RunAsync(
         IReadOnlyList<string> instanceRoots,
         IAsyncEnumerable<string> folders,
