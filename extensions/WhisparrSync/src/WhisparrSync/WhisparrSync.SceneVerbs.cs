@@ -6,8 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
-using WhisparrSync.Monitoring;
-using WhisparrSync.Scene;
 
 namespace WhisparrSync;
 
@@ -309,38 +307,13 @@ public sealed partial class WhisparrSync
             return ActionRefused(SceneRefusalKind.InstanceRefused);
         }
 
-        var target = ground.Resolved.Target;
-        var posted = await ContainedAsync(
-            () => ground.Resolved.Target.Instance.SearchSceneAsync(
-                sceneId, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        if (posted is null)
+        return await SearchSceneConfirmedAsync(ground.Resolved.Target, sceneId, log, ct)
+                .ConfigureAwait(false) switch
         {
-            return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
-        }
-
-        // A body naming no command that can be read is the instance declining, not an accepted
-        // search: nothing was named that could be asked about afterwards.
-        if (MonitoringProjector.Accepted(posted) is not MonitorRefusalKind.None
-            || CommandProjector.IdIn(posted) is not { } commandId)
-        {
-            return ActionRefused(SceneRefusalKind.InstanceRefused);
-        }
-
-        var readBack = await ContainedAsync(
-            () => target.Instance.ReadCommandAsync(commandId, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        if (readBack is null)
-        {
-            return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
-        }
-
-        return CommandProjector.Confirmed(readBack, commandId)
-            ? new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: true)
-            : ActionRefused(SceneRefusalKind.InstanceRefused);
+            SceneSearchOutcome.Confirmed
+                => new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: true),
+            SceneSearchOutcome.DidNotReach => ActionRefused(SceneRefusalKind.DidNotReachWhisparr),
+            _ => ActionRefused(SceneRefusalKind.InstanceRefused),
+        };
     }
 }

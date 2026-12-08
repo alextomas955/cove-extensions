@@ -4,6 +4,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -109,6 +110,45 @@ public sealed partial class WhisparrSync
         return row.State == MissingSceneState.StatusUnknown
             ? (null, SceneRefusalKind.DidNotReachWhisparr)
             : (row, SceneRefusalKind.None);
+    }
+
+    private enum SceneSearchOutcome
+    {
+        Confirmed,
+        DidNotReach,
+        Declined,
+    }
+
+    // The command is read back by its id, so a success status alone is never the evidence. One read
+    // and no loop: nothing here says a release was taken. A body naming no command that can be read
+    // is the instance declining, not an accepted search: nothing was named that could be asked about
+    // afterwards.
+    private static async Task<SceneSearchOutcome> SearchSceneConfirmedAsync(
+        MonitoringTarget target, int sceneId, ILogger log, CancellationToken ct)
+    {
+        var posted = await ContainedAsync(
+            () => target.Instance.SearchSceneAsync(sceneId, ct), target, log, ct).ConfigureAwait(false);
+        if (posted is null)
+        {
+            return SceneSearchOutcome.DidNotReach;
+        }
+
+        if (MonitoringProjector.Accepted(posted) is not MonitorRefusalKind.None
+            || CommandProjector.IdIn(posted) is not { } commandId)
+        {
+            return SceneSearchOutcome.Declined;
+        }
+
+        var readBack = await ContainedAsync(
+            () => target.Instance.ReadCommandAsync(commandId, ct), target, log, ct).ConfigureAwait(false);
+        if (readBack is null)
+        {
+            return SceneSearchOutcome.DidNotReach;
+        }
+
+        return CommandProjector.Confirmed(readBack, commandId)
+            ? SceneSearchOutcome.Confirmed
+            : SceneSearchOutcome.Declined;
     }
 
     // The read decides whether the verb is sent at all: a scene the instance holds no entry for

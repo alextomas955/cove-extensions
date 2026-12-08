@@ -13,7 +13,6 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -199,8 +198,7 @@ public sealed partial class WhisparrSync
 
     // The one verb on this surface that can make an instance download. The command names the
     // instance's own scene identifier and the browser holds only the provider's, so the scene is
-    // read first. The command is then read back by its id, so a success status alone is never the
-    // evidence. One read and no loop: nothing here says a release was taken.
+    // read first.
     internal static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
         SearchMissingSceneAsync(
             MissingSceneRoute addressed,
@@ -258,40 +256,17 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.InstanceRefused));
         }
 
-        var searched = await ContainedAsync(
-            () => target.Instance.SearchSceneAsync(sceneId, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        if (searched is null)
-        {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
-        }
-
-        // A body naming no command that can be read is the instance declining, not an accepted
-        // search: nothing was named that could be asked about afterwards.
-        if (MonitoringProjector.Accepted(searched) is not MonitorRefusalKind.None
-            || CommandProjector.IdIn(searched) is not { } commandId)
-        {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.InstanceRefused));
-        }
-
-        var readBack = await ContainedAsync(
-            () => target.Instance.ReadCommandAsync(commandId, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        if (readBack is null)
-        {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
-        }
-
         // The state read off the scene's own row. A search changes what the instance is looking for
         // and not what it holds.
         return TypedResults.Ok(
-            CommandProjector.Confirmed(readBack, commandId)
-                ? new MissingSceneActionResult(scene.State, MissingSceneActionRefusal.None)
-                : NothingWasSent(MissingSceneActionRefusal.InstanceRefused));
+            await SearchSceneConfirmedAsync(target, sceneId, log, ct).ConfigureAwait(false) switch
+            {
+                SceneSearchOutcome.Confirmed
+                    => new MissingSceneActionResult(scene.State, MissingSceneActionRefusal.None),
+                SceneSearchOutcome.DidNotReach
+                    => NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr),
+                _ => NothingWasSent(MissingSceneActionRefusal.InstanceRefused),
+            });
     }
 
     private static MissingSceneActionResult NothingWasSent(MissingSceneActionRefusal refusal)
