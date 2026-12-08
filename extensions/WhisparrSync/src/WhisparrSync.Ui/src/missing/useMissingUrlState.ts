@@ -1,12 +1,9 @@
 /**
- * The catalogue tab's view, kept in the page URL and shared by every control that reads it.
+ * The catalogue tab's view, kept in the page URL. The tab shell mounts this hook once and hands
+ * the view to the controls under it.
  *
  * Hand-built because neither the host's detail-tab URL hook nor its router location module is
  * exported to extensions.
- *
- * More than one component mounts this hook. `history.replaceState` fires no `popstate` and this
- * hook dispatches no host location event, so the subscriber set below carries one write to
- * every reader.
  */
 import { useCallback, useEffect, useState } from "react";
 
@@ -14,16 +11,6 @@ import { readMissingView, writeMissingView, type MissingView } from "./missingUr
 
 // The host event fired when its own router changes the address.
 const HOST_LOCATION_CHANGE = "cove-locationchange";
-
-// Module scope, because spanning component instances is the point. It holds callbacks and never
-// a view, so an unmounted component leaves nothing behind.
-const subscribers = new Set<(view: MissingView) => void>();
-
-function notify(view: MissingView): void {
-  for (const subscriber of subscribers) {
-    subscriber(view);
-  }
-}
 
 /**
  * Calls `listener` whenever the browser's history or the host's router moves the address.
@@ -46,23 +33,18 @@ function followAddress(listener: () => void): () => void {
  * rather than stepping through half-typed searches. The host router reads none of these keys, so
  * no location event is dispatched: re-parsing the route would remount the tab for nothing.
  *
- * @returns the current view and a writer that reaches every mounted instance, the caller included.
+ * @returns the current view and a writer that rewrites the address and the view together
  */
 export function useMissingUrlState(): [MissingView, (view: MissingView) => void] {
   const [view, setView] = useState<MissingView>(() => readMissingView(window.location.search));
 
-  useEffect(() => {
-    const fromTheAddress = () => {
-      notify(readMissingView(window.location.search));
-    };
-
-    subscribers.add(setView);
-    const stopFollowing = followAddress(fromTheAddress);
-    return () => {
-      subscribers.delete(setView);
-      stopFollowing();
-    };
-  }, []);
+  useEffect(
+    () =>
+      followAddress(() => {
+        setView(readMissingView(window.location.search));
+      }),
+    [],
+  );
 
   const write = useCallback((next: MissingView) => {
     const search = writeMissingView(window.location.search, next);
@@ -72,7 +54,7 @@ export function useMissingUrlState(): [MissingView, (view: MissingView) => void]
 
     // Read back rather than answered with what was asked for, so a navigation and a control's
     // write deliver the same shape through the same path.
-    notify(readMissingView(window.location.search));
+    setView(readMissingView(window.location.search));
   }, []);
 
   return [view, write];
