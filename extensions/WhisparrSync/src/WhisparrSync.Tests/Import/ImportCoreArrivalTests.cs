@@ -208,14 +208,4 @@ public sealed class ImportCoreArrivalTests
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
-
-    private sealed class StubPaths : IImportPathPort
-    {
-        public Dictionary<string, long> Present { get; } = [];
-
-        public ProbedPath Probe(string path)
-            => Present.TryGetValue(path, out var size)
-                ? new ProbedPath(true, size)
-                : new ProbedPath(false, null);
-    }
 }
