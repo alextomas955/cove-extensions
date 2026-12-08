@@ -53,7 +53,7 @@ public sealed class RegistrationIdempotencyTests
                 nameof(IWhisparrClient.CreateNotificationAsync),
                 nameof(IWhisparrClient.ListNotificationsAsync),
             ],
-            client.Notifications.Select(call => call.Verb));
+            client.IdAndBodyCalls.Select(call => call.Verb));
     }
 
     [Fact]
@@ -71,10 +71,10 @@ public sealed class RegistrationIdempotencyTests
 
         Assert.DoesNotContain(
             nameof(IWhisparrClient.CreateNotificationAsync),
-            client.Notifications.Select(call => call.Verb));
+            client.IdAndBodyCalls.Select(call => call.Verb));
 
         var update = Assert.Single(
-            client.Notifications, call => call.Verb == nameof(IWhisparrClient.UpdateNotificationAsync));
+            client.IdAndBodyCalls, call => call.Verb == nameof(IWhisparrClient.UpdateNotificationAsync));
         Assert.Equal(7, update.Id);
         Assert.Equal(Instance, update.BaseAddress);
         Assert.Equal(MovedAddress, UrlFieldOf(update.Body!));
@@ -83,7 +83,7 @@ public sealed class RegistrationIdempotencyTests
         // list is read to find and to read back, and for nothing else.
         Assert.Equal(
             2,
-            client.Notifications.Count(call => call.Verb == nameof(IWhisparrClient.ListNotificationsAsync)));
+            client.IdAndBodyCalls.Count(call => call.Verb == nameof(IWhisparrClient.ListNotificationsAsync)));
     }
 
     // The update spreads the listed entry. An update is a replacement, so a fresh body would
@@ -98,7 +98,7 @@ public sealed class RegistrationIdempotencyTests
         await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
             .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
 
-        var update = client.Notifications
+        var update = client.IdAndBodyCalls
             .Single(call => call.Verb == nameof(IWhisparrClient.UpdateNotificationAsync))
             .Body!;
 
@@ -226,7 +226,7 @@ public sealed class RegistrationIdempotencyTests
         await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
-        var body = client.Notifications
+        var body = client.IdAndBodyCalls
             .Single(call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync))
             .Body!;
         var fields = (JsonArray)body["fields"]!;
@@ -252,7 +252,7 @@ public sealed class RegistrationIdempotencyTests
         await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
-        var body = (JsonObject)client.Notifications
+        var body = (JsonObject)client.IdAndBodyCalls
             .Single(call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync))
             .Body!;
 
@@ -278,7 +278,7 @@ public sealed class RegistrationIdempotencyTests
         await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
-        var body = client.Notifications
+        var body = client.IdAndBodyCalls
             .Single(call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync))
             .Body!;
 

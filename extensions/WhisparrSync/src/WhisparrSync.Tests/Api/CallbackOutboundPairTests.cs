@@ -69,7 +69,7 @@ public sealed class CallbackOutboundPairTests : IDisposable
         await RegisterCallbackAsync(instance, "http://someone:hunter2@cove.example:8080");
 
         var created = Assert.Single(
-            instance.Client.Notifications,
+            instance.Client.IdAndBodyCalls,
             call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync));
         Assert.Equal(CallbackAddress, UrlFieldOf(created.Body!));
     }

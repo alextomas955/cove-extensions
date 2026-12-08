@@ -95,7 +95,7 @@ public sealed class SceneExclusionRouteTests
     {
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        host.Client.ExclusionReadCompletes = false;
+        host.Client.ExclusionLookupDoesNotArrive = true;
 
         var result = await host.SceneActionAsync(coveId, verb);
 
@@ -138,7 +138,7 @@ public sealed class SceneExclusionRouteTests
             nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
             RecordingWhisparrClient.Json(200, SceneTheInstanceHolds));
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        host.Client.ExclusionReadCompletes = false;
+        host.Client.ExclusionLookupDoesNotArrive = true;
 
         var view = await host.SceneDetailAsync(coveId);
 
