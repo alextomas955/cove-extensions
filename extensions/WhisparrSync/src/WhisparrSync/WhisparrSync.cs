@@ -39,10 +39,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
     private bool MetadataServerServiceResolved { get; set; }
 
-    // A blank path is not a root anything can be placed under, so counting one would report a
-    // library location that does not exist.
-    private int LibraryRootCount =>
-        _coveConfig?.CovePaths.Count(path => !string.IsNullOrWhiteSpace(path.Path)) ?? 0;
+    private int LibraryRootCount => CoveLibraryPort.ReadLibraryRoots(_coveConfig).Count;
 
     public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
     {
