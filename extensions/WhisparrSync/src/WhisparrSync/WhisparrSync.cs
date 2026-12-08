@@ -119,11 +119,11 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<IBackstopPass>(services => new BackstopPass(
             services.GetRequiredService<WhisparrAccess>(),
             services.GetRequiredService<OptionsWriteGate>(),
-            services.GetRequiredService<IImportCore>(),
+            services.GetRequiredService<ImportCore>(),
             services.GetRequiredService<TimeProvider>(),
             services.GetRequiredService<FollowUpScanCoalescer>(),
             services.GetRequiredService<ICoveLibraryPort>()));
-        services.AddScoped<IImportCore>(services => new ImportCore(
+        services.AddScoped(services => new ImportCore(
             services.GetRequiredService<IReportedRootPort>(),
             services.GetRequiredService<ICoveLibraryPort>(),
             new ImportFilesystem(

@@ -127,7 +127,7 @@ public sealed partial class WhisparrSync
                 return ImportEventOutcome.Accepted;
             }
 
-            await services.GetRequiredService<IImportCore>()
+            await services.GetRequiredService<ImportCore>()
                 .IngestAsync(candidate, ct)
                 .ConfigureAwait(false);
             return ImportEventOutcome.Accepted;

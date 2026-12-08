@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -14,26 +13,28 @@ using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 namespace WhisparrSync.Tests.Import;
 
 // This is the one route Cove admits without a permission, so every assertion here is about what a
-// caller who has not authenticated can reach. A path that reaches no call on the recording core
-// reached the ingest not at all.
+// caller who has not authenticated can reach. The ingest is the real one, so a path that hands the
+// recording library nothing registered nothing.
 public sealed class CallbackBodyTests
 {
     private const string StoredSecret = "the-stored-secret";
+    private const string DeliveredPath =
+        "/data/lib2/moved-scene/2013-06-10 - La Pequena Fugitiva.mp4";
 
     [Theory]
     [InlineData("not-the-stored-secret")]
     [InlineData(null)]
     public async Task ASecretThatIsNotTheStoredOneIsRefusedWithoutTheBodyBeingRead(string? secret)
     {
-        var core = new RecordingImportCore();
+        var library = Library();
         var body = new WatchedStream(Captured());
 
-        var answered = await CallbackAsync(Request(body, secret), core);
+        var answered = await CallbackAsync(Request(body, secret), library);
 
         Assert.Equal(401, StatusOf(answered));
         Assert.Equal(0, body.BytesRead);
         Assert.False(body.WasRead, "the request body was read before the secret was compared");
-        Assert.Empty(core.Ingested);
+        Assert.Empty(library.Imported);
     }
 
     // Concurrently rather than in sequence: the secret is read per request through a shared scope
@@ -42,8 +43,8 @@ public sealed class CallbackBodyTests
     [Fact]
     public async Task TwoConcurrentWrongSecretDeliveriesAreBothRefusedAndNeitherReachesTheIngest()
     {
-        var core = new RecordingImportCore();
-        await using var services = Container(core);
+        var library = Library();
+        await using var services = Container(library);
 
         var scopes = services.GetRequiredService<IServiceScopeFactory>();
         var bodies = new[] { new WatchedStream(Captured()), new WatchedStream(Captured()) };
@@ -53,7 +54,7 @@ public sealed class CallbackBodyTests
 
         Assert.All(answers, answered => Assert.Equal(401, StatusOf(answered)));
         Assert.All(bodies, body => Assert.False(body.WasRead));
-        Assert.Empty(core.Ingested);
+        Assert.Empty(library.Imported);
     }
 
     // The bound is asserted on how much was read, not on the answer: a handler that read the whole
@@ -62,7 +63,7 @@ public sealed class CallbackBodyTests
     [Fact]
     public async Task ABodyPastTheCapIsRefusedWithoutBeingMaterialised()
     {
-        var core = new RecordingImportCore();
+        var library = Library();
         var cap = global::WhisparrSync.WhisparrSync.MaxCallbackBodyBytes;
         var oversized = new byte[cap * 4];
         Array.Fill(oversized, (byte)' ');
@@ -70,28 +71,28 @@ public sealed class CallbackBodyTests
 
         // No declared length, so the cap has to be enforced by the read itself rather than by a
         // header a caller controls.
-        var answered = await CallbackAsync(Request(body, StoredSecret, declareLength: false), core);
+        var answered = await CallbackAsync(Request(body, StoredSecret, declareLength: false), library);
 
         Assert.Equal(400, StatusOf(answered));
         Assert.True(
             body.BytesRead <= cap + 1,
             $"{body.BytesRead} bytes were read against a cap of {cap}");
-        Assert.Empty(core.Ingested);
+        Assert.Empty(library.Imported);
     }
 
     [Fact]
     public async Task ADeclaredLengthPastTheCapIsRefusedBeforeTheStreamIsTouched()
     {
-        var core = new RecordingImportCore();
+        var library = Library();
         var body = new WatchedStream(Captured());
         var request = Request(body, StoredSecret);
         request.Request.ContentLength = global::WhisparrSync.WhisparrSync.MaxCallbackBodyBytes + 1;
 
-        var answered = await CallbackAsync(request, core);
+        var answered = await CallbackAsync(request, library);
 
         Assert.Equal(400, StatusOf(answered));
         Assert.False(body.WasRead);
-        Assert.Empty(core.Ingested);
+        Assert.Empty(library.Imported);
     }
 
     [Theory]
@@ -102,13 +103,13 @@ public sealed class CallbackBodyTests
     [InlineData("")]
     public async Task ABodyThatIsNotAJsonObjectIsRefused(string body)
     {
-        var core = new RecordingImportCore();
+        var library = Library();
 
         var answered = await CallbackAsync(
-            Request(new WatchedStream(Encoding.UTF8.GetBytes(body)), StoredSecret), core);
+            Request(new WatchedStream(Encoding.UTF8.GetBytes(body)), StoredSecret), library);
 
         Assert.Equal(400, StatusOf(answered));
-        Assert.Empty(core.Ingested);
+        Assert.Empty(library.Imported);
     }
 
     // The positive control for every refusal above: without it each 401 and 400 could equally mean the
@@ -116,44 +117,44 @@ public sealed class CallbackBodyTests
     [Fact]
     public async Task AnAuthenticatedImportDeliveryReachesTheIngestAndTheAnswerNamesNoPath()
     {
-        var core = new RecordingImportCore();
+        var library = Library();
 
         var answered = await CallbackAsync(
-            Request(new WatchedStream(Captured()), StoredSecret), core);
+            Request(new WatchedStream(Captured()), StoredSecret), library);
 
         Assert.Equal(200, StatusOf(answered));
         var acknowledgement = ValueOf<ImportAcknowledgement>(answered);
         Assert.Equal(ImportEventOutcome.Accepted, acknowledgement.Outcome);
         Assert.Equal(CallbackSecretPosition.OutOfBand, acknowledgement.SecretPosition);
 
-        var ingested = Assert.Single(core.Ingested);
-        Assert.Equal(MetadataSource.StashDb, ingested.Source);
-        Assert.Equal("ddad979c-1e3f-4df1-9581-5c2c94923ffe", ingested.RemoteId);
-        Assert.Equal(2000000, ingested.ReportedSize);
+        Assert.Equal((DeliveredPath, (int?)null), Assert.Single(library.Imported));
+        Assert.Equal(
+            (1, "https://stashdb.org/graphql", "ddad979c-1e3f-4df1-9581-5c2c94923ffe"),
+            Assert.Single(library.Stamped));
     }
 
     [Fact]
     public async Task AnEventTypeThisProductDoesNotActOnReachesNoIngest()
     {
-        var core = new RecordingImportCore();
+        var library = Library();
         var body = Encoding.UTF8.GetBytes(
             Encoding.UTF8.GetString(Captured()).Replace("\"Download\"", "\"Grab\"", StringComparison.Ordinal));
 
-        var answered = await CallbackAsync(Request(new WatchedStream(body), StoredSecret), core);
+        var answered = await CallbackAsync(Request(new WatchedStream(body), StoredSecret), library);
 
         Assert.Equal(200, StatusOf(answered));
         Assert.Equal(ImportEventOutcome.Ignored, ValueOf<ImportAcknowledgement>(answered).Outcome);
-        Assert.Empty(core.Ingested);
+        Assert.Empty(library.Imported);
     }
 
     [Fact]
     public async Task ADeliveryRecordsItsSecretPositionOnTheStoredConnection()
     {
-        var core = new RecordingImportCore();
+        var library = Library();
         var options = await SeededAsync(storeConnection: true);
 
         var answered = await CallbackAsync(
-            Request(new WatchedStream(Captured()), StoredSecret), core, options);
+            Request(new WatchedStream(Captured()), StoredSecret), library, options);
 
         Assert.Equal(200, StatusOf(answered));
         var stored = await options.LoadAsync(TestCt);
@@ -166,19 +167,18 @@ public sealed class CallbackBodyTests
     [Fact]
     public async Task ADeliveryWithNoStoredConnectionRecordsNothingAndIsStillIngested()
     {
-        var core = new RecordingImportCore();
+        var library = Library();
         var options = await SeededAsync(storeConnection: false);
 
         var answered = await CallbackAsync(
             Request(new WatchedStream(Captured()), StoredSecret),
-            core,
+            library,
             options,
             new RecordingCredentialPort());
 
         Assert.Equal(200, StatusOf(answered));
-        var ingested = Assert.Single(core.Ingested);
-        Assert.Null(ingested.Source);
-        Assert.Null(ingested.RemoteId);
+        Assert.Equal((DeliveredPath, (int?)null), Assert.Single(library.Imported));
+        Assert.Empty(library.Stamped);
 
         var stored = await options.LoadAsync(TestCt);
         Assert.Null(stored.Connection);
@@ -204,19 +204,23 @@ public sealed class CallbackBodyTests
 
     private static async Task<IResult> CallbackAsync(
         HttpContext http,
-        RecordingImportCore core,
+        RecordingLibrary library,
         OptionsStore? options = null,
         RecordingCredentialPort? credentials = null)
     {
-        await using var services = Container(core, options, credentials);
+        await using var services = Container(library, options, credentials);
         return await global::WhisparrSync.WhisparrSync.CallbackAsync(
             http, services.GetRequiredService<IServiceScopeFactory>(), NullLogger.Instance, TestCt);
     }
 
     // The instance answers which source it reads once per delivery, so each container is handed a
     // client queued for one read.
+    // The delivered file is present at the size the delivery reports, under a root the instance and
+    // the library spell alike.
+    private static RecordingLibrary Library() => new(reached: true, ["/data"]);
+
     private static ServiceProvider Container(
-        RecordingImportCore core,
+        RecordingLibrary library,
         OptionsStore? options = null,
         RecordingCredentialPort? credentials = null)
         => new ServiceCollection()
@@ -231,7 +235,16 @@ public sealed class CallbackBodyTests
                 Sources = new MetadataSourcePort(NullLogger.Instance),
             })
             .AddSingleton<OptionsWriteGate>()
-            .AddScoped<IImportCore>(_ => core)
+            .AddScoped(services => new ImportCore(
+                new CountingInstanceRoots(["/data"]),
+                library,
+                new ImportFilesystem(new PresentPaths(2000000), new InMemoryTreeLinks()),
+                new OptionsWriting(
+                    services.GetRequiredService<OptionsStore>(),
+                    services.GetRequiredService<OptionsWriteGate>()),
+                new FollowUpScanCoalescer(TimeProvider.System, NullLogger.Instance),
+                TimeProvider.System,
+                NullLogger.Instance))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
 
     private static DefaultHttpContext Request(
@@ -320,18 +333,5 @@ public sealed class CallbackBodyTests
 
         public Task<string> EnsureAsync(DateTimeOffset nowUtc, CancellationToken ct)
             => Task.FromResult(StoredSecret);
-    }
-
-    // The arguments are recorded rather than a count: a count answers whether the ingest ran, and the
-    // question a refusal has to answer is what it would have been asked to do.
-    private sealed class RecordingImportCore : IImportCore
-    {
-        public List<ImportCandidate> Ingested { get; } = [];
-
-        public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
-        {
-            Ingested.Add(candidate);
-            return Task.FromResult(ImportOutcome.Imported);
-        }
     }
 }

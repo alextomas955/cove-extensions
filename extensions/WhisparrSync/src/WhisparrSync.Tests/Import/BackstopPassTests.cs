@@ -39,7 +39,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.FirstConnect, result.Outcome);
-        Assert.Empty(pass.Core.Ingested);
+        Assert.Empty(pass.Library.Imported);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
         Assert.Equal([1], pass.Client.Histories.Select(call => call.Page));
     }
@@ -68,7 +68,7 @@ public sealed class BackstopPassTests
         await pass.RunAsync();
 
         Assert.Equal([1, 2, 3], pass.Client.Histories.Select(call => call.Page));
-        Assert.Equal((2 * BackstopPass.PageSize) + 26, pass.Core.Ingested.Count);
+        Assert.Equal((2 * BackstopPass.PageSize) + 26, pass.Library.Imported.Count);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class BackstopPassTests
 
         await pass.RunAsync();
 
-        Assert.Empty(pass.Core.Ingested);
+        Assert.Empty(pass.Library.Imported);
         Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
@@ -142,7 +142,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
-        Assert.Equal(3, pass.Core.Ingested.Count);
+        Assert.Equal(3, pass.Library.Imported.Count);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
@@ -194,9 +194,9 @@ public sealed class BackstopPassTests
 
         await pass.RunAsync();
 
-        Assert.Equal(3, pass.Core.Ingested.Count);
+        Assert.Equal(3, pass.Library.Imported.Count);
         Assert.Equal(
-            pass.Core.Ingested.Select(candidate => candidate.ReportedPath).Order(),
+            pass.Library.Imported.Select(import => import.Path).Order(),
             Assert.Single(pass.Library.Scans).Order());
     }
 
@@ -223,7 +223,8 @@ public sealed class BackstopPassTests
 
         await pass.RunAsync();
 
-        Assert.Equal(SceneIdentifier, Assert.Single(pass.Core.Ingested).RemoteId);
+        Assert.Single(pass.Library.Imported);
+        Assert.Equal(SceneIdentifier, Assert.Single(pass.Library.Stamped).RemoteId);
     }
 
     // Every record is identified in the source the instance reads, so a pass that could not learn it
@@ -254,7 +255,8 @@ public sealed class BackstopPassTests
 
         await pass.RunAsync();
 
-        Assert.Null(Assert.Single(pass.Core.Ingested).RemoteId);
+        Assert.Single(pass.Library.Imported);
+        Assert.Empty(pass.Library.Stamped);
     }
 
     [Fact]
@@ -265,7 +267,7 @@ public sealed class BackstopPassTests
 
         await pass.RunAsync();
 
-        Assert.Equal(2, pass.Core.Ingested.Count);
+        Assert.Equal(2, pass.Library.Imported.Count);
     }
 
     // Importing from an order the walk does not understand is how a bulk replay starts, so the pass
@@ -280,7 +282,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.RefusedPageOrder, result.Outcome);
-        Assert.Empty(pass.Core.Ingested);
+        Assert.Empty(pass.Library.Imported);
         Assert.Null(result.Watermark);
         Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
@@ -335,7 +337,7 @@ public sealed class BackstopPassTests
         var walked = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, walked.Outcome);
-        Assert.Empty(pass.Core.Ingested);
+        Assert.Empty(pass.Library.Imported);
         Assert.Equal(0, (await pass.StoredAsync()).ImportHealth.ConsecutiveFailures);
     }
 
@@ -403,8 +405,8 @@ public sealed class BackstopPassTests
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
         Assert.Equal(
-            [.. History(0, 61).Select(record => PathOf(record.Id))],
-            pass.Core.Ingested.Select(candidate => candidate.ReportedPath));
+            [.. History(0, 61).Select(record => LibraryPathOf(record.Id))],
+            pass.Library.Imported.Select(import => import.Path));
     }
 
     // A bulk import of more than one page of records at one instant produces two pages with the same
@@ -422,7 +424,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
-        Assert.Equal(2 * BackstopPass.PageSize, pass.Core.Ingested.Count);
+        Assert.Equal(2 * BackstopPass.PageSize, pass.Library.Imported.Count);
     }
 
     // The streak tells one bad pass from a channel that is stuck. Past the point where it has said
@@ -461,7 +463,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.RefusedUnreadableAnswer, result.Outcome);
-        Assert.Empty(pass.Core.Ingested);
+        Assert.Empty(pass.Library.Imported);
     }
 
     // The mark means history up to here has been read, so a record that could not be taken is not a
@@ -474,12 +476,14 @@ public sealed class BackstopPassTests
         var mark = Noon.AddMinutes(-5);
         var pass = new Pass(mark);
         pass.Answering(PageOfDistinctPaths(3));
-        pass.Core.ThrowFor("/whisparr-media/scene1.mp4", new InvalidOperationException());
+        pass.Paths.ThrowFor("/data/scene1.mp4", new InvalidOperationException());
 
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
-        Assert.Equal(3, pass.Core.Ingested.Count);
+        Assert.Equal(
+            ["/data/scene0.mp4", "/data/scene2.mp4"],
+            pass.Library.Imported.Select(import => import.Path).Order());
         Assert.Equal(1, result.Contained);
         Assert.Equal(Noon, result.Watermark);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
@@ -495,7 +499,7 @@ public sealed class BackstopPassTests
     {
         var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageOfDistinctPaths(3));
-        pass.Core.ThrowForEverything(new FileNotFoundException());
+        pass.Paths.ThrowForEverything(new FileNotFoundException());
 
         var result = await pass.RunAsync();
 
@@ -518,7 +522,7 @@ public sealed class BackstopPassTests
 
         var result = await pass.RunAsync();
 
-        Assert.Equal(3, pass.Core.Ingested.Count);
+        Assert.Equal(3, pass.Library.Imported.Count);
         Assert.Equal(0, result.Contained);
         var health = (await pass.StoredAsync()).ImportHealth;
         Assert.Equal(0, health.RecordsContained);
@@ -532,7 +536,7 @@ public sealed class BackstopPassTests
     {
         var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageOfDistinctPaths(3), Page([Noon.AddMinutes(2), Noon.AddMinutes(1)]));
-        pass.Core.ThrowForEverything(new FileNotFoundException());
+        pass.Paths.ThrowForEverything(new FileNotFoundException());
 
         var first = await pass.RunAsync();
         var second = await pass.RunAsync();
@@ -550,7 +554,7 @@ public sealed class BackstopPassTests
     {
         var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageOfDistinctPaths(3), Page([Noon.AddMinutes(2), Noon.AddMinutes(1)]));
-        pass.Core.ThrowFor("/whisparr-media/scene0.mp4", new InvalidOperationException());
+        pass.Paths.ThrowFor("/data/scene0.mp4", new InvalidOperationException());
 
         var first = await pass.RunAsync();
         var second = await pass.RunAsync();
@@ -571,7 +575,7 @@ public sealed class BackstopPassTests
         var result = await pass.RunAsync();
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
-        Assert.Empty(pass.Core.Ingested);
+        Assert.Empty(pass.Library.Imported);
     }
 
     [Fact]
@@ -626,8 +630,8 @@ public sealed class BackstopPassTests
         few.Answering(Page(Descending(3)));
         var overThree = await few.RunAsync();
 
-        Assert.Equal(20 * BackstopPass.PageSize, many.Core.Ingested.Count);
-        Assert.Equal(3, few.Core.Ingested.Count);
+        Assert.Equal(20 * BackstopPass.PageSize, many.Library.Imported.Count);
+        Assert.Equal(3, few.Library.Imported.Count);
         Assert.Equal(Serialized(overThree), Serialized(overAThousand));
     }
 
@@ -671,6 +675,9 @@ public sealed class BackstopPassTests
 
     private static string PathOf(int id)
         => string.Create(CultureInfo.InvariantCulture, $"/whisparr-media/scene{id}.mp4");
+
+    private static string LibraryPathOf(int id)
+        => string.Create(CultureInfo.InvariantCulture, $"/data/scene{id}.mp4");
 
     private static WhisparrResponse PageOf(IEnumerable<(int Id, DateTimeOffset Instant)> records)
     {
@@ -810,9 +817,7 @@ public sealed class BackstopPassTests
 
         public RecordingLibrary Library { get; } = new(reached: true, ["/data"]);
 
-        public RecordingImportCore Core => _core ??= new(FollowUp, Library);
-
-        private RecordingImportCore? _core;
+        public PresentPaths Paths { get; } = new();
 
         public void Answering(params WhisparrResponse[] pages)
             => Client.Answering(nameof(IWhisparrClient.ReadHistoryAsync), pages);
@@ -837,7 +842,14 @@ public sealed class BackstopPassTests
                         Sources = new MetadataSourcePort(NullLogger.Instance),
                     },
                     Gate,
-                    Core,
+                    new ImportCore(
+                        new CountingInstanceRoots(["/whisparr-media"]),
+                        Library,
+                        new ImportFilesystem(Paths, new InMemoryTreeLinks()),
+                        new OptionsWriting(_options, Gate),
+                        FollowUp,
+                        new FixedClock(Now),
+                        NullLogger.Instance),
                     new FixedClock(Now),
                     FollowUp,
                     Library)
@@ -893,33 +905,6 @@ public sealed class BackstopPassTests
             }
 
             return await base.ReadHistoryAsync(page, pageSize, ct).ConfigureAwait(false);
-        }
-    }
-
-    // It notes each import into the coalescer as the real core does.
-    private sealed class RecordingImportCore(FollowUpScanCoalescer followUp, ICoveLibraryPort library)
-        : IImportCore
-    {
-        private readonly Dictionary<string, Exception> _raised = [];
-        private Exception? _raisedForEverything;
-
-        public List<ImportCandidate> Ingested { get; } = [];
-
-        public void ThrowFor(string path, Exception failure) => _raised[path] = failure;
-
-        public void ThrowForEverything(Exception failure) => _raisedForEverything = failure;
-
-        public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
-        {
-            Ingested.Add(candidate);
-            var failure = _raisedForEverything ?? _raised.GetValueOrDefault(candidate.ReportedPath);
-            if (failure is not null)
-            {
-                return Task.FromException<ImportOutcome>(failure);
-            }
-
-            followUp.NoteImported(candidate.ReportedPath, library);
-            return Task.FromResult(ImportOutcome.Imported);
         }
     }
 
