@@ -42,6 +42,19 @@ internal static class WhisparrPayloadReader
     internal static string? Text(JsonObject row, string field)
         => row[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
+    // Null where the member is absent or blank. A JSON number renders as its invariant text, so a
+    // body spelling one as a number and another as a string reaches the caller in one form.
+    internal static string? RenderedText(JsonObject? parent, string member)
+    {
+        if (parent?[member] is not JsonValue value)
+        {
+            return null;
+        }
+
+        var rendered = value.TryGetValue<string>(out var text) ? text : value.ToString();
+        return string.IsNullOrWhiteSpace(rendered) ? null : rendered;
+    }
+
     internal static bool? Flag(JsonObject row, string field)
         => row[field] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
 
@@ -131,18 +144,8 @@ internal static class WhisparrPayloadReader
         return Identifier(record["movie"] as JsonObject, "foreignId");
     }
 
-    // A number renders as its invariant text, so an identifier carried as a JSON number or a JSON
-    // string reaches the core in one form, and through the guard.
     private static string? Identifier(JsonObject? owner, string member)
-    {
-        if (owner?[member] is not JsonValue value)
-        {
-            return null;
-        }
-
-        return RemoteIdGuard.Identifying(
-            value.TryGetValue<string>(out var text) ? text : value.ToString());
-    }
+        => RemoteIdGuard.Identifying(RenderedText(owner, member));
 
     // Which monitor scope a studio's answer puts in force. This product sets no date gate on a
     // performer, so a performer answers null.
