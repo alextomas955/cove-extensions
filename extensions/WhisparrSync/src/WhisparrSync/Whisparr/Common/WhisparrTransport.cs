@@ -32,11 +32,6 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     // parse as a valid page.
     internal const long MaxResponseBytes = 8L * 1024 * 1024;
 
-    // One byte past the bound tells an answer at the bound from one over it.
-    private const long ReadCeilingBytes = MaxResponseBytes + 1;
-
-    private const int ReadChunkBytes = 64 * 1024;
-
     // How long one attempt may take before it is reported as unreachable.
     internal static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
@@ -242,7 +237,9 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
                 .ConfigureAwait(false);
             var contentType = response.Content.Headers.ContentType?.ToString();
-            var answered = await ReadWithinBoundAsync(response.Content, attempt.Token)
+            // Read here rather than by a bounding handler on this client, because the exclusions
+            // read streams its answer through the same client.
+            var answered = await BoundedBody.ReadTextAsync(response.Content, attempt.Token)
                 .ConfigureAwait(false);
 
             if (answered is null)
@@ -265,70 +262,6 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
             // about the instance.
             throw new TaskCanceledException(
                 "The request outlived the bound on one attempt.", new TimeoutException(), attempt.Token);
-        }
-    }
-
-    // Null when the answer is past the bound. Read here rather than bounded by the handler, whose
-    // own bound raises an exception whose type a refused connection shares. A body past the bound
-    // is discarded unread and never returned.
-    private static async Task<string?> ReadWithinBoundAsync(HttpContent content, CancellationToken ct)
-    {
-        var stream = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
-        {
-            using var buffered = new MemoryStream();
-            var chunk = new byte[ReadChunkBytes];
-
-            while (buffered.Length < ReadCeilingBytes)
-            {
-                var wanted = (int)Math.Min(chunk.Length, ReadCeilingBytes - buffered.Length);
-                var read = await stream.ReadAsync(chunk.AsMemory(0, wanted), ct).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    return Decode(EncodingFor(content), buffered);
-                }
-
-                await buffered.WriteAsync(chunk.AsMemory(0, read), ct).ConfigureAwait(false);
-            }
-
-            return null;
-        }
-    }
-
-    // Decoded without the encoding's preamble, which a framework-level string read also skips. A
-    // preamble left in place puts U+FEFF at the front, and every reader of a body here parses it as
-    // JSON: the parse fails and each answers null, so a BOM-prefixed instance would read as holding
-    // nothing anywhere, with nothing saying why.
-    private static string Decode(Encoding encoding, MemoryStream buffered)
-    {
-        var preamble = encoding.Preamble;
-        var buffer = buffered.GetBuffer();
-        var length = (int)buffered.Length;
-        var offset = length >= preamble.Length
-            && buffer.AsSpan(0, preamble.Length).SequenceEqual(preamble)
-                ? preamble.Length
-                : 0;
-
-        return encoding.GetString(buffer, offset, length - offset);
-    }
-
-    // The charset the answer names, which is what a framework-level string read honours. Decoding as
-    // UTF-8 unconditionally would change what a non-UTF-8 instance's answer says.
-    private static Encoding EncodingFor(HttpContent content)
-    {
-        var charset = content.Headers.ContentType?.CharSet?.Trim('"');
-        if (string.IsNullOrWhiteSpace(charset))
-        {
-            return Encoding.UTF8;
-        }
-
-        try
-        {
-            return Encoding.GetEncoding(charset);
-        }
-        catch (ArgumentException)
-        {
-            return Encoding.UTF8;
         }
     }
 }

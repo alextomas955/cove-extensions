@@ -37,36 +37,16 @@ public sealed class AnswerTooLargeException : Exception
 // so a body past the bound is discarded rather than returned.
 internal sealed class BoundedResponseHandler(long maxBytes) : DelegatingHandler
 {
-    private const int ReadChunkBytes = 64 * 1024;
-
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
-        // One byte past the bound tells an answer at the bound from one over it.
-        var ceiling = maxBytes + 1;
-        var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
+        using var buffered = await BoundedBody.ReadAsync(response.Content, maxBytes, cancellationToken)
+            .ConfigureAwait(false);
+        if (buffered is not null)
         {
-            using var buffered = new MemoryStream();
-            var chunk = new byte[ReadChunkBytes];
-
-            while (buffered.Length < ceiling)
-            {
-                var wanted = (int)Math.Min(chunk.Length, ceiling - buffered.Length);
-                var read = await stream
-                    .ReadAsync(chunk.AsMemory(0, wanted), cancellationToken)
-                    .ConfigureAwait(false);
-                if (read == 0)
-                {
-                    return WithBufferedContent(response, buffered);
-                }
-
-                await buffered
-                    .WriteAsync(chunk.AsMemory(0, read), cancellationToken)
-                    .ConfigureAwait(false);
-            }
+            return WithBufferedContent(response, buffered);
         }
 
         var answered = (int)response.StatusCode;
