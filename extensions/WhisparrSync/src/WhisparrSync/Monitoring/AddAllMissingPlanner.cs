@@ -79,11 +79,7 @@ internal static class AddAllMissingPlanner
     // The answering seam's own refusal is read before the status, because the bounded read states a
     // refusal on a success status and an empty body: an answer this product could not hold says
     // nothing about whether the scene was registered.
-    internal static SceneRegistration Classify(WhisparrResponse? answer)
-        => answer is null || answer.Refusal is not MonitorRefusalKind.None
-            ? SceneRegistration.Refused
-            : Classify(answer.StatusCode, answer.Body);
-
+    //
     // The status separates an accepted registration from a refused one and nothing else: a scene
     // the instance already holds and a well-formed identifier no provider lists answer the same
     // status and content type. Only the error code tells them apart, so reading the status alone
@@ -92,14 +88,19 @@ internal static class AddAllMissingPlanner
     // Only that member is read. The rest of the refusal document carries a full stack trace and
     // reaches no count, no log line and no wire answer. An answer nothing can be read out of is
     // refused rather than held, so a reader is not told a catalogue is complete when it is not.
-    internal static SceneRegistration Classify(int statusCode, string? body)
+    internal static SceneRegistration Classify(WhisparrResponse? answer)
     {
-        if (WhisparrResponse.OutcomeOf(statusCode) == MonitorRefusalKind.None)
+        if (answer is null || answer.Refusal is not MonitorRefusalKind.None)
+        {
+            return SceneRegistration.Refused;
+        }
+
+        if (WhisparrResponse.OutcomeOf(answer.StatusCode) == MonitorRefusalKind.None)
         {
             return SceneRegistration.Registered;
         }
 
-        return NamesASceneAlreadyHeld(body) ? SceneRegistration.AlreadyHeld : SceneRegistration.Refused;
+        return NamesASceneAlreadyHeld(answer.Body) ? SceneRegistration.AlreadyHeld : SceneRegistration.Refused;
     }
 
     // A cancellation classifies the run as cancelled, never failed, and what was registered before
