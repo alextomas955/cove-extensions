@@ -1,3 +1,4 @@
+using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -38,9 +39,16 @@ public sealed class RegisteredAtItsOwnFolderTests
                 .ContainsKey("path"));
 
     // The schema a studio is registered under declares no path member at all, so a folder is not
-    // expressible there and is never composed for one.
+    // expressible there and is never composed for one, even when the defaults carry one.
     [Fact]
-    public void TheStudioSchemaDeclaresNoPath()
-        => Assert.Null(
-            typeof(global::Whisparr5.Net.Model.StudioResource).GetProperty("Path"));
+    public void AStudioAddNamesNoPathEvenGivenAFolder()
+    {
+        Assert.False(
+            ComposedBody.Of(WhisparrBodyProjector.AddStudio(
+                    SceneForeignId, MonitorScope.FutureScenes, AtItsOwnFolder, DateTimeOffset.UnixEpoch))
+                .ContainsKey("path"));
+        Assert.False(
+            ComposedBody.Of(WhisparrBodyProjector.TrackStudio(SceneForeignId, AtItsOwnFolder))
+                .ContainsKey("path"));
+    }
 }
