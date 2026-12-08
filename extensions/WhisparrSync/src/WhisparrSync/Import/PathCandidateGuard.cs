@@ -221,19 +221,17 @@ public static class PathCandidateGuard
             .OrderByDescending(root => Normalize(root).Length)
             .FirstOrDefault();
 
-    // The part of the path below the root, or null when it is not under it. The prefix carries a
-    // trailing separator, so a sibling whose name starts with the root's is not matched.
+    // The part of the path below the root, or null when it is not under it.
     // Compared case-insensitively: both strings come from the same instance describing its own
     // filesystem, so a difference of case is a difference of spelling and not of folder.
     internal static string? TailBelow(string path, string root)
     {
-        var normalizedRoot = Normalize(root);
-        if (normalizedRoot.Length == 0)
+        if (Normalize(root).Length == 0)
         {
             return null;
         }
 
-        var prefix = normalizedRoot.EndsWith('/') ? normalizedRoot : normalizedRoot + "/";
+        var prefix = PrefixOf(root);
         var normalizedPath = Normalize(path);
         return normalizedPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
             ? normalizedPath[prefix.Length..]
@@ -273,6 +271,10 @@ public static class PathCandidateGuard
         var slashed = path.Replace('\\', '/').Trim();
         return slashed.Length > 1 ? slashed.TrimEnd('/') : slashed;
     }
+
+    // What every path under the root starts with. The trailing separator keeps a sibling whose name
+    // begins with the root's own name out of the match.
+    internal static string PrefixOf(string root) => Normalize(root).TrimEnd('/') + "/";
 
     // Collapses current- and parent-directory segments over the string, not through the platform's
     // resolver, which anchors a path to the running process's drive and working directory.

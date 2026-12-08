@@ -83,7 +83,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         [EnumeratorCancellation] CancellationToken ct)
     {
         var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
-        var prefix = PathCandidateGuard.Normalize(coveRoot).TrimEnd('/') + "/";
+        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
 
         var carried = db.Set<VideoFile>()
             .AsNoTracking()

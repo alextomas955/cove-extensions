@@ -1,3 +1,4 @@
+using WhisparrSync.Import;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -110,7 +111,7 @@ internal sealed class RecordingTreeLinkPort : ITreeLinkPort
     {
         Calls.Add(new TreeLinkCall("folders", folder));
 
-        var prefix = TreePathSpelling.PrefixOf(folder);
+        var prefix = PathCandidateGuard.PrefixOf(folder);
 
         return _placed.Keys
             .Select(path => Below(path, prefix))

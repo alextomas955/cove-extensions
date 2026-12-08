@@ -1,3 +1,4 @@
+using WhisparrSync.Import;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -78,7 +79,7 @@ internal sealed class InMemoryTreeLinks : ITreeLinkPort
 
     public IEnumerable<string> FoldersIn(string folder)
     {
-        var prefix = TreePathSpelling.PrefixOf(folder);
+        var prefix = PathCandidateGuard.PrefixOf(folder);
 
         return [.. _folders
             .Concat(_links.Keys)
