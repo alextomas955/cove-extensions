@@ -155,8 +155,8 @@ public sealed partial class WhisparrSync
             return null;
         }
 
-        var answered = await HeldCatalogueAsync(
-            owning, foreignId, target, source, cache, log, ct).ConfigureAwait(false);
+        var answered = await cache.ReadAsync(
+            target.Binding, target.Instance, source, owning, foreignId, log, ct).ConfigureAwait(false);
         if (answered.Scenes is not { } scenes)
         {
             // An instance holding no entry for the entity holds no row for a scene under it, which
@@ -195,45 +195,6 @@ public sealed partial class WhisparrSync
             ? new MissingSceneActionResult(
                 MissingSceneState.Monitored, MissingSceneActionRefusal.None)
             : NothingWasSent(MissingSceneActionRefusal.InstanceRefused);
-    }
-
-    // The instance's own list for one entity, held briefly so a page turn and a mark share one read.
-    // The read raises where no whole answer arrived rather than answering a refusal, so the failure
-    // is contained here and reported as not read.
-    private static async Task<WhisparrEntityCatalogue> HeldCatalogueAsync(
-        WhisparrEntityKind owning,
-        string foreignId,
-        MonitoringTarget target,
-        MetadataSource source,
-        InstanceCatalogueCache cache,
-        ILogger log,
-        CancellationToken ct)
-    {
-        if (cache.Held(target.Binding, source, owning, foreignId) is { } held)
-        {
-            return WhisparrEntityCatalogue.Listing(held);
-        }
-
-        WhisparrEntityCatalogue answered;
-        try
-        {
-            answered = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
-        {
-            WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
-            return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
-        }
-
-        if (answered.Scenes is { } listed)
-        {
-            cache.Hold(target.Binding, source, owning, foreignId, listed);
-        }
-
-        return answered;
     }
 
     // The one verb on this surface that can make an instance download. The command names the

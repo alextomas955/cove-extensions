@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
@@ -63,6 +64,44 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         {
             _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), scenes);
         }
+    }
+
+    // The instance's own list for one entity, answered from the slot where it holds that list. The
+    // read raises where no whole answer arrived, so the failure is contained here and answered as not
+    // reached.
+    internal async Task<WhisparrEntityCatalogue> ReadAsync(
+        WhisparrBinding binding,
+        IWhisparrClient instance,
+        MetadataSource source,
+        WhisparrEntityKind kind,
+        string foreignId,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (Held(binding, source, kind, foreignId) is { } held)
+        {
+            return WhisparrEntityCatalogue.Listing(held);
+        }
+
+        WhisparrEntityCatalogue answered;
+        try
+        {
+            answered = await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (
+            failure is HttpRequestException or IOException
+            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
+            return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
+        }
+
+        if (answered.Scenes is { } scenes)
+        {
+            Hold(binding, source, kind, foreignId, scenes);
+        }
+
+        return answered;
     }
 
     /// <summary>Drops what is held, so the next read reaches the instance.</summary>

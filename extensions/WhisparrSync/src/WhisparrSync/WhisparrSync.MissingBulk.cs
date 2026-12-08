@@ -200,20 +200,9 @@ public sealed partial class WhisparrSync
             return null;
         }
 
-        WhisparrEntityCatalogue catalogue;
-        try
-        {
-            catalogue = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, runCt)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !runCt.IsCancellationRequested))
-        {
-            WhisparrSyncLog.SceneStatusReadContained(_log, WhisparrSyncLog.Classify(failure));
-            return null;
-        }
-
+        var catalogue = await services.GetRequiredService<InstanceCatalogueCache>()
+            .ReadAsync(target.Binding, target.Instance, source, owning, foreignId, _log, runCt)
+            .ConfigureAwait(false);
         if (catalogue.Scenes is not { } scenes)
         {
             return null;
