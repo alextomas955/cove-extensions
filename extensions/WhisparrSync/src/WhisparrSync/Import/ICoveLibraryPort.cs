@@ -161,8 +161,6 @@ public interface ICoveLibraryPort
     /// </remarks>
     Task<IdentityResolution> ResolveByRemoteIdAsync(string endpoint, string remoteId, CancellationToken ct);
 
-    Task<bool> CarriesIdentityAsync(int videoId, string endpoint, CancellationToken ct);
-
     /// <summary>Writes one identity row for <paramref name="videoId"/>, if it carries none yet.</summary>
     /// <remarks>
     /// There is no unique constraint on the video-and-endpoint pair, so the read this performs first

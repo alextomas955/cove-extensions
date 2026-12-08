@@ -155,25 +155,19 @@ internal sealed class CoveLibraryPort(
         };
     }
 
-    public async Task<bool> CarriesIdentityAsync(int videoId, string endpoint, CancellationToken ct)
-    {
-        var stored = await db.Set<VideoRemoteId>()
-            .AsNoTracking()
-            .Where(row => row.VideoId == videoId)
-            .Select(row => row.Endpoint)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-
-        return stored.Exists(spelling => EndpointMatchGuard.SameSource(spelling, endpoint));
-    }
-
     public async Task<bool> StampIdentityAsync(
         int videoId, string endpoint, string remoteId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(endpoint);
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
 
-        if (await CarriesIdentityAsync(videoId, endpoint, ct).ConfigureAwait(false))
+        var stored = await db.Set<VideoRemoteId>()
+            .AsNoTracking()
+            .Where(row => row.VideoId == videoId)
+            .Select(row => row.Endpoint)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        if (stored.Exists(spelling => EndpointMatchGuard.SameSource(spelling, endpoint)))
         {
             return false;
         }

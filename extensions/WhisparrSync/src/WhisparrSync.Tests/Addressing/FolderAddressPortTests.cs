@@ -242,9 +242,6 @@ public sealed class FolderAddressPortTests
             string endpoint, string remoteId, CancellationToken ct)
             => throw new NotSupportedException();
 
-        public Task<bool> CarriesIdentityAsync(int videoId, string endpoint, CancellationToken ct)
-            => throw new NotSupportedException();
-
         public Task<bool> StampIdentityAsync(
             int videoId, string endpoint, string remoteId, CancellationToken ct)
             => throw new NotSupportedException();
