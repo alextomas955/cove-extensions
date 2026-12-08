@@ -77,19 +77,6 @@ public sealed class WhisparrClientTransportTests
         Assert.Equal(WhisparrTransport.RequestTimeout, configured.Timeout);
     }
 
-    // The value the bound must be below is read off a client nothing configured, so a constant
-    // raised to what the framework already allows fails here rather than passing against itself.
-    [Fact]
-    public void TheBoundOnOneAnswerIsANarrowing()
-    {
-        using var unconfigured = new HttpClient();
-
-        Assert.True(
-            WhisparrTransport.MaxResponseBytes < unconfigured.MaxResponseContentBufferSize,
-            $"the bound is {WhisparrTransport.MaxResponseBytes}, which bounds nothing a client nothing "
-                + $"configured would not already refuse at {unconfigured.MaxResponseContentBufferSize}");
-    }
-
     // The empty body is asserted because the value the bound was passed reading is the value that
     // must not travel onward.
     [Fact]

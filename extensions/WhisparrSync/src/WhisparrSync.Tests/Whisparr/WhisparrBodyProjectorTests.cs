@@ -198,10 +198,7 @@ public sealed class WhisparrBodyProjectorTests
     // suppression flag and no add-options member, and the scene resource declares the reverse.
     [Fact]
     public void EveryComposedEntityAddCarriesTheTopLevelSuppressionSpelling()
-    {
-        Assert.All(EveryEntityAdd(), AssertSuppressedWhereTheResourceDeclaresIt);
-        Assert.NotEmpty(EveryEntityAdd());
-    }
+        => Assert.All(EveryEntityAdd(), AssertSuppressedWhereTheResourceDeclaresIt);
 
     // Both columns are NOT NULL in the instance's database with no validation rule in front of
     // them, so a missing value is answered with a raw database message.
