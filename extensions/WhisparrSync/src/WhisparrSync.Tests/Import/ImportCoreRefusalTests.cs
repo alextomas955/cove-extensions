@@ -79,10 +79,10 @@ public sealed class ImportCoreRefusalTests
         Assert.Equal(afterFirst, ingest.Store.SetCallCount);
     }
 
-    // One write, not none: an import records that the channel worked. What it must not do is put a line
-    // under a root whose delivery succeeded.
+    // A success under a root with no line changes nothing stored, so an import costs no write. What it
+    // must not do is put a line under a root whose delivery succeeded.
     [Fact]
-    public async Task ASuccessForARootWithNoLineAddsNoLineAndWritesOnlyTheHealth()
+    public async Task ASuccessForARootWithNoLineAddsNoLineAndWritesNothing()
     {
         var ingest = new Ingest();
         ingest.Paths.Present["/data/scene.mp4"] = ReportedSize;
@@ -90,7 +90,7 @@ public sealed class ImportCoreRefusalTests
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
 
         Assert.Empty((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
-        Assert.Equal(1, ingest.Store.SetCallCount);
+        Assert.Equal(0, ingest.Store.SetCallCount);
     }
 
     // Nothing about that state is a root the user misconfigured, and a line under one sends them to a
@@ -168,7 +168,6 @@ public sealed class ImportCoreRefusalTests
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
                     new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
-                    TimeProvider.System,
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(MetadataSource.StashDb, path, ReportedSize, null),

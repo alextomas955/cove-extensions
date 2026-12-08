@@ -211,7 +211,6 @@ public sealed class FollowUpScanCoalescerTests
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
                     FollowUp,
-                    Clock,
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(

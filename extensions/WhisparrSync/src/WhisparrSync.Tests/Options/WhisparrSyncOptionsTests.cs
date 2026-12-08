@@ -460,23 +460,6 @@ public sealed class WhisparrSyncOptionsTests
             connection.RecordedVersion?.Length);
     }
 
-    // A failure text is shortened where it is stored, so one exception message cannot make the
-    // whole blob the host serves in one piece too large to serve.
-    [Fact]
-    public void ARecordedFailureTextIsShortenedWhereItIsStored()
-    {
-        var health = new ImportHealthAggregate
-        {
-            LastError = new string('x', ImportHealthAggregate.LastErrorMaxLength * 4),
-        };
-
-        Assert.Equal(ImportHealthAggregate.LastErrorMaxLength, health.LastError.Length);
-
-        // Shortening the already-shortened text yields the same record, which is what keeps a
-        // round-trip through the store equal to what went into it.
-        Assert.Equal(health, new ImportHealthAggregate { LastError = health.LastError });
-    }
-
     // The API key has no home in this record. It is in a table this extension owns, so the host's
     // bulk extension-data route has nothing of it to return.
     [Fact]
@@ -508,11 +491,8 @@ public sealed class WhisparrSyncOptionsTests
         BackstopIntervalSeconds = 600,
         ImportHealth = new ImportHealthAggregate
         {
-            LastWorkedAtUtc = ReachableAt,
-            LastFailedAtUtc = VerifiedAt,
-            LastError = "the path named in the delivery is under no library root",
-            ConsecutiveFailures = 3,
-            BackstopPositionLost = true,
+            RecordsContained = 3,
+            LastContainedAtUtc = ReachableAt,
         },
         InstanceSettings = new()
         {

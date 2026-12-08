@@ -25,8 +25,6 @@ public sealed class OptionsWriteGateTests
     // somewhere the store cannot see.
     private static readonly TimeSpan Lapse = TimeSpan.FromMilliseconds(500);
 
-    private static readonly DateTimeOffset WorkedAt = new(2026, 2, 3, 4, 5, 6, TimeSpan.Zero);
-
     // The final blob is the subject, not a call count. A gate that serialised the saves and still
     // let the second one carry a value read before the first would satisfy any count.
     [Fact]
@@ -179,8 +177,8 @@ public sealed class OptionsWriteGateTests
         Assert.Equal(UpgradeBehavior.Add, after.UpgradeBehavior);
     }
 
-    // The fold writes an instant that always differs, so the equal-value short circuit never stands
-    // in for the refusal.
+    // The fold writes a value the defaults do not hold, so the equal-value short circuit never
+    // stands in for the refusal.
     [Fact]
     public async Task AMutationOnABlobTheModelCannotBindIsNotSavedOverIt()
     {
@@ -191,13 +189,13 @@ public sealed class OptionsWriteGateTests
         using var gate = new OptionsWriteGate(log);
         var writes = store.SetCallCount;
 
-        var answered = await gate.MutateAsync(options, RecordAnImport, TestCt);
+        var answered = await gate.MutateAsync(options, CountAContainedRecord, TestCt);
 
         var persisted = await store.GetAsync(OptionsStore.Key, TestCt);
         Assert.Contains(StoredWatermark, persisted);
         Assert.Equal(UnbindableBlob, persisted);
         Assert.Equal(writes, store.SetCallCount);
-        Assert.Null(answered.ImportHealth.LastWorkedAtUtc);
+        Assert.Equal(0, answered.ImportHealth.RecordsContained);
         Assert.Equal(1, log.Refusals);
     }
 
@@ -211,18 +209,18 @@ public sealed class OptionsWriteGateTests
         var log = new CountingLogger();
         using var gate = new OptionsWriteGate(log);
 
-        var answered = await gate.MutateAsync(options, RecordAnImport, TestCt);
+        var answered = await gate.MutateAsync(options, CountAContainedRecord, TestCt);
 
-        Assert.Equal(WorkedAt, answered.ImportHealth.LastWorkedAtUtc);
+        Assert.Equal(1, answered.ImportHealth.RecordsContained);
         Assert.Equal(1, store.SetCallCount);
         var reloaded = await options.LoadAsync(TestCt);
-        Assert.Equal(WorkedAt, reloaded.ImportHealth.LastWorkedAtUtc);
+        Assert.Equal(1, reloaded.ImportHealth.RecordsContained);
         Assert.Equal(0, log.Refusals);
     }
 
-    // The fold the import channel runs on every successful import.
-    private static WhisparrSyncOptions RecordAnImport(WhisparrSyncOptions stored)
-        => stored with { ImportHealth = stored.ImportHealth with { LastWorkedAtUtc = WorkedAt } };
+    // The fold a backstop pass runs when it could not take a record.
+    private static WhisparrSyncOptions CountAContainedRecord(WhisparrSyncOptions stored)
+        => stored with { ImportHealth = stored.ImportHealth with { RecordsContained = 1 } };
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 

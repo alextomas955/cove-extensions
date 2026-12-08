@@ -75,30 +75,22 @@ internal sealed class BackstopPass(
         if (walk.Outcome == BackstopPassOutcome.FirstConnect)
         {
             // A mark is written even against an instance with no history, or every later pass is
-            // another first connect. Records before this mark are never replayed, so the
-            // position-lost flag is raised in the same fold that clears the failures.
+            // another first connect.
             await RecordWalkedAsync(
-                walkedAddress,
-                walk.Watermark ?? clock.GetUtcNow(),
-                positionLost: true,
-                walk.Contained,
-                ct)
+                walkedAddress, walk.Watermark ?? clock.GetUtcNow(), walk.Contained, ct)
                 .ConfigureAwait(false);
         }
         else if (walk.Outcome == BackstopPassOutcome.Walked)
         {
-            // Recorded even with no watermark to write. The pass still reached, authenticated
-            // against and read the instance, which is what the health half reports; the mark stays
-            // where it was.
-            await RecordWalkedAsync(
-                walkedAddress, walk.Watermark, positionLost: false, walk.Contained, ct)
+            // Recorded even with no watermark to write, so the records the walk contained are
+            // counted; the mark stays where it was.
+            await RecordWalkedAsync(walkedAddress, walk.Watermark, walk.Contained, ct)
                 .ConfigureAwait(false);
         }
         else if (IsRefusal(walk.Outcome))
         {
             WhisparrSyncLog.BackstopPassRefused(
                 whisparr.Log, walk.Outcome, binding.BaseAddress.Host);
-            await RecordFailureAsync(walk.Outcome, ct).ConfigureAwait(false);
         }
 
         // The pass boundary is a batch boundary: one scan covers whatever this walk imported.
@@ -270,15 +262,13 @@ internal sealed class BackstopPass(
 
     // One fold, so the mark and the health cannot be written against two readings of the blob, and
     // folded onto whatever the gate loads: the ingest core writes the refusal aggregate to the same
-    // blob while the walk runs. The last-failed instant is left alone, as it is the only record of
-    // when a failure happened. Contained records are added to the stored total, never replacing it.
+    // blob while the walk runs. Contained records are added to the stored total, never replacing it.
     // The mark is refused when the stored record no longer names the walked address, because it
     // would then name a position in a different instance's history; the health half is written
     // either way.
     private async Task RecordWalkedAsync(
         string walkedAddress,
         DateTimeOffset? mark,
-        bool positionLost,
         int contained,
         CancellationToken ct)
     {
@@ -296,9 +286,6 @@ internal sealed class BackstopPass(
             {
                 ImportHealth = stored.ImportHealth with
                 {
-                    ConsecutiveFailures = 0,
-                    LastError = "",
-                    BackstopPositionLost = positionLost,
                     RecordsContained = stored.ImportHealth.RecordsContained + contained,
                     LastContainedAtUtc = containedAt ?? stored.ImportHealth.LastContainedAtUtc,
                 },
@@ -321,21 +308,4 @@ internal sealed class BackstopPass(
                 { BackstopWatermarkUtc = reached },
             }
             : stored;
-
-    private async Task RecordFailureAsync(BackstopPassOutcome outcome, CancellationToken ct)
-    {
-        var failedAt = clock.GetUtcNow();
-        await gate.MutateAsync(
-            whisparr.Options,
-            stored => stored with
-            {
-                ImportHealth = stored.ImportHealth with
-                {
-                    LastFailedAtUtc = failedAt,
-                    LastError = outcome.ToString(),
-                    ConsecutiveFailures = stored.ImportHealth.ConsecutiveFailures + 1,
-                },
-            },
-            ct).ConfigureAwait(false);
-    }
 }

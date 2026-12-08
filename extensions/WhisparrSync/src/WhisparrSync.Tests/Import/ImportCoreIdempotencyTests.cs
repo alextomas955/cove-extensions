@@ -20,9 +20,6 @@ public sealed class ImportCoreIdempotencyTests
     private const string ReportedPath = "/whisparr-media/scene.mp4";
     private const string VerifiedPath = "/data/scene.mp4";
 
-    // No probe finds this path, so a delivery naming it is refused by name.
-    private const string MissingPath = "/whisparr-media/nothing-is-here.mp4";
-
     private const string RemoteId = "e1a5c0d2-0000-4000-8000-000000000004";
     private const long ReportedSize = 10;
 
@@ -158,42 +155,6 @@ public sealed class ImportCoreIdempotencyTests
             Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals).Root);
     }
 
-    [Fact]
-    public async Task AnAlreadyHeldDeliveryRecordsNoImportAsHavingWorked()
-    {
-        var ingest = new Ingest();
-        await ingest.SeedRefusalAsync();
-        ingest.Holds(VerifiedPath);
-
-        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync());
-
-        Assert.Null((await ingest.StoredAsync()).ImportHealth.LastWorkedAtUtc);
-        Assert.Empty(ingest.Library.Imported);
-    }
-
-    // Written from the ingest rather than from the backstop, because the live channel imports with no
-    // pass running at all and a member only a pass wrote would read as never against a working webhook.
-    [Fact]
-    public async Task AnIngestThatRegisteredAFileRecordsWhenAnImportLastWorked()
-    {
-        var ingest = new Ingest();
-
-        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
-
-        Assert.Equal(Ingest.Now, (await ingest.StoredAsync()).ImportHealth.LastWorkedAtUtc);
-    }
-
-    [Fact]
-    public async Task AnIngestThatWasRefusedRecordsNoImportAsHavingWorked()
-    {
-        var ingest = new Ingest();
-
-        Assert.Equal(
-            ImportOutcome.RefusedNotFound, await ingest.DeliverAsync(reportedPath: MissingPath));
-
-        Assert.Null((await ingest.StoredAsync()).ImportHealth.LastWorkedAtUtc);
-    }
-
     private sealed class Ingest
     {
         public static readonly DateTimeOffset Now = new(2026, 8, 31, 9, 0, 0, TimeSpan.Zero);
@@ -243,7 +204,6 @@ public sealed class ImportCoreIdempotencyTests
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), Gate),
                     FollowUp,
-                    new FixedClock(Now),
                     NullLogger.Instance)
                 .IngestAsync(
                     new ImportCandidate(

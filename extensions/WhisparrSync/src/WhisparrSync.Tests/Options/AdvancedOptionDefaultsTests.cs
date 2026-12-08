@@ -43,18 +43,6 @@ public sealed class AdvancedOptionDefaultsTests
     }
 
     [Fact]
-    public void TheImportHealthAggregateIsEmptyByDefault()
-    {
-        var health = new WhisparrSyncOptions().ImportHealth;
-
-        Assert.Null(health.LastWorkedAtUtc);
-        Assert.Null(health.LastFailedAtUtc);
-        Assert.Equal("", health.LastError);
-        Assert.Equal(0, health.ConsecutiveFailures);
-        Assert.False(health.BackstopPositionLost);
-    }
-
-    [Fact]
     public void ThereAreNoRefusalsByDefault()
         => Assert.Empty(new WhisparrSyncOptions().InstanceSettings.ImportRefusals);
 
@@ -88,10 +76,8 @@ public sealed class AdvancedOptionDefaultsTests
             BackstopIntervalSeconds = 60,
             ImportHealth = new ImportHealthAggregate
             {
-                LastWorkedAtUtc = new DateTimeOffset(2026, 8, 30, 9, 0, 0, TimeSpan.Zero),
-                ConsecutiveFailures = 2,
-                LastError = "the host refused the path",
-                BackstopPositionLost = true,
+                RecordsContained = 2,
+                LastContainedAtUtc = new DateTimeOffset(2026, 8, 30, 9, 0, 0, TimeSpan.Zero),
             },
             InstanceSettings = new()
             {
