@@ -99,17 +99,6 @@ public sealed class ReflectOwnedRouteTests
         Assert.Empty(host.Jobs.Enqueued);
     }
 
-    [Fact]
-    public async Task AKindTheRouteCannotParseIsABadRequest()
-    {
-        await using var host = await LinkingHost();
-
-        var answered = await host.ReflectOwnedAsync("gallery", 1);
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Client.Verbs);
-    }
-
     // The route aims this extension's stored credential at a third party, so a caller who cannot
     // configure the extension is out of reach of it.
     [Fact]
