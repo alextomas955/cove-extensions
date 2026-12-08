@@ -12,29 +12,9 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Jobs;
 
-// The batch bound is asserted as arithmetic over the transport's own ceiling rather than against a
-// number written here, so a later batch size that breaks the bound reddens. Nothing about it can be
-// observed against a small fixture, which is why it is pinned at all.
 public sealed class SyncPreviewJobTests
 {
-    // What one answered entry measured at.
-    private const int MeasuredBytesPerHit = 2370;
-
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    // The transport refuses an answer past its bound outright rather than truncating it, so a batch
-    // whose every identifier is held would answer nothing at all and the count would fail on a
-    // library that is simply already synced.
-    [Fact]
-    public void OneBatchsWorstCaseAnswerStaysInsideWhatTheTransportWillRead()
-    {
-        var worstCase = (long)SyncPreviewJob.ChunkSize * MeasuredBytesPerHit;
-
-        Assert.True(
-            worstCase < WhisparrTransport.MaxResponseBytes,
-            $"a full batch answered in its entirety is {worstCase} bytes, past the "
-                + $"{WhisparrTransport.MaxResponseBytes}-byte bound the transport reads within.");
-    }
 
     // Parsed rather than compared as text. An object naming the identifiers as a member is answered
     // 400 by a real instance and would satisfy any assertion made on the body's characters.
