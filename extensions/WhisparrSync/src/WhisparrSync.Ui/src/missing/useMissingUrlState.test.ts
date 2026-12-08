@@ -5,7 +5,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 
-import { MISSING_URL_KEYS } from "./missingUrlLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
 
 function mount() {
@@ -45,7 +44,7 @@ test("a write through one instance reaches a second one mounted beside it", () =
     filters: { year: "2019" },
   });
   expect(toolbar.result.current[0]).toEqual(shell.result.current[0]);
-  expect(new URLSearchParams(window.location.search).get(MISSING_URL_KEYS.page)).toBe("3");
+  expect(new URLSearchParams(window.location.search).get("wsmPage")).toBe("3");
 });
 
 test("a write replaces rather than pushes, so the back button leaves the tab", () => {
@@ -79,7 +78,7 @@ test("an unmounted instance is no longer written to", () => {
 test("a back-button navigation reaches a reader the same way a write does", () => {
   const shell = mount();
 
-  window.history.replaceState(null, "", `/studios/1?${MISSING_URL_KEYS.q}=beach`);
+  window.history.replaceState(null, "", "/studios/1?wsmQ=beach");
   act(() => {
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
@@ -90,7 +89,7 @@ test("a back-button navigation reaches a reader the same way a write does", () =
 test("the host's own location event reaches a reader too", () => {
   const shell = mount();
 
-  window.history.replaceState(null, "", `/studios/1?${MISSING_URL_KEYS.page}=4`);
+  window.history.replaceState(null, "", "/studios/1?wsmPage=4");
   act(() => {
     window.dispatchEvent(new Event("cove-locationchange"));
   });

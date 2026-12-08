@@ -5,7 +5,6 @@ import type { MissingFacetMenu, MissingSortOption } from "../wire";
 import {
   countLineParts,
   facetMenuRows,
-  searchSettleDelayMs,
   sortOptionsFor,
   toggleFacetValue,
 } from "./missingToolbarLogic";
@@ -111,13 +110,6 @@ describe("the ordering menu is the provider's own", () => {
     // The address carries no ordering on a first load; the page reports the one it was read under.
     const named = sortOptionsFor(SORTS, "DATE-DESC").filter((row) => row.selected);
     expect(named.map((row) => row.label)).toEqual(["Newest first"]);
-  });
-});
-
-describe("typing settles before the address is rewritten", () => {
-  it("waits a positive number of milliseconds", () => {
-    expect(searchSettleDelayMs).toBeGreaterThan(0);
-    expect(Number.isFinite(searchSettleDelayMs)).toBe(true);
   });
 });
 

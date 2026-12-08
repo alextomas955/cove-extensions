@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { RUN_WAS_NOT_STARTED, NO_INSTANCE_CONNECTED } from "../common/ui/copy";
 import {
-  invertSelection,
   selectionActionsFor,
   selectionOutcomeIn,
   selectionOutcomeLine,
-  selectionRefusalLine,
   type SelectionOutcome,
 } from "./missingSelectionLogic";
 
@@ -45,7 +43,7 @@ describe("selectionActionsFor", () => {
 
   it("inverts over the loaded page", () => {
     expect(actionNamed("invert", new Set(["scene-b"])).resulting).toEqual(["scene-a", "scene-c"]);
-    expect(invertSelection(PAGE, new Set(PAGE))).toEqual([]);
+    expect(actionNamed("invert", new Set(PAGE)).resulting).toEqual([]);
   });
 
   it("registers each gesture under the binding id Cove's own list page uses", () => {
@@ -56,13 +54,6 @@ describe("selectionActionsFor", () => {
       ["list.select.invert", "s i"],
       ["list.select.none", "s n"],
     ]);
-  });
-});
-
-describe("selectionRefusalLine", () => {
-  it("states the specified sentence for each kind", () => {
-    expect(selectionRefusalLine("noInstanceConnected")).toBe(NO_INSTANCE_CONNECTED);
-    expect(selectionRefusalLine("notStarted")).toBe(RUN_WAS_NOT_STARTED);
   });
 });
 
@@ -81,6 +72,9 @@ describe("selectionOutcomeLine", () => {
   it("states the refusal's own sentence", () => {
     expect(selectionOutcomeLine({ kind: "refused", refusal: "noInstanceConnected" })).toBe(
       NO_INSTANCE_CONNECTED,
+    );
+    expect(selectionOutcomeLine({ kind: "refused", refusal: "notStarted" })).toBe(
+      RUN_WAS_NOT_STARTED,
     );
   });
 });

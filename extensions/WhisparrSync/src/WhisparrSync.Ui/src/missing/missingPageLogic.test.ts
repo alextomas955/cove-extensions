@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clampToReachable, lastReachablePage, pagerTotalFor } from "./missingPageLogic";
+import { clampToReachable, pagerTotalFor } from "./missingPageLogic";
 
 // Paging measured against the live providers. ThePornDB serves at most ten thousand rows for
 // any query and reports a total of `min(actual, 10000)`, so at the ceiling its reported size is
@@ -40,7 +40,6 @@ describe("no page the pager offers repeats another", () => {
   it("offers the provider's last page and nothing past it", () => {
     const bounds = RECORDED.thePornDbAtTheCeiling;
 
-    expect(lastReachablePage(bounds)).toBe(250);
     // 251 answered 200 with the rows of page 250 and reported `current_page` as 250.
     expect(clampToReachable(251, bounds)).toBe(250);
   });
@@ -63,7 +62,6 @@ describe("no page the pager offers repeats another", () => {
   it("keeps a first page for a catalogue the provider reports no page for", () => {
     const bounds = { lastPage: 0, perPage: 40 };
 
-    expect(lastReachablePage(bounds)).toBe(1);
     expect(clampToReachable(2, bounds)).toBe(1);
   });
 });
