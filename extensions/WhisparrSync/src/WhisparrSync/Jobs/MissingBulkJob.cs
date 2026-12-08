@@ -146,7 +146,7 @@ public static class MissingBulkJob
 
     // Repeats are dropped before any request: a page's selection can carry one identifier twice,
     // and offering it twice issues two adds.
-    private static async Task<MissingBulkRun> MarkAsync(
+    internal static async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
         Func<string, CancellationToken, Task<WhisparrResponse?>> mark,
         CancellationToken ct)
