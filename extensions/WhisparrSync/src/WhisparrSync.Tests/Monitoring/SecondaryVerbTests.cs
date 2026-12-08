@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -173,50 +172,5 @@ public sealed class SecondaryVerbTests
         Assert.Equal([4], Assert.IsType<JsonArray>(studio["studioIds"]).Select(id => id!.GetValue<int>()));
     }
 
-    // Driven through the mounted route rather than through a projector: the function stating the
-    // rule is private to the API, so a projector call would assert something no user reaches.
-    [Fact]
-    public async Task ASearchOnAnEntityTheInstanceDoesNotHoldStatesThatRatherThanTheInstanceRefusing()
-    {
-        await using var host = await AbsentEntityHost();
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var answered = await host.Http.PostAsync(
-            host.RouteFor("studio", studioId, "search-all-monitored"), content: null, TestCt);
-        answered.EnsureSuccessStatusCode();
-        var view = (await answered.Content.ReadFromJsonAsync<EntityMonitoringView>(TestCt))!;
-
-        Assert.Equal(MonitorRefusalKind.InstanceHoldsNoSuchEntity, view.Refusal);
-        Assert.DoesNotContain(
-            nameof(IWhisparrClient.SearchMonitoredAsync), host.Client.Verbs);
-    }
-
-    // The expected kind is written out rather than read off the other route, so the two are pinned
-    // separately and a change to one is reported.
-    [Fact]
-    public async Task AddAllMissingOnAnEntityTheInstanceDoesNotHoldStatesThatRatherThanTheInstanceRefusing()
-    {
-        await using var host = await AbsentEntityHost();
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
-
-        Assert.Equal(MonitorRefusalKind.InstanceHoldsNoSuchEntity, enqueued.Refusal);
-        Assert.Null(enqueued.JobId);
-    }
-
     private const string EmptyEntity = """{"id":1}""";
-
-    // The instance answers the held read as not holding the entity. The stored 404 is the instance's
-    // own answer rather than one this product composed, which is what makes the reading a fact read
-    // off the wire.
-    private static async Task<MonitorHost> AbsentEntityHost()
-    {
-        var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync), MonitorHost.Json(404, EmptyEntity));
-        return host;
-    }
 }

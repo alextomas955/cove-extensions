@@ -85,7 +85,7 @@ public sealed class SearchGrabbingRouteTests
 
         var view = await SearchViewAsync(host, "studio", studioId);
 
-        Assert.NotEqual(MonitorRefusalKind.None, view.Refusal);
+        Assert.Equal(MonitorRefusalKind.InstanceHoldsNoSuchEntity, view.Refusal);
         Assert.False(view.Monitored);
         Assert.DoesNotContain(
             nameof(IWhisparrClient.SearchMonitoredAsync), host.Client.Verbs);
