@@ -607,8 +607,7 @@ public sealed class BackstopPassTests
             pass.Client.Verbs.Skip(1));
     }
 
-    // The walk may be linear in time. What it hands back must not be, and neither may what it holds
-    // while walking.
+    // The walk may be linear in time. What it hands back must not be.
     [Fact]
     public async Task AThousandRecordsLeaveAnAnswerOfTheSameSizeAsThree()
     {
