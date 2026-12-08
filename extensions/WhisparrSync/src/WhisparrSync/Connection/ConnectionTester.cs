@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -54,7 +53,7 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
         [NotNullWhen(true)] out Uri? baseAddress,
         out ConnectionSetting missing)
     {
-        if (!TryReadAddress(address, out baseAddress))
+        if (!WhisparrBinding.TryReadAddress(address, out baseAddress))
         {
             missing = ConnectionSetting.Address;
             return false;
@@ -62,24 +61,6 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
 
         missing = ConnectionSetting.ApiKey;
         return !string.IsNullOrWhiteSpace(apiKey);
-    }
-
-    // Rebuilt from scheme, authority and path rather than used as typed. The authority carries no
-    // user-info, so credentials a user embedded cannot reach a log line, a response body or the
-    // outbound request.
-    internal static bool TryReadAddress(string? address, [NotNullWhen(true)] out Uri? baseAddress)
-    {
-        baseAddress = null;
-        if (string.IsNullOrWhiteSpace(address)
-            || !Uri.TryCreate(address.Trim(), UriKind.Absolute, out var parsed)
-            || !WhisparrTransport.IsAddressable(parsed))
-        {
-            return false;
-        }
-
-        baseAddress = new Uri(
-            string.Create(CultureInfo.InvariantCulture, $"{parsed.Scheme}://{parsed.Authority}{parsed.AbsolutePath}"));
-        return true;
     }
 
     // Strips surrounding space and trailing separators only. Nothing is added: an address with no

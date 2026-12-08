@@ -1,13 +1,14 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text;
-using WhisparrSync.Connection;
 
 namespace WhisparrSync.Whisparr;
 
 /// <summary>One reachable Whisparr instance: where it is, and the key.</summary>
 /// <remarks>
 /// Validated where it is built, so a binding that exists is one a request can be sent on. The
-/// address is rebuilt from scheme, authority and path the way the address reader rebuilds it, so
-/// user-info a person embedded cannot travel on it. The key is kept out of what the record renders,
+/// address is rebuilt from scheme, authority and path, so user-info a person embedded cannot travel
+/// on it. The key is kept out of what the record renders,
 /// because a value carrying a secret discloses it wherever it is logged or recorded.
 /// <para>
 /// The two are held together rather than beside each other so a caller cannot take a key from one
@@ -27,7 +28,7 @@ public sealed record WhisparrBinding
     {
         ArgumentNullException.ThrowIfNull(baseAddress);
 
-        if (!ConnectionTester.TryReadAddress(baseAddress.OriginalString, out var addressable))
+        if (!TryReadAddress(baseAddress.OriginalString, out var addressable))
         {
             throw new ArgumentException(
                 "A Whisparr address must be an absolute http or https URL.", nameof(baseAddress));
@@ -40,6 +41,26 @@ public sealed record WhisparrBinding
 
         BaseAddress = addressable;
         ApiKey = apiKey;
+    }
+
+    // Rebuilt from scheme, authority and path rather than used as typed. The authority carries no
+    // user-info, so credentials a user embedded cannot reach a log line, a response body or the
+    // outbound request.
+    internal static bool TryReadAddress(string? address, [NotNullWhen(true)] out Uri? baseAddress)
+    {
+        baseAddress = null;
+        if (string.IsNullOrWhiteSpace(address)
+            || !Uri.TryCreate(address.Trim(), UriKind.Absolute, out var parsed)
+            || !WhisparrTransport.IsAddressable(parsed))
+        {
+            return false;
+        }
+
+        baseAddress = new Uri(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{parsed.Scheme}://{parsed.Authority}{parsed.AbsolutePath}"));
+        return true;
     }
 
     public Uri BaseAddress { get; }
