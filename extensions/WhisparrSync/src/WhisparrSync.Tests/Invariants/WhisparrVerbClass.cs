@@ -1,7 +1,6 @@
 namespace WhisparrSync.Tests.Invariants;
 
-// The class of work each member of the outbound seam does, which the invariants classify it by.
-// Only a read is ever re-issued; see WhisparrRetryPolicy.
+// The class of work each member of the outbound seam does, as the invariant tests classify it.
 public enum WhisparrVerbClass
 {
     // Only reads. Re-issuing one creates nothing and grabs nothing.

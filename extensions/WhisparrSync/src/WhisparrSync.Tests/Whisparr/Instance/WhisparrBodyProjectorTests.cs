@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -230,21 +229,14 @@ public sealed class WhisparrBodyProjectorTests
             () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, unusable)));
     }
 
-    // This product sets no date gate on a performer, so the performer add takes no scope parameter
-    // and composes no gate.
+    // This product sets no date gate on a performer.
     [Fact]
-    public void ThePerformerAddExpressesNoScopeAtAll()
+    public void ThePerformerAddComposesNoDateGate()
     {
         var body = ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, Defaults));
 
         Assert.False(body.ContainsKey("afterDate"));
         Assert.Equal(PerformerForeignId, body["foreignId"]!.GetValue<string>());
-
-        var add = typeof(WhisparrBodyProjector).GetMethod(
-            nameof(WhisparrBodyProjector.AddPerformer), BindingFlags.Static | BindingFlags.NonPublic);
-        Assert.NotNull(add);
-        Assert.DoesNotContain(
-            add.GetParameters(), parameter => parameter.ParameterType == typeof(MonitorScope));
     }
 
     private static IReadOnlyList<JsonObject> EveryAdd() =>

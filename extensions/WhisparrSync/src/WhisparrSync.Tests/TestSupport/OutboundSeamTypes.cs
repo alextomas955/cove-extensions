@@ -3,8 +3,8 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Tests.TestSupport;
 
 // The types this product composes and sends an outbound request on. Every reflection invariant over
-// route literals and over fields folds this list rather than naming one type, so a seam that grows
-// a type is covered by one edit here and no invariant quietly starts finding less.
+// route literals folds this list rather than naming one type, so a seam that grows a type is covered
+// by one edit here and no invariant quietly starts finding less.
 internal static class OutboundSeamTypes
 {
     public static IReadOnlyList<Type> All { get; } =

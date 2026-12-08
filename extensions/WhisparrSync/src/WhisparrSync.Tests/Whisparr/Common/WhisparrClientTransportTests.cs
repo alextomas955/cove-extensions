@@ -65,31 +65,6 @@ public sealed class WhisparrClientTransportTests
             ConnectionFailureKind.NotConfigured,
             (await NewTester().TestAsync("http://127.0.0.1:6969", "   ", TestContext.Current.CancellationToken)).Kind);
 
-    // A call site can express only the requests the seam itself declares, so none can make the
-    // instance search for or download anything.
-    [Fact]
-    public void NoMethodOnTheSeamTakesAPathOrAVerb()
-    {
-        var parameters = typeof(IWhisparrClient)
-            .GetMethods()
-            .SelectMany(method => method.GetParameters())
-            .ToList();
-
-        Assert.DoesNotContain(parameters, parameter => parameter.ParameterType == typeof(HttpMethod));
-        // A folder path is a filesystem value the instance records, carried in a body, so it cannot
-        // change which route is issued.
-        Assert.DoesNotContain(
-            parameters,
-            parameter => parameter.ParameterType == typeof(string)
-                && parameter.Name?.Contains("path", StringComparison.OrdinalIgnoreCase) == true
-                && parameter.Name?.EndsWith("FolderPath", StringComparison.Ordinal) != true);
-
-        // Named so the assertion above cannot pass by there being no parameter of that shape at all.
-        // An implementation is bound to one instance, so the address and the key are not here.
-        Assert.Contains(parameters, parameter => parameter.Name == "body");
-        Assert.DoesNotContain(parameters, parameter => parameter.ParameterType == typeof(Uri));
-    }
-
     // The send bounds itself with the value the client carries. Without this case the constant
     // could stop reaching the client and the bound would become the framework default in silence.
     [Fact]

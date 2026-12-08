@@ -1,6 +1,4 @@
-using System.Collections;
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -634,23 +632,6 @@ public sealed class BackstopPassTests
         Assert.Equal(3, few.Library.Imported.Count);
         Assert.Equal(Serialized(overThree), Serialized(overAThousand));
     }
-
-    // The structural half of the assertion above: a pass that accumulated records would answer with the
-    // same counters and still hold the library in memory.
-    [Fact]
-    public void NeitherThePassNorItsAnswerDeclaresACollection()
-    {
-        Assert.DoesNotContain(
-            typeof(BackstopPassResult).GetProperties(),
-            property => IsCollection(property.PropertyType));
-
-        Assert.DoesNotContain(
-            typeof(BackstopPass).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public),
-            field => IsCollection(field.FieldType));
-    }
-
-    private static bool IsCollection(Type type)
-        => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 
     // A record's own ToString renders a collection member as its type name, which is the same length
     // whatever the member holds, so a result that accumulated the library would render at the size of

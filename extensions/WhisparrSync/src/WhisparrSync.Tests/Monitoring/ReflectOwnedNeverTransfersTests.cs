@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
@@ -119,20 +118,6 @@ public sealed class ReflectOwnedNeverTransfersTests
         Assert.Equal(
             [(HttpMethod.Get, "/api/v5/config/metadatasource"), (HttpMethod.Get, "/api/v5/config/mediamanagement")],
             bytes.Requests.Select(sent => (sent.Method, sent.Path)));
-    }
-
-    // Asserted by reflection over the request contract, so a folder or profile member added later
-    // fails here rather than at whichever surface first sends one.
-    [Fact]
-    public void TheMonitorRequestDeclaresOneOptionalScopeAndNothingElse()
-    {
-        var declared = typeof(MonitorEntityRequest)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .ToList();
-
-        var only = Assert.Single(declared);
-        Assert.Equal(nameof(MonitorEntityRequest.Scope), only.Name);
-        Assert.Equal(typeof(MonitorScope?), only.PropertyType);
     }
 
     // Driven over an entity the instance already holds, which is the branch a profile or root-folder

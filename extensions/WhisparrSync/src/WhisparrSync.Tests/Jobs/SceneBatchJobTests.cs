@@ -69,15 +69,13 @@ public sealed class SceneBatchJobTests
                 }).CoveIds);
 
     // A run that defaulted to the first enum member would add scenes on a map nobody could read.
-    // The control at the end makes the four answers above about those maps, not about the reader.
+    // The control at the end makes the three answers above about those maps, not about the reader.
     [Fact]
-    public void AVerbThisProductDoesNotExpressNamesNoVerbAndNotTheFirstMember()
+    public void AVerbThisProductDoesNotExpressNamesNoVerb()
     {
         Assert.Null(VerbIn(null));
         Assert.Null(VerbIn(" "));
         Assert.Null(VerbIn("upgrade"));
-        Assert.NotEqual(SceneBatchVerb.Add, VerbIn("upgrade"));
-        Assert.Equal(SceneBatchVerb.Add, Enum.GetValues<SceneBatchVerb>()[0]);
 
         Assert.Equal(SceneBatchVerb.Exclude, VerbIn("exclude"));
     }

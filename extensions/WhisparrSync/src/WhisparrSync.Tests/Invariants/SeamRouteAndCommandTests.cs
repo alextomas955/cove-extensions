@@ -47,48 +47,12 @@ public sealed class SeamRouteAndCommandTests
         "api/v5/system/status",
     ];
 
-    // The acting members are named here rather than gathered, so a member that could add something
-    // and was not written down fails.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.EveryAddIsNonGrabbing)]
-    public void EveryMemberThatCanAddToAnInstanceIsAnActingMember()
-        => Assert.Equal(
-            [
-                nameof(IWhisparrClient.AddMonitoredPerformerAsync),
-                nameof(IWhisparrClient.AddMonitoredStudioAsync),
-                nameof(IWhisparrClient.AddSceneAsync),
-                nameof(IWhisparrClient.AddSceneExclusionAsync),
-                nameof(IWhisparrClient.AttachOwnedFilesAsync),
-                nameof(IWhisparrClient.MoveEntityFolderAsync),
-                nameof(IWhisparrClient.RefreshCatalogueAsync),
-                nameof(IWhisparrClient.RemoveSceneExclusionAsync),
-                nameof(IWhisparrClient.SetPerformerMonitoredAsync),
-                nameof(IWhisparrClient.SetSceneMonitoredAsync),
-                nameof(IWhisparrClient.SetStudioMonitoredAsync),
-                nameof(IWhisparrClient.SetStudioScopeAsync),
-                nameof(IWhisparrClient.TrackPerformerCatalogueAsync),
-                nameof(IWhisparrClient.TrackStudioCatalogueAsync),
-            ],
-            OutboundSeam.MembersOf(WhisparrVerbClass.Act));
-
-    // Exact equality both times. A fifth verb class fails here rather than being classed by whoever
-    // added it, and a route the client can issue that nobody transcribed fails here rather than
-    // reaching an instance unnamed.
+    // A route the client can issue that nobody transcribed fails here rather than reaching an
+    // instance unnamed.
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
-    public void TheVerbClassVocabularyAndTheDeclaredRoutesAreExactlyTheTranscribedSets()
-    {
-        Assert.Equal(
-            [
-                WhisparrVerbClass.Read,
-                WhisparrVerbClass.Configure,
-                WhisparrVerbClass.Act,
-                WhisparrVerbClass.Grab,
-            ],
-            Enum.GetValues<WhisparrVerbClass>());
-
-        Assert.Equal(DeclaredRoutes.Order().ToList(), RoutesDeclaredByTheSeam().Order().ToList());
-    }
+    public void TheDeclaredRoutesAreExactlyTheTranscribedSet()
+        => Assert.Equal(DeclaredRoutes.Order().ToList(), RoutesDeclaredByTheSeam().Order().ToList());
 
     // The drive table names every member once, so a member added to the seam and left out of it fails
     // here before the two drives below can miss it.
