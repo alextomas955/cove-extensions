@@ -183,7 +183,7 @@ public sealed class WhisparrSyncOptionsTests
         var store = new FakeStore();
         await store.SetAsync(OptionsStore.Key, """{"DefaultMonitorScope": "allScenes"}""");
 
-        var load = await new OptionsStore(store, NullLogger.Instance).LoadBoundAsync();
+        var load = await new OptionsStore(store, NullLogger.Instance).LoadReportedAsync();
 
         Assert.True(load.Bound);
         Assert.Equal(MonitorScope.AllScenes, load.Options.DefaultMonitorScope);
@@ -206,7 +206,7 @@ public sealed class WhisparrSyncOptionsTests
             OptionsStore.Key,
             $$"""{"CallbackHost": "https://media.example.com/cove", "DefaultMonitorScope": {{stored}} }""");
 
-        var load = await new OptionsStore(store, NullLogger.Instance).LoadBoundAsync();
+        var load = await new OptionsStore(store, NullLogger.Instance).LoadReportedAsync();
 
         Assert.Equal(MonitorScope.FutureScenes, load.Options.DefaultMonitorScope);
         Assert.NotEqual(MonitorScope.AllScenes, load.Options.DefaultMonitorScope);

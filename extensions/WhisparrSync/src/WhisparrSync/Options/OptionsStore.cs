@@ -14,18 +14,4 @@ public sealed class OptionsStore(
         store,
         WhisparrSyncOptions.JsonOptions,
         static () => new WhisparrSyncOptions(),
-        logger)
-{
-    /// <summary>
-    /// Loads the persisted options and reports whether they were bound from the stored blob.
-    /// </summary>
-    /// <remarks>
-    /// The base load answers a blob the model cannot bind with defaults, which reads exactly as a
-    /// store nobody has written to yet. A writer that cannot tell those apart folds onto the
-    /// defaults and saves them over the stored configuration. <c>Bound</c> is false only for that
-    /// unbindable blob; a store that has never been written to is bound.
-    /// </remarks>
-    public Task<(WhisparrSyncOptions Options, bool Bound)> LoadBoundAsync(
-        CancellationToken ct = default)
-        => LoadReportedAsync(ct);
-}
+        logger);
