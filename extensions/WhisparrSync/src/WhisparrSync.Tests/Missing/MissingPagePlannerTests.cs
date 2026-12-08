@@ -1,22 +1,18 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
+using static WhisparrSync.Tests.TestSupport.MissingPlanning;
 
 namespace WhisparrSync.Tests.Missing;
 
 public sealed class MissingPagePlannerTests
 {
-    private const string StashDb = "https://stashdb.org/graphql";
-
     // Transcribed from MissingPagePlanner, never read off it: a bound asserted against its own
     // declaration holds at every value, including one the size of a library.
     private const int ShippedOwnedQueryBatch = 500;
-
-    private const string ListedIdentity = "a-studio";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -353,29 +349,6 @@ public sealed class MissingPagePlannerTests
         Assert.Null(view.SortInForce);
     }
 
-    private static MissingPageRequest Request(int perPage = 40)
-        => new(
-            WhisparrEntityKind.Studio,
-            7,
-            Page: 1,
-            PerPage: perPage,
-            Sort: null,
-            TitleSearch: null,
-            Filters: new Dictionary<string, string>(),
-            MenusAlreadyHeld: false);
-
-    // The absence is named rather than passed as null, so a case asking for "no provider" cannot
-    // silently get the default one.
-    private static MissingPageContext Context(
-        IWhisparrClient instance,
-        bool withProvider = true,
-        string address = "http://whisparr.invalid:6969")
-        => new(
-            new WhisparrBinding(new Uri(address), "0e2e0e2e0e2e0e2e"),
-            MetadataSource.StashDb,
-            withProvider ? new ResolvedProvider(StashDb, "a-key", 240) : null,
-            instance);
-
     [Fact]
     public async Task ACardCarriesTheAddressTheSourceNamedForItsScene()
     {
@@ -612,21 +585,6 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(1, CatalogueReads(second));
     }
 
-    // The instance's catalogue reaches the planner through the context, so it is not named here.
-    private static MissingPagePlanner PlannerOver(
-        RecordingCatalogue? catalogue = null,
-        IOwnedScenePort? owned = null,
-        string? identity = ListedIdentity)
-    {
-        var source = TestProviderCatalogues.Naming(catalogue ?? new RecordingCatalogue());
-        var resolver = new MissingIdentityResolver(
-            new StubEntityIdentities(identity), source, new StubEntityNames());
-        var port = owned ?? new RecordingOwnedScenes();
-        var cache = new InstanceCatalogueCache(TimeProvider.System);
-
-        return new MissingPagePlanner(resolver, source, port, cache);
-    }
-
     private static WhisparrCatalogueScene Scene(
         string id,
         bool monitored = false,
@@ -658,7 +616,7 @@ public sealed class MissingPagePlannerTests
     }
 
     private static RecordingWhisparrClient InstanceListing(IReadOnlyList<WhisparrCatalogueScene> scenes)
-        => new RecordingWhisparrClient().Listing(ListedIdentity, scenes);
+        => new RecordingWhisparrClient().Listing(ListedEntity, scenes);
 
     private static int CatalogueReads(RecordingWhisparrClient instance)
         => instance.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadEntityCatalogueAsync));

@@ -1,12 +1,11 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
+using static WhisparrSync.Tests.TestSupport.MissingPlanning;
 
 namespace WhisparrSync.Tests.Missing;
 
@@ -15,10 +14,7 @@ namespace WhisparrSync.Tests.Missing;
 // different, so none of them may collapse into an empty page.
 public sealed class MissingAbstentionTests
 {
-    private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
     private const string StashDb = "https://stashdb.org/graphql";
-
-    private static Uri SomeInstance => new("http://whisparr.invalid:6969");
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -27,9 +23,9 @@ public sealed class MissingAbstentionTests
     [Fact]
     public async Task AFailureReachingTheInstanceIsContained()
     {
-        var view = await PlannerOver()
+        var view = await PlannerOver(identity: "an-entity")
             .PlanAsync(
-                Request(),
+                Request(menusAlreadyHeld: true),
                 Context(Failing()),
                 NullLogger.Instance,
                 TestCt);
@@ -43,15 +39,13 @@ public sealed class MissingAbstentionTests
     {
         var catalogue = RefusingCatalogue();
 
-        var view = await new MissingPagePlanner(
-            new MissingIdentityResolver(
-                new StubEntityIdentities(IdentityResolution.Unmatched),
-                TestProviderCatalogues.Naming(catalogue),
-                new StubEntityNames(new EntityName("Brazzers", []))),
-            TestProviderCatalogues.Naming(catalogue),
-            new RecordingOwnedScenes(),
-            new InstanceCatalogueCache(TimeProvider.System))
-            .PlanAsync(Request(), Context(new RecordingWhisparrClient()), NullLogger.Instance, TestCt);
+        var view = await PlannerOver(
+                catalogue, identity: null, names: new StubEntityNames(new EntityName("Brazzers", [])))
+            .PlanAsync(
+                Request(menusAlreadyHeld: true),
+                Context(new RecordingWhisparrClient()),
+                NullLogger.Instance,
+                TestCt);
 
         Assert.Equal(MissingRefusalKind.ProviderUnreachable, view.Refusal);
         Assert.Empty(view.Cards);
@@ -62,37 +56,17 @@ public sealed class MissingAbstentionTests
     {
         var catalogue = new StubProviderCatalogue();
 
-        var view = await new MissingPagePlanner(
-            new MissingIdentityResolver(
-                new StubEntityIdentities(IdentityResolution.Unmatched),
-                TestProviderCatalogues.Naming(catalogue),
-                new StubEntityNames(new EntityName("Brazzers", []))),
-            TestProviderCatalogues.Naming(catalogue),
-            new RecordingOwnedScenes(),
-            new InstanceCatalogueCache(TimeProvider.System))
-            .PlanAsync(Request(), Context(new RecordingWhisparrClient()), NullLogger.Instance, TestCt);
+        var view = await PlannerOver(
+                catalogue, identity: null, names: new StubEntityNames(new EntityName("Brazzers", [])))
+            .PlanAsync(
+                Request(menusAlreadyHeld: true),
+                Context(new RecordingWhisparrClient()),
+                NullLogger.Instance,
+                TestCt);
 
         Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
         Assert.Empty(view.Cards);
     }
-
-    private static MissingPageRequest Request()
-        => new(
-            WhisparrEntityKind.Studio,
-            7,
-            Page: 1,
-            PerPage: 40,
-            Sort: null,
-            TitleSearch: null,
-            Filters: new Dictionary<string, string>(),
-            MenusAlreadyHeld: true);
-
-    private static MissingPageContext Context(RecordingWhisparrClient instance)
-        => new(
-            new WhisparrBinding(SomeInstance, SomeKey),
-            MetadataSource.StashDb,
-            new ResolvedProvider(StashDb, "a-key", 240),
-            instance);
 
     // Answers nothing at all, as a transport that dropped does.
     private static RecordingWhisparrClient Failing()
@@ -101,16 +75,6 @@ public sealed class MissingAbstentionTests
         instance.Unreachable.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
         return instance;
     }
-
-    private static MissingPagePlanner PlannerOver()
-        => new(
-            new MissingIdentityResolver(
-                new StubEntityIdentities("an-entity"),
-                TestProviderCatalogues.Naming(new StubProviderCatalogue()),
-                new StubEntityNames()),
-            TestProviderCatalogues.Naming(new StubProviderCatalogue()),
-            new RecordingOwnedScenes(),
-            new InstanceCatalogueCache(TimeProvider.System));
 
     // The shipped catalogue over a transport that refuses the credential. A stub could report a
     // failure the shipped catalogue never reports, leaving this file asserting the stub.

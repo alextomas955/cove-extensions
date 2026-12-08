@@ -2,7 +2,6 @@ using Cove.Core.Auth;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Missing;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
@@ -75,14 +74,7 @@ public sealed class MissingOutboundPairTests : IDisposable
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance),
             new ProviderEndpointPort(null),
-            new MissingPagePlanner(
-                new MissingIdentityResolver(
-                    new StubEntityIdentities("a-studio"),
-                    TestProviderCatalogues.Naming(new StubProviderCatalogue()),
-                    new StubEntityNames()),
-                TestProviderCatalogues.Naming(new StubProviderCatalogue()),
-                new RecordingOwnedScenes(),
-                new InstanceCatalogueCache(TimeProvider.System)),
+            MissingPlanning.PlannerOver(identity: "a-studio"),
             TestCt);
     }
 }

@@ -3,6 +3,7 @@ using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -64,4 +65,51 @@ internal sealed class RecordingOwnedScenes(params string[] owned) : IOwnedSceneP
         return Task.FromResult<IReadOnlySet<string>>(
             providerSceneIds.Where(_owned.Contains).ToHashSet(StringComparer.Ordinal));
     }
+}
+
+// The planner over stubs, wired as the container wires it: one naming source shared by the resolver
+// and the planner, and a fresh instance catalogue cache. The instance a page reads travels in the
+// context, so it is not named here.
+internal static class MissingPlanning
+{
+    // The identifier a stubbed entity resolves to unless a case names another.
+    public const string ListedEntity = "a-studio";
+
+    public static MissingPagePlanner PlannerOver(
+        IProviderCatalogue? catalogue = null,
+        IOwnedScenePort? owned = null,
+        string? identity = ListedEntity,
+        IEntityNamePort? names = null)
+    {
+        var source = TestProviderCatalogues.Naming(catalogue ?? new StubProviderCatalogue());
+        var resolver = new MissingIdentityResolver(
+            new StubEntityIdentities(identity), source, names ?? new StubEntityNames());
+
+        return new MissingPagePlanner(
+            resolver, source, owned ?? new RecordingOwnedScenes(), new InstanceCatalogueCache(TimeProvider.System));
+    }
+
+    public static MissingPageRequest Request(
+        WhisparrEntityKind kind = WhisparrEntityKind.Studio, int perPage = 40, bool menusAlreadyHeld = false)
+        => new(
+            kind,
+            7,
+            Page: 1,
+            PerPage: perPage,
+            Sort: null,
+            TitleSearch: null,
+            Filters: new Dictionary<string, string>(),
+            MenusAlreadyHeld: menusAlreadyHeld);
+
+    // The absence is named rather than passed as null, so a case asking for no provider cannot
+    // silently get the default one.
+    public static MissingPageContext Context(
+        IWhisparrClient instance,
+        bool withProvider = true,
+        string address = "http://whisparr.invalid:6969")
+        => new(
+            new WhisparrBinding(new Uri(address), "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e"),
+            MetadataSource.StashDb,
+            withProvider ? new ResolvedProvider("https://stashdb.org/graphql", "a-key", 240) : null,
+            instance);
 }

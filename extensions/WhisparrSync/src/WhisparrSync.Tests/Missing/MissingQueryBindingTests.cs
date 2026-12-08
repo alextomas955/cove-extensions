@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
+using static WhisparrSync.Tests.TestSupport.MissingPlanning;
 
 namespace WhisparrSync.Tests.Missing;
 
@@ -109,7 +109,7 @@ public sealed class MissingQueryBindingTests
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             WhisparrOver(new RecordingWhisparrClient()),
             new ProviderEndpointPort(null),
-            PlannerOver(new RecordingCatalogue()),
+            PlannerOver(identity: ResolvedStudio),
             TestCt);
 
         Assert.IsType<BadRequest>(answered.Result);
@@ -126,7 +126,7 @@ public sealed class MissingQueryBindingTests
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             WhisparrOver(new RecordingWhisparrClient()),
             new ProviderEndpointPort(null),
-            PlannerOver(new RecordingCatalogue()),
+            PlannerOver(identity: ResolvedStudio),
             TestCt);
 
         Assert.IsType<BadRequest>(answered.Result);
@@ -179,53 +179,15 @@ public sealed class MissingQueryBindingTests
         string? q = null,
         string? filters = null)
     {
-        var catalogue = new RecordingCatalogue();
-        var request = new MissingPageRequest(
-            WhisparrEntityKind.Studio,
-            7,
-            page,
-            perPage,
-            sort,
-            q,
-            MissingFilterForm.Read(filters),
-            MenusAlreadyHeld: false);
-
-        var context = new MissingPageContext(
-            new WhisparrBinding(new Uri("http://whisparr.invalid:6969"), "0e2e0e2e0e2e0e2e"),
-            MetadataSource.StashDb,
-            new ResolvedProvider("https://stashdb.org/graphql", "a-key", 240),
-            instance);
-
-        return await PlannerOver(catalogue).PlanAsync(request, context, NullLogger.Instance, TestCt);
-    }
-
-    private static MissingPagePlanner PlannerOver(RecordingCatalogue catalogue)
-        => new(
-            new MissingIdentityResolver(
-                new StubEntityIdentities(ResolvedStudio),
-                TestProviderCatalogues.Naming(catalogue),
-                new StubEntityNames()),
-            TestProviderCatalogues.Naming(catalogue),
-            new RecordingOwnedScenes(),
-            new InstanceCatalogueCache(TimeProvider.System));
-
-    private sealed class RecordingCatalogue : IProviderCatalogue
-    {
-        public string? SceneAddress(string providerSceneId) => null;
-
-        public string ProviderName => "StashDB";
-
-        public Task<int?> ReadCatalogueSizeAsync(
-            ProviderCatalogueRequest request, CancellationToken ct)
+        var request = Request(perPage: perPage) with
         {
-            return Task.FromResult<int?>(0);
-        }
+            Page = page,
+            Sort = sort,
+            TitleSearch = q,
+            Filters = MissingFilterForm.Read(filters),
+        };
 
-        public Task<ProviderIdentityLookup> LookUpByNameAsync(
-            WhisparrEntityKind kind,
-            string name,
-            IReadOnlyList<string> aliases,
-            CancellationToken ct)
-            => Task.FromResult(ProviderIdentityLookup.Unmatched);
+        return await PlannerOver(identity: ResolvedStudio)
+            .PlanAsync(request, Context(instance), NullLogger.Instance, TestCt);
     }
 }
