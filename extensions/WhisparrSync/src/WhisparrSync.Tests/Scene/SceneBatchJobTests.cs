@@ -162,14 +162,18 @@ public sealed class SceneBatchJobTests
         Assert.DoesNotContain(SceneId, ReportedIn(progress), StringComparison.Ordinal);
     }
 
-    // A search on a scene the instance holds no entry for would find nothing whatever the indexers
-    // hold, so the batch keeps the single-scene route's pre-send refusal.
-    [Fact]
-    public async Task ASearchOverASceneTheInstanceDoesNotHoldCountsItAsRefusedAndSendsNothing()
+    // A scene the instance holds no entry for has no identifier for the command to name. A scene it
+    // holds and does not monitor is outside a selection's search, which the single-scene route
+    // would still send.
+    [Theory]
+    [InlineData(NoSceneRow, nameof(SceneRefusalKind.WhisparrHasNoEntryForScene))]
+    [InlineData("""[{"id":812,"monitored":false}]""", nameof(SceneRefusalKind.WhisparrIsNotMonitoringThisScene))]
+    public async Task ASearchOverASceneOutsideItsScopeCountsItAsRefusedAndSendsNothing(
+        string row, string refusal)
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, NoSceneRow);
+        var coveId = await SeedSceneAsync(host, row);
 
         await EnqueueAsync(host, "search", coveId);
         await host.Jobs.RunLastAsync(progress, TestCt);
@@ -182,7 +186,7 @@ public sealed class SceneBatchJobTests
                 new ReportedUnit(
                     coveId.ToString(CultureInfo.InvariantCulture),
                     JobUnitOutcome.Skipped,
-                    nameof(SceneRefusalKind.WhisparrHasNoEntryForScene),
+                    refusal,
                     Disposed: true),
             ],
             progress.Units);

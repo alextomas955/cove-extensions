@@ -269,10 +269,6 @@ export const SCENE_SEARCH_NEEDS_AN_ENTRY = "Add this to Whisparr before searchin
 /** The monitor control's own no-entry sentence, which names monitoring rather than searching. */
 export const SCENE_MONITOR_NEEDS_AN_ENTRY = "Add this to Whisparr before monitoring it.";
 
-/** A search asked for on a scene the instance holds and is not monitoring. */
-export const SCENE_SEARCH_NEEDS_MONITORING =
-  "Whisparr only searches for scenes it monitors. Monitor this one first.";
-
 /** The add control's reason once the instance holds the scene. */
 export const SCENE_IS_ALREADY_IN_WHISPARR = "Whisparr already holds this scene.";
 
