@@ -53,17 +53,6 @@ public sealed partial class WhisparrSync
             .WithName("WhisparrSyncGetMissingCount")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
-
-        // Answered from the metadata source; the connected instance is not asked.
-        endpoints.MapGet(MissingFacetValuesRoute,
-            ([AsParameters] EntityRoute route, string facetKey, string? q,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             MissingPagePlanner planner, CancellationToken ct)
-                => ReadMissingFacetValuesAsync(
-                    route, facetKey, q, principal, whisparr, planner, ct))
-            .WithName("WhisparrSyncGetMissingFacetValues")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
     }
 
     // The sort, the title search and every facet selection travel to the provider unchanged, so
@@ -188,72 +177,6 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NoCount);
         }
     }
-
-    // A read of the metadata source alone. The connected instance is asked only which source it
-    // reads.
-    internal static async Task<Results<Ok<MissingFacetSearchView>, BadRequest, ForbiddenProblem>>
-        ReadMissingFacetValuesAsync(
-            EntityRoute route,
-            string facetKey,
-            string? q,
-            ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
-            MissingPagePlanner planner,
-            CancellationToken ct)
-    {
-        var (_, coveId) = route;
-        var (_, credentials, instances, log) = whisparr;
-
-        if (!HasReadPermission(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        if (!TryReadEntity(route, out var entityKind) || string.IsNullOrWhiteSpace(facetKey))
-        {
-            return TypedResults.BadRequest();
-        }
-
-        var fragment = (q ?? string.Empty).Trim();
-        if (fragment.Length < MinimumFacetFragment)
-        {
-            return TypedResults.Ok(
-                MissingPagePlanner.NoFacetValues(MissingFacetSearchOutcome.FragmentTooShort));
-        }
-
-        try
-        {
-            var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
-            var source = binding is null
-                ? null
-                : await whisparr.Sources.ReadAsync(instances, binding, ct).ConfigureAwait(false);
-            if (source is not { } read)
-            {
-                return TypedResults.Ok(
-                    MissingPagePlanner.NoFacetValues(MissingFacetSearchOutcome.NoAnswer));
-            }
-
-            return TypedResults.Ok(
-                await planner
-                    .SearchFacetValuesAsync(
-                        new MissingFacetSearchRequest(entityKind, coveId, facetKey, fragment),
-                        read,
-                        ct)
-                    .ConfigureAwait(false));
-        }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
-        {
-            WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
-            return TypedResults.Ok(
-                MissingPagePlanner.NoFacetValues(MissingFacetSearchOutcome.NoAnswer));
-        }
-    }
-
-    // Two is the shortest fragment that can be a whole value, because a source spells some real
-    // tags as two letters. One character would match most of a source's list.
-    internal const int MinimumFacetFragment = 2;
 
     // No measurement, which draws no badge rather than a zero.
     private static MissingCountView NoCount => new(null);

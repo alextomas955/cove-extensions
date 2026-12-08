@@ -27,8 +27,6 @@ public sealed partial class WhisparrSync
         RouteBase + "/entity/{kind}/{coveId}/search-all-monitored";
     private string MissingPageRoute => RouteBase + "/entity/{kind}/{coveId}/missing";
     private string MissingCountRoute => RouteBase + "/entity/{kind}/{coveId}/missing/count";
-    private string MissingFacetValuesRoute =>
-        RouteBase + "/entity/{kind}/{coveId}/missing/facet/{facetKey}";
     private string MissingEntryOfferRoute => RouteBase + "/entity/{kind}/{coveId}/missing/entry";
     private string MissingTrackRoute => RouteBase + "/entity/{kind}/{coveId}/missing/track";
     private string MissingBulkMonitorRoute =>

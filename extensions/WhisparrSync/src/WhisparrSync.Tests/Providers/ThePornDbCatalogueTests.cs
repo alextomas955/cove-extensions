@@ -238,74 +238,6 @@ public sealed class ThePornDbCatalogueTests
         Assert.Contains("tags%5B70%5D=70", handler.Targets[0], StringComparison.Ordinal);
     }
 
-    // The fragment reaches the provider's own search parameter, so a value the menu never carried
-    // is still found.
-    [Fact]
-    public async Task ATagFragmentReachesTheProvidersOwnSearchParameter()
-    {
-        var (catalogue, handler) = CatalogueOver(BoundedTagsMenuAnswer);
-
-        var answer = await catalogue.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "92", ThePornDbCatalogue.TagFacetKey, "ana", TestCt);
-
-        Assert.True(answer.IsSearchable);
-        Assert.Equal(["70", "71"], answer.Values?.Select(value => value.Value));
-        Assert.Equal(400, answer.ReportedValueCount);
-        Assert.StartsWith("/tags", handler.Targets[0], StringComparison.Ordinal);
-        Assert.Contains("q=ana", handler.Targets[0], StringComparison.Ordinal);
-
-        // The route serves thirty rows a page and declares no page size, so none is named.
-        Assert.DoesNotContain("per_page=", handler.Targets[0], StringComparison.Ordinal);
-    }
-
-    // Reported as the same answer, a failed read would state that a value does not exist.
-    [Fact]
-    public async Task AMatchOfNothingAndAReadThatAnsweredNothingAreDifferentAnswers()
-    {
-        var (matched, _) = CatalogueOver("""{"data":[],"meta":{"total":0}}""");
-        var (refused, _) = CatalogueOver(HttpStatusCode.InternalServerError, "{}");
-
-        var none = await matched.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "92", ThePornDbCatalogue.TagFacetKey, "zz", TestCt);
-        var unread = await refused.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "92", ThePornDbCatalogue.TagFacetKey, "zz", TestCt);
-
-        Assert.Empty(none.Values!);
-        Assert.Null(unread.Values);
-        Assert.True(unread.IsSearchable);
-    }
-
-    // A year is a parameter the provider takes, not a value list it serves.
-    [Fact]
-    public async Task AYearAnswersThatItCannotBeSearched()
-    {
-        var (catalogue, handler) = CatalogueOver(TagsMenuAnswer);
-
-        var answer = await catalogue.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "92", "year", "201", TestCt);
-
-        Assert.False(answer.IsSearchable);
-        Assert.Null(answer.Values);
-        Assert.Empty(handler.Requests);
-    }
-
-    [Fact]
-    public async Task ASearchCarriesAtMostOneBoundedSetOfValues()
-    {
-        var rows = string.Join(
-            ',',
-            Enumerable.Range(1, ThePornDbCatalogue.FacetPageSize + 5)
-                .Select(at => $"{{\"id\":{at},\"name\":\"Tag {at}\"}}"));
-        var (catalogue, _) = CatalogueOver(
-            $"{{\"data\":[{rows}],\"meta\":{{\"total\":34}}}}");
-
-        var answer = await catalogue.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "92", ThePornDbCatalogue.TagFacetKey, "tag", TestCt);
-
-        Assert.Equal(ThePornDbCatalogue.FacetPageSize, answer.Values?.Count);
-        Assert.Equal(34, answer.ReportedValueCount);
-    }
-
     // A second registration would be shadowed rather than failing, leaving dead wiring a reader
     // takes for the live path.
     [Fact]
@@ -338,12 +270,6 @@ public sealed class ThePornDbCatalogueTests
 
         Assert.True(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt) > 0);
     }
-
-    private const string TagsMenuAnswer = """{"data":[{"id":70,"name":"Anal"}],"meta":{"total":1}}""";
-
-    // A tags page the provider reports far more values for than it served.
-    private const string BoundedTagsMenuAnswer =
-        """{"data":[{"id":70,"name":"Anal"},{"id":71,"name":"Solo"}],"meta":{"total":400}}""";
 
     private static JsonObject Response(string fixture)
         => JsonNode.Parse(ProbeFixtures.Read(fixture))!["response"]!.DeepClone().AsObject();

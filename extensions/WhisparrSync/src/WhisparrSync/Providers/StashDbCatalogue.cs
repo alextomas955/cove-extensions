@@ -41,16 +41,15 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     internal const string ProviderName = "StashDB";
 
-    // The facet keys are the provider's own field spellings.
-    internal const string PerformerFacetKey = "performers";
+    // The scene query's scope keys are the provider's own field spellings.
+    private const string PerformerScopeKey = "performers";
 
-    internal const string TagFacetKey = "tags";
+    private const string TagScopeKey = "tags";
 
-    internal const string SubStudioFacetKey = "studios";
+    private const string StudioScopeKey = "studios";
 
-    // One page of a facet search's values. A large network's performer list runs to thousands and
-    // the whole tag set to more, so a search answered whole would grow with the provider.
-    internal const int FacetPageSize = 25;
+    // One page of a performer name search, which the exact match is then picked from.
+    private const int PerformerLookupPageSize = 25;
 
     private const string CountQuery = """
         query MissingCount($input: SceneQueryInput!) {
@@ -76,18 +75,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     private const string PerformersQuery = """
         query QueryPerformers($input: PerformerQueryInput!) {
           queryPerformers(input: $input) { count performers { id name } }
-        }
-        """;
-
-    private const string SubStudiosQuery = """
-        query QuerySubStudios($input: StudioQueryInput!) {
-          queryStudios(input: $input) { count studios { id name } }
-        }
-        """;
-
-    private const string TagsQuery = """
-        query QueryTags($input: TagQueryInput!) {
-          queryTags(input: $input) { count tags { id name } }
         }
         """;
 
@@ -147,30 +134,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         return ProviderIdentityLookup.Unmatched;
     }
 
-    // Each facet is searched under the provider's own `name` criterion, which it matches on a
-    // substring. Its `alias` criterion answers the whole set, so it is not used.
-    public async Task<ProviderFacetSearch> SearchFacetValuesAsync(
-        WhisparrEntityKind kind,
-        string providerEntityId,
-        string facetKey,
-        string fragment,
-        CancellationToken ct)
-    {
-        // A key that is no menu on this entity's page narrows a set the reader is not looking at, so
-        // it is answered as unsearchable rather than asked for.
-        if (FacetQueryFor(kind, facetKey, providerEntityId) is not { } facet)
-        {
-            return ProviderFacetSearch.NotSearchable;
-        }
-
-        facet.Input["name"] = fragment;
-
-        var read = await ValuesAsync(facet, ct).ConfigureAwait(false);
-        return read is not { } answered
-            ? ProviderFacetSearch.NotReached
-            : ProviderFacetSearch.Matched(answered.Values, answered.Reported);
-    }
-
     // A studio counts its own scenes, not its descendants'. One row is asked for because the answer
     // is the count beside the rows and never the rows themselves.
     internal static JsonObject ScopeFor(ProviderCatalogueRequest request)
@@ -187,29 +150,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         };
     }
 
-    private sealed record FacetQuery(string Query, string Member, string Collection, JsonObject Input);
-
-    // The facets a value search may ask about. A studio's performers and sub-studios are listable
-    // and a tag's are not, and a tag facet on a tag page would narrow a tag to itself.
-    private static FacetQuery? FacetQueryFor(
-        WhisparrEntityKind kind, string facetKey, string providerEntityId)
-        => facetKey switch
-        {
-            PerformerFacetKey when kind == WhisparrEntityKind.Studio => new(
-                PerformersQuery,
-                "queryPerformers",
-                "performers",
-                new JsonObject { ["studio_id"] = providerEntityId }),
-            SubStudioFacetKey when kind == WhisparrEntityKind.Studio => new(
-                SubStudiosQuery,
-                "queryStudios",
-                "studios",
-                new JsonObject { ["parent"] = Criterion(providerEntityId) }),
-            TagFacetKey when kind != WhisparrEntityKind.Tag => new(
-                TagsQuery, "queryTags", "tags", []),
-            _ => null,
-        };
-
     private static JsonObject Scope(ProviderCatalogueRequest request)
         => new() { ["input"] = ScopeFor(request) };
 
@@ -219,9 +159,9 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     private static string ScopeKeyFor(WhisparrEntityKind kind)
         => kind switch
         {
-            WhisparrEntityKind.Performer => PerformerFacetKey,
-            WhisparrEntityKind.Tag => TagFacetKey,
-            _ => SubStudioFacetKey,
+            WhisparrEntityKind.Performer => PerformerScopeKey,
+            WhisparrEntityKind.Tag => TagScopeKey,
+            _ => StudioScopeKey,
         };
 
     private static int Count(JsonElement result)
@@ -255,7 +195,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             {
                 ["name"] = name,
                 ["page"] = 1,
-                ["per_page"] = FacetPageSize,
+                ["per_page"] = PerformerLookupPageSize,
             },
         };
 
@@ -288,40 +228,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             > 1 => ProviderIdentityLookup.Ambiguous,
             _ => ProviderIdentityLookup.Unmatched,
         };
-    }
-
-    // Null where no whole answer arrived. One page of values, so an answer cannot grow with the
-    // provider's own list.
-    private async Task<(IReadOnlyList<ProviderFacetValue> Values, int Reported)?> ValuesAsync(
-        FacetQuery facet, CancellationToken ct)
-    {
-        facet.Input["page"] = 1;
-        facet.Input["per_page"] = FacetPageSize;
-
-        var answered = await AskAsync(
-                facet.Query, new JsonObject { ["input"] = facet.Input }, ct)
-            .ConfigureAwait(false);
-        if (answered is null
-            || !answered.Value.TryGetProperty(facet.Member, out var result)
-            || !result.TryGetProperty(facet.Collection, out var rows)
-            || rows.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        var values = new List<ProviderFacetValue>();
-        foreach (var row in rows.EnumerateArray())
-        {
-            if (ProviderLookup.Text(row, "id") is { Length: > 0 } id
-                && ProviderLookup.Text(row, "name") is { Length: > 0 } name)
-            {
-                values.Add(new ProviderFacetValue(id, name));
-            }
-        }
-
-        // An absent count member reads as zero, which is no measurement of how many there are.
-        var reported = Count(result);
-        return (values, reported == 0 ? values.Count : reported);
     }
 
     // Null where no catalogue arrived: no whole answer, a status that is not a success, or a body

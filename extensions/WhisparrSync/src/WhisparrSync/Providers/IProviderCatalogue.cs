@@ -19,37 +19,6 @@ public sealed record ProviderFacetMenu(
     IReadOnlyList<ProviderFacetValue> Values,
     int ReportedValueCount);
 
-/// <summary>What a provider answered when one facet's values were searched.</summary>
-/// <remarks>
-/// Three answers. A search that matched nothing carries an empty list; a read that answered nothing
-/// carries no list at all. A facet the provider has no value list to search is the third answer,
-/// not a flag a caller tests before asking.
-/// </remarks>
-public sealed record ProviderFacetSearch
-{
-    private ProviderFacetSearch(
-        IReadOnlyList<ProviderFacetValue>? values, int reportedValueCount, bool isSearchable)
-    {
-        Values = values;
-        ReportedValueCount = reportedValueCount;
-        IsSearchable = isSearchable;
-    }
-
-    public IReadOnlyList<ProviderFacetValue>? Values { get; }
-
-    // How many values the provider says match, which may exceed the number carried.
-    public int ReportedValueCount { get; }
-
-    public bool IsSearchable { get; }
-
-    public static ProviderFacetSearch NotReached { get; } = new(null, 0, true);
-
-    public static ProviderFacetSearch NotSearchable { get; } = new(null, 0, false);
-
-    public static ProviderFacetSearch Matched(
-        IReadOnlyList<ProviderFacetValue> values, int reported) => new(values, reported, true);
-}
-
 /// <summary>One ordering a provider offers.</summary>
 public sealed record ProviderSortOption(string Value, string Label);
 
@@ -121,22 +90,4 @@ public interface IProviderCatalogue
     /// </remarks>
     Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct);
-
-    /// <summary>
-    /// The values of the facet <paramref name="facetKey"/> names that match
-    /// <paramref name="fragment"/>, for the <paramref name="kind"/> entity
-    /// <paramref name="providerEntityId"/> names.
-    /// </summary>
-    /// <remarks>
-    /// Asked of the provider, so a value the menu was never handed is reachable. Bounded to one
-    /// page of values, with the provider's own count of the matches carried beside them. A facet
-    /// this provider derives rather than lists answers that it cannot be searched, and the caller
-    /// keeps narrowing the values it already holds.
-    /// </remarks>
-    Task<ProviderFacetSearch> SearchFacetValuesAsync(
-        WhisparrEntityKind kind,
-        string providerEntityId,
-        string facetKey,
-        string fragment,
-        CancellationToken ct);
 }

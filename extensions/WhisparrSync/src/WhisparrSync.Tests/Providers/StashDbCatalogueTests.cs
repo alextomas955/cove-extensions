@@ -17,7 +17,6 @@ namespace WhisparrSync.Tests.Providers;
 public sealed class StashDbCatalogueTests
 {
     private const string FixtureName = "stashdb-2026-09-scene-page.json";
-    private const string FacetFixtureName = "stashdb-2026-09-facet-menus.json";
     private const string ConfiguredSpelling = "https://stashdb.org/graphql";
     private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
@@ -184,69 +183,6 @@ public sealed class StashDbCatalogueTests
         Assert.Equal("DATE", scope["sort"]!.GetValue<string>());
         Assert.Equal("DESC", scope["direction"]!.GetValue<string>());
     }
-
-    // The fragment travels on the query the menu is filled from, so a value the menu never carried
-    // is still found.
-    [Fact]
-    public async Task AFragmentTravelsAsTheProvidersOwnNameCriterion()
-    {
-        var (catalogue, handler) = CatalogueOver(Facet("tags"));
-
-        var answer = await catalogue.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "a-studio", StashDbCatalogue.TagFacetKey, "ana", TestCt);
-
-        Assert.True(answer.IsSearchable);
-        Assert.NotEmpty(answer.Values!);
-        Assert.True(answer.ReportedValueCount > answer.Values!.Count);
-
-        var input = JsonNode.Parse(handler.Requests[0].Body)!["variables"]!["input"]!;
-        Assert.Equal("ana", input["name"]!.GetValue<string>());
-        Assert.Equal(StashDbCatalogue.FacetPageSize, input["per_page"]!.GetValue<int>());
-
-        // StashDB was measured ignoring its alias criterion, so a filter sent under that name is
-        // dropped in silence.
-        Assert.Null(input["alias"]);
-    }
-
-    // Reported as the same answer, a failed read would state that a value does not exist.
-    [Fact]
-    public async Task AMatchOfNothingAndAReadThatAnsweredNothingAreDifferentAnswers()
-    {
-        var (matched, _) = CatalogueOver(
-            """{"data":{"queryTags":{"count":0,"tags":[]}}}""");
-        var (refused, _) = CatalogueOver(
-            """{"errors":[{"message":"invalid"}]}""");
-
-        var none = await matched.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "a-studio", StashDbCatalogue.TagFacetKey, "zz", TestCt);
-        var unread = await refused.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "a-studio", StashDbCatalogue.TagFacetKey, "zz", TestCt);
-
-        Assert.Empty(none.Values!);
-        Assert.Null(unread.Values);
-        Assert.True(unread.IsSearchable);
-    }
-
-    [Theory]
-    [InlineData(WhisparrEntityKind.Tag, StashDbCatalogue.TagFacetKey)]
-    [InlineData(WhisparrEntityKind.Performer, StashDbCatalogue.PerformerFacetKey)]
-    [InlineData(WhisparrEntityKind.Studio, "year")]
-    public async Task AFacetThisPageIsOfferedNoMenuOfIsNotSearchable(
-        WhisparrEntityKind kind, string facetKey)
-    {
-        var (catalogue, handler) = CatalogueOver(Facet("tags"));
-
-        var answer = await catalogue.SearchFacetValuesAsync(kind, "an-entity", facetKey, "an", TestCt);
-
-        Assert.False(answer.IsSearchable);
-        Assert.Null(answer.Values);
-        Assert.Empty(handler.Requests);
-    }
-
-    private static string Facet(string label)
-        => JsonNode.Parse(ProbeFixtures.Read(FacetFixtureName))!["cases"]![label]!["response"]!
-            .DeepClone()
-            .ToJsonString();
 
     // The fixture wraps the response with its own provenance, so the client is answered the
     // response half alone.

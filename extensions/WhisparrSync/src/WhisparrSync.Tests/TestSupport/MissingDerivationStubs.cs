@@ -33,14 +33,6 @@ internal sealed class StubProviderCatalogue(
         Lookups.Add((kind, name, aliases));
         return Task.FromResult(lookup ?? ProviderIdentityLookup.Unmatched);
     }
-
-    public Task<ProviderFacetSearch> SearchFacetValuesAsync(
-        WhisparrEntityKind kind,
-        string providerEntityId,
-        string facetKey,
-        string fragment,
-        CancellationToken ct)
-        => Task.FromResult(ProviderFacetSearch.NotReached);
 }
 
 internal sealed class StubEntityIdentities(IdentityResolution answer) : IEntityIdentityPort

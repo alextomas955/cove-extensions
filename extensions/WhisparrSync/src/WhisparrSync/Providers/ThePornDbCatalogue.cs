@@ -26,12 +26,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // relevance-ordered, so an exact match not found within these pages is not found by reading on.
     internal const int MaxLookupPages = 5;
 
-    // One page of a tag search's values. The tag set runs to thousands, so a search answered whole
-    // would grow with the provider.
-    internal const int FacetPageSize = 25;
-
     // The provider's own parameter spelling.
-    internal const string TagFacetKey = "tags";
+    private const string TagScopeKey = "tags";
 
     internal const string NewestFirst = "recently_released";
 
@@ -171,60 +167,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return ProviderIdentityLookup.Unmatched;
     }
 
-    // The tag route takes a `q`, so tags are searched at the provider. No other facet has a value
-    // list here to search, so any other key answers unsearchable.
-    public async Task<ProviderFacetSearch> SearchFacetValuesAsync(
-        WhisparrEntityKind kind,
-        string providerEntityId,
-        string facetKey,
-        string fragment,
-        CancellationToken ct)
-    {
-        if (kind == WhisparrEntityKind.Tag
-            || !string.Equals(facetKey, TagFacetKey, StringComparison.Ordinal))
-        {
-            return ProviderFacetSearch.NotSearchable;
-        }
-
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
-        {
-            return ProviderFacetSearch.NotReached;
-        }
-
-        // No page size is asked for: the route serves thirty rows a page and declares no per_page,
-        // so a size named here would be a number this product invented for a parameter the provider
-        // does not read.
-        var answered = (await AskAsync(
-                    resolved, TagsRoute, Query(("q", fragment), ("page", "1")), ct)
-                .ConfigureAwait(false)).Body;
-
-        if (answered is null
-            || !answered.Value.TryGetProperty("data", out var rows)
-            || rows.ValueKind != JsonValueKind.Array)
-        {
-            return ProviderFacetSearch.NotReached;
-        }
-
-        var values = new List<ProviderFacetValue>();
-        foreach (var row in rows.EnumerateArray())
-        {
-            if (values.Count == FacetPageSize)
-            {
-                break;
-            }
-
-            if (Identifier(row, "id") is { Length: > 0 } id
-                && ProviderLookup.Text(row, "name") is { Length: > 0 } label)
-            {
-                values.Add(new ProviderFacetValue(id, label));
-            }
-        }
-
-        return ProviderFacetSearch.Matched(
-            values, Number(Meta(answered.Value), "total") ?? values.Count);
-    }
-
     private static JsonElement Meta(JsonElement answer)
         => answer.TryGetProperty("meta", out var meta) && meta.ValueKind == JsonValueKind.Object
             ? meta
@@ -291,7 +233,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // The provider reads the identifier out of the key and ignores the value, so the identifier is
     // sent as both rather than a name being carried for a field nothing reads.
     private static (string Key, string Value) TagPair(string tagId)
-        => ($"{TagFacetKey}[{tagId}]", tagId);
+        => ($"{TagScopeKey}[{tagId}]", tagId);
 
     private async Task<(string Key, string Value)?> ScopeEntryAsync(
         ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
