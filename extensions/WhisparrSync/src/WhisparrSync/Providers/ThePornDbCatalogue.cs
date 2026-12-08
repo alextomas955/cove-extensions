@@ -529,7 +529,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
                 .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
                 .ConfigureAwait(false);
 
-            var answered = await ProviderResponseBound.ReadAsync(response.Content, attempt.Token)
+            var answered = await BoundedBody.ReadTextAsync(response.Content, attempt.Token)
                 .ConfigureAwait(false);
             if (answered is null)
             {
