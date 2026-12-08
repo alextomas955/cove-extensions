@@ -1,6 +1,5 @@
 using System.Globalization;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -35,7 +34,7 @@ internal sealed partial class WhisparrInstance
         // The status is read before the body because a refusal carries one too, and the
         // instance's is a JSON object. Composed from it, the update would write a member set
         // named by whatever the instance refused with.
-        if (MonitoringProjector.AsObject(held.Body) is not { } scene
+        if (WhisparrPayloadReader.ObjectIn(held.Body) is not { } scene
             || WhisparrBodyProjector.MovedSceneFolder(scene, rootFolderPath, entityFolderPath)
                 is not { } body)
         {

@@ -155,23 +155,11 @@ internal sealed class ReportedRootPort(
     // Null where the answer is not a list of roots. The shape comes from parsing, and a body that is not an array establishes nothing about what the
     // instance declares, which is not the same as declaring none.
     private static IReadOnlyList<string>? RootsIn(WhisparrResponse response)
-    {
-        JsonNode? parsed;
-        try
-        {
-            parsed = JsonNode.Parse(response.Body);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return null;
-        }
-
-        return parsed is not JsonArray declared
+        => WhisparrPayloadReader.ArrayIn(response.Body) is not { } declared
             ? null
             : [.. declared
                 .OfType<JsonObject>()
                 .Select(root => (root["path"] as JsonValue)?.GetValue<string>())
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .Select(path => path!)];
-    }
 }

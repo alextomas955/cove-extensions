@@ -1,6 +1,5 @@
 using System.Globalization;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -59,7 +58,7 @@ internal sealed partial class WhisparrInstance
 
         // A refusal carries a JSON object of its own, so the status is read before the body.
         if (held.Outcome() is not MonitorRefusalKind.None
-            || MonitoringProjector.AsObject(held.Body) is not { } studio)
+            || WhisparrPayloadReader.ObjectIn(held.Body) is not { } studio)
         {
             return held;
         }

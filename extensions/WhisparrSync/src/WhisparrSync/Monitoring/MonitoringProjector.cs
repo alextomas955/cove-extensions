@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
@@ -67,7 +66,7 @@ internal static class MonitoringProjector
     // Absent or unreadable reads as not monitored: this paints a state in a browser, so an
     // unreadable answer claims less rather than more.
     internal static bool MonitoredIn(string? body)
-        => AsObject(body) is { } entity
+        => WhisparrPayloadReader.ObjectIn(body) is { } entity
             && entity["monitored"] is JsonValue flag
             && flag.TryGetValue<bool>(out var monitored)
             && monitored;
@@ -75,7 +74,7 @@ internal static class MonitoringProjector
     // The instance-side row id, the only identifier the editor resource takes. It exists only for
     // an entity the instance holds, so a caller refuses on an absent one rather than substituting.
     internal static int? EntityIdIn(string? body)
-        => AsObject(body) is { } entity
+        => WhisparrPayloadReader.ObjectIn(body) is { } entity
             && entity["id"] is JsonValue named
             && named.TryGetValue<int>(out var entityId)
             && entityId > 0
@@ -85,7 +84,7 @@ internal static class MonitoringProjector
     // Where the instance placed the entry, as its own answer names it. Null where the answer carried
     // none, which a refusal does.
     internal static string? PathIn(string? body)
-        => AsObject(body) is { } entity
+        => WhisparrPayloadReader.ObjectIn(body) is { } entity
             && entity["path"] is JsonValue named
             && named.TryGetValue<string>(out var path)
             && !string.IsNullOrWhiteSpace(path)
@@ -95,24 +94,7 @@ internal static class MonitoringProjector
     // Null is not a scope. It says which one is in force is unknown, so a caller paints no state
     // rather than a default. An unmonitored entity answers null.
     internal static MonitorScope? ScopeIn(WhisparrEntityKind kind, bool monitored, string? body)
-        => monitored && AsObject(body) is { } entity
+        => monitored && WhisparrPayloadReader.ObjectIn(body) is { } entity
             ? WhisparrPayloadReader.ScopeIn(kind, entity)
             : null;
-
-    internal static JsonObject? AsObject(string? body)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonNode.Parse(body) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
 }

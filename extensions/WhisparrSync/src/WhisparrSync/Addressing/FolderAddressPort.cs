@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
@@ -274,17 +273,8 @@ internal sealed class FolderAddressPort(
     // is an answer, and reads as no file there.
     private static ProbedPath? FileIn(string body, string candidate)
     {
-        JsonNode? parsed;
-        try
-        {
-            parsed = JsonNode.Parse(body);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        if (parsed is not JsonObject listing || listing["files"] is not JsonArray files)
+        if (WhisparrPayloadReader.ObjectIn(body) is not { } listing
+            || listing["files"] is not JsonArray files)
         {
             return null;
         }
