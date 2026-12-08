@@ -1,11 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 
@@ -226,26 +223,10 @@ public sealed class StashDbCatalogueTests
     private static (StashDbCatalogue Catalogue, BodyRecordingHandler Handler) CatalogueOver(
         BodyRecordingHandler handler, ILogger? log = null)
     {
-        var http = new HttpClient(handler) { BaseAddress = new Uri(ConfiguredSpelling) };
-
-        var config = new CoveConfiguration();
-        config.Scraping.MetadataServers.Add(
-            new MetadataServerInstance
-            {
-                Endpoint = ConfiguredSpelling,
-                ApiKey = SomeKey,
-                Name = "stashdb",
-
-                // Zero paces nothing, so no case waits on the limiter.
-                MaxRequestsPerMinute = 0,
-            });
-
-        var catalogue = new StashDbCatalogue(
-            http,
-            new ProviderEndpointPort(config),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            log ?? NullLogger.Instance);
+        var catalogue = TestProviderCatalogues.StashDbCatalogueOver(
+            new HttpClient(handler) { BaseAddress = new Uri(ConfiguredSpelling) },
+            ConfiguredSpelling,
+            log);
 
         return (catalogue, handler);
     }

@@ -1,11 +1,9 @@
 using System.Net;
-using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -117,27 +115,10 @@ public sealed class MissingAbstentionTests
     // The shipped catalogue over a transport that refuses the credential. A stub could report a
     // failure the shipped catalogue never reports, leaving this file asserting the stub.
     private static StashDbCatalogue RefusingCatalogue()
-    {
-        var config = new CoveConfiguration();
-        config.Scraping.MetadataServers.Add(
-            new MetadataServerInstance
-            {
-                Endpoint = StashDb,
-                ApiKey = SomeKey,
-                Name = "stashdb",
-
-                // Zero paces nothing, so this does not wait on a limiter to answer a refusal.
-                MaxRequestsPerMinute = 0,
-            });
-
-        return new StashDbCatalogue(
+        => TestProviderCatalogues.StashDbCatalogueOver(
             new HttpClient(BodyRecordingHandler.Answering(HttpStatusCode.Unauthorized, "{}"))
             {
                 BaseAddress = new Uri(StashDb),
             },
-            new ProviderEndpointPort(config),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            NullLogger.Instance);
-    }
+            StashDb);
 }
