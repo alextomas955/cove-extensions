@@ -18,7 +18,14 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, seedCoveStudio, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { hostDetailTabs, MISSING_TAB_LABEL, missingTab, visit } from "../../lib/steps.mjs";
+import {
+  hostDetailTabs,
+  MISSING_TAB_LABEL,
+  missingCard,
+  missingPage,
+  missingTab,
+  visit,
+} from "../../lib/steps.mjs";
 
 /** The toolbar's own control names, transcribed from the shipped labels the same way. */
 const SEARCH_PLACEHOLDER = "Search titles";
@@ -159,15 +166,25 @@ test("the toolbar round-trips through the page URL, and its controls are reachab
 
   // An answered page, so the toolbar draws the controls this test is about. Without one the ordering
   // menu, the facet menu and the range are simply absent, and every assertion over them would read
-  // as passing while never running. The shape is the one `wire/openapi.json` declares for this
-  // response, which is emitted from the shipped endpoint registrations rather than written here.
+  // as passing while never running. It carries a card, because a page carrying none is an empty
+  // answer and the grid states that in place of the range read below.
   let pageReadWasIntercepted = false;
   await page.route(/\/missing\?/, async (route) => {
     pageReadWasIntercepted = true;
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(answeredPage({ facets: FACET_MENUS, sorts: SORT_OPTIONS })),
+      body: JSON.stringify(
+        missingPage({
+          cards: [missingCard({ studioName: null })],
+          catalogueSize: 272,
+          lastPage: 7,
+          rangeTo: 40,
+          facets: FACET_MENUS,
+          sorts: SORT_OPTIONS,
+          providerName: ANSWERED_SOURCE,
+        }),
+      ),
     });
   });
   const studioPath = `/studio/${String(studio.id)}`;
@@ -285,41 +302,3 @@ test("the toolbar round-trips through the page URL, and its controls are reachab
     ).not.toBe(treatment.blurred);
   }
 });
-
-/**
- * One page in the shape the extension's own route answers.
- *
- * It carries a card, because a page carrying none is an empty answer and the grid states that in
- * place of the count line this reads.
- */
-function answeredPage({ facets, sorts }) {
-  return {
-    cards: [
-      {
-        providerSceneId: randomUUID(),
-        title: "A scene the library does not hold",
-        releaseDate: "2019-04-02",
-        coverUrl: null,
-        studioName: null,
-        description: null,
-        performers: [],
-        tags: [],
-        performerCount: 0,
-        tagCount: 0,
-        state: "notAdded",
-      },
-    ],
-    catalogueSize: 272,
-    sizeIsLowerBound: false,
-    page: 1,
-    perPage: 40,
-    lastPage: 7,
-    rangeFrom: 1,
-    rangeTo: 40,
-    refusal: "none",
-    facets,
-    sorts,
-    sortInForce: null,
-    providerName: ANSWERED_SOURCE,
-  };
-}

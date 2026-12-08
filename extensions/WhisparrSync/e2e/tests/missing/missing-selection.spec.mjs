@@ -31,7 +31,14 @@ import {
   STASHDB_ENDPOINT,
   test,
 } from "../../lib/connected-fixture.mjs";
-import { hostDetailTabs, missingCards, missingTab, visit } from "../../lib/steps.mjs";
+import {
+  hostDetailTabs,
+  missingCard,
+  missingCards,
+  missingPage,
+  missingTab,
+  visit,
+} from "../../lib/steps.mjs";
 
 const HOST_JOBS = "/api/jobs";
 const HOST_JOB_HISTORY = "/api/jobs/history";
@@ -87,36 +94,23 @@ async function selectedCount(page) {
 
 /** One recorded page of `count` scenes, answered in place of the provider read. */
 function recordedPage(count, { page: pageNumber = 1, lastPage = 1 } = {}) {
-  const sceneList = [];
+  const cards = [];
   for (let index = 0; index < count; index++) {
-    sceneList.push({
-      providerSceneId: `${String(pageNumber)}-${String(index)}-${randomUUID().slice(0, 8)}`,
-      title: `Page ${String(pageNumber)} scene ${String(index)}`,
-      releaseDate: "2019-04-02",
-      coverUrl: null,
-      studioName: "A studio",
-      description: null,
-      performers: [],
-      tags: [],
-      performerCount: 0,
-      tagCount: 0,
-      state: "notAdded",
-    });
+    cards.push(
+      missingCard({
+        providerSceneId: `${String(pageNumber)}-${String(index)}-${randomUUID().slice(0, 8)}`,
+        title: `Page ${String(pageNumber)} scene ${String(index)}`,
+      }),
+    );
   }
-  return {
-    cards: sceneList,
+  return missingPage({
+    cards,
     catalogueSize: count * lastPage,
-    sizeIsLowerBound: false,
     page: pageNumber,
-    perPage: 40,
     lastPage,
     rangeFrom: (pageNumber - 1) * count + 1,
     rangeTo: pageNumber * count,
-    refusal: "none",
-    facets: [],
-    sorts: [],
-    sortInForce: null,
-  };
+  });
 }
 
 test("missing selection: ticking a page, its shortcuts, and the run a press starts", async ({

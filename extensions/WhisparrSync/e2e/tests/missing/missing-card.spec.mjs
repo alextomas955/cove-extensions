@@ -31,7 +31,14 @@ import {
   STASHDB_ENDPOINT,
   test,
 } from "../../lib/connected-fixture.mjs";
-import { hostDetailTabs, missingCards, missingTab, visit } from "../../lib/steps.mjs";
+import {
+  hostDetailTabs,
+  missingCard,
+  missingCards,
+  missingPage,
+  missingTab,
+  visit,
+} from "../../lib/steps.mjs";
 
 // The sentences and control names this spec asserts on, transcribed by hand from the shipped copy.
 // A spec importing the constants would be asserting that a string equals itself.
@@ -63,43 +70,6 @@ const HOSTILE_STUDIO = "Å".repeat(200);
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-/** One recorded scene, with only what the card draws from. */
-function scene(overrides) {
-  return {
-    providerSceneId: randomUUID(),
-    title: "A scene the library does not hold",
-    releaseDate: "2019-04-02",
-    coverUrl: null,
-    studioName: "A studio",
-    description: null,
-    performers: [],
-    tags: [],
-    performerCount: 0,
-    tagCount: 0,
-    state: "notAdded",
-    ...overrides,
-  };
-}
-
-/** One recorded page carrying `sceneList`, answered in place of the provider read. */
-function recordedPage(sceneList) {
-  return {
-    cards: sceneList,
-    catalogueSize: sceneList.length,
-    sizeIsLowerBound: false,
-    page: 1,
-    perPage: 40,
-    lastPage: 1,
-    rangeFrom: 1,
-    rangeTo: sceneList.length,
-    refusal: "none",
-    facets: [],
-    sorts: [],
-    sortInForce: null,
-    providerName: "StashDB",
-  };
-}
-
 /** What the focused element is called, and whether it lies inside the card at `index`. */
 async function focusedStop(page, index) {
   return page.evaluate((cardIndex) => {
@@ -128,9 +98,9 @@ test("missing card: the three controls, the keyboard walk through them and what 
   });
 
   const drawn = [
-    scene({ title: HOSTILE_TITLE, studioName: HOSTILE_STUDIO }),
-    scene({ title: "An ordinary neighbour" }),
-    scene({ title: "A second ordinary neighbour" }),
+    missingCard({ title: HOSTILE_TITLE, studioName: HOSTILE_STUDIO }),
+    missingCard({ title: "An ordinary neighbour" }),
+    missingCard({ title: "A second ordinary neighbour" }),
   ];
 
   let pageReadWasIntercepted = false;
@@ -139,7 +109,7 @@ test("missing card: the three controls, the keyboard walk through them and what 
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(recordedPage(drawn)),
+      body: JSON.stringify(missingPage({ cards: drawn, providerName: "StashDB" })),
     });
   });
 
