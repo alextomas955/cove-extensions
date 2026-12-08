@@ -39,9 +39,7 @@ internal sealed record MissingBulkRun(
 // selection run and the whole-catalogue run because both report through one result type.
 internal sealed class MissingBulkTally
 {
-    private int _marked;
-    private int _alreadyHeld;
-    private int _refused;
+    private readonly RegistrationTally _counts = new();
     private int _offered;
 
     internal async Task OfferAsync(
@@ -51,22 +49,12 @@ internal sealed class MissingBulkTally
     {
         _offered++;
 
-        switch (AddAllMissingPlanner.Classify(await mark(providerSceneId, ct).ConfigureAwait(false)))
-        {
-            case SceneRegistration.Registered:
-                _marked++;
-                break;
-            case SceneRegistration.AlreadyHeld:
-                _alreadyHeld++;
-                break;
-            default:
-                _refused++;
-                break;
-        }
+        _counts.Record(
+            AddAllMissingPlanner.Classify(await mark(providerSceneId, ct).ConfigureAwait(false)));
     }
 
     internal MissingBulkRun StoppedAs(MissingBulkRunOutcome outcome)
-        => new(outcome, _marked, _alreadyHeld, _refused);
+        => new(outcome, _counts.Registered, _counts.AlreadyHeld, _counts.Refused);
 
     internal MissingBulkRun Finished()
     {
@@ -76,7 +64,7 @@ internal sealed class MissingBulkTally
         }
 
         return StoppedAs(
-            _marked == 0 && _alreadyHeld == 0
+            _counts.Registered == 0 && _counts.AlreadyHeld == 0
                 ? MissingBulkRunOutcome.EverythingRefused
                 : MissingBulkRunOutcome.Completed);
     }
