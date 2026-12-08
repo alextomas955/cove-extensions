@@ -14,20 +14,22 @@
 // handler's remark is about. That is measured here and not assumed, and it is what makes each
 // rejection below this product's own: nothing in front of the route refused anything.
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_ROUTE,
   CALLBACK_STATUS_ROUTE,
-  COVE_ROOT,
   EXTENSION_ID,
   SECRET_HEADER,
   SECRET_QUERY_PARAMETER,
-  WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
-import { deliveryNaming, videoPathsIn, whisparrCaller } from "../../lib/steps.mjs";
+import {
+  deliveryNaming,
+  placeForDelivery,
+  videoPathsIn,
+  whisparrCaller,
+} from "../../lib/steps.mjs";
 
 // The wire spellings of where a delivery carried its secret, transcribed from the enum the server
 // declares them on.
@@ -73,19 +75,6 @@ test("the shared secret is the whole of the inbound authentication, in each posi
     "the unauthenticated read named no extension, so it does not show what the caller below could reach",
   ).toContain(EXTENSION_ID);
 
-  /** Places one file under the Cove root and answers with what a delivery would report for it. */
-  async function place() {
-    const tail = `whisparr/${randomUUID()}.mp4`;
-    const covePath = await placeVideoUnregistered({
-      container: isolatedCove.container,
-      destPath: `${COVE_ROOT}/${tail}`,
-    });
-    const { output } = await isolatedCove.exec(["stat", "-c", "%s", covePath]);
-    const size = Number(output.trim());
-    expect(Number.isInteger(size) && size > 0, `stat reported ${output.trim()}`).toBe(true);
-    return { reportedPath: `${WHISPARR_ROOT}/${tail}`, covePath, size };
-  }
-
   /** Posts one delivery presenting `headers` and `query`, as a caller on the network would. */
   async function deliver(file, { headers = {}, query = "" } = {}) {
     const caller = whisparrCaller(() => isolatedCove.baseUrl, {
@@ -102,7 +91,7 @@ test("the shared secret is the whole of the inbound authentication, in each posi
   }
 
   // ---- 1. no secret at all ----
-  const refused = await place();
+  const refused = await placeForDelivery(isolatedCove);
   expect(
     await videoPathsIn(api),
     "Cove already held a video before the delivery presenting no secret",
@@ -139,7 +128,7 @@ test("the shared secret is the whole of the inbound authentication, in each posi
   ).toBeNull();
 
   // ---- 3. the correct secret, out of band ----
-  const outOfBand = await place();
+  const outOfBand = await placeForDelivery(isolatedCove);
   await deliver(outOfBand, { headers: { [SECRET_HEADER]: shared } });
 
   const afterOutOfBand = await pollUntil(
@@ -168,7 +157,7 @@ test("the shared secret is the whole of the inbound authentication, in each posi
   ).not.toContain(refused.covePath);
 
   // ---- 4. the correct secret, in the address ----
-  const inAddress = await place();
+  const inAddress = await placeForDelivery(isolatedCove);
   await deliver(inAddress, {
     query: `?${SECRET_QUERY_PARAMETER}=${encodeURIComponent(shared)}`,
   });

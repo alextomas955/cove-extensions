@@ -10,11 +10,13 @@ import { readFileSync } from "node:fs";
 
 import { createApiClient, expect } from "@cove-extensions/e2e";
 import { attemptUntil } from "@cove-extensions/e2e/poll";
+import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
 import { WHISPARR_MONITORED } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   CALLBACK_STATUS_ROUTE,
   CAPTURED_DELIVERY,
+  COVE_ROOT,
   DATA_ROUTE,
   DISABLE_ROUTE,
   ENABLE_ROUTE,
@@ -24,6 +26,7 @@ import {
   SECRET_QUERY_PARAMETER,
   SETTINGS_ROUTE,
   USER_AGENT,
+  WHISPARR_ROOT,
 } from "./contract.mjs";
 
 /**
@@ -403,6 +406,39 @@ export function deliveryNaming({ path, size, remoteId, identified = true }) {
     body.movie.stashId = remoteId;
   }
   return body;
+}
+
+/**
+ * The size of the file at `path` inside the isolated Cove `cove`, read off the file itself.
+ *
+ * A delivery reports a size and the extension refuses a candidate whose length disagrees, so a
+ * delivery carrying a made-up size would exercise that refusal rather than the import.
+ */
+export async function sizeOnDisk(cove, path) {
+  const { output } = await cove.exec(["stat", "-c", "%s", path]);
+  const size = Number(output.trim());
+  expect(Number.isInteger(size) && size > 0, `stat reported ${output.trim()} for ${path}`).toBe(
+    true,
+  );
+  return size;
+}
+
+/**
+ * Places one file under the Cove root and answers with its path below the root, the path a
+ * delivery reports for it, its path in Cove and its size on disk.
+ */
+export async function placeForDelivery(cove) {
+  const tail = `whisparr/${randomUUID()}.mp4`;
+  const covePath = await placeVideoUnregistered({
+    container: cove.container,
+    destPath: `${COVE_ROOT}/${tail}`,
+  });
+  return {
+    tail,
+    reportedPath: `${WHISPARR_ROOT}/${tail}`,
+    covePath,
+    size: await sizeOnDisk(cove, covePath),
+  };
 }
 
 /** The scene identifier the captured delivery names. */

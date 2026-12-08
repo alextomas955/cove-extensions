@@ -34,6 +34,7 @@ import {
   callbackSecret,
   deliveredRemoteId,
   deliveryNaming,
+  sizeOnDisk,
   videoDetail,
   videosIn,
 } from "../../lib/steps.mjs";
@@ -94,12 +95,7 @@ test("a redelivery leaves a user's title and the item's one identity row alone, 
       `Cove already held ${before.length} video(s) before the delivery`,
     ).toEqual([]);
 
-    const { output } = await isolatedHarness.exec(["stat", "-c", "%s", covePath]);
-    const size = Number(output.trim());
-    expect(
-      Number.isInteger(size) && size > 0,
-      `stat reported ${output.trim()} for ${covePath}`,
-    ).toBe(true);
+    const size = await sizeOnDisk(isolatedHarness, covePath);
 
     const asWhisparr = createApiClient(() => isolatedHarness.baseUrl, undefined, {
       headers: { [SECRET_HEADER]: secret, "User-Agent": USER_AGENT },

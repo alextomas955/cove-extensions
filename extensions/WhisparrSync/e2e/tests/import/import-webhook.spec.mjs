@@ -26,7 +26,13 @@ import {
   USER_AGENT,
   WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
-import { callbackSecret, deliveredRemoteId, deliveryNaming, videosIn } from "../../lib/steps.mjs";
+import {
+  callbackSecret,
+  deliveredRemoteId,
+  deliveryNaming,
+  sizeOnDisk,
+  videosIn,
+} from "../../lib/steps.mjs";
 
 const IMPORT_BUDGET_MS = 120_000;
 
@@ -56,15 +62,7 @@ test(
       `Cove already held ${String(before.length)} video(s) before the delivery`,
     ).toEqual([]);
 
-    // The file's real size on disk, read off the file Cove can see. The delivery reports a size
-    // and the extension refuses a candidate whose length disagrees, so a spec that reported a
-    // made-up one would be testing the refusal rather than the import.
-    const { output } = await isolatedCove.exec(["stat", "-c", "%s", covePath]);
-    const size = Number(output.trim());
-    expect(
-      Number.isInteger(size) && size > 0,
-      `stat reported ${output.trim()} for ${covePath}`,
-    ).toBe(true);
+    const size = await sizeOnDisk(isolatedCove, covePath);
 
     // Its own client, carrying no Cove credential: Whisparr holds none, and the secret plus the
     // agent are the whole of what a real delivery presents.

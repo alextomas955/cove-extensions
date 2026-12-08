@@ -21,23 +21,21 @@
 // so that channel meets the unclaimed row every time. The mark advancing across a pass that read
 // that record is what says the walk survived it.
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   BACKSTOP_INTERVAL_FLOOR_SECONDS,
   CALLBACK_ROUTE,
-  COVE_ROOT,
   extensionRoute,
   SETTINGS_ROUTE,
   SETTLE_DWELL_MS,
-  WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
 import {
   callbackSecret,
   deliveryNaming,
   instanceSettings,
+  placeForDelivery,
   readOptions,
   restartWorker,
   storedConnection,
@@ -76,19 +74,6 @@ test("a redelivery naming a path the extension detached answers inside its contr
   await whisparr.seedHistory({ count: SEEDED_ROWS });
   const importedEventType = historyEventTypeId(whisparr);
 
-  /** Places one file under a Cove root and answers with its path and its size on disk. */
-  async function place() {
-    const tail = `whisparr/${randomUUID()}.mp4`;
-    const covePath = await placeVideoUnregistered({
-      container: isolatedCove.container,
-      destPath: `${COVE_ROOT}/${tail}`,
-    });
-    const { output } = await isolatedCove.exec(["stat", "-c", "%s", covePath]);
-    const size = Number(output.trim());
-    expect(Number.isInteger(size) && size > 0, `stat reported ${output.trim()}`).toBe(true);
-    return { tail, reportedPath: `${WHISPARR_ROOT}/${tail}`, covePath, size };
-  }
-
   // Replace is what manufactures the detached row, so the whole scenario is about a state only
   // this behaviour reaches.
   const chosen = await api.put(SETTINGS_ROUTE, { connection: null, upgradeBehavior: "replace" });
@@ -116,7 +101,7 @@ test("a redelivery naming a path the extension detached answers inside its contr
 
   // ACT ONE. The control: a file that really imported. Everything after it reads as a change to
   // this, rather than as a system that never worked.
-  const first = await place();
+  const first = await placeForDelivery(isolatedCove);
   const firstAnswer = await deliver(first);
   expect(
     firstAnswer.status,
@@ -137,7 +122,7 @@ test("a redelivery naming a path the extension detached answers inside its contr
 
   // ACT TWO. The detached row, made by the product's own path: a second file for the same scene
   // re-points the item, and Replace clears the video key on the first file's row.
-  const second = await place();
+  const second = await placeForDelivery(isolatedCove);
   const secondAnswer = await deliver(second);
   expect(
     secondAnswer.status,
