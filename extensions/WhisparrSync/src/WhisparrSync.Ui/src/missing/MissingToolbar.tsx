@@ -255,16 +255,7 @@ function FacetControl({
   selected: string | null;
   onPick: (value: string) => void;
 }>) {
-  // A value in force the served list does not carry leads the options, so it can still be cleared.
-  const rows = facetMenuRows(
-    menu,
-    selected === null
-      ? null
-      : (menu.values.find((value) => value.value === selected) ?? {
-          value: selected,
-          label: selected,
-        }),
-  );
+  const rows = facetMenuRows(menu, selected);
 
   return (
     <select
