@@ -27,7 +27,7 @@ internal sealed partial class WhisparrInstance
                 api => api.Api<WhisparrApi.IMovieApi>().GetMovieByIdAsync(
                     entityId.ToString(CultureInfo.InvariantCulture), ct))
             .ConfigureAwait(false);
-        if (WhisparrTransport.Refused(held))
+        if (held.Outcome() is not MonitorRefusalKind.None)
         {
             return held;
         }
@@ -47,7 +47,7 @@ internal sealed partial class WhisparrInstance
 
         var path = string.Create(CultureInfo.InvariantCulture, $"{ScenePath}/{entityId}");
         var moved = await ActAsync(HttpMethod.Put, path, body, ct).ConfigureAwait(false);
-        if (WhisparrTransport.Refused(moved))
+        if (moved.Outcome() is not MonitorRefusalKind.None)
         {
             return moved;
         }
@@ -55,6 +55,6 @@ internal sealed partial class WhisparrInstance
         var read = await GeneratedCommandAsync(WhisparrBodyProjector.RescanScene(entityId), ct)
             .ConfigureAwait(false);
 
-        return WhisparrTransport.Refused(read) ? read : moved;
+        return read.Outcome() is not MonitorRefusalKind.None ? read : moved;
     }
 }

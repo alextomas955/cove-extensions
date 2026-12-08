@@ -1,6 +1,5 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
@@ -77,7 +76,7 @@ internal static class TreeRelocationStep
         var moved = await relocate(root, intended.EntityFolderPath, ct).ConfigureAwait(false);
 
         return moved is not null
-            && MonitoringProjector.Accepted(moved) is MonitorRefusalKind.None
+            && moved.Outcome() is MonitorRefusalKind.None
                 ? new TreeRelocation(RelocationAct.Moved, moved)
                 : new TreeRelocation(RelocationAct.Declined, moved);
     }

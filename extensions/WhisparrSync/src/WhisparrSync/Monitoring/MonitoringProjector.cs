@@ -64,24 +64,6 @@ internal static class MonitoringProjector
             _ => new EntityPresence(null, null),
         };
 
-    // A refusal the answering seam established wins, for the reason Classify states.
-    internal static MonitorRefusalKind Accepted(WhisparrResponse answered)
-    {
-        ArgumentNullException.ThrowIfNull(answered);
-
-        return answered.Refusal is MonitorRefusalKind.None
-            ? AcceptedStatus(answered.StatusCode)
-            : answered.Refusal;
-    }
-
-    // A conflict is never read as "it already exists": the entity is read before the add, so a
-    // conflict here is the instance declining, and the one measured cause is a value the add was
-    // composed without.
-    internal static MonitorRefusalKind AcceptedStatus(int statusCode)
-        => statusCode is >= 200 and < 300
-            ? MonitorRefusalKind.None
-            : MonitorRefusalKind.InstanceRefused;
-
     // Absent or unreadable reads as not monitored: this paints a state in a browser, so an
     // unreadable answer claims less rather than more.
     internal static bool MonitoredIn(string? body)

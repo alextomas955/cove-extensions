@@ -108,7 +108,7 @@ public sealed partial class WhisparrSync
             return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
         }
 
-        var refused = MonitoringProjector.Accepted(added);
+        var refused = added.Outcome();
         return refused != MonitorRefusalKind.None
             ? EntityMonitoringView.Refused(kind, refused)
             : await ReadBackMonitoredAsync(kind, target, acting, log, ct)
@@ -263,7 +263,7 @@ public sealed partial class WhisparrSync
             return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
         }
 
-        var refused = MonitoringProjector.Accepted(flipped);
+        var refused = flipped.Outcome();
         return refused != MonitorRefusalKind.None
             ? EntityMonitoringView.Refused(kind, refused)
             : await ReadBackMonitoredAsync(kind, target, acting, log, ct)

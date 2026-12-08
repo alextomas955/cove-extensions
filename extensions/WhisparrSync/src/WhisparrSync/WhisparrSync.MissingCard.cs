@@ -119,7 +119,7 @@ public sealed partial class WhisparrSync
         cache.Forget();
 
         return TypedResults.Ok(
-            MonitoringProjector.Accepted(added) is MonitorRefusalKind.None
+            added.Outcome() is MonitorRefusalKind.None
                 ? new MissingSceneActionResult(
                     MissingSceneState.Monitored, MissingSceneActionRefusal.None)
                 : NothingWasSent(MissingSceneActionRefusal.InstanceRefused));
@@ -189,7 +189,7 @@ public sealed partial class WhisparrSync
         // The flip is a write, so what the instance now holds is its own to state on the next read.
         cache.Forget();
 
-        return MonitoringProjector.Accepted(marked) is MonitorRefusalKind.None
+        return marked.Outcome() is MonitorRefusalKind.None
             ? new MissingSceneActionResult(
                 MissingSceneState.Monitored, MissingSceneActionRefusal.None)
             : NothingWasSent(MissingSceneActionRefusal.InstanceRefused);

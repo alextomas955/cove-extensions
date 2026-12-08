@@ -30,4 +30,21 @@ public sealed record WhisparrResponse(int StatusCode, string? ContentType, strin
     /// </para>
     /// </remarks>
     public MonitorRefusalKind Refusal { get; init; } = MonitorRefusalKind.None;
+
+    /// <summary>The refusal this answer amounts to, or None where the instance accepted it.</summary>
+    /// <remarks>
+    /// A refusal the seam established outranks the status. An answer past the read bound arrives
+    /// with whatever status the instance gave, so a success one, and an empty body: parsing it would
+    /// report the entity as absent and lose the reason the send established.
+    /// </remarks>
+    internal MonitorRefusalKind Outcome()
+        => Refusal is MonitorRefusalKind.None ? OutcomeOf(StatusCode) : Refusal;
+
+    // A conflict is never read as "it already exists": the entity is read before the add, so a
+    // conflict here is the instance declining, and the one measured cause is a value the add was
+    // composed without.
+    internal static MonitorRefusalKind OutcomeOf(int statusCode)
+        => statusCode is >= 200 and < 300
+            ? MonitorRefusalKind.None
+            : MonitorRefusalKind.InstanceRefused;
 }

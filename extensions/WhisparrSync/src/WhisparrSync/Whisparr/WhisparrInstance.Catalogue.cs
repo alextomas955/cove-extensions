@@ -54,7 +54,7 @@ internal sealed partial class WhisparrInstance
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.EntityNotHeld);
         }
 
-        if (WhisparrTransport.Refused(listed))
+        if (listed.Outcome() is not MonitorRefusalKind.None)
         {
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
         }
@@ -113,7 +113,7 @@ internal sealed partial class WhisparrInstance
     private static IReadOnlyDictionary<string, WhisparrHeldCard> HeldIn(
         WhisparrResponse answered, IReadOnlyCollection<string> asked)
     {
-        if (WhisparrTransport.Refused(answered))
+        if (answered.Outcome() is not MonitorRefusalKind.None)
         {
             throw new HttpRequestException(
                 "The instance did not answer what it holds for the cards asked about.");

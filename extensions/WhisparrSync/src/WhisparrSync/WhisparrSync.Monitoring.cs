@@ -267,7 +267,7 @@ public sealed partial class WhisparrSync
                 return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
             }
 
-            var refused = MonitoringProjector.Accepted(flipped);
+            var refused = flipped.Outcome();
             return refused != MonitorRefusalKind.None
                 ? EntityMonitoringView.Refused(kind, refused)
                 : EntityMonitoringView.State(kind, present: true, monitored: false, scope: null);
@@ -336,7 +336,7 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             searched is null
-                || MonitoringProjector.Accepted(searched) != MonitorRefusalKind.None
+                || searched.Outcome() != MonitorRefusalKind.None
                     ? EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.InstanceRefused)
                     : EntityMonitoringView.State(
                         entityKind,
@@ -410,7 +410,7 @@ public sealed partial class WhisparrSync
                 return EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.InstanceRefused);
             }
 
-            var refused = MonitoringProjector.Accepted(applied);
+            var refused = applied.Outcome();
             return refused != MonitorRefusalKind.None
                 ? EntityMonitoringView.Refused(entityKind, refused)
                 : EntityMonitoringView.State(entityKind, present: true, monitored, inForce);

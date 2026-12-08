@@ -187,6 +187,6 @@ public sealed class RefusalPrecedenceTests
     {
         yield return AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder).Refusal;
         yield return AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]").Refusal;
-        yield return MonitoringProjector.AcceptedStatus(409);
+        yield return WhisparrResponse.OutcomeOf(409);
     }
 }
