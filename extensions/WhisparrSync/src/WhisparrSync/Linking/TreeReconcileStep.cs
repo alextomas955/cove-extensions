@@ -7,8 +7,8 @@ namespace WhisparrSync.Linking;
 /// files all sit together one studio owns every one of them, so a member holding an entry per file
 /// would grow with the library.
 /// <para>
-/// A null <c>EntityFolder</c> is a pass that built no folder, so the entity is registered the way
-/// it was before this capability existed.
+/// A null <c>EntityFolder</c> is a pass that built no folder, so the entity is registered without
+/// one, under the instance root on the same filesystem as its library folder.
 /// </para>
 /// </remarks>
 internal sealed record TreeBuild(
