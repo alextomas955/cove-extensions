@@ -10,10 +10,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Jobs;
 
-/// <summary>Which entity one enqueued run is about.</summary>
-/// <remarks>A null kind or a zero id means the parameter map carried none that could be read.</remarks>
-public sealed record ReflectOwnedBatch(WhisparrEntityKind? Kind, int CoveId);
-
 // Resolved when the run starts, not when it was enqueued. The hard-link setting decides whether a
 // matched file is linked or copied in full, and it is the instance's to change at any time.
 // Identify pairs the files of one folder with the instance ids the run registered for them, by file
@@ -66,10 +62,7 @@ internal sealed record LinkedTally(
 internal sealed record ReflectOwnedAim(
     ReflectOwnedAiming? Through, ReflectOwnedSkipReason? Skipped);
 
-/// <summary>
-/// The reflect-owned job's id, its (de)serialization onto the host's string-only parameter map, and
-/// the folder loop one entity's run goes through.
-/// </summary>
+/// <summary>The reflect-owned job's id and the folder loop one entity's run goes through.</summary>
 public static class ReflectOwnedJob
 {
     public const string JobId = "reflect-owned";
@@ -115,61 +108,27 @@ public static class ReflectOwnedJob
         "Some files were not linked: the filesystem gave Cove no second name for them, and the "
         + "user Cove runs as has to be able to write a file to be given one.";
 
-    private const string KindKey = "kind";
-    private const string CoveIdKey = "coveId";
-
-    public static Dictionary<string, string> Encode(WhisparrEntityKind kind, int coveId)
-        => new(StringComparer.Ordinal)
-        {
-            [KindKey] = kind.ToString(),
-            [CoveIdKey] = coveId.ToString(CultureInfo.InvariantCulture),
-        };
-
-    /// <summary>Reads one entity's run back off the host's parameter map.</summary>
-    /// <remarks>
-    /// Never throws; it runs inside the host's job runner, where a throw faults the job. An
-    /// unreadable kind answers null rather than the first kind declared, so a run never acts on an
-    /// entity nobody named.
-    /// </remarks>
-    public static ReflectOwnedBatch Decode(IReadOnlyDictionary<string, string>? parameters)
-    {
-        if (parameters is null)
-        {
-            return new ReflectOwnedBatch(null, 0);
-        }
-
-        var kind = JobParameters.Named<WhisparrEntityKind>(parameters, KindKey);
-        var coveId = JobParameters.CoveId(parameters, CoveIdKey);
-
-        return new ReflectOwnedBatch(kind, coveId);
-    }
-
     // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
     // anonymous reader with zero rows and no error, so an entity holding files would read as empty.
     internal static Task<ReflectOwnedRun> RunAsync(
-        ReflectOwnedBatch batch,
+        WhisparrEntityKind kind,
+        int coveId,
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(batch);
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(aiming);
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            if (batch.Kind is not { } kind)
-            {
-                return Untaken;
-            }
-
             var aim = await aiming(services, ct).ConfigureAwait(false);
             if (aim.Through is not { } aimed)
             {
                 return Untaken with { Skipped = aim.Skipped };
             }
 
-            return await RunOneAsync(services, aimed, kind, batch.CoveId, ct).ConfigureAwait(false);
+            return await RunOneAsync(services, aimed, kind, coveId, ct).ConfigureAwait(false);
         });
     }
 

@@ -79,7 +79,7 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryParseSelectionType(request.EntityType, out _))
+        if (!TryParseSelectionType(request.EntityType, out var kind))
         {
             return new BadRequestProblem(
                 "UNSUPPORTED_ENTITY_TYPE", "This extension does not monitor that kind of entity.");
@@ -103,8 +103,7 @@ public sealed partial class WhisparrSync
             return refused;
         }
 
-        var parameters = MonitoringBulkJob.Encode(
-            request.EntityType!, verb, request.Scope, entityIds);
+        var batch = new MonitorBulkBatch(kind, verb, request.Scope, entityIds);
 
         var caller = EntityAuthorization.Snapshot(principal.Current);
 
@@ -112,7 +111,7 @@ public sealed partial class WhisparrSync
         var jobId = jobs.Enqueue(
             OwnJobTypePrefix + MonitoringBulkJob.JobId,
             $"[{Name}] Monitoring, {entityIds.Length} selected",
-            (progress, ct) => RunBulkMonitorAsync(parameters, caller, scopes, progress, ct),
+            (progress, ct) => RunBulkMonitorAsync(batch, caller, scopes, progress, ct),
             exclusive: true);
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
@@ -136,27 +135,19 @@ public sealed partial class WhisparrSync
             : TypedResults.Ok(BulkJobStatus.From(job));
     }
 
-    // Parameters are decoded tolerantly, so an unreadable batch does nothing rather than faulting
-    // inside the host's job runner.
     private async Task RunBulkMonitorAsync(
-        IReadOnlyDictionary<string, string> parameters,
+        MonitorBulkBatch batch,
         CovePrincipal? caller,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var batch = MonitoringBulkJob.Decode(parameters);
-        var acting = TryParseSelectionType(batch.EntityType, out var kind) && batch.Verb is { } verb
-            ? new BulkVerbs(this, batch, kind, verb, caller)
-            : null;
-
-        var run = acting is null
-            ? MonitorBulkRun.NothingSelected
-            : await acting.RunAsync(scopes, progress, ct).ConfigureAwait(false);
+        var acting = new BulkVerbs(this, batch, caller);
+        var run = await acting.RunAsync(scopes, progress, ct).ConfigureAwait(false);
 
         // The instance the run reached, which is null when nothing resolved. With no instance there
         // are no readings to file.
-        if (acting?.Target.Resolved is not null)
+        if (acting.Target.Resolved is not null)
         {
             await RecordRootReadingsAsync(
                 scopes, acting.Linking.AddressRefusals, acting.Linking.AddressedRoots)
@@ -166,28 +157,23 @@ public sealed partial class WhisparrSync
         // The host's progress carries no summary field, so the run's one line rides the final
         // report's sub-task. Cancellation is rethrown after that write, so the host classifies the
         // run as cancelled and the reader still sees what it managed to do.
-        progress.Report(1d, MonitoringBulkJob.SummaryOf(run, acting?.Linking.Summary));
+        progress.Report(1d, MonitoringBulkJob.SummaryOf(run, acting.Linking.Summary));
         ct.ThrowIfCancellationRequested();
     }
 
     // One selection under one verb. Held as a type rather than as closures over the run, so the
     // target read once for the batch and the linking accumulated across it have an owner.
-    private sealed class BulkVerbs(
-        WhisparrSync owner,
-        MonitorBulkBatch batch,
-        WhisparrEntityKind kind,
-        MonitorBulkVerb verb,
-        CovePrincipal? caller)
+    private sealed class BulkVerbs(WhisparrSync owner, MonitorBulkBatch batch, CovePrincipal? caller)
     {
         internal BatchTarget Target { get; } = new();
 
-        internal BulkLinking Linking { get; } = new(kind, owner);
+        internal BulkLinking Linking { get; } = new(batch.Kind, owner);
 
         // The search command on the instance takes an id array, so the whole selection is one call.
         // Every other verb is one call per entity.
         internal Task<MonitorBulkRun> RunAsync(
             IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
-            => verb == MonitorBulkVerb.SearchAllMonitored
+            => batch.Verb == MonitorBulkVerb.SearchAllMonitored
                 ? MonitoringBulkJob.RunOneCallAsync(
                     batch.EntityIds, scopes, ReachAsync, AimOneAsync, SearchNamedAsync, progress, ct)
                 : MonitoringBulkJob.RunAsync(
@@ -198,8 +184,8 @@ public sealed partial class WhisparrSync
             => EntityAuthorization.AllowedOnlyAsync(
                 services.GetRequiredService<IAuthorizationService>(),
                 caller,
-                CoveKindOf(kind),
-                ReadPermissionOf(kind),
+                CoveKindOf(batch.Kind),
+                ReadPermissionOf(batch.Kind),
                 coveIds,
                 ct);
 
@@ -212,7 +198,7 @@ public sealed partial class WhisparrSync
             }
 
             var reading = await ReadHeldEntityAsync(
-                kind,
+                batch.Kind,
                 coveId,
                 resolved,
                 services.GetRequiredService<IEntityIdentityPort>(),
@@ -232,7 +218,7 @@ public sealed partial class WhisparrSync
             }
 
             var searched = await ContainedAsync(
-                () => resolved.Instance.SearchMonitoredAsync(kind, entityIds, runCt),
+                () => resolved.Instance.SearchMonitoredAsync(batch.Kind, entityIds, runCt),
                 resolved,
                 owner._log,
                 runCt).ConfigureAwait(false);
@@ -255,7 +241,7 @@ public sealed partial class WhisparrSync
 
             // Inline rather than enqueued: this is already inside a run, and enqueuing per entity
             // would turn one gesture into a run per entity.
-            if (verb == MonitorBulkVerb.Monitor
+            if (batch.Verb == MonitorBulkVerb.Monitor
                 && view is { Refusal: MonitorRefusalKind.None, Monitored: true })
             {
                 await Linking.LinkAsync(services, resolved, coveId, entityCt).ConfigureAwait(false);
@@ -274,20 +260,20 @@ public sealed partial class WhisparrSync
         {
             var identities = services.GetRequiredService<IEntityIdentityPort>();
 
-            return verb switch
+            return batch.Verb switch
             {
                 MonitorBulkVerb.Monitor => await MonitorResolvedAsync(
-                    new MonitoredEntity(kind, coveId),
+                    new MonitoredEntity(batch.Kind, coveId),
                     resolved,
                     identities,
                     owner._log,
                     batch.Scope ?? resolved.DefaultMonitorScope,
-                    EntityRootIn(services, resolved, FilesOfEntity(kind, coveId)),
+                    EntityRootIn(services, resolved, FilesOfEntity(batch.Kind, coveId)),
                     entityCt).ConfigureAwait(false),
                 MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(
-                    kind, coveId, resolved, identities, owner._log, entityCt).ConfigureAwait(false),
+                    batch.Kind, coveId, resolved, identities, owner._log, entityCt).ConfigureAwait(false),
                 _ => throw new InvalidOperationException(
-                    $"{verb} is not a verb the bulk surface carries."),
+                    $"{batch.Verb} is not a verb the bulk surface carries."),
             };
         }
     }

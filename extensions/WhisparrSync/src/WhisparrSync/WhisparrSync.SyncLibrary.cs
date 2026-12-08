@@ -174,12 +174,12 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(new SyncEnqueued(running.Id, SyncRefusalKind.AlreadyRunning));
         }
 
-        var parameters = SyncLibraryJob.Encode(request?.AlsoMonitor ?? false);
+        var alsoMonitor = request?.AlsoMonitor ?? false;
 
         var started = jobs.Enqueue(
             OwnJobTypePrefix + SyncLibraryJob.JobId,
             $"[{Name}] Offer every identified entry to Whisparr",
-            (progress, runCt) => RunSyncLibraryAsync(parameters, scopes, progress, runCt),
+            (progress, runCt) => RunSyncLibraryAsync(alsoMonitor, scopes, progress, runCt),
             exclusive: false);
 
         return TypedResults.Ok(new SyncEnqueued(started, SyncRefusalKind.None));
@@ -190,13 +190,12 @@ public sealed partial class WhisparrSync
     // after the summary is written, so the host classifies the run as cancelled and the reader
     // still sees what it offered.
     private async Task RunSyncLibraryAsync(
-        IReadOnlyDictionary<string, string> parameters,
+        bool alsoMonitor,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        await SyncLibraryJob.RunAsync(
-            SyncLibraryJob.Decode(parameters), scopes, AimAsync, progress, ct).ConfigureAwait(false);
+        await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
 
         ct.ThrowIfCancellationRequested();
 
@@ -204,7 +203,7 @@ public sealed partial class WhisparrSync
         // studio or performer pass, and no catalogue refresh, which is a per-entity act with no
         // single entity here.
         async Task<SyncLibraryAiming?> AimAsync(
-            IServiceProvider services, SyncLibraryBatch batch, CancellationToken runCt)
+            IServiceProvider services, CancellationToken runCt)
         {
             var target = await ResolveTargetAsync(
                     services.GetRequiredService<WhisparrAccess>(),
@@ -238,7 +237,7 @@ public sealed partial class WhisparrSync
                 // declines.
                 async (identity, placement, sceneCt) => SyncRegistration.Offered(
                     await register(identity, placement, sceneCt).ConfigureAwait(false)),
-                MonitorFor(batch, target),
+                MonitorFor(alsoMonitor, target),
                 Link: await LinkOwnedAimAsync(target, source, services, runCt)
                     .ConfigureAwait(false),
                 RootOrder: ranked.Order,
@@ -383,8 +382,8 @@ public sealed partial class WhisparrSync
     // Null unless the reader asked, so monitoring costs only where it was asked for. One request at
     // a time: the instance's command queue is the shared resource.
     private Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? MonitorFor(
-        SyncLibraryBatch batch, MonitoringTarget target)
-        => batch.AlsoMonitor
+        bool alsoMonitor, MonitoringTarget target)
+        => alsoMonitor
             ? async (identity, offered, ct) => SceneMonitorTally.For(
                 await MonitorOfferedSceneAsync(target, identity, offered, ct).ConfigureAwait(false))
             : null;

@@ -1,15 +1,10 @@
 using System.Globalization;
-using System.Text.Json;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Jobs;
-
-/// <summary>What one enqueued selection of scenes was asked to do.</summary>
-/// <remarks>A null verb or an empty id array means the parameter map carried none.</remarks>
-public sealed record SceneBatchBatch(SceneBatchVerb? Verb, int[] CoveIds);
 
 internal enum SceneBatchRunOutcome
 {
@@ -25,46 +20,10 @@ internal enum SceneBatchRunOutcome
 internal sealed record SceneBatchRun(
     SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Refused);
 
-/// <summary>
-/// The scene batch job's id, its (de)serialization onto the host's string-only parameter map, and
-/// the scene loop one selection's run goes through.
-/// </summary>
-/// <remarks>
-/// The host hands a job its parameters as <c>IReadOnlyDictionary&lt;string,string&gt;?</c>, so the id
-/// array crosses as JSON under one key.
-/// </remarks>
+/// <summary>The scene batch job's id and the scene loop one selection's run goes through.</summary>
 public static class SceneBatchJob
 {
     public const string JobId = "scene-batch";
-
-    private const string VerbKey = "verb";
-    private const string CoveIdsKey = "coveIds";
-
-    public static Dictionary<string, string> Encode(
-        SceneBatchVerb verb, IReadOnlyList<int> coveIds)
-        => new(StringComparer.Ordinal)
-        {
-            [VerbKey] = verb.ToString(),
-            [CoveIdsKey] = JsonSerializer.Serialize(coveIds),
-        };
-
-    /// <summary>Reads one selection's run back off the host's parameter map.</summary>
-    /// <remarks>
-    /// Never throws; it runs inside the host's job runner, where a throw faults the job. Unreadable
-    /// JSON answers no ids, and an unreadable verb answers null rather than the first verb declared,
-    /// so a run never acts on a map nobody could read.
-    /// </remarks>
-    public static SceneBatchBatch Decode(IReadOnlyDictionary<string, string>? parameters)
-    {
-        if (parameters is null)
-        {
-            return new SceneBatchBatch(null, []);
-        }
-
-        return new SceneBatchBatch(
-            JobParameters.Named<SceneBatchVerb>(parameters, VerbKey),
-            JobParameters.ListIn<int>(parameters, CoveIdsKey));
-    }
 
     // Deduplicated before any per-scene work: a selection can carry one video twice, and acting
     // twice issues two requests.

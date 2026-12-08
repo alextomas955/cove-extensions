@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
@@ -9,15 +8,11 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Jobs;
 
 /// <summary>Which scenes one enqueued selection is about, and what to do with them.</summary>
-/// <remarks>
-/// A null kind, a zero id or an empty list means the parameter map carried none. A verb it carried
-/// none of reads as monitoring, which is the gesture every run enqueued before the verb existed.
-/// </remarks>
 public sealed record MissingBulkBatch(
-    WhisparrEntityKind? Kind,
+    WhisparrEntityKind Kind,
     int CoveId,
     IReadOnlyList<string> ProviderSceneIds,
-    MissingBulkVerb Verb = MissingBulkVerb.Monitor);
+    MissingBulkVerb Verb);
 
 internal enum MissingBulkRunOutcome
 {
@@ -87,60 +82,10 @@ internal sealed class MissingBulkTally
     }
 }
 
-/// <summary>
-/// The bulk marking job's id, its (de)serialization onto the host's string-only parameter map, and
-/// the scene loop one selection's run goes through.
-/// </summary>
-/// <remarks>
-/// The host hands a job its parameters as <c>IReadOnlyDictionary&lt;string,string&gt;?</c>, so the
-/// identifier list crosses as JSON under one key.
-/// </remarks>
+/// <summary>The bulk marking job's id and the scene loop one selection's run goes through.</summary>
 public static class MissingBulkJob
 {
     public const string JobId = "missing-bulk";
-
-    private const string KindKey = "kind";
-    private const string CoveIdKey = "coveId";
-    private const string SceneIdsKey = "providerSceneIds";
-    private const string VerbKey = "verb";
-
-    public static Dictionary<string, string> Encode(
-        WhisparrEntityKind kind,
-        int coveId,
-        IReadOnlyList<string> providerSceneIds,
-        MissingBulkVerb verb)
-        => new(StringComparer.Ordinal)
-        {
-            [KindKey] = kind.ToString(),
-            [CoveIdKey] = coveId.ToString(CultureInfo.InvariantCulture),
-            [SceneIdsKey] = JsonSerializer.Serialize(providerSceneIds),
-            [VerbKey] = verb.ToString(),
-        };
-
-    /// <summary>Reads one selection's run back off the host's parameter map.</summary>
-    /// <remarks>
-    /// Never throws; it runs inside the host's job runner, where a throw faults the job. An
-    /// unreadable kind answers null rather than the first kind declared, so a run never marks scenes
-    /// under an entity nobody named. Unreadable JSON answers no identifiers.
-    /// </remarks>
-    public static MissingBulkBatch Decode(IReadOnlyDictionary<string, string>? parameters)
-    {
-        if (parameters is null)
-        {
-            return new MissingBulkBatch(null, 0, []);
-        }
-
-        var kind = JobParameters.Named<WhisparrEntityKind>(parameters, KindKey);
-        var coveId = JobParameters.CoveId(parameters, CoveIdKey);
-
-        // A map carrying no verb, or one it cannot read, is a run enqueued to monitor: that is
-        // what every run meant before the verb existed, and it is the gesture that adds rather than
-        // retracts.
-        var verb = JobParameters.Named<MissingBulkVerb>(parameters, VerbKey) ?? MissingBulkVerb.Monitor;
-
-        return new MissingBulkBatch(
-            kind, coveId, JobParameters.ListIn<string>(parameters, SceneIdsKey), verb);
-    }
 
     // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
     // anonymous reader with zero rows and no error.
@@ -159,9 +104,7 @@ public static class MissingBulkJob
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            if (batch.Kind is null
-                || batch.ProviderSceneIds.Count == 0
-                || await aiming(services, ct).ConfigureAwait(false) is not { } mark)
+            if (await aiming(services, ct).ConfigureAwait(false) is not { } mark)
             {
                 return Untaken;
             }

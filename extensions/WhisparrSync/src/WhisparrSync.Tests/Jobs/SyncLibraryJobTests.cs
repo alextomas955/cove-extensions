@@ -29,25 +29,6 @@ public sealed class SyncLibraryJobTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public void TheMonitorChoiceSurvivesTheHostsStringOnlyMap()
-    {
-        Assert.True(SyncLibraryJob.Decode(SyncLibraryJob.Encode(true)).AlsoMonitor);
-        Assert.False(SyncLibraryJob.Decode(SyncLibraryJob.Encode(false)).AlsoMonitor);
-    }
-
-    // A default of true would set flags across a whole library for a run that named nothing. The
-    // map is read inside the host's job runner, where a throw is a faulted job.
-    [Fact]
-    public void AMapNothingCanBeReadOutOfMonitorsNothing()
-    {
-        Assert.False(SyncLibraryJob.Decode(null).AlsoMonitor);
-        Assert.False(SyncLibraryJob.Decode(new Dictionary<string, string>()).AlsoMonitor);
-        Assert.False(
-            SyncLibraryJob.Decode(new Dictionary<string, string> { ["alsoMonitor"] = "yes" })
-                .AlsoMonitor);
-    }
-
     // A build that linked every file and a build the filesystem refused every link of both leave
     // the linked figure at zero, because neither made a name the run counts. The refusal is the
     // only thing that tells them apart, so a build report dropping it describes a clean pass over
@@ -77,7 +58,6 @@ public sealed class SyncLibraryJobTests
         var progress = new RecordingJobProgress();
 
         var run = await RunAsync(
-            new SyncLibraryBatch(AlsoMonitor: false),
             Identifiers(4),
             progress,
             (identity, _) =>
@@ -102,9 +82,8 @@ public sealed class SyncLibraryJobTests
         await using var provider = Scopes(StubLibraryIdentities.OfScenes(Identifiers(3)));
 
         var run = await SyncLibraryJob.RunAsync(
-            new SyncLibraryBatch(AlsoMonitor: false),
             provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _, _) => Task.FromResult<SyncLibraryAiming?>(null),
+            (_, _) => Task.FromResult<SyncLibraryAiming?>(null),
             progress,
             TestCt);
 
@@ -123,7 +102,6 @@ public sealed class SyncLibraryJobTests
         var progress = new RecordingJobProgress();
 
         await RunAsync(
-            new SyncLibraryBatch(AlsoMonitor: false),
             Identifiers(3),
             progress,
             (_, _) => Task.FromResult<WhisparrResponse?>(Accepted));
@@ -175,7 +153,6 @@ public sealed class SyncLibraryJobTests
             Summary: ending);
 
     private static async Task<SyncLibraryRun> RunAsync(
-        SyncLibraryBatch batch,
         IReadOnlyList<string> identifiers,
         RecordingJobProgress progress,
         Func<string, CancellationToken, Task<WhisparrResponse?>> register)
@@ -184,9 +161,8 @@ public sealed class SyncLibraryJobTests
         var links = new InMemoryTreeLinks();
 
         return await SyncLibraryJob.RunAsync(
-            batch,
             provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _, _) => Task.FromResult<SyncLibraryAiming?>(
+            (_, _) => Task.FromResult<SyncLibraryAiming?>(
                 new SyncLibraryAiming(
                     MetadataSource.StashDb,
                     (identity, _, ct) => Offered(register, identity, ct),

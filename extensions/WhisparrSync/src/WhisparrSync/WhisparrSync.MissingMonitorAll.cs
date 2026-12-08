@@ -73,27 +73,21 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             new MissingBulkEnqueued(
-                EnqueueMissingMonitorAll(work, entityKind, coveId, Blank(q), Blank(filters)),
+                EnqueueMissingMonitorAll(
+                    work, new MissingMonitorAllBatch(entityKind, coveId, Blank(q), Blank(filters))),
                 MissingRefusalKind.None));
     }
 
     // Exclusive because one scene can be reached from two entities, a video carrying a studio and
     // its performers at once, so overlapping runs would offer the same scene twice.
-    private string EnqueueMissingMonitorAll(
-        BackgroundWork work,
-        WhisparrEntityKind kind,
-        int coveId,
-        string? titleSearch,
-        string? filters)
+    private string EnqueueMissingMonitorAll(BackgroundWork work, MissingMonitorAllBatch batch)
     {
         var (jobs, scopes) = work;
 
-        var parameters = MissingMonitorAllJob.Encode(kind, coveId, titleSearch, filters);
-
         return jobs.Enqueue(
             OwnJobTypePrefix + MissingMonitorAllJob.JobId,
-            $"[{Name}] Mark every listed scene wanted, one {kind}",
-            (progress, ct) => RunMissingMonitorAllAsync(parameters, scopes, progress, ct),
+            $"[{Name}] Mark every listed scene wanted, one {batch.Kind}",
+            (progress, ct) => RunMissingMonitorAllAsync(batch, scopes, progress, ct),
             exclusive: true);
     }
 
@@ -102,12 +96,11 @@ public sealed partial class WhisparrSync
     // outright, or one whose list of scenes could not be read, throws for the same reason, behind
     // the cancellation so a stop stays a stop.
     private async Task RunMissingMonitorAllAsync(
-        IReadOnlyDictionary<string, string> parameters,
+        MissingMonitorAllBatch batch,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var batch = MissingMonitorAllJob.Decode(parameters);
         MissingBulkRun run;
         try
         {
@@ -156,11 +149,6 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        if (batch.Kind is not { } kind)
-        {
-            return null;
-        }
-
         var (context, _) = await ResolveMissingContextAsync(
                 services.GetRequiredService<WhisparrAccess>(),
                 services.GetRequiredService<ProviderEndpointPort>(),
@@ -172,7 +160,7 @@ public sealed partial class WhisparrSync
         }
 
         var request = new MissingPageRequest(
-            kind,
+            batch.Kind,
             batch.CoveId,
             Page: 1,
             MissingPerPage,

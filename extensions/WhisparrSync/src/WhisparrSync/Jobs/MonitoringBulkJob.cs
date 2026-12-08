@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,61 +7,14 @@ using WhisparrSync.Contracts;
 namespace WhisparrSync.Jobs;
 
 /// <summary>What one enqueued batch was asked to do.</summary>
-/// <remarks>
-/// A null verb or scope, an empty entity type and an empty id array each mean the parameter map
-/// carried nothing that could be read.
-/// </remarks>
+/// <remarks>A null scope means the verb takes none or the request named none.</remarks>
 public sealed record MonitorBulkBatch(
-    string EntityType, MonitorBulkVerb? Verb, MonitorScope? Scope, int[] EntityIds);
+    WhisparrEntityKind Kind, MonitorBulkVerb Verb, MonitorScope? Scope, int[] EntityIds);
 
-/// <summary>
-/// The bulk monitoring job's id, its (de)serialization onto the host's string-only parameter map,
-/// and the batch loop every selection runs through.
-/// </summary>
-/// <remarks>
-/// The host hands a job its parameters as <c>IReadOnlyDictionary&lt;string,string&gt;?</c>, so the id
-/// array crosses as JSON under one key.
-/// </remarks>
+/// <summary>The bulk monitoring job's id and the batch loop every selection runs through.</summary>
 public static class MonitoringBulkJob
 {
     public const string JobId = "monitoring-bulk";
-
-    private const string EntityTypeKey = "entityType";
-    private const string VerbKey = "verb";
-    private const string ScopeKey = "scope";
-    private const string EntityIdsKey = "entityIds";
-
-    // The entity type is carried in the spelling the selection bar passed, not a normalized one, so
-    // the batch matches on what the host actually sent.
-    public static Dictionary<string, string> Encode(
-        string entityType, MonitorBulkVerb verb, MonitorScope? scope, IReadOnlyList<int> entityIds)
-        => new(StringComparer.Ordinal)
-        {
-            [EntityTypeKey] = entityType,
-            [VerbKey] = verb.ToString(),
-            [ScopeKey] = scope?.ToString() ?? string.Empty,
-            [EntityIdsKey] = JsonSerializer.Serialize(entityIds),
-        };
-
-    /// <summary>Reads one batch back off the host's parameter map.</summary>
-    /// <remarks>
-    /// Never throws; it runs inside the host's job runner, where a throw faults the job. Unreadable
-    /// JSON answers no ids, and an unreadable verb answers null rather than the first verb declared,
-    /// so a batch never acts on a map nobody could read.
-    /// </remarks>
-    public static MonitorBulkBatch Decode(IReadOnlyDictionary<string, string>? parameters)
-    {
-        if (parameters is null)
-        {
-            return new MonitorBulkBatch(string.Empty, null, null, []);
-        }
-
-        return new MonitorBulkBatch(
-            JobParameters.Read(parameters, EntityTypeKey) ?? string.Empty,
-            JobParameters.Named<MonitorBulkVerb>(parameters, VerbKey),
-            JobParameters.Named<MonitorScope>(parameters, ScopeKey),
-            JobParameters.ListIn<int>(parameters, EntityIdsKey));
-    }
 
     /// <summary>The subset of a deduplicated selection the account that asked may read.</summary>
     /// <remarks>

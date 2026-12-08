@@ -10,8 +10,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Jobs;
 
-// The decode cases are the maps the host can really hand a job. A decode that threw inside the
-// runner would be a faulted job rather than an answer.
 public sealed class SceneBatchJobTests
 {
     private const string SceneId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
@@ -22,63 +20,6 @@ public sealed class SceneBatchJobTests
     private const string NoSceneRow = "[]";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public void ARunRoundTripsItsVerbAndItsSelection()
-    {
-        var decoded = SceneBatchJob.Decode(
-            SceneBatchJob.Encode(SceneBatchVerb.Unmonitor, [7, 41]));
-
-        Assert.Equal(SceneBatchVerb.Unmonitor, decoded.Verb);
-        Assert.Equal([7, 41], decoded.CoveIds);
-    }
-
-    // A run nobody can read is a clean no-op rather than a throw.
-    [Fact]
-    public void ANullMapNamesNoVerbAndNoScene()
-    {
-        var decoded = SceneBatchJob.Decode(null);
-
-        Assert.Null(decoded.Verb);
-        Assert.Empty(decoded.CoveIds);
-    }
-
-    [Fact]
-    public void AMapMissingTheIdKeyNamesNoScene()
-    {
-        var decoded = SceneBatchJob.Decode(
-            new Dictionary<string, string>(StringComparer.Ordinal) { ["verb"] = "monitor" });
-
-        Assert.Equal(SceneBatchVerb.Monitor, decoded.Verb);
-        Assert.Empty(decoded.CoveIds);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("not json at all")]
-    [InlineData("{}")]
-    [InlineData("[\"one\"]")]
-    public void AnIdListNothingCanBeReadOutOfNamesNoScene(string raw)
-        => Assert.Empty(
-            SceneBatchJob.Decode(
-                new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    ["verb"] = "monitor",
-                    ["coveIds"] = raw,
-                }).CoveIds);
-
-    // A run that defaulted to the first enum member would add scenes on a map nobody could read.
-    // The control at the end makes the three answers above about those maps, not about the reader.
-    [Fact]
-    public void AVerbThisProductDoesNotExpressNamesNoVerb()
-    {
-        Assert.Null(VerbIn(null));
-        Assert.Null(VerbIn(" "));
-        Assert.Null(VerbIn("upgrade"));
-
-        Assert.Equal(SceneBatchVerb.Exclude, VerbIn("exclude"));
-    }
 
     // A selection can genuinely carry one video twice, and acting twice issues two requests for it.
     // The order is asserted as well as the set, because a run reporting in another order cannot be
@@ -333,17 +274,6 @@ public sealed class SceneBatchJobTests
 
     private static string ReportedIn(RecordingJobProgress progress)
         => string.Join('\n', progress.Reports.Select(report => report.SubTask));
-
-    private static SceneBatchVerb? VerbIn(string? raw)
-    {
-        var parameters = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (raw is not null)
-        {
-            parameters["verb"] = raw;
-        }
-
-        return SceneBatchJob.Decode(parameters).Verb;
-    }
 
     private static Task<SceneBatchRun> RunOverAsync(
         int[] coveIds,
