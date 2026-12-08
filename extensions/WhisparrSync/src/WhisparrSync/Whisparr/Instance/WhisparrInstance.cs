@@ -69,7 +69,7 @@ internal sealed partial class WhisparrInstance(
 
 
     private Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
-        Func<WhisparrApis, Task<TResponse>> call, TimeSpan? budget = null)
+        Func<GeneratedClientRegistry.Lease, Task<TResponse>> call, TimeSpan? budget = null)
         where TResponse : GeneratedClient.IApiResponse
         => transport.GeneratedReadAsync(Target(budget), call);
 
@@ -82,7 +82,7 @@ internal sealed partial class WhisparrInstance(
             api => api.Api<WhisparrApi.CommandApi>().SendCommandAsync(command.Name, command.Payload, ct));
 
     private Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
-        Func<WhisparrApis, Task<TResponse>> call, TimeSpan? budget = null)
+        Func<GeneratedClientRegistry.Lease, Task<TResponse>> call, TimeSpan? budget = null)
         where TResponse : GeneratedClient.IApiResponse
         => transport.GeneratedSendAsync(Target(budget), call);
 

@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using Microsoft.Extensions.DependencyInjection;
 using Whisparr5.Net;
 using Whisparr5.Net.Client;
@@ -13,15 +12,17 @@ namespace WhisparrSync.Whisparr;
 // registration creates. None is the generated client's default; each is stated on WhisparrTransport.
 internal sealed class WhisparrGateway : IDisposable
 {
-    private readonly GeneratedClientRegistry<WhisparrTarget> _registry;
+    private readonly GeneratedClientRegistry _registry;
 
     public WhisparrGateway(Func<HttpMessageHandler>? primaryHandler = null)
     {
         var handler = primaryHandler ?? WhisparrTransport.CreateHandler;
-        _registry = new GeneratedClientRegistry<WhisparrTarget>(target => Register(target, handler));
+        _registry = new GeneratedClientRegistry(target => Register(target, handler));
     }
 
-    public WhisparrApis For(WhisparrTarget target) => new(_registry.Reach(target));
+    // Held open for as long as the request it serves is sending, so the registration behind it is
+    // not discarded from under that request.
+    public GeneratedClientRegistry.Lease For(WhisparrTarget target) => _registry.Reach(target);
 
     // Status and body are taken as received. The generated accessor deserialises on exactly one
     // status and answers null on every other, which would lose the difference between a refusal and
@@ -32,14 +33,11 @@ internal sealed class WhisparrGateway : IDisposable
 
         return new WhisparrResponse(
             (int)answered.StatusCode,
-            ContentTypeOf(answered.ContentHeaders),
+            answered.ContentHeaders?.ContentType?.ToString(),
             answered.RawContent ?? string.Empty);
     }
 
     public void Dispose() => _registry.Dispose();
-
-    private static string? ContentTypeOf(HttpContentHeaders? headers)
-        => headers?.ContentType?.ToString();
 
     private static ServiceProvider Register(WhisparrTarget target, Func<HttpMessageHandler> handler)
     {
@@ -69,17 +67,4 @@ internal readonly record struct WhisparrTarget(Uri BaseAddress, string ApiKey, T
         : this(baseAddress, apiKey, WhisparrTransport.RequestTimeout)
     {
     }
-}
-
-// Bound to one instance rather than taking it per call, so a call site cannot name one instance for
-// the read and another for the write that follows it. Held open for as long as the request it serves
-// is sending, so the registration behind it is not discarded from under that request.
-internal sealed class WhisparrApis(
-    GeneratedClientRegistry<WhisparrTarget>.Lease lease) : IDisposable
-{
-    public TApi Api<TApi>()
-        where TApi : notnull
-        => lease.Provider.GetRequiredService<TApi>();
-
-    public void Dispose() => lease.Dispose();
 }

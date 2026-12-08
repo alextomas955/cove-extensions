@@ -4,9 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace WhisparrSync.Whisparr;
 
 // One registry belongs to one gateway.
-internal sealed class GeneratedClientRegistry<TTarget>(Func<TTarget, ServiceProvider> register)
+internal sealed class GeneratedClientRegistry(Func<WhisparrTarget, ServiceProvider> register)
     : IDisposable
-    where TTarget : notnull
 {
     // Address-and-key pairs kept before the least recently reached is discarded. A person testing a
     // connection supplies a pair per attempt, so the set is not bounded by how many instances exist.
@@ -17,13 +16,13 @@ internal sealed class GeneratedClientRegistry<TTarget>(Func<TTarget, ServiceProv
     // after disposal had taken the entries away, leaving a provider with nothing that will discard
     // it.
     private readonly Lock _lifecycle = new();
-    private readonly ConcurrentDictionary<TTarget, Registration> _registrations = new();
+    private readonly ConcurrentDictionary<WhisparrTarget, Registration> _registrations = new();
     private long _reachCount;
     private bool _disposed;
 
     // Throws once disposed: a gateway is a container singleton, so a request still in flight at
     // teardown would otherwise register against a cleared cache and leak the provider it built.
-    public Lease Reach(TTarget target)
+    public Lease Reach(WhisparrTarget target)
     {
         while (true)
         {
@@ -50,7 +49,7 @@ internal sealed class GeneratedClientRegistry<TTarget>(Func<TTarget, ServiceProv
             // of the loop reads the disposed flag again, so a discard that came from disposal ends
             // as a refusal rather than a second registration.
             _registrations.TryRemove(
-                new KeyValuePair<TTarget, Registration>(target, registration));
+                new KeyValuePair<WhisparrTarget, Registration>(target, registration));
         }
     }
 
@@ -80,12 +79,12 @@ internal sealed class GeneratedClientRegistry<TTarget>(Func<TTarget, ServiceProv
     // The reached entry is excluded so that traffic against one pair cannot discard the registration
     // it is itself building on. A concurrent discard can also empty the candidate set between the
     // count and the pick.
-    private void DiscardBeyondCap(TTarget reached)
+    private void DiscardBeyondCap(WhisparrTarget reached)
     {
         while (_registrations.Count > MaxRegistrations)
         {
             var oldest = _registrations
-                .Where(entry => !EqualityComparer<TTarget>.Default.Equals(entry.Key, reached))
+                .Where(entry => entry.Key != reached)
                 .MinBy(entry => entry.Value.ReachedAt);
 
             if (oldest.Value is null || !_registrations.TryRemove(oldest.Key, out var discarded))
@@ -106,6 +105,10 @@ internal sealed class GeneratedClientRegistry<TTarget>(Func<TTarget, ServiceProv
 
         public ServiceProvider Provider { get; } = provider;
 
+        public TApi Api<TApi>()
+            where TApi : notnull
+            => Provider.GetRequiredService<TApi>();
+
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _released, 1) == 0)
@@ -117,7 +120,8 @@ internal sealed class GeneratedClientRegistry<TTarget>(Func<TTarget, ServiceProv
 
     // A concurrent first reach of one target runs the add factory twice and keeps one result, so the
     // provider is built at the first lease: the registration the dictionary drops never builds one.
-    internal sealed class Registration(TTarget target, Func<TTarget, ServiceProvider> register)
+    internal sealed class Registration(
+        WhisparrTarget target, Func<WhisparrTarget, ServiceProvider> register)
     {
         private readonly Lock _gate = new();
         private ServiceProvider? _provider;
