@@ -39,10 +39,6 @@ internal readonly record struct ImportableListing(string? Rows, bool WasRefused)
     internal static ImportableListing Listed(string? rows) => new(rows, false);
 }
 
-// One line per library root, named once however many folders sit under it.
-internal sealed record FolderAddressRefusal(
-    string CoveRoot, FolderAgreementRefusal Refusal, IReadOnlyList<string> Tried);
-
 // Skipped is null for a run that ran and for one stopped by anything but the linking setting,
 // no setting being read on that path. FoldersNotAddressed and EntriesLeftUnderAnotherRoot sit apart
 // from FoldersRefused because the instance declined nothing and was never asked. AddressRefusals is
