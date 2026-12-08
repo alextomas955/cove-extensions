@@ -6,7 +6,7 @@ namespace WhisparrSync.Connection;
 
 /// <summary>
 /// What a verb needs before it can reach the connected instance: the stored settings, the stored
-/// credential, and the factory that binds a client to the pair.
+/// credential, and the source that binds a client to the pair.
 /// </summary>
 /// <remarks>
 /// The three are always resolved together, so they travel as one service. It holds nothing between
@@ -19,6 +19,6 @@ namespace WhisparrSync.Connection;
 internal sealed record WhisparrAccess(
     OptionsStore Options,
     ICredentialPort Credentials,
-    IWhisparrInstanceFactory Instances,
+    WhisparrClientSource Instances,
     MetadataSourcePort Sources,
     ILogger Log);

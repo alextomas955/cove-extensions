@@ -229,7 +229,7 @@ public sealed class CallbackBodyTests
             .AddScoped(services => new WhisparrAccess(
                 services.GetRequiredService<OptionsStore>(),
                 credentials ?? new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
-                new FixedInstanceFactory(new RecordingWhisparrClient().ReadingStashDb()),
+                TestWhisparrClient.SourceOf(new RecordingWhisparrClient().ReadingStashDb()),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance))
             .AddSingleton<OptionsWriteGate>()

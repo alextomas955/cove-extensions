@@ -28,7 +28,7 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
     /// guess would read every scene in the library as missing.
     /// </remarks>
     public async Task<MetadataSource?> ReadAsync(
-        IWhisparrInstanceFactory instances, WhisparrBinding binding, CancellationToken ct)
+        WhisparrClientSource instances, WhisparrBinding binding, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(instances);
         ArgumentNullException.ThrowIfNull(binding);
@@ -41,7 +41,7 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
         WhisparrResponse answered;
         try
         {
-            answered = await instances.Bound(binding).ReadMetadataSourceAsync(ct).ConfigureAwait(false);
+            answered = await instances(binding).ReadMetadataSourceAsync(ct).ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {

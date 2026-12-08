@@ -188,7 +188,7 @@ public sealed partial class WhisparrSync
                 binding,
                 source,
                 endpoints.Resolve(source, stored.MetadataProviderEndpoints),
-                instances.Bound(binding)),
+                instances(binding)),
             MissingRefusalKind.None);
     }
 

@@ -71,17 +71,17 @@ public sealed class ReportedRootCacheKeyTests
     private static ReportedRootPort PortOver(
         RootsPerHost instances, RecordingCredentialPort credentials)
         => new(
-            instances,
+            instances.Bound,
             credentials,
             new ReportedRootCache(new FixedClock(DateTimeOffset.UnixEpoch)),
             NullLogger<ReportedRootPort>.Instance);
 
     // Each instance declares a root naming itself, so an answer says which one produced it.
-    private sealed class RootsPerHost : IWhisparrInstanceFactory
+    private sealed class RootsPerHost
     {
         public List<WhisparrBinding> Bindings { get; } = [];
 
-        public IWhisparrClient Bound(WhisparrBinding binding)
+        public RecordingWhisparrClient Bound(WhisparrBinding binding)
         {
             Bindings.Add(binding);
 

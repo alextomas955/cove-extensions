@@ -91,7 +91,7 @@ internal sealed class ReportedRootCache(TimeProvider clock)
 /// </para>
 /// </remarks>
 internal sealed class ReportedRootPort(
-    IWhisparrInstanceFactory instances,
+    WhisparrClientSource instances,
     ICredentialPort credentials,
     ReportedRootCache cache,
     ILogger<ReportedRootPort> log)
@@ -128,10 +128,7 @@ internal sealed class ReportedRootPort(
         WhisparrResponse response;
         try
         {
-            response = await instances
-                .Bound(binding)
-                .ReadRootFoldersAsync(ct)
-                .ConfigureAwait(false);
+            response = await instances(binding).ReadRootFoldersAsync(ct).ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {

@@ -19,7 +19,7 @@ public sealed record CallbackRegistrationOutcome(
     string? Refusal);
 
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
-internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogger<NotificationPort> log)
+internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<NotificationPort> log)
 {
     // The registration is found again by this name alone, so changing it leaves the old registration
     // in place and delivering, and creates a second. The instance does not refuse a second entry
@@ -61,7 +61,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         ArgumentException.ThrowIfNullOrWhiteSpace(callbackAddress);
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
 
-        var instance = instances.Bound(binding);
+        var instance = instances(binding);
         var schema = await ReadWebhookSchemaAsync(instance, ct).ConfigureAwait(false);
         if (schema is null)
         {
@@ -111,7 +111,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         // recording this reading would otherwise write "not registered" whenever the key was turned
         // down or the route answered an error, which is the reading a registered instance least
         // deserves.
-        var answered = await instances.Bound(binding).ListNotificationsAsync(ct).ConfigureAwait(false);
+        var answered = await instances(binding).ListNotificationsAsync(ct).ConfigureAwait(false);
         if (Parsed(answered) is not JsonArray list)
         {
             return new CallbackRegistrationOutcome(RegistrationStatus.NotCheckedYet, null, false, null);

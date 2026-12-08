@@ -21,8 +21,8 @@ public sealed class MetadataSourcePortTests
             """{"sceneMetadataSource":"tpdb","locked":true}""");
         var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
 
-        var first = await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
-        var second = await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
+        var first = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
+        var second = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
 
         Assert.Equal(MetadataSource.StashDb, first);
         Assert.Equal(MetadataSource.StashDb, second);
@@ -38,8 +38,8 @@ public sealed class MetadataSourcePortTests
             """{"sceneMetadataSource":"tpdb","locked":false}""");
         var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
 
-        var first = await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
-        var second = await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
+        var first = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
+        var second = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
 
         Assert.Equal(MetadataSource.StashDb, first);
         Assert.Equal(MetadataSource.ThePornDb, second);
@@ -54,9 +54,9 @@ public sealed class MetadataSourcePortTests
             """{"sceneMetadataSource":"tpdb","locked":true}""");
         var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
 
-        await port.ReadAsync(new FixedInstanceFactory(client), Instance, TestCt);
+        await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
         var elsewhere = await port.ReadAsync(
-            new FixedInstanceFactory(client),
+            TestWhisparrClient.SourceOf(client),
             new WhisparrBinding(new Uri("http://another-whisparr:6969/"), "a-key"),
             TestCt);
 

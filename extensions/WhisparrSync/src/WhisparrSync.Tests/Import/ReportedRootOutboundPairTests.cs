@@ -41,15 +41,15 @@ public sealed class ReportedRootOutboundPairTests
         Assert.Empty(instances.Bindings);
     }
 
-    private static FixedInstanceFactory Recording()
+    private static RecordingClientSource Recording()
         => new(new RecordingWhisparrClient().Answering(
             nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, "[]")));
 
     private static async Task ReadRootsAsync(
-        ICredentialPort credentials, FixedInstanceFactory instances)
+        ICredentialPort credentials, RecordingClientSource instances)
     {
         await new ReportedRootPort(
-                instances,
+                instances.Bound,
                 credentials,
                 new ReportedRootCache(TimeProvider.System),
                 NullLogger<ReportedRootPort>.Instance)

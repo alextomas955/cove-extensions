@@ -90,13 +90,13 @@ public sealed class TargetBudgetTests
                 _handlersAskedFor++;
                 return handler;
             });
-            Client = new WhisparrInstanceFactory(
-                    new WhisparrTransport(http, _registry, NullLogger<WhisparrTransport>.Instance),
-                    NullLogger<WhisparrInstanceFactory>.Instance)
-                .Bound(new WhisparrBinding(SomeAddress, SomeKey));
+            Client = new WhisparrInstance(
+                new WhisparrBinding(SomeAddress, SomeKey),
+                new WhisparrTransport(http, _registry, NullLogger<WhisparrTransport>.Instance),
+                NullLogger.Instance);
         }
 
-        public IWhisparrClient Client { get; }
+        public WhisparrInstance Client { get; }
 
         // The api the call itself used, because each api is its own client with its own handler.
         public bool AsksForAHandler<TApi>(TimeSpan budget)

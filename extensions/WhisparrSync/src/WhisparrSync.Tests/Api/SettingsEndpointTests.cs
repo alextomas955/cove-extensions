@@ -257,7 +257,7 @@ public sealed class SettingsEndpointTests
     private static NotificationPort DeliveringDuringTheCreate(
         OptionsStore options, OptionsWriteGate gate, CallbackSecretPosition position)
         => new(
-            new FixedInstanceFactory(
+            TestWhisparrClient.SourceOf(
                 new CreateInFlightClient(
                     new RecordingWhisparrClient().TakingARegistrationOf(
                         CoveOrigin + "/api/extensions/" + ExtensionId + "/callback"),

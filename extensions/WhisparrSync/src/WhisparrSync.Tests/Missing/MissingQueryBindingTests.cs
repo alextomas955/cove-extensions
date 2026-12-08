@@ -138,7 +138,7 @@ public sealed class MissingQueryBindingTests
         => new(
             new OptionsStore(new FakeStore()),
             new RecordingCredentialPort().Holding("http://whisparr:6969", "a-key"),
-            new FixedInstanceFactory(client),
+            TestWhisparrClient.SourceOf(client),
             new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
             NullLogger.Instance);
 

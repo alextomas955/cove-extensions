@@ -712,17 +712,12 @@ public sealed class BackstopPassTests
         // the walk meets is what a save landing mid-walk really leaves behind.
         public void SavingDuringTheWalk(WhisparrSyncSettingsSaveRequest save) => _competing = save;
 
-        // Replaced per run, so a case reads the bindings of the run it just drove.
-        public FixedInstanceFactory Instances { get; private set; } = null!;
-
         public Task<BackstopPassResult> RunAsync()
-        {
-            Instances = new FixedInstanceFactory(ClientForRun());
-            return new BackstopPass(
+            => new BackstopPass(
                     new WhisparrAccess(
                         _options,
                         _credentials,
-                        Instances,
+                        TestWhisparrClient.SourceOf(ClientForRun()),
                         new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                         Log),
                     Gate,
@@ -737,7 +732,6 @@ public sealed class BackstopPassTests
                     FollowUp,
                     Library)
                 .RunAsync(TestContext.Current.CancellationToken);
-        }
 
         public Task<WhisparrSyncOptions> StoredAsync()
             => _options.LoadAsync(TestContext.Current.CancellationToken);

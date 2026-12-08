@@ -18,8 +18,7 @@ internal static class TestWhisparrClient
         HttpMessageHandler? handler = null,
         Uri? baseAddress = null,
         string? apiKey = null)
-        => FactoryOver(http, handler)
-            .Bound(new WhisparrBinding(baseAddress ?? Instance, apiKey ?? ApiKey));
+        => SourceOver(http, handler)(new WhisparrBinding(baseAddress ?? Instance, apiKey ?? ApiKey));
 
     public static IWhisparrClient Over(
         HttpMessageHandler handler,
@@ -31,9 +30,15 @@ internal static class TestWhisparrClient
         return Over(http, handler, baseAddress, apiKey);
     }
 
-    public static WhisparrInstanceFactory FactoryOver(
-        HttpClient http, HttpMessageHandler? handler = null)
-        => new(TransportOver(http, handler), NullLogger<WhisparrInstanceFactory>.Instance);
+    // Binds an instance over the shipped transport, the way ConfigureServices registers the source.
+    public static WhisparrClientSource SourceOver(HttpClient http, HttpMessageHandler? handler = null)
+    {
+        var transport = TransportOver(http, handler);
+        return binding => new WhisparrInstance(binding, transport, NullLogger.Instance);
+    }
+
+    // Answers one client whatever binding is asked for.
+    public static WhisparrClientSource SourceOf(IWhisparrClient client) => _ => client;
 
     public static WhisparrTransport TransportOver(
         HttpClient http, HttpMessageHandler? handler = null)
