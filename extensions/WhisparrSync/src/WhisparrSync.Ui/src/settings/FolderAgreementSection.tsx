@@ -28,7 +28,6 @@ import {
   FOLDER_AGREEMENT_WITHDRAW,
 } from "../common/ui/copy";
 import {
-  agreementLines,
   asksForAPath,
   reasonFor,
   saveAnswerSentence,
@@ -73,7 +72,7 @@ export function FolderAgreementSection({
   onSave,
   onWithdraw,
 }: Readonly<FolderAgreementSectionProps>) {
-  const lines = agreementLines(view);
+  const lines = view?.roots ?? [];
 
   return (
     <AsyncRegion
