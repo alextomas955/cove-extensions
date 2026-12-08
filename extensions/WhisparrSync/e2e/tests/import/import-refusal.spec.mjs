@@ -22,6 +22,7 @@ import {
   deliveryNaming,
   importRefusals,
   refusalLineFor,
+  sizeOnDisk,
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
@@ -121,11 +122,7 @@ test("a reported file at no Cove root, and one at two, are each refused and coun
     NESTED_COVE_ROOT,
   );
 
-  const { output } = await isolatedCove.exec(["stat", "-c", "%s", outer]);
-  const size = Number(output.trim());
-  expect(Number.isInteger(size) && size > 0, `stat reported ${output.trim()} for ${outer}`).toBe(
-    true,
-  );
+  const size = await sizeOnDisk(isolatedCove, outer);
 
   expect(
     (await videosIn(api)).map((video) => video.id),

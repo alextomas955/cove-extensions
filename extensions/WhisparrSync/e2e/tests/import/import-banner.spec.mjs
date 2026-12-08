@@ -35,6 +35,7 @@ import {
   deliveryNaming,
   importRefusals,
   refusalLineFor,
+  sizeOnDisk,
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
@@ -256,11 +257,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
     container: isolatedCove.container,
     destPath: `${COVE_ROOT}/${resolvingTail}`,
   });
-  const { output } = await isolatedCove.exec(["stat", "-c", "%s", placed]);
-  const size = Number(output.trim());
-  expect(Number.isInteger(size) && size > 0, `stat reported ${output.trim()} for ${placed}`).toBe(
-    true,
-  );
+  const size = await sizeOnDisk(isolatedCove, placed);
 
   expect(
     (await videosIn(api)).map((video) => video.id),
@@ -311,11 +308,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
     container: isolatedCove.container,
     destPath: `${COVE_ROOT}/${lastTail}`,
   });
-  const last = await isolatedCove.exec(["stat", "-c", "%s", lastPlaced]);
-  const lastSize = Number(last.output.trim());
-  expect(Number.isInteger(lastSize) && lastSize > 0, `stat reported ${last.output.trim()}`).toBe(
-    true,
-  );
+  const lastSize = await sizeOnDisk(isolatedCove, lastPlaced);
 
   await deliver(`${WHISPARR_OTHER_ROOT}/${lastTail}`, lastSize);
 
@@ -382,12 +375,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
     },
   );
 
-  const recovered = await isolatedCove.exec(["stat", "-c", "%s", `${COVE_ROOT}/${recoveredTail}`]);
-  const recoveredSize = Number(recovered.output.trim());
-  expect(
-    Number.isInteger(recoveredSize) && recoveredSize > 0,
-    `stat reported ${recovered.output.trim()}`,
-  ).toBe(true);
+  const recoveredSize = await sizeOnDisk(isolatedCove, `${COVE_ROOT}/${recoveredTail}`);
 
   // The same reported path as the refused delivery. Only the size differs, and the size decides
   // nothing until there is a file to compare it against.

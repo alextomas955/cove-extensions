@@ -31,6 +31,7 @@ import {
   deliveryNaming,
   instanceSettings,
   restartWorker,
+  sizeOnDisk,
   storedConnection,
   videosIn,
   writeOptions,
@@ -141,15 +142,9 @@ test("what the extension persists is one bounded key, after a run that exercised
       expect(delivered.status, `${why}: ${delivered.text.slice(0, 300)}`).toBeLessThan(400);
     }
 
-    // Every placed copy comes from one fixture, so the size is read once off the file Cove can see.
-    // A delivery reporting a made-up size would be exercising the refusal rather than the import.
+    // Every placed copy comes from one fixture, so the size is read once.
     const sized = await place();
-    const { output } = await isolatedHarness.exec(["stat", "-c", "%s", sized.covePath]);
-    const fileSize = Number(output.trim());
-    expect(
-      Number.isInteger(fileSize) && fileSize > 0,
-      `stat reported ${output.trim()} for ${sized.covePath}`,
-    ).toBe(true);
+    const fileSize = await sizeOnDisk(isolatedHarness, sized.covePath);
 
     // The negative. Without it every assertion below could have been true from the start.
     expect(

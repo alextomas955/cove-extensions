@@ -11,15 +11,15 @@
 // item's file MEMBERSHIP. The host's recomputed FileCount column is asserted where it can be read, in
 // the unit test that detaches over a real relational context.
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { CALLBACK_ROUTE, COVE_ROOT, SETTINGS_ROUTE, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { CALLBACK_ROUTE, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import {
   callbackSecret,
   chooseUpgradeBehavior,
   deliveryNaming,
+  placeForDelivery,
   videoDetail,
   videosIn,
   whisparrCaller,
@@ -41,19 +41,6 @@ test("a redelivery naming a different file re-points the item, and neither behav
   connected,
 }) => {
   const { api } = connected;
-
-  /** Places one file under a Cove root and answers with its path and its size on disk. */
-  async function place() {
-    const tail = `whisparr/${randomUUID()}.mp4`;
-    const covePath = await placeVideoUnregistered({
-      container: isolatedCove.container,
-      destPath: `${COVE_ROOT}/${tail}`,
-    });
-    const { output } = await isolatedCove.exec(["stat", "-c", "%s", covePath]);
-    const size = Number(output.trim());
-    expect(Number.isInteger(size) && size > 0, `stat reported ${output.trim()}`).toBe(true);
-    return { reportedPath: `${WHISPARR_ROOT}/${tail}`, covePath, size };
-  }
 
   /** Whether the container still holds a file at `path`. */
   async function isOnDisk(path) {
@@ -82,7 +69,7 @@ test("a redelivery naming a different file re-points the item, and neither behav
   expect(await videosIn(api), "Cove already held a video before the first delivery").toEqual([]);
 
   // Act one: the scene arrives.
-  const first = await place();
+  const first = await placeForDelivery(isolatedCove);
   await deliver(first, "the first delivery was refused, so nothing below is about the upgrade");
 
   const registered = await pollUntil(
@@ -109,7 +96,7 @@ test("a redelivery naming a different file re-points the item, and neither behav
   ).toBe(chosenTitle);
 
   // Act two: a better file for the SAME scene, under the default behaviour.
-  const second = await place();
+  const second = await placeForDelivery(isolatedCove);
   await deliver(second, "the upgrade delivery was refused");
 
   // The wait ends on EITHER settled outcome, so the failure this act exists to catch - a second
@@ -139,7 +126,7 @@ test("a redelivery naming a different file re-points the item, and neither behav
   // Act three: the other behaviour, chosen through the same settings route the page uses.
   expect(await chooseUpgradeBehavior(api, "replace")).toBe("replace");
 
-  const third = await place();
+  const third = await placeForDelivery(isolatedCove);
   await deliver(third, "the second upgrade delivery was refused");
 
   const afterReplace = await pollUntil(

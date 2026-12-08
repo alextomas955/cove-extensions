@@ -20,7 +20,13 @@ import { registerRootFolder } from "@cove-extensions/e2e/whisparr";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { CALLBACK_ROUTE, SECRET_HEADER, SETTLE_DWELL_MS, USER_AGENT } from "../../lib/contract.mjs";
-import { callbackSecret, deliveryNaming, runLibrary, videosIn } from "../../lib/steps.mjs";
+import {
+  callbackSecret,
+  deliveryNaming,
+  runLibrary,
+  sizeOnDisk,
+  videosIn,
+} from "../../lib/steps.mjs";
 import { namesIn, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 
 /** The volume both containers reach, which the installation already declares as a library root. */
@@ -54,11 +60,7 @@ test("the instance reporting back a file the run handed it leaves the library as
   ).toBeTruthy();
   const linkPath = `${entityFolder}/${linkName}`;
 
-  // The file's real size, read off the file itself: the extension refuses a candidate whose
-  // length disagrees with the delivery, and a made-up one would test that refusal instead.
-  const { output } = await isolatedCove.exec(["stat", "-c", "%s", linkPath]);
-  const size = Number(output.trim());
-  expect(Number.isInteger(size) && size > 0, `stat reported ${output.trim()}`).toBe(true);
+  const size = await sizeOnDisk(isolatedCove, linkPath);
 
   const videosBefore = await videosIn(api);
   const atTheTopBefore = await namesIn(cove, COVE_ROOT);
