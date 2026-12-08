@@ -30,23 +30,6 @@ public sealed class MissingSceneActionTests
     private static string HeldSceneRow(bool monitored)
         => $$"""[{"id":{{SceneOnTheInstance}},"monitored":{{(monitored ? "true" : "false")}}}]""";
 
-    private static Task<int> StudioIn(MonitorHost host)
-        => host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-    private static WhisparrCatalogueScene CatalogueRow(string providerSceneId, int instanceSceneId)
-        => new(
-            providerSceneId,
-            providerSceneId,
-            null,
-            null,
-            null,
-            null,
-            [],
-            [],
-            Monitored: false,
-            HasFile: false,
-            instanceSceneId);
-
     private static async Task<MissingSceneActionResult> ReadResultAsync(HttpResponseMessage answered)
     {
         answered.EnsureSuccessStatusCode();
@@ -58,7 +41,7 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
@@ -80,10 +63,10 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
-            [CatalogueRow(SceneId, SceneOnTheInstance)];
+            [RecordingWhisparrClient.CatalogueScene(SceneId, instanceSceneId: SceneOnTheInstance)];
         host.Client.Answering(
             nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
@@ -117,17 +100,17 @@ public sealed class MissingSceneActionTests
             });
         await using var host = await MonitorHost.CreateAsync(
             catalogue: new StubProviderCatalogue(catalogueSize: 1), metadataConfig: config);
-        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] = [CatalogueRow(SceneId, 0)];
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] = [RecordingWhisparrClient.CatalogueScene(SceneId)];
         host.Client.Answering(
             nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
             nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         (await host.Http.GetAsync(host.RouteFor("studio", studioId, "missing"), TestCt))
             .EnsureSuccessStatusCode();
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
-            [CatalogueRow(SceneId, SceneOnTheInstance)];
+            [RecordingWhisparrClient.CatalogueScene(SceneId, instanceSceneId: SceneOnTheInstance)];
         await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
 
@@ -145,10 +128,10 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
-            [CatalogueRow(SceneId, SceneOnTheInstance)];
+            [RecordingWhisparrClient.CatalogueScene(SceneId, instanceSceneId: SceneOnTheInstance)];
         host.Client.Answering(
             nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
@@ -164,10 +147,13 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
-            [CatalogueRow("a-scene-the-instance-holds-a-row-for", SceneOnTheInstance)];
+            [
+                RecordingWhisparrClient.CatalogueScene(
+                    "a-scene-the-instance-holds-a-row-for", instanceSceneId: SceneOnTheInstance),
+            ];
         host.Client.Answering(
             nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
@@ -189,7 +175,7 @@ public sealed class MissingSceneActionTests
         var handler = BodyRecordingHandler.AnsweringInTurn(
             (HttpStatusCode.InternalServerError, ""));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
@@ -203,7 +189,7 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.TimingOut.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
@@ -223,7 +209,7 @@ public sealed class MissingSceneActionTests
             (HttpStatusCode.OK, MonitorHost.OneRootFolder),
             (HttpStatusCode.Created, """{"id":7,"monitored":true}"""));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
@@ -250,7 +236,7 @@ public sealed class MissingSceneActionTests
     public async Task MarkingASceneUnderAStudioTheCallerCannotReadIsRefusedAndNothingIsSent()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         host.Authz.Denying(EntityKinds.Studio, studioId);
 
         var answered = await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}");
@@ -264,7 +250,7 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadResultAsync(
             await host.PostRawAsync(
@@ -286,7 +272,7 @@ public sealed class MissingSceneActionTests
     public async Task AnIdentifierOutsideTheBoundReachesNoOutboundRequest(string providerSceneId)
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var answered = await host.PostRawAsync(
             "studio", studioId, MonitorVerb(providerSceneId), "{}");
@@ -301,7 +287,7 @@ public sealed class MissingSceneActionTests
     public async Task AnIdentifierLongerThanTheBoundReachesNoOutboundRequest()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var answered = await host.PostRawAsync(
             "studio", studioId, MonitorVerb(new string('a', 129)), "{}");
@@ -316,7 +302,7 @@ public sealed class MissingSceneActionTests
     public async Task AVerbWithNothingConnectedReadsAsHavingReachedWhisparrNotAtAll()
     {
         await using var host = await MonitorHost.CreateAsync(apiKey: null);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
@@ -331,7 +317,7 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await MonitorHost.CreateAsync(
             bytes: BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var answered = await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}");
 
@@ -344,7 +330,7 @@ public sealed class MissingSceneActionTests
     public async Task AnAnswerThatDeclinedReadsAsTheInstanceRefusingIt()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.AddSceneAsync),
             MonitorHost.Json(409, """{"message":"already exists"}"""));
@@ -360,7 +346,7 @@ public sealed class MissingSceneActionTests
     public async Task AnInstanceOfferingNoQualityProfileIsNamedAsTheCause()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadQualityProfilesAsync), MonitorHost.Json(200, "[]"));
 
@@ -377,7 +363,7 @@ public sealed class MissingSceneActionTests
     public async Task AnInstanceOfferingNoRootFolderIsNamedAsTheCause()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadRootFoldersAsync), MonitorHost.Json(200, "[]"));
 
@@ -402,7 +388,7 @@ public sealed class MissingSceneActionTests
             (HttpStatusCode.Created, PostedCommandRow),
             (HttpStatusCode.OK, PostedCommandRow));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
@@ -428,7 +414,7 @@ public sealed class MissingSceneActionTests
             (HttpStatusCode.Created, PostedCommandRow),
             (HttpStatusCode.OK, PostedCommandRow));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadResultAsync(await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
 
@@ -446,7 +432,7 @@ public sealed class MissingSceneActionTests
     {
         var handler = BodyRecordingHandler.AnsweringInTurn((status, answer));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
@@ -467,7 +453,7 @@ public sealed class MissingSceneActionTests
             (HttpStatusCode.Created, PostedCommandRow),
             (HttpStatusCode.OK, PostedCommandRow));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
@@ -482,7 +468,7 @@ public sealed class MissingSceneActionTests
         var handler = BodyRecordingHandler.AnsweringInTurn(
             (HttpStatusCode.OK, """[{"monitored":true}]"""));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
@@ -496,7 +482,7 @@ public sealed class MissingSceneActionTests
     {
         var handler = BodyRecordingHandler.AnsweringInTurn((HttpStatusCode.InternalServerError, ""));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
@@ -512,7 +498,7 @@ public sealed class MissingSceneActionTests
             (HttpStatusCode.OK, HeldSceneRow(monitored: true)),
             (HttpStatusCode.BadRequest, """{"message":"Unknown command type"}"""));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
@@ -525,7 +511,7 @@ public sealed class MissingSceneActionTests
     public async Task ASearchWithNothingConnectedReadsAsHavingReachedWhisparrNotAtAll()
     {
         await using var host = await MonitorHost.CreateAsync(apiKey: null);
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
@@ -540,7 +526,7 @@ public sealed class MissingSceneActionTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.SearchSceneAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, HeldSceneRow(monitored: true)));
@@ -569,7 +555,7 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await MonitorHost.CreateAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var answered = await host.PostRawAsync(
             "studio", studioId, $"missing/{SceneId}/{verb}", "{}");

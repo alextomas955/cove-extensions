@@ -24,7 +24,7 @@ public sealed class SceneRefusalPrecedenceTests
     public async Task NoInstanceConnectedOutranksEveryOtherStep()
     {
         await using var host = await MonitorHost.CreateAsync(apiKey: null);
-        var coveId = await SeedSceneAsync(host, endpoint: null, remoteId: null);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(endpoint: null, remoteId: null);
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, "[]"));
@@ -41,7 +41,7 @@ public sealed class SceneRefusalPrecedenceTests
     public async Task SeveralConflictingLinksAnswerTheirOwnRefusal()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, MonitorHost.StoredEndpoint, SceneId);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         await host.AddSceneIdentityAsync(coveId, MonitorHost.StoredEndpoint, OtherSceneId);
         await host.AddSceneIdentityAsync(coveId, OtherEndpoint, OtherSceneId);
 
@@ -57,7 +57,7 @@ public sealed class SceneRefusalPrecedenceTests
     public async Task ASceneLinkedOnlyInTheOtherSourceNamesTheSourceTheInstanceReads()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, OtherEndpoint, SceneId);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(OtherEndpoint, SceneId);
 
         var view = await host.SceneDetailAsync(coveId);
 
@@ -72,7 +72,7 @@ public sealed class SceneRefusalPrecedenceTests
     public async Task TwoRowsNamingTheSameSceneAreNotAConflict()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, MonitorHost.StoredEndpoint, SceneId);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         await host.AddSceneIdentityAsync(coveId, MonitorHost.StoredEndpoint, SceneId);
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
@@ -89,7 +89,7 @@ public sealed class SceneRefusalPrecedenceTests
     public async Task NoEntryIsTheLastStepAndSendsNothing()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, MonitorHost.StoredEndpoint, SceneId);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, "[]"));
@@ -99,13 +99,5 @@ public sealed class SceneRefusalPrecedenceTests
         Assert.Equal(SceneRefusalKind.WhisparrHasNoEntryForScene, result.Refusal);
         Assert.False(result.SearchIsWithWhisparr);
         Assert.Empty(host.Client.Acting);
-    }
-
-    private static async Task<int> SeedSceneAsync(
-        MonitorHost host, string? endpoint, string? remoteId)
-    {
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        return await host.SeedStudioSceneAsync(studioId, endpoint, remoteId);
     }
 }

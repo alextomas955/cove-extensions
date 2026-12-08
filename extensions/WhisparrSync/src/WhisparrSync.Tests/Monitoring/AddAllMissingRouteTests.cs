@@ -31,7 +31,7 @@ public sealed class AddAllMissingRouteTests
     public async Task AMonitoredStudioAnswersAcceptedWithAJobId()
     {
         await using var host = await HoldingHost();
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var answered = await host.AddAllMissingAsync("studio", studioId);
         var enqueued = await ReadEnqueued(answered);
@@ -76,7 +76,7 @@ public sealed class AddAllMissingRouteTests
     public async Task AnEntityTheInstanceDoesNotHoldIsRefusedWithNoSceneSent()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
 
@@ -94,7 +94,7 @@ public sealed class AddAllMissingRouteTests
         await using var host = await HoldingHost();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadQualityProfilesAsync), MonitorHost.Json(200, "[]"));
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
 
@@ -110,7 +110,7 @@ public sealed class AddAllMissingRouteTests
         await using var host = await HoldingHost();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadRootFoldersAsync), MonitorHost.Json(200, "[]"));
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
 
@@ -142,7 +142,7 @@ public sealed class AddAllMissingRouteTests
         host.Client.Answering(nameof(RecordingWhisparrClient.RefreshCatalogueAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.AddSceneAsync), MonitorHost.Json(201, """{"id":31}"""));
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
         await host.SeedStudioSceneAsync(studioId, null, null);
@@ -173,7 +173,7 @@ public sealed class AddAllMissingRouteTests
         host.Client.Answering(nameof(RecordingWhisparrClient.RefreshCatalogueAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.AddSceneAsync), MonitorHost.Json(201, """{"id":31}"""));
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
 
         using var smuggled = new StringContent(
@@ -195,7 +195,7 @@ public sealed class AddAllMissingRouteTests
     public async Task AnEntityNamingNoIdentifiedSceneOffersNothingAndRefreshesNothing()
     {
         await using var host = await HoldingHost();
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         await host.AddAllMissingViewAsync("studio", studioId);
         await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
@@ -215,9 +215,6 @@ public sealed class AddAllMissingRouteTests
                 MonitorHost.Json(200, HeldPerformer));
         return host;
     }
-
-    private static Task<int> SeededStudio(MonitorHost host)
-        => host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
     private static async Task<AddAllMissingEnqueued> ReadEnqueued(HttpResponseMessage answered)
         => (await answered.Content.ReadFromJsonAsync<AddAllMissingEnqueued>(TestCt))!;

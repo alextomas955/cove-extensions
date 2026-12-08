@@ -29,7 +29,7 @@ public sealed class SceneExclusionRouteTests
     public async Task ExcludingASceneTheListAlreadyNamesIsTakenAndSendsNothing()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         host.Client.ExclusionIdByScene[SceneId] = ExclusionOnTheInstance;
 
         var result = await host.SceneActionAsync(coveId, Exclude);
@@ -45,7 +45,7 @@ public sealed class SceneExclusionRouteTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneExclusionAsync), MonitorHost.Json(200, "{}"));
-        var coveId = await SeedSceneAsync(host);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
 
         var result = await host.SceneActionAsync(coveId, Exclude);
 
@@ -60,7 +60,7 @@ public sealed class SceneExclusionRouteTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.RemoveSceneExclusionAsync), MonitorHost.Json(200, "{}"));
-        var coveId = await SeedSceneAsync(host);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         host.Client.ExclusionIdByScene[SceneId] = ExclusionOnTheInstance;
 
         var result = await host.SceneActionAsync(coveId, RemoveExclusion);
@@ -77,7 +77,7 @@ public sealed class SceneExclusionRouteTests
     public async Task RemovingAnExclusionTheListDoesNotNameIsNoEntryAndSendsNothing()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
 
         var result = await host.SceneActionAsync(coveId, RemoveExclusion);
 
@@ -94,7 +94,7 @@ public sealed class SceneExclusionRouteTests
     public async Task AListReadThatDidNotCompleteRefusesEitherHalfAndSendsNothing(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         host.Client.ExclusionReadCompletes = false;
 
         var result = await host.SceneActionAsync(coveId, verb);
@@ -115,7 +115,7 @@ public sealed class SceneExclusionRouteTests
         host.Client.Answering(
             nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, SceneTheInstanceHolds));
-        var coveId = await SeedSceneAsync(host);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         if (onTheList)
         {
             host.Client.ExclusionIdByScene[SceneId] = ExclusionOnTheInstance;
@@ -137,7 +137,7 @@ public sealed class SceneExclusionRouteTests
         host.Client.Answering(
             nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, SceneTheInstanceHolds));
-        var coveId = await SeedSceneAsync(host);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         host.Client.ExclusionReadCompletes = false;
 
         var view = await host.SceneDetailAsync(coveId);
@@ -145,12 +145,5 @@ public sealed class SceneExclusionRouteTests
         Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, view.Refusal);
         Assert.Null(view.Present);
         Assert.Null(view.Monitored);
-    }
-
-    private static async Task<int> SeedSceneAsync(MonitorHost host)
-    {
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        return await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SceneId);
     }
 }

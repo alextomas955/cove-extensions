@@ -39,7 +39,7 @@ public sealed class SearchGrabbingRouteTests
     {
         await using var host = await HoldingHost(HeldAndMonitored);
         host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var answered = await SearchAsync(host, "studio", studioId);
         var view = (await answered.Content.ReadFromJsonAsync<EntityMonitoringView>(TestCt))!;
@@ -63,7 +63,7 @@ public sealed class SearchGrabbingRouteTests
     {
         await using var host = await HoldingHost(HeldAndMonitored);
         host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         Assert.Equal(MonitorRefusalKind.None, (await SearchViewAsync(host, "studio", studioId)).Refusal);
 
@@ -80,7 +80,7 @@ public sealed class SearchGrabbingRouteTests
     public async Task AnEntityTheInstanceDoesNotHoldIsRefusedAndNoSearchLeaves()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var view = await SearchViewAsync(host, "studio", studioId);
 
@@ -130,7 +130,7 @@ public sealed class SearchGrabbingRouteTests
         host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, "/library/vixen/2026");
         await host.ShareTheLibraryMountAsync();
 
@@ -160,8 +160,8 @@ public sealed class SearchGrabbingRouteTests
         await using var host = await AnsweringStudioReads(
             Held(HeldAndMonitored), Held(SecondHeldAndMonitored));
         host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
-        var first = await SeededStudio(host);
-        var second = await SeededStudio(host);
+        var first = await host.SeedIdentifiedStudioAsync();
+        var second = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await BulkSearchAsync(host, first, second);
@@ -185,8 +185,8 @@ public sealed class SearchGrabbingRouteTests
     {
         await using var host = await AnsweringStudioReads(NotHeld, Held(HeldAndMonitored));
         host.Client.Answering(nameof(RecordingWhisparrClient.SearchMonitoredAsync), MonitorHost.Json(200, "{}"));
-        var absent = await SeededStudio(host);
-        var held = await SeededStudio(host);
+        var absent = await host.SeedIdentifiedStudioAsync();
+        var held = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await BulkSearchAsync(host, absent, held);
@@ -217,8 +217,8 @@ public sealed class SearchGrabbingRouteTests
     public async Task ASelectionTheInstanceHoldsNoneOfSendsNothing()
     {
         await using var host = await AnsweringStudioReads(NotHeld);
-        var first = await SeededStudio(host);
-        var second = await SeededStudio(host);
+        var first = await host.SeedIdentifiedStudioAsync();
+        var second = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await BulkSearchAsync(host, first, second);
@@ -279,9 +279,6 @@ public sealed class SearchGrabbingRouteTests
     private static WhisparrResponse Held(string studio) => MonitorHost.Json(200, studio);
 
     private static WhisparrResponse NotHeld => MonitorHost.Json(404, "");
-
-    private static Task<int> SeededStudio(MonitorHost host)
-        => host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
     private static Task<HttpResponseMessage> SearchAsync(MonitorHost host, string kind, int coveId)
         => host.Http.PostAsync(host.RouteFor(kind, coveId, SearchRoute), content: null, TestCt);
