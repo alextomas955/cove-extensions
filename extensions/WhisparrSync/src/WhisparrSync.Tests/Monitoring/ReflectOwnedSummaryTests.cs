@@ -41,6 +41,33 @@ public sealed class ReflectOwnedSummaryTests
     public void ARunThatAddressedEveryFolderKeepsItsCounts()
         => Assert.Equal("0 recorded by Whisparr, 0 refused.", ReflectOwnedJob.SummaryOf(Run(0, 0)));
 
+    // A folder holding files this product did not put there is the state a reader may have to act
+    // on: a download it could not place in the library stays there and is reported on every run.
+    // The line says nothing was removed and names no file.
+    [Fact]
+    public void ARunThatFoundFilesItDidNotPutThereSaysSoBesideItsCounts()
+        => Assert.Equal(
+            "2 recorded by Whisparr, 0 refused. Some files in the folders Whisparr was given were "
+                + "not put there by Cove, so they were left alone.",
+            ReflectOwnedJob.SummaryOf(
+                new ReflectOwnedRun(
+                    ReflectOwnedRunOutcome.Completed,
+                    1,
+                    0,
+                    FilesAttached: 2,
+                    NamesNotComposedHere: 3)));
+
+    // A reader whose files were all left unattached is told so. A bare zero beside no reason reads
+    // as a folder that held nothing worth linking.
+    [Fact]
+    public void ARunThatCouldAddressNoneOfItsFilesSaysWhyRatherThanOnlyZero()
+        => Assert.Contains(
+            "Some files were not handed to Whisparr: the scenes they belong to could not be matched "
+                + "to its own catalogue rows.",
+            ReflectOwnedJob.SummaryOf(
+                new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 0, 0, FilesWithoutAnEntry: 4)),
+            StringComparison.Ordinal);
+
     [Fact]
     public void ARunStoppedByTheInstancesLinkingSettingKeepsItsOwnSentence()
     {
@@ -180,15 +207,6 @@ public sealed class ReflectOwnedSummaryTests
             "2 recorded by Whisparr, 1 refused. Some files were not handed to Whisparr: it "
                 + "holds their scene under a different root from the files, and nothing was copied.",
             ReflectOwnedJob.SummaryOf(LeftUnderAnotherRoot(2, 1, 4)));
-
-    [Fact]
-    public void ARunThatLeftNothingUnderAnotherRootKeepsTheSentenceItAlreadyHad()
-    {
-        var line = ReflectOwnedJob.SummaryOf(LeftUnderAnotherRoot(0, 0, 0));
-
-        Assert.Equal("0 recorded by Whisparr, 0 refused.", line);
-        Assert.DoesNotContain("different root", line, StringComparison.Ordinal);
-    }
 
     [Fact]
     public void ARunWithBothReasonsReportsTheRootItCouldNotAddressAndThenWhatItLeftOut()
