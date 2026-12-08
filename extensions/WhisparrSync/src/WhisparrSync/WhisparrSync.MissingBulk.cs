@@ -4,6 +4,7 @@ using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
@@ -22,11 +23,10 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost(MissingBulkMonitorRoute,
             ([AsParameters] EntityRoute route, MissingBulkRequest request,
-             ICurrentPrincipalAccessor principal, BackgroundWork work,
-             WhisparrAccess whisparr,
-             CancellationToken ct)
+             ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
+             BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
                 => EnqueueMissingBulkMonitorAsync(
-                    route, request, principal, work, whisparr, ct))
+                    route, request, principal, authz, work, whisparr, ct))
             .WithName("WhisparrSyncMonitorMissingSelection")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -39,6 +39,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             MissingBulkRequest request,
             ICurrentPrincipalAccessor principal,
+            IAuthorizationService authz,
             BackgroundWork work,
             WhisparrAccess whisparr,
             CancellationToken ct)
@@ -58,6 +59,11 @@ public sealed partial class WhisparrSync
             || !request.ProviderSceneIds.All(IsBoundedSceneId))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (!await CallerMayReadAsync(authz, principal, entityKind, coveId, ct).ConfigureAwait(false))
+        {
+            return new ForbiddenProblem();
         }
 
         if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null)

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Auth;
+using Cove.Core.Entities;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.Monitoring;
@@ -203,6 +204,21 @@ public sealed class MissingSceneActionTests
             ComposedAdds.GrabbingCommandNames,
             name => add.Body.Contains(name, StringComparison.Ordinal));
         Assert.DoesNotContain("/command", add.Path, StringComparison.Ordinal);
+    }
+
+    // An add composes its root folder from the studio's files, read as System, so a studio Cove hides
+    // from the caller would still decide where the scene lands.
+    [Fact]
+    public async Task MarkingASceneUnderAStudioTheCallerCannotReadIsRefusedAndNothingIsSent()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await StudioIn(host);
+        host.Authz.Denying(EntityKinds.Studio, studioId);
+
+        var answered = await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
+        Assert.Empty(host.Client.Verbs);
     }
 
     [Fact]

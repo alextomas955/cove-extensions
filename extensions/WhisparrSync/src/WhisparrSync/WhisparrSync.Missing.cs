@@ -15,7 +15,8 @@ namespace WhisparrSync;
 
 // What a reader asked the catalogue to be narrowed to. Every member travels to the provider
 // unchanged, so it narrows the catalogue rather than the page that happened to load. The count
-// route binds the same shape and reads only the two members a count depends on.
+// route and the run that marks every listed scene wanted bind the same shape, and read only the two
+// members that decide which scenes are listed.
 internal sealed record MissingCountNarrowing(
     [FromQuery(Name = "q")] string? Q,
     [FromQuery(Name = "filters")] string? Filters);
