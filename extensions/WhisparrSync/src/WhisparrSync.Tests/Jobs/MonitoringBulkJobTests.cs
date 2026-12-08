@@ -163,8 +163,7 @@ public sealed class MonitoringBulkJobTests
 
         var summary = MonitoringBulkJob.SummaryOf(
             run,
-            new LinkedTally(
-                null, FilesAttached: 9, FoldersRefused: 0, Unaddressed: null, LeftUnderAnotherRoot: 0));
+            ReflectOwnedJob.Untaken with { FilesAttached = 9 });
 
         Assert.Contains("9 recorded by Whisparr", summary, StringComparison.Ordinal);
     }
