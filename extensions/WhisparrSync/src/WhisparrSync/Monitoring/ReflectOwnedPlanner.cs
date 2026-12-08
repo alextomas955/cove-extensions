@@ -419,15 +419,10 @@ internal static class ReflectOwnedPlanner
         return cut < 0 ? trimmed : trimmed[(cut + 1)..];
     }
 
-    internal static JsonObject Command(JsonNode files)
+    internal static (string Name, JsonObject Payload) Command(JsonNode files)
     {
         ArgumentNullException.ThrowIfNull(files);
-        return new JsonObject
-        {
-            ["name"] = CommandName,
-            ["files"] = files,
-            ["importMode"] = ImportMode,
-        };
+        return (CommandName, new JsonObject { ["files"] = files, ["importMode"] = ImportMode });
     }
 
     // One line per library root, keyed by the root: every folder under one root reaches the same
