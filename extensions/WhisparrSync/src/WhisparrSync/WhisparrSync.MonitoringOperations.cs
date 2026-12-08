@@ -45,9 +45,7 @@ public sealed partial class WhisparrSync
 
         EntityMonitoringView Held(string body)
         {
-            var presence = MonitoringProjector.PresenceOf(
-                MonitoringProjector.EntityReading.Held, body);
-            var monitored = presence.Monitored ?? false;
+            var monitored = MonitoringProjector.MonitoredIn(body);
             return EntityMonitoringView.State(
                 kind, present: true, monitored, MonitoringProjector.ScopeIn(kind, monitored, body));
         }
