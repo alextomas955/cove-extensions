@@ -14,10 +14,11 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { CALLBACK_ROUTE, SETTINGS_ROUTE } from "../../lib/contract.mjs";
+import { SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import {
   callbackSecret,
   chooseUpgradeBehavior,
+  deliver,
   deliveryNaming,
   placeForDelivery,
   videoDetail,
@@ -58,19 +59,15 @@ test("a redelivery naming a different file re-points the item, and neither behav
     secret,
   });
 
-  const deliver = async (file, why) => {
-    const answer = await asWhisparr.post(
-      CALLBACK_ROUTE,
-      deliveryNaming({ path: file.reportedPath, size: file.size }),
-    );
-    expect(answer.status, `${why}: ${answer.text.slice(0, 300)}`).toBeLessThan(400);
-  };
+  /** Posts the captured body, naming `file`, as a real instance would. */
+  const deliverFile = (file, why) =>
+    deliver(asWhisparr, deliveryNaming({ path: file.reportedPath, size: file.size }), why);
 
   expect(await videosIn(api), "Cove already held a video before the first delivery").toEqual([]);
 
   // Act one: the scene arrives.
   const first = await placeForDelivery(isolatedCove);
-  await deliver(first, "the first delivery was refused, so nothing below is about the upgrade");
+  await deliverFile(first, "the first delivery was refused, so nothing below is about the upgrade");
 
   const registered = await pollUntil(
     () => videosIn(api),
@@ -97,7 +94,7 @@ test("a redelivery naming a different file re-points the item, and neither behav
 
   // Act two: a better file for the SAME scene, under the default behaviour.
   const second = await placeForDelivery(isolatedCove);
-  await deliver(second, "the upgrade delivery was refused");
+  await deliverFile(second, "the upgrade delivery was refused");
 
   // The wait ends on EITHER settled outcome, so the failure this act exists to catch - a second
   // item rather than a second file row - is reported as itself instead of as a poll timeout.
@@ -127,7 +124,7 @@ test("a redelivery naming a different file re-points the item, and neither behav
   expect(await chooseUpgradeBehavior(api, "replace")).toBe("replace");
 
   const third = await placeForDelivery(isolatedCove);
-  await deliver(third, "the second upgrade delivery was refused");
+  await deliverFile(third, "the second upgrade delivery was refused");
 
   const afterReplace = await pollUntil(
     async () => ({ item: await videoDetail(api, itemId), all: await videosIn(api) }),

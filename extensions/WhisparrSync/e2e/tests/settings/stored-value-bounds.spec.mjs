@@ -15,24 +15,18 @@ import { addCoveLibraryRoot, placeVideoUnregistered } from "@cove-extensions/e2e
 import { registerRootFolder, startWhisparr } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
 import { connectWhisparr, isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
-import {
-  CALLBACK_ROUTE,
-  COVE_ROOT,
-  DATA_ROUTE,
-  OPTIONS_KEY,
-  SECRET_HEADER,
-  USER_AGENT,
-  WHISPARR_ROOT,
-} from "../../lib/contract.mjs";
+import { COVE_ROOT, DATA_ROUTE, OPTIONS_KEY, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   armBackstop,
   callbackSecret,
   chooseUpgradeBehavior,
+  deliver,
   deliveryNaming,
   instanceSettings,
   sizeOnDisk,
   storedConnection,
   videosIn,
+  whisparrCaller,
 } from "../../lib/steps.mjs";
 
 // A hand-set ceiling, not a measurement of what is stored today. A number derived from the current
@@ -114,11 +108,7 @@ test("what the extension persists is one bounded key, after a run that exercised
     await connectWhisparr(api, whisparr);
     const secret = await callbackSecret(api);
 
-    // Its own client, carrying no Cove credential: the secret plus the agent are the whole of what a
-    // real delivery presents.
-    const asWhisparr = createApiClient(() => isolatedHarness.baseUrl, undefined, {
-      headers: { [SECRET_HEADER]: secret, "User-Agent": USER_AGENT },
-    });
+    const asWhisparr = whisparrCaller(() => isolatedHarness.baseUrl, { secret });
 
     /** Places one file under a Cove root and answers with what a delivery would report for it. */
     async function place(coveRoot = COVE_ROOT, tail = `whisparr/${randomUUID()}.mp4`) {
@@ -129,16 +119,13 @@ test("what the extension persists is one bounded key, after a run that exercised
       return { tail, covePath };
     }
 
-    /** Posts one delivery, as a real instance would. */
-    async function deliver(reportedPath, sceneId, why) {
-      const delivered = await asWhisparr.post(
-        CALLBACK_ROUTE,
+    /** Posts one delivery naming `sceneId` at `reportedPath`, as a real instance would. */
+    const deliverScene = (reportedPath, sceneId, why) =>
+      deliver(
+        asWhisparr,
         deliveryNaming({ path: reportedPath, size: fileSize, remoteId: sceneId }),
+        why,
       );
-      // A diagnostic, not the evidence. A refused delivery surfacing later as a count that never
-      // moved would name the wrong cause entirely.
-      expect(delivered.status, `${why}: ${delivered.text.slice(0, 300)}`).toBeLessThan(400);
-    }
 
     // Every placed copy comes from one fixture, so the size is read once.
     const sized = await place();
@@ -198,7 +185,7 @@ test("what the extension persists is one bounded key, after a run that exercised
     // The file the size was read off is the first of them, so no placed file is left unregistered
     // beside the ones this run is counting.
     for (const file of [sized, await place()]) {
-      await deliver(
+      await deliverScene(
         `${WHISPARR_ROOT}/${file.tail}`,
         randomUUID(),
         "an import delivery was refused",
@@ -206,7 +193,7 @@ test("what the extension persists is one bounded key, after a run that exercised
     }
 
     const underOtherRoot = await place();
-    await deliver(
+    await deliverScene(
       `${WHISPARR_OTHER_ROOT}/${underOtherRoot.tail}`,
       randomUUID(),
       "the delivery under the instance's other root was refused",
@@ -215,14 +202,14 @@ test("what the extension persists is one bounded key, after a run that exercised
     // ---- an upgrade re-point, under both behaviours ----
     const upgradedScene = randomUUID();
     const upgradeFirst = await place();
-    await deliver(
+    await deliverScene(
       `${WHISPARR_ROOT}/${upgradeFirst.tail}`,
       upgradedScene,
       "the delivery the upgrade re-points was refused",
     );
 
     const upgradeAdd = await place();
-    await deliver(
+    await deliverScene(
       `${WHISPARR_ROOT}/${upgradeAdd.tail}`,
       upgradedScene,
       "the re-point under the attaching behaviour was refused",
@@ -230,7 +217,7 @@ test("what the extension persists is one bounded key, after a run that exercised
 
     expect(await chooseUpgradeBehavior(api, "replace")).toBe("replace");
     const upgradeReplace = await place();
-    await deliver(
+    await deliverScene(
       `${WHISPARR_ROOT}/${upgradeReplace.tail}`,
       upgradedScene,
       "the re-point under the detaching behaviour was refused",
@@ -240,7 +227,7 @@ test("what the extension persists is one bounded key, after a run that exercised
     // A path under the instance's other root that is on no Cove disk. Three of them, which is one
     // more than that root's line holds, so the fixed-size design is exercised rather than described.
     for (let index = 0; index < 3; index++) {
-      await deliver(
+      await deliverScene(
         `${WHISPARR_OTHER_ROOT}/${randomUUID()}.mp4`,
         randomUUID(),
         "a not-found delivery was rejected before the ingest read it",
@@ -249,7 +236,7 @@ test("what the extension persists is one bounded key, after a run that exercised
 
     // A path under none of the roots the instance declares.
     for (let index = 0; index < 2; index++) {
-      await deliver(
+      await deliverScene(
         `/declared-by-nobody/${randomUUID()}.mp4`,
         randomUUID(),
         "a delivery outside every reported root was rejected before the ingest read it",
@@ -266,7 +253,7 @@ test("what the extension persists is one bounded key, after a run that exercised
       "Cove does not report the nested root that makes the delivery ambiguous",
     ).toContain(NESTED_COVE_ROOT);
 
-    await deliver(
+    await deliverScene(
       `${WHISPARR_ROOT}/${ambiguousTail}`,
       randomUUID(),
       "the ambiguous delivery was rejected before the ingest read it",
@@ -315,7 +302,7 @@ test("what the extension persists is one bounded key, after a run that exercised
     // follow-up scan the previous import started is running.
     for (let index = 0; index < FURTHER_IMPORTS; index++) {
       const file = await place();
-      await deliver(
+      await deliverScene(
         `${WHISPARR_ROOT}/${file.tail}`,
         randomUUID(),
         "one of the further deliveries was refused",

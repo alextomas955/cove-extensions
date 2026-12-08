@@ -15,6 +15,7 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_MONITORED } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   BACKSTOP_INTERVAL_FLOOR_SECONDS,
+  CALLBACK_ROUTE,
   CALLBACK_STATUS_ROUTE,
   CAPTURED_DELIVERY,
   COVE_ROOT,
@@ -48,6 +49,20 @@ export function whisparrCaller(baseUrl, { secret, headers = {} } = {}) {
       ...headers,
     },
   });
+}
+
+/**
+ * Posts one delivery to the callback as `caller`, insisting it was not refused, and answers with
+ * the response.
+ *
+ * A diagnostic, not the evidence. A refused delivery surfacing later as a poll timeout, or as a
+ * count that never moved, would name the wrong cause entirely, so a refusal is reported as one and
+ * `why` says what it leaves unproven.
+ */
+export async function deliver(caller, body, why) {
+  const delivered = await caller.post(CALLBACK_ROUTE, body);
+  expect(delivered.status, `${why}: ${String(delivered.text).slice(0, 300)}`).toBeLessThan(400);
+  return delivered;
 }
 
 /**

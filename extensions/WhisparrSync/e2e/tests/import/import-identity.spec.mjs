@@ -23,20 +23,16 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { registerRootFolder, startWhisparr } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
 import { connectWhisparr, isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
-import {
-  CALLBACK_ROUTE,
-  COVE_ROOT,
-  SECRET_HEADER,
-  USER_AGENT,
-  WHISPARR_ROOT,
-} from "../../lib/contract.mjs";
+import { CALLBACK_ROUTE, COVE_ROOT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
+  deliver,
   deliveredRemoteId,
   deliveryNaming,
   sizeOnDisk,
   videoDetail,
   videosIn,
+  whisparrCaller,
 } from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own constant for the source the fixture instance is locked
@@ -97,16 +93,14 @@ test("a redelivery leaves a user's title and the item's one identity row alone, 
 
     const size = await sizeOnDisk(isolatedHarness, covePath);
 
-    const asWhisparr = createApiClient(() => isolatedHarness.baseUrl, undefined, {
-      headers: { [SECRET_HEADER]: secret, "User-Agent": USER_AGENT },
-    });
+    const asWhisparr = whisparrCaller(() => isolatedHarness.baseUrl, { secret });
     const body = deliveryNaming({ path: `${WHISPARR_ROOT}/${tail}`, size: size });
 
-    const delivered = await asWhisparr.post(CALLBACK_ROUTE, body);
-    expect(
-      delivered.status,
-      `the callback refused the delivery, so nothing below is about the ingest: ${delivered.text.slice(0, 300)}`,
-    ).toBeLessThan(400);
+    await deliver(
+      asWhisparr,
+      body,
+      "the callback refused the delivery, so nothing below is about the ingest",
+    );
 
     const registered = await pollUntil(
       () => videosIn(api),

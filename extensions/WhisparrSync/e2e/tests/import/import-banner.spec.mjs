@@ -23,15 +23,10 @@ import { registerRootFolder } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
 
 import { expect, test } from "../../lib/connected-fixture.mjs";
-import {
-  CALLBACK_ROUTE,
-  COVE_ROOT,
-  EXTENSION_ID,
-  SETTINGS_PAGE_PATH,
-  WHISPARR_ROOT,
-} from "../../lib/contract.mjs";
+import { COVE_ROOT, EXTENSION_ID, SETTINGS_PAGE_PATH, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
+  deliver,
   deliveryNaming,
   importRefusals,
   refusalLineFor,
@@ -157,18 +152,12 @@ test("the banner names each failing root, bounds its list, and clears only the r
   });
 
   /** Posts the captured body, naming `reportedPath`, as a real instance would. */
-  const deliver = async (reportedPath, size) => {
-    const delivered = await asWhisparr.post(
-      CALLBACK_ROUTE,
+  const deliverPath = (reportedPath, size) =>
+    deliver(
+      asWhisparr,
       deliveryNaming({ path: reportedPath, size }),
+      "the callback refused the delivery, so nothing below is about the banner",
     );
-    // A diagnostic, not the evidence: a refused delivery surfacing as a poll timeout would name the
-    // wrong cause entirely.
-    expect(
-      delivered.status,
-      `the callback refused the delivery, so nothing below is about the banner: ${delivered.text.slice(0, 300)}`,
-    ).toBeLessThan(400);
-  };
 
   // ---- act one: nothing delivered, nothing shown ----
   expect(await importRefusals(api), "the extension already held refusals").toEqual([]);
@@ -179,7 +168,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
 
   // ---- act two: one root, four refusals, three paths ----
   const tails = Array.from({ length: 4 }, () => `${randomUUID()}.mp4`);
-  await deliver(`${WHISPARR_ROOT}/${tails[0]}`, 4096);
+  await deliverPath(`${WHISPARR_ROOT}/${tails[0]}`, 4096);
 
   await pollUntil(
     () => importRefusals(api),
@@ -201,7 +190,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
   );
 
   for (const [index, tail] of tails.slice(1).entries()) {
-    await deliver(`${WHISPARR_ROOT}/${tail}`, 4096);
+    await deliverPath(`${WHISPARR_ROOT}/${tail}`, 4096);
     await pollUntil(
       () => importRefusals(api),
       (refusals) => refusalLineFor(refusals, WHISPARR_ROOT)?.CountSinceLastSuccess === index + 2,
@@ -231,7 +220,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
 
   // ---- act three: a second root fails, the first one starts working ----
   const otherTail = `${randomUUID()}.mp4`;
-  await deliver(`${WHISPARR_OTHER_ROOT}/${otherTail}`, 4096);
+  await deliverPath(`${WHISPARR_OTHER_ROOT}/${otherTail}`, 4096);
 
   await pollUntil(
     () => importRefusals(api),
@@ -264,7 +253,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
     "act three: Cove already held a video before the resolving delivery",
   ).toEqual([]);
 
-  await deliver(`${WHISPARR_ROOT}/${resolvingTail}`, size);
+  await deliverPath(`${WHISPARR_ROOT}/${resolvingTail}`, size);
 
   const registered = await pollUntil(
     () => videosIn(api),
@@ -310,7 +299,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
   });
   const lastSize = await sizeOnDisk(isolatedCove, lastPlaced);
 
-  await deliver(`${WHISPARR_OTHER_ROOT}/${lastTail}`, lastSize);
+  await deliverPath(`${WHISPARR_OTHER_ROOT}/${lastTail}`, lastSize);
 
   await pollUntil(
     () => importRefusals(api),
@@ -331,8 +320,8 @@ test("the banner names each failing root, bounds its list, and clears only the r
   // Two lines raised first, so the clear below has something to clear and something to leave alone.
   const recoveredTail = `${randomUUID()}.mp4`;
   const stillFailingTail = `${randomUUID()}.mp4`;
-  await deliver(`${WHISPARR_ROOT}/${recoveredTail}`, 4096);
-  await deliver(`${WHISPARR_OTHER_ROOT}/${stillFailingTail}`, 4096);
+  await deliverPath(`${WHISPARR_ROOT}/${recoveredTail}`, 4096);
+  await deliverPath(`${WHISPARR_OTHER_ROOT}/${stillFailingTail}`, 4096);
 
   await pollUntil(
     () => importRefusals(api),
@@ -379,7 +368,7 @@ test("the banner names each failing root, bounds its list, and clears only the r
 
   // The same reported path as the refused delivery. Only the size differs, and the size decides
   // nothing until there is a file to compare it against.
-  await deliver(`${WHISPARR_ROOT}/${recoveredTail}`, recoveredSize);
+  await deliverPath(`${WHISPARR_ROOT}/${recoveredTail}`, recoveredSize);
 
   await pollUntil(
     () => importRefusals(api),
