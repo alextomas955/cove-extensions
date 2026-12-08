@@ -1,6 +1,5 @@
 using System.Globalization;
 using Cove.Core.Interfaces;
-using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 
@@ -56,21 +55,14 @@ public static class SceneBatchJob
         var alreadyInThatState = 0;
         var refused = 0;
 
-        return await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
-        {
-            try
-            {
-                var allowed = (await reach(services, selected, ct).ConfigureAwait(false)).ToHashSet();
-
-                foreach (var coveId in selected)
+        var completed = await MonitoringBulkJob.RunSelectionAsync(
+                selected,
+                scopes,
+                reach,
+                act,
+                SceneRefusalKind.CallerMayNotReachThisScene,
+                (_, refusal) =>
                 {
-                    ct.ThrowIfCancellationRequested();
-
-                    using var unit = progress.StartUnit(UnitOf(coveId));
-                    var refusal = allowed.Contains(coveId)
-                        ? await act(services, coveId, ct).ConfigureAwait(false)
-                        : SceneRefusalKind.CallerMayNotReachThisScene;
-
                     switch (TallyFor(refusal))
                     {
                         case SceneBatchTally.Applied:
@@ -84,20 +76,17 @@ public static class SceneBatchJob
                             break;
                     }
 
-                    unit.Complete(
-                        UnitOutcomeFor(refusal),
-                        refusal == SceneRefusalKind.None ? null : refusal.ToString());
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return new SceneBatchRun(
-                    SceneBatchRunOutcome.Cancelled, applied, alreadyInThatState, refused);
-            }
+                    return UnitOutcomeFor(refusal);
+                },
+                progress,
+                ct)
+            .ConfigureAwait(false);
 
-            return new SceneBatchRun(
-                SceneBatchRunOutcome.Completed, applied, alreadyInThatState, refused);
-        }).ConfigureAwait(false);
+        return new SceneBatchRun(
+            completed ? SceneBatchRunOutcome.Completed : SceneBatchRunOutcome.Cancelled,
+            applied,
+            alreadyInThatState,
+            refused);
     }
 
     // Counts, never a list: a sentence naming every scene would grow with the selection. The
@@ -175,6 +164,4 @@ public static class SceneBatchJob
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
         };
-
-    private static string UnitOf(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
 }
