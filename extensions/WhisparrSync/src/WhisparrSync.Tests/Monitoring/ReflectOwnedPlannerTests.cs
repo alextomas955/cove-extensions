@@ -399,10 +399,9 @@ public sealed class ReflectOwnedPlannerTests
         var run = await ReflectOwnedPlanner.RunAsync(
             DeclaredRoots,
             Folders("/library/inbox", "/library/inbox/second"),
-            new ReflectOwnedSteps(
-                OnTheInstance,
-                (_, _) => Task.FromResult(ImportableListing.Listed($"[{InboxRowMatchedToRootA},{SecondInboxRowMatchedToRootA}]")),
-                (_, _) => { attaches++; return Task.FromResult(true); }),
+            OnTheInstance,
+            (_, _) => Task.FromResult(ImportableListing.Listed($"[{InboxRowMatchedToRootA},{SecondInboxRowMatchedToRootA}]")),
+            (_, _) => { attaches++; return Task.FromResult(true); },
             TestCt);
 
         Assert.Equal(0, attaches);
@@ -422,10 +421,9 @@ public sealed class ReflectOwnedPlannerTests
         var run = await ReflectOwnedPlanner.RunAsync(
             [],
             Folders("Vixen", "Tushy"),
-            new ReflectOwnedSteps(
-                OnTheInstance,
-                (_, _) => { reads++; return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
-                (_, _) => { attaches++; return Task.FromResult(true); }),
+            OnTheInstance,
+            (_, _) => { reads++; return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
+            (_, _) => { attaches++; return Task.FromResult(true); },
             cancelled.Token);
 
         Assert.Equal(ReflectOwnedRunOutcome.Cancelled, run.Outcome);
@@ -443,10 +441,9 @@ public sealed class ReflectOwnedPlannerTests
         var run = await ReflectOwnedPlanner.RunAsync(
             [],
             Folders("Vixen", "Tushy", "Blacked"),
-            new ReflectOwnedSteps(
-                OnTheInstance,
-                (_, _) => Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")),
-                (files, _) => { attached.Add(files); cancellation.Cancel(); return Task.FromResult(true); }),
+            OnTheInstance,
+            (_, _) => Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")),
+            (files, _) => { attached.Add(files); cancellation.Cancel(); return Task.FromResult(true); },
             cancellation.Token);
 
         Assert.Equal(ReflectOwnedRunOutcome.Cancelled, run.Outcome);
@@ -463,10 +460,9 @@ public sealed class ReflectOwnedPlannerTests
         var run = await ReflectOwnedPlanner.RunAsync(
             [],
             Folders("/config/library/Vixen", "/config/library/Tushy", "/config/library/Empty"),
-            new ReflectOwnedSteps(
-                OnTheInstance,
-                (folder, _) => Task.FromResult(ImportableListing.Listed(folder.EndsWith("Empty", StringComparison.Ordinal) ? "[]" : $"[{MatchedRow.Replace("/config/library/Vixen", folder, StringComparison.Ordinal)}]")),
-                (files, _) => { attached.Add(files); return Task.FromResult(attached.Count == 1); }),
+            OnTheInstance,
+            (folder, _) => Task.FromResult(ImportableListing.Listed(folder.EndsWith("Empty", StringComparison.Ordinal) ? "[]" : $"[{MatchedRow.Replace("/config/library/Vixen", folder, StringComparison.Ordinal)}]")),
+            (files, _) => { attached.Add(files); return Task.FromResult(attached.Count == 1); },
             TestContext.Current.CancellationToken);
 
         // The read is per folder, so reads are counted from the attach delegate's inputs.
@@ -490,10 +486,9 @@ public sealed class ReflectOwnedPlannerTests
         var run = await ReflectOwnedPlanner.RunAsync(
             [],
             Folders("G:/Downloads/P/Vixen", "G:/Downloads/P/Tushy"),
-            new ReflectOwnedSteps(
-                (_, _) => Task.FromResult(Unaddressable),
-                (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
-                (_, _) => Task.FromResult(true)),
+            (_, _) => Task.FromResult(Unaddressable),
+            (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
+            (_, _) => Task.FromResult(true),
             TestCt);
 
         Assert.Empty(read);
@@ -508,10 +503,9 @@ public sealed class ReflectOwnedPlannerTests
         var run = await ReflectOwnedPlanner.RunAsync(
             [],
             Folders("G:/Downloads/P/Vixen", "G:/Downloads/P/Tushy"),
-            new ReflectOwnedSteps(
-                (_, _) => Task.FromResult(Unaddressable),
-                (_, _) => Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")),
-                (_, _) => Task.FromResult(true)),
+            (_, _) => Task.FromResult(Unaddressable),
+            (_, _) => Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")),
+            (_, _) => Task.FromResult(true),
             TestCt);
 
         var only = Assert.Single(run.AddressRefusals!);
@@ -528,10 +522,9 @@ public sealed class ReflectOwnedPlannerTests
         await ReflectOwnedPlanner.RunAsync(
             [],
             Folders("G:/Downloads/P/Vixen"),
-            new ReflectOwnedSteps(
-                (folder, _) => Task.FromResult(new AddressedFolder(folder.Replace("G:/Downloads/P", "/data", StringComparison.Ordinal), null, "G:/Downloads/P", [])),
-                (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
-                (_, _) => Task.FromResult(true)),
+            (folder, _) => Task.FromResult(new AddressedFolder(folder.Replace("G:/Downloads/P", "/data", StringComparison.Ordinal), null, "G:/Downloads/P", [])),
+            (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
+            (_, _) => Task.FromResult(true),
             TestCt);
 
         Assert.Equal(["/data/Vixen"], read);

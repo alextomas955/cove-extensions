@@ -115,7 +115,9 @@ public static class ReflectOwnedJob
         return await ReflectOwnedPlanner.RunAsync(
             instanceRoots,
             services.GetRequiredService<IEntityFolderPort>().FoldersFor(kind, coveId, ct),
-            new ReflectOwnedSteps(aimed.Address, aimed.ReadImportable, aimed.Attach),
+            aimed.Address,
+            aimed.ReadImportable,
+            aimed.Attach,
             ct).ConfigureAwait(false);
     }
 
