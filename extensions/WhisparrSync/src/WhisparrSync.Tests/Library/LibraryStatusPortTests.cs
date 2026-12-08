@@ -12,8 +12,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Library;
 
-// The request counts are asserted beside the answers because every answer here is also derivable
-// from a shape that reads the instance's whole catalogue.
+// A page of cards is one read of the instance, and the request counts are asserted beside the
+// answers because every answer here is also derivable from a shape that reads the whole catalogue.
 public sealed class LibraryStatusPortTests
 {
     private const int ContainedRequestEventId = 2117;
@@ -25,9 +25,10 @@ public sealed class LibraryStatusPortTests
     // The exclusion read comes first, because exclusion is tested before a state is derived. A read
     // per card would put a request against a third party on every card of the page.
     [Fact]
-    public async Task APageOfScenesCostsOneExclusionReadAndOneBatchRead()
+    public async Task APageOfScenesCostsOneExclusionReadAndOneBatchReadAndKeepsTheFileFlag()
     {
         var instance = new RecordingWhisparrClient();
+        instance.HeldSceneCards[SceneIdentifier(1)] = new WhisparrHeldCard(true, true);
 
         var readings = await ReadScenesAsync(instance, SceneIdentities(1, 2, 3));
 
@@ -35,6 +36,54 @@ public sealed class LibraryStatusPortTests
             [nameof(IWhisparrClient.ReduceExclusionsAsync), nameof(IWhisparrClient.ReadHeldSceneCardsAsync)],
             instance.Verbs);
         Assert.Equal([1, 2, 3], readings.Keys.Order());
+        Assert.Equal(new LibraryCardReading(false, true, true, true), readings[1]);
+        Assert.Equal(new LibraryCardReading(false, false, null, false), readings[2]);
+    }
+
+    [Fact]
+    public async Task APageOfEntityCardsCostsOneRead()
+    {
+        var instance = Holding(ForeignId);
+
+        var read = await ReadEntitiesAsync(instance, [1, 2, 3]);
+
+        Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
+        Assert.Equal(3, read.Rows.Count);
+    }
+
+    [Fact]
+    public async Task AnEntityTheBatchNamesIsPresentAndCarriesItsMonitoredFlag()
+    {
+        var read = await ReadEntitiesAsync(Holding(ForeignId, monitored: true), [1]);
+
+        Assert.Equal(new LibraryCardReading(false, true, true), read.Rows[0].Reading);
+    }
+
+    // An identifier the answer carries no row for is the instance stating it holds none.
+    [Fact]
+    public async Task AnEntityTheBatchDoesNotNameIsAbsent()
+    {
+        var read = await ReadEntitiesAsync(new RecordingWhisparrClient(), [1]);
+
+        Assert.Equal(new LibraryCardReading(false, false, null), read.Rows[0].Reading);
+    }
+
+    [Fact]
+    public async Task ACardNamingNoIdentifierCostsNothingAndIsNotAsked()
+    {
+        var instance = new RecordingWhisparrClient();
+
+        var read = await new LibraryStatusPort(Nothing, NullLogger<LibraryStatusPort>.Instance)
+            .ReadEntityCardsAsync(
+                instance,
+                WhisparrEntityKind.Studio,
+                Bound(),
+                MetadataSource.StashDb,
+                [1],
+                TestCt);
+
+        Assert.Empty(instance.Verbs);
+        Assert.Null(read.Rows[0].Reading);
     }
 
     // An exclusion list that did not arrive whole drops the read. Every card would otherwise carry
@@ -126,16 +175,21 @@ public sealed class LibraryStatusPortTests
                     new TimingOut(), Bound(), SceneIdentities(1), stopping.Token));
     }
 
-    // One line per contained read, naming the failure and the host.
+    // A batch that did not answer reports the page as unestablished rather than sending a read per
+    // card behind it: the page would then cost what the batch was there to avoid. It leaves one
+    // line per contained read, naming the failure and the host.
     [Fact]
-    public async Task AContainedBatchLeavesOneLineNamingTheFailureAndTheHost()
+    public async Task AContainedBatchIsUnestablishedSendsNoPerCardReadAndLeavesOneLineNamingTheFailureAndTheHost()
     {
         var recorded = new CapturingLogger<LibraryStatusPort>();
         var instance = new RecordingWhisparrClient();
         instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldEntitiesAsync));
 
-        await ReadEntitiesAsync(instance, [1, 2], recorded);
+        var read = await ReadEntitiesAsync(instance, [1, 2], recorded);
 
+        Assert.True(read.AnyReadDropped);
+        Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
+        Assert.All(read.Rows, row => Assert.Equal(new LibraryCardReading(false, null, null), row.Reading));
         var line = Assert.Single(recorded.Entries, entry => entry.EventId == ContainedRequestEventId).Message;
         Assert.Contains("HttpRequestException", line, StringComparison.Ordinal);
         Assert.Contains(Address.Host, line, StringComparison.Ordinal);
@@ -199,16 +253,23 @@ public sealed class LibraryStatusPortTests
 
     private static Uri Address => new("http://whisparr.invalid");
 
-    private static async Task<IReadOnlyList<LibraryStatusRow>> ReadEntitiesAsync(
+    private static RecordingWhisparrClient Holding(string foreignId, bool monitored = false)
+    {
+        var instance = new RecordingWhisparrClient();
+        instance.HeldEntityCards[foreignId] = new WhisparrHeldCard(monitored, null);
+        return instance;
+    }
+
+    private static Task<(IReadOnlyList<LibraryStatusRow> Rows, bool AnyReadDropped)> ReadEntitiesAsync(
         RecordingWhisparrClient instance, IReadOnlyList<int> coveIds, ILogger<LibraryStatusPort>? log = null)
-        => (await new LibraryStatusPort(Resolving, log ?? NullLogger<LibraryStatusPort>.Instance)
+        => new LibraryStatusPort(Resolving, log ?? NullLogger<LibraryStatusPort>.Instance)
             .ReadEntityCardsAsync(
                 instance,
                 WhisparrEntityKind.Studio,
                 Bound(),
                 MetadataSource.StashDb,
                 coveIds,
-                TestCt)).Rows;
+                TestCt);
 
     private static async Task<IReadOnlyDictionary<int, LibraryCardReading>> ReadScenesAsync(
         RecordingWhisparrClient instance, IReadOnlyList<LibraryCardIdentity> identities)
