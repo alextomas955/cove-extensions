@@ -1,6 +1,5 @@
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -187,9 +186,6 @@ public sealed class SettingsEndpointTests : IDisposable
 
     private static FakePrincipalAccessor Configure()
         => FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure);
-
-    private static T ValueOf<T>(IResult result)
-        => Assert.IsType<T>(Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(result)).Value);
 
     private async Task<WhisparrSyncSettingsView> ReadAsync(
         OptionsStore options, FakePrincipalAccessor principal)

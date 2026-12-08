@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Cove.Core.Auth;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -118,7 +117,7 @@ public sealed class CallbackOutboundPairTests : IDisposable
 
         using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         using var registrations = new RegistrationGate();
-        return ValueOf(
+        return ValueOf<CallbackView>(
             await global::WhisparrSync.WhisparrSync.RegisterCallbackAsync(
                 new RegisterCallbackRequest(editedAddress),
                 TestRequest.From(CoveOrigin),
@@ -136,10 +135,6 @@ public sealed class CallbackOutboundPairTests : IDisposable
                     registrations),
                 TestCt));
     }
-
-    private static CallbackView ValueOf(IResult result)
-        => Assert.IsType<CallbackView>(
-            Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(result)).Value);
 
     private static string? UrlFieldOf(JsonNode body)
         => body["fields"]!.AsArray()

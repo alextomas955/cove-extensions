@@ -1,6 +1,5 @@
 using Cove.Core.Auth;
 using Cove.Plugins;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
@@ -540,9 +539,6 @@ public sealed class BackgroundLifecycleTests
     private static HostConfigurationView ProbeOf(global::WhisparrSync.WhisparrSync extension)
         => ValueOf<HostConfigurationView>(
             extension.HostConfiguration(FakePrincipalAccessor.WithPermissions(Permissions.VideosRead)));
-
-    private static T ValueOf<T>(IResult result)
-        => Assert.IsType<T>(Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(result)).Value);
 
     // The failure comes from a factory rather than as a value so that a test can cancel the
     // worker's own token as the read fails. That is the only way a cancellation arises inside the
