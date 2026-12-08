@@ -275,16 +275,12 @@ internal sealed class BackstopPass(
         CancellationToken ct)
     {
         var containedAt = contained == 0 ? null : (DateTimeOffset?)clock.GetUtcNow();
-        var stillThere = false;
-        await gate.MutateAfterAsync(
+        await ConnectionTester.FoldCheckingAddressAsync(
+            gate,
             whisparr.Options,
-            async (_, readCt) =>
-            {
-                var held = await whisparr.Credentials
-                    .ReadConnectionAsync(readCt).ConfigureAwait(false);
-                stillThere = ConnectionTester.IsSameAddress(held?.Address, walkedAddress);
-            },
-            stored => Marked(stored, stillThere, mark) with
+            whisparr.Credentials,
+            walkedAddress,
+            (stored, stillThere) => Marked(stored, stillThere, mark) with
             {
                 ImportHealth = stored.ImportHealth with
                 {

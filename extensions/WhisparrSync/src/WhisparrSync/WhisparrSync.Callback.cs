@@ -287,17 +287,12 @@ public sealed partial class WhisparrSync
         // has to commit in, and the secret-position write is one such writer on every delivery.
         // A writer that moved the address in that window leaves the status unwritten: it describes
         // an instance the row no longer names.
-        var stillThere = false;
-        var persisted = await gate.MutateAfterAsync(
+        var persisted = await ConnectionTester.FoldCheckingAddressAsync(
+            gate,
             options,
-            async (_, readCt) =>
-            {
-                var held = await credentials
-                    .ReadConnectionAsync(readCt).ConfigureAwait(false);
-                stillThere = ConnectionTester.IsSameAddress(
-                    held?.Address, binding.BaseAddress.ToString());
-            },
-            fresh => stillThere
+            credentials,
+            binding.BaseAddress.ToString(),
+            (fresh, stillThere) => stillThere
                 ? fresh with
                 {
                     Connection = (fresh.Connection ?? new WhisparrSyncConnection())

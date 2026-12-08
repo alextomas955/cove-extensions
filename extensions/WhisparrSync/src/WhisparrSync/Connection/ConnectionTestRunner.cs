@@ -33,15 +33,12 @@ internal sealed class ConnectionTestRunner(
         // Compared against the address stored when the gate is held, not the one read earlier: a
         // settings save committed while the probe was in flight may have moved it, and this result
         // then describes an instance the row no longer names.
-        var stillThere = false;
-        await gate.MutateAfterAsync(
+        await ConnectionTester.FoldCheckingAddressAsync(
+            gate,
             options,
-            async (_, readCt) =>
-            {
-                var held = await credentials.ReadConnectionAsync(readCt).ConfigureAwait(false);
-                stillThere = ConnectionTester.IsSameAddress(held?.Address, address);
-            },
-            stored => stillThere && stored.Connection is { } connection
+            credentials,
+            address,
+            (stored, stillThere) => stillThere && stored.Connection is { } connection
                 ? stored with { Connection = connection with { LastReachableAtUtc = reachableAt } }
                 : stored,
             ct).ConfigureAwait(false);
@@ -89,16 +86,12 @@ internal sealed class ConnectionTestRunner(
         // may have committed to the same record while the instance was being asked. Where that
         // writer moved the address, none of the three readings is applied: the view still reports
         // the probe that was actually made, and it is only the record that is withheld.
-        var stillThere = false;
-        await gate.MutateAfterAsync(
+        await ConnectionTester.FoldCheckingAddressAsync(
+            gate,
             options,
-            async (_, readCt) =>
-            {
-                var held = await credentials.ReadConnectionAsync(readCt).ConfigureAwait(false);
-                stillThere = ConnectionTester.IsSameAddress(
-                    held?.Address, binding.BaseAddress.ToString());
-            },
-            fresh => stillThere
+            credentials,
+            binding.BaseAddress.ToString(),
+            (fresh, stillThere) => stillThere
                 ? fresh with { Connection = Recording(fresh.Connection ?? new WhisparrSyncConnection()) }
                 : fresh,
             ct).ConfigureAwait(false);
