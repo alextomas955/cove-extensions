@@ -133,7 +133,7 @@ public sealed class LibraryStatusRouteTests
 
         Assert.Equal([unidentified, identified], view.Rows.Select(row => row.CoveId));
         Assert.Null(view.Rows[0].Reading);
-        Assert.Equal(new LibraryCardReading(false, true, true), view.Rows[1].Reading);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.Monitored), view.Rows[1].Reading);
         Assert.Equal([FirstScene], Assert.Single(host.Client.ExclusionReads));
 
         // The page costs one batch read naming only the identified scene, and no scene is read on
@@ -157,7 +157,7 @@ public sealed class LibraryStatusRouteTests
         var view = await ReadAsync(await host.PostLibraryStatusAsync("video", Asking(videoId)));
 
         Assert.Equal(
-            new LibraryCardReading(true, false, null, false), Assert.Single(view.Rows).Reading);
+            new LibraryCardReading(WhisparrEntityState.Excluded, false), Assert.Single(view.Rows).Reading);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class LibraryStatusRouteTests
 
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
 
-        Assert.Equal(new LibraryCardReading(false, null, null), Assert.Single(view.Rows).Reading);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), Assert.Single(view.Rows).Reading);
     }
 
     // The instance answers its headers and then stops sending, so the read is contained rather
@@ -198,7 +198,7 @@ public sealed class LibraryStatusRouteTests
 
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
 
-        Assert.Equal(new LibraryCardReading(false, null, null), Assert.Single(view.Rows).Reading);
+        Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), Assert.Single(view.Rows).Reading);
         Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, view.Refusal);
     }
 

@@ -56,20 +56,33 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
         return (rows, held is null);
     }
 
-    // An identifier the answer carries no row for is the instance stating it holds none. Never
-    // excluded on this path: the exclusion list this product reads names scenes only, so a true here
-    // would be a fact no instance answered. A read that dropped establishes nothing.
+    // Never excluded on this path: the exclusion list this product reads names scenes only, so an
+    // exclusion here would be a fact no instance answered.
     private static LibraryCardReading EntityReading(
         IReadOnlyDictionary<string, WhisparrHeldCard>? held, string foreignId)
+        => new(EntityStateProjector.StateOf(false, HeldStateOf(held, foreignId)));
+
+    // An identifier the answer carries no row for is the instance stating it holds none. A read that
+    // dropped establishes nothing, and so does a row carrying no monitored flag.
+    private static MissingSceneState HeldStateOf(
+        IReadOnlyDictionary<string, WhisparrHeldCard>? held, string id)
     {
         if (held is null)
         {
-            return new LibraryCardReading(false, null, null);
+            return MissingSceneState.StatusUnknown;
         }
 
-        return held.TryGetValue(foreignId, out var card)
-            ? new LibraryCardReading(false, true, card.Monitored)
-            : new LibraryCardReading(false, false, null);
+        if (!held.TryGetValue(id, out var card))
+        {
+            return MissingSceneState.NotAdded;
+        }
+
+        return card.Monitored switch
+        {
+            true => MissingSceneState.Monitored,
+            false => MissingSceneState.Unmonitored,
+            null => MissingSceneState.StatusUnknown,
+        };
     }
 
     // Costs one exclusion read for the whole set and one batch read for the page. The exclusion read
@@ -99,18 +112,17 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
         var readings = new Dictionary<int, LibraryCardReading>(identities.Count);
         foreach (var identity in identities)
         {
-            var onList = excluded.Excluded.Contains(identity.RemoteId);
-            if (held is null)
-            {
-                readings[identity.CoveId] = new LibraryCardReading(onList, null, null);
-                continue;
-            }
+            var state = EntityStateProjector.StateOf(
+                excluded.Excluded.Contains(identity.RemoteId), HeldStateOf(held, identity.RemoteId));
 
             // A scene the answer carries no row for is held by no entry, and by the same answer
-            // carries no file either.
-            readings[identity.CoveId] = held.TryGetValue(identity.RemoteId, out var card)
-                ? new LibraryCardReading(onList, true, card.Monitored, card.HasFile)
-                : new LibraryCardReading(onList, false, null, false);
+            // carries no file either. A read that dropped establishes no file.
+            bool? inLibrary = null;
+            if (held is not null)
+            {
+                inLibrary = held.TryGetValue(identity.RemoteId, out var card) ? card.HasFile : false;
+            }
+            readings[identity.CoveId] = new LibraryCardReading(state, inLibrary);
         }
 
         return (readings, held is null || !excluded.ReadCompleted);

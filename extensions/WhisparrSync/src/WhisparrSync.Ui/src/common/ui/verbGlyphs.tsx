@@ -15,7 +15,8 @@ import { CalendarClock, FileCheck2, Library, Plus, RefreshCw, Search } from "luc
 
 import type { RowIcon } from "./ChoiceOverlay";
 import { GLYPH } from "./StateGlyph";
-import { STATE_VOCABULARY, type WhisparrEntityState } from "./stateVocabularyLogic";
+import type { WhisparrEntityState } from "../../wire";
+import { STATE_VOCABULARY } from "./stateVocabularyLogic";
 
 export type WhisparrVerb =
   | "add"

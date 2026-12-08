@@ -124,7 +124,7 @@ public sealed class SceneExclusionRouteTests
         var view = await host.SceneDetailAsync(coveId);
 
         Assert.Equal(SceneRefusalKind.None, view.Refusal);
-        Assert.Equal(onTheList, view.Excluded);
+        Assert.Equal(onTheList, view.State == WhisparrEntityState.Excluded);
         Assert.Equal([SceneId], host.Client.ExclusionLookups);
     }
 
@@ -143,7 +143,6 @@ public sealed class SceneExclusionRouteTests
         var view = await host.SceneDetailAsync(coveId);
 
         Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, view.Refusal);
-        Assert.Null(view.Present);
-        Assert.Null(view.Monitored);
+        Assert.Equal(WhisparrEntityState.StatusUnknown, view.State);
     }
 }

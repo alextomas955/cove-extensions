@@ -53,7 +53,7 @@ public sealed class SceneDetailProjectorTests
             Json(HeldWithNoFile), Json(ProfileWithALeafCutoff), excluded: false);
 
         Assert.Null(view.QualityName);
-        Assert.True(view.Present);
+        Assert.Equal(WhisparrEntityState.Monitored, view.State);
     }
 
     // The scene row carries no exclusion member, so the caller's value is the only source. Both
@@ -66,9 +66,8 @@ public sealed class SceneDetailProjectorTests
         var view = SceneDetailProjector.Project(
             Json(HeldWithAFile), Json(ProfileWithALeafCutoff), excluded);
 
-        Assert.Equal(excluded, view.Excluded);
-        Assert.True(view.Present);
-        Assert.True(view.Monitored);
+        Assert.Equal(
+            excluded ? WhisparrEntityState.Excluded : WhisparrEntityState.Monitored, view.State);
     }
 
     [Fact]
@@ -78,7 +77,7 @@ public sealed class SceneDetailProjectorTests
             Json(NotHeld), Json(ProfileWithALeafCutoff), excluded: false);
 
         Assert.Equal(SceneRefusalKind.None, view.Refusal);
-        Assert.False(view.Present);
+        Assert.Equal(WhisparrEntityState.NotAdded, view.State);
         Assert.Null(view.QualityProfileName);
         Assert.Null(view.CutoffName);
         Assert.False(view.ProfileReadDidNotComplete);
@@ -94,8 +93,7 @@ public sealed class SceneDetailProjectorTests
             excluded: false);
 
         Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, view.Refusal);
-        Assert.Null(view.Present);
-        Assert.Null(view.Monitored);
+        Assert.Equal(WhisparrEntityState.StatusUnknown, view.State);
     }
 
     // An answer that will not parse establishes as little as one the instance declined.
@@ -106,8 +104,7 @@ public sealed class SceneDetailProjectorTests
             Json("{not json"), Json(ProfileWithALeafCutoff), excluded: false);
 
         Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, view.Refusal);
-        Assert.Null(view.Present);
-        Assert.Null(view.Monitored);
+        Assert.Equal(WhisparrEntityState.StatusUnknown, view.State);
     }
 
     // A cutoff is an id on the profile, and a group is one of the things that id can name. The
@@ -124,8 +121,7 @@ public sealed class SceneDetailProjectorTests
             Json(HeldWithAFile), Json(profile), excluded: false);
 
         Assert.Equal("WEBDL-1080p", view.QualityName);
-        Assert.True(view.Present);
-        Assert.True(view.Monitored);
+        Assert.Equal(WhisparrEntityState.Monitored, view.State);
         Assert.Equal("HD-1080p", view.QualityProfileName);
         Assert.Equal(cutoffName, view.CutoffName);
         Assert.False(view.ProfileReadDidNotComplete);
@@ -139,7 +135,7 @@ public sealed class SceneDetailProjectorTests
         var noAnswer = SceneDetailProjector.Project(Json(HeldWithAFile), null, excluded: false);
 
         Assert.True(noAnswer.ProfileReadDidNotComplete);
-        Assert.True(noAnswer.Monitored);
+        Assert.Equal(WhisparrEntityState.Monitored, noAnswer.State);
         Assert.Equal("WEBDL-1080p", noAnswer.QualityName);
         Assert.Null(noAnswer.QualityProfileName);
         Assert.Null(noAnswer.CutoffName);

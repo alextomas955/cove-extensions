@@ -99,10 +99,10 @@ test("the row counts the cards on the page and names what it counted", async () 
   showBadges();
 
   await pageOf([
-    { excluded: false, present: true, monitored: true },
-    { excluded: false, present: true, monitored: true },
-    { excluded: false, present: true, monitored: false },
-    { excluded: false, present: false, monitored: null },
+    { state: "monitored" },
+    { state: "monitored" },
+    { state: "unmonitored" },
+    { state: "notAdded" },
   ]);
 
   expect(rowText()).toContain(`2${STATE_MONITORED}`);
@@ -113,7 +113,7 @@ test("the row counts the cards on the page and names what it counted", async () 
 test("the row says its counts are the page's and not the library's", async () => {
   showBadges();
 
-  await pageOf([{ excluded: false, present: true, monitored: true }]);
+  await pageOf([{ state: "monitored" }]);
 
   expect(screen.getByRole("status").getAttribute("title")).toBe(
     "These counts are for the cards on this page, not for the whole library.",
@@ -123,14 +123,14 @@ test("the row says its counts are the page's and not the library's", async () =>
 test("the row asks for nothing of its own", async () => {
   showBadges();
 
-  await pageOf([{ excluded: false, present: true, monitored: true }]);
+  await pageOf([{ state: "monitored" }]);
 
   // One request for the whole page, which is the badges' own. A second would be the row asking.
   expect(hostCalls).toHaveLength(1);
 });
 
 test("the row is absent until a reader asks for the status", async () => {
-  await pageOf([{ excluded: false, present: true, monitored: true }]);
+  await pageOf([{ state: "monitored" }]);
   // Registered in the same tick as the page, so a registration from its card would fold into this
   // request.
   let release = (): void => undefined;
@@ -157,10 +157,7 @@ test("a page the extension cannot speak for draws no row of zeroes", async () =>
 test("cards the instance answered nothing usable for are counted as unknown, not as absent", async () => {
   showBadges();
 
-  await pageOf([
-    { excluded: false, present: null, monitored: null },
-    { excluded: false, present: null, monitored: null },
-  ]);
+  await pageOf([{ state: "statusUnknown" }, { state: "statusUnknown" }]);
 
   expect(rowText()).toContain(`2${STATE_STATUS_UNKNOWN}`);
   expect(rowText()).toContain(`0${STATE_NOT_ADDED}`);
@@ -170,8 +167,8 @@ test("a file is counted beside the states it cross-cuts", async () => {
   showBadges();
 
   await pageOf([
-    { excluded: false, present: true, monitored: true, inLibrary: true },
-    { excluded: false, present: true, monitored: false, inLibrary: true },
+    { state: "monitored", inLibrary: true },
+    { state: "unmonitored", inLibrary: true },
   ]);
 
   expect(rowText()).toContain(`2${FILE_MARKER.label}`);
@@ -182,7 +179,7 @@ test("a file is counted beside the states it cross-cuts", async () => {
 test("the key keeps every entry at a count of zero, so it does not change as you page", async () => {
   showBadges();
 
-  await pageOf([{ excluded: false, present: false, monitored: null }]);
+  await pageOf([{ state: "notAdded" }]);
 
   expect(rowText()).toContain(`0${STATE_MONITORED}`);
   expect(rowText()).toContain(`0${STATE_UNMONITORED}`);
@@ -193,7 +190,7 @@ test("the key keeps every entry at a count of zero, so it does not change as you
 test("the unknown state is drawn only where a card is in it", async () => {
   showBadges();
 
-  await pageOf([{ excluded: false, present: true, monitored: true }]);
+  await pageOf([{ state: "monitored" }]);
 
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
   expect(rowText()).not.toContain(STATE_STATUS_UNKNOWN);
@@ -215,7 +212,7 @@ test("the studio row draws no file figure, because no studio answer carries one"
       kind: "studio",
       rows: idsIn(call).map((coveId) => ({
         coveId,
-        reading: { excluded: false, present: true, monitored: false, inLibrary: null },
+        reading: { state: "unmonitored", inLibrary: null },
       })),
       refusal: "none",
       moreNotAnswered: false,
@@ -241,7 +238,7 @@ test("the studio row draws no file figure, because no studio answer carries one"
 test("the row counts the cards nothing could be asked about, and it and they name the link they lack", async () => {
   showBadges();
 
-  await pageOf([{ excluded: false, present: true, monitored: true }, null, null]);
+  await pageOf([{ state: "monitored" }, null, null]);
 
   expect(rowText()).toContain(`2${NOT_LINKED_MARKER.label}`);
   // The row's figure and the two cards' chips.
@@ -258,11 +255,11 @@ test("the figures account for every card on the page", async () => {
   showBadges();
 
   await pageOf([
-    { excluded: false, present: true, monitored: true },
-    { excluded: false, present: true, monitored: false },
-    { excluded: false, present: false, monitored: null },
-    { excluded: true, present: true, monitored: true },
-    { excluded: false, present: null, monitored: null },
+    { state: "monitored" },
+    { state: "unmonitored" },
+    { state: "notAdded" },
+    { state: "excluded" },
+    { state: "statusUnknown" },
     null,
   ]);
 
@@ -303,7 +300,7 @@ test("the row says it is still counting and holds the figures back while a read 
       kind: "video",
       rows: idsIn(call).map((coveId) => ({
         coveId,
-        reading: { excluded: false, present: true, monitored: true, inLibrary: false },
+        reading: { state: "monitored", inLibrary: false },
       })),
       refusal: "none",
       moreNotAnswered: false,

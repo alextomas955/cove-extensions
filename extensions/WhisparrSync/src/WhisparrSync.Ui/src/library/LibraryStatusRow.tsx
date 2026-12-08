@@ -22,9 +22,8 @@ import {
   NOT_LINKED_MARKER,
   STATE_VOCABULARY,
   type StateDescription,
-  type WhisparrEntityState,
 } from "../common/ui/stateVocabularyLogic";
-import type { LibraryCardKind } from "../wire";
+import type { LibraryCardKind, WhisparrEntityState } from "../wire";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useLibraryTally } from "./useLibraryTally";
 

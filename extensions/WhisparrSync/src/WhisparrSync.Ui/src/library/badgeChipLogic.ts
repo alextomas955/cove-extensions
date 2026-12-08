@@ -1,5 +1,5 @@
 /** Which one chip a library card's badge draws, if any. */
-import type { WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
+import type { WhisparrEntityState } from "../wire";
 
 /**
  * `working` while a run this browser started is still working the card through, `state` for what
