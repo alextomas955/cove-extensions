@@ -150,6 +150,26 @@ public sealed class StoredConnectionTestTests : IDisposable
         Assert.Empty(instance.Calls);
     }
 
+    // The control is the configured pair sent through the same runner afterwards, so the empty call
+    // log is evidence rather than the only thing the case could report.
+    [Fact]
+    public async Task ATransientTestOfAnUnconfiguredPairSendsNothing()
+    {
+        var options = await SeededAsync(null, null, null);
+        var instance = StatusRecordingHandler.Reporting("5.0.0.320");
+        var runner = NewRunner(instance, options, KeyPort());
+
+        var view = await runner.TestTransientAsync(" ", " ", TestCt);
+
+        Assert.Empty(instance.Calls);
+        Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
+
+        Assert.Equal(
+            ConnectionFailureKind.Connected,
+            (await runner.TestTransientAsync(StoredAddress, StoredKey, TestCt)).Kind);
+        Assert.Single(instance.Calls);
+    }
+
     // A save never stores a blank key, since clearing the key deletes the row, but a hand-edited row
     // can hold one.
     [Theory]
