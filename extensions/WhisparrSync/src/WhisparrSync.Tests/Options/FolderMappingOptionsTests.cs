@@ -173,7 +173,7 @@ public sealed class FolderMappingOptionsTests
     [Fact]
     public void TheViewCarriesOneLinePerRootTheInstanceCouldNotSee()
     {
-        var view = FolderAgreementView.From(
+        var view = OutboundRefusalProjector.View(
             [
                 new OutboundRootRefusal
                 {
@@ -196,7 +196,7 @@ public sealed class FolderMappingOptionsTests
     [Fact]
     public void ARootWhoseStoredPathIsWorkingReadsAsALineCarryingThatPath()
     {
-        var view = FolderAgreementView.From(
+        var view = OutboundRefusalProjector.View(
             [], [new OutboundRootMapping { CoveRoot = CoveRoot, InstanceRoot = "/data" }]);
 
         var line = Assert.Single(view.Roots);
@@ -207,14 +207,14 @@ public sealed class FolderMappingOptionsTests
 
     [Fact]
     public void AStoreHoldingNeitherARefusalNorAPathReadsAsNoLines()
-        => Assert.Empty(FolderAgreementView.From([], []).Roots);
+        => Assert.Empty(OutboundRefusalProjector.View([], []).Roots);
 
     // A page already showing refusals keeps them where the reader last saw them when a root below
     // starts working.
     [Fact]
     public void ARefusedRootReadsBeforeAWorkingOne()
     {
-        var view = FolderAgreementView.From(
+        var view = OutboundRefusalProjector.View(
             [
                 new OutboundRootRefusal
                 {
@@ -233,7 +233,7 @@ public sealed class FolderMappingOptionsTests
     [Fact]
     public void TheMappingInForceTravelsBesideTheRootItWasSuppliedFor()
     {
-        var view = FolderAgreementView.From(
+        var view = OutboundRefusalProjector.View(
             [
                 new OutboundRootRefusal
                 {
@@ -254,7 +254,7 @@ public sealed class FolderMappingOptionsTests
     [Fact]
     public void ARefusalNamingNoRootHasNoLine()
     {
-        var view = FolderAgreementView.From(
+        var view = OutboundRefusalProjector.View(
             [
                 new OutboundRootRefusal
                 {
