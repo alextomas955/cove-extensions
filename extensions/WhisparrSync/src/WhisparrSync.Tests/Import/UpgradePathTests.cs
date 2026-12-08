@@ -1,6 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
@@ -102,48 +100,6 @@ public sealed class UpgradePathTests
         await ingest.DeliverAsync("first.mp4");
 
         Assert.Empty(ingest.Library.Detached);
-    }
-
-    // Over a real relational context, so the recomputation under test is the host's own rather than a
-    // value this test supplied.
-    [Fact]
-    public async Task ADetachLeavesOneFileOnTheItemAndTheDetachedRowStillThereWithNoVideoKey()
-    {
-        await using var library = await LibraryFixture.CreateAsync();
-        var videoId = await library.SeedVideoWithFileAsync("/data/old.mp4");
-        await library.AttachFileAsync(videoId, "/data/new.mp4");
-
-        Assert.Equal(2, await library.FileCountOfAsync(videoId));
-
-        Assert.Equal(1, await library.Port.DetachSupersededFilesAsync(videoId, "/data/new.mp4", Ct));
-
-        Assert.Equal(1, await library.FileCountOfAsync(videoId));
-        Assert.Equal([("/data/new.mp4", (int?)videoId), ("/data/old.mp4", null)], await library.FilesAsync());
-    }
-
-    [Fact]
-    public async Task ADetachOverAnItemHoldingOnlyTheKeptFileChangesNothing()
-    {
-        await using var library = await LibraryFixture.CreateAsync();
-        var videoId = await library.SeedVideoWithFileAsync("/data/new.mp4");
-
-        Assert.Equal(0, await library.Port.DetachSupersededFilesAsync(videoId, "/data/new.mp4", Ct));
-
-        Assert.Equal([("/data/new.mp4", (int?)videoId)], await library.FilesAsync());
-    }
-
-    [Fact]
-    public void ASavedUpgradeBehaviourIsAppliedAndReadBack()
-    {
-        var stored = SettingsProjector.Apply(
-            new WhisparrSyncOptions(),
-            new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace),
-            null);
-
-        Assert.Equal(UpgradeBehavior.Replace, stored.UpgradeBehavior);
-        Assert.Equal(
-            UpgradeBehavior.Replace,
-            SettingsProjector.ToView(stored, null).UpgradeBehavior);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

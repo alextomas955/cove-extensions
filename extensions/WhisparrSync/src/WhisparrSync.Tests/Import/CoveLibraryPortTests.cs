@@ -30,15 +30,21 @@ public sealed class CoveLibraryPortTests
     // The detached state is produced by the product's own write rather than seeded, so what is read
     // back is the state a user reaches under the Replace behaviour. Answering null would send the
     // redelivery to the host's import with no item to attach it to, the one input that import
-    // answers by throwing.
+    // answers by throwing. Over a real relational context, so the file count is the host's own
+    // recomputation rather than a value this test supplied.
     [Fact]
-    public async Task AFileRowThisExtensionDetachedIsStillReadAsHeldByTheLibrary()
+    public async Task ADetachLeavesOneFileOnTheItemAndTheDetachedRowIsStillReadAsHeldByTheLibrary()
     {
         await using var library = await LibraryFixture.CreateAsync();
         var videoId = await library.SeedVideoWithFileAsync("/data/first.mp4");
         await library.AttachFileAsync(videoId, "/data/second.mp4");
+        Assert.Equal(2, await library.FileCountOfAsync(videoId));
 
         Assert.Equal(1, await library.Port.DetachSupersededFilesAsync(videoId, "/data/second.mp4", Ct));
+
+        Assert.Equal(1, await library.FileCountOfAsync(videoId));
+        Assert.Equal(
+            [("/data/first.mp4", null), ("/data/second.mp4", (int?)videoId)], await library.FilesAsync());
 
         var detached = await library.Port.HeldFileAtAsync("/data/first.mp4", Ct);
         Assert.NotNull(detached);
@@ -46,6 +52,17 @@ public sealed class CoveLibraryPortTests
 
         Assert.Equal(videoId, (await library.Port.HeldFileAtAsync("/data/second.mp4", Ct))?.VideoId);
         Assert.Null(await library.Port.HeldFileAtAsync("/data/unknown.mp4", Ct));
+    }
+
+    [Fact]
+    public async Task ADetachOverAnItemHoldingOnlyTheKeptFileChangesNothing()
+    {
+        await using var library = await LibraryFixture.CreateAsync();
+        var videoId = await library.SeedVideoWithFileAsync("/data/new.mp4");
+
+        Assert.Equal(0, await library.Port.DetachSupersededFilesAsync(videoId, "/data/new.mp4", Ct));
+
+        Assert.Equal([("/data/new.mp4", (int?)videoId)], await library.FilesAsync());
     }
 
     // Ordered rather than whichever row the database answers first, so a second reading of one item

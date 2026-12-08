@@ -95,6 +95,20 @@ public sealed class WhisparrSyncOptionsTests
     }
 
     [Fact]
+    public void ASavedUpgradeBehaviourIsAppliedAndReadBack()
+    {
+        var stored = SettingsProjector.Apply(
+            new WhisparrSyncOptions(),
+            new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace),
+            null);
+
+        Assert.Equal(UpgradeBehavior.Replace, stored.UpgradeBehavior);
+        Assert.Equal(
+            UpgradeBehavior.Replace,
+            SettingsProjector.ToView(stored, null).UpgradeBehavior);
+    }
+
+    [Fact]
     public async Task AnEmptyStoreLoadsTheDefaults()
         => Assert.Equal(
             WhisparrSyncOptions.Persisted(new WhisparrSyncOptions()),
