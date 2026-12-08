@@ -163,13 +163,6 @@ internal sealed record PlannedFiles(
     internal static PlannedFiles Nothing { get; } = new(null, 0);
 }
 
-// The three requests a reflect-owned run makes per folder. The run attaches what the instance itself
-// matched, which is what a folder the reader arranged answers to.
-internal sealed record ReflectOwnedSteps(
-    Func<string, CancellationToken, Task<AddressedFolder>> Address,
-    Func<string, CancellationToken, Task<ImportableListing>> ReadImportable,
-    Func<JsonArray, CancellationToken, Task<bool>> Attach);
-
 // Without the hard-link decision every matched file would be copied in full: the import mode that
 // links is labelled a copy, copies when it cannot link, and reports no distinct outcome for it.
 // The instance offers no mode that only links. An unreadable setting therefore answers skipped,
@@ -477,15 +470,13 @@ internal static class ReflectOwnedPlanner
     internal static async Task<ReflectOwnedRun> RunAsync(
         IReadOnlyList<string> instanceRoots,
         IAsyncEnumerable<string> folders,
-        ReflectOwnedSteps steps,
+        Func<string, CancellationToken, Task<AddressedFolder>> address,
+        Func<string, CancellationToken, Task<ImportableListing>> readImportable,
+        Func<JsonArray, CancellationToken, Task<bool>> attach,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(instanceRoots);
         ArgumentNullException.ThrowIfNull(folders);
-        ArgumentNullException.ThrowIfNull(steps);
-        var (address, readImportable, attach) = steps;
-        ArgumentNullException.ThrowIfNull(readImportable);
-        ArgumentNullException.ThrowIfNull(attach);
 
         var attached = 0;
         var filesAttached = 0;
