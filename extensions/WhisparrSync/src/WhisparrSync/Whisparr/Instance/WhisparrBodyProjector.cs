@@ -21,12 +21,6 @@ internal static class WhisparrBodyProjector
     // value back in a date-only spelling, so a later comparison compares dates, not strings.
     internal const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
-    // Covers one catalogue item. The other types the instance declares widen what is monitored
-    // beyond the item being registered.
-    internal const MonitorTypes SceneOnlyMonitorType = MonitorTypes.SceneOnly;
-
-    internal const AddMovieMethod ManualAddMethod = AddMovieMethod.Manual;
-
     // The three search commands are the verbs that download.
     internal const string StudiosSearchCommand = "StudiosSearch";
 
@@ -122,32 +116,42 @@ internal static class WhisparrBodyProjector
     //
     // No after date, because the whole catalogue is the point: the instance does not add a scene
     // older than that date at all, so a date here would hide most of what a reader is missing.
-    internal static JsonObject TrackEntity(string foreignId, AddDefaults defaults)
+    //
+    // The instance syncs a catalogue only for an entity whose monitored flag is set, so that flag is
+    // what makes the entity's scenes listable at all. Movie-type items need a metadata link this
+    // product never adds.
+    internal static StudioResource TrackStudio(string foreignId, AddDefaults defaults)
     {
         Require(foreignId, defaults);
 
-        return new JsonObject
-        {
-            ["foreignId"] = foreignId,
-            ["rootFolderPath"] = defaults.RootFolderPath,
-            ["qualityProfileId"] = defaults.QualityProfileId,
-            ["tags"] = new JsonArray(),
-
-            // The instance syncs a catalogue only for an entity carrying this flag, so it is what
-            // makes the entity's scenes listable at all.
-            ["monitored"] = true,
-
-            // Every scene the sync brings in arrives unmonitored, and nothing is searched.
-            ["whisparrMonitorNewItems"] = false,
-            ["searchOnAdd"] = NoAcquisition,
-
-            // Movie-type items need a metadata link this product never adds.
-            ["moviesMonitored"] = false,
-        };
+        return new StudioResource(
+            foreignId: foreignId,
+            rootFolderPath: defaults.RootFolderPath,
+            qualityProfileId: defaults.QualityProfileId,
+            tags: new List<int>(),
+            monitored: true,
+            whisparrMonitorNewItems: false,
+            searchOnAdd: NoAcquisition,
+            moviesMonitored: false);
     }
 
-    // The monitor type covers the scene alone; a wider type would monitor items nobody asked
-    // about. No profile is read off the parent entity: a scene the instance's own catalogue
+    internal static PerformerResource TrackPerformer(string foreignId, AddDefaults defaults)
+    {
+        Require(foreignId, defaults);
+
+        return new PerformerResource(
+            foreignId: foreignId,
+            rootFolderPath: defaults.RootFolderPath,
+            qualityProfileId: defaults.QualityProfileId,
+            tags: new List<int>(),
+            monitored: true,
+            whisparrMonitorNewItems: false,
+            searchOnAdd: NoAcquisition,
+            moviesMonitored: false);
+    }
+
+    // The monitor type covers the scene alone; the other types the instance declares widen what is
+    // monitored beyond the item being registered. No profile is read off the parent entity: a scene the instance's own catalogue
     // refresh creates inherits its parent's profile from the instance.
     //
     // The title member carries the identifier because a scene add with no title is refused
@@ -169,8 +173,8 @@ internal static class WhisparrBodyProjector
             tags: new List<int>(),
             monitored: true,
             addOptions: new AddMovieOptions(
-                monitor: SceneOnlyMonitorType,
-                addMethod: ManualAddMethod,
+                monitor: MonitorTypes.SceneOnly,
+                addMethod: AddMovieMethod.Manual,
                 searchForMovie: NoAcquisition));
 
         if (defaults.EntityFolderPath is { } folder)
@@ -191,10 +195,10 @@ internal static class WhisparrBodyProjector
     // rescans every scene in the library.
     internal const string RescanSceneIdProperty = "movieId";
 
-    internal static JsonObject RescanScene(int sceneId)
+    internal static (string Name, JsonObject Payload) RescanScene(int sceneId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(sceneId, 1);
-        return new JsonObject { ["name"] = RescanSceneCommand, [RescanSceneIdProperty] = sceneId };
+        return (RescanSceneCommand, new JsonObject { [RescanSceneIdProperty] = sceneId });
     }
 
     // The resource the instance answered, changed in place. Rebuilding through the generated model
@@ -221,7 +225,8 @@ internal static class WhisparrBodyProjector
     }
 
     // An id array, which the refresh commands bind.
-    internal static JsonObject RefreshCatalogue(WhisparrEntityKind kind, int entityId)
+    internal static (string Name, JsonObject Payload) RefreshCatalogue(
+        WhisparrEntityKind kind, int entityId)
         => kind switch
         {
             WhisparrEntityKind.Studio => Command(RefreshStudiosCommand, "studioIds", entityId),
@@ -235,7 +240,7 @@ internal static class WhisparrBodyProjector
     // naming every entity: the id member is an array and the instance iterates all of
     // it. An id the instance does not hold fails the whole command and the answer names only the
     // first such id, so a caller composes this over entities it knows the instance holds.
-    internal static JsonObject SearchAllMonitored(
+    internal static (string Name, JsonObject Payload) SearchAllMonitored(
         WhisparrEntityKind kind, IReadOnlyList<int> entityIds)
         => kind switch
         {
@@ -247,10 +252,11 @@ internal static class WhisparrBodyProjector
         };
 
     // This body makes an instance acquire, and only SearchSceneAsync composes it.
-    internal static JsonObject SearchScene(int sceneId)
+    internal static (string Name, JsonObject Payload) SearchScene(int sceneId)
         => Command(ScenesSearchCommand, SceneIdsProperty, sceneId);
 
-    internal static JsonObject Command(string name, string idsProperty, int entityId)
+    internal static (string Name, JsonObject Payload) Command(
+        string name, string idsProperty, int entityId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
         return Command(name, idsProperty, (IReadOnlyList<int>)[entityId]);
@@ -259,7 +265,8 @@ internal static class WhisparrBodyProjector
     // An empty array is refused rather than composed. The instance accepts a command whose id
     // array is empty and runs it over nothing, which a reader cannot tell from a search that found
     // nothing.
-    internal static JsonObject Command(string name, string idsProperty, IReadOnlyList<int> entityIds)
+    internal static (string Name, JsonObject Payload) Command(
+        string name, string idsProperty, IReadOnlyList<int> entityIds)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(idsProperty);
@@ -270,11 +277,12 @@ internal static class WhisparrBodyProjector
             ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
         }
 
-        return new JsonObject
-        {
-            ["name"] = name,
-            [idsProperty] = new JsonArray([.. entityIds.Select(entityId => (JsonNode)entityId)]),
-        };
+        return (
+            name,
+            new JsonObject
+            {
+                [idsProperty] = new JsonArray([.. entityIds.Select(entityId => (JsonNode)entityId)]),
+            });
     }
 
     // Every other field of the editor resource is nullable and an omitted one is not applied, so
@@ -300,13 +308,9 @@ internal static class WhisparrBodyProjector
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
         return new ImportListExclusionResource(
             foreignId: foreignId,
-            movieTitle: SceneExclusionTitle(foreignId),
-            type: SceneExclusionType);
+            movieTitle: $"Scene {foreignId}",
+            type: ImportExclusionType.Scene);
     }
-
-    internal const ImportExclusionType SceneExclusionType = ImportExclusionType.Scene;
-
-    internal static string SceneExclusionTitle(string foreignId) => $"Scene {foreignId}";
 
     internal static PerformerEditorResource SetPerformerMonitored(int entityId, bool monitored)
     {
@@ -327,11 +331,10 @@ internal static class WhisparrBodyProjector
         ArgumentNullException.ThrowIfNull(held);
 
         var body = (JsonObject)held.DeepClone();
-        const bool search = false;
-        body["searchOnAdd"] = search;
+        body["searchOnAdd"] = NoAcquisition;
         if (body["addOptions"] is JsonObject addOptions)
         {
-            addOptions["searchForMovie"] = search;
+            addOptions["searchForMovie"] = NoAcquisition;
         }
 
         switch (scope)

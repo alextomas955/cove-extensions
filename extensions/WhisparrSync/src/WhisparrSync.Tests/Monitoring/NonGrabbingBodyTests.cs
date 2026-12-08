@@ -105,13 +105,14 @@ internal static class ComposedAdds
             nameof(IWhisparrClient.TrackStudioCatalogueAsync),
             WhisparrEntityKind.Studio,
             null,
-            WhisparrBodyProjector.TrackEntity(MonitorHost.StudioRemoteIdValue, Defaults),
+            ComposedBody.Of(WhisparrBodyProjector.TrackStudio(MonitorHost.StudioRemoteIdValue, Defaults)),
             [TopLevelSuppression]),
         new ComposedAdd(
             nameof(IWhisparrClient.TrackPerformerCatalogueAsync),
             WhisparrEntityKind.Performer,
             null,
-            WhisparrBodyProjector.TrackEntity(MonitorHost.PerformerRemoteIdValue, Defaults),
+            ComposedBody.Of(
+                WhisparrBodyProjector.TrackPerformer(MonitorHost.PerformerRemoteIdValue, Defaults)),
             [TopLevelSuppression]),
     ];
 
@@ -128,10 +129,18 @@ internal static class ComposedAdds
         ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored: false)),
         ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(SceneForeignId)),
         .. EveryScopeChange(),
-        WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 4),
-        WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 11),
-        WhisparrBodyProjector.RescanScene(9),
+        AsSent(WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 4)),
+        AsSent(WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 11)),
+        AsSent(WhisparrBodyProjector.RescanScene(9)),
     ];
+
+    // The command route carries the verb's name beside the payload's members.
+    private static JsonObject AsSent((string Name, JsonObject Payload) command)
+    {
+        var body = (JsonObject)command.Payload.DeepClone();
+        body["name"] = command.Name;
+        return body;
+    }
 
     // The one verb this product composes by cloning a whole instance response rather than field
     // for field, so its body carries members this product never wrote.

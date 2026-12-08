@@ -17,9 +17,6 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     // Relative, so it composes onto a base address carrying a URL base (a reverse-proxy subpath).
     internal const string NotificationPath = "api/v5/notification";
 
-    // The member naming the verb on a composed command body.
-    private const string CommandNameProperty = "name";
-
     // Newest-first is the only order a walk that stops at a stored position can read, so the order
     // belongs to the verb rather than to a call.
     internal const string NewestFirstSortKey = "date";
@@ -75,18 +72,6 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     // reason the send established.
     internal static bool Refused(WhisparrResponse answered)
         => answered.Refusal is not MonitorRefusalKind.None || !IsSuccess(answered.StatusCode);
-
-    // The verb travels as the call's own argument, so the composed body carries it and the payload
-    // does not.
-    internal static (string Name, JsonObject Payload) VerbAndPayload(JsonObject command)
-    {
-        var name = (string?)command[CommandNameProperty]
-            ?? throw new ArgumentException("A command names no verb.", nameof(command));
-
-        var payload = (JsonObject)command.DeepClone();
-        payload.Remove(CommandNameProperty);
-        return (name, payload);
-    }
 
     // Without a trailing separator the instance reads the spelling as a partial name and answers
     // the names its parent holds that start with it. The separator already in the spelling is the

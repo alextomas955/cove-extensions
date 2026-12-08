@@ -21,15 +21,13 @@ internal static class WhisparrPayloadReader
     internal static IReadOnlyList<string> RenamingMembers { get; } = ["renameMovies", "renameScenes"];
 
     // A row naming no item type is kept: a studio or performer row carries none.
-    internal static bool IsSceneItemType(string? itemType)
-        => itemType is null || itemType.Equals(SceneItemType, StringComparison.OrdinalIgnoreCase);
-
     internal static bool IsSceneOrUntyped(JsonObject row)
     {
         ArgumentNullException.ThrowIfNull(row);
         return row["itemType"] is not JsonValue typed
             || !typed.TryGetValue<string>(out var itemType)
-            || IsSceneItemType(itemType);
+            || itemType is null
+            || itemType.Equals(SceneItemType, StringComparison.OrdinalIgnoreCase);
     }
 
     // The scene source a metadata source answer names, and whether the instance has locked it.

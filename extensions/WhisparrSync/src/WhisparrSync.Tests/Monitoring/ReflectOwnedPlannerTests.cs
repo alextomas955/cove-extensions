@@ -328,13 +328,13 @@ public sealed class ReflectOwnedPlannerTests
     public void TheCommandIsAManualImportInCopyModeAndNeverInMoveMode()
     {
         var files = Entries($"[{MatchedRow}]")!;
-        var command = ReflectOwnedPlanner.Command(files);
+        var (name, payload) = ReflectOwnedPlanner.Command(files);
 
-        Assert.Equal("ManualImport", command["name"]!.GetValue<string>());
-        Assert.Equal("copy", command["importMode"]!.GetValue<string>());
-        Assert.Equal(["files", "importMode", "name"], command.Select(member => member.Key).Order());
-        Assert.Same(files, command["files"]);
-        Assert.DoesNotContain("\"move\"", command.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal("ManualImport", name);
+        Assert.Equal("copy", payload["importMode"]!.GetValue<string>());
+        Assert.Equal(["files", "importMode"], payload.Select(member => member.Key).Order());
+        Assert.Same(files, payload["files"]);
+        Assert.DoesNotContain("\"move\"", payload.ToJsonString(), StringComparison.Ordinal);
         Assert.Equal("copy", ReflectOwnedPlanner.ImportMode);
     }
 
@@ -357,7 +357,7 @@ public sealed class ReflectOwnedPlannerTests
             $"[{InboxRowMatchedToRootA},{RootARowMatchedToRootA}]",
             DeclaredRoots);
 
-        var command = ReflectOwnedPlanner.Command(planned.Entries!).ToJsonString();
+        var command = ReflectOwnedPlanner.Command(planned.Entries!).Payload.ToJsonString();
 
         Assert.Equal(1, planned.LeftUnderAnotherRoot);
         Assert.Contains("/library/rootA/Tushy/scene.mp4", command, StringComparison.Ordinal);

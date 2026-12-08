@@ -11,26 +11,15 @@ internal sealed partial class WhisparrInstance
     // flag governing whether an arrival is wanted, set so that nothing is.
     public Task<WhisparrResponse> TrackStudioCatalogueAsync(
         string foreignId, AddDefaults defaults, CancellationToken ct)
-        => TrackAtAsync(StudioPath, foreignId, defaults, ct);
+        => GeneratedSendAsync(
+            api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
+                WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct));
 
     public Task<WhisparrResponse> TrackPerformerCatalogueAsync(
         string foreignId, AddDefaults defaults, CancellationToken ct)
-        => TrackAtAsync(PerformerPath, foreignId, defaults, ct);
-
-    private Task<WhisparrResponse> TrackAtAsync(
-        string path, string foreignId, AddDefaults defaults, CancellationToken ct)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
-        ArgumentNullException.ThrowIfNull(defaults);
-
-        return transport.SendAsync(
-            binding.BaseAddress,
-            binding.ApiKey,
-            HttpMethod.Post,
-            path,
-            WhisparrBodyProjector.TrackEntity(foreignId, defaults),
-            ct);
-    }
+        => GeneratedSendAsync(
+            api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
+                WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct));
 
     public Task<WhisparrResponse> AddSceneAsync(
         string foreignId, AddDefaults defaults, CancellationToken ct)

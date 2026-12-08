@@ -64,11 +64,13 @@ public sealed class SecondaryVerbTests
         var studio = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 1);
         var performer = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 1);
 
-        Assert.Equal("RefreshStudios", studio["name"]!.GetValue<string>());
-        Assert.Equal([1], Assert.IsType<JsonArray>(studio["studioIds"]).Select(id => id!.GetValue<int>()));
-        Assert.Equal("RefreshPerformers", performer["name"]!.GetValue<string>());
+        Assert.Equal("RefreshStudios", studio.Name);
         Assert.Equal(
-            [1], Assert.IsType<JsonArray>(performer["performerIds"]).Select(id => id!.GetValue<int>()));
+            [1], Assert.IsType<JsonArray>(studio.Payload["studioIds"]).Select(id => id!.GetValue<int>()));
+        Assert.Equal("RefreshPerformers", performer.Name);
+        Assert.Equal(
+            [1],
+            Assert.IsType<JsonArray>(performer.Payload["performerIds"]).Select(id => id!.GetValue<int>()));
     }
 
     // Every index rather than the last: a grab issued before the adds would be just as acquiring.
@@ -127,6 +129,32 @@ public sealed class SecondaryVerbTests
         var refresh = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[1].Body));
         Assert.Equal("RefreshStudios", refresh["name"]!.GetValue<string>());
         Assert.Equal([11], Assert.IsType<JsonArray>(refresh["studioIds"]).Select(id => id!.GetValue<int>()));
+    }
+
+    // The instance defaults whisparrMonitorNewItems to true, so a track add that dropped it would
+    // mark every scene of the entity wanted.
+    [Fact]
+    public async Task TheTrackAddsReachTheirOwnRoutesWantingNoSceneTheSyncBringsIn()
+    {
+        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Created, """{"id":11}""");
+        using var http = new HttpClient(handler);
+        var client = TestWhisparrClient.Over(http, handler);
+
+        await client.TrackStudioCatalogueAsync(SceneForeignId, Defaults, TestCt);
+        await client.TrackPerformerCatalogueAsync(SceneForeignId, Defaults, TestCt);
+
+        Assert.Equal(
+            ["/api/v5/studio", "/api/v5/performer"],
+            handler.Requests.Select(request => request.Path));
+        Assert.All(
+            handler.Requests,
+            request =>
+            {
+                var body = Assert.IsType<JsonObject>(JsonNode.Parse(request.Body));
+                Assert.True(body["monitored"]!.GetValue<bool>());
+                Assert.False(body["whisparrMonitorNewItems"]!.GetValue<bool>());
+                Assert.False(body["searchOnAdd"]!.GetValue<bool>());
+            });
     }
 
     // A per-scene add needs no second shape, and a batch that fails part-way is harder to report

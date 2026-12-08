@@ -76,13 +76,10 @@ internal sealed partial class WhisparrInstance(
     // Every instance-side action goes through the one command route, sent once. The searches reach
     // it through this send too, so an attempt count added here would cover the requests that
     // download.
-    private Task<WhisparrResponse> GeneratedCommandAsync(JsonObject command, CancellationToken ct)
-    {
-        var (name, payload) = WhisparrTransport.VerbAndPayload(command);
-
-        return GeneratedSendAsync(
-            api => api.Api<WhisparrApi.CommandApi>().SendCommandAsync(name, payload, ct));
-    }
+    private Task<WhisparrResponse> GeneratedCommandAsync(
+        (string Name, JsonObject Payload) command, CancellationToken ct)
+        => GeneratedSendAsync(
+            api => api.Api<WhisparrApi.CommandApi>().SendCommandAsync(command.Name, command.Payload, ct));
 
     private Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
         Func<WhisparrApis, Task<TResponse>> call, TimeSpan? budget = null)
