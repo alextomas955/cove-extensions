@@ -185,9 +185,9 @@ download what it finds. It acts only on what the entity is already monitoring, s
 when you turned monitoring on is what decides how much it covers. It changes no flag: an entity is
 monitoring exactly what it was monitoring before you pressed it.
 
-It is offered for one studio or one performer at a time, from that entity's own menu. **It is not
-offered for a whole selection**, so a selection of a thousand entities cannot become a thousand
-searches.
+From one studio's or one performer's own menu it runs as soon as you press it. It is also offered
+for a whole selection, where it asks you to confirm first, as
+[Monitor a whole selection](#monitor-a-whole-selection) describes.
 
 Cove learns only that Whisparr accepted the request, and shows nothing further. What Whisparr then
 does with it is Whisparr's own: which indexers it asks, what it accepts and how long it takes are
