@@ -6,13 +6,38 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
 
+internal enum BackstopPassOutcome
+{
+    NotConfigured,
+
+    // No mark was stored, so the pass recorded where history ends and imported nothing.
+    FirstConnect,
+
+    Walked,
+
+    RefusedUnreadableAnswer,
+
+    // A page's records were not in an order this product understands, so it imported from none.
+    RefusedPageOrder,
+
+    RefusedUnreachable,
+}
+
+// Contained counts records the ingest could not take at all.
+internal sealed record BackstopPassResult(
+    BackstopPassOutcome Outcome,
+    DateTimeOffset? Watermark,
+    int Contained);
+
+// One walk back through a Whisparr instance's import history. It reads and only reads: no method it
+// reaches can make the instance search for, download, move or delete anything.
 internal sealed class BackstopPass(
     WhisparrAccess whisparr,
     OptionsWriteGate gate,
     ImportCore core,
     TimeProvider clock,
     FollowUpScanCoalescer followUp,
-    ICoveLibraryPort library) : IBackstopPass
+    ICoveLibraryPort library)
 {
     // Caps one response, not the walk. The walk's bound is the stored mark: capping the page count
     // would drop history the mark says is unread and then move the mark past it.
