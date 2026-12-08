@@ -74,6 +74,30 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
         => string.Equals(
             NormaliseAddress(left), NormaliseAddress(right), StringComparison.OrdinalIgnoreCase);
 
+    // Applies fold to the options the gate holds, telling it whether the stored connection still
+    // names probedAddress. The address is read under the gate rather than before it: a save
+    // committed while the caller's request was in flight may have moved it, and a reading taken
+    // against the old address then describes an instance the row no longer names.
+    internal static Task<WhisparrSyncOptions> FoldCheckingAddressAsync(
+        OptionsWriteGate gate,
+        OptionsStore options,
+        ICredentialPort credentials,
+        string? probedAddress,
+        Func<WhisparrSyncOptions, bool, WhisparrSyncOptions> fold,
+        CancellationToken ct)
+    {
+        var stillThere = false;
+        return gate.MutateAfterAsync(
+            options,
+            async (_, readCt) =>
+            {
+                var held = await credentials.ReadConnectionAsync(readCt).ConfigureAwait(false);
+                stillThere = IsSameAddress(held?.Address, probedAddress);
+            },
+            stored => fold(stored, stillThere),
+            ct);
+    }
+
     private static ConnectionTestView Describe(ConnectionObservation observation, Uri baseAddress)
     {
         var kind = ConnectionFailureClassifier.Classify(observation);
