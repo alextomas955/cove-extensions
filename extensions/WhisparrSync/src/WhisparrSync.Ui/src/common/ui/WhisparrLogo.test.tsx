@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// The mark has no role of its own, so the svg and its masks are read off the container.
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 

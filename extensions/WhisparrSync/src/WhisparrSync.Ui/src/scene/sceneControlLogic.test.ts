@@ -29,7 +29,6 @@ import { deriveSceneControls, sceneReadRefusal, type SceneControlInput } from ".
 const NO_LINK_FROM_AN_UNNAMED_SOURCE =
   "Cove has no link for this scene from the source your Whisparr uses. Link it to that source in Cove first.";
 
-// Transcribed by hand, so a sixth state has no row here.
 const EVERY_STATE = Object.keys(STATE_VOCABULARY) as WhisparrEntityState[];
 
 function input(
