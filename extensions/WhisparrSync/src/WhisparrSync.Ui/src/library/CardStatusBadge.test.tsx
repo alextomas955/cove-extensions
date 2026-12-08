@@ -1,30 +1,19 @@
 // @vitest-environment jsdom
-// The shared primitives and the host's authenticated request are mocked because each resolves only
-// inside a consuming bundle.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ReactNode } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 
 import { MARKER_NOT_LINKED, STATE_MONITORED, STATE_STATUS_UNKNOWN } from "../common/ui/copy";
 import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import type { LibraryStatusView } from "../wire";
-
-vi.mock("@cove-extensions/ui-shared", () => ({
-  Spinner: () => <span>…</span>,
-  StatusPill: (props: { children: ReactNode; icon?: ReactNode; title?: string }) => (
-    <span title={props.title}>
-      {props.icon}
-      {props.children}
-    </span>
-  ),
-}));
+import {
+  WhisparrPerformerCardBadge,
+  WhisparrStudioCardBadge,
+  WhisparrVideoCardBadge,
+} from "./CardStatusBadge";
+import { cardStatusSettled, requestCardStatus } from "./cardStatusStore";
+import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { WhisparrPerformerCardBadge, WhisparrStudioCardBadge, WhisparrVideoCardBadge } =
-  await import("./CardStatusBadge");
-const { libraryStatusOn, toggleLibraryStatus } = await import("./libraryToggleStore");
-const { cardStatusSettled, requestCardStatus } = await import("./cardStatusStore");
 
 // A host object as the slot delivers one. The identity rows and title beside the Cove id are what
 // the browser must not send anywhere.

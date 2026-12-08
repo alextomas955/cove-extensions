@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
-import { createElement, type ReactNode } from "react";
+import { afterEach, expect, test } from "vitest";
+import { createElement } from "react";
 import { cleanup, render, within } from "@testing-library/react";
 
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -14,17 +14,7 @@ import {
   IMPORTS_UNREADABLE,
   minutesAgo,
 } from "./settingsCopy";
-
-vi.mock("@cove-extensions/ui-shared", async () => {
-  const { createElement: h } = await import("react");
-  return {
-    SectionCard: (props: { children: ReactNode }) => h("section", null, props.children),
-    Spinner: () => h("span", null, "…"),
-    StatusText: (props: { children?: ReactNode }) => h("span", null, props.children),
-  };
-});
-
-const { ImportBanner } = await import("./ImportBanner");
+import { ImportBanner } from "./ImportBanner";
 
 const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
 const STILL_READING: AsyncRead = { reading: true, failed: false, hasContent: false };

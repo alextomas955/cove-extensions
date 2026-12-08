@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 // The row is rendered beside the card badges it counts. Feeding the row its own numbers would let
 // it agree with itself while the two surfaces disagreed on screen.
-//
-// The shared primitives and the host's authenticated request are mocked because each resolves only
-// inside a consuming bundle.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -22,24 +19,12 @@ import {
 } from "../common/ui/copy";
 import type { LibraryCardKind, LibraryCardReading, LibraryStatusView } from "../wire";
 
-vi.mock("@cove-extensions/ui-shared", () => ({
-  Spinner: () => <span>checking</span>,
-  // The mark is rendered, not dropped: a stub that discards `icon` lets a pill that carries none
-  // pass.
-  StatusPill: (props: { children: ReactNode; icon?: ReactNode; title?: string }) => (
-    <span title={props.title}>
-      {props.icon}
-      {props.children}
-    </span>
-  ),
-}));
+import { WhisparrStudioCardBadge, WhisparrVideoCardBadge } from "./CardStatusBadge";
+import { cardStatusSettled, requestCardStatus } from "./cardStatusStore";
+import { WhisparrStudioLibraryRow, WhisparrVideoLibraryRow } from "./LibraryStatusRow";
+import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { WhisparrVideoLibraryRow, WhisparrStudioLibraryRow } = await import("./LibraryStatusRow");
-const { WhisparrVideoCardBadge, WhisparrStudioCardBadge } = await import("./CardStatusBadge");
-const { libraryStatusOn, toggleLibraryStatus } = await import("./libraryToggleStore");
-const { cardStatusSettled, requestCardStatus } = await import("./cardStatusStore");
 
 beforeEach(() => {
   resetHost();

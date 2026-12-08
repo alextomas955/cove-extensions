@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 // A DOM is needed because what is under test is whether the notice reaches the screen, which the
-// pure module cannot show. The host's shared primitives stand in, because each resolves only inside
-// a consuming bundle.
+// pure module cannot show.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ReactNode } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -13,12 +11,6 @@ import { jsonResponse } from "../common/lib/testResponses";
 import type { MissingCard, MissingPageView, MonitorScope } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-vi.mock("@cove-extensions/ui-shared", () => ({
-  Spinner: () => <span>reading</span>,
-  StatusPill: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-  StatusText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-}));
 
 vi.mock("@cove/runtime/components", () => ({
   ConfirmDialog: () => null,

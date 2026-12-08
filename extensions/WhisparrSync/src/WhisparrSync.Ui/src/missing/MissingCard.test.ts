@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
-import { createElement, type ReactNode } from "react";
+import { afterEach, expect, test } from "vitest";
+import { createElement } from "react";
 import { cleanup, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -13,23 +13,8 @@ import {
   STATE_STATUS_UNKNOWN,
   STATE_UNMONITORED,
 } from "../common/ui/copy";
+import { MissingCard } from "./MissingCard";
 import type { CardActionState } from "./missingCardLogic";
-
-// The shared primitives stand in, because their `react` and `lucide-react` imports resolve only
-// inside a consuming bundle. Each stand-in reproduces the real element's content in order, which
-// is what the chip's glyph and label are read from below.
-vi.mock("@cove-extensions/ui-shared", async () => {
-  const { createElement: h } = await import("react");
-  return {
-    StatusPill: (props: { variant: string; icon?: ReactNode; children?: ReactNode }) =>
-      h("span", { "data-pill": props.variant }, props.icon, props.children),
-    StatusText: (props: { kind: string; children?: ReactNode }) =>
-      h("span", { "data-status": props.kind }, props.children),
-    Spinner: () => h("span", null, "working"),
-  };
-});
-
-const { MissingCard } = await import("./MissingCard");
 
 const TITLE = "A Scene The Library Does Not Hold";
 const SCENE_ID = "3ac7838f-0e3f-4f19-9d2b-7c1a5b9e2f10";
@@ -156,12 +141,14 @@ test("nothing on a settled card is dimmed", () => {
   ).toEqual([]);
 });
 
-// The chip's tint, mark and label as one string. The mark is read off the rendered shape: two
-// states that share a tint would pass a text-only check while drawing the same shape.
+// The chip's tint, mark and label as one string. The tint is the pill's text colour class, and the
+// mark is read off the rendered shape: two states that share a tint would pass a text-only check
+// while drawing the same shape.
 function chip(container: HTMLElement) {
-  const drawn = container.querySelector("[data-pill]");
+  const drawn = container.querySelector("span.rounded-full.px-2");
+  const tint = [...(drawn?.classList ?? [])].find((name) => /^text-(?!xs$)/.test(name)) ?? "none";
   const mark = drawn?.querySelector("svg")?.getAttribute("class")?.split(" ")[1] ?? "no mark";
-  return `${drawn?.getAttribute("data-pill") ?? "none"}:${mark}:${drawn?.textContent ?? ""}`;
+  return `${tint}:${mark}:${drawn?.textContent ?? ""}`;
 }
 
 test("the status reads in the shared vocabulary, mark and tint and all", () => {
@@ -171,16 +158,18 @@ test("the status reads in the shared vocabulary, mark and tint and all", () => {
   }
 
   expect(drawn).toEqual([
-    `cyan:lucide-circle-dashed:${STATE_NOT_ADDED}`,
-    `gray:lucide-bookmark-minus:${STATE_UNMONITORED}`,
-    `amber:lucide-circle-question-mark:${STATE_STATUS_UNKNOWN}`,
+    `text-cyan-400:lucide-circle-dashed:${STATE_NOT_ADDED}`,
+    `text-muted:lucide-bookmark-minus:${STATE_UNMONITORED}`,
+    `text-amber-400:lucide-circle-question-mark:${STATE_STATUS_UNKNOWN}`,
   ]);
 });
 
 // The state's own word, not a word of this tab's own: "Wanted" is the name of a list the
 // instance keeps rather than a state a scene is in.
 test("a monitored scene is called Monitored, under the vocabulary's own mark and tint", () => {
-  expect(chip(mountCard({ state: "monitored" }))).toBe(`green:lucide-bookmark:${STATE_MONITORED}`);
+  expect(chip(mountCard({ state: "monitored" }))).toBe(
+    `text-green-400:lucide-bookmark:${STATE_MONITORED}`,
+  );
 });
 
 test("a refused press states the reason beneath the verbs, in the tone the reason carries", () => {
@@ -189,9 +178,10 @@ test("a refused press states the reason beneath the verbs, in the tone the reaso
     { action: { ...AT_REST, refusal: "whisparrHasNoEntryForScene" } },
   );
 
-  const stated = container.querySelector("[data-status]");
-  expect(stated?.textContent).toBe("Add this to Whisparr and monitor it before searching.");
-  expect(stated?.getAttribute("data-status")).toBe("muted");
+  const stated = within(container).getByText(
+    "Add this to Whisparr and monitor it before searching.",
+  );
+  expect(stated.className).toContain("text-secondary");
 });
 
 test("a description from the source is drawn as text, never as markup", () => {

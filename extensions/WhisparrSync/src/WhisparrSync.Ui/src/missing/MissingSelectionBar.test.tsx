@@ -8,15 +8,12 @@ import userEvent from "@testing-library/user-event";
 
 import { SELECTION_MONITOR, SELECTION_UNMONITOR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
+import { MissingSelectionBar } from "./MissingSelectionBar";
 import type { SelectionOutcome } from "./missingSelectionLogic";
 
 afterEach(cleanup);
 
-vi.mock("@cove-extensions/ui-shared", () => ({ Spinner: () => <span>working</span> }));
-
 vi.mock("@cove/runtime/components", () => ({ useKeySequence: () => undefined }));
-
-const { MissingSelectionBar } = await import("./MissingSelectionBar");
 
 /** The `lucide-<name>` class the drawn svg carries. */
 function markIn(element: Element): string {

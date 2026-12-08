@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -20,38 +20,7 @@ import {
   FOLDER_NOTHING_RESOLVED,
   FOLDER_SAVE_STORED,
 } from "./settingsCopy";
-
-vi.mock("@cove-extensions/ui-shared", async () => {
-  const { createElement: h } = await import("react");
-  return {
-    SectionCard: (props: { title?: string; description?: string; children: ReactNode }) =>
-      h("section", null, props.title, props.description, props.children),
-    StatusText: (props: { children: ReactNode }) => h("span", null, props.children),
-    Spinner: () => h("span", { "data-spinner": "true" }, "…"),
-    // The mark is rendered, not dropped: a stub that discards `icon` lets a pill that carries none
-    // pass.
-    StatusPill: (props: { icon?: ReactNode; children: ReactNode }) =>
-      h("span", null, props.icon, props.children),
-    // A real button, because the native disabled attribute decides whether a press can act. The
-    // variant is rendered because the section's claim is that it asks for no accent control.
-    Button: (props: {
-      children: ReactNode;
-      disabled?: boolean;
-      variant?: string;
-      onClick: () => void;
-    }) =>
-      h(
-        "button",
-        {
-          disabled: props.disabled,
-          onClick: props.onClick,
-          "data-variant": props.variant ?? "primary",
-        },
-        props.children,
-      ),
-    INPUT_CLASS: "",
-  };
-});
+import { FolderAgreementSection } from "./FolderAgreementSection";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -76,8 +45,6 @@ beforeEach(() => {
     return Promise.resolve(answer).then((value) => jsonResponse(value));
   });
 });
-
-const { FolderAgreementSection } = await import("./FolderAgreementSection");
 
 afterEach(() => {
   cleanup();
@@ -422,9 +389,7 @@ test("no row asks for an accent control, whatever each row is asking for", async
   const buttons = screen.getAllByRole("button");
   expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
   expect(
-    buttons.filter(
-      (button) => button.dataset.variant !== undefined && button.dataset.variant !== "ghost",
-    ),
+    buttons.filter((button) => button.classList.contains("bg-accent")),
     "a row asks for an accent control, which would make the whole section accent",
   ).toEqual([]);
 });
