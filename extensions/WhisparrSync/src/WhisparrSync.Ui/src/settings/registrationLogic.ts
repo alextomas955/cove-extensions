@@ -1,5 +1,5 @@
 import type { CallbackView, ConnectionSetting } from "../wire";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { storedRead, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import {
   CALLBACK_NOT_CHECKED_YET,
   CALLBACK_NOT_REGISTERED,
@@ -96,10 +96,5 @@ export function missingSettingSentence(setting: ConnectionSetting | null): strin
  * Never-checked is the genuine zero here. It is not an answer saying the callback is absent.
  */
 export function registrationRead(view: CallbackView | null, failed: boolean): AsyncRead {
-  if (view === null) {
-    return { reading: !failed, failed, hasContent: false };
-  }
-  const hasContent = view.status !== "notCheckedYet";
-  // A failure is carried only where there is content to keep, as recordedRead does.
-  return { reading: false, failed: hasContent && failed, hasContent };
+  return storedRead(view === null ? null : view.status !== "notCheckedYet", failed);
 }
