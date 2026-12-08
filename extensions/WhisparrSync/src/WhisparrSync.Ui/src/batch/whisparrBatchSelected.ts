@@ -16,18 +16,32 @@ import { whisparrSyncSceneBatch } from "../wire";
 import {
   batchSearchIsOverTheBoundSentence,
   bulkSelectionIsOverTheBoundSentence,
+  MENU_ADD,
+  MENU_EXCLUDE,
+  MENU_MONITOR,
+  MENU_UNMONITOR,
   RUN_WAS_NOT_STARTED,
+  SCENE_SEARCH,
 } from "../common/ui/copy";
 import { chooseForSelection } from "../common/ui/selectionChoice";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import { BATCH_MENU_ROWS } from "./batchMenuLogic";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
 // selection arrives plural while a video selection arrives singular. The route names the same
 // singular.
 const VIDEOS_SELECTION_TYPE = "video";
 
-const ROWS = BATCH_MENU_ROWS.map((row) => ({ ...row, key: row.verb, icon: VERB_GLYPH[row.verb] }));
+// The order is the invariant: safest first, the only row that can download fourth, and the row that
+// changes what Whisparr accepts in future last.
+const ROWS = (
+  [
+    { label: MENU_ADD, verb: "add" },
+    { label: MENU_MONITOR, verb: "monitor" },
+    { label: MENU_UNMONITOR, verb: "unmonitor" },
+    { label: SCENE_SEARCH, verb: "search" },
+    { label: MENU_EXCLUDE, verb: "exclude" },
+  ] as const
+).map((row) => ({ ...row, key: row.verb, icon: VERB_GLYPH[row.verb] }));
 
 export async function sceneBatchSelected(
   _action: unknown,
