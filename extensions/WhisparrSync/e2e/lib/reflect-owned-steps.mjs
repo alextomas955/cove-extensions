@@ -15,10 +15,9 @@ import {
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect } from "./connected-fixture.mjs";
 import { monitoredMenu, visit } from "./steps.mjs";
-import { ownedFileRows } from "./whisparr-sync-fixtures.mjs";
+import { changeMediaManagement, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
-const MEDIA_MANAGEMENT_PATH = "/api/v5/config/mediamanagement";
 const NAMING_PATH = "/api/v5/config/naming";
 
 // The naming members the instance states its renaming of a movie row under, one per kind of row the
@@ -32,31 +31,16 @@ const JOB_BUDGET_MS = 120_000;
 /**
  * Turns the instance's hard-link setting on or off.
  *
- * A spec turning it on is one whose outcome is decided by the path rather than by the setting. The
- * whole resource is read and written back with one member changed: these config routes REPLACE what
- * they are sent, so a body carrying only the one flag would blank the rest.
+ * A spec turning it on is one whose outcome is decided by the path rather than by the setting.
  */
 export async function setHardLinks(instance, on) {
-  const current = await instance.get(MEDIA_MANAGEMENT_PATH);
-  if (current.status !== 200) {
-    throw new Error(
-      `setHardLinks: GET ${MEDIA_MANAGEMENT_PATH} answered ${String(current.status)}, so the setting this verb reads could not be arranged`,
-    );
-  }
-  const written = await instance.put(MEDIA_MANAGEMENT_PATH, {
-    ...current.json,
+  const reported = await changeMediaManagement(instance, {
     [HARD_LINK_SETTING]: on,
     enableMediaInfo: false,
   });
-  if (written.status >= 300) {
+  if (reported[HARD_LINK_SETTING] !== on) {
     throw new Error(
-      `setHardLinks: PUT ${MEDIA_MANAGEMENT_PATH} answered ${String(written.status)}: ${String(written.text).slice(0, 300)}`,
-    );
-  }
-  const read = await instance.get(MEDIA_MANAGEMENT_PATH);
-  if (read.json?.[HARD_LINK_SETTING] !== on) {
-    throw new Error(
-      `setHardLinks: the instance reports ${HARD_LINK_SETTING}=${JSON.stringify(read.json?.[HARD_LINK_SETTING])} after being asked for ${String(on)}, so the run below is not the one the spec names`,
+      `setHardLinks: the instance reports ${HARD_LINK_SETTING}=${JSON.stringify(reported[HARD_LINK_SETTING])} after being asked for ${String(on)}, so the run below is not the one the spec names`,
     );
   }
 }
