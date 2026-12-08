@@ -79,6 +79,9 @@ that appears.
 
 Nothing is retried. One press is one request.
 
+Search now works on a scene your Whisparr holds whether or not it monitors it. A search in a
+selection is narrower: it covers only the selected scenes your Whisparr monitors.
+
 ### There is no separate control for better files
 
 A monitored scene already takes better files up to its cutoff on its own. Search now is how you ask
@@ -105,15 +108,14 @@ point that it could send instead.
 A control that cannot act is disabled and carries its own reason. Hover it, or read it with a screen
 reader, and the reason is the second half of the control's name. Cove gives one reason, not several.
 
-| What you read                                                                                                   | When                                                                 |
-| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Whisparr already holds this scene, so there is nothing to add.                                                  | On Add, once your Whisparr holds the scene.                          |
-| Whisparr has no entry for this scene, so there is nothing to monitor. Add it first.                             | On Monitor, while your Whisparr has no entry.                        |
-| Whisparr has no entry for this scene, so there is nothing to search for. Add it first.                          | On Search now, while your Whisparr has no entry.                     |
-| Whisparr only looks for a scene it is monitoring, so nothing was sent. Monitor it first.                        | On Search now, on a scene your Whisparr holds and is not monitoring. |
-| This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene.                |
-| Cove could not read what Whisparr monitors for this. That is not the same as Whisparr monitoring nothing.       | On all four, while the state is unknown.                             |
-| Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.                      |
+| What you read                                                                                                   | When                                                  |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Whisparr already holds this scene, so there is nothing to add.                                                  | On Add, once your Whisparr holds the scene.           |
+| Whisparr has no entry for this scene, so there is nothing to monitor. Add it first.                             | On Monitor, while your Whisparr has no entry.         |
+| Whisparr has no entry for this scene, so there is nothing to search for. Add it first.                          | On Search now, while your Whisparr has no entry.      |
+| This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene. |
+| Cove could not read what Whisparr monitors for this. That is not the same as Whisparr monitoring nothing.       | On all four, while the state is unknown.              |
+| Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.       |
 
 A press that fails states its reason beneath the controls. The controls return to pressable, so you
 can fix the instance and press again. After a refused Add, Add stays unavailable with the same reason

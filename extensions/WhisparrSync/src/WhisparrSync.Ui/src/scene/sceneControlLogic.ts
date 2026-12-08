@@ -27,7 +27,6 @@ import {
   SCENE_SEARCH,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NEEDS_AN_ENTRY,
-  SCENE_SEARCH_NEEDS_MONITORING,
   severalLinksFromTheInstanceSource,
   STOP_MONITORING_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
@@ -169,7 +168,7 @@ const REASON_IN: Record<WhisparrEntityState, Record<SceneControlKey, string | nu
   unmonitored: {
     add: SCENE_IS_ALREADY_IN_WHISPARR,
     monitor: null,
-    search: SCENE_SEARCH_NEEDS_MONITORING,
+    search: null,
     exclude: null,
   },
   monitored: {

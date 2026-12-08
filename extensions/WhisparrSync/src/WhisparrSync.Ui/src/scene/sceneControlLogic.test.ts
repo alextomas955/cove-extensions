@@ -20,7 +20,6 @@ import {
   SCENE_SEARCH,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NEEDS_AN_ENTRY,
-  SCENE_SEARCH_NEEDS_MONITORING,
   STOP_MONITORING_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
@@ -113,14 +112,9 @@ describe("a scene the instance does not hold", () => {
 });
 
 describe("a scene the instance holds and is not monitoring", () => {
-  it("puts the accent fill on monitor and stops the search for want of monitoring", () => {
+  it("puts the accent fill on monitor and leaves the search open", () => {
     expect(primaries("unmonitored")).toEqual(["monitor"]);
-    expect(reasons("unmonitored")).toEqual([
-      SCENE_IS_ALREADY_IN_WHISPARR,
-      null,
-      SCENE_SEARCH_NEEDS_MONITORING,
-      null,
-    ]);
+    expect(reasons("unmonitored")).toEqual([SCENE_IS_ALREADY_IN_WHISPARR, null, null, null]);
   });
 });
 
