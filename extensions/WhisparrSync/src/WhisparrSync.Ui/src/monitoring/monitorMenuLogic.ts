@@ -95,7 +95,7 @@ export interface MonitorMenu {
 }
 
 /** How one refusal kind reads, and whether it leaves anything to offer. */
-export interface MonitorRefusal {
+interface MonitorRefusal {
   /** The specified sentence, or null where nothing was refused. */
   readonly sentence: string | null;
   /**
@@ -247,7 +247,7 @@ const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL)
  *
  * @param about the entity the refusal is about, and the source its answer named
  */
-export function describeMonitorRefusal(
+function describeMonitorRefusal(
   kind: MonitorRefusalKind,
   about: Pick<EntityMonitoringView, "kind" | "source">,
 ): MonitorRefusal {
@@ -276,24 +276,11 @@ export function marksTheBackCatalogue(item: MonitorMenuItem): boolean {
   return item.item === "monitor" || (item.item === "scope" && item.scope === "allScenes");
 }
 
-/** What `reason` states at the control when reflect owned linked nothing. */
-export function describeReflectOwnedSkip(reason: ReflectOwnedSkip): string {
-  return REFLECT_OWNED_SKIP_SENTENCE[reason];
-}
-
-/**
- * What `kind` states beneath the control, or null where it states nothing there.
- *
- * The same flag decides both surfaces. A refusal that leaves nothing to offer speaks in the
- * control's own name and is silent here, so the two cannot disagree about where a reason is given.
- */
-export function refusalNoticeFor(kind: MonitorRefusalKind): string | null {
-  const refusal = REFUSALS[kind];
-  return refusal.leavesNothingToOffer ? null : refusal.sentence;
-}
-
 /**
  * The one sentence beneath the control after the last gesture, or null where there is none.
+ *
+ * A refusal that leaves nothing to offer speaks in the control's own name and is silent here. The
+ * same flag decides both surfaces, so the two cannot disagree about where a reason is given.
  *
  * The precedence is over the sentences rather than over the inputs, which is what keeps a healthy
  * answer from silencing a skip: `none` is a refusal kind and is what every healthy read answers, so
@@ -312,9 +299,10 @@ export function controlNotice({
   skip: ReflectOwnedSkip | null;
 }): string | null {
   if (failed) return ACTION_DID_NOT_REACH_WHISPARR;
-  const refused = refusal === null ? null : refusalNoticeFor(refusal);
+  const refused =
+    refusal === null || REFUSALS[refusal].leavesNothingToOffer ? null : REFUSALS[refusal].sentence;
   if (refused !== null) return refused;
-  return skip === null ? null : describeReflectOwnedSkip(skip);
+  return skip === null ? null : REFLECT_OWNED_SKIP_SENTENCE[skip];
 }
 
 /**

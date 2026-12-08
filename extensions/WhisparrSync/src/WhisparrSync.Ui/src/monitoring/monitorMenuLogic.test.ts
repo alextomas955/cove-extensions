@@ -21,11 +21,8 @@ import {
   bulkMonitorActions,
   controlNotice,
   controlUnavailability,
-  describeMonitorRefusal,
-  describeReflectOwnedSkip,
   marksTheBackCatalogue,
   monitorMenu,
-  refusalNoticeFor,
   routeFor,
   type MonitorMenu,
   type MonitorMenuItem,
@@ -213,22 +210,13 @@ describe("a performer", () => {
 describe("one refusal, one sentence", () => {
   it("gives every kind the wire enum carries exactly one sentence, or none for a refusal that is not one", () => {
     for (const kind of MONITOR_REFUSAL_KINDS) {
-      const sentence = describeMonitorRefusal(kind, { kind: "studio", source: null }).sentence;
+      const sentence = monitorMenu(view({ kind: "studio", refusal: kind }), false).reason;
       if (kind === "none") {
         expect(sentence).toBeNull();
       } else {
         expect(typeof sentence, kind).toBe("string");
         expect((sentence ?? "").length, kind).toBeGreaterThan(0);
       }
-    }
-  });
-
-  it("states the kind the server chose and never a second reason beside it", () => {
-    for (const kind of MONITOR_REFUSAL_KINDS) {
-      const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false);
-      expect(menu.reason, kind).toBe(
-        describeMonitorRefusal(kind, { kind: "studio", source: null }).sentence,
-      );
     }
   });
 
@@ -281,11 +269,13 @@ describe("one refusal, one sentence", () => {
 
 describe("which refusal speaks beneath the control, and which speaks at it", () => {
   it("gives a notice to every kind that leaves something to offer, and to no other", () => {
+    const noticeFor = (refusal: MonitorRefusalKind) =>
+      controlNotice({ failed: false, refusal, skip: null });
     for (const kind of MONITOR_REFUSAL_KINDS) {
-      expect(refusalNoticeFor(kind), kind).toBe(EXPECTED_NOTICE[kind]);
+      expect(noticeFor(kind), kind).toBe(EXPECTED_NOTICE[kind]);
     }
 
-    const speaking = MONITOR_REFUSAL_KINDS.filter((kind) => refusalNoticeFor(kind) !== null);
+    const speaking = MONITOR_REFUSAL_KINDS.filter((kind) => noticeFor(kind) !== null);
     expect(speaking).toHaveLength(7);
     expect([...speaking].sort()).toEqual([
       "answerTooLargeToRead",
@@ -300,33 +290,34 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
 
   it("speaks this extension's own read bound as this extension's, not as Whisparr declining", () => {
     expect(
-      describeMonitorRefusal("answerTooLargeToRead", { kind: "studio", source: null }).sentence,
+      monitorMenu(view({ kind: "studio", refusal: "answerTooLargeToRead" }), false).reason,
     ).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
-    expect(refusalNoticeFor("answerTooLargeToRead")).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
+    expect(controlNotice({ failed: false, refusal: "answerTooLargeToRead", skip: null })).toBe(
+      INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+    );
   });
 
   it("speaks an absent entry as an absence, not as Whisparr declining", () => {
     expect(
-      describeMonitorRefusal("instanceHoldsNoSuchEntity", { kind: "studio", source: null })
-        .sentence,
+      monitorMenu(view({ kind: "studio", refusal: "instanceHoldsNoSuchEntity" }), false).reason,
     ).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
-    expect(refusalNoticeFor("instanceHoldsNoSuchEntity")).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
+    expect(controlNotice({ failed: false, refusal: "instanceHoldsNoSuchEntity", skip: null })).toBe(
+      INSTANCE_HOLDS_NO_SUCH_ENTRY,
+    );
   });
 
   it("reads a failure ahead of a refusal notice, and a refusal notice ahead of a skip", () => {
-    const skips: readonly (ReflectOwnedSkip | null)[] = [
-      "hardLinksOff",
-      "hardLinkSettingUnreadable",
-      null,
-    ];
+    const skipSentence = new Map<ReflectOwnedSkip | null, string | null>([
+      ["hardLinksOff", REFLECT_OWNED_SKIPPED],
+      ["hardLinkSettingUnreadable", REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE],
+      [null, null],
+    ]);
 
     for (const failed of [true, false]) {
-      for (const skip of skips) {
+      for (const [skip, sentence] of skipSentence) {
         for (const refusal of [...MONITOR_REFUSAL_KINDS, null]) {
           const notice = refusal === null ? null : EXPECTED_NOTICE[refusal];
-          const expected = failed
-            ? ACTION_DID_NOT_REACH_WHISPARR
-            : (notice ?? (skip === null ? null : describeReflectOwnedSkip(skip)));
+          const expected = failed ? ACTION_DID_NOT_REACH_WHISPARR : (notice ?? sentence);
 
           expect(
             controlNotice({ failed, refusal, skip }),
@@ -342,10 +333,10 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
   // carries.
   it("falls through to the skip where the refusal's own notice is null", () => {
     expect(controlNotice({ failed: false, refusal: "none", skip: "hardLinksOff" })).toBe(
-      describeReflectOwnedSkip("hardLinksOff"),
+      REFLECT_OWNED_SKIPPED,
     );
     expect(controlNotice({ failed: false, refusal: "notConfigured", skip: "hardLinksOff" })).toBe(
-      describeReflectOwnedSkip("hardLinksOff"),
+      REFLECT_OWNED_SKIPPED,
     );
   });
 });
@@ -434,12 +425,12 @@ describe("the verbs this build carries out", () => {
   });
 
   it("states one sentence per skip reason", () => {
-    expect(describeReflectOwnedSkip("hardLinksOff")).toBe(REFLECT_OWNED_SKIPPED);
-    expect(describeReflectOwnedSkip("hardLinkSettingUnreadable")).toBe(
-      REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE,
-    );
-    expect(describeReflectOwnedSkip("renamingOn")).toBe(REFLECT_OWNED_SKIPPED_RENAMING_ON);
-    expect(describeReflectOwnedSkip("renameSettingUnreadable")).toBe(
+    const noticeFor = (skip: ReflectOwnedSkip) =>
+      controlNotice({ failed: false, refusal: null, skip });
+    expect(noticeFor("hardLinksOff")).toBe(REFLECT_OWNED_SKIPPED);
+    expect(noticeFor("hardLinkSettingUnreadable")).toBe(REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE);
+    expect(noticeFor("renamingOn")).toBe(REFLECT_OWNED_SKIPPED_RENAMING_ON);
+    expect(noticeFor("renameSettingUnreadable")).toBe(
       REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE,
     );
   });
