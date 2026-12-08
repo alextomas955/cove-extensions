@@ -52,8 +52,6 @@ function show(read: AsyncRead, view: ImportBannerView | null) {
     blocks: within(container).queryAllByRole("alert"),
     rootLines: container.querySelectorAll('[role="alert"] > ul > li'),
     text: container.textContent,
-    pathsUnder: (index: number) =>
-      container.querySelectorAll(`[role="alert"] > ul > li:nth-child(${String(index + 1)}) ul li`),
   };
 }
 
@@ -91,14 +89,6 @@ test("two roots produce ONE block holding one line each", () => {
   expect(view.text).toContain(IMPORTS_UNREADABLE);
   expect(view.text).toContain("/whisparr-media");
   expect(view.text).toContain("/whisparr-elsewhere");
-});
-
-test("a root with more recorded paths than the bound still lists three", () => {
-  const view = show(ANSWERED, viewOf(lineFor("/whisparr-media", 9, 6)));
-
-  expect(view.pathsUnder(0).length).toBe(3);
-  expect(view.text).toContain("/whisparr-media/0.mp4");
-  expect(view.text).not.toContain("/whisparr-media/3.mp4");
 });
 
 test("each path names its own cause", () => {

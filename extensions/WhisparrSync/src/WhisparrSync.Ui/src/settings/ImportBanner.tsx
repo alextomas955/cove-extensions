@@ -17,7 +17,6 @@ import {
   hasAnythingToSay,
   headingFor,
   passedOverLine,
-  pathsShownFor,
 } from "./importBannerLogic";
 
 export interface ImportBannerProps {
@@ -57,7 +56,7 @@ export function ImportBanner({ read, view, now }: Readonly<ImportBannerProps>) {
                     <li key={line.root} className="space-y-1">
                       <p className="text-sm text-foreground">{headingFor(line)}</p>
                       <ul className="list-none space-y-1">
-                        {pathsShownFor(line).map((path) => (
+                        {line.newestPaths.map((path) => (
                           <li key={path.path} className="text-xs text-secondary">
                             {/* Two blocks rather than one line: a path can contain spaces, so a
                                 space does not read as a boundary between it and the cause. */}

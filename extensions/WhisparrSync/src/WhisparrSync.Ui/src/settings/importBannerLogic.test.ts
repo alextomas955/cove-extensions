@@ -6,10 +6,8 @@ import {
   bannerLines,
   hasAnythingToSay,
   headingFor,
-  NEWEST_PATHS_SHOWN,
   NO_REPORTED_ROOT,
   passedOverLine,
-  pathsShownFor,
 } from "./importBannerLogic";
 
 function lineFor(root: string, count: number, paths: number): ImportBannerRootLine {
@@ -120,22 +118,5 @@ describe("how a root's line is headed", () => {
   it("agrees with the count for one file", () => {
     expect(headingFor(lineFor("/whisparr-media", 1, 1))).toContain("1 file ");
     expect(headingFor(lineFor(NO_REPORTED_ROOT, 1, 1))).toContain("1 file ");
-  });
-});
-
-describe("how many paths a line lists", () => {
-  it("lists them all while there are no more than the bound", () => {
-    expect(pathsShownFor(lineFor("/whisparr-media", 2, 2))).toHaveLength(2);
-  });
-
-  it("lists the bound and no more when handed a longer list", () => {
-    const shown = pathsShownFor(lineFor("/whisparr-media", 9, 9));
-
-    expect(shown).toHaveLength(NEWEST_PATHS_SHOWN);
-    expect(shown.map((path) => path.path)).toEqual([
-      "/whisparr-media/0.mp4",
-      "/whisparr-media/1.mp4",
-      "/whisparr-media/2.mp4",
-    ]);
   });
 });

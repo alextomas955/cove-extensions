@@ -17,14 +17,6 @@ import { describeInstant } from "./relativeTimeLogic";
  */
 export const NO_REPORTED_ROOT = "";
 
-/**
- * How many of a root's paths this surface lists.
- *
- * Transcribed by hand from the bound the stored aggregate keeps, so this surface caps its own
- * output whatever it is handed.
- */
-export const NEWEST_PATHS_SHOWN = 3;
-
 // Total by type, so a cause added to the wire enum fails the build instead of compiling silently.
 export const CAUSE_SENTENCES: Record<ImportRefusalCause, string> = {
   notFoundUnderAnyRoot: IMPORT_CAUSE_NOT_FOUND,
@@ -72,8 +64,4 @@ export function headingFor(line: ImportBannerRootLine): string {
   return line.root === NO_REPORTED_ROOT
     ? importRefusalsWithNoReportedRootSentence(line.countSinceLastSuccess)
     : importRefusalsUnderRootSentence(line.root, line.countSinceLastSuccess);
-}
-
-export function pathsShownFor(line: ImportBannerRootLine): ImportBannerRootLine["newestPaths"] {
-  return line.newestPaths.slice(0, NEWEST_PATHS_SHOWN);
 }
