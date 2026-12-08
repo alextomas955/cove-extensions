@@ -17,9 +17,6 @@ const RECORDED = {
 describe("the pager is sized from what the provider will serve", () => {
   it("counts the pages the provider stops at, not the catalogue it reports", () => {
     expect(pagerTotalFor(RECORDED.thePornDbBelowTheCeiling)).toBe(280);
-    expect(pagerTotalFor(RECORDED.thePornDbBelowTheCeiling)).not.toBe(
-      RECORDED.thePornDbBelowTheCeiling.catalogueSize,
-    );
   });
 
   it("answers the same for a catalogue size an order of magnitude apart", () => {

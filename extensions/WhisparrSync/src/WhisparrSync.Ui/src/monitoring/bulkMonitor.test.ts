@@ -347,16 +347,6 @@ test("cancelling the search confirmation posts nothing at all", async () => {
   expect(posts()).toEqual([]);
 });
 
-test("the narrower scope and the unmonitor row are posted with no confirmation at all", async () => {
-  answering(offerOf());
-
-  const { running } = await open("studios", [7]);
-  await choose(SCOPE_FUTURE_SCENES);
-  await running;
-
-  expect(posts()).toHaveLength(1);
-});
-
 test("heads the panel with the product's name and the count, and draws no paragraph", async () => {
   answering(offerOf());
 

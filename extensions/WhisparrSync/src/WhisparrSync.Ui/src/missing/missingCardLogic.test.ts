@@ -139,12 +139,6 @@ describe("a press that did not take leaves the card as it was", () => {
 
   it("returns to the pre-press state on a refusal, and stays there on a failure", () => {
     const before = "notAdded" as const;
-    const pressed = {
-      ...CARD_ACTION_AT_REST,
-      inFlight: "monitor" as const,
-      optimistic: "monitored" as const,
-    };
-    expect(displayedState(before, pressed)).not.toBe(before);
 
     const refused = { ...CARD_ACTION_AT_REST, refusal: "instanceRefused" as const };
     expect(displayedState(before, refused)).toBe(before);

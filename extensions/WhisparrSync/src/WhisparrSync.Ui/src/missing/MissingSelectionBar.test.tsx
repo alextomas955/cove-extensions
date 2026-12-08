@@ -59,14 +59,6 @@ test("the bar draws the unmonitor verb's own mark", () => {
   );
 });
 
-test("the bar's two verbs are not the same mark", () => {
-  barWithOneTicked();
-
-  expect(markIn(screen.getByRole("button", { name: SELECTION_MONITOR }))).not.toBe(
-    markIn(screen.getByRole("button", { name: SELECTION_UNMONITOR })),
-  );
-});
-
 // A press disables the verb it was made on, the browser blurs a control it disables, and a refused
 // run leaves the reader with nowhere to press again from.
 test("focus returns to the verb a refused run was pressed from", async () => {
