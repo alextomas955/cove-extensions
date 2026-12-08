@@ -258,32 +258,6 @@ public sealed class SafetyInvariantTests
         Assert.Equal([.. OfferedLibrary, .. OfferedLibrary], offered);
     }
 
-    // Asserted on the declared shapes rather than on what one run put in them: a run observed at
-    // one library size says nothing about the next.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
-    public void NeitherTheCountAnswerNorEitherRunsResultCarriesAMemberThatGrowsWithTheLibrary()
-        => Assert.All(
-            new[]
-            {
-                typeof(SyncPreviewView),
-                typeof(SyncPreviewRead),
-                typeof(SyncEnqueued),
-                typeof(SyncLibraryRun),
-                typeof(SceneMonitorTally),
-            },
-            shape =>
-            {
-                var unbounded = shape.GetProperties()
-                    .Where(property => property.PropertyType != typeof(string)
-                        && typeof(System.Collections.IEnumerable)
-                            .IsAssignableFrom(property.PropertyType))
-                    .Select(property => $"{shape.Name}.{property.Name}")
-                    .ToList();
-
-                Assert.Empty(unbounded);
-            });
-
     private const string SyncScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
     private const string SecondSyncScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";

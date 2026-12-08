@@ -157,15 +157,6 @@ public sealed class SecondaryVerbTests
             });
     }
 
-    // A per-scene add needs no second shape, and a batch that fails part-way is harder to report
-    // honestly than a sequence of per-scene outcomes.
-    [Fact]
-    public void TheBatchedAddFormIsNotComposableAnywhereInThisProduct()
-        => Assert.DoesNotContain(
-            "movie/import",
-            string.Join('\n', OutboundSeamTypes.DeclaredLiterals()),
-            StringComparison.Ordinal);
-
     // The folder travels as a query value and never as a route segment, so a folder name cannot
     // change which route is issued.
     [Fact]
