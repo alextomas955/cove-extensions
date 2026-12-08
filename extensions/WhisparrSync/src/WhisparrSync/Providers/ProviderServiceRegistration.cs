@@ -1,7 +1,6 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
@@ -12,8 +11,6 @@ internal static class ProviderServiceRegistration
 {
     internal static IServiceCollection AddMissingProviders(this IServiceCollection services)
     {
-        ArgumentNullException.ThrowIfNull(services);
-
         // Scoped: the host configuration is read per request, so a source the host is reconfigured
         // to is picked up without the container being rebuilt.
         services.AddScoped(
@@ -33,7 +30,7 @@ internal static class ProviderServiceRegistration
                 provider.GetRequiredService<ProviderEndpointPort>(),
                 provider.GetRequiredService<OptionsStore>(),
                 provider.GetRequiredService<ProviderPacer>(),
-                provider.GetService<ILogger<StashDbCatalogue>>() as ILogger ?? NullLogger.Instance));
+                provider.GetRequiredService<ILogger<StashDbCatalogue>>()));
 
         services
             .AddHttpClient<ThePornDbCatalogue>(client =>
@@ -44,8 +41,7 @@ internal static class ProviderServiceRegistration
                 provider.GetRequiredService<ProviderEndpointPort>(),
                 provider.GetRequiredService<OptionsStore>(),
                 provider.GetRequiredService<ProviderPacer>(),
-                provider.GetService<ILogger<ThePornDbCatalogue>>() as ILogger
-                    ?? NullLogger.Instance));
+                provider.GetRequiredService<ILogger<ThePornDbCatalogue>>()));
 
         // The seam itself is not registered: a catalogue is asked for by source rather than
         // injected, so no call site can hold one before the instance's source has been read.
