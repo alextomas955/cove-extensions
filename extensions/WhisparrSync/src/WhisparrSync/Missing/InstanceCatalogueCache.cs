@@ -66,9 +66,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         }
     }
 
-    // The instance's own list for one entity, answered from the slot where it holds that list. The
-    // read raises where no whole answer arrived, so the failure is contained here and answered as not
-    // reached.
+    // The instance's own list for one entity, answered from the slot where it holds that list.
     internal async Task<WhisparrEntityCatalogue> ReadAsync(
         WhisparrBinding binding,
         IWhisparrClient instance,
@@ -83,10 +81,31 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
             return WhisparrEntityCatalogue.Listing(held);
         }
 
-        WhisparrEntityCatalogue answered;
+        var answered = await ReadUnheldAsync(instance, kind, foreignId, log, ct).ConfigureAwait(false);
+        if (answered.Scenes is { } scenes)
+        {
+            Hold(binding, source, kind, foreignId, scenes);
+        }
+
+        return answered;
+    }
+
+    // The instance's own list as it stands now, past the slot and without filling it. A run that
+    // writes decides what to flip from this: a held copy can predate a row the instance gained
+    // since. What a writer read predates its own writes, so it is not held for a page to draw from.
+    //
+    // The read raises where no whole answer arrived, so the failure is contained here and answered
+    // as not reached.
+    internal static async Task<WhisparrEntityCatalogue> ReadUnheldAsync(
+        IWhisparrClient instance,
+        WhisparrEntityKind kind,
+        string foreignId,
+        ILogger log,
+        CancellationToken ct)
+    {
         try
         {
-            answered = await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false);
+            return await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false);
         }
         catch (Exception failure) when (
             failure is HttpRequestException or IOException
@@ -95,13 +114,6 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
             WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
         }
-
-        if (answered.Scenes is { } scenes)
-        {
-            Hold(binding, source, kind, foreignId, scenes);
-        }
-
-        return answered;
     }
 
     /// <summary>Drops what is held, so the next read reaches the instance.</summary>

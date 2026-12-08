@@ -167,7 +167,8 @@ public sealed partial class WhisparrSync
     }
 
     // The marker for a run that flips flags on rows the instance already holds. The rows come from
-    // the entity's own catalogue, read once for the whole run and held by provider id, so the run
+    // the entity's own catalogue as the instance holds it when the run starts, not from the copy the
+    // page was drawn from. It is read once for the whole run and kept by provider id, so the run
     // costs one catalogue read plus one write per scene rather than a read per scene.
     //
     // A scene the rows name none for goes to whereNoRow, and is passed over where the caller has
@@ -196,8 +197,8 @@ public sealed partial class WhisparrSync
             return null;
         }
 
-        var catalogue = await services.GetRequiredService<InstanceCatalogueCache>()
-            .ReadAsync(target.Binding, target.Instance, source, owning, foreignId, _log, runCt)
+        var catalogue = await InstanceCatalogueCache
+            .ReadUnheldAsync(target.Instance, owning, foreignId, _log, runCt)
             .ConfigureAwait(false);
         if (catalogue.Scenes is not { } scenes)
         {

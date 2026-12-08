@@ -309,6 +309,31 @@ public sealed class MissingMonitorAllTests
             FlipsIn(host).Count);
     }
 
+    // The reader draws the tab, then Whisparr gains a row for every scene before the held copy
+    // expires. An add for a scene Whisparr already holds is turned down, so a run that marked from
+    // the held copy would leave every one of them unmonitored.
+    [Fact]
+    public async Task TheRunFlipsRowsWhisparrGainedSinceTheTabWasDrawn()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, _ => 0);
+        AnsweringThePageReads(host);
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await GridScenesAsync(host, "studio", studioId, query: null);
+        HoldingRows(host, at => 900 + at);
+        await MonitorAllAsync(host, "studio", studioId);
+        var offered = await RunAndReadOfferedAsync(host);
+
+        Assert.Equal(Catalogue, FlipsIn(host).Count);
+        Assert.Empty(offered);
+    }
+
     // A run the instance turned down everywhere is not a completion: reported as one, a reader is
     // told their gesture landed.
     [Fact]
