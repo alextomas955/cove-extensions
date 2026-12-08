@@ -10,7 +10,6 @@ import { deriveState, type WhisparrEntityState } from "../common/ui/stateVocabul
 import type { LibraryCardKind } from "../wire";
 import { badgeChipFor } from "./badgeChipLogic";
 import { NotLinkedChip } from "./NotLinkedChip";
-import { BADGE_STRIP_CLASS } from "./libraryClasses";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useCardStatus } from "./useCardStatus";
 
@@ -30,7 +29,8 @@ export function CardStatusBadge({
   }
 
   return (
-    <div className={BADGE_STRIP_CLASS}>
+    // The padding is the card body's own, so the badge's left edge lines up with the title above it.
+    <div className="flex items-center gap-1.5 border-t border-border/50 px-2.5 py-1.5">
       {chip === "working" ? (
         <WorkingChip />
       ) : chip === "notLinked" ? (
