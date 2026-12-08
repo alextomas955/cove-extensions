@@ -36,8 +36,8 @@ internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options
             yield break;
         }
 
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var namespaced = IdentityEndpoint.PreferredFor(source, stored.MetadataProviderEndpoints);
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct)
+            .ConfigureAwait(false);
 
         var carried = rows
             .AsNoTracking()
@@ -49,8 +49,7 @@ internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options
 
         await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
         {
-            if (EndpointMatchGuard.SameSource(row.Endpoint, namespaced)
-                && !string.IsNullOrWhiteSpace(row.RemoteId))
+            if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             {
                 yield return row.RemoteId;
             }

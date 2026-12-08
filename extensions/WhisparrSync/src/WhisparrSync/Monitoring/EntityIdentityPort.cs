@@ -23,8 +23,8 @@ internal sealed class EntityIdentityPort(DbContext db, OptionsStore options) : I
             return IdentityResolution.Unmatched;
         }
 
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var namespaced = IdentityEndpoint.PreferredFor(source, stored.MetadataProviderEndpoints);
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct)
+            .ConfigureAwait(false);
 
         var carried = await rows.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
 
@@ -33,8 +33,7 @@ internal sealed class EntityIdentityPort(DbContext db, OptionsStore options) : I
         // treats as identified as carrying none. Distinct values rather than matching rows: two
         // spellings of one source carrying the same identifier are no ambiguity.
         var named = carried
-            .Where(row => EndpointMatchGuard.SameSource(row.Endpoint, namespaced)
-                && !string.IsNullOrWhiteSpace(row.RemoteId))
+            .Where(row => IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             .Select(row => row.RemoteId)
             .Distinct(StringComparer.Ordinal)
             .Take(2)

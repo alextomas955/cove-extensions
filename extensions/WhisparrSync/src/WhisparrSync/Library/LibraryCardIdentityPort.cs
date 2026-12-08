@@ -119,8 +119,8 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
     private async Task<Dictionary<int, IReadOnlyList<string>>> NamedIn(
         IReadOnlyList<int> wanted, MetadataSource source, CancellationToken ct)
     {
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var namespaced = IdentityEndpoint.PreferredFor(source, stored.MetadataProviderEndpoints);
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct)
+            .ConfigureAwait(false);
 
         var carried = await db.Set<VideoRemoteId>()
             .AsNoTracking()
@@ -130,8 +130,7 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
             .ConfigureAwait(false);
 
         return carried
-            .Where(row => EndpointMatchGuard.SameSource(row.Endpoint, namespaced)
-                && !string.IsNullOrWhiteSpace(row.RemoteId))
+            .Where(row => IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             .GroupBy(row => row.VideoId)
             .ToDictionary(
                 rows => rows.Key,
