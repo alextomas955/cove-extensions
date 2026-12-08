@@ -68,13 +68,12 @@ public sealed partial class WhisparrSync
             return refused;
         }
 
-        var parameters = SceneBatchJob.Encode(verb, coveIds);
         var caller = EntityAuthorization.Snapshot(principal.Current);
 
         var jobId = jobs.Enqueue(
             OwnJobTypePrefix + SceneBatchJob.JobId,
             $"[{Name}] Scenes, {coveIds.Length} selected",
-            (progress, ct) => RunSceneBatchAsync(parameters, caller, scopes, progress, ct),
+            (progress, ct) => RunSceneBatchAsync(verb, coveIds, caller, scopes, progress, ct),
             exclusive: true);
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
@@ -85,29 +84,24 @@ public sealed partial class WhisparrSync
     private static int BoundFor(SceneBatchVerb verb)
         => verb == SceneBatchVerb.Search ? MaxSceneSearchIdsPerRequest : MaxEntityIdsPerRequest;
 
-    // The parameters are decoded tolerantly, so a run nobody can read does nothing rather than
-    // faulting inside the host's job runner. Cancellation is rethrown after the summary is written,
-    // so the host classifies the run as cancelled while the reader is still told what it managed to
-    // do.
+    // Cancellation is rethrown after the summary is written, so the host classifies the run as
+    // cancelled while the reader is still told what it managed to do.
     private async Task RunSceneBatchAsync(
-        IReadOnlyDictionary<string, string> parameters,
+        SceneBatchVerb verb,
+        int[] coveIds,
         CovePrincipal? caller,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var batch = SceneBatchJob.Decode(parameters);
-
         var target = new BatchTarget();
 
         // Read on the first scene an add, a monitor or a search reaches, and kept for the rest.
         SceneExclusionReading? exclusions = null;
 
-        var run = batch.Verb is { } verb
-            ? await SceneBatchJob.RunAsync(
-                    batch.CoveIds, scopes, ReachAsync, ActOnOneAsync, progress, ct)
-                .ConfigureAwait(false)
-            : SceneBatchJob.Untaken;
+        var run = await SceneBatchJob.RunAsync(
+                coveIds, scopes, ReachAsync, ActOnOneAsync, progress, ct)
+            .ConfigureAwait(false);
 
         // The host's progress carries no summary field, so the run's one line rides the final
         // report's sub-task.
@@ -138,7 +132,7 @@ public sealed partial class WhisparrSync
             if (verb is SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search)
             {
                 exclusions ??= await ReadSelectionExclusionsAsync(
-                    batch.CoveIds, resolved, sceneCards, whisparr.Log, sceneCt)
+                    coveIds, resolved, sceneCards, whisparr.Log, sceneCt)
                     .ConfigureAwait(false);
             }
 

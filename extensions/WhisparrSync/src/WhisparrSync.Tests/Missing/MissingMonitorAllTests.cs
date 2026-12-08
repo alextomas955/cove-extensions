@@ -217,8 +217,12 @@ public sealed class MissingMonitorAllTests
         Assert.True(drawn.Count < Catalogue, "the search narrowed nothing");
     }
 
-    [Fact]
-    public async Task AnUnnarrowedRunReachesEveryPage()
+    // A blank narrowing is no narrowing: a run carrying it would mark only the scenes whose title
+    // holds the blank.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("q=%20%20&filters=%20")]
+    public async Task AnUnnarrowedRunReachesEveryPage(string? query)
     {
         await using var host = await HostOverAsync(PagedCatalogue());
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
@@ -226,7 +230,7 @@ public sealed class MissingMonitorAllTests
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
-        await MonitorAllAsync(host, "studio", studioId);
+        await MonitorAllAsync(host, "studio", studioId, query);
         var offered = await RunAndReadOfferedAsync(host);
 
         Assert.Equal(Catalogue, offered.Count);
@@ -443,41 +447,5 @@ public sealed class MissingMonitorAllTests
         Assert.Equal(
             "1 monitored, 0 already monitored, 84 refused.",
             Assert.Single(progress.Reports).SubTask);
-    }
-
-    [Fact]
-    public void ARunRoundTripsItsEntityAndItsNarrowing()
-    {
-        var decoded = MissingMonitorAllJob.Decode(
-            MissingMonitorAllJob.Encode(
-                WhisparrEntityKind.Performer, 41, "pool", "year:2024"));
-
-        Assert.Equal(WhisparrEntityKind.Performer, decoded.Kind);
-        Assert.Equal(41, decoded.CoveId);
-        Assert.Equal("pool", decoded.TitleSearch);
-        Assert.Equal("year:2024", decoded.Filters);
-    }
-
-    [Fact]
-    public void AMapNothingCanBeReadOutOfNamesNoKind()
-    {
-        Assert.Null(MissingMonitorAllJob.Decode(null).Kind);
-        Assert.Null(
-            MissingMonitorAllJob.Decode(
-                new Dictionary<string, string>(StringComparer.Ordinal)).Kind);
-        Assert.Null(
-            MissingMonitorAllJob.Decode(
-                new Dictionary<string, string>(StringComparer.Ordinal) { ["kind"] = "episode" })
-                .Kind);
-    }
-
-    [Fact]
-    public void AnUnnarrowedRunCarriesNoNarrowing()
-    {
-        var decoded = MissingMonitorAllJob.Decode(
-            MissingMonitorAllJob.Encode(WhisparrEntityKind.Studio, 7, null, "  "));
-
-        Assert.Null(decoded.TitleSearch);
-        Assert.Null(decoded.Filters);
     }
 }

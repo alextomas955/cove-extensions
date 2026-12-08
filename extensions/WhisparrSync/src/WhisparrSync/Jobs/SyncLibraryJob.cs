@@ -10,10 +10,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Jobs;
 
-/// <summary>What one enqueued library run was asked for.</summary>
-/// <remarks>Which instance the run offers to is resolved when the run starts, not from here.</remarks>
-public sealed record SyncLibraryBatch(bool AlsoMonitor);
-
 // The scene pass's tree: the step that builds one entity's folder, the library roots a tree can sit
 // at the top of, and the entity's own files under one of them.
 internal sealed record TreeAiming(
@@ -61,37 +57,14 @@ internal sealed class LinkTally
     internal void Add(ReflectOwnedRun part) => Total = Total.Plus(part);
 }
 
-/// <summary>
-/// The library run's id, its (de)serialization onto the host's string-only parameter map, and the
-/// elevation the streamed scene loop runs inside.
-/// </summary>
+/// <summary>The library run's id and the elevation the streamed scene loop runs inside.</summary>
 public static class SyncLibraryJob
 {
     public const string JobId = "sync-library";
 
-    private const string AlsoMonitorKey = "alsoMonitor";
-
     // Its own sentence, not the planner's: a run that reached no instance is a different fact from
     // a library carrying no identifier.
     internal const string NoInstanceLine = "No Whisparr is connected, so no scene was offered.";
-
-    public static Dictionary<string, string> Encode(bool alsoMonitor)
-        => new(StringComparer.Ordinal)
-        {
-            [AlsoMonitorKey] = alsoMonitor ? "true" : "false",
-        };
-
-    /// <summary>Reads one library run back off the host's parameter map.</summary>
-    /// <remarks>
-    /// Never throws; it runs inside the host's job runner, where a throw faults the job. Anything
-    /// unreadable answers that monitoring was not asked for, the reading that acts less.
-    /// </remarks>
-    public static SyncLibraryBatch Decode(IReadOnlyDictionary<string, string>? parameters)
-        => new(
-            parameters is not null
-            && parameters.TryGetValue(AlsoMonitorKey, out var value)
-            && bool.TryParse(value, out var asked)
-            && asked);
 
     // Runs as System: the job carries no principal, and Cove's filters answer an anonymous reader
     // zero rows and no error, so the library would read as empty. The identifier stream is a
@@ -99,20 +72,18 @@ public static class SyncLibraryJob
     // files. The host's batching helper materializes its unit sequence before the first request, so
     // it is not used.
     internal static Task<SyncLibraryRun> RunAsync(
-        SyncLibraryBatch batch,
         IServiceScopeFactory scopes,
-        Func<IServiceProvider, SyncLibraryBatch, CancellationToken, Task<SyncLibraryAiming?>> aiming,
+        Func<IServiceProvider, CancellationToken, Task<SyncLibraryAiming?>> aiming,
         IJobProgress progress,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(batch);
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(aiming);
         ArgumentNullException.ThrowIfNull(progress);
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            if (await aiming(services, batch, ct).ConfigureAwait(false) is not { } aimed)
+            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
             {
                 progress.SetSummary(NoInstanceLine);
                 return SyncLibraryPlanner.Nothing;

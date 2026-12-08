@@ -93,25 +93,24 @@ public sealed partial class WhisparrSync
     {
         var (jobs, scopes) = work;
 
-        var parameters = ReflectOwnedJob.Encode(kind, coveId);
-
         return jobs.Enqueue(
             OwnJobTypePrefix + ReflectOwnedJob.JobId,
             $"[{Name}] Reflect owned, one {kind}",
-            (progress, ct) => RunReflectOwnedAsync(parameters, scopes, progress, ct),
+            (progress, ct) => RunReflectOwnedAsync(kind, coveId, scopes, progress, ct),
             exclusive: true);
     }
 
     // Everything the run acts through is resolved when the run starts, because the hard-link
     // setting is the instance's to change between the route's read and the run.
     private async Task RunReflectOwnedAsync(
-        IReadOnlyDictionary<string, string> parameters,
+        WhisparrEntityKind kind,
+        int coveId,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var run = await ReflectOwnedJob.RunAsync(
-            ReflectOwnedJob.Decode(parameters), scopes, AimAsync, ct).ConfigureAwait(false);
+        var run = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, AimAsync, ct)
+            .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals, run.AddressedRoots)
             .ConfigureAwait(false);

@@ -75,29 +75,23 @@ public sealed partial class WhisparrSync
         return TypedResults.Ok(
             new MissingBulkEnqueued(
                 EnqueueMissingBulk(
-                    work, entityKind, coveId, request.ProviderSceneIds, request.Verb),
+                    work,
+                    new MissingBulkBatch(entityKind, coveId, request.ProviderSceneIds, request.Verb)),
                 MissingRefusalKind.None));
     }
 
     // One job for the whole selection: a job per scene would put a page of rows in the host's job
     // list for one gesture. Exclusive because one scene can be reached from two entities, a video
     // carrying a studio and its performers at once, so overlapping runs would offer it twice.
-    private string EnqueueMissingBulk(
-        BackgroundWork work,
-        WhisparrEntityKind kind,
-        int coveId,
-        IReadOnlyList<string> providerSceneIds,
-        MissingBulkVerb verb)
+    private string EnqueueMissingBulk(BackgroundWork work, MissingBulkBatch batch)
     {
         var (jobs, scopes) = work;
 
-        var parameters = MissingBulkJob.Encode(kind, coveId, providerSceneIds, verb);
-
         return jobs.Enqueue(
             OwnJobTypePrefix + MissingBulkJob.JobId,
-            $"[{Name}] {(verb == MissingBulkVerb.Monitor ? "Monitor" : "Unmonitor")} "
-                + $"selected scenes, one {kind}",
-            (progress, ct) => RunMissingBulkAsync(parameters, scopes, progress, ct),
+            $"[{Name}] {(batch.Verb == MissingBulkVerb.Monitor ? "Monitor" : "Unmonitor")} "
+                + $"selected scenes, one {batch.Kind}",
+            (progress, ct) => RunMissingBulkAsync(batch, scopes, progress, ct),
             exclusive: true);
     }
 
@@ -105,12 +99,11 @@ public sealed partial class WhisparrSync
     // cancelled while the reader is still told what it managed to mark. A run the instance refused
     // outright throws for the same reason, behind the cancellation so a stop stays a stop.
     private async Task RunMissingBulkAsync(
-        IReadOnlyDictionary<string, string> parameters,
+        MissingBulkBatch batch,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var batch = MissingBulkJob.Decode(parameters);
         MissingBulkRun run;
         try
         {

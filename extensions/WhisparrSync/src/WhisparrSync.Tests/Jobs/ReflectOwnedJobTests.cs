@@ -71,7 +71,7 @@ public sealed class ReflectOwnedJobTests
     [Fact]
     public async Task ARunTheLinkingSettingStoppedSaysWhichSettingStoppedIt()
     {
-        var run = await RunAsync(OneStudio, Stopped(ReflectOwnedSkipReason.HardLinksOff));
+        var run = await RunAsync(Stopped(ReflectOwnedSkipReason.HardLinksOff));
 
         var line = ReflectOwnedJob.SummaryOf(run);
         Assert.Equal(SettingIsOff, line);
@@ -85,7 +85,7 @@ public sealed class ReflectOwnedJobTests
     public async Task ARunWhoseLinkingSettingCouldNotBeReadSaysThatInstead()
     {
         var run = await RunAsync(
-            OneStudio, Stopped(ReflectOwnedSkipReason.HardLinkSettingUnreadable));
+            Stopped(ReflectOwnedSkipReason.HardLinkSettingUnreadable));
 
         var line = ReflectOwnedJob.SummaryOf(run);
         Assert.Equal(SettingUnreadable, line);
@@ -101,7 +101,6 @@ public sealed class ReflectOwnedJobTests
         var attaches = 0;
 
         var run = await RunAsync(
-            OneStudio,
             Acting(
                 (_, _) => Task.FromResult(ImportableListing.Listed(Attachable)),
                 (_, _) =>
@@ -122,7 +121,7 @@ public sealed class ReflectOwnedJobTests
     [Fact]
     public async Task ARunThatCouldNotBeAimedForAnyOtherReasonReportsAsARunThatAttachedNothing()
     {
-        var run = await RunAsync(OneStudio, (_, _) => Task.FromResult(new ReflectOwnedAim(null, null)));
+        var run = await RunAsync((_, _) => Task.FromResult(new ReflectOwnedAim(null, null)));
 
         var line = ReflectOwnedJob.SummaryOf(run);
         Assert.Equal(AttachedNothing, line);
@@ -130,30 +129,9 @@ public sealed class ReflectOwnedJobTests
     }
 
     [Fact]
-    public async Task ARunNamingNoEntityReportsAsARunThatAttachedNothing()
-    {
-        var aimed = 0;
-
-        var run = await RunAsync(
-            ReflectOwnedJob.Decode(new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["coveId"] = "7",
-            }),
-            (_, _) =>
-            {
-                aimed++;
-                return Task.FromResult(new ReflectOwnedAim(null, ReflectOwnedSkipReason.HardLinksOff));
-            });
-
-        Assert.Equal(AttachedNothing, ReflectOwnedJob.SummaryOf(run));
-        Assert.Equal(0, aimed);
-    }
-
-    [Fact]
     public async Task ARunThatLinkedSomethingStillReportsItsCounts()
     {
         var run = await RunAsync(
-            OneStudio,
             Acting(
                 (_, _) => Task.FromResult(ImportableListing.Listed(Attachable)),
                 (_, _) => Task.FromResult(true)),
@@ -171,7 +149,6 @@ public sealed class ReflectOwnedJobTests
         using var stopping = new CancellationTokenSource();
 
         var run = await RunAsync(
-            OneStudio,
             Acting(
                 (_, _) => Task.FromResult(ImportableListing.Listed(Attachable)),
                 (_, _) =>
@@ -186,8 +163,6 @@ public sealed class ReflectOwnedJobTests
         Assert.Null(run.Skipped);
         Assert.Equal("1 recorded by Whisparr, 0 refused, then stopped.", ReflectOwnedJob.SummaryOf(run));
     }
-
-    private static ReflectOwnedBatch OneStudio => new(WhisparrEntityKind.Studio, 7);
 
     private static Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> Stopped(
         ReflectOwnedSkipReason reason)
@@ -206,20 +181,17 @@ public sealed class ReflectOwnedJobTests
                 null));
 
     private static Task<ReflectOwnedRun> RunAsync(
-        ReflectOwnedBatch batch,
         Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
         params string[] folders)
-        => RunAsync(batch, aiming, TestContext.Current.CancellationToken, folders);
+        => RunAsync(aiming, TestContext.Current.CancellationToken, folders);
 
     private static Task<ReflectOwnedRun> RunAsync(
-        ReflectOwnedBatch batch,
         Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
         CancellationToken ct,
         params string[] folders)
-        => RunAsync(batch, aiming, InstanceRoots.Of(), ct, folders);
+        => RunAsync(aiming, InstanceRoots.Of(), ct, folders);
 
     private static async Task<ReflectOwnedRun> RunAsync(
-        ReflectOwnedBatch batch,
         Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
         ReportedRootPort roots,
         CancellationToken ct,
@@ -238,7 +210,7 @@ public sealed class ReflectOwnedJobTests
         await using var provider = services.BuildServiceProvider();
 
         return await ReflectOwnedJob.RunAsync(
-            batch, provider.GetRequiredService<IServiceScopeFactory>(), aiming, ct);
+            WhisparrEntityKind.Studio, 7, provider.GetRequiredService<IServiceScopeFactory>(), aiming, ct);
     }
 
     private sealed class FixedFolders(string[] folders) : IEntityFolderPort
