@@ -146,6 +146,59 @@ export const missingCards = (page) =>
 export const statedReasons = (page) =>
   hostDetailTabs(page).locator("xpath=following::p").filter({ hasText: /\S/ });
 
+/**
+ * One scene card in the shape the Missing tab's page route answers, with `overrides` applied.
+ *
+ * Every member `MissingCard` declares in `wire/openapi.json` is present. A member left out reads as
+ * undefined in the bundle, which is a state the server never produces.
+ */
+export function missingCard(overrides = {}) {
+  return {
+    providerSceneId: randomUUID(),
+    title: "A scene the library does not hold",
+    releaseDate: "2019-04-02",
+    coverUrl: null,
+    sceneUrl: null,
+    studioName: "A studio",
+    description: null,
+    performers: [],
+    tags: [],
+    performerCount: 0,
+    tagCount: 0,
+    state: "notAdded",
+    ...overrides,
+  };
+}
+
+/**
+ * One page in the shape the Missing tab's page route answers, with `overrides` applied: a single
+ * page holding the cards it is given.
+ *
+ * Every member `MissingPageView` declares in `wire/openapi.json` is present, for the reason
+ * `missingCard` gives.
+ */
+export function missingPage(overrides = {}) {
+  const cards = overrides.cards ?? [];
+  return {
+    cards,
+    catalogueSize: cards.length,
+    sizeIsLowerBound: false,
+    instanceCatalogueCount: 0,
+    providerCatalogueCount: null,
+    page: 1,
+    perPage: 40,
+    lastPage: 1,
+    rangeFrom: 1,
+    rangeTo: cards.length,
+    refusal: "none",
+    facets: [],
+    sorts: [],
+    sortInForce: null,
+    providerName: null,
+    ...overrides,
+  };
+}
+
 /** The connection card's own heading, transcribed by hand from the shipped copy. */
 const CONNECTION_TITLE = "Connection";
 
