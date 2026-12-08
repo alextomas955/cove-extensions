@@ -8,8 +8,8 @@ namespace WhisparrSync.Tests.Options;
 // Every member the model declares, enumerated by path, so a setting added later is covered rather
 // than missed. Members are read back one at a time: comparing the record that holds one would put
 // both sides of the comparison through the serializer under test, and a member it dropped would be
-// absent from the expected value too. A record inside a list or a dictionary is compared whole
-// here; CollectionElementPersistenceTests reads those members back individually.
+// absent from the expected value too. A record inside a list or a dictionary is compared whole, as
+// its serialized JSON, and its members are not read back one at a time.
 public sealed class OptionsPersistenceTests
 {
     public static TheoryData<string> PersistedMembers()
