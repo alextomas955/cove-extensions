@@ -8,14 +8,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
-import {
-  ADD_TO_WHISPARR,
-  ADD_TO_WHISPARR_TRACKS_ONLY,
-  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
-  BULK_CANCEL,
-  BULK_CLOSE,
-  allScenesConfirmation,
-} from "../common/ui/copy";
+import { ADD_TO_WHISPARR, BULK_CANCEL, BULK_CLOSE, allScenesConfirmation } from "../common/ui/copy";
 import { ChoiceOverlay, type RowIcon } from "../common/ui/ChoiceOverlay";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import type { MissingEntryMode } from "../wire";
@@ -32,17 +25,9 @@ const ROW_ICON: Record<MissingEntryMode, RowIcon> = {
   monitorAllScenes: VERB_GLYPH.monitorBackCatalogue,
 };
 
-// What a row does that its name does not say. The wider scope asks for confirmation instead.
-const ROW_DETAIL: Record<MissingEntryMode, string | null> = {
-  trackOnly: ADD_TO_WHISPARR_TRACKS_ONLY,
-  monitorNewReleases: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
-  monitorAllScenes: null,
-};
-
 type EntryChoiceRow = MissingEntryRow & {
   readonly key: string;
   readonly icon: RowIcon;
-  readonly detail: string | null;
 };
 
 export function MissingEntryDialog({
@@ -59,7 +44,6 @@ export function MissingEntryDialog({
     ...row,
     key: row.mode,
     icon: ROW_ICON[row.mode],
-    detail: ROW_DETAIL[row.mode],
   }));
 
   // Portaled for the reason the entity menu's own panel is: a host hero clips its children, and a
