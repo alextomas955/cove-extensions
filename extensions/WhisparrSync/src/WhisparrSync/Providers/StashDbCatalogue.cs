@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Providers;
 
@@ -15,10 +14,9 @@ namespace WhisparrSync.Providers;
 // so a status alone does not say whether a body carries a catalogue.
 internal sealed class StashDbCatalogue : IProviderCatalogue
 {
-    private readonly HttpClient _http;
+    private readonly ProviderExchange _exchange;
     private readonly ProviderEndpointPort _endpoints;
     private readonly OptionsStore _options;
-    private readonly ProviderPacer _pacer;
     private readonly ILogger _log;
 
     public StashDbCatalogue(
@@ -28,10 +26,9 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         ProviderPacer pacer,
         ILogger log)
     {
-        _http = http;
+        _exchange = new ProviderExchange(http, pacer, log, ProviderName);
         _endpoints = endpoints;
         _options = options;
-        _pacer = pacer;
         _log = log;
     }
 
@@ -130,7 +127,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     {
         ArgumentNullException.ThrowIfNull(aliases);
 
-        foreach (var candidate in Candidates(name, aliases))
+        foreach (var candidate in ProviderLookup.Candidates(name, aliases))
         {
             var found = kind switch
             {
@@ -274,22 +271,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             : (SortByDate, DescendingFirst);
     }
 
-    private static IEnumerable<string> Candidates(string name, IReadOnlyList<string> aliases)
-    {
-        if (!string.IsNullOrWhiteSpace(name))
-        {
-            yield return name;
-        }
-
-        foreach (var alias in aliases)
-        {
-            if (!string.IsNullOrWhiteSpace(alias))
-            {
-                yield return alias;
-            }
-        }
-    }
-
     private static bool IncludesSubStudios(ProviderCatalogueRequest request)
         => request.Filters.TryGetValue(IncludeSubStudiosKey, out var value)
             && bool.TryParse(value, out var included)
@@ -308,13 +289,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             ? count.GetInt32()
             : 0;
 
-    private static string? Text(JsonElement row, string property)
-        => row.ValueKind == JsonValueKind.Object
-            && row.TryGetProperty(property, out var value)
-            && value.ValueKind == JsonValueKind.String
-                ? value.GetString()
-                : null;
-
     private async Task<ProviderIdentityLookup> FoundByNameAsync(
         string query, string member, string name, CancellationToken ct)
     {
@@ -327,7 +301,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
         return answered.Value.TryGetProperty(member, out var found)
             && found.ValueKind == JsonValueKind.Object
-            && Text(found, "id") is { Length: > 0 } id
+            && ProviderLookup.Text(found, "id") is { Length: > 0 } id
                 ? ProviderIdentityLookup.Matched(id)
                 : ProviderIdentityLookup.Unmatched;
     }
@@ -361,8 +335,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         var matched = new List<string>();
         foreach (var row in rows.EnumerateArray())
         {
-            if (string.Equals(Text(row, "name"), name, StringComparison.OrdinalIgnoreCase)
-                && Text(row, "id") is { Length: > 0 } id)
+            if (string.Equals(ProviderLookup.Text(row, "name"), name, StringComparison.OrdinalIgnoreCase)
+                && ProviderLookup.Text(row, "id") is { Length: > 0 } id)
             {
                 matched.Add(id);
             }
@@ -398,7 +372,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         var values = new List<ProviderFacetValue>();
         foreach (var row in rows.EnumerateArray())
         {
-            if (Text(row, "id") is { Length: > 0 } id && Text(row, "name") is { Length: > 0 } name)
+            if (ProviderLookup.Text(row, "id") is { Length: > 0 } id
+                && ProviderLookup.Text(row, "name") is { Length: > 0 } name)
             {
                 values.Add(new ProviderFacetValue(id, name));
             }
@@ -411,7 +386,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     // Null where no catalogue arrived: no whole answer, a status that is not a success, or a body
     // carrying the provider's own errors. The provider answers an authentication failure with 200,
-    // so the body is what decides. An answer the provider stated ends the attempts.
+    // so the body is what decides.
     private async Task<JsonElement?> AskAsync(
         string query, JsonObject variables, CancellationToken ct)
     {
@@ -423,75 +398,30 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             return null;
         }
 
-        var body = new JsonObject { ["query"] = query, ["variables"] = variables };
+        var body = new JsonObject { ["query"] = query, ["variables"] = variables }.ToJsonString();
 
-        var attempts = WhisparrRetryPolicy.ReadAttempts;
-        for (var attempt = 1; attempt <= attempts; attempt++)
-        {
-            var sent = await TrySendAsync(resolved, body, ct).ConfigureAwait(false);
-            if (sent.Body is { } carried)
-            {
-                return carried;
-            }
+        var sent = await _exchange.AskAsync(
+                resolved.MaxRequestsPerMinute,
+                () => Compose(resolved, body),
+                (response, answered) => response.IsSuccessStatusCode
+                    ? Parse(answered)
+                    : ProviderSend.From(response.StatusCode),
+                ct)
+            .ConfigureAwait(false);
 
-            if (sent.WasDefinite)
-            {
-                return null;
-            }
-        }
-
-        return null;
+        return sent.Body;
     }
 
-    private async Task<ProviderSend> TrySendAsync(
-        ResolvedProvider resolved, JsonObject body, CancellationToken ct)
+    // The address is the configured endpoint read per request, so a source the host is reconfigured
+    // to reaches this without the container being rebuilt.
+    private static HttpRequestMessage Compose(ResolvedProvider resolved, string body)
     {
-        if (!await _pacer.WaitForTurnAsync(resolved.MaxRequestsPerMinute, ct).ConfigureAwait(false))
+        var request = new HttpRequestMessage(HttpMethod.Post, resolved.IdentityEndpoint)
         {
-            return ProviderSend.Nothing;
-        }
-
-        // The address is the configured endpoint read per request, so a source the host is
-        // reconfigured to reaches this without the container being rebuilt.
-        using var request = new HttpRequestMessage(HttpMethod.Post, resolved.IdentityEndpoint)
-        {
-            Content = new StringContent(
-                body.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json),
+            Content = new StringContent(body, Encoding.UTF8, MediaTypeNames.Application.Json),
         };
         request.Headers.Add(ApiKeyHeader, resolved.ApiKey);
-
-        // The whole attempt is bounded here, headers and body alike. The client's own timeout stops
-        // at the headers once the body is asked for separately.
-        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        attempt.CancelAfter(_http.Timeout);
-
-        try
-        {
-            using var response = await _http
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
-                .ConfigureAwait(false);
-
-            var answered = await BoundedBody.ReadTextAsync(response.Content, attempt.Token)
-                .ConfigureAwait(false);
-            if (answered is null)
-            {
-                WhisparrSyncLog.ProviderAnswerBeyondReadBound(
-                    _log, ProviderName, WhisparrTransport.MaxResponseBytes);
-                return ProviderSend.Nothing;
-            }
-
-            return response.IsSuccessStatusCode
-                ? Parse(answered)
-                : ProviderSend.From(response.StatusCode);
-        }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is OperationCanceledException && !ct.IsCancellationRequested))
-        {
-            WhisparrSyncLog.ProviderReadContained(
-                _log, ProviderName, WhisparrSyncLog.Classify(failure));
-            return ProviderSend.Nothing;
-        }
+        return request;
     }
 
     private ProviderSend Parse(string answered)
