@@ -9,6 +9,10 @@ namespace WhisparrSync.Tests.Import;
 
 public sealed class ImportCoreIdentityTests
 {
+    private const int ContainedEnrichmentEventId = 2106;
+
+    private const int UncommittedEnrichmentEventId = 2115;
+
     private const string WhisparrRoot = "/whisparr-media";
     private const string ReportedPath = "/whisparr-media/scene.mp4";
     private const string VerifiedPath = "/data/scene.mp4";
@@ -101,7 +105,7 @@ public sealed class ImportCoreIdentityTests
     [Fact]
     public async Task AnUnconfiguredSourceIsCaughtLoggedOnceAndTheImportStillSucceeds()
     {
-        var log = new CountingLogger();
+        var log = new CapturingLogger<ImportCoreIdentityTests>();
         var ingest = new Ingest(log);
         ingest.Library.EnrichmentFailure =
             new InvalidOperationException("Configured metadata-server endpoint not found");
@@ -109,8 +113,8 @@ public sealed class ImportCoreIdentityTests
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
 
         Assert.Single(ingest.Library.Stamped);
-        Assert.Equal(1, log.ContainedEnrichments);
-        Assert.Equal(0, log.UncommittedEnrichments);
+        Assert.Single(log.Entries, entry => entry.EventId == ContainedEnrichmentEventId);
+        Assert.DoesNotContain(log.Entries, entry => entry.EventId == UncommittedEnrichmentEventId);
     }
 
     // One call does the merge and then the save, so both failures arrive at one containment. A line
@@ -119,7 +123,7 @@ public sealed class ImportCoreIdentityTests
     [Fact]
     public async Task ASaveThatFailedAfterTheSourceAppliedItsRecordDoesNotBlameTheSource()
     {
-        var log = new CountingLogger();
+        var log = new CapturingLogger<ImportCoreIdentityTests>();
         var ingest = new Ingest(log);
         ingest.Library.EnrichmentFailure = new EnrichmentNotCommittedException(
             new InvalidOperationException("the library could not be saved"));
@@ -127,8 +131,8 @@ public sealed class ImportCoreIdentityTests
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
 
         Assert.Equal((1, "https://stashdb.org/graphql", RemoteId), Assert.Single(ingest.Library.Stamped));
-        Assert.Equal(1, log.UncommittedEnrichments);
-        Assert.Equal(0, log.ContainedEnrichments);
+        Assert.Single(log.Entries, entry => entry.EventId == UncommittedEnrichmentEventId);
+        Assert.DoesNotContain(log.Entries, entry => entry.EventId == ContainedEnrichmentEventId);
     }
 
     // The same seam raising cancellation must not be contained, which holds only while the cancellation
@@ -136,13 +140,13 @@ public sealed class ImportCoreIdentityTests
     [Fact]
     public async Task ACancellationFromTheSameSeamPropagatesRatherThanBeingContained()
     {
-        var log = new CountingLogger();
+        var log = new CapturingLogger<ImportCoreIdentityTests>();
         var ingest = new Ingest(log);
         ingest.Library.EnrichmentFailure = new OperationCanceledException();
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => ingest.DeliverAsync());
 
-        Assert.Equal(0, log.ContainedEnrichments);
+        Assert.DoesNotContain(log.Entries, entry => entry.EventId == ContainedEnrichmentEventId);
     }
 
     private sealed class Ingest(ILogger? log = null)
@@ -167,40 +171,5 @@ public sealed class ImportCoreIdentityTests
                     new ImportCandidate(
                         source, ReportedPath, ReportedSize, remoteId),
                     TestContext.Current.CancellationToken);
-    }
-
-    // The ids are transcribed by hand from the declared templates. Counted separately and not as one
-    // total, because which of the two was emitted is the whole claim.
-    private sealed class CountingLogger : ILogger
-    {
-        private const int ContainedEnrichmentEventId = 2106;
-        private const int UncommittedEnrichmentEventId = 2115;
-
-        public int ContainedEnrichments { get; private set; }
-
-        public int UncommittedEnrichments { get; private set; }
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            if (eventId.Id == ContainedEnrichmentEventId)
-            {
-                ContainedEnrichments++;
-            }
-
-            if (eventId.Id == UncommittedEnrichmentEventId)
-            {
-                UncommittedEnrichments++;
-            }
-        }
     }
 }

@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
@@ -13,6 +12,10 @@ namespace WhisparrSync.Tests.Import;
 // nothing.
 public sealed class FollowUpScanCoalescerTests
 {
+    private const int BatchDroppedEventId = 2109;
+
+    private const int ScanUnavailableEventId = 2110;
+
     private const string WhisparrRoot = "/whisparr-media";
     private const long ReportedSize = 10;
 
@@ -114,7 +117,7 @@ public sealed class FollowUpScanCoalescerTests
     public void APendingBatchIsDroppedRatherThanFlushedAndTheDropIsReportedOnce()
     {
         var library = new RecordingLibrary(reached: true, ["/data"]);
-        var log = new CountingLogger();
+        var log = new CapturingLogger<FollowUpScanCoalescer>();
         var followUp = new FollowUpScanCoalescer(new MovableClock(Start), log);
 
         followUp.NoteImported("/data/first.mp4", library);
@@ -123,16 +126,16 @@ public sealed class FollowUpScanCoalescerTests
         followUp.Flush(library);
 
         Assert.Empty(library.Scans);
-        Assert.Equal(1, log.Drops);
+        Assert.Single(log.Entries, entry => entry.EventId == BatchDroppedEventId);
     }
 
     [Fact]
     public void AShutdownWithNothingPendingReportsNoDrop()
     {
-        var log = new CountingLogger();
+        var log = new CapturingLogger<FollowUpScanCoalescer>();
         new FollowUpScanCoalescer(new MovableClock(Start), log).Drop();
 
-        Assert.Equal(0, log.Drops);
+        Assert.DoesNotContain(log.Entries, entry => entry.EventId == BatchDroppedEventId);
     }
 
     // The pending batch never reaches the store, so the one blob the host's bulk data route serves
@@ -164,14 +167,14 @@ public sealed class FollowUpScanCoalescerTests
     public void ABatchTheHostsScanServiceCannotTakeIsReportedOnce()
     {
         var library = new RecordingLibrary(reached: true, ["/data"]) { FollowUpScanIsReachable = false };
-        var log = new CountingLogger();
+        var log = new CapturingLogger<FollowUpScanCoalescer>();
         var followUp = new FollowUpScanCoalescer(new MovableClock(Start), log);
 
         followUp.NoteImported("/data/first.mp4", library);
         followUp.Flush(library);
 
         Assert.Empty(library.Scans);
-        Assert.Equal(1, log.Unavailable);
+        Assert.Single(log.Entries, entry => entry.EventId == ScanUnavailableEventId);
     }
 
     private sealed class Ingest
@@ -216,38 +219,5 @@ public sealed class FollowUpScanCoalescerTests
                     new ImportCandidate(
                         MetadataSource.StashDb, reportedPath, ReportedSize, null),
                     TestContext.Current.CancellationToken);
-    }
-
-    private sealed class CountingLogger : ILogger<FollowUpScanCoalescer>
-    {
-        private const int BatchDroppedEventId = 2109;
-        private const int ScanUnavailableEventId = 2110;
-
-        public int Drops { get; private set; }
-
-        public int Unavailable { get; private set; }
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            if (eventId.Id == BatchDroppedEventId)
-            {
-                Drops++;
-            }
-
-            if (eventId.Id == ScanUnavailableEventId)
-            {
-                Unavailable++;
-            }
-        }
     }
 }

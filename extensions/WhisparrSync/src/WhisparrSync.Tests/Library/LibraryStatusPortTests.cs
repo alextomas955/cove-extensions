@@ -16,6 +16,8 @@ namespace WhisparrSync.Tests.Library;
 // from a shape that reads the instance's whole catalogue.
 public sealed class LibraryStatusPortTests
 {
+    private const int ContainedRequestEventId = 2117;
+
     private const string ForeignId = "5ee16943-0da6-4ee4-94c1-54172e3d0b7e";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
@@ -128,15 +130,15 @@ public sealed class LibraryStatusPortTests
     [Fact]
     public async Task AContainedBatchLeavesOneLineNamingTheFailureAndTheHost()
     {
-        var recorded = new RecordingLogger();
+        var recorded = new CapturingLogger<LibraryStatusPort>();
         var instance = new RecordingWhisparrClient();
         instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldEntitiesAsync));
 
         await ReadEntitiesAsync(instance, [1, 2], recorded);
 
-        Assert.Single(recorded.ContainedLines);
-        Assert.Contains("HttpRequestException", recorded.ContainedLines[0], StringComparison.Ordinal);
-        Assert.Contains(Address.Host, recorded.ContainedLines[0], StringComparison.Ordinal);
+        var line = Assert.Single(recorded.Entries, entry => entry.EventId == ContainedRequestEventId).Message;
+        Assert.Contains("HttpRequestException", line, StringComparison.Ordinal);
+        Assert.Contains(Address.Host, line, StringComparison.Ordinal);
     }
 
     // Resolved from the container the extension composes and read after the host initializes the
@@ -144,7 +146,7 @@ public sealed class LibraryStatusPortTests
     [Fact]
     public async Task TheComposedPortWritesItsLineToTheHostLogger()
     {
-        var recorded = new RecordingLogger();
+        var recorded = new CapturingLogger<LibraryStatusPort>();
         var services = new ServiceCollection()
             .AddLogging(logging => logging.AddProvider(new RecordingProvider(recorded)));
         var extension = WhisparrSyncFixture.Create();
@@ -167,17 +169,17 @@ public sealed class LibraryStatusPortTests
         await scope.ServiceProvider.GetRequiredService<LibraryStatusPort>().ReadEntityCardsAsync(
             instance, WhisparrEntityKind.Studio, Bound(), MetadataSource.StashDb, [1], TestCt);
 
-        Assert.Single(recorded.ContainedLines);
+        Assert.Single(recorded.Entries, entry => entry.EventId == ContainedRequestEventId);
     }
 
     [Fact]
     public async Task ABatchThatAnsweredLeavesNoLine()
     {
-        var recorded = new RecordingLogger();
+        var recorded = new CapturingLogger<LibraryStatusPort>();
 
         await ReadEntitiesAsync(new RecordingWhisparrClient(), [1, 2], recorded);
 
-        Assert.Empty(recorded.ContainedLines);
+        Assert.DoesNotContain(recorded.Entries, entry => entry.EventId == ContainedRequestEventId);
     }
 
     private static string SceneIdentifier(int coveId) => $"scene-{coveId}";
@@ -226,42 +228,12 @@ public sealed class LibraryStatusPortTests
             => throw new TaskCanceledException();
     }
 
-    private sealed class RecordingProvider(RecordingLogger logger) : ILoggerProvider
+    private sealed class RecordingProvider(ILogger logger) : ILoggerProvider
     {
         public ILogger CreateLogger(string categoryName) => logger;
 
         public void Dispose()
         {
-        }
-    }
-
-    // Keeps the contained-request lines, by event id, as a sink would write them.
-    private sealed class RecordingLogger : ILogger<LibraryStatusPort>
-    {
-        private const int ContainedRequestEventId = 2117;
-
-        private readonly List<string> _lines = [];
-
-        public List<string> ContainedLines => _lines;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-
-            if (eventId.Id == ContainedRequestEventId)
-            {
-                _lines.Add(formatter(state, exception));
-            }
         }
     }
 }

@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -210,13 +209,13 @@ public sealed class RegistrationIdempotencyTests
         client.Answering(
             nameof(IWhisparrClient.CreateNotificationAsync),
             RecordingWhisparrClient.Json(502, "<html><body>Bad Gateway</body></html>"));
-        var log = new EventRecordingLogger();
+        var log = new CapturingLogger<NotificationPort>();
 
         var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), log)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
-        Assert.Equal(1, log.Events.Count(id => id == 2139));
+        Assert.Single(log.Entries, entry => entry.EventId == 2139);
     }
 
     [Fact]
@@ -374,22 +373,4 @@ public sealed class RegistrationIdempotencyTests
             .OfType<JsonObject>()
             .FirstOrDefault(field => field["name"]!.GetValue<string>() == "url")?["value"]
             ?.GetValue<string>();
-
-    private sealed class EventRecordingLogger : ILogger<NotificationPort>
-    {
-        public List<int> Events { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-            => Events.Add(eventId.Id);
-    }
 }
