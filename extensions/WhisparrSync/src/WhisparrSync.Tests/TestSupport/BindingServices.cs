@@ -35,7 +35,7 @@ internal static class BindingServices
         services.AddSingleton<MissingPagePlanner>(_ => null!);
         services.AddSingleton<OptionsStore>(_ => null!);
         services.AddSingleton<ICoveLibraryPort>(_ => null!);
-        services.AddSingleton<IFolderAddressPort>(_ => null!);
+        services.AddSingleton<FolderAddressPort>(_ => null!);
         services.AddSingleton<OptionsWriteGate>(_ => null!);
         services.AddSingleton<RegistrationGate>(_ => null!);
         services.AddSingleton<TimeProvider>(_ => null!);

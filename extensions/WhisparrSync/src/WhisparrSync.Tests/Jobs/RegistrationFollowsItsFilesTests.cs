@@ -149,8 +149,7 @@ public sealed class RegistrationFollowsItsFilesTests
             libraryConfig: new CoveConfiguration
             {
                 CovePaths = [new CovePath { Path = DriveA }, new CovePath { Path = DriveB }],
-            },
-            foldersAddressThemselves: true);
+            });
 
         host.Client
             .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), MonitorHost.Json(200, TwoRoots))
@@ -182,6 +181,8 @@ public sealed class RegistrationFollowsItsFilesTests
 
     private static async Task<string> RunAsync(MonitorHost host)
     {
+        await host.ShareTheLibraryMountAsync();
+
         using var content = new StringContent(
             """{"alsoMonitor":false}""", Encoding.UTF8, "application/json");
 

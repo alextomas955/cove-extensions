@@ -227,7 +227,11 @@ public sealed class BulkEndpointTests
     [Fact]
     public async Task ASelectionWhoseFileAndSceneSitUnderDifferentRootsLinksNothingAndSaysWhy()
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await MonitorHost.CreateAsync(
+            libraryConfig: new CoveConfiguration
+            {
+                CovePaths = [new CovePath { Path = "/config/library" }],
+            });
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
@@ -244,6 +248,7 @@ public sealed class BulkEndpointTests
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         await host.SeedStudioFileAsync(studio, "/config/library/inbox", 41);
+        await host.ShareTheLibraryMountAsync();
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Cove.Core.Auth;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Tests.TestSupport;
@@ -129,6 +130,7 @@ public sealed class ReflectOwnedRouteTests
         await using var host = await LinkingHost();
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, Later);
+        await host.ShareTheLibraryMountAsync();
 
         Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
 
@@ -180,6 +182,7 @@ public sealed class ReflectOwnedRouteTests
         await host.SeedStudioFileAsync(studioId, Later);
         await host.SeedStudioFileAsync(studioId, Later);
         await host.SeedStudioFileAsync(studioId, Earlier);
+        await host.ShareTheLibraryMountAsync();
 
         await host.ReflectOwnedViewAsync("studio", studioId);
         var progress = new RecordingJobProgress();
@@ -230,6 +233,7 @@ public sealed class ReflectOwnedRouteTests
             { Refusal = MonitorRefusalKind.AnswerTooLargeToRead });
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, Later);
+        await host.ShareTheLibraryMountAsync();
 
         await host.ReflectOwnedViewAsync("studio", studioId);
         var progress = new RecordingJobProgress();
@@ -251,6 +255,7 @@ public sealed class ReflectOwnedRouteTests
             MonitorHost.Json(200, "[]"));
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, Later);
+        await host.ShareTheLibraryMountAsync();
 
         await host.ReflectOwnedViewAsync("studio", studioId);
         var progress = new RecordingJobProgress();
@@ -261,7 +266,8 @@ public sealed class ReflectOwnedRouteTests
 
     private static async Task<MonitorHost> LinkingHost()
     {
-        var host = await MonitorHost.CreateAsync();
+        var host = await MonitorHost.CreateAsync(
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),

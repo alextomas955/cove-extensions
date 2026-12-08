@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Tests.TestSupport;
@@ -160,6 +161,7 @@ public sealed class ReflectOwnedNeverTransfersTests
     private static async Task<(MonitorHost Host, RecordingJobProgress Progress)> RunOverAsync(
         string rows)
     {
+        var mount = new[] { "{}" };
         var bytes = BodyRecordingHandler.AnsweringEach((_, path) => (
             HttpStatusCode.OK,
             path switch
@@ -168,18 +170,20 @@ public sealed class ReflectOwnedNeverTransfersTests
                     => LinksIntoPlace,
                 var naming when naming.EndsWith("/config/naming", StringComparison.Ordinal)
                     => RecordingWhisparrClient.LeavesNamesAlone,
-
-                // No root, so these cases stay about the loop rather than about which root a site
-                // sits under.
-                var roots when roots.EndsWith("/rootfolder", StringComparison.Ordinal) => "[]",
+                var roots when roots.EndsWith("/rootfolder", StringComparison.Ordinal)
+                    => """[{"id":1,"path":"/library","accessible":true}]""",
+                var probe when probe.EndsWith("/filesystem", StringComparison.Ordinal) => mount[0],
                 var listing when listing.EndsWith("/manualimport", StringComparison.Ordinal) => rows,
                 _ => "{}",
             }));
 
-        var host = await MonitorHost.CreateAsync(bytes: bytes);
+        var host = await MonitorHost.CreateAsync(
+            bytes: bytes,
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, Later);
         await host.SeedStudioFileAsync(studioId, Earlier);
+        mount[0] = await host.SharedMountListingAsync();
 
         var answered = await host.ReflectOwnedViewAsync("studio", studioId);
         Assert.NotNull(answered.JobId);

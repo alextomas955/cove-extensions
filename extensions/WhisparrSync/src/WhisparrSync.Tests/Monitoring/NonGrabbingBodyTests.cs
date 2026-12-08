@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.TestSupport;
@@ -420,7 +421,8 @@ public sealed class NonGrabbingBodyTests
         List<string> recorded = [];
         foreach (var verb in nonGrabbing)
         {
-            await using var host = await MonitorHost.CreateAsync();
+            await using var host = await MonitorHost.CreateAsync(
+                libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
             host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
             host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), MonitorHost.Json(200, "{}"));
             host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
@@ -436,6 +438,7 @@ public sealed class NonGrabbingBodyTests
             var studioId = await host.SeedStudioAsync(
                 MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
             await host.SeedStudioFileAsync(studioId, "/library/vixen/2026");
+            await host.ShareTheLibraryMountAsync();
 
             var answered = await host.PostRawAsync(
                 "studio", studioId, verb, """{"scope":"futureScenes"}""");

@@ -191,13 +191,13 @@ public sealed class FolderAddressPortTests
             new WhisparrBinding(Address, Key),
             TestWhisparrClient.Over(handler));
 
-    private static (IFolderAddressPort Port, BodyRecordingHandler Handler) Over(
+    private static (FolderAddressPort Port, BodyRecordingHandler Handler) Over(
         string listing,
         string[] declaredRoots,
         ISampleFilePort? samples = null)
         => Over(listing, InstanceRoots.Declaring(declaredRoots), samples);
 
-    private static (IFolderAddressPort Port, BodyRecordingHandler Handler) Over(
+    private static (FolderAddressPort Port, BodyRecordingHandler Handler) Over(
         string listing,
         RecordingWhisparrClient declared,
         ISampleFilePort? samples = null)

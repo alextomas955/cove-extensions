@@ -1,7 +1,6 @@
 using System.Net;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
-using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -179,39 +178,6 @@ public sealed class FolderMappingRouteTests
         Assert.Equal(HttpStatusCode.Forbidden, read.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, saved.StatusCode);
         Assert.Empty((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings);
-    }
-
-    [Fact]
-    public async Task ASaveStoresTheProbedSpelling()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            folderAddressing: _ => new AgreeingFolderAddresses(),
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
-
-        var saved = await host.SaveFolderMappingAsync(CoveRoot, Mapping);
-
-        Assert.Equal(FolderMappingSaveOutcome.Stored, saved.Outcome);
-        Assert.Equal(
-            Mapping,
-            Assert.Single((await host.Options.LoadAsync(TestCt)).InstanceSettings.OutboundMappings)
-                .InstanceRoot);
-    }
-
-    // Answers the supplied path as agreed.
-    private sealed class AgreeingFolderAddresses : IFolderAddressPort
-    {
-        public Task<AddressedFolder> AddressAsync(
-            FolderAddressTarget target, string folder, CancellationToken ct)
-            => throw new NotSupportedException();
-
-        public Task<AddressedFolder> AddressAsync(
-            FolderAddressTarget target, string coveRoot, string supplied, CancellationToken ct)
-            => Task.FromResult(
-                new AddressedFolder(supplied, null, coveRoot, [supplied + "/scene.mp4"]));
-
-        public Task<AddressedFolder> AgreedRootAsync(
-            FolderAddressTarget target, string coveRoot, CancellationToken ct)
-            => throw new NotSupportedException();
     }
 
     private enum Holding

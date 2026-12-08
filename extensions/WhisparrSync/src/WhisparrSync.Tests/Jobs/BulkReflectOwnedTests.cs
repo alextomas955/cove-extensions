@@ -182,7 +182,8 @@ public sealed class BulkReflectOwnedTests
 
     private static async Task<MonitorHost> LinkingHost(string setting = LinksIntoPlace)
     {
-        var host = await MonitorHost.CreateAsync();
+        var host = await MonitorHost.CreateAsync(
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadHardlinkSettingAsync),
@@ -211,6 +212,7 @@ public sealed class BulkReflectOwnedTests
             folders.Add(folder);
         }
 
+        await host.ShareTheLibraryMountAsync();
         return ([.. ids], [.. folders]);
     }
 
