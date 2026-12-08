@@ -43,7 +43,7 @@ public sealed partial class WhisparrSync
     {
         var (jobs, scopes) = work;
 
-        var (kind, coveId) = route;
+        var (_, coveId) = route;
 
         if (!HasConfigurePermission(principal))
         {
@@ -53,8 +53,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(identities);
         ArgumentNullException.ThrowIfNull(jobs);
 
-        if (!Enum.TryParse<WhisparrEntityKind>(kind, ignoreCase: true, out var entityKind)
-            || !Enum.IsDefined(entityKind)
+        if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();

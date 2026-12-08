@@ -47,6 +47,34 @@ public sealed class RouteInputGuardTests
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
     }
 
+    public static TheoryData<string, string> EntityIdTakingRoutes
+    {
+        get
+        {
+            TheoryData<string, string> routes = [];
+            foreach (var route in WireDocument.KindTakingRoutes()
+                .Where(route => route.Template.Contains("{coveId}", StringComparison.Ordinal)))
+            {
+                routes.Add(route.Method, route.Template);
+            }
+
+            return routes;
+        }
+    }
+
+    // No library row carries an id below one, so such an id names nothing to act on.
+    [Theory]
+    [MemberData(nameof(EntityIdTakingRoutes))]
+    public async Task AnEntityIdBelowOneIsARefusedRequestOnEveryRoute(string method, string template)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var answered = await SendAsync(host, method, Address(template, "studio", coveId: 0));
+
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+    }
+
     // A document that answered an empty set would otherwise read as a pass.
     [Fact]
     public void EveryMountedEntityRouteIsEnumerated()
@@ -121,9 +149,9 @@ public sealed class RouteInputGuardTests
             StringComparison.Ordinal);
     }
 
-    private static string Address(string template, string kind)
+    private static string Address(string template, string kind, int coveId = 1)
         => template.Replace("{kind}", kind, StringComparison.Ordinal)
-            .Replace("{coveId}", 1.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            .Replace("{coveId}", coveId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     private static async Task<HttpResponseMessage> SendAsync(
         MonitorHost host, string method, string address)
