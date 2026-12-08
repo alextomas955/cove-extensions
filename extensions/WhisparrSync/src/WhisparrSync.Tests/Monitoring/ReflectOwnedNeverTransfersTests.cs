@@ -129,12 +129,8 @@ public sealed class ReflectOwnedNeverTransfersTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, LinksIntoPlace))
-            .Answering(
-                nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
+            .AnsweringThatLinkingLinksInPlace()
+            .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),
                 RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false}"""),

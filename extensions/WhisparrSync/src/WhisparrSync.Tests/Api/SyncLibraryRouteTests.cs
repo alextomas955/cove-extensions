@@ -34,10 +34,6 @@ public sealed class SyncLibraryRouteTests
 
     private const string SecondFolder = "/library/two";
 
-    private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
-
-    private const string CopiesInstead = """{"copyUsingHardlinks":false}""";
-
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     // The one non-exclusive enqueue in this extension. A library-wide run enqueued exclusive holds
@@ -212,7 +208,8 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task WithTheHardLinkSettingOffNothingIsLinkedAndTheScenesAreStillRegistered()
     {
-        await using var host = await LinkingHost(CopiesInstead);
+        await using var host = await LinkingHost();
+        host.Client.AnsweringThatLinkingWouldCopy();
         var studioId = await host.SeedStudioAsync(null, null);
         var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
         await host.SeedSceneFileAsync(videoId, LibraryFolder);
@@ -267,7 +264,7 @@ public sealed class SyncLibraryRouteTests
         return host;
     }
 
-    private static async Task<MonitorHost> LinkingHost(string setting = LinksIntoPlace)
+    private static async Task<MonitorHost> LinkingHost()
     {
         var host = await MonitorHost.CreateAsync(
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
@@ -275,12 +272,8 @@ public sealed class SyncLibraryRouteTests
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
                 RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)))
-            .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, setting))
-            .Answering(
-                nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
+            .AnsweringThatLinkingLinksInPlace()
+            .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(RecordingWhisparrClient.AttachOwnedFilesAsync),
                 RecordingWhisparrClient.Json(200, "{}"));

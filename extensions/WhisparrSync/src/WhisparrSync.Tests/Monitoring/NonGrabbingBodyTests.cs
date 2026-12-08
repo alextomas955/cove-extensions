@@ -206,9 +206,7 @@ public sealed class NonGrabbingBodyTests
                 .Answering(
                     nameof(IWhisparrClient.ReadStudioAsync),
                     RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false}"""))
-                .Answering(
-                    nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                    RecordingWhisparrClient.Json(200, """{"copyUsingHardlinks":true}"""))
+                .AnsweringThatLinkingLinksInPlace()
                 .AnsweringThatNamesAreLeftAlone();
 
             var studioId = await host.SeedStudioAsync(

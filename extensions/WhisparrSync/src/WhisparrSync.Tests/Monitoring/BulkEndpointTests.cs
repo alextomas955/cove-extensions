@@ -235,9 +235,7 @@ public sealed class BulkEndpointTests
                 CovePaths = [new CovePath { Path = "/config/library" }],
             });
         host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, """{"copyUsingHardlinks":true}"""))
+            .AnsweringThatLinkingLinksInPlace()
             .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
@@ -275,9 +273,7 @@ public sealed class BulkEndpointTests
         await using var host = await MonitorHost.CreateAsync(
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = coveRoot }] });
         host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, """{"copyUsingHardlinks":true}"""))
+            .AnsweringThatLinkingLinksInPlace()
             .Answering(
                 nameof(IWhisparrClient.ReadInstanceFolderAsync),
                 RecordingWhisparrClient.Json(200, """{"parent":"/config/library/","directories":[],"files":[]}"""));

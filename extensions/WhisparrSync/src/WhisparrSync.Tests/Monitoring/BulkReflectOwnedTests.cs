@@ -9,10 +9,6 @@ public sealed class BulkReflectOwnedTests
 {
     private const string Studios = "studios";
 
-    private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
-
-    private const string CopiesInstead = """{"copyUsingHardlinks":false}""";
-
     private const string Attachable = """
         [{"path":"/library/one/scene.mp4","folderName":"one",
           "quality":{"quality":{"id":7}},"languages":[{"id":1}],"movie":{"id":31}}]
@@ -44,7 +40,8 @@ public sealed class BulkReflectOwnedTests
     [Fact]
     public async Task WithTheSettingOffNothingIsLinkedEveryUnitStillReportsItsMonitorAndTheSummaryNamesTheSkippedStep()
     {
-        await using var host = await LinkingHost(CopiesInstead);
+        await using var host = await LinkingHost();
+        host.Client.AnsweringThatLinkingWouldCopy();
         var seeded = await SeedAsync(host, 3);
         var progress = new RecordingJobProgress();
 
@@ -121,17 +118,13 @@ public sealed class BulkReflectOwnedTests
         Assert.Contains(", then stopped", Assert.Single(kept.Reports).SubTask);
     }
 
-    private static async Task<MonitorHost> LinkingHost(string setting = LinksIntoPlace)
+    private static async Task<MonitorHost> LinkingHost()
     {
         var host = await MonitorHost.CreateAsync(
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, setting))
-            .Answering(
-                nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
+            .AnsweringThatLinkingLinksInPlace()
+            .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(IWhisparrClient.ListImportableFilesAsync),
                 RecordingWhisparrClient.Json(200, Attachable));

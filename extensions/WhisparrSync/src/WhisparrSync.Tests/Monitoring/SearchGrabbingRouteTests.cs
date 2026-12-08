@@ -28,8 +28,6 @@ public sealed class SearchGrabbingRouteTests
     private const string SecondHeldAndMonitored =
         """{"id":11,"foreignId":"9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10","monitored":true}""";
 
-    private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
-
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     // The arguments rather than a count: what makes this the right request is that the entity id it
@@ -267,12 +265,8 @@ public sealed class SearchGrabbingRouteTests
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
             .Answering(nameof(IWhisparrClient.ReadStudioAsync), answers)
-            .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, LinksIntoPlace))
-            .Answering(
-                nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone));
+            .AnsweringThatLinkingLinksInPlace()
+            .AnsweringThatNamesAreLeftAlone();
         return host;
     }
 

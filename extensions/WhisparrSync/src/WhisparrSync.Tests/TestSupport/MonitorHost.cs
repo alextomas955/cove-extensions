@@ -667,6 +667,25 @@ internal sealed class MonitorHost : IAsyncDisposable
     public Task RunEnqueuedBatchAsync(RecordingJobProgress progress)
         => Jobs.RunLastAsync(progress, TestCt);
 
+    // A library run over the shared mount that monitors nothing. Returns the ending the host
+    // shows, which is the last summary the run set.
+    public async Task<string> RunLibrarySyncAsync()
+    {
+        await ShareTheLibraryMountAsync();
+
+        using var content = new StringContent(
+            """{"alsoMonitor":false}""", Encoding.UTF8, "application/json");
+
+        var answered = await Http.PostAsync(RouteBase + "/sync/run", content, TestCt);
+        answered.EnsureSuccessStatusCode();
+        Assert.NotNull(await answered.Content.ReadFromJsonAsync<SyncEnqueued>(TestCt));
+
+        var progress = new RecordingJobProgress();
+        await RunEnqueuedBatchAsync(progress);
+
+        return progress.Summaries[^1];
+    }
+
     // Exists for a case that asserts the status before the body. The helpers that post and read in
     // one call throw on a failure status, which is a throw where the status itself is the subject.
     public static async Task<EntityMonitoringView> ReadViewAsync(HttpResponseMessage answered)

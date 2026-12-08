@@ -1,8 +1,5 @@
 using System.Globalization;
-using System.Net.Http.Json;
-using System.Text;
 using Cove.Core.Interfaces;
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
@@ -27,10 +24,6 @@ public sealed class RegisteredInItsOwnFolderTests
 
     private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
-    private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
     [Fact]
     public async Task EachSceneSharingOneLibraryFolderRegistersAtAFolderOfItsOwn()
     {
@@ -39,7 +32,7 @@ public sealed class RegisteredInItsOwnFolderTests
         await SeedSceneAsync(host, studioId, FirstScene);
         await SeedSceneAsync(host, studioId, SecondScene);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         Assert.Equal(
             [FolderOf(FirstScene), FolderOf(SecondScene)],
@@ -56,7 +49,7 @@ public sealed class RegisteredInItsOwnFolderTests
         var first = await SeedSceneAsync(host, studioId, FirstScene);
         var second = await SeedSceneAsync(host, studioId, SecondScene);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         Assert.Equal(
             [first, second],
@@ -73,7 +66,7 @@ public sealed class RegisteredInItsOwnFolderTests
         await SeedSceneAsync(host, studioId, FirstScene);
         await SeedSceneAsync(host, studioId, SecondScene);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         Assert.Equal(
             "*",
@@ -91,9 +84,9 @@ public sealed class RegisteredInItsOwnFolderTests
         var studioId = await host.SeedStudioAsync(null, null);
         await SeedSceneAsync(host, studioId, FirstScene);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
         var afterOne = host.TreeLinks.Links.Keys.Order(StringComparer.Ordinal).ToList();
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         Assert.Single(afterOne);
         Assert.Equal(afterOne, host.TreeLinks.Links.Keys.Order(StringComparer.Ordinal));
@@ -108,7 +101,7 @@ public sealed class RegisteredInItsOwnFolderTests
         var studioId = await host.SeedStudioAsync(null, null);
         await SeedSceneAsync(host, studioId, FirstScene);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         var read = Assert.Single(
             host.Client.Acting,
@@ -130,7 +123,7 @@ public sealed class RegisteredInItsOwnFolderTests
         await SeedSceneAsync(host, studioId, FirstScene);
         var stranded = Stranded(host, SecondScene, SharedFolder + "/the deleted scene.mp4");
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         Assert.Empty(host.TreeLinks.NamesIn(FolderOf(SecondScene)));
         Assert.DoesNotContain(stranded, host.TreeLinks.Links.Keys);
@@ -160,7 +153,7 @@ public sealed class RegisteredInItsOwnFolderTests
         await SeedSceneAsync(host, studioId, FirstScene);
         await SeedSceneAsync(host, studioId, SecondScene);
 
-        var ending = await RunAsync(host);
+        var ending = await host.RunLibrarySyncAsync();
 
         Assert.Contains(
             string.Create(
@@ -180,9 +173,6 @@ public sealed class RegisteredInItsOwnFolderTests
             .Count();
 
     private static string FolderOf(string remoteId)
-        => FolderIn(remoteId);
-
-    private static string FolderIn(string remoteId)
         => TreePathGuard.EntityFolderIn(
             TreePathGuard.TreeRootUnder(CoveRoot)!, remoteId)!;
 
@@ -199,47 +189,20 @@ public sealed class RegisteredInItsOwnFolderTests
         return await host.SeedSceneFileAsync(videoId, SharedFolder);
     }
 
-    private static Task<MonitorHost> SceneHostAsync()
-        => HostAsync(host => host.Client
-            .Answering(
-                nameof(IWhisparrClient.AddSceneAsync),
-                RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture))));
-
-    private static async Task<MonitorHost> HostAsync(Action<MonitorHost> answering)
+    private static async Task<MonitorHost> SceneHostAsync()
     {
         var host = await MonitorHost.CreateAsync(
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
 
         host.Client
+            .AnsweringThatLinkingLinksInPlace()
+            .AnsweringThatNamesAreLeftAlone()
             .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, LinksIntoPlace))
+                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"))
             .Answering(
-                nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
-            .Answering(
-                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
+                nameof(IWhisparrClient.AddSceneAsync),
+                RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)));
 
-        answering(host);
         return host;
-    }
-
-    // The ending the host shows, which is the last summary the run set.
-    private static async Task<string> RunAsync(MonitorHost host)
-    {
-        await host.ShareTheLibraryMountAsync();
-
-        using var content = new StringContent(
-            """{"alsoMonitor":false}""", Encoding.UTF8, "application/json");
-
-        var answered = await host.Http.PostAsync(
-            "/api/extensions/" + host.ExtensionId + "/sync/run", content, TestCt);
-        answered.EnsureSuccessStatusCode();
-        Assert.NotNull(await answered.Content.ReadFromJsonAsync<SyncEnqueued>(TestCt));
-
-        var progress = new RecordingJobProgress();
-        await host.RunEnqueuedBatchAsync(progress);
-
-        return progress.Summaries[^1];
     }
 }
