@@ -3,6 +3,7 @@
  *
  * Neither choice moves, renames or deletes a file on disk, so both consequence sentences say so.
  */
+import { useId } from "react";
 import { Field, SectionCard, Select, StatusText } from "@cove-extensions/ui-shared";
 
 import type { UpgradeBehavior } from "../wire";
@@ -40,23 +41,29 @@ export function ImportBehaviorSection({
   onChange,
 }: Readonly<ImportBehaviorSectionProps>) {
   const chosen = CHOICES.find((choice) => choice.value === behavior) ?? null;
+  const reasonId = useId();
 
   return (
     <SectionCard title={UPGRADE_TITLE} description={UPGRADE_DESCRIPTION}>
       <div className="space-y-2" title={sharedReason ?? undefined}>
-        {/* The reason follows the label inside it, so the control is announced by its own name and
-            then by why it cannot be used. It is off-screen because the page states it once. */}
+        {/* The reason describes the control, so the control is announced by its own name and then
+            by why it cannot be used. It is off-screen because the page states it once. */}
         <Field label={UPGRADE_FIELD} labelStyle="mono">
           {(id) => (
             <>
               <Select
                 id={id}
+                describedBy={sharedReason === null ? undefined : reasonId}
                 value={behavior ?? "add"}
                 options={CHOICES.map((choice) => ({ value: choice.value, label: choice.label }))}
                 disabled={behavior === null || sharedReason !== null}
                 onChange={onChange}
               />
-              {sharedReason === null ? null : <span style={OFF_SCREEN}>{sharedReason}</span>}
+              {sharedReason === null ? null : (
+                <span id={reasonId} style={OFF_SCREEN}>
+                  {sharedReason}
+                </span>
+              )}
             </>
           )}
         </Field>
