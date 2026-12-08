@@ -225,9 +225,7 @@ public sealed class ProviderNameLookupTests
         var found = await catalogue.LookUpByNameAsync(
             WhisparrEntityKind.Studio, "Brazzers", ["Brazzers Exxtra"], TestCt);
 
-        Assert.False(found.WasReached);
-        Assert.Null(found.ProviderEntityId);
-        Assert.NotEqual(ProviderIdentityLookup.Unmatched, found);
+        Assert.Equal(ProviderIdentityLookup.NotReached, found);
         Assert.Single(handler.Requests);
     }
 
@@ -241,9 +239,7 @@ public sealed class ProviderNameLookupTests
         var found = await catalogue.LookUpByNameAsync(
             WhisparrEntityKind.Performer, "Mia Malkova", ["Mia"], TestCt);
 
-        Assert.False(found.WasReached);
-        Assert.Null(found.ProviderEntityId);
-        Assert.NotEqual(ProviderIdentityLookup.Unmatched, found);
+        Assert.Equal(ProviderIdentityLookup.NotReached, found);
         Assert.Single(handler.Requests);
     }
 
@@ -255,9 +251,7 @@ public sealed class ProviderNameLookupTests
         var found = await catalogue.LookUpByNameAsync(
             WhisparrEntityKind.Studio, "Brazzers", ["Brazzers Exxtra"], TestCt);
 
-        Assert.False(found.WasReached);
-        Assert.Null(found.ProviderEntityId);
-        Assert.NotEqual(ProviderIdentityLookup.Unmatched, found);
+        Assert.Equal(ProviderIdentityLookup.NotReached, found);
         Assert.Single(handler.Targets);
     }
 
@@ -271,9 +265,7 @@ public sealed class ProviderNameLookupTests
         var found = await catalogue.LookUpByNameAsync(
             WhisparrEntityKind.Tag, "Anal", ["Anal Sex"], TestCt);
 
-        Assert.False(found.WasReached);
-        Assert.Null(found.ProviderEntityId);
-        Assert.NotEqual(ProviderIdentityLookup.Unmatched, found);
+        Assert.Equal(ProviderIdentityLookup.NotReached, found);
         Assert.Single(handler.Targets);
     }
 

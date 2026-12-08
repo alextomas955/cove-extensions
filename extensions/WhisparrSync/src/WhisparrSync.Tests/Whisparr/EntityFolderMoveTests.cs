@@ -130,7 +130,7 @@ public sealed class EntityFolderMoveTests
         var (answered, sent) = await MoveAsync(readAnswer: "null");
 
         Assert.Equal([HttpMethod.Get], sent.Requests.Select(request => request.Method));
-        Assert.NotEqual(MonitorRefusalKind.None, answered.Outcome());
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, answered.Outcome());
     }
 
     [Fact]
