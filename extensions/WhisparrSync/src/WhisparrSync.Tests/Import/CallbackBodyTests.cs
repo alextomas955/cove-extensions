@@ -230,10 +230,8 @@ public sealed class CallbackBodyTests
                 services.GetRequiredService<OptionsStore>(),
                 credentials ?? new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
                 new FixedInstanceFactory(new RecordingWhisparrClient().ReadingStashDb()),
-                NullLogger.Instance)
-            {
-                Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-            })
+                new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                NullLogger.Instance))
             .AddSingleton<OptionsWriteGate>()
             .AddScoped(services => new ImportCore(
                 InstanceRoots.Of("/data"),

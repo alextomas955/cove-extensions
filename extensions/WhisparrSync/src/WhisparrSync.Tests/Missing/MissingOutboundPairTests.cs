@@ -66,10 +66,12 @@ public sealed class MissingOutboundPairTests
             new EntityRoute("studio", 7),
             new MissingNarrowing(1, 40, null, null, null, null, null),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            new WhisparrAccess(options, credentials, instances, NullLogger.Instance)
-            {
-                Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-            },
+            new WhisparrAccess(
+                options,
+                credentials,
+                instances,
+                new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                NullLogger.Instance),
             new ProviderEndpointPort(null),
             new MissingPagePlanner(
                 new MissingIdentityResolver(

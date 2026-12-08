@@ -63,10 +63,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
             services.GetRequiredService<OptionsStore>(),
             services.GetRequiredService<ICredentialPort>(),
             services.GetRequiredService<IWhisparrInstanceFactory>(),
-            _log)
-        {
-            Sources = services.GetRequiredService<MetadataSourcePort>(),
-        });
+            services.GetRequiredService<MetadataSourcePort>(),
+            _log));
         services.AddScoped<BackgroundWork>();
         services.AddScoped<OptionsWriting>();
         services.AddScoped<CallbackAddressing>();

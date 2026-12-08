@@ -160,7 +160,7 @@ public sealed partial class WhisparrSync
         ILibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         var (ground, refusal) = await GroundSceneVerbAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
@@ -209,7 +209,7 @@ public sealed partial class WhisparrSync
             ILibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         var (resolved, refusal) = await ResolveSceneVerbTargetAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
@@ -235,7 +235,7 @@ public sealed partial class WhisparrSync
             ILibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         var (resolved, refusal) = await ResolveSceneVerbTargetAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);

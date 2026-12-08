@@ -72,7 +72,7 @@ public sealed partial class WhisparrSync
         var (_, coveId) = route;
         var (page, perPage, sort, q, filters, menusHeld, fresh) = narrowing;
 
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         if (!HasReadPermission(principal))
         {
@@ -135,7 +135,7 @@ public sealed partial class WhisparrSync
         var (_, coveId) = route;
         var (q, filters) = narrowing;
 
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         if (!HasReadPermission(principal))
         {
@@ -189,7 +189,7 @@ public sealed partial class WhisparrSync
             ProviderEndpointPort endpoints,
             CancellationToken ct)
     {
-        var (options, credentials, instances, _) = whisparr;
+        var (options, credentials, instances, _, _) = whisparr;
 
         var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
         if (binding is null)

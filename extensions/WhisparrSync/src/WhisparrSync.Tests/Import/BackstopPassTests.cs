@@ -723,10 +723,8 @@ public sealed class BackstopPassTests
                         _options,
                         _credentials,
                         Instances,
-                        Log)
-                    {
-                        Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-                    },
+                        new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                        Log),
                     Gate,
                     new ImportCore(
                         InstanceRoots.Of("/whisparr-media"),

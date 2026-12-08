@@ -51,7 +51,7 @@ public sealed partial class WhisparrSync
         IServiceScopeFactory scopes,
         CancellationToken ct)
     {
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         var (ground, refusal) = await GroundSceneVerbAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
@@ -186,7 +186,7 @@ public sealed partial class WhisparrSync
         ILibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         var (ground, refusal) = await GroundExclusionVerbAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
@@ -221,7 +221,7 @@ public sealed partial class WhisparrSync
             ILibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         if (!HasConfigurePermission(principal))
         {
@@ -292,7 +292,7 @@ public sealed partial class WhisparrSync
         ILibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         var (ground, refusal) = await GroundSceneVerbAsync(
             coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);

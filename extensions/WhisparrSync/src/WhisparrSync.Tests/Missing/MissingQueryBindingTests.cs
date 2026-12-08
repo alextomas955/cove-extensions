@@ -139,10 +139,8 @@ public sealed class MissingQueryBindingTests
             new OptionsStore(new FakeStore()),
             new RecordingCredentialPort().Holding("http://whisparr:6969", "a-key"),
             new FixedInstanceFactory(client),
-            NullLogger.Instance)
-        {
-            Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-        };
+            new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+            NullLogger.Instance);
 
     private static RecordingWhisparrClient Listing(params string[] ids)
         => new RecordingWhisparrClient().Listing(ResolvedStudio, ids);

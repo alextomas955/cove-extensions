@@ -94,7 +94,7 @@ public sealed partial class WhisparrSync
             ILibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        var (_, _, _, log) = whisparr;
+        var log = whisparr.Log;
 
         if (!HasReadPermission(principal))
         {

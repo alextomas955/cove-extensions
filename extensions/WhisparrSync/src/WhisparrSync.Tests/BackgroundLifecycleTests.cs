@@ -506,10 +506,8 @@ public sealed class BackgroundLifecycleTests
                 options,
                 new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
                 new FixedInstanceFactory(instance),
-                NullLogger.Instance)
-            {
-                Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-            },
+                new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                NullLogger.Instance),
             gate,
             new ImportCore(
                 InstanceRoots.Of("/data"),
