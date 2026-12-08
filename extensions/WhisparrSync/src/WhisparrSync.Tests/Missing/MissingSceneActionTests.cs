@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.Monitoring;
@@ -97,6 +98,45 @@ public sealed class MissingSceneActionTests
             call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync));
         Assert.Equal(SceneOnTheInstance, flipped.EntityId);
         Assert.True(flipped.Monitored);
+        Assert.DoesNotContain(
+            host.Client.Acting,
+            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
+    }
+
+    // An add for a scene Whisparr already holds is turned down, so a mark decided from the copy the
+    // tab was drawn from would leave the scene unmonitored.
+    [Fact]
+    public async Task ASceneWhisparrGainedARowForSinceTheTabWasDrawnIsFlippedNotAdded()
+    {
+        var config = new CoveConfiguration();
+        config.Scraping.MetadataServers.Add(
+            new MetadataServerInstance
+            {
+                Endpoint = "https://stashdb.org/graphql",
+                ApiKey = "a-key",
+                Name = "stashdb",
+                MaxRequestsPerMinute = 0,
+            });
+        await using var host = await MonitorHost.CreateAsync(
+            catalogue: new StubProviderCatalogue(catalogueSize: 1), metadataConfig: config);
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] = [CatalogueRow(SceneId, 0)];
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), MonitorHost.Json(200, "{}"));
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
+        var studioId = await StudioIn(host);
+
+        (await host.Http.GetAsync(host.RouteFor("studio", studioId, "missing"), TestCt))
+            .EnsureSuccessStatusCode();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [CatalogueRow(SceneId, SceneOnTheInstance)];
+        await ReadResultAsync(
+            await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
+
+        var flipped = Assert.Single(
+            host.Client.Acting,
+            call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync));
+        Assert.Equal(SceneOnTheInstance, flipped.EntityId);
         Assert.DoesNotContain(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));

@@ -119,6 +119,9 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
+        // The add is a write, so what the instance now holds is its own to state on the next read.
+        cache.Forget();
+
         return TypedResults.Ok(
             MonitoringProjector.Accepted(added) is MonitorRefusalKind.None
                 ? new MissingSceneActionResult(
@@ -126,9 +129,9 @@ public sealed partial class WhisparrSync
                 : NothingWasSent(MissingSceneActionRefusal.InstanceRefused));
     }
 
-    // Marks the row the instance already holds for this scene. The row's id is read from the
-    // catalogue this tab was drawn from, held for a short window, so the mark normally costs one
-    // request.
+    // Marks the row the instance already holds for this scene. The mark writes, so the row's id is
+    // read from the instance as it stands now and not from the copy the tab was drawn from. That
+    // copy can predate a row the instance gained since, and an add for that scene is turned down.
     //
     // Null answers one thing only: the catalogue arrived and named no row with a usable instance id
     // for this scene. Every other answer, a read that did not arrive included, is a result, so a
@@ -154,8 +157,8 @@ public sealed partial class WhisparrSync
             return null;
         }
 
-        var answered = await cache.ReadAsync(
-            target.Binding, target.Instance, source, owning, foreignId, log, ct).ConfigureAwait(false);
+        var answered = await InstanceCatalogueCache.ReadUnheldAsync(
+            target.Instance, owning, foreignId, log, ct).ConfigureAwait(false);
         if (answered.Scenes is not { } scenes)
         {
             // An instance holding no entry for the entity holds no row for a scene under it, which
