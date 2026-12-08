@@ -43,7 +43,8 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 
 import { provisionAcquirePipeline, seedAcquirableScene } from "../../lib/acquire-pipeline.mjs";
-import { cleanupStack, expect, extensionRoute, test } from "../../lib/connected-fixture.mjs";
+import { cleanupStack, expect, test } from "../../lib/connected-fixture.mjs";
+import { extensionRoute } from "../../lib/contract.mjs";
 import { startFakeIndexer } from "../../lib/fake-indexer.mjs";
 import { startQBittorrent } from "../../lib/qbittorrent-container.mjs";
 import { videoPathsIn } from "../../lib/steps.mjs";

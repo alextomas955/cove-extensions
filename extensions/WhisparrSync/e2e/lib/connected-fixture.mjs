@@ -16,12 +16,11 @@ import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr"
 
 import { configureProviderStub, startProviderStub, STASHDB_STUB_SERVER } from "./provider-stub.mjs";
 import { SCENE_RELEASE_DATE } from "./seed-scene.mjs";
+import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "./contract.mjs";
 import {
   connectWhisparr,
   seedCoveStudio,
-  STASHDB_ENDPOINT,
   test as base,
-  WHISPARR_ROOT,
   isolatedCoveFixture,
   whisparrEntity,
 } from "./whisparr-sync-fixtures.mjs";
@@ -445,16 +444,11 @@ export const test = base.extend({
 export {
   connectWhisparr,
   expect,
-  EXTENSION_ID,
-  extensionRoute,
   searching,
   seedCovePerformer,
   seedCoveStudio,
   seedCoveVideo,
-  SETTLE_DWELL_MS,
-  STASHDB_ENDPOINT,
   whisparrAcquisitionSurface,
   whisparrActivity,
   whisparrEntity,
-  WHISPARR_ROOT,
 } from "./whisparr-sync-fixtures.mjs";

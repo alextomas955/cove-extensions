@@ -30,19 +30,21 @@
 // If this spec goes red, read the job log for a container-not-running line before debugging the UI.
 import {
   expect,
-  EXTENSION_ID,
-  extensionRoute,
   searching,
   seedCovePerformer,
   seedCoveStudio,
-  SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
   test,
   whisparrAcquisitionSurface,
   whisparrActivity,
   whisparrEntity,
 } from "../../lib/connected-fixture.mjs";
+import {
+  EXTENSION_ID,
+  extensionRoute,
+  SETTLE_DWELL_MS,
+  STASHDB_ENDPOINT,
+} from "../../lib/contract.mjs";
 import { cardToggles, chooserPanel, followJob, hostJobs, visit } from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own registration and copy module, never imported.

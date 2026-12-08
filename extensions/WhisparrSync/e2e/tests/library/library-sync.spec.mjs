@@ -36,17 +36,19 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import {
   expect,
-  EXTENSION_ID,
-  extensionRoute,
   searching,
   seedCoveVideo,
   SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
   test,
   whisparrAcquisitionSurface,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
-import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
+import {
+  EXTENSION_ID,
+  extensionRoute,
+  SETTINGS_PAGE_PATH,
+  STASHDB_ENDPOINT,
+} from "../../lib/contract.mjs";
 import { hostJobs, visit } from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own copy module, never imported: a spec importing the

@@ -21,15 +21,13 @@ import { randomUUID } from "node:crypto";
 
 import {
   expect,
-  extensionRoute,
   seedCovePerformer,
   seedCoveStudio,
   seedCoveVideo,
-  SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
   test,
 } from "../../lib/connected-fixture.mjs";
+import { extensionRoute, SETTLE_DWELL_MS, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { visit, watchBundleErrors } from "../../lib/steps.mjs";
 
 /** The control's two names, transcribed by hand from the shipped sentences. */

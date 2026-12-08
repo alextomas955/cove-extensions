@@ -33,12 +33,12 @@ import {
 import {
   expect,
   searching,
-  SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
   test,
   whisparrAcquisitionSurface,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
+import { SETTLE_DWELL_MS } from "../../lib/contract.mjs";
 import { monitoredMenu, visit } from "../../lib/steps.mjs";
 
 // Each budget names the operation it bounds, so a failure says which one blew it rather than

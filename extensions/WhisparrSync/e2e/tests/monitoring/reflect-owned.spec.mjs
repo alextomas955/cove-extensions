@@ -28,7 +28,8 @@ import {
   REFLECT_OWNED_SKIPPED,
   WHISPARR_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { expect, SETTLE_DWELL_MS, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SETTLE_DWELL_MS } from "../../lib/contract.mjs";
 import {
   fileRowsAfter,
   monitorStudio,

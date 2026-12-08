@@ -32,16 +32,18 @@ import { randomUUID } from "node:crypto";
 
 import {
   expect,
-  EXTENSION_ID,
-  extensionRoute,
   searching,
   seedCoveVideo,
-  SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
   test,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
+import {
+  EXTENSION_ID,
+  extensionRoute,
+  SETTLE_DWELL_MS,
+  STASHDB_ENDPOINT,
+} from "../../lib/contract.mjs";
 import { cardToggles, chooserPanel, hostJobs, visit } from "../../lib/steps.mjs";
 
 // The button's label, transcribed by hand from the registration that declares it. A spec importing

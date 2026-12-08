@@ -35,17 +35,20 @@
 import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 import { randomUUID } from "node:crypto";
 
-import { SETTINGS_PAGE_PATH, SETTINGS_PANEL_SENTENCE } from "../../lib/contract.mjs";
+import {
+  extensionRoute,
+  SETTINGS_PAGE_PATH,
+  SETTINGS_PANEL_SENTENCE,
+  SETTLE_DWELL_MS,
+  STASHDB_ENDPOINT,
+} from "../../lib/contract.mjs";
 import { hostEditButton, visit } from "../../lib/steps.mjs";
 import {
   expect,
-  extensionRoute,
   searching,
   seedCovePerformer,
   seedCoveStudio,
-  SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
   test,
   whisparrAcquisitionSurface,
   whisparrActivity,

@@ -37,22 +37,11 @@ export const test = baseTest.extend({
 
 export { expect } from "@cove-extensions/e2e";
 
-// Used below as well as re-exported, and `export ... from` binds nothing locally.
 import {
   BACKSTOP_FLOOR_VARIABLE,
   BACKSTOP_INTERVAL_FLOOR_SECONDS,
   extensionRoute,
   STASHDB_ENDPOINT,
-} from "./contract.mjs";
-
-// Re-exported so a spec has one import site for everything the fixtures module offers. The values
-// themselves live in contract.mjs, written once.
-export {
-  EXTENSION_ID,
-  extensionRoute,
-  SETTLE_DWELL_MS,
-  STASHDB_ENDPOINT,
-  WHISPARR_ROOT,
 } from "./contract.mjs";
 
 /**

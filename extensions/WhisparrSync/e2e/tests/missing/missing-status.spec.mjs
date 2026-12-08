@@ -24,14 +24,8 @@ import { randomUUID } from "node:crypto";
 
 import { WHISPARR_CATALOGUE_NOT_READ } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 
-import {
-  expect,
-  extensionRoute,
-  seedCoveStudio,
-  SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { expect, seedCoveStudio, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
