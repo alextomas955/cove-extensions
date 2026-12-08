@@ -1,5 +1,6 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Scene;
+using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
@@ -8,8 +9,6 @@ namespace WhisparrSync.Tests.Scene;
 // itself whatever the projection did.
 public sealed class SceneDetailProjectorTests
 {
-    private const string JsonContentType = "application/json; charset=utf-8";
-
     private const string HeldWithAFile =
         """
         [{"id":41,"stashId":"9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b","monitored":true,"hasFile":true,
@@ -90,7 +89,7 @@ public sealed class SceneDetailProjectorTests
     public void ASceneReadTheInstanceDeclinedIsReportedAsAFailedRead()
     {
         var view = SceneDetailProjector.Project(
-            new WhisparrResponse(500, JsonContentType, "nope"),
+            RecordingWhisparrClient.Json(500, "nope"),
             Json(ProfileWithALeafCutoff),
             excluded: false);
 
@@ -147,7 +146,7 @@ public sealed class SceneDetailProjectorTests
 
         var declined = SceneDetailProjector.Project(
             Json(HeldWithAFile),
-            new WhisparrResponse(500, JsonContentType, "nope"),
+            RecordingWhisparrClient.Json(500, "nope"),
             excluded: false);
 
         Assert.True(declined.ProfileReadDidNotComplete);
@@ -155,5 +154,5 @@ public sealed class SceneDetailProjectorTests
         Assert.Null(declined.QualityProfileName);
     }
 
-    private static WhisparrResponse Json(string body) => new(200, JsonContentType, body);
+    private static WhisparrResponse Json(string body) => RecordingWhisparrClient.Json(200, body);
 }
