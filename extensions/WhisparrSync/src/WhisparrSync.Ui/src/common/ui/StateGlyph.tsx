@@ -20,7 +20,7 @@ import {
 // as well as in the version resolved for typechecking. `CircleHelp` does, `CircleQuestionMark`
 // does not. A named import the host module lacks takes the whole bundle down at load time, and a
 // build and a typecheck cannot see it.
-const GLYPH = {
+export const GLYPH = {
   bookmark: Bookmark,
   bookmarkMinus: BookmarkMinus,
   circleDashed: CircleDashed,

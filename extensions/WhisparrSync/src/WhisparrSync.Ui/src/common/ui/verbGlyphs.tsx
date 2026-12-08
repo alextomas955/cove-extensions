@@ -11,19 +11,11 @@
  *
  * A scope is here too, because choosing one carries the monitor gesture out.
  */
-import {
-  Ban,
-  Bookmark,
-  BookmarkMinus,
-  CalendarClock,
-  FileCheck2,
-  Library,
-  Plus,
-  RefreshCw,
-  Search,
-} from "lucide-react";
+import { CalendarClock, FileCheck2, Library, Plus, RefreshCw, Search } from "lucide-react";
 
 import type { RowIcon } from "./ChoiceOverlay";
+import { GLYPH } from "./StateGlyph";
+import { STATE_VOCABULARY, type WhisparrEntityState } from "./stateVocabularyLogic";
 
 export type WhisparrVerb =
   | "add"
@@ -38,10 +30,14 @@ export type WhisparrVerb =
 
 // Hidden from assistive technology in the one place a verb becomes a glyph, because every surface
 // draws the verb's own name beside it.
-function decorative(Icon: typeof Bookmark): RowIcon {
+function decorative(Icon: typeof Plus): RowIcon {
   return function VerbGlyph({ className }: Readonly<{ className?: string }>) {
     return <Icon className={className} aria-hidden="true" />;
   };
+}
+
+function stateMark(state: WhisparrEntityState): RowIcon {
+  return decorative(GLYPH[STATE_VOCABULARY[state].iconKey]);
 }
 
 /**
@@ -52,10 +48,10 @@ function decorative(Icon: typeof Bookmark): RowIcon {
  */
 export const VERB_GLYPH: Record<WhisparrVerb, RowIcon> = {
   add: decorative(Plus),
-  monitor: decorative(Bookmark),
-  unmonitor: decorative(BookmarkMinus),
+  monitor: stateMark("monitored"),
+  unmonitor: stateMark("unmonitored"),
   search: decorative(Search),
-  exclude: decorative(Ban),
+  exclude: stateMark("excluded"),
   refresh: decorative(RefreshCw),
   reflectOwned: decorative(FileCheck2),
   monitorNewReleases: decorative(CalendarClock),
