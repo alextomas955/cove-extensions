@@ -196,8 +196,12 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task ARecordNamingASceneReachesTheCoreCarryingItsIdentifier()
     {
+        // The record embeds the movie it imported, whose foreign id is the identifier in the source
+        // the instance reads.
+        var record = Record(Noon);
+        record["movie"] = new JsonObject { ["foreignId"] = SceneIdentifier };
         using var pass = new Pass(mark: Noon.AddMinutes(-5));
-        pass.Answering(PageNamingAScene());
+        pass.Answering(PageOf([record]));
 
         await pass.RunAsync();
 
@@ -329,7 +333,7 @@ public sealed class BackstopPassTests
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
         Assert.Equal(
-            [.. History(0, 61).Select(record => LibraryPathOf(record.Id))],
+            [.. Enumerable.Range(0, 61).Select(offset => LibraryPathOf(NewestRecordId - offset))],
             pass.Library.Imported.Select(import => import.Path));
     }
 
@@ -548,38 +552,20 @@ public sealed class BackstopPassTests
 
     // One record per minute with ids descending alongside the instants, so a page read after records
     // arrived at the head is the same run read from a later offset.
-    private static (int Id, DateTimeOffset Instant)[] History(int from, int count)
+    private static JsonObject[] History(int from, int count)
         => [.. Enumerable
             .Range(from, count)
-            .Select(offset => (NewestRecordId - offset, Noon.AddMinutes(-offset)))];
+            .Select(offset => Record(
+                Noon.AddMinutes(-offset), PathOf(NewestRecordId - offset), NewestRecordId - offset))];
 
-    private static (int Id, DateTimeOffset Instant)[] AtOneInstant(int firstId, int count)
-        => [.. Enumerable.Range(0, count).Select(index => (firstId - index, Noon))];
+    private static JsonObject[] AtOneInstant(int firstId, int count)
+        => [.. Enumerable.Range(0, count).Select(index => Record(Noon, PathOf(firstId - index), firstId - index))];
 
     private static string PathOf(int id)
         => string.Create(CultureInfo.InvariantCulture, $"/whisparr-media/scene{id}.mp4");
 
     private static string LibraryPathOf(int id)
         => string.Create(CultureInfo.InvariantCulture, $"/data/scene{id}.mp4");
-
-    private static WhisparrResponse PageOf(IEnumerable<(int Id, DateTimeOffset Instant)> records)
-    {
-        var page = new JsonArray();
-        foreach (var (id, instant) in records)
-        {
-            page.Add(
-                new JsonObject
-                {
-                    ["id"] = id,
-                    ["eventType"] = HistoryProjector.ImportedEventType,
-                    ["date"] = instant.ToString("O"),
-                    ["data"] = new JsonObject { ["importedPath"] = PathOf(id) },
-                });
-        }
-
-        return RecordingWhisparrClient.Json(
-            200, new JsonObject { ["records"] = page }.ToJsonString());
-    }
 
     private static WhisparrResponse FullPage(int page)
         => Page(
@@ -588,62 +574,29 @@ public sealed class BackstopPassTests
                 .Select(index => Noon.AddMinutes(-index)));
 
     private static WhisparrResponse PageOfDistinctPaths(int count)
-    {
-        var records = new JsonArray();
-        for (var index = 0; index < count; index++)
-        {
-            records.Add(
-                new JsonObject
-                {
-                    ["eventType"] = HistoryProjector.ImportedEventType,
-                    ["date"] = Noon.AddMinutes(-index).ToString("O"),
-                    ["data"] = new JsonObject
-                    {
-                        ["importedPath"] = string.Create(
-                            CultureInfo.InvariantCulture, $"/whisparr-media/scene{index}.mp4"),
-                    },
-                });
-        }
+        => PageOf(Enumerable.Range(0, count).Select(index => Record(Noon.AddMinutes(-index), PathOf(index))));
 
-        return RecordingWhisparrClient.Json(
-            200, new JsonObject { ["records"] = records }.ToJsonString());
-    }
+    private static WhisparrResponse Page(IEnumerable<DateTimeOffset> instants, string? path = ImportedPath)
+        => PageOf(instants.Select(instant => Record(instant, path)));
 
-    // The record embeds the movie it imported, whose foreign id is the identifier in the source the
-    // instance reads.
-    private static WhisparrResponse PageNamingAScene()
+    private static WhisparrResponse PageOf(IEnumerable<JsonObject> records)
+        => RecordingWhisparrClient.Json(
+            200, new JsonObject { ["records"] = new JsonArray([.. records]) }.ToJsonString());
+
+    private static JsonObject Record(DateTimeOffset instant, string? path = ImportedPath, int? id = null)
     {
         var record = new JsonObject
         {
             ["eventType"] = HistoryProjector.ImportedEventType,
-            ["date"] = Noon.ToString("O"),
-            ["data"] = new JsonObject { ["importedPath"] = ImportedPath },
-            ["movie"] = new JsonObject { ["foreignId"] = SceneIdentifier },
+            ["date"] = instant.ToString("O"),
+            ["data"] = path is null ? new JsonObject() : new JsonObject { ["importedPath"] = path },
         };
-
-        return RecordingWhisparrClient.Json(
-            200, new JsonObject { ["records"] = new JsonArray(record) }.ToJsonString());
-    }
-
-    private static WhisparrResponse Page(
-        IEnumerable<DateTimeOffset> instants, string? path = ImportedPath)
-    {
-        var records = new JsonArray();
-        foreach (var instant in instants)
+        if (id is { } recordId)
         {
-            records.Add(
-                new JsonObject
-                {
-                    ["eventType"] = HistoryProjector.ImportedEventType,
-                    ["date"] = instant.ToString("O"),
-                    ["data"] = path is null
-                        ? new JsonObject()
-                        : new JsonObject { ["importedPath"] = path },
-                });
+            record["id"] = recordId;
         }
 
-        return RecordingWhisparrClient.Json(
-            200, new JsonObject { ["records"] = records }.ToJsonString());
+        return record;
     }
 
     private sealed class Pass : IDisposable
