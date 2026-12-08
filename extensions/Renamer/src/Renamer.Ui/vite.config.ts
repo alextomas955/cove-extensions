@@ -72,6 +72,14 @@ export default defineConfig({
             react: path.resolve(__dirname, "node_modules/react"),
             "react-dom": path.resolve(__dirname, "node_modules/react-dom"),
             "lucide-react": path.resolve(__dirname, "node_modules/lucide-react"),
+            "@testing-library/react": path.resolve(
+              __dirname,
+              "node_modules/@testing-library/react",
+            ),
+            "@testing-library/user-event": path.resolve(
+              __dirname,
+              "node_modules/@testing-library/user-event",
+            ),
           },
         },
       },

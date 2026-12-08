@@ -42,7 +42,9 @@
         "@cove/runtime",
         "lucide-react",
         "vite",
-        "vitest"
+        "vitest",
+        "@testing-library/react",
+        "@testing-library/user-event"
       ]
     },
     "tests/e2e": {

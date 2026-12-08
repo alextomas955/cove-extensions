@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// The overlay hook is the real one, because the properties under test are the ones it decides:
-// roving focus finds rows only through their role, its Escape must not reach the page underneath,
-// and the trigger must not count as a click outside.
+// The overlay hook is the real one, because the properties under test are this menu's use of it:
+// roving focus finds rows only through their role, Escape reaches the caller's close, and the
+// trigger must not count as a click outside. The hook's own keyboard model is tested in the shared
+// package.
 import { test, expect, afterEach } from "vitest";
 import { useRef } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
@@ -14,12 +15,7 @@ import {
   type MonitorMenuItem,
   type SelectableKind,
 } from "./monitorMenuLogic";
-import {
-  ACTION_REFLECT_OWNED,
-  MENU_UNMONITOR,
-  SCOPE_ALL_SCENES,
-  SCOPE_FUTURE_SCENES,
-} from "../common/ui/copy";
+import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES } from "../common/ui/copy";
 import type { EntityMonitoringView } from "../wire";
 
 afterEach(cleanup);
@@ -140,32 +136,21 @@ test("arrow keys walk the rows, so the menu is reachable with no pointer", async
   expect(document.activeElement).toBe(all[1]);
 });
 
-test("Escape closes once, and the page underneath never sees it", async () => {
+test("Escape closes the menu through the caller's close", async () => {
   const user = userEvent.setup();
   let closes = 0;
-  const hostSaw: string[] = [];
-  const hostHandler = (event: KeyboardEvent) => {
-    hostSaw.push(event.key);
-  };
-  document.addEventListener("keydown", hostHandler);
+  render(
+    <Harness
+      menu={monitorMenu(viewOf({}), false)}
+      onClose={() => {
+        closes += 1;
+      }}
+    />,
+  );
 
-  try {
-    render(
-      <Harness
-        menu={monitorMenu(viewOf({}), false)}
-        onClose={() => {
-          closes += 1;
-        }}
-      />,
-    );
+  await user.keyboard("{Escape}");
 
-    await user.keyboard("{Escape}");
-
-    expect(closes).toBe(1);
-    expect(hostSaw).toEqual([]);
-  } finally {
-    document.removeEventListener("keydown", hostHandler);
-  }
+  expect(closes).toBe(1);
 });
 
 test("a press on the trigger while the menu is open does not count as a click outside", async () => {
@@ -211,85 +196,6 @@ test("an action already on its way disables every row and says what is being wai
   expect(all.length).toBeGreaterThan(0);
   expect(all.every((row) => row.disabled)).toBe(true);
   expect(all.every((row) => (row.getAttribute("title") ?? "").includes(", "))).toBe(true);
-});
-
-// The menu with the rows at `dimmed` carrying a reason, which is what disables a row.
-function withDimmedRows(menu: MonitorMenu, dimmed: readonly number[]): MonitorMenu {
-  return {
-    ...menu,
-    items: menu.items.map((item, index) =>
-      dimmed.includes(index) ? { ...item, reason: "Not available here." } : item,
-    ),
-  };
-}
-
-test("the arrow keys pass a disabled row to reach the one after it", async () => {
-  const user = userEvent.setup();
-  render(<Harness menu={withDimmedRows(monitorMenu(viewOf({ monitored: true }), false), [3])} />);
-
-  // Add all missing is the dimmed row and Reflect owned is the one after it. A press that stops on
-  // the dimmed row leaves the focus there for good, because a disabled button ignores focus() and
-  // the next press then reads the same index back.
-  expect(rows().map((row) => row.disabled)).toEqual([false, false, false, true, false, false]);
-
-  await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
-
-  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
-});
-
-test("the arrow keys wrap past a disabled last row", async () => {
-  const user = userEvent.setup();
-  render(
-    <Harness
-      menu={withDimmedRows(
-        monitorMenu(viewOf({ kind: "performer", monitored: true }), false),
-        [1, 3],
-      )}
-    />,
-  );
-
-  expect(rows().map((row) => row.disabled)).toEqual([false, true, false, true]);
-
-  await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
-
-  await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: MENU_UNMONITOR }));
-});
-
-test("with every row disabled an arrow press moves nothing and raises nothing", async () => {
-  const user = userEvent.setup();
-  render(<Harness menu={monitorMenu(viewOf({ monitored: true }), true)} />);
-
-  expect(rows().every((row) => row.disabled)).toBe(true);
-  const before = document.activeElement;
-
-  await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(before);
-});
-
-// Focus outside the row list is the state a settled press leaves: the pressed row disables, the
-// browser moves focus to the document, and the rows re-enable. Both directions must enter the list
-// from there.
-test("an arrow press with the focus outside the rows enters the list at its own end", async () => {
-  const user = userEvent.setup();
-  render(<Harness menu={monitorMenu(viewOf({ monitored: true }), false)} />);
-
-  const pressable = rows().filter((row) => !row.disabled);
-  expect(pressable.length).toBeGreaterThan(2);
-
-  act(() => {
-    (document.activeElement as HTMLElement).blur();
-  });
-  expect(document.activeElement).toBe(document.body);
-  await user.keyboard("{ArrowUp}");
-  expect(document.activeElement).toBe(pressable.at(-1));
-
-  act(() => {
-    (document.activeElement as HTMLElement).blur();
-  });
-  await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(pressable.at(0));
 });
 
 // The room below the control bounds the overlay. A window short enough to leave almost none of it
