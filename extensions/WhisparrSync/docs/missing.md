@@ -213,10 +213,13 @@ Whisparr uses.
 
 ## When a studio page shows nothing
 
-A studio page mirrors Cove's own **Include sub-studio content** toggle above the tab. Some metadata
-sources list a parent studio's scenes under its sub-studios and none under the parent itself. With
-the toggle off such a studio reads as empty while scenes exist one level down, and the tab says so
-and names the toggle. Turn the toggle on to see them.
+A studio's tab lists only the scenes Whisparr files under that studio. Whisparr files each scene
+under the one studio its metadata names, so a parent studio does not get the scenes of its
+sub-studios. Some metadata sources list all of a network's scenes under its sub-studios. The parent
+studio's tab then has no scenes and says you own every scene the source lists for it.
+
+To see those scenes, open the sub-studio's page in Cove. Cove's **Include sub-studio content**
+toggle does not change this tab.
 
 ## What the tab says when it cannot answer
 

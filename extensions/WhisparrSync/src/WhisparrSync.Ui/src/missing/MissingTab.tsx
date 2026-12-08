@@ -28,10 +28,7 @@ import { MissingPager } from "./MissingPager";
 import { MissingSelectionBar } from "./MissingSelectionBar";
 import { MissingToolbar } from "./MissingToolbar";
 import { useMissing } from "./useMissing";
-import { followAddress, useMissingUrlState } from "./useMissingUrlState";
-
-// The host's own sub-studio toggle, which lives in the address and is operable beside this tab.
-const INCLUDE_SUB_STUDIOS_KEY = "includeSubStudios";
+import { useMissingUrlState } from "./useMissingUrlState";
 
 // What the panel offers when the read of the offer did not arrive: nothing, and why.
 const OFFER_NOT_READ: MissingEntryChoice = {
@@ -39,54 +36,18 @@ const OFFER_NOT_READ: MissingEntryChoice = {
   reason: MONITORING_COULD_NOT_BE_READ,
 };
 
-// The toggle is not one of the keys the host deletes on a tab change, and it renders above this
-// tab while it is open, so its value is followed rather than read once at mount.
-function useIncludeSubStudios(): boolean {
-  const [included, setIncluded] = useState(
-    () => new URLSearchParams(window.location.search).get(INCLUDE_SUB_STUDIOS_KEY) === "true",
-  );
-
-  useEffect(
-    () =>
-      followAddress(() => {
-        setIncluded(
-          new URLSearchParams(window.location.search).get(INCLUDE_SUB_STUDIOS_KEY) === "true",
-        );
-      }),
-    [],
-  );
-
-  return included;
-}
-
 export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>) {
   const kind = readEntityKind(window.location.pathname);
-  const includeSubStudios = useIncludeSubStudios();
 
   if (kind === null) {
     return <p className="text-sm text-muted">{NO_PROVIDER_ID_FOR_ENTITY}</p>;
   }
 
-  return <MissingTabFor kind={kind} coveId={entityId} includeSubStudios={includeSubStudios} />;
+  return <MissingTabFor kind={kind} coveId={entityId} />;
 }
 
-function MissingTabFor({
-  kind,
-  coveId,
-  includeSubStudios,
-}: Readonly<{
-  kind: WhisparrEntityKind;
-  coveId: number;
-  includeSubStudios: boolean;
-}>) {
+function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const [view, setView] = useMissingUrlState();
-
-  // The toggle is the host's, so it is carried into the request and never written into this
-  // tab's own keys.
-  const filters =
-    kind === "studio"
-      ? { ...view.filters, [INCLUDE_SUB_STUDIOS_KEY]: String(includeSubStudios) }
-      : view.filters;
 
   const {
     state,
@@ -100,7 +61,7 @@ function MissingTabFor({
     entryOffer,
     trackEntity,
     track,
-  } = useMissing(kind, coveId, { ...view, filters });
+  } = useMissing(kind, coveId, view);
   const [choosing, setChoosing] = useState(false);
   const entityName = `this ${kind}`;
   const page = state.view;
@@ -168,7 +129,6 @@ function MissingTabFor({
           entityName,
           filtersActive: Object.keys(view.filters).length > 0,
           searchActive: view.q !== "",
-          subStudioContentIsExcluded: kind === "studio" && !includeSubStudios,
           scope: state.scope,
           onRefresh: refresh,
           add: {

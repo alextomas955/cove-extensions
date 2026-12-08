@@ -133,6 +133,16 @@ test("says only new releases are followed, and claims no catch-up, under New rel
   expect(screen.queryByText(copy.catalogueStillArriving(0, 3806))).toBeNull();
 });
 
+// Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
+// owning all of them and no setting would add more.
+test("says every scene is owned when a studio has nothing missing", async () => {
+  tabOver(page({ instanceCatalogueCount: 12, providerCatalogueCount: 12 }));
+
+  expect(
+    await screen.findByText("You own every scene a source lists for this studio."),
+  ).toBeDefined();
+});
+
 // The range above the grid is the other sentence the tab states, and it renders either way, so a
 // tab that states it alone is one carrying no notice.
 test("states nothing where the source answered no figure", async () => {
