@@ -22,15 +22,16 @@
 // under test.
 import { randomUUID } from "node:crypto";
 
-import { WHISPARR_CATALOGUE_NOT_READ } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-
 import { expect, seedCoveStudio, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
-/** The sentence the tab states when the instance could not be asked, with its slot filled out. */
-const CATALOGUE_NOT_READ_SENTENCE = WHISPARR_CATALOGUE_NOT_READ.split("{entity}")[0];
+/**
+ * The sentence the tab states when the instance could not be asked, up to the entity it names.
+ * Transcribed by hand from the shipped copy, because its wording is what is asserted.
+ */
+const CATALOGUE_NOT_READ_SENTENCE = "Couldn't read what Whisparr lists for";
 
 // A real StashDB studio with a real catalogue. The uuid is what Cove stores as its remote id and
 // what the extension subtracts ownership on.

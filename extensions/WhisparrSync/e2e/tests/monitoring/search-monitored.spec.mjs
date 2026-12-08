@@ -16,9 +16,8 @@
 //
 // THE SENTENCES ARE IMPORTED FROM THE SHIPPED COPY MODULE, because here they are LOCATORS: which
 // row to press. A locator built from a hand-copied literal stops finding its row the day the row is
-// renamed, silently. Its sibling entity-monitor.spec.mjs transcribes instead, because there
-// the sentence is what is asserted, and reading the constant the component renders would assert that
-// a string equals itself.
+// renamed, silently. A sentence whose wording is what a spec asserts is transcribed by hand instead,
+// because reading the constant the component renders would assert that a string equals itself.
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the UI.
 // A red end-to-end run in this repository is usually the Cove container dying rather than the page

@@ -29,6 +29,12 @@
 //
 // If this spec goes red, read the job log for a container-not-running line before debugging the UI.
 import {
+  ACTION_SEARCH_ALL_MONITORED,
+  BULK_CANCEL,
+  MENU_UNMONITOR,
+  SCOPE_FUTURE_SCENES,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
   expect,
   searching,
   seedCovePerformer,
@@ -54,12 +60,8 @@ import {
   visit,
 } from "../../lib/steps.mjs";
 
-// Transcribed by hand from the extension's own registration and copy module, never imported.
+// The selection bar's button, transcribed by hand from the extension's own registration.
 const BULK_ACTION_LABEL = "Whisparr";
-const BULK_CANCEL = "Cancel";
-const SCOPE_FUTURE_SCENES = "New releases only";
-const UNMONITOR = "Unmonitor";
-const SEARCH_ALL_MONITORED = "Search all monitored";
 
 // The route the overlay's choice is sent to. Watched on the wire, because "nothing was enqueued" is
 // only observable as a request that was never made.
@@ -199,14 +201,14 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
     "the bulk button did not reopen its chooser",
   ).toBeVisible();
   await expect(
-    chooserPanel(page, SEEDED_STUDIOS).getByRole("menuitem", { name: UNMONITOR, exact: true }),
+    chooserPanel(page, SEEDED_STUDIOS).getByRole("menuitem", { name: MENU_UNMONITOR, exact: true }),
     "the chooser offers no unmonitor verb, so it is not reading what the connection offers",
   ).toBeVisible();
   // Present and never pressed. It is the one row here that makes the instance download, and this
   // spec asserts below that no searching command reached the instance at all.
   await expect(
     chooserPanel(page, SEEDED_STUDIOS).getByRole("menuitem", {
-      name: SEARCH_ALL_MONITORED,
+      name: ACTION_SEARCH_ALL_MONITORED,
       exact: true,
     }),
     "the chooser offers no search verb, so the selection bar is not offering what the entity menu carries out",

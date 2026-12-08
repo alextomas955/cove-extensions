@@ -36,6 +36,13 @@ import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 import { randomUUID } from "node:crypto";
 
 import {
+  MENU_UNMONITOR,
+  SCOPE_ALL_SCENES,
+  SCOPE_FUTURE_SCENES,
+  WHISPARR_MONITORED,
+  WHISPARR_NOT_MONITORED,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
   extensionRoute,
   SETTINGS_PAGE_PATH,
   SETTINGS_PANEL_SENTENCE,
@@ -54,19 +61,11 @@ import {
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
 
-// The sentence the settings panel itself draws. It exists only inside the component this extension
-// ships, so reaching it means the whole bundle loaded and the host resolved its component map. The
-// extension's name would not do: the host draws that from the manifest alone.
-
-// Transcribed by hand from the extension's own copy module, never imported: a spec reading the same
-// constant the component renders would be asserting that a string equals itself.
-const WHISPARR_NOT_MONITORED = "Whisparr, not monitored";
-const WHISPARR_MONITORED = "Whisparr, monitored";
+// The sentences this spec asserts, transcribed by hand from the extension's own copy module: a spec
+// reading the same constant the component renders would be asserting that a string equals itself.
+// The names it only finds controls by are imported, so a renamed control is still found.
 const NO_STASHDB_LINK_FOR_THIS_STUDIO =
   "Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.";
-const SCOPE_FUTURE_SCENES = "New releases only";
-const SCOPE_ALL_SCENES = "All scenes";
-const UNMONITOR = "Unmonitor";
 const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =
   "Narrowing the scope back to new releases only does not undo this: a scene already monitored stays monitored.";
 
@@ -209,7 +208,7 @@ test("the control renders and works on both real detail pages, and the instance 
     "the unreachable studio's detail page",
   );
   const refused = monitorControl(page);
-  const spoken = `${WHISPARR_NOT_MONITORED}, ${NO_STASHDB_LINK_FOR_THIS_STUDIO}`;
+  const spoken = `Whisparr, not monitored, ${NO_STASHDB_LINK_FOR_THIS_STUDIO}`;
   await expect(
     refused,
     `the unreachable studio's control never named its reason within ${READ_SETTLED_BUDGET_MS}ms; the control carries no visible label, so its accessible name is the only name it has`,
@@ -355,7 +354,7 @@ test("the control renders and works on both real detail pages, and the instance 
   await expect(
     page
       .getByRole("menu", { name: WHISPARR_MONITORED })
-      .getByRole("menuitem", { name: UNMONITOR, exact: true }),
+      .getByRole("menuitem", { name: MENU_UNMONITOR, exact: true }),
     "the menu did not follow the state the instance now reports",
   ).toBeVisible();
 
@@ -377,7 +376,7 @@ test("the control renders and works on both real detail pages, and the instance 
   // so unmonitoring is a row of the menu already on screen. Pressing the control here would close it.
   await page
     .getByRole("menu", { name: WHISPARR_MONITORED })
-    .getByRole("menuitem", { name: UNMONITOR, exact: true })
+    .getByRole("menuitem", { name: MENU_UNMONITOR, exact: true })
     .click();
   await pollUntil(studioMonitored, (monitored) => monitored === false, {
     timeoutMs: GESTURE_BUDGET_MS,
