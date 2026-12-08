@@ -15,17 +15,10 @@ internal sealed class WhisparrGateway : IDisposable
 {
     private readonly GeneratedClientRegistry<WhisparrTarget> _registry;
 
-    public WhisparrGateway(
-        Func<HttpMessageHandler>? primaryHandler = null,
-        Action<HttpClient>? configure = null)
+    public WhisparrGateway(Func<HttpMessageHandler>? primaryHandler = null)
     {
         var handler = primaryHandler ?? WhisparrTransport.CreateHandler;
-
-        // No default settings: the timeout comes from the target's budget below, and a supplied
-        // configure runs after it so a caller can override.
-        var settings = configure ?? (static _ => { });
-        _registry = new GeneratedClientRegistry<WhisparrTarget>(
-            target => Register(target, handler, settings));
+        _registry = new GeneratedClientRegistry<WhisparrTarget>(target => Register(target, handler));
     }
 
     public WhisparrApis For(WhisparrTarget target) => new(_registry.Reach(target));
@@ -48,8 +41,7 @@ internal sealed class WhisparrGateway : IDisposable
     private static string? ContentTypeOf(HttpContentHeaders? headers)
         => headers?.ContentType?.ToString();
 
-    private static ServiceProvider Register(
-        WhisparrTarget target, Func<HttpMessageHandler> handler, Action<HttpClient> settings)
+    private static ServiceProvider Register(WhisparrTarget target, Func<HttpMessageHandler> handler)
     {
         var services = new ServiceCollection();
         services.AddWhisparr5(new Whisparr5Options
@@ -60,8 +52,7 @@ internal sealed class WhisparrGateway : IDisposable
                 .ConfigurePrimaryHttpMessageHandler(handler)
                 .AddHttpMessageHandler(static () =>
                     new BoundedResponseHandler(WhisparrTransport.MaxResponseBytes))
-                .ConfigureHttpClient(client => client.Timeout = target.Budget)
-                .ConfigureHttpClient(settings),
+                .ConfigureHttpClient(client => client.Timeout = target.Budget),
         });
 
         return services.BuildServiceProvider();

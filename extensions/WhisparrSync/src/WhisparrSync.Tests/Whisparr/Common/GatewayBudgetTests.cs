@@ -43,19 +43,21 @@ public sealed class GatewayBudgetTests
     public void AReadOfEverythingHeldIsBudgetedAboveAPerItemCall()
         => Assert.True(WhisparrTransport.LibraryReadTimeout > WhisparrTransport.RequestTimeout);
 
-    // Driving the real timeout would mean waiting out the per-item budget, so the case records the
-    // budget each registration was built with, which is the value the request is bounded by. The
-    // instance parses every entry in the folder before it answers.
+    // Driving the real timeout would mean waiting out the per-item budget. A registration is held
+    // per budget, so a target naming the budget the call was sent under reuses the call's
+    // registration and asks for no handler of its own. The instance parses every entry in the
+    // folder before it answers.
     [Fact]
     public async Task ListingAFoldersImportableFilesIsBudgetedForAReadOfEverythingInIt()
     {
-        var builtWith = new List<TimeSpan>();
-        var client = RecordingBudgets(builtWith);
+        using var budgets = new BudgetProbe();
 
-        await client.ListImportableFilesAsync("/data/Tushy", TestCt);
+        await budgets.Client.ListImportableFilesAsync("/data/Tushy", TestCt);
 
-        Assert.Contains(WhisparrTransport.LibraryReadTimeout, builtWith);
-        Assert.DoesNotContain(WhisparrTransport.RequestTimeout, builtWith);
+        Assert.False(
+            budgets.AsksForAHandler<WhisparrApi.IManualImportApi>(WhisparrTransport.LibraryReadTimeout));
+        Assert.True(
+            budgets.AsksForAHandler<WhisparrApi.IManualImportApi>(WhisparrTransport.RequestTimeout));
     }
 
     // Budgeted for a read of everything held it would wait minutes on an instance that had already
@@ -63,32 +65,55 @@ public sealed class GatewayBudgetTests
     [Fact]
     public async Task ReadingOneStudioIsBudgetedAsAPerItemCall()
     {
-        var builtWith = new List<TimeSpan>();
-        var client = RecordingBudgets(builtWith);
+        using var budgets = new BudgetProbe();
 
-        await client.ReadStudioAsync(SomeStudioIdentifier, TestCt);
+        await budgets.Client.ReadStudioAsync(SomeStudioIdentifier, TestCt);
 
-        Assert.Contains(WhisparrTransport.RequestTimeout, builtWith);
-        Assert.DoesNotContain(WhisparrTransport.LibraryReadTimeout, builtWith);
-    }
-
-    private static IWhisparrClient RecordingBudgets(List<TimeSpan> builtWith)
-    {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        var http = new HttpClient(handler);
-        WhisparrTransport.Configure(http);
-        var gateway = new WhisparrGateway(() => handler, c => builtWith.Add(c.Timeout));
-        return new WhisparrInstanceFactory(
-                new WhisparrTransport(http, gateway, NullLogger.Instance),
-                gateway,
-                NullLogger.Instance)
-            .Bound(new WhisparrBinding(SomeAddress, SomeKey));
+        Assert.False(budgets.AsksForAHandler<WhisparrApi.IStudioApi>(WhisparrTransport.RequestTimeout));
+        Assert.True(budgets.AsksForAHandler<WhisparrApi.IStudioApi>(WhisparrTransport.LibraryReadTimeout));
     }
 
     private static async Task<HttpStatusCode> ReadAsync(WhisparrGateway gateway, TimeSpan budget)
     {
         using var apis = gateway.For(new WhisparrTarget(SomeAddress, SomeKey, budget));
         return (await apis.Api<WhisparrApi.IRootFolderApi>().GetRootfolderAsync(TestCt)).StatusCode;
+    }
+
+    private sealed class BudgetProbe : IDisposable
+    {
+        private readonly WhisparrGateway _gateway;
+        private int _handlersAskedFor;
+
+        public BudgetProbe()
+        {
+            var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
+            var http = new HttpClient(handler);
+            WhisparrTransport.Configure(http);
+            _gateway = new WhisparrGateway(() =>
+            {
+                _handlersAskedFor++;
+                return handler;
+            });
+            Client = new WhisparrInstanceFactory(
+                    new WhisparrTransport(http, _gateway, NullLogger.Instance),
+                    _gateway,
+                    NullLogger.Instance)
+                .Bound(new WhisparrBinding(SomeAddress, SomeKey));
+        }
+
+        public IWhisparrClient Client { get; }
+
+        // The api the call itself used, because each api is its own client with its own handler.
+        public bool AsksForAHandler<TApi>(TimeSpan budget)
+            where TApi : notnull
+        {
+            var before = _handlersAskedFor;
+            using var apis = _gateway.For(new WhisparrTarget(SomeAddress, SomeKey, budget));
+            _ = apis.Api<TApi>();
+            return _handlersAskedFor > before;
+        }
+
+        public void Dispose() => _gateway.Dispose();
     }
 
     private sealed class SlowHandler(TimeSpan delay) : HttpMessageHandler

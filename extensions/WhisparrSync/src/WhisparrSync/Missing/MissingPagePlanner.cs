@@ -43,9 +43,8 @@ internal sealed class MissingPagePlanner(
     InstanceCatalogueCache cache)
 {
     // One query's worth of identifiers. The whole catalogue is asked about, so it travels in
-    // batches rather than as one parameter list whose length is the entity's catalogue. Settable so
-    // a test can seed a catalogue several batches deep without seeding the production size.
-    internal int OwnedQueryBatch { get; init; } = 500;
+    // batches rather than as one parameter list whose length is the entity's catalogue.
+    private const int OwnedQueryBatch = 500;
 
     internal string ProviderName(MetadataSource source) => catalogues(source).ProviderName;
 
