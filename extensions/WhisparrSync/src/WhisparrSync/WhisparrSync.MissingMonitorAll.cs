@@ -94,7 +94,7 @@ public sealed partial class WhisparrSync
 
     // Cancellation is rethrown after the summary is written, so the host classifies the run as
     // cancelled while the reader is still told what it managed to mark. A run the instance refused
-    // outright, or one that stopped at a page it could not read, throws for the same reason, behind
+    // outright, or one whose list of scenes could not be read, throws for the same reason, behind
     // the cancellation so a stop stays a stop.
     private async Task RunMissingMonitorAllAsync(
         IReadOnlyDictionary<string, string> parameters,
@@ -104,7 +104,7 @@ public sealed partial class WhisparrSync
     {
         var batch = MissingMonitorAllJob.Decode(parameters);
         var run = await MissingMonitorAllJob
-            .RunAsync(batch, scopes, AimAsync, ReadPageAsync, ct)
+            .RunAsync(batch, scopes, AimAsync, ReadScenesAsync, ct)
             .ConfigureAwait(false);
 
         // The run wrote to the instance, so what the catalogue held describes a state that has
@@ -121,7 +121,7 @@ public sealed partial class WhisparrSync
         ct.ThrowIfCancellationRequested();
 
         if (run.Outcome is MissingBulkRunOutcome.EverythingRefused
-            or MissingBulkRunOutcome.StoppedAtAnUnreadPage)
+            or MissingBulkRunOutcome.ScenesNotRead)
         {
             throw new InvalidOperationException(summary);
         }
@@ -133,21 +133,17 @@ public sealed partial class WhisparrSync
             => ComposeSceneMarkAsync(
                 batch.Kind, batch.CoveId, MissingBulkVerb.Monitor, services, runCt);
 
-        Task<MissingPageView?> ReadPageAsync(
-            IServiceProvider services,
-            MissingMonitorAllBatch reading,
-            int page,
-            CancellationToken runCt)
-            => ReadMonitorAllPageAsync(services, reading, page, _log, runCt);
+        Task<IReadOnlyList<string>?> ReadScenesAsync(
+            IServiceProvider services, MissingMonitorAllBatch reading, CancellationToken runCt)
+            => ReadMonitorAllScenesAsync(services, reading, _log, runCt);
     }
 
-    // Null where the page could not be derived. It uses the same request shape as the grid's read,
+    // Null where the set could not be derived. It uses the same request shape as the grid's read,
     // so the run marks what the reader was looking at. No ordering is asked for: an ordering decides
-    // which page a scene lands on and not whether it is in the set, and the run covers every page.
-    private static async Task<MissingPageView?> ReadMonitorAllPageAsync(
+    // which page a scene lands on and not whether it is in the set.
+    private static async Task<IReadOnlyList<string>?> ReadMonitorAllScenesAsync(
         IServiceProvider services,
         MissingMonitorAllBatch batch,
-        int page,
         ILogger log,
         CancellationToken ct)
     {
@@ -169,7 +165,7 @@ public sealed partial class WhisparrSync
         var request = new MissingPageRequest(
             kind,
             batch.CoveId,
-            page,
+            Page: 1,
             MissingPerPage,
             Sort: null,
             batch.TitleSearch,
@@ -180,7 +176,7 @@ public sealed partial class WhisparrSync
         {
             return await services
                 .GetRequiredService<MissingPagePlanner>()
-                .PlanAsync(request, context, log, ct)
+                .NarrowedSceneIdsAsync(request, context, log, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (

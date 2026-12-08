@@ -180,10 +180,11 @@ It runs in the background, one job, and reports the same three counts a selectio
 page does not change while it runs. It needs permission to configure extensions, as each card's own
 **Monitor** does.
 
-If a page of the list cannot be read, the run stops at that page. This includes a page where Whisparr
-did not answer with its exclusion list, because that page would carry the scenes you excluded. The
-scenes marked before it stay marked. The job is recorded as failed and its result ends with "then
-stopped at a page that could not be read". Press **Monitor all** again once the page reads.
+The run reads the list once, when it starts. If the list cannot be read, the run marks nothing. This
+includes a list where Whisparr did not answer with its exclusion list, because that list would carry
+the scenes you excluded. The job is recorded as failed and its result reads "Nothing was monitored,
+because the list of missing scenes could not be read". Press **Monitor all** again once the list
+reads.
 
 ## Narrow the list
 
