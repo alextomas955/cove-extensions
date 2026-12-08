@@ -212,7 +212,9 @@ public static class SyncLibraryJob
         private async Task<SceneInTree?> InTreeAsync(
             string folder, string remoteId, CancellationToken ct)
         {
-            if (RootHolding(folder, tree.CoveRoots) is not { } coveRoot)
+            // The most specific root: a shallower one would put the entity's tree on a drive its
+            // files are not on, where no link can reach them.
+            if (PathCandidateGuard.MostSpecificRoot(folder, tree.CoveRoots) is not { } coveRoot)
             {
                 return null;
             }
@@ -281,15 +283,6 @@ public static class SyncLibraryJob
                     aim, instanceRoots, addressed.CoveRoot, addressed.OnInstance, identified, ct)
                     .ConfigureAwait(false));
         }
-
-        // The most specific containing root. Roots nest, and a shallower one would answer for a
-        // folder its own child root holds, putting the entity's tree on a drive its files are not
-        // on, where no link can reach them.
-        private static string? RootHolding(string folder, IReadOnlyList<string> coveRoots)
-            => coveRoots
-                .Where(root => PathCandidateGuard.IsAtOrBelow(folder, root))
-                .OrderByDescending(root => PathCandidateGuard.Normalize(root).Length)
-                .FirstOrDefault();
 
         internal async Task LinkAsync(string folder, CancellationToken ct)
         {

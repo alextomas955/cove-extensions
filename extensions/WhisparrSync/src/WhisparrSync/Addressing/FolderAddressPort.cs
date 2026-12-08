@@ -100,7 +100,10 @@ internal sealed class FolderAddressPort(
         ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
-        if (RootContaining(folder) is not { } coveRoot)
+        // The most specific root: the tail is taken below it, so a shallower one gives a tail
+        // carrying segments an instance root already holds, and the rebuilt candidate then names a
+        // path neither system has.
+        if (PathCandidateGuard.MostSpecificRoot(folder, library.LibraryRoots) is not { } coveRoot)
         {
             return new AddressedFolder(
                 null, FolderAgreementRefusal.FolderUnderNoLibraryRoot, string.Empty, []);
@@ -304,13 +307,4 @@ internal sealed class FolderAddressPort(
 
         return new ProbedPath(false, null);
     }
-
-    // The most specific containing root, or null. The tail is taken below this root, so a
-    // shallower one gives a tail carrying segments an instance root already holds, and the rebuilt
-    // candidate then names a path neither system has.
-    private string? RootContaining(string folder)
-        => library.LibraryRoots
-            .Where(root => PathCandidateGuard.IsAtOrBelow(folder, root))
-            .OrderByDescending(root => PathCandidateGuard.Normalize(root).Length)
-            .FirstOrDefault();
 }
