@@ -155,9 +155,9 @@ public sealed class StashDbCatalogueTests
     // StashDB attributes a parent studio's scenes to its children, so on a network the direct
     // spelling answers nothing. The count is the studio's own.
     [Fact]
-    public void AStudioIsCountedUnderTheDirectSpelling()
+    public async Task AStudioIsCountedUnderTheDirectSpelling()
     {
-        var scope = StashDbCatalogue.ScopeFor(StudioPage());
+        var scope = await SentScopeAsync();
 
         Assert.Null(scope["parentStudio"]);
         Assert.Equal("a-studio", scope["studios"]!["value"]![0]!.GetValue<string>());
@@ -167,12 +167,22 @@ public sealed class StashDbCatalogueTests
 
     // Both are non-null on the provider's own input type, so both are always sent.
     [Fact]
-    public void TheSortAndTheDirectionAreAlwaysSent()
+    public async Task TheSortAndTheDirectionAreAlwaysSent()
     {
-        var scope = StashDbCatalogue.ScopeFor(StudioPage());
+        var scope = await SentScopeAsync();
 
         Assert.Equal("DATE", scope["sort"]!.GetValue<string>());
         Assert.Equal("DESC", scope["direction"]!.GetValue<string>());
+    }
+
+    // The query input as the size read sent it.
+    private static async Task<JsonNode> SentScopeAsync()
+    {
+        var (catalogue, handler) = CatalogueOver(RecordedPage());
+
+        await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt);
+
+        return JsonNode.Parse(Assert.Single(handler.Requests).Body)!["variables"]!["input"]!;
     }
 
     // The fixture wraps the response with its own provenance, so the client is answered the

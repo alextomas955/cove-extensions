@@ -136,22 +136,18 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     // A studio counts its own scenes, not its descendants'. One row is asked for because the answer
     // is the count beside the rows and never the rows themselves.
-    internal static JsonObject ScopeFor(ProviderCatalogueRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return new JsonObject
-        {
-            ["page"] = 1,
-            ["per_page"] = 1,
-            ["sort"] = SortByDate,
-            ["direction"] = DescendingFirst,
-            [ScopeKeyFor(request.Kind)] = Criterion(request.ProviderEntityId),
-        };
-    }
-
     private static JsonObject Scope(ProviderCatalogueRequest request)
-        => new() { ["input"] = ScopeFor(request) };
+        => new()
+        {
+            ["input"] = new JsonObject
+            {
+                ["page"] = 1,
+                ["per_page"] = 1,
+                ["sort"] = SortByDate,
+                ["direction"] = DescendingFirst,
+                [ScopeKeyFor(request.Kind)] = Criterion(request.ProviderEntityId),
+            },
+        };
 
     private static JsonObject Criterion(string value)
         => new() { ["value"] = new JsonArray(value), ["modifier"] = "INCLUDES" };
