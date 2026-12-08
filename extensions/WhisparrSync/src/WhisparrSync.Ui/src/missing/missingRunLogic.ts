@@ -26,16 +26,6 @@ export function runOver(providerSceneIds: readonly string[]): MissingRun {
 /** The run covering everything the narrowing in force reaches. */
 export const RUN_OVER_EVERYTHING: MissingRun = { kind: "everything", jobId: null };
 
-/** The same run, now waiting on `jobId`. */
-export function runWaitingOn(run: MissingRun, jobId: string): MissingRun {
-  return { ...run, jobId };
-}
-
-/** Whether `jobId` names the run being held, which a completion has to before it clears one. */
-export function runIsWaitingOn(run: MissingRun | null, jobId: string): boolean {
-  return run !== null && run.jobId === jobId;
-}
-
 /**
  * Whether `providerSceneId` is one the run is working through.
  *
