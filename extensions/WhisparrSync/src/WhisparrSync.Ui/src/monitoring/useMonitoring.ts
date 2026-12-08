@@ -21,7 +21,7 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MonitorActionAnswer, MonitorActionRoute, ReflectOwnedSkip } from "./monitorMenuLogic";
 
 export interface Monitoring {
@@ -110,11 +110,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   const actionRefusal = answer !== null && answer.refusal !== "none" ? answer.refusal : null;
 
   return {
-    read: {
-      reading: query.isFetching,
-      failed: query.isError,
-      hasContent: query.data !== undefined,
-    },
+    read: asyncReadOf(query),
     view: query.data ?? null,
     acting: own && mutation.isPending,
     actionFailed: own && mutation.isError,

@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { whisparrSyncGetImportBannerOptions, type ImportBannerView } from "../wire";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 
 export interface ImportBannerRead {
   readonly read: AsyncRead;
@@ -15,11 +15,7 @@ export function useImportBanner(): ImportBannerRead {
   return {
     // A failed re-read keeps the earlier answer. Dropping it would take a standing problem off the
     // screen.
-    read: {
-      reading: query.isFetching,
-      failed: query.isError,
-      hasContent: query.data !== undefined,
-    },
+    read: asyncReadOf(query),
     view: query.data ?? null,
   };
 }

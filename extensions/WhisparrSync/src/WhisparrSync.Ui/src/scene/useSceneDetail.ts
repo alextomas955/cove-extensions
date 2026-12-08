@@ -14,7 +14,7 @@ import {
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { SceneVerb } from "./sceneControlLogic";
 
 export interface SceneDetail {
@@ -77,11 +77,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const answer = own && mutation.isSuccess ? mutation.data : null;
 
   return {
-    read: {
-      reading: query.isFetching,
-      failed: query.isError,
-      hasContent: query.data !== undefined,
-    },
+    read: asyncReadOf(query),
     view: query.data ?? null,
     acting: own && mutation.isPending,
     actionFailed: own && mutation.isError,

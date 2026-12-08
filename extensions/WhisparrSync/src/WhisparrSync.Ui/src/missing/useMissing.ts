@@ -24,7 +24,7 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import { runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
 import type { CardVerb } from "./missingCardLogic";
 import { selectionOutcomeIn } from "./missingSelectionLogic";
@@ -364,11 +364,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   return {
     state: {
       ...presses,
-      read: {
-        reading: pageQuery.isFetching,
-        failed: pageQuery.isError,
-        hasContent: pageQuery.data !== undefined,
-      },
+      read: asyncReadOf(pageQuery),
       view: pageQuery.data ?? null,
       scope: monitoringQuery.data?.scope,
     },
