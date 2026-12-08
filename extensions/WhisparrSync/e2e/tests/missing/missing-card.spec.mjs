@@ -24,13 +24,8 @@
 // under test.
 import { randomUUID } from "node:crypto";
 
-import {
-  expect,
-  seedCoveStudio,
-  SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { expect, seedCoveStudio, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
   hostDetailTabs,
   missingCard,

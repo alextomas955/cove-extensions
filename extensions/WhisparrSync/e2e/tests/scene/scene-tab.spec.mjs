@@ -30,12 +30,11 @@ import {
   expect,
   searching,
   seedCoveVideo,
-  SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
   test,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
+import { SETTLE_DWELL_MS, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { hostDetailTabs, visit, watchBundleErrors } from "../../lib/steps.mjs";
 
 // The tab's label, transcribed by hand from the manifest that advertises it. A spec importing the

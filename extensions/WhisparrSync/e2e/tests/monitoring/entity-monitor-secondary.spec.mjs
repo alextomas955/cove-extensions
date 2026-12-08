@@ -39,16 +39,14 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   expect,
-  extensionRoute,
   searching,
   seedCoveVideo,
-  SETTLE_DWELL_MS,
   SPEC_BUDGET_MS,
-  STASHDB_ENDPOINT,
   test,
   whisparrAcquisitionSurface,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
+import { extensionRoute, SETTLE_DWELL_MS, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob, hostEditButton, monitoredMenu, reportedLine, visit } from "../../lib/steps.mjs";
 
 /** The emitted wire document, which is where a mounted route is reachable from without a request. */
