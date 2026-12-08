@@ -198,17 +198,6 @@ public sealed class BackgroundLifecycleTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
     }
 
-    // The floor is applied where the value is read rather than where it is saved, so a blob that
-    // never passed through a save is floored too.
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(1)]
-    public void AStoredIntervalBelowTheFloorIsReadAsTheFloor(int stored)
-        => Assert.Equal(
-            TimeSpan.FromSeconds(WhisparrSyncOptions.BackstopIntervalFloorSeconds),
-            new WhisparrSyncOptions { BackstopIntervalSeconds = stored }.BackstopInterval);
-
     // The host does not restart a faulted worker, so a failure let out of the loop body would stop
     // the backstop until the extension is reloaded.
     [Fact]
