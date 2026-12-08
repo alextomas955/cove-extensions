@@ -1,9 +1,8 @@
 namespace WhisparrSync.Missing;
 
-// The encoding is mirrored by the surface's own URL module and pinned by a test on both sides. A
-// key or value that serialises one way in the browser and parses another way here answers an
-// unfiltered page that looks correct. Each pair is its own percent-encoded segment, so a value
-// carrying either separator survives the round trip.
+// The surface's own URL module writes this encoding. A key or value that serialises one way in the
+// browser and parses another way here answers an unfiltered page that looks correct. Each pair is
+// its own percent-encoded segment, so a value carrying either separator survives the round trip.
 internal static class MissingFilterForm
 {
     internal const char PairSeparator = ',';
@@ -37,19 +36,5 @@ internal static class MissingFilterForm
         }
 
         return filters;
-    }
-
-    // Sorted by key, so one selection produces one address however the map was built up.
-    internal static string Write(IReadOnlyDictionary<string, string> filters)
-    {
-        ArgumentNullException.ThrowIfNull(filters);
-
-        return string.Join(
-            PairSeparator,
-            filters
-                .Where(pair => pair.Key.Length > 0 && pair.Value.Length > 0)
-                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Select(pair =>
-                    $"{Uri.EscapeDataString(pair.Key)}{KeySeparator}{Uri.EscapeDataString(pair.Value)}"));
     }
 }

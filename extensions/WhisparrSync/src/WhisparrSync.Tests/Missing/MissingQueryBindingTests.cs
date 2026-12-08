@@ -57,15 +57,14 @@ public sealed class MissingQueryBindingTests
         Assert.Equal(["hers"], view.Cards.Select(card => card.ProviderSceneId));
     }
 
+    // Each segment is what the browser's encodeURIComponent writes for the key and for the value.
     [Theory]
-    [InlineData("year", "2024")]
-    [InlineData("studio", "a,b")]
-    [InlineData("tag", "a:b")]
-    public async Task AValueCarryingASeparatorSurvivesTheRoundTrip(string key, string value)
+    [InlineData("year:2024", "year", "2024")]
+    [InlineData("studio:a%2Cb", "studio", "a,b")]
+    [InlineData("tag:a%3Ab", "tag", "a:b")]
+    public void AValueCarryingASeparatorIsReadFromTheBrowsersEncoding(
+        string written, string key, string value)
     {
-        var written = MissingFilterForm.Write(
-            new Dictionary<string, string>(StringComparer.Ordinal) { [key] = value });
-
         Assert.Equal(value, MissingFilterForm.Read(written)[key]);
     }
 
