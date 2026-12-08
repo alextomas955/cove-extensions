@@ -115,6 +115,23 @@ public sealed partial class WhisparrSync
         Confirmed,
         DidNotReach,
         Declined,
+        NoEntry,
+    }
+
+    // The row decides whether the command is sent at all: a scene the instance holds no entry for
+    // has no instance-side identifier for the command to name. The scene tab and a catalogue card
+    // both search through here, so the two cannot come to answer one row differently.
+    private static async Task<SceneSearchOutcome> SearchRowAsync(
+        SceneOnInstance row, MonitoringTarget target, ILogger log, CancellationToken ct)
+    {
+        if (row.State == MissingSceneState.NotAdded)
+        {
+            return SceneSearchOutcome.NoEntry;
+        }
+
+        return row.InstanceId is { } sceneId
+            ? await SearchSceneConfirmedAsync(target, sceneId, log, ct).ConfigureAwait(false)
+            : SceneSearchOutcome.Declined;
     }
 
     // The command is read back by its id, so a success status alone is never the evidence. One read

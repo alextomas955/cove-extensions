@@ -225,42 +225,24 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
-        var answered = await ContainedAsync(
-            () => target.Instance.ReadSceneByRemoteIdAsync(
-                providerSceneId, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        if (answered is null)
+        var (scene, _) = await ReadSceneRowAsync(
+            new SceneVerbTarget(target, providerSceneId), log, ct).ConfigureAwait(false);
+        if (scene is null)
         {
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
-        }
-
-        var scene = SceneRowProjector.ReadRow(answered);
-        if (scene.State == MissingSceneState.NotAdded)
-        {
-            return TypedResults.Ok(
-                new MissingSceneActionResult(
-                    MissingSceneState.NotAdded, MissingSceneActionRefusal.WhisparrHasNoEntryForScene));
-        }
-
-        if (scene.State == MissingSceneState.StatusUnknown)
-        {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
-        }
-
-        if (scene.InstanceId is not { } sceneId)
-        {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.InstanceRefused));
         }
 
         // The state read off the scene's own row. A search changes what the instance is looking for
         // and not what it holds.
         return TypedResults.Ok(
-            await SearchSceneConfirmedAsync(target, sceneId, log, ct).ConfigureAwait(false) switch
+            await SearchRowAsync(scene, target, log, ct).ConfigureAwait(false) switch
             {
                 SceneSearchOutcome.Confirmed
                     => new MissingSceneActionResult(scene.State, MissingSceneActionRefusal.None),
+                SceneSearchOutcome.NoEntry
+                    => new MissingSceneActionResult(
+                        MissingSceneState.NotAdded,
+                        MissingSceneActionRefusal.WhisparrHasNoEntryForScene),
                 SceneSearchOutcome.DidNotReach
                     => NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr),
                 _ => NothingWasSent(MissingSceneActionRefusal.InstanceRefused),

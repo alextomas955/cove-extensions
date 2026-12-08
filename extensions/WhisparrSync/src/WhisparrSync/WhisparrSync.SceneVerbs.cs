@@ -280,14 +280,19 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             await SearchSceneResolvedAsync(
-                coveId, known: null, selection: null, whisparr, sceneCards, ct)
+                coveId, known: null, selection: null, monitoredOnly: false, whisparr, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
+    // monitoredOnly is a selection's scope rather than the instance's: a selection searches only the
+    // scenes the instance monitors, so its cost outside Cove stays bounded by what the reader
+    // already asked the instance to want. One scene is searched whatever its flag, as the instance
+    // runs a search posted through its API either way.
     private static async Task<SceneActionResult> SearchSceneResolvedAsync(
         int coveId,
         MonitoringTarget? known,
         SceneExclusionReading? selection,
+        bool monitoredOnly,
         WhisparrAccess whisparr,
         ILibraryCardIdentityPort sceneCards,
         CancellationToken ct)
@@ -307,26 +312,18 @@ public sealed partial class WhisparrSync
             return ActionRefused(excluded);
         }
 
-        if (ground.Row.State == MissingSceneState.NotAdded)
-        {
-            return ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene);
-        }
-
-        if (ground.Row.State == MissingSceneState.Unmonitored)
+        if (monitoredOnly && ground.Row.State == MissingSceneState.Unmonitored)
         {
             return ActionRefused(SceneRefusalKind.WhisparrIsNotMonitoringThisScene);
         }
 
-        if (ground.Row.InstanceId is not { } sceneId)
-        {
-            return ActionRefused(SceneRefusalKind.InstanceRefused);
-        }
-
-        return await SearchSceneConfirmedAsync(ground.Resolved.Target, sceneId, log, ct)
+        return await SearchRowAsync(ground.Row, ground.Resolved.Target, log, ct)
                 .ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed
                 => new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: true),
+            SceneSearchOutcome.NoEntry
+                => ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene),
             SceneSearchOutcome.DidNotReach => ActionRefused(SceneRefusalKind.DidNotReachWhisparr),
             _ => ActionRefused(SceneRefusalKind.InstanceRefused),
         };

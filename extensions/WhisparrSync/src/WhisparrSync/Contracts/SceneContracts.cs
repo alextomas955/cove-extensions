@@ -85,8 +85,9 @@ public enum SceneRefusalKind
 
     /// <summary>The instance holds the scene and is not looking for it, so nothing was sent.</summary>
     /// <remarks>
-    /// Held apart from an absent entry: a search on a scene the instance is not monitoring would
-    /// find nothing whatever the indexers hold.
+    /// Answered only within a selection's search, which covers the scenes the instance monitors so
+    /// that its cost outside Cove stays bounded. A search on one scene is sent whatever its flag.
+    /// Held apart from an absent entry.
     /// </remarks>
     WhisparrIsNotMonitoringThisScene,
 

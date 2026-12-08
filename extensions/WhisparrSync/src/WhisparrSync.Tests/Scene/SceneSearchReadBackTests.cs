@@ -32,11 +32,15 @@ public sealed class SceneSearchReadBackTests
     private const string CommandRowWithNoReadableId =
         """{"name":"MoviesSearch","status":"queued"}""";
 
-    [Fact]
-    public async Task ThePostedCommandIsWhatIsAskedAboutAndTheSceneIsWhatIsSearchedFor()
+    // An unmonitored scene is searched too: the instance runs a search posted through its API
+    // whether or not it monitors the scene.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThePostedCommandIsWhatIsAskedAboutAndTheSceneIsWhatIsSearchedFor(bool monitored)
     {
         await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
+        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored));
         Confirming(host, CommandOnTheInstance);
 
         var result = await host.SceneActionAsync(coveId, Search);
