@@ -38,11 +38,6 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
     }
 
-    // The identifier is the one value on this surface a caller names, so it is bounded before it
-    // reaches a request. Both providers issue identifiers far inside this bound: a UUID and a
-    // decimal integer.
-    private const int ProviderSceneIdBound = 128;
-
     // Marks one catalogue scene as wanted without acquiring it: the scene add, with the
     // acquisition-suppressing flag from the constant every non-grabbing body reads.
     internal static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
@@ -286,17 +281,4 @@ public sealed partial class WhisparrSync
                 => MissingSceneActionRefusal.NoAgreedRootForThisEntity,
             _ => MissingSceneActionRefusal.InstanceRefused,
         };
-
-    // A control character would reach a JSON body and a header-shaped answer's parser, and neither
-    // provider issues one, so the bound is on the shape rather than on either provider's spelling.
-    private static bool IsBoundedSceneId(string providerSceneId)
-        => !string.IsNullOrWhiteSpace(providerSceneId)
-            && providerSceneId.Length <= ProviderSceneIdBound
-            && !providerSceneId.Any(char.IsControl)
-            && providerSceneId.Trim().Length == providerSceneId.Length;
 }
-
-// The scene a mark addresses: the entity whose catalogue listed it, and the provider's identifier
-// for the scene itself.
-internal sealed record OwnedSceneAddress(
-    WhisparrEntityKind Owning, int CoveId, string ProviderSceneId);

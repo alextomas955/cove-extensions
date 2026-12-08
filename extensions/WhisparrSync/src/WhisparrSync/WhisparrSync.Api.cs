@@ -71,6 +71,7 @@ public sealed partial class WhisparrSync
         MapReflectOwnedEndpoints(endpoints);
         MapAddAllMissingEndpoints(endpoints);
         MapMonitoringBulkEndpoints(endpoints);
+        MapJobStatusEndpoints(endpoints);
         MapMissingEndpoints(endpoints);
         MapMissingBulkEndpoints(endpoints);
         MapMissingTrackEndpoints(endpoints);

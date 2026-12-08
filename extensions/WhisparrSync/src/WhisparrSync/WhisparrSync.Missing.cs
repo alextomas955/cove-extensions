@@ -4,7 +4,6 @@ using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -13,24 +12,6 @@ using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
-
-// What a reader asked the catalogue to be narrowed to. Every member travels to the provider
-// unchanged, so it narrows the catalogue rather than the page that happened to load. The count
-// route and the run that marks every listed scene wanted bind the same shape, and read only the two
-// members that decide which scenes are listed.
-internal sealed record MissingCountNarrowing(
-    [FromQuery(Name = "q")] string? Q,
-    [FromQuery(Name = "filters")] string? Filters);
-
-// The paging and the sort a page read adds on top of the narrowing a count shares with it.
-internal sealed record MissingNarrowing(
-    [FromQuery(Name = "page")] int? Page,
-    [FromQuery(Name = "perPage")] int? PerPage,
-    [FromQuery(Name = "sort")] string? Sort,
-    [FromQuery(Name = "q")] string? Q,
-    [FromQuery(Name = "filters")] string? Filters,
-    [FromQuery(Name = "menusHeld")] bool? MenusHeld,
-    [FromQuery(Name = "fresh")] bool? Fresh);
 
 public sealed partial class WhisparrSync
 {
@@ -179,8 +160,6 @@ public sealed partial class WhisparrSync
     // No measurement, which draws no badge rather than a zero.
     private static MissingCountView NoCount => new(null);
 
-    private const int MissingPerPage = 40;
-
     // Null beside the refusal where no connection is configured, or where the instance did not say
     // which metadata source it reads: without the source no identifier can be resolved.
     private static async Task<(MissingPageContext? Context, MissingRefusalKind Refusal)>
@@ -232,9 +211,6 @@ public sealed partial class WhisparrSync
             SortInForce: null,
             providerName);
 
-    private static string? Blank(string? value)
-        => string.IsNullOrWhiteSpace(value) ? null : value;
-
     // A page size above the bound is refused, not clamped. Clamping would answer a different page
     // from the one asked for, under a range the caller would read as the range it named.
     private static bool TryReadPaging(int? page, int? perPage, out int readPage, out int readPerPage)
@@ -243,12 +219,4 @@ public sealed partial class WhisparrSync
         readPerPage = perPage ?? MissingPerPage;
         return readPage >= 1 && readPerPage >= 1 && readPerPage <= MissingPerPage;
     }
-
-    // The parse succeeds for an integer that names no member, and every arm reading a kind throws
-    // for one it cannot express, so IsDefined is checked too. Without it, route input reaches a
-    // throw inside a handler whose declared results hold no failure.
-    private static bool TryReadEntity(EntityRoute route, out WhisparrEntityKind entityKind)
-        => Enum.TryParse(route.Kind, ignoreCase: true, out entityKind)
-            && Enum.IsDefined(entityKind)
-            && route.CoveId > 0;
 }

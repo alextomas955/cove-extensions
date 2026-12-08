@@ -278,4 +278,12 @@ public sealed partial class WhisparrSync
             return dropped;
         }
     }
+
+    private static Func<string, CancellationToken, Task<AddressedFolder>> AgreedRootThrough(
+        MonitoringTarget target, FolderAddressPort addressing)
+    {
+        var aimed = new FolderAddressTarget(target.Binding, target.Instance);
+
+        return (coveRoot, ct) => addressing.AgreedRootAsync(aimed, coveRoot, ct);
+    }
 }
