@@ -208,7 +208,7 @@ public sealed class MonitorPathTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrClient.ReadQualityProfilesAsync), Json(200, """[{"id":0,"name":"Any"}]"""));
+            nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(200, """[{"id":0,"name":"Any"}]"""));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.MonitorAsync(studioId);
@@ -221,7 +221,7 @@ public sealed class MonitorPathTests
     public async Task AStudioTheInstanceAlreadyHoldsIsNotReadForDefaultsAndIsNotAddedAgain()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), Json(200, MonitorHost.AddedStudio));
+        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.MonitorAsync(studioId);
@@ -237,7 +237,7 @@ public sealed class MonitorPathTests
     public async Task TheMountReadAnswersTheLiveState()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), Json(200, MonitorHost.AddedStudio));
+        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.ReadMonitoringAsync(studioId);
@@ -270,7 +270,7 @@ public sealed class MonitorPathTests
     public async Task TheMountReadCarriesTheScopeTheInstanceReported(string body, MonitorScope scope)
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), Json(200, body));
+        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, body));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.ReadMonitoringAsync(studioId);
@@ -285,7 +285,7 @@ public sealed class MonitorPathTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            Json(200, """{"id":1,"monitored":false,"afterDate":"2026-09-03"}"""));
+            RecordingWhisparrClient.Json(200, """{"id":1,"monitored":false,"afterDate":"2026-09-03"}"""));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.ReadMonitoringAsync(studioId);
@@ -301,7 +301,7 @@ public sealed class MonitorPathTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.ReadPerformerAsync),
-            Json(200, """{"id":2,"monitored":true,"afterDate":"2026-09-03"}"""));
+            RecordingWhisparrClient.Json(200, """{"id":2,"monitored":true,"afterDate":"2026-09-03"}"""));
         var performerId = await host.SeedPerformerAsync(
             MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
 
@@ -323,7 +323,7 @@ public sealed class MonitorPathTests
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
             nameof(IWhisparrClient.AddMonitoredStudioAsync),
-            Json(409, """{"message":"constraint failed","description":"at Whisparr.Api.V5 ... "}"""));
+            RecordingWhisparrClient.Json(409, """{"message":"constraint failed","description":"at Whisparr.Api.V5 ... "}"""));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.MonitorAsync(studioId);
@@ -441,7 +441,4 @@ public sealed class MonitorPathTests
     }
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    private static WhisparrResponse Json(int status, string body)
-        => RecordingWhisparrClient.Json(status, body);
 }

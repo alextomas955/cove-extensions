@@ -1,4 +1,5 @@
 using WhisparrSync.Scene;
+using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
@@ -7,8 +8,6 @@ namespace WhisparrSync.Tests.Scene;
 // itself whatever the projection did.
 public sealed class CommandProjectorTests
 {
-    private const string JsonContentType = "application/json; charset=utf-8";
-
     // The answer Whisparr's command route gives to a post it accepted.
     private const string Posted =
         """
@@ -51,8 +50,8 @@ public sealed class CommandProjectorTests
         Assert.False(CommandProjector.Confirmed(Json(string.Empty), 8123));
         Assert.False(CommandProjector.Confirmed(null, 8123));
         Assert.False(CommandProjector.Confirmed(
-            new WhisparrResponse(500, JsonContentType, """{"id":8123}"""), 8123));
+            RecordingWhisparrClient.Json(500, """{"id":8123}"""), 8123));
     }
 
-    private static WhisparrResponse Json(string body) => new(200, JsonContentType, body);
+    private static WhisparrResponse Json(string body) => RecordingWhisparrClient.Json(200, body);
 }
