@@ -19,6 +19,7 @@ public sealed class BackstopPassTests
     private const string MovedAddress = "http://whisparr-elsewhere:6969";
     private const string ApiKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
     private const string ImportedPath = "/whisparr-media/scene.mp4";
+    private const int ImportRefusedEventId = 2103;
 
     private const string SceneIdentifier = "4b1c3e2a-9d8f-4e6b-a1c2-3d4e5f607182";
 
@@ -464,8 +465,10 @@ public sealed class BackstopPassTests
         Assert.Equal(Pass.Now, health.LastContainedAtUtc);
     }
 
+    // Logged as the webhook logs the same shape: a record this product handles and could not read
+    // is a refusal, which a reader has to be able to tell apart from an event nothing handles.
     [Fact]
-    public async Task ARecordWithNoReadablePathIsPassedOver()
+    public async Task ARecordWithNoReadablePathIsPassedOverAndLoggedAsRefused()
     {
         var pass = new Pass(mark: Noon.AddMinutes(-1));
         pass.Answering(Page([Noon], path: null));
@@ -474,6 +477,7 @@ public sealed class BackstopPassTests
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
         Assert.Empty(pass.Library.Imported);
+        Assert.Single(pass.Log.Entries, entry => entry.EventId == ImportRefusedEventId);
     }
 
     [Fact]
@@ -693,6 +697,8 @@ public sealed class BackstopPassTests
 
         public RecordingWhisparrClient Client { get; }
 
+        public CapturingLogger<BackstopPass> Log { get; } = new();
+
         public FollowUpScanCoalescer FollowUp { get; } = new(new FixedClock(Now), NullLogger<FollowUpScanCoalescer>.Instance);
 
         public RecordingLibrary Library { get; } = new(reached: true, ["/data"]);
@@ -717,7 +723,7 @@ public sealed class BackstopPassTests
                         _options,
                         _credentials,
                         Instances,
-                        NullLogger.Instance)
+                        Log)
                     {
                         Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                     },
