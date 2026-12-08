@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -53,7 +52,7 @@ public sealed class MissingPagePlannerTests
     {
         var instance = InstanceListing(
             ScenesNamed([.. Enumerable.Range(0, 40).Select(index => $"scene-{index}")]));
-        var owned = new StubOwned("scene-0", "scene-1", "scene-2", "scene-3", "scene-4");
+        var owned = new StubOwnedScenes("scene-0", "scene-1", "scene-2", "scene-3", "scene-4");
         var planner = PlannerOver(owned: owned);
 
         var view = await planner.PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -74,7 +73,7 @@ public sealed class MissingPagePlannerTests
         var catalogue = new RecordingCatalogue() { Counted = 1205 };
         var instance = InstanceListing(
             ScenesNamed([.. Enumerable.Range(0, 40).Select(index => $"scene-{index}")]));
-        var owned = new StubOwned("scene-0", "scene-1", "scene-2", "scene-3", "scene-4");
+        var owned = new StubOwnedScenes("scene-0", "scene-1", "scene-2", "scene-3", "scene-4");
 
         var view = await PlannerOver(catalogue, owned)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
@@ -706,8 +705,8 @@ public sealed class MissingPagePlannerTests
     {
         var source = TestProviderCatalogues.Naming(catalogue ?? new RecordingCatalogue());
         var resolver = new MissingIdentityResolver(
-            new StubIdentities(identity), source, new StubEntityNames());
-        var port = owned ?? new StubOwned();
+            new StubEntityIdentities(identity), source, new StubEntityNames());
+        var port = owned ?? new StubOwnedScenes();
         var cache = new InstanceCatalogueCache(TimeProvider.System);
 
         return new MissingPagePlanner(resolver, source, port, cache);
@@ -749,14 +748,6 @@ public sealed class MissingPagePlannerTests
     private static int CatalogueReads(RecordingWhisparrClient instance)
         => instance.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadEntityCatalogueAsync));
 
-    private sealed class StubIdentities(string? foreignId) : IEntityIdentityPort
-    {
-        public Task<IdentityResolution> ResolveAsync(
-            WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
-            => Task.FromResult(
-                foreignId is null ? IdentityResolution.Unmatched : IdentityResolution.At(foreignId));
-    }
-
     // Keeps the identifier arrays it was handed and answers only about the ones in each, so a case
     // can read what one query actually carried rather than what the loop was asked to send.
     private sealed class RecordingOwned(params string[] owned) : IOwnedScenePort
@@ -773,13 +764,6 @@ public sealed class MissingPagePlannerTests
             return Task.FromResult<IReadOnlySet<string>>(
                 providerSceneIds.Where(_owned.Contains).ToHashSet(StringComparer.Ordinal));
         }
-    }
-
-    private sealed class StubOwned(params string[] owned) : IOwnedScenePort
-    {
-        public Task<IReadOnlySet<string>> ReadOwnedAsync(
-            string identityEndpoint, IReadOnlyList<string> providerSceneIds, CancellationToken ct)
-            => Task.FromResult<IReadOnlySet<string>>(owned.ToHashSet(StringComparer.Ordinal));
     }
 
     // Reads no cover, which is what a source holding none looks like to the planner. The variant

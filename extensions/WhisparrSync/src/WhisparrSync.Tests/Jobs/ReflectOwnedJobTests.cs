@@ -4,7 +4,6 @@ using Cove.Core.Auth;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
@@ -234,22 +233,12 @@ public sealed class ReflectOwnedJobTests
         // No library root is configured and nothing was linked, so these cases walk the library
         // folders the case named rather than an entity's own folder.
         services.AddScoped<ITreeLinkPort>(_ => new InMemoryTreeLinks());
-        services.AddScoped<IEntityIdentityPort>(_ => new EntityNamedNowhere());
+        services.AddScoped<IEntityIdentityPort>(_ => new StubEntityIdentities(MonitorIdentity.Unmatched));
         services.AddScoped<ICoveLibraryPort>(_ => new RecordingLibrary(reached: true, []));
         await using var provider = services.BuildServiceProvider();
 
         return await ReflectOwnedJob.RunAsync(
             batch, provider.GetRequiredService<IServiceScopeFactory>(), aiming, ct);
-    }
-
-    private sealed class EntityNamedNowhere : IEntityIdentityPort
-    {
-        public Task<MonitorIdentity> ResolveAsync(
-            WhisparrEntityKind kind,
-            int coveId,
-            MetadataSource source,
-            CancellationToken ct)
-            => Task.FromResult(MonitorIdentity.Unmatched);
     }
 
     private sealed class FixedFolders(string[] folders) : IEntityFolderPort

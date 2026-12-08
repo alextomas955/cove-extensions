@@ -6,7 +6,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
@@ -273,26 +272,12 @@ public sealed class MissingQueryBindingTests
     private static MissingPagePlanner PlannerOver(RecordingCatalogue catalogue)
         => new(
             new MissingIdentityResolver(
-                new StubIdentities(),
+                new StubEntityIdentities(ResolvedStudio),
                 TestProviderCatalogues.Naming(catalogue),
                 new StubEntityNames()),
             TestProviderCatalogues.Naming(catalogue),
-            new StubOwned(),
+            new StubOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System));
-
-    private sealed class StubIdentities : IEntityIdentityPort
-    {
-        public Task<IdentityResolution> ResolveAsync(
-            WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
-            => Task.FromResult(IdentityResolution.At(ResolvedStudio));
-    }
-
-    private sealed class StubOwned : IOwnedScenePort
-    {
-        public Task<IReadOnlySet<string>> ReadOwnedAsync(
-            string identityEndpoint, IReadOnlyList<string> providerSceneIds, CancellationToken ct)
-            => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal));
-    }
 
     private sealed class RecordingCatalogue : IProviderCatalogue
     {

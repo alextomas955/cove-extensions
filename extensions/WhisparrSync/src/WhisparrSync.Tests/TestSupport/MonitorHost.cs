@@ -284,7 +284,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton(new ProviderEndpointPort(metadataConfig));
         // A case whose subject is a route reaching no provider passes one that throws on every
         // member, so a reach is a failure rather than an answer nobody looked at.
-        var provider = catalogue ?? new InertProviderCatalogue();
+        var provider = catalogue ?? new StubProviderCatalogue(catalogueSize: null);
         // Registered as the source as well as handed to the page planner, because a library run
         // resolves it out of its own elevated scope rather than taking it as an argument.
         var catalogues = TestProviderCatalogues.Naming(provider);
@@ -876,26 +876,4 @@ internal sealed class PassThroughFolderAddresses : IFolderAddressPort
     public Task<AddressedFolder> AgreedRootAsync(
         FolderAddressTarget target, string coveRoot, CancellationToken ct)
         => Task.FromResult(new AddressedFolder(coveRoot, null, coveRoot, []));
-}
-
-internal sealed class InertProviderCatalogue : IProviderCatalogue
-{
-    public string? SceneAddress(string providerSceneId) => null;
-
-    public string ProviderName => "StashDB";
-
-    public Task<int?> ReadCatalogueSizeAsync(ProviderCatalogueRequest request, CancellationToken ct)
-        => Task.FromResult<int?>(null);
-
-    public Task<ProviderIdentityLookup> LookUpByNameAsync(
-        WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
-        => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-    public Task<ProviderFacetSearch> SearchFacetValuesAsync(
-        WhisparrEntityKind kind,
-        string providerEntityId,
-        string facetKey,
-        string fragment,
-        CancellationToken ct)
-        => Task.FromResult(ProviderFacetSearch.NotReached);
 }

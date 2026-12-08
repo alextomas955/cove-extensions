@@ -152,10 +152,10 @@ public sealed class LibraryStatusPortTests
         => [.. coveIds.Select(coveId => new LibraryCardIdentity(coveId, SceneIdentifier(coveId)))];
 
     // Every entity is named by one identifier.
-    private static IEntityIdentityPort Resolving => new FakeIdentities(IdentityResolution.At(ForeignId));
+    private static IEntityIdentityPort Resolving => new StubEntityIdentities(IdentityResolution.At(ForeignId));
 
     // No entity is named at all, a library holding no usable link.
-    private static IEntityIdentityPort Nothing => new FakeIdentities(IdentityResolution.Unmatched);
+    private static IEntityIdentityPort Nothing => new StubEntityIdentities(IdentityResolution.Unmatched);
 
     // The instance every case reads from. Its host is what a contained line names.
     private static WhisparrBinding Bound()
@@ -178,13 +178,6 @@ public sealed class LibraryStatusPortTests
         RecordingWhisparrClient instance, IReadOnlyList<LibraryCardIdentity> identities)
         => (await new LibraryStatusPort(Nothing, NullLogger.Instance)
             .ReadSceneCardsAsync(instance, Bound(), identities, TestCt)).Readings;
-
-    private sealed class FakeIdentities(IdentityResolution answer) : IEntityIdentityPort
-    {
-        public Task<IdentityResolution> ResolveAsync(
-            WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
-            => Task.FromResult(answer);
-    }
 
     // An instance whose batch reads outlive the client's own timeout. That failure reaches the port
     // as a cancellation, which only the token tells apart from a shutdown.

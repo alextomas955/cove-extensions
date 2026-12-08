@@ -126,14 +126,7 @@ public sealed class LibraryStatusBatchTests
     private static WhisparrBinding Bound()
         => new(new Uri("http://whisparr.invalid"), "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e");
 
-    private static IEntityIdentityPort Resolving => new FixedIdentities(IdentityResolution.At(Held));
+    private static IEntityIdentityPort Resolving => new StubEntityIdentities(IdentityResolution.At(Held));
 
-    private static IEntityIdentityPort Unmatched => new FixedIdentities(IdentityResolution.Unmatched);
-
-    private sealed class FixedIdentities(IdentityResolution answer) : IEntityIdentityPort
-    {
-        public Task<IdentityResolution> ResolveAsync(
-            WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
-            => Task.FromResult(answer);
-    }
+    private static IEntityIdentityPort Unmatched => new StubEntityIdentities(IdentityResolution.Unmatched);
 }

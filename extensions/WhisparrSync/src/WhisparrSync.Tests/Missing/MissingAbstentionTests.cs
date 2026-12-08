@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
@@ -46,7 +47,7 @@ public sealed class MissingAbstentionTests
 
         var view = await new MissingPagePlanner(
             new MissingIdentityResolver(
-                new StubEntityIdentities(null),
+                new StubEntityIdentities(IdentityResolution.Unmatched),
                 TestProviderCatalogues.Naming(catalogue),
                 new StubEntityNames(new EntityName("Brazzers", []))),
             TestProviderCatalogues.Naming(catalogue),
@@ -65,7 +66,7 @@ public sealed class MissingAbstentionTests
 
         var view = await new MissingPagePlanner(
             new MissingIdentityResolver(
-                new StubEntityIdentities(null),
+                new StubEntityIdentities(IdentityResolution.Unmatched),
                 TestProviderCatalogues.Naming(catalogue),
                 new StubEntityNames(new EntityName("Brazzers", []))),
             TestProviderCatalogues.Naming(catalogue),
