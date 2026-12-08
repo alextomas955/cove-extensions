@@ -74,8 +74,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<OptionsWriting>();
         services.AddScoped<CallbackAddressing>();
         services.AddScoped<CallbackRegistering>();
-        services.AddScoped<IWhisparrConnectionTester, ConnectionTester>();
-        services.AddScoped<IConnectionTestRunner, ConnectionTestRunner>();
+        services.AddScoped<ConnectionTester>();
+        services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<ICredentialPort, CredentialPort>();
         services.AddScoped<IHostLockdownPort>(services => new HostLockdownPort(
             services.GetService<CoveConfiguration>(), services.GetService<IUserService>()));

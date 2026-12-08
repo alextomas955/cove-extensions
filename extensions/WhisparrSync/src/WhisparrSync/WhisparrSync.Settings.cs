@@ -25,7 +25,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(ConnectionTestRoute,
             (ConnectionTestRequest request, ICurrentPrincipalAccessor principal,
-             IConnectionTestRunner runner, CancellationToken ct)
+             ConnectionTestRunner runner, CancellationToken ct)
                 => ConnectionTestAsync(request, principal, runner, ct))
             .WithName("WhisparrSyncTestConnection")
             .WithTags(WireTag)
@@ -92,7 +92,7 @@ public sealed partial class WhisparrSync
     internal static async Task<Results<Ok<ConnectionTestView>, ForbiddenProblem>> ConnectionTestAsync(
         ConnectionTestRequest request,
         ICurrentPrincipalAccessor principal,
-        IConnectionTestRunner runner,
+        ConnectionTestRunner runner,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))

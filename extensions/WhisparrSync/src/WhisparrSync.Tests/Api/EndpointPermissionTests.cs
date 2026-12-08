@@ -174,7 +174,18 @@ public sealed class EndpointPermissionTests
     [Fact]
     public async Task TheConnectionTestRefusesACallerWithoutTheConfigureTierAndRunsNoTest()
     {
-        var runner = new RecordingConnectionTestRunner();
+        var instance = StatusRecordingHandler.Reporting("5.0.0.320");
+        var (_, options) = NewStore();
+        using var gate = new OptionsWriteGate();
+        var runner = new ConnectionTestRunner(
+            instance.Tester(),
+            options,
+            gate,
+            new RecordingCredentialPort(),
+            new NotificationPort(
+                new FixedInstanceFactory(new RecordingWhisparrClient()), NullLogger.Instance),
+            TimeProvider.System,
+            NullLogger<ConnectionTestRunner>.Instance);
 
         var refused = await global::WhisparrSync.WhisparrSync.ConnectionTestAsync(
             new ConnectionTestRequest("http://whisparr:6969", "a-key"),
@@ -183,14 +194,13 @@ public sealed class EndpointPermissionTests
             TestCt);
 
         Assert.Equal(403, StatusOf(refused));
-        Assert.Empty(runner.Transient);
-        Assert.Equal(0, runner.Stored);
+        Assert.Empty(instance.Calls);
 
         var answered = await global::WhisparrSync.WhisparrSync.ConnectionTestAsync(
             new ConnectionTestRequest("http://whisparr:6969", "a-key"), Configure(), runner, TestCt);
 
         Assert.NotEqual(403, StatusOf(answered));
-        Assert.Single(runner.Transient);
+        Assert.Single(instance.Calls);
     }
 
     [Fact]

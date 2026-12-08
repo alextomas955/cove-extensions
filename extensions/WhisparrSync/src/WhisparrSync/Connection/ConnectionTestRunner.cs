@@ -8,33 +8,17 @@ namespace WhisparrSync.Connection;
 /// <summary>
 /// The two ways a connection test is asked for, and what each one is allowed to record.
 /// </summary>
-public interface IConnectionTestRunner
-{
-    /// <summary>Tests an address and key that were supplied with the request.</summary>
-    /// <remarks>
-    /// Records no version reading: the instance it reached may be one the user is only considering
-    /// rather than the stored one.
-    /// </remarks>
-    Task<ConnectionTestView> TestTransientAsync(string? address, string? apiKey, CancellationToken ct);
-
-    /// <summary>Tests the stored connection.</summary>
-    /// <remarks>
-    /// The only path that records a version reading, and only on a success, because it is the one
-    /// call that knows the instance it reached is the stored one. It is also the only path that
-    /// re-reads the callback registration, for the same reason.
-    /// </remarks>
-    Task<ConnectionTestView> TestStoredAsync(CancellationToken ct);
-}
-
 internal sealed class ConnectionTestRunner(
-    IWhisparrConnectionTester tester,
+    ConnectionTester tester,
     OptionsStore options,
     OptionsWriteGate gate,
     ICredentialPort credentials,
     NotificationPort notifications,
     TimeProvider clock,
-    ILogger<ConnectionTestRunner> log) : IConnectionTestRunner
+    ILogger<ConnectionTestRunner> log)
 {
+    // Tests an address and key supplied with the request. Records no version reading: the instance
+    // it reached may be one the user is only considering rather than the stored one.
     public async Task<ConnectionTestView> TestTransientAsync(
         string? address, string? apiKey, CancellationToken ct)
     {
@@ -64,6 +48,9 @@ internal sealed class ConnectionTestRunner(
         return view;
     }
 
+    // Tests the stored connection. The only path that records a version reading, and only on a
+    // success, because it is the one call that knows the instance it reached is the stored one. It
+    // is also the only path that re-reads the callback registration, for the same reason.
     public async Task<ConnectionTestView> TestStoredAsync(CancellationToken ct)
     {
         // Resolved the way every outbound request is, so this reports on the instance a request

@@ -22,7 +22,7 @@ internal static class BindingServices
     public static IServiceCollection AddWhisparrSyncBindingServices(this IServiceCollection services)
     {
         services.AddSingleton<ICurrentPrincipalAccessor>(_ => null!);
-        services.AddSingleton<IConnectionTestRunner>(_ => null!);
+        services.AddSingleton<ConnectionTestRunner>(_ => null!);
         services.AddSingleton<IJobService>(_ => null!);
         services.AddSingleton<IWhisparrInstanceFactory>(_ => null!);
         services.AddSingleton<IEntityIdentityPort>(_ => null!);
