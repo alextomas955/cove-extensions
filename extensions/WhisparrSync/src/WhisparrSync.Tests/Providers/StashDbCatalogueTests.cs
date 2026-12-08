@@ -195,7 +195,7 @@ public sealed class StashDbCatalogueTests
 
     private static ProviderCatalogueRequest StudioPage() => new(WhisparrEntityKind.Studio, "a-studio");
 
-    // Measured 2026-09-09: a real identifier under this path redirected to the sign-in page
+    // A real identifier under this path redirected to the sign-in page
     // carrying the same path back, so the route resolves.
     [Fact]
     public void ASceneIsAddressedOnTheSiteRatherThanWhereTheCatalogueIsRead()

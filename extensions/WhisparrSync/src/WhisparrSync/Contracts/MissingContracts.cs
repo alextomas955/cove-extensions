@@ -237,7 +237,10 @@ public sealed record MissingCard(
     MissingSceneState State);
 
 /// <summary>One value a facet menu offers.</summary>
-/// <remarks>The value is the opaque string the provider itself issued.</remarks>
+/// <remarks>
+/// A performer's value is the performer's foreign id as the instance's scenes list it. A tag's value
+/// is the tag's name.
+/// </remarks>
 public sealed record MissingFacetValue(string Value, string Label);
 
 /// <summary>One facet menu, built from the scenes the tab lists as missing.</summary>
@@ -252,11 +255,10 @@ public sealed record MissingFacetMenu(
     IReadOnlyList<MissingFacetValue> Values,
     int ReportedValueCount);
 
-/// <summary>One ordering the provider offers.</summary>
+/// <summary>One ordering the Missing tab offers.</summary>
 /// <remarks>
-/// The value is the opaque string the provider itself issued. One value, never an ordering plus a
-/// direction: one provider carries the direction inside each value and the other carries it
-/// separately, so a direction model of this product's own would be wrong for one of them.
+/// The orderings are a fixed list this extension applies to the instance's catalogue. The value
+/// names the ordering and its direction together.
 /// </remarks>
 public sealed record MissingSortOption(string Value, string Label);
 
