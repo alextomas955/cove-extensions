@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { dateSeededScene, SCENE_SITE } from "./seed-scene.mjs";
+import { changeMediaManagement } from "./whisparr-sync-fixtures.mjs";
 
 const CATALOGUE_BUDGET_MS = 60_000;
 
@@ -59,15 +60,11 @@ async function addFromSchema(whisparrApi, resource, implementation, overrides, f
  * shared group; here the instance is told to leave what it imports writable.
  */
 async function relaxQualityGates(whisparrApi) {
-  const media = await whisparrApi.get("/api/v5/config/mediamanagement");
-  if (media.ok) {
-    await whisparrApi.put("/api/v5/config/mediamanagement", {
-      ...media.json,
-      enableMediaInfo: false,
-      setPermissionsLinux: true,
-      chmodFolder: "777",
-    });
-  }
+  await changeMediaManagement(whisparrApi, {
+    enableMediaInfo: false,
+    setPermissionsLinux: true,
+    chmodFolder: "777",
+  });
 
   const definitions = await whisparrApi.get("/api/v5/qualitydefinition");
   if (definitions.ok) {
