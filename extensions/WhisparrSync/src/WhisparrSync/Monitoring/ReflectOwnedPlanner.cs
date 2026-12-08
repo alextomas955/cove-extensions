@@ -197,6 +197,12 @@ internal static class ReflectOwnedPlanner
     // The importable row's member naming the entity a file was matched to.
     private const string MatchedMember = "movie";
 
+    // The naming resource's members renaming is read under, one per kind of entry this product
+    // attaches files to. Any of them on renames the file, so they are taken together and refused
+    // where one of them could not be read. The jav member is not read: this product attaches no file
+    // to a jav item.
+    private static readonly string[] RenamingMembers = ["renameMovies", "renameScenes"];
+
     // Two readings, and the linking one answers first, so an instance failing both reports what it
     // reported before the naming one existed rather than a reason that changed under a reader.
     internal static ReflectOwnedDecision Decide(
@@ -236,7 +242,7 @@ internal static class ReflectOwnedPlanner
     {
         var settings = WhisparrPayloadReader.ObjectIn(naming);
         bool? renaming = null;
-        foreach (var member in WhisparrPayloadReader.RenamingMembers)
+        foreach (var member in RenamingMembers)
         {
             if (settings?[member] is not JsonValue setting
                 || !setting.TryGetValue<bool>(out var renames))
@@ -403,7 +409,7 @@ internal static class ReflectOwnedPlanner
         if (WhisparrPayloadReader.ArrayIn(body) is not { } rows
             || rows.OfType<JsonObject>().FirstOrDefault() is not { } row
             || row["quality"] is not JsonObject quality
-            || !WhisparrPayloadReader.StatesAQuality(quality))
+            || !WhisparrBodyProjector.StatesAQuality(quality))
         {
             return null;
         }

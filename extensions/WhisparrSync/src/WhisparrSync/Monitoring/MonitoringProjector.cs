@@ -92,9 +92,21 @@ internal static class MonitoringProjector
                 : null;
 
     // Null is not a scope. It says which one is in force is unknown, so a caller paints no state
-    // rather than a default. An unmonitored entity answers null.
+    // rather than a default. An unmonitored entity answers null, and so does a performer: this
+    // product sets no date gate on one.
+    //
+    // The gate's presence is the whole reading. The value is never read and never compared against
+    // a clock: what a scope covers on either side of that date is the instance's to decide. An
+    // absent gate is the wider scope.
     internal static MonitorScope? ScopeIn(WhisparrEntityKind kind, bool monitored, string? body)
-        => monitored && WhisparrPayloadReader.ObjectIn(body) is { } entity
-            ? WhisparrPayloadReader.ScopeIn(kind, entity)
-            : null;
+    {
+        if (!monitored
+            || kind != WhisparrEntityKind.Studio
+            || WhisparrPayloadReader.ObjectIn(body) is not { } entity)
+        {
+            return null;
+        }
+
+        return entity["afterDate"] is null ? MonitorScope.AllScenes : MonitorScope.FutureScenes;
+    }
 }

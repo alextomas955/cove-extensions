@@ -109,7 +109,10 @@ internal static class HistoryProjector
                 source,
                 path,
                 null,
-                WhisparrPayloadReader.HistoryRemoteId(record)));
+                // The embedded movie's foreign id, which is the identifier in whichever source the
+                // instance reads. A record that embeds no entity is imported without an identifier
+                // rather than refused.
+                WhisparrPayloadReader.RemoteId(record["movie"] as JsonObject, "foreignId")));
     }
 
     private static DateTimeOffset? InstantOf(JsonObject? record)
