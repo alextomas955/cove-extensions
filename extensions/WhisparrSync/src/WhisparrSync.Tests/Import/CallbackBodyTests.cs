@@ -236,7 +236,7 @@ public sealed class CallbackBodyTests : IDisposable
                 TestWhisparrClient.SourceOf(new RecordingWhisparrClient().ReadingStashDb()),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance))
-            .AddSingleton<OptionsWriteGate>()
+            .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
             .AddScoped(services => new ImportCore(
                 InstanceRoots.Of("/data"),
                 library,

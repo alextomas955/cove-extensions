@@ -474,7 +474,7 @@ public sealed class BackgroundLifecycleTests
         var services = new ServiceCollection()
             .AddSingleton(clock)
             .AddSingleton(followUp)
-            .AddSingleton<OptionsWriteGate>()
+            .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
             .AddScoped(_ => options)
             .AddScoped(resolved => NewPass(
                 pass, clock, followUp, resolved.GetRequiredService<OptionsWriteGate>()));
