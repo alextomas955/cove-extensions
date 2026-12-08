@@ -31,9 +31,7 @@ import {
   STASHDB_ENDPOINT,
   test,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
-
-const TAB_LABEL = "Missing";
+import { hostDetailTabs, missingCards, missingTab, visit } from "../../lib/steps.mjs";
 
 // The sentences and control names this spec asserts on, transcribed by hand from the shipped copy.
 // A spec importing the constants would be asserting that a string equals itself.
@@ -64,10 +62,6 @@ const HOSTILE_TITLE = `Ω${"the quick brown fox jumps over the lazy dog ".repeat
 const HOSTILE_STUDIO = "Å".repeat(200);
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
-const hostDetailTabs = (page) => page.getByRole("tablist").first();
-const cards = (page) => page.locator("article").filter({ has: page.locator("img, h3") });
 
 /** One recorded scene, with only what the card draws from. */
 function scene(overrides) {
@@ -158,18 +152,18 @@ test("missing card: the three controls, the keyboard walk through them and what 
   );
   await expect(missingTab(page)).toBeVisible({ timeout: TAB_BUDGET_MS });
   await missingTab(page).click();
-  await expect(cards(page).first()).toBeVisible({ timeout: REGION_BUDGET_MS });
+  await expect(missingCards(page).first()).toBeVisible({ timeout: REGION_BUDGET_MS });
   expect(
     pageReadWasIntercepted,
     "the recorded page never arrived, so every case below would have run against whatever the provider answered",
   ).toBe(true);
-  await expect(cards(page)).toHaveCount(drawn.length);
+  await expect(missingCards(page)).toHaveCount(drawn.length);
 
   // Case 7, taken first because it is the only one a press could disturb. A hostile title and a
   // hostile studio name leave the card the same height as its neighbours.
   const heights = [];
   for (let index = 0; index < drawn.length; index++) {
-    const box = await cards(page).nth(index).boundingBox();
+    const box = await missingCards(page).nth(index).boundingBox();
     heights.push(box?.height ?? null);
   }
   expect(
@@ -209,7 +203,7 @@ test("missing card: the three controls, the keyboard walk through them and what 
   }
 
   // Case 3. A ticked card draws its selection ring and its control reads as pressed.
-  const firstCard = cards(page).first();
+  const firstCard = missingCards(page).first();
   await firstCard.getByRole("button", { name: SELECT_SCENE }).click();
   await expect(firstCard.getByRole("button", { name: DESELECT_SCENE })).toHaveAttribute(
     "aria-pressed",
@@ -219,12 +213,12 @@ test("missing card: the three controls, the keyboard walk through them and what 
     firstCard,
     "a ticked card carries no ring, so a selection is invisible on the card it was made on",
   ).toHaveClass(/ring-2/);
-  await expect(cards(page).nth(1)).not.toHaveClass(/ring-2/);
+  await expect(missingCards(page).nth(1)).not.toHaveClass(/ring-2/);
 
   // Case 5, before the recorded verb answers are installed. A search on a scene the connected
   // instance holds no entry for is answered by the server itself.
-  await cards(page).nth(1).getByRole("button", { name: SEARCH }).click();
-  const noEntry = cards(page).nth(1).getByText(SEARCH_WITH_NO_ENTRY, { exact: false });
+  await missingCards(page).nth(1).getByRole("button", { name: SEARCH }).click();
+  const noEntry = missingCards(page).nth(1).getByText(SEARCH_WITH_NO_ENTRY, { exact: false });
   await expect(noEntry, "the instance holds no entry for this scene, and the card did not say so", {
     timeout: REGION_BUDGET_MS,
   }).toBeVisible();
@@ -252,11 +246,11 @@ test("missing card: the three controls, the keyboard walk through them and what 
     });
   });
 
-  const pressed = cards(page).nth(1);
+  const pressed = missingCards(page).nth(1);
   await pressed.getByRole("button", { name: MONITOR }).click();
   await expect(pressed.getByRole("button", { name: MONITOR })).toBeDisabled();
   await expect(
-    cards(page).nth(2).getByRole("button", { name: MONITOR }),
+    missingCards(page).nth(2).getByRole("button", { name: MONITOR }),
     "a press on one card dimmed another card's control, so two cards mid-flight would overwrite each other",
   ).toBeEnabled();
 
@@ -275,7 +269,7 @@ test("missing card: the three controls, the keyboard walk through them and what 
 
   // Case 6. A press the instance refuses puts the card back as it was and states the reason beneath
   // the action row.
-  const refused = cards(page).nth(2);
+  const refused = missingCards(page).nth(2);
   await refused.getByRole("button", { name: MONITOR }).click();
   const reason = refused.getByText(INSTANCE_REFUSED, { exact: false });
   await expect(reason, "a refused press said nothing at all beneath the action row").toBeVisible({

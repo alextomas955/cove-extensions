@@ -49,7 +49,7 @@ import {
   whisparrAcquisitionSurface,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
-import { followJob, reportedLine, visit } from "../../lib/steps.mjs";
+import { followJob, hostEditButton, monitoredMenu, reportedLine, visit } from "../../lib/steps.mjs";
 
 /** The emitted wire document, which is where a mounted route is reachable from without a request. */
 const WIRE_DOCUMENT = join(import.meta.dirname, "..", "..", "..", "wire", "openapi.json");
@@ -66,12 +66,8 @@ const GESTURE_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-const hostEditButton = (page) => page.getByRole("button", { name: "Edit", exact: true });
-
 const monitoredControl = (page) =>
   page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) }).first();
-
-const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
 
 /**
  * How many scenes the instance holds in its own catalogue.

@@ -18,22 +18,20 @@
 // under test.
 import { randomUUID } from "node:crypto";
 
-import {
-  test as base,
-  expect,
-  seedCovePerformer,
-  SPEC_BUDGET_MS,
-} from "../../lib/connected-fixture.mjs";
-import { configureProviderStub, startProviderStub } from "../../lib/provider-stub.mjs";
+import { expect, seedCovePerformer, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH, SETTINGS_PANEL_SENTENCE } from "../../lib/contract.mjs";
-import { visit } from "../../lib/steps.mjs";
+import {
+  hostDetailTabs,
+  MISSING_TAB_LABEL,
+  missingCards,
+  missingTab,
+  statedReasons,
+  visit,
+} from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The tab's label, transcribed by hand from the manifest that advertises it. A spec importing the
-// same constant the manifest declares would be asserting that a string equals itself.
-const TAB_LABEL = "Missing";
-
-// The four words a status pill can carry, transcribed from the shipped vocabulary the same way.
+// The four words a status pill can carry, transcribed by hand from the shipped vocabulary. A spec
+// importing the constants the product declares would be asserting that a string equals itself.
 const PILL_WORDS = ["Monitored", "Unmonitored", "Not added", "Unknown"];
 
 // The studio this spec reads a catalogue for. A real StashDB studio with a real catalogue, so a page
@@ -48,50 +46,15 @@ const BRAZZERS_EXXTRA = "39cee498-a9ac-4403-910a-1a0157ad22d8";
 const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 
-// The catalogue this spec reads, served on the installation's own network under the metadata
-// service's name. A fixture rather than a line in the body, so it comes down with the stack even
-// when an assertion throws.
-const test = base.extend({
-  provider: [
-    async ({ isolatedCove }, use) => {
-      const stub = await startProviderStub({
-        networkName: isolatedCove.container.getNetworkNames()[0],
-      });
-      try {
-        await use(stub);
-      } finally {
-        await stub.stop();
-      }
-    },
-    { scope: "test" },
-  ],
-});
-
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-/** The tab, by the only name the host draws it under. */
-const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
-
-/** The host's own detail-tab strip, which tells a page that has rendered from one still loading. */
-const hostDetailTabs = (page) => page.getByRole("tablist").first();
-
-/** The cards the grid drew. */
-const cards = (page) => page.locator("article").filter({ has: page.locator("img, h3") });
-
-/**
- * Any sentence the tab stated in place of a grid.
- *
- * Taken from below the host's own tab strip. The tab's root carries no marker of its own, and the
- * host draws copy of its own above the strip, which a page-wide paragraph filter matches.
- */
-const statedReasons = (page) =>
-  hostDetailTabs(page).locator("xpath=following::p").filter({ hasText: /\S/ });
+// The catalogue this spec reads, served on the installation's own network under the metadata
+// service's name, so the assertions over it run wherever this suite runs.
+test.use({ providers: ["stashdb"] });
 
 test("the bundle loads with the tab in it, and the tab renders on every page it registers for", async ({
   page,
   baseUrl,
   connected,
-  provider: _provider,
 }) => {
   const { api: coveApi, whisparr } = connected;
 
@@ -104,10 +67,6 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
   page.on("pageerror", (failure) => {
     consoleErrors.push(String(failure));
   });
-
-  // The catalogue is served on this network under the metadata service's own name, so the
-  // assertions over it run wherever this suite runs.
-  await configureProviderStub(coveApi);
 
   const { studio, catalogue } = await seedHeldStudio(coveApi, whisparr, {
     name: `Brazzers Exxtra ${randomUUID().slice(0, 8)}`,
@@ -142,7 +101,7 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
   );
   await expect(
     missingTab(page),
-    `the studio detail page: the host drew its own detail tabs and no ${TAB_LABEL} tab, so this extension's tab registration did not reach the manifest the host served.`,
+    `the studio detail page: the host drew its own detail tabs and no ${MISSING_TAB_LABEL} tab, so this extension's tab registration did not reach the manifest the host served.`,
   ).toBeVisible({ timeout: TAB_BUDGET_MS });
 
   // Each page type is its own registration, and one component serves them by reading its kind from
@@ -156,7 +115,7 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
   );
   await expect(
     missingTab(page),
-    `the performer detail page: the host drew a ${TAB_LABEL} tab on the studio page and none here, so this page type's registration does not resolve.`,
+    `the performer detail page: the host drew a ${MISSING_TAB_LABEL} tab on the studio page and none here, so this page type's registration does not resolve.`,
   ).toBeVisible({ timeout: TAB_BUDGET_MS });
 
   // A tag names no catalogue anyone could ask an instance about, so no tab is registered for one.
@@ -171,7 +130,7 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
   );
   await expect(
     missingTab(page),
-    `the tag detail page: a ${TAB_LABEL} tab was drawn for a kind this product registers none for.`,
+    `the tag detail page: a ${MISSING_TAB_LABEL} tab was drawn for a kind this product registers none for.`,
   ).toHaveCount(0);
 
   // Mounting the tab is what renders the transcribed host components, so a wrong prop shape shows
@@ -188,7 +147,7 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
   // Either cards or a stated reason, and never a blank region: a tab that mounted and drew nothing
   // is the failure a reader cannot tell from a catalogue that is genuinely empty.
   await expect
-    .poll(async () => (await cards(page).count()) + (await statedReasons(page).count()), {
+    .poll(async () => (await missingCards(page).count()) + (await statedReasons(page).count()), {
       timeout: REGION_BUDGET_MS,
       message:
         "the tab mounted and rendered neither a card nor a sentence. A blank region is what a wrong host-component prop shape looks like: it type-checks, renders nothing and reports nothing.",
@@ -211,13 +170,13 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
   // seeded, so one of the seeded titles has to be among them. Read from the instance's own works
   // rather than the metadata stub: this product asks the instance for what a studio lists, and the
   // stub is configured here only so the library's identifiers resolve at all.
-  const first = cards(page).first();
+  const first = missingCards(page).first();
   await expect(
     first,
     "the instance lists a catalogue for this studio, so the tab should have answered with cards",
   ).toBeVisible({ timeout: REGION_BUDGET_MS });
   await expect(
-    cards(page).filter({ hasText: catalogue[0].title }),
+    missingCards(page).filter({ hasText: catalogue[0].title }),
     `no card carries a title this spec seeded, so the grid is drawing a catalogue it did not serve: ${catalogue.map((one) => one.title).join(", ")}`,
   ).toHaveCount(1);
   await expect(

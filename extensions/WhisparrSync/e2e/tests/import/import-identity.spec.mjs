@@ -22,12 +22,11 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { registerRootFolder, startWhisparr } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
-import { isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
+import { connectWhisparr, isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
 import {
   CALLBACK_ROUTE,
   COVE_ROOT,
   SECRET_HEADER,
-  SETTINGS_ROUTE,
   USER_AGENT,
   WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
@@ -49,17 +48,6 @@ const IMPORT_BUDGET_MS = 120_000;
 const test = base.extend({
   isolatedHarness: isolatedCoveFixture(),
 });
-
-async function configure(api, whisparr) {
-  const saved = await api.put(SETTINGS_ROUTE, {
-    connection: {
-      address: whisparr.internalBaseUrl,
-      keyWrite: "replace",
-      apiKey: whisparr.apiKey,
-    },
-  });
-  expect(saved.status, `saving settings failed: ${saved.text.slice(0, 300)}`).toBe(200);
-}
 
 /** Cove's own configured metadata sources, so "none configured" is measured and not assumed. */
 async function configuredMetadataSources(api) {
@@ -84,7 +72,7 @@ test("a redelivery leaves a user's title and the item's one identity row alone, 
 
   try {
     await registerRootFolder(whisparr.container, whisparr.api, WHISPARR_ROOT);
-    await configure(api, whisparr);
+    await connectWhisparr(api, whisparr);
     const secret = await callbackSecret(api);
 
     // The premise of the whole spec, measured off the host rather than assumed from its default.

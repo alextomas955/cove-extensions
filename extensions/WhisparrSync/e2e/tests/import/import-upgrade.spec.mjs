@@ -18,6 +18,7 @@ import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { CALLBACK_ROUTE, COVE_ROOT, SETTINGS_ROUTE, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
+  chooseUpgradeBehavior,
   deliveryNaming,
   videoDetail,
   videosIn,
@@ -31,15 +32,6 @@ async function storedUpgradeBehavior(api) {
   const read = await api.get(SETTINGS_ROUTE);
   expect(read.status, `GET ${SETTINGS_ROUTE} answered: ${read.text.slice(0, 300)}`).toBe(200);
   return read.json?.upgradeBehavior;
-}
-
-/** Stores one upgrade behaviour, leaving the stored credential alone, and answers with what took. */
-async function chooseUpgradeBehavior(api, behavior) {
-  const saved = await api.put(SETTINGS_ROUTE, { connection: null, upgradeBehavior: behavior });
-  expect(saved.status, `saving the upgrade behaviour failed: ${saved.text.slice(0, 300)}`).toBe(
-    200,
-  );
-  return saved.json?.upgradeBehavior;
 }
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });

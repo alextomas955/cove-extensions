@@ -18,10 +18,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, seedCoveStudio, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
-
-/** The tab's label, transcribed by hand from the manifest that advertises it. */
-const TAB_LABEL = "Missing";
+import { hostDetailTabs, MISSING_TAB_LABEL, missingTab, visit } from "../../lib/steps.mjs";
 
 /** The toolbar's own control names, transcribed from the shipped labels the same way. */
 const SEARCH_PLACEHOLDER = "Search titles";
@@ -88,8 +85,6 @@ const SETTLE_BUDGET_MS = 30_000;
 // fixtures by name, so no Whisparr container is started for this file.
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
-const hostDetailTabs = (page) => page.getByRole("tablist").first();
 const searchField = (page) => page.getByPlaceholder(SEARCH_PLACEHOLDER);
 const refreshControl = (page) => page.getByRole("button", { name: REFRESH_LABEL });
 
@@ -101,7 +96,7 @@ const refreshControl = (page) => page.getByRole("button", { name: REFRESH_LABEL 
  * rather than through a control inside it: every control in it now names the value in force, so a
  * control's name changes when a filter is applied and the name of the bar does not.
  */
-const toolbar = (page) => page.getByRole("toolbar", { name: TAB_LABEL });
+const toolbar = (page) => page.getByRole("toolbar", { name: MISSING_TAB_LABEL });
 
 // Each dropdown carries its own name, so neither is reached through the value it happens to show.
 const sortControl = (page) => toolbar(page).getByLabel("Sort");
@@ -112,7 +107,7 @@ async function openTheTab(page, baseUrl, path, where) {
   await visit(page, baseUrl, path, hostDetailTabs(page), where);
   await expect(
     missingTab(page),
-    `${where}: the host drew its own detail tabs and no ${TAB_LABEL} tab.`,
+    `${where}: the host drew its own detail tabs and no ${MISSING_TAB_LABEL} tab.`,
   ).toBeVisible({ timeout: TAB_BUDGET_MS });
   await missingTab(page).click();
   await expect(searchField(page), `${where}: the tab mounted and drew no toolbar.`).toBeVisible({
@@ -248,7 +243,7 @@ test("the toolbar round-trips through the page URL, and its controls are reachab
 
   // 5. The host deletes its own keys on a tab change, including the change back into this tab. This
   //    tab's prefixed keys are what survive that.
-  const hostTab = page.getByRole("tab").filter({ hasNotText: TAB_LABEL }).first();
+  const hostTab = page.getByRole("tab").filter({ hasNotText: MISSING_TAB_LABEL }).first();
   await hostTab.click();
   await missingTab(page).click();
   await expect(searchField(page)).toBeVisible({ timeout: TAB_BUDGET_MS });

@@ -31,9 +31,7 @@ import {
   STASHDB_ENDPOINT,
   test,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
-
-const TAB_LABEL = "Missing";
+import { hostDetailTabs, missingCards, missingTab, visit } from "../../lib/steps.mjs";
 
 const HOST_JOBS = "/api/jobs";
 const HOST_JOB_HISTORY = "/api/jobs/history";
@@ -57,10 +55,6 @@ const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
-const hostDetailTabs = (page) => page.getByRole("tablist").first();
-const cards = (page) => page.locator("article").filter({ has: page.locator("img, h3") });
 
 /**
  * The bar, reached through the count and the verb it draws while anything is ticked.
@@ -164,8 +158,8 @@ test("missing selection: ticking a page, its shortcuts, and the run a press star
   );
   await expect(missingTab(page)).toBeVisible({ timeout: TAB_BUDGET_MS });
   await missingTab(page).click();
-  await expect(cards(page).first()).toBeVisible({ timeout: REGION_BUDGET_MS });
-  await expect(cards(page)).toHaveCount(SCENES_ON_THE_PAGE);
+  await expect(missingCards(page).first()).toBeVisible({ timeout: REGION_BUDGET_MS });
+  await expect(missingCards(page)).toHaveCount(SCENES_ON_THE_PAGE);
 
   // Case 3, taken first because it is the one assertion that has to run with no pointer interaction
   // in the grid before it. Cove's own list shortcuts reach a component an extension mounted inside a
@@ -198,13 +192,13 @@ test("missing selection: ticking a page, its shortcuts, and the run a press star
     .toBeNull();
 
   // Case 1. A pointer tick reads in the singular at one and in the plural at two.
-  await cards(page).nth(0).getByRole("button", { name: SELECT_SCENE }).click();
+  await missingCards(page).nth(0).getByRole("button", { name: SELECT_SCENE }).click();
   await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
-  await cards(page).nth(1).getByRole("button", { name: SELECT_SCENE }).click();
+  await missingCards(page).nth(1).getByRole("button", { name: SELECT_SCENE }).click();
   await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
 
   // Case 2. Shift-clicking a card selects the range between it and the last one ticked.
-  await cards(page)
+  await missingCards(page)
     .nth(5)
     .getByRole("button", { name: SELECT_SCENE })
     .click({ modifiers: ["Shift"] });
@@ -325,7 +319,7 @@ test("missing selection: ticking a page, its shortcuts, and the run a press star
   ).toBe(BULK_JOB_TYPE);
 
   // Case 4. Changing page clears the selection, so a tick always means a scene currently on screen.
-  await cards(page).nth(0).getByRole("button", { name: SELECT_SCENE }).click();
+  await missingCards(page).nth(0).getByRole("button", { name: SELECT_SCENE }).click();
   expect(await selectedCount(page)).toBe(1);
 
   await page.getByRole("button", { name: "Next page" }).first().click();

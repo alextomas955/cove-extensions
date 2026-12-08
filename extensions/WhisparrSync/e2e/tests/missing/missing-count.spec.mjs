@@ -15,16 +15,19 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  test as base,
   expect,
   seedCoveStudio,
   SPEC_BUDGET_MS,
   STASHDB_ENDPOINT,
+  test,
 } from "../../lib/connected-fixture.mjs";
-import { configureProviderStub, startProviderStub } from "../../lib/provider-stub.mjs";
-import { visit } from "../../lib/steps.mjs";
-
-const TAB_LABEL = "Missing";
+import {
+  hostDetailTabs,
+  missingCards,
+  missingTab,
+  statedReasons,
+  visit,
+} from "../../lib/steps.mjs";
 
 // The sentence the grid states over a list it kept when a refresh failed, transcribed by hand from
 // the shipped copy. A spec importing the constant would be asserting that a string equals itself.
@@ -40,60 +43,27 @@ const PAGE_CAP = 40;
 const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 
-// The catalogue this spec reads, served on the installation's own network under the service's own
-// name. A fixture rather than a line in the test body, so it comes down with the stack even when an
-// assertion throws.
-const test = base.extend({
-  provider: [
-    async ({ isolatedCove }, use) => {
-      const stub = await startProviderStub({
-        networkName: isolatedCove.container.getNetworkNames()[0],
-      });
-      try {
-        await use(stub);
-      } finally {
-        await stub.stop();
-      }
-    },
-    { scope: "test" },
-  ],
-});
-
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
+// The catalogue this spec reads, served on the installation's own network under the service's own
+// name, so this spec reads a real captured page and needs no credential on the machine running it.
+test.use({ providers: ["stashdb"] });
 
-const missingTab = (page) => page.getByRole("tab", { name: TAB_LABEL }).first();
-const hostDetailTabs = (page) => page.getByRole("tablist").first();
-const cards = (page) => page.locator("article").filter({ has: page.locator("img, h3") });
 /** The range, which the toolbar states above the grid. */
 const rangeInTheBar = (page) => page.getByRole("status").filter({ hasText: /\d+.*of\s+\d/ });
 
-/**
- * Any sentence the tab stated in place of a grid.
- *
- * Taken from below the host's own tab strip. The tab's root carries no marker of its own, and the
- * host draws copy of its own above the strip, which a page-wide paragraph filter matches.
- */
-const statedReasons = (page) =>
-  hostDetailTabs(page).locator("xpath=following::p").filter({ hasText: /\S/ });
-
 /** The title of the first card on screen, as the grid drew it. */
 async function firstCardTitle(page) {
-  return (await cards(page).first().innerText()).trim();
+  return (await missingCards(page).first().innerText()).trim();
 }
 
 test("the grid never blanks between reads, and the pager offers no page that repeats another", async ({
   page,
   baseUrl,
   connected,
-  provider: _provider,
 }) => {
   // The fixture holds the instance the read establishes a status against: with nothing connected the
   // route answers a whole-grid refusal rather than a catalogue.
   const { api: coveApi, whisparr } = connected;
-
-  // The catalogue comes from a stub answering to the service's own name on this network, so this
-  // spec reads a real captured page and needs no credential on the machine running it.
-  await configureProviderStub(coveApi);
 
   // An entity the provider issued no identifier for. Some reason is stated whether or not a
   // credential is available, so this assertion is the one that never skips. Which reason it is
@@ -121,7 +91,7 @@ test("the grid never blanks between reads, and the pager offers no page that rep
     })
     .toBeGreaterThan(0);
   await expect(
-    cards(page),
+    missingCards(page),
     "there is no catalogue to read for this studio, so no card may be drawn",
   ).toHaveCount(0);
 
@@ -173,7 +143,7 @@ test("the grid never blanks between reads, and the pager offers no page that rep
   );
   await missingTab(page).click();
   await expect(
-    cards(page).first(),
+    missingCards(page).first(),
     "the instance lists a catalogue for this studio, so it should have answered with cards",
   ).toBeVisible({ timeout: REGION_BUDGET_MS });
 
@@ -181,12 +151,12 @@ test("the grid never blanks between reads, and the pager offers no page that rep
   // seeded. Read against the instance's own works: this product asks the instance for what a studio
   // lists, and the metadata stub is configured here only so the library's identifiers resolve.
   await expect(
-    cards(page).filter({ hasText: catalogue[0].title }),
+    missingCards(page).filter({ hasText: catalogue[0].title }),
     `no card carries a title this spec seeded, so the grid is drawing a catalogue it did not serve: ${catalogue.map((one) => one.title).join(", ")}`,
   ).toHaveCount(1);
 
   const firstPageTop = await firstCardTitle(page);
-  const drawn = await cards(page).count();
+  const drawn = await missingCards(page).count();
   expect(drawn, "a page of this catalogue is capped at forty cards").toBeLessThanOrEqual(PAGE_CAP);
 
   await expect(
@@ -215,7 +185,7 @@ test("the grid never blanks between reads, and the pager offers no page that rep
 
   await next.click();
   await expect(
-    cards(page).first(),
+    missingCards(page).first(),
     "the grid blanked while the next page was in flight, throwing away a correct answer to show nothing",
   ).toBeVisible();
   expect(
@@ -270,7 +240,7 @@ test("the grid never blanks between reads, and the pager offers no page that rep
 
   // The property that holds either way: a failed refresh keeps the answer it has rather than
   // replacing a correct one with an error.
-  await expect(cards(page).first()).toBeVisible();
+  await expect(missingCards(page).first()).toBeVisible();
   expect(
     await firstCardTitle(page),
     "a failed refresh blanked a correct answer to show an incorrect one",

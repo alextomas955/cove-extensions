@@ -11,18 +11,9 @@
 // literal stops describing the instance the day the image moves.
 import { test, expect } from "../../lib/whisparr-sync-fixtures.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
+import { connectionSection, visit } from "../../lib/steps.mjs";
 
 const STATUS_PATH = "/api/v5/system/status";
-
-// The connection card's own heading, transcribed by hand from the shipped copy.
-const CONNECTION_TITLE = "Connection";
-
-/** The connection card, which every control this spec drives is drawn inside. */
-function connectionSection(page) {
-  return page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: CONNECTION_TITLE, exact: true }) });
-}
 
 // The build the fixture image is pinned to. Hand-written here, so a moved image fails loudly instead
 // of the suite quietly agreeing with whatever answered.
@@ -49,20 +40,11 @@ const ATTEMPTS = 3;
  * only a fresh navigation recovers it.
  */
 async function openPanel(page, baseUrl) {
-  const panelUrl = `${baseUrl}${SETTINGS_PAGE_PATH}`;
   const addressField = page.getByPlaceholder("http://whisparr:6969");
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    await page.goto(panelUrl);
-    const rendered = await addressField
-      .waitFor({ state: "visible", timeout: ATTEMPT_BUDGET_MS })
-      .then(() => true)
-      .catch(() => false);
-    if (rendered) break;
-  }
-  await expect(
-    addressField,
-    `the connection panel never rendered at ${panelUrl} across ${ATTEMPTS} navigation(s); the page is now at ${page.url()}`,
-  ).toBeVisible();
+  await visit(page, baseUrl, SETTINGS_PAGE_PATH, addressField, "the connection panel", {
+    attempts: ATTEMPTS,
+    budgetMs: ATTEMPT_BUDGET_MS,
+  });
 
   return {
     addressField,

@@ -1,4 +1,5 @@
-// The steps more than one spec takes to get a run into position.
+// The steps more than one spec takes to get a run into position, and the locators more than one
+// spec finds its controls with.
 //
 // They open a page, read a secret back, list what Cove holds, restart the worker, start a run and
 // follow it to completion: the arrangement a spec needs before its own assertions begin. A copy of
@@ -10,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { createApiClient, expect } from "@cove-extensions/e2e";
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 
+import { WHISPARR_MONITORED } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   CALLBACK_STATUS_ROUTE,
   CAPTURED_DELIVERY,
@@ -20,6 +22,7 @@ import {
   OPTIONS_KEY,
   SECRET_HEADER,
   SECRET_QUERY_PARAMETER,
+  SETTINGS_ROUTE,
   USER_AGENT,
 } from "./contract.mjs";
 
@@ -89,6 +92,68 @@ export async function visit(
   throw new Error(
     `${label}: nothing rendered at ${baseUrl}${path} across ${String(attempts)} navigation(s) of ${String(budgetMs)}ms each; the page is now at ${page.url()}. The last attempt failed with: ${String(lastFailure?.message ?? lastFailure)}`,
   );
+}
+
+/** Cove's own primary action on either detail page. */
+export const hostEditButton = (page) => page.getByRole("button", { name: "Edit", exact: true });
+
+/** The host's own detail-tab strip, which tells a page that has rendered from one still loading. */
+export const hostDetailTabs = (page) => page.getByRole("tablist").first();
+
+/** The menu a monitored entity's control opens. */
+export const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
+
+/**
+ * Every card's own selection toggle on a list page, in DOM order.
+ *
+ * Matched on the anchored pair rather than on "Select item" alone. Playwright's `name` option is a
+ * case-insensitive SUBSTRING match unless it is a regular expression, and "Select item" is a
+ * substring of the "Deselect item" the same control renames itself to once it is selected - so the
+ * plain-string locator walks back onto an already-selected card and deselects it.
+ */
+export const cardToggles = (page) => page.getByRole("button", { name: /^(Select|Deselect) item$/ });
+
+/**
+ * The panel the bulk control opens over `selected` cards.
+ *
+ * The panel heads itself with the product's name and the count of what is selected, and that header
+ * is its accessible name.
+ */
+export const chooserPanel = (page, selected) =>
+  page.getByRole("menu", { name: `Whisparr · ${String(selected)} selected` });
+
+/**
+ * The Missing tab's label, transcribed by hand from the manifest that advertises it.
+ *
+ * A spec importing the same constant the manifest declares would be asserting that a string equals
+ * itself.
+ */
+export const MISSING_TAB_LABEL = "Missing";
+
+/** The Missing tab, by the only name the host draws it under. */
+export const missingTab = (page) => page.getByRole("tab", { name: MISSING_TAB_LABEL }).first();
+
+/** The cards the Missing tab's grid drew. */
+export const missingCards = (page) =>
+  page.locator("article").filter({ has: page.locator("img, h3") });
+
+/**
+ * Any sentence the Missing tab stated in place of a grid.
+ *
+ * Taken from below the host's own tab strip. The tab's root carries no marker of its own, and the
+ * host draws copy of its own above the strip, which a page-wide paragraph filter matches.
+ */
+export const statedReasons = (page) =>
+  hostDetailTabs(page).locator("xpath=following::p").filter({ hasText: /\S/ });
+
+/** The connection card's own heading, transcribed by hand from the shipped copy. */
+const CONNECTION_TITLE = "Connection";
+
+/** The settings panel's connection card, which the connection fields are drawn inside. */
+export function connectionSection(page) {
+  return page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: CONNECTION_TITLE, exact: true }) });
 }
 
 /** This installation's own callback secret, read out of the address the page offers. */
@@ -237,6 +302,15 @@ export const refusalLineFor = (refusals, root) => refusals.find((entry) => entry
 export async function writeOptions(api, change) {
   const written = await api.put(`${DATA_ROUTE}/${OPTIONS_KEY}`, JSON.stringify(change));
   expect(written.status, `PUT the options key answered: ${written.text.slice(0, 300)}`).toBe(200);
+}
+
+/** Stores one upgrade behaviour, leaving the stored credential alone, and answers with what took. */
+export async function chooseUpgradeBehavior(api, behavior) {
+  const saved = await api.put(SETTINGS_ROUTE, { connection: null, upgradeBehavior: behavior });
+  expect(saved.status, `saving the upgrade behaviour failed: ${saved.text.slice(0, 300)}`).toBe(
+    200,
+  );
+  return saved.json?.upgradeBehavior;
 }
 
 /**

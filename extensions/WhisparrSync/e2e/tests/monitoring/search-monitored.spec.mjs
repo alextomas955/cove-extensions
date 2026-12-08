@@ -28,7 +28,6 @@ import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 import {
   ACTION_SEARCH_ALL_MONITORED,
   SCOPE_FUTURE_SCENES,
-  WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
@@ -40,7 +39,7 @@ import {
   whisparrAcquisitionSurface,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { monitoredMenu, visit } from "../../lib/steps.mjs";
 
 // Each budget names the operation it bounds, so a failure says which one blew it rather than
 // reporting the whole test as a timeout naming nothing.
@@ -51,8 +50,6 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const notMonitoredControl = (page) =>
   page.getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) }).first();
-
-const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
 
 test("the menu asks the instance to search what the entity monitors, and the instance records it", async ({
   page,

@@ -14,7 +14,7 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { addCoveLibraryRoot, placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { registerRootFolder, startWhisparr } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
-import { isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
+import { connectWhisparr, isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
 import {
   CALLBACK_ROUTE,
   COVE_ROOT,
@@ -22,17 +22,18 @@ import {
   OPTIONS_KEY,
   BACKSTOP_INTERVAL_FLOOR_SECONDS,
   SECRET_HEADER,
-  SETTINGS_ROUTE,
   USER_AGENT,
   WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
 import {
   callbackSecret,
+  chooseUpgradeBehavior,
   deliveryNaming,
   instanceSettings,
   restartWorker,
   storedConnection,
   videosIn,
+  writeOptions,
 } from "../../lib/steps.mjs";
 
 // A hand-set ceiling, not a measurement of what is stored today. A number derived from the current
@@ -65,30 +66,6 @@ const test = base.extend({
   isolatedHarness: isolatedCoveFixture(),
 });
 
-/** Points the extension at the fixture instance and stores its key. */
-async function configure(api, whisparr) {
-  const saved = await api.put(SETTINGS_ROUTE, {
-    connection: {
-      address: whisparr.internalBaseUrl,
-      keyWrite: "replace",
-      apiKey: whisparr.apiKey,
-    },
-  });
-  expect(saved.status, `saving settings failed: ${saved.text.slice(0, 300)}`).toBe(200);
-}
-
-/** Stores one upgrade behaviour, leaving the connection alone. */
-async function chooseUpgradeBehavior(api, behavior) {
-  const saved = await api.put(SETTINGS_ROUTE, {
-    connection: null,
-    upgradeBehavior: behavior,
-  });
-  expect(saved.status, `saving the upgrade behaviour failed: ${saved.text.slice(0, 300)}`).toBe(
-    200,
-  );
-  return saved.json?.upgradeBehavior;
-}
-
 /** Everything the extension has stored, as Cove's own bulk route returns it. */
 async function storedData(api) {
   const stored = await api.get(`${DATA_ROUTE}?_=${randomUUID()}`);
@@ -100,12 +77,6 @@ async function storedData(api) {
 async function readOptions(api) {
   const data = await api.get(`${DATA_ROUTE}?_=${randomUUID()}`);
   return data.status === 200 ? JSON.parse(data.json?.[OPTIONS_KEY] ?? "{}") : null;
-}
-
-/** Rewrites the stored options blob with `change` applied. */
-async function writeOptions(api, change) {
-  const written = await api.put(`${DATA_ROUTE}/${OPTIONS_KEY}`, JSON.stringify(change));
-  expect(written.status, `PUT the options key answered: ${written.text.slice(0, 300)}`).toBe(200);
 }
 
 /** The longest array anywhere in `value`, however deeply nested. */
@@ -141,7 +112,7 @@ test("what the extension persists is one bounded key, after a run that exercised
 
   try {
     await registerRootFolder(whisparr.container, whisparr.api, WHISPARR_OTHER_ROOT);
-    await configure(api, whisparr);
+    await connectWhisparr(api, whisparr);
     const secret = await callbackSecret(api);
 
     // Its own client, carrying no Cove credential: the secret plus the agent are the whole of what a
