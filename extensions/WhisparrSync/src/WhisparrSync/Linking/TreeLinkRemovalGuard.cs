@@ -73,7 +73,7 @@ internal static class TreeLinkRemovalGuard
     /// because its name is not one this extension composed, which is true at every age.
     /// </para>
     /// </remarks>
-    internal static readonly TimeSpan SettleWindow = TimeSpan.FromHours(1);
+    private static readonly TimeSpan SettleWindow = TimeSpan.FromHours(1);
 
     /// <summary>What may be done with <paramref name="namePath"/> in <paramref name="entityFolder"/>.</summary>
     /// <remarks>

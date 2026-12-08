@@ -416,20 +416,19 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public void AReportedVersionIsShortenedWhereItIsStored()
     {
-        var maximum = WhisparrSyncConnection.RecordedVersionMaxLength;
         var overLong = new WhisparrSyncConnection
         {
-            RecordedVersion = new string('x', maximum * 4),
+            RecordedVersion = new string('x', 256),
         };
         var atTheMaximum = new WhisparrSyncConnection
         {
-            RecordedVersion = new string('y', maximum),
+            RecordedVersion = new string('y', 64),
         };
         var ordinary = new WhisparrSyncConnection { RecordedVersion = "5.0.0.320" };
         var neverRead = new WhisparrSyncConnection();
 
-        Assert.Equal(maximum, overLong.RecordedVersion?.Length);
-        Assert.Equal(maximum, atTheMaximum.RecordedVersion?.Length);
+        Assert.Equal(64, overLong.RecordedVersion?.Length);
+        Assert.Equal(64, atTheMaximum.RecordedVersion?.Length);
         Assert.Equal("5.0.0.320", ordinary.RecordedVersion);
         Assert.Null(neverRead.RecordedVersion);
     }
@@ -440,7 +439,7 @@ public sealed class WhisparrSyncOptionsTests
     public async Task AnOverLongStoredVersionLoadsShortened()
     {
         var store = new FakeStore();
-        var stored = new string('x', WhisparrSyncConnection.RecordedVersionMaxLength * 4);
+        var stored = new string('x', 256);
         await store.SetAsync(
             OptionsStore.Key,
             $$"""
@@ -455,9 +454,7 @@ public sealed class WhisparrSyncOptionsTests
 
         var connection = loaded.Connection;
         Assert.NotNull(connection);
-        Assert.Equal(
-            WhisparrSyncConnection.RecordedVersionMaxLength,
-            connection.RecordedVersion?.Length);
+        Assert.Equal(64, connection.RecordedVersion?.Length);
     }
 
     // The API key has no home in this record. It is in a table this extension owns, so the host's

@@ -142,7 +142,7 @@ public sealed class CallbackAddressTests
         Assert.Equal(minted.Count, minted.Distinct(StringComparer.Ordinal).Count());
         foreach (var secret in minted)
         {
-            Assert.Equal(CallbackSecret.EntropyBytes, Base64Url.DecodeFromChars(secret).Length);
+            Assert.Equal(32, Base64Url.DecodeFromChars(secret).Length);
         }
     }
 

@@ -219,15 +219,13 @@ public sealed class StoredConnectionTestTests
     public async Task AnOverLongReportedVersionIsStoredShortened()
     {
         var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
-        var reported = "5." + new string('0', WhisparrSyncConnection.RecordedVersionMaxLength * 4);
+        var reported = "5." + new string('0', 256);
         var runner = NewRunner(StatusRecordingHandler.Reporting(reported), options, KeyPort());
 
         await runner.TestStoredAsync(TestCt);
 
         var stored = await ConnectionAsync(options);
-        Assert.Equal(
-            WhisparrSyncConnection.RecordedVersionMaxLength,
-            stored.RecordedVersion?.Length);
+        Assert.Equal(64, stored.RecordedVersion?.Length);
         Assert.Equal(Now, stored.VersionVerifiedAtUtc);
     }
 
@@ -262,14 +260,13 @@ public sealed class StoredConnectionTestTests
     [Fact]
     public async Task TheEchoedReadingsAreShortenedWhereTheViewIsProjected()
     {
-        var overLong = new string('x', ConnectionTester.ReportedNameMaxLength * 4);
+        var overLong = new string('x', 256);
 
         var shortened = await ViewOfAsync("3." + overLong, overLong, overLong);
 
-        Assert.Equal(
-            WhisparrSyncConnection.RecordedVersionMaxLength, shortened.Version?.Length);
-        Assert.Equal(ConnectionTester.ReportedNameMaxLength, shortened.Branch?.Length);
-        Assert.Equal(ConnectionTester.ReportedNameMaxLength, shortened.OtherApplication?.Length);
+        Assert.Equal(64, shortened.Version?.Length);
+        Assert.Equal(64, shortened.Branch?.Length);
+        Assert.Equal(64, shortened.OtherApplication?.Length);
 
         var ordinary = await ViewOfAsync("5.0.0.320", "develop", "Radarr");
 

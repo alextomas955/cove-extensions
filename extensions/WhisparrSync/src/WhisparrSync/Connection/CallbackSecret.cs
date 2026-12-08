@@ -19,7 +19,7 @@ public sealed record PresentedCallbackSecret(string Value, CallbackSecretPositio
 /// </remarks>
 public static class CallbackSecret
 {
-    internal const int EntropyBytes = 32;
+    private const int EntropyBytes = 32;
 
     /// <summary>A fresh secret, drawn from the cryptographic random source.</summary>
     /// <remarks>
