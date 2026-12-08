@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -24,6 +25,25 @@ public sealed class HeldSceneCardTests
     private const string ThePornDbScene = "5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a83";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    // Parsed rather than compared as text. An object naming the identifiers as a member is answered
+    // 400 by a real instance and would satisfy any assertion made on the body's characters.
+    [Fact]
+    public async Task TheComposedBodyIsABareArrayOfIdentifiers()
+    {
+        var bytes = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
+        var reading = TestWhisparrClient.Over(bytes);
+
+        await reading.ReadHeldSceneCardsAsync([FirstScene, SecondScene], TestCt);
+
+        var sent = Assert.Single(bytes.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        using var body = JsonDocument.Parse(sent.Body);
+        Assert.Equal(JsonValueKind.Array, body.RootElement.ValueKind);
+        Assert.Equal(
+            [FirstScene, SecondScene],
+            body.RootElement.EnumerateArray().Select(id => id.GetString()));
+    }
 
     [Fact]
     public async Task EachHeldSceneCarriesTheFileFlagItsRowStates()
