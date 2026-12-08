@@ -45,9 +45,8 @@ internal sealed class EntityFolderPort(DbContext db) : IEntityFolderPort
         }
 
         // Stored paths are the forward-slash form, so a root configured with the other separator
-        // matches nothing without this. The trailing separator keeps a sibling whose name begins with
-        // the root's own name out of the prefix match.
-        var prefix = PathCandidateGuard.Normalize(coveRoot).TrimEnd('/') + "/";
+        // matches nothing without this.
+        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
 
         return await files
             .AsNoTracking()
@@ -65,7 +64,7 @@ internal sealed class EntityFolderPort(DbContext db) : IEntityFolderPort
             return 0;
         }
 
-        var prefix = PathCandidateGuard.Normalize(coveRoot).TrimEnd('/') + "/";
+        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
 
         return await db.Set<VideoFile>()
             .AsNoTracking()

@@ -8,11 +8,9 @@ internal static class TreePathSpelling
 {
     public static string Spelled(string path) => PathCandidateGuard.Normalize(path);
 
-    public static string PrefixOf(string folder) => Spelled(folder).TrimEnd('/') + "/";
-
     public static List<string> NamesIn(IEnumerable<string> paths, string folder)
     {
-        var prefix = PrefixOf(folder);
+        var prefix = PathCandidateGuard.PrefixOf(folder);
 
         return [.. paths
             .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
