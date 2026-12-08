@@ -163,13 +163,11 @@ internal sealed class ImportCore(
     private async Task StampAndEnrichAsync(
         DeliveredIdentity identity, int videoId, CancellationToken ct)
     {
-        if (await library.CarriesIdentityAsync(videoId, identity.Endpoint, ct).ConfigureAwait(false))
+        if (!await library.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
+                .ConfigureAwait(false))
         {
             return;
         }
-
-        await library.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
-            .ConfigureAwait(false);
 
         try
         {

@@ -118,20 +118,17 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
         });
     }
 
-    public Task<bool> CarriesIdentityAsync(int videoId, string endpoint, CancellationToken ct)
-        => Task.FromResult(Rows().Any(row => row.VideoId == videoId
-            && EndpointMatchGuard.SameSource(row.Endpoint, endpoint)));
-
-    public async Task<bool> StampIdentityAsync(
+    public Task<bool> StampIdentityAsync(
         int videoId, string endpoint, string remoteId, CancellationToken ct)
     {
-        if (await CarriesIdentityAsync(videoId, endpoint, ct))
+        if (Rows().Any(row => row.VideoId == videoId
+            && EndpointMatchGuard.SameSource(row.Endpoint, endpoint)))
         {
-            return false;
+            return Task.FromResult(false);
         }
 
         Stamped.Add((videoId, endpoint, remoteId));
-        return true;
+        return Task.FromResult(true);
     }
 
     public Task<bool> EnrichAsync(int videoId, string endpoint, string remoteId, CancellationToken ct)

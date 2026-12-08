@@ -127,17 +127,15 @@ public sealed class CoveLibraryPortTests
     }
 
     [Fact]
-    public async Task ALibraryWithNoIdentityRowsAnswersUnmatchedForEveryVideoAndWritesNothing()
+    public async Task ALibraryWithNoIdentityRowsAnswersUnmatchedAndWritesNothing()
     {
         await using var library = await LibraryFixture.CreateAsync();
-        var first = await library.SeedVideoWithFileAsync("/data/first.mp4");
-        var second = await library.SeedVideoWithFileAsync("/data/second.mp4");
+        await library.SeedVideoWithFileAsync("/data/first.mp4");
+        await library.SeedVideoWithFileAsync("/data/second.mp4");
 
         var resolution = await library.Port.ResolveByRemoteIdAsync(ConfiguredEndpoint, RemoteId, Ct);
         Assert.Null(resolution.VideoId);
         Assert.False(resolution.Ambiguous);
-        Assert.False(await library.Port.CarriesIdentityAsync(first, ConfiguredEndpoint, Ct));
-        Assert.False(await library.Port.CarriesIdentityAsync(second, ConfiguredEndpoint, Ct));
 
         Assert.Equal(0, await library.IdentityRowCountAsync());
     }
@@ -226,14 +224,18 @@ public sealed class CoveLibraryPortTests
     }
 
     [Fact]
-    public async Task AVideoCarryingARowUnderAnotherSpellingReadsAsCarryingTheSource()
+    public async Task AVideoCarryingARowUnderAnotherSpellingIsNotStampedAgainButAnotherSourceIs()
     {
         await using var library = await LibraryFixture.CreateAsync();
         var videoId = await library.SeedVideoWithFileAsync("/data/scene.mp4");
         await library.SeedIdentityAsync(videoId, OtherSpelling, RemoteId);
 
-        Assert.True(await library.Port.CarriesIdentityAsync(videoId, ConfiguredEndpoint, Ct));
-        Assert.False(await library.Port.CarriesIdentityAsync(videoId, "https://theporndb.net/graphql", Ct));
+        Assert.False(
+            await library.Port.StampIdentityAsync(videoId, ConfiguredEndpoint, RemoteId, Ct));
+        Assert.True(await library.Port.StampIdentityAsync(
+            videoId, "https://theporndb.net/graphql", "a-tpdb-identifier", Ct));
+
+        Assert.Equal(2, await library.IdentityRowCountAsync());
     }
 
     [Fact]
