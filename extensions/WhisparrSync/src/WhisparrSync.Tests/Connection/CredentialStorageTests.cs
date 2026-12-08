@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Connection;
 using WhisparrSync.Tests.TestSupport;
@@ -19,7 +18,7 @@ public sealed class CredentialStorageTests
     [Fact]
     public async Task AWriteThenAReadReturnsTheKey()
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
 
         await database.ApplyAsync(CredentialWrite.Replace("first-key"), FirstWriteAt);
 
@@ -32,7 +31,7 @@ public sealed class CredentialStorageTests
     [Fact]
     public async Task AWriteStoresTheAddressBesideTheKey()
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
 
         await database.ApplyAsync(CredentialWrite.Replace("key-b"), FirstWriteAt, "http://b:6969");
 
@@ -47,7 +46,7 @@ public sealed class CredentialStorageTests
     [Fact]
     public async Task AnAddressMovesEvenWhereTheKeyIsKept()
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
         await database.ApplyAsync(CredentialWrite.Replace("key-a"), FirstWriteAt, "http://a:6969");
 
         await database.ApplyAsync(CredentialWrite.Keep, SecondWriteAt, "http://b:6969");
@@ -64,7 +63,7 @@ public sealed class CredentialStorageTests
     [InlineData("same-key", "same-key")]
     public async Task ASecondWriteLeavesExactlyOneRow(string first, string second)
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
 
         await database.ApplyAsync(CredentialWrite.Replace(first), FirstWriteAt);
         await database.ApplyAsync(CredentialWrite.Replace(second), SecondWriteAt);
@@ -81,7 +80,7 @@ public sealed class CredentialStorageTests
     [InlineData("   ")]
     public async Task ABlankOrAbsentKeyKeepsTheStoredValue(string? submitted)
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
         await database.ApplyAsync(CredentialWrite.Replace("kept-key"), FirstWriteAt);
 
         await database.ApplyAsync(CredentialWrite.FromSubmitted(submitted), SecondWriteAt);
@@ -94,7 +93,7 @@ public sealed class CredentialStorageTests
     [Fact]
     public async Task AnExplicitClearRemovesTheRow()
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
         await database.ApplyAsync(CredentialWrite.Replace("doomed-key"), FirstWriteAt);
 
         await database.ApplyAsync(CredentialWrite.Clear, SecondWriteAt);
@@ -106,7 +105,7 @@ public sealed class CredentialStorageTests
     [Fact]
     public async Task AClearWithNothingStoredIsHarmless()
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
 
         await database.ApplyAsync(CredentialWrite.Clear, FirstWriteAt);
 
@@ -117,7 +116,7 @@ public sealed class CredentialStorageTests
     [Fact]
     public async Task AReplacementRecordsTheInstantItWasWritten()
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
         await database.ApplyAsync(CredentialWrite.Replace("first-key"), FirstWriteAt);
 
         await database.ApplyAsync(CredentialWrite.Replace("second-key"), SecondWriteAt);
@@ -130,7 +129,7 @@ public sealed class CredentialStorageTests
     [Fact]
     public async Task TheRowIsStoredUnderTheNameTheColumnHolds()
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
 
         await database.ApplyAsync(CredentialWrite.Replace("a-key"), FirstWriteAt);
 
@@ -142,7 +141,7 @@ public sealed class CredentialStorageTests
     [Fact]
     public async Task TheMigrationIsCreateIfAbsent()
     {
-        await using var database = await CredentialDatabase.CreateAsync();
+        using var database = new CredentialDatabase();
         await database.ApplyAsync(CredentialWrite.Replace("surviving-key"), FirstWriteAt);
 
         await database.ApplyMigrationAsync();
@@ -154,69 +153,42 @@ public sealed class CredentialStorageTests
     public void AReplacementWithNoKeyIsRefused()
         => Assert.Throws<ArgumentException>(() => CredentialWrite.Replace("   "));
 
-    // The connection stays open for the fixture's lifetime, because an in-memory SQLite database
-    // is discarded when its last connection closes. Each operation takes a context of its own, so
-    // a read never answers out of the tracker of the write before it.
-    private sealed class CredentialDatabase : IAsyncDisposable
+    // Each operation takes a port over a context of its own, so a read never answers out of the
+    // tracker of the write before it.
+    private sealed class CredentialDatabase : IDisposable
     {
-        private readonly SqliteConnection _connection;
-
-        private CredentialDatabase(SqliteConnection connection) => _connection = connection;
-
-        public static async Task<CredentialDatabase> CreateAsync()
-        {
-            var connection = new SqliteConnection("Data Source=:memory:");
-            await connection.OpenAsync(TestContext.Current.CancellationToken);
-            var database = new CredentialDatabase(connection);
-            await database.ApplyMigrationAsync();
-            return database;
-        }
-
-        public CredentialContext NewContext()
-            => new(new DbContextOptionsBuilder<CredentialContext>().UseSqlite(_connection).Options);
+        private readonly ExtensionTables _tables = new();
 
         /// <summary>Re-applies the create-if-absent statement.</summary>
         public async Task ApplyMigrationAsync()
         {
-            await using var context = NewContext();
+            await using var context = _tables.NewContext();
             await context.Database.ExecuteSqlRawAsync(
                 WhisparrCredentialSchema.Migration001UpSql, TestContext.Current.CancellationToken);
         }
 
         public async Task<string?> ReadAsync()
-        {
-            await using var context = NewContext();
-            var stored = await new CredentialPort(context)
-                .ReadConnectionAsync(TestContext.Current.CancellationToken);
-            return stored?.ApiKey;
-        }
+            => (await ReadConnectionAsync())?.ApiKey;
 
-        public async Task ApplyAsync(CredentialWrite write,
+        public Task ApplyAsync(CredentialWrite write,
             DateTimeOffset nowUtc,
             string address = "")
-        {
-            await using var context = NewContext();
-            await new CredentialPort(context).ApplyAsync(
+            => _tables.NewCredentials().ApplyAsync(
                 write, address, nowUtc, TestContext.Current.CancellationToken);
-        }
 
-        public async Task<WhisparrStoredConnection?> ReadConnectionAsync()
-        {
-            await using var context = NewContext();
-            return await new CredentialPort(context)
-                .ReadConnectionAsync(TestContext.Current.CancellationToken);
-        }
+        public Task<WhisparrStoredConnection?> ReadConnectionAsync()
+            => _tables.NewCredentials().ReadConnectionAsync(TestContext.Current.CancellationToken);
 
         public async Task<int> CountRowsAsync()
         {
-            await using var context = NewContext();
+            await using var context = _tables.NewContext();
             return await context.Set<WhisparrCredentialEntity>()
                 .CountAsync(TestContext.Current.CancellationToken);
         }
 
         public async Task<long> UpdatedAtUtcTicksAsync()
         {
-            await using var context = NewContext();
+            await using var context = _tables.NewContext();
             var row = await context.Set<WhisparrCredentialEntity>()
                 .SingleAsync(TestContext.Current.CancellationToken);
             return row.UpdatedAtUtcTicks;
@@ -224,18 +196,12 @@ public sealed class CredentialStorageTests
 
         public async Task<List<string>> StoredNamesAsync()
         {
-            await using var context = NewContext();
+            await using var context = _tables.NewContext();
             return await context.Set<WhisparrCredentialEntity>()
                 .Select(row => row.Name)
                 .ToListAsync(TestContext.Current.CancellationToken);
         }
 
-        public ValueTask DisposeAsync() => _connection.DisposeAsync();
-    }
-
-    private sealed class CredentialContext(DbContextOptions<CredentialContext> options) : DbContext(options)
-    {
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-            => WhisparrSyncFixture.Create().ConfigureModel(modelBuilder);
+        public void Dispose() => _tables.Dispose();
     }
 }

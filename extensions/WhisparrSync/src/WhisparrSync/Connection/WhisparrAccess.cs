@@ -18,7 +18,7 @@ namespace WhisparrSync.Connection;
 /// </remarks>
 internal sealed record WhisparrAccess(
     OptionsStore Options,
-    ICredentialPort Credentials,
+    CredentialPort Credentials,
     WhisparrClientSource Instances,
     MetadataSourcePort Sources,
     ILogger Log);

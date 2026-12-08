@@ -22,7 +22,8 @@ public sealed class SettingsProjectionTests
         const string key = "a4b8c1d5e9f20738a4b8c1d5e9f20738";
         var store = new FakeStore();
         var options = new OptionsStore(store);
-        var credentials = new RecordingCredentialPort().Holding("http://whisparr:6969", key);
+        using var tables = new ExtensionTables().Holding("http://whisparr:6969", key);
+        var credentials = tables.Credentials;
 
         // A reading the blob keeps, so what the blob does not hold is read against a blob that holds
         // something. Without it a save at this address stores nothing, and every absence would pass.

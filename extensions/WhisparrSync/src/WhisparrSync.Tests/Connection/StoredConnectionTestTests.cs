@@ -9,7 +9,7 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Connection;
 
-public sealed class StoredConnectionTestTests
+public sealed class StoredConnectionTestTests : IDisposable
 {
     private const string StoredAddress = "http://whisparr:6969";
     private const string HeldAddress = "http://whisparr-moved:6969";
@@ -19,6 +19,10 @@ public sealed class StoredConnectionTestTests
 
     private static readonly string Registered = RegisteringInstance.ListHolding(
         "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback");
+
+    private readonly ExtensionTables _tables = new();
+
+    public void Dispose() => _tables.Dispose();
 
     [Fact]
     public async Task ASuccessfulStoredTestRecordsTheVersionAndWhenItWasVerified()
@@ -48,7 +52,7 @@ public sealed class StoredConnectionTestTests
     {
         var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
-        var held = new RecordingCredentialPort().Holding(HeldAddress, StoredKey);
+        var held = _tables.Holding(HeldAddress, StoredKey).Credentials;
 
         await NewRunner(instance, options, held).TestStoredAsync(TestCt);
 
@@ -125,10 +129,7 @@ public sealed class StoredConnectionTestTests
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
 
         // The row holds the key alone, which is the only way an address can be unset.
-        var view = await NewRunner(
-                instance,
-                options,
-                new RecordingCredentialPort().Holding(StoredKey))
+        var view = await NewRunner(instance, options, _tables.Holding("", StoredKey).Credentials)
             .TestStoredAsync(TestCt);
 
         Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
@@ -142,28 +143,24 @@ public sealed class StoredConnectionTestTests
         var options = new OptionsStore(new FakeStore());
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
 
-        var view = await NewRunner(instance, options, new RecordingCredentialPort())
+        var view = await NewRunner(instance, options, _tables.Credentials)
             .TestStoredAsync(TestCt);
 
         Assert.Equal(ConnectionSetting.Address, view.MissingSetting);
         Assert.Empty(instance.Calls);
     }
 
+    // A save never stores a blank key, since clearing the key deletes the row, but a hand-edited row
+    // can hold one.
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task AnUnsetKeyRefusesByNamingTheKeyAndMakesNoRequest(string? key)
+    public async Task AnUnsetKeyRefusesByNamingTheKeyAndMakesNoRequest(string key)
     {
         var options = await SeededAsync(null, null, null);
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
 
-        var view = await NewRunner(
-                instance,
-                options,
-                WithRawKey(
-                    new RecordingCredentialPort().Holding(StoredAddress, StoredKey),
-                    key))
+        var view = await NewRunner(instance, options, _tables.Holding(StoredAddress, key).Credentials)
             .TestStoredAsync(TestCt);
 
         Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
@@ -386,11 +383,7 @@ public sealed class StoredConnectionTestTests
         var credentials = KeyPort();
         var instance = StatusRecordingHandler.Reporting(
             "5.0.0.320",
-            _ =>
-            {
-                credentials.Holding(HeldAddress, StoredKey);
-                return Task.CompletedTask;
-            });
+            ct => credentials.ApplyAsync(CredentialWrite.Keep, HeldAddress, Now, ct));
 
         var view = await NewRunner(instance, options, credentials).TestStoredAsync(TestCt);
 
@@ -427,7 +420,7 @@ public sealed class StoredConnectionTestTests
     private static ConnectionTestRunner NewRunner(
         StatusRecordingHandler instance,
         OptionsStore options,
-        ICredentialPort credentials,
+        CredentialPort credentials,
         RecordingClientSource? notifications = null,
         ILogger<ConnectionTestRunner>? log = null)
         => new(
@@ -453,16 +446,7 @@ public sealed class StoredConnectionTestTests
         return new RecordingClientSource(client);
     }
 
-    private static RecordingCredentialPort KeyPort()
-        => new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
-
-    // A key the port answers with verbatim, including the blank spellings a stored row cannot hold but
-    // a hand-edited one could. A null key is a row holding the address alone, because the two share
-    // one row and an absent row would be a missing address instead.
-    private static ICredentialPort WithRawKey(RecordingCredentialPort port, string? key)
-        => key is null
-            ? new RecordingCredentialPort().HoldingAddressOnly(StoredAddress)
-            : new RawKeyPort(port, key);
+    private CredentialPort KeyPort() => _tables.Holding(StoredAddress, StoredKey).Credentials;
 
     private static async Task<WhisparrSyncConnection> ConnectionAsync(OptionsStore options)
     {
@@ -492,18 +476,5 @@ public sealed class StoredConnectionTestTests
             TestCt);
 
         return options;
-    }
-
-    private sealed class RawKeyPort(ICredentialPort inner, string key) : ICredentialPort
-    {
-        public async Task<WhisparrStoredConnection?> ReadConnectionAsync(CancellationToken ct)
-        {
-            var held = await inner.ReadConnectionAsync(ct);
-            return new WhisparrStoredConnection(held?.Address ?? "", key);
-        }
-
-        public Task ApplyAsync(
-            CredentialWrite write, string address, DateTimeOffset nowUtc, CancellationToken ct)
-            => inner.ApplyAsync(write, address, nowUtc, ct);
     }
 }

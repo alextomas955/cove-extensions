@@ -32,7 +32,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task TheFirstPassRecordsWhereHistoryEndsAndImportsNothing()
     {
-        var pass = new Pass(mark: null);
+        using var pass = new Pass(mark: null);
         pass.Answering(Page(Descending(3)));
 
         var result = await pass.RunAsync();
@@ -48,7 +48,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task AFirstPassOverAnEmptyHistoryStillWritesAMark()
     {
-        var pass = new Pass(mark: null);
+        using var pass = new Pass(mark: null);
         pass.Answering(Page([]));
 
         await pass.RunAsync();
@@ -61,7 +61,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task TheWalkStopsAtThePageHoldingTheMark()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-125));
+        using var pass = new Pass(mark: Noon.AddMinutes(-125));
         pass.Answering(FullPage(0), FullPage(1), FullPage(2), FullPage(3), FullPage(4));
 
         await pass.RunAsync();
@@ -73,7 +73,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task TheMarkMovesToTheNewestRecordTheWalkSaw()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-2));
+        using var pass = new Pass(mark: Noon.AddMinutes(-2));
         pass.Answering(Page(Descending(3)));
 
         var result = await pass.RunAsync();
@@ -86,7 +86,7 @@ public sealed class BackstopPassTests
     public async Task APassOverAnEmptyHistoryLeavesTheMarkWhereItWas()
     {
         var mark = Noon.AddMinutes(-30);
-        var pass = new Pass(mark);
+        using var pass = new Pass(mark);
         pass.Answering(Page([]));
 
         await pass.RunAsync();
@@ -101,7 +101,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task APassWhoseAddressMovedUnderItDoesNotMarkTheNewInstance()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(Page(Descending(3)));
         pass.SavingDuringTheWalk(Aiming(MovedAddress));
 
@@ -118,7 +118,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task AFirstPassWithNoStoredConnectionRecordStillLeavesTheMark()
     {
-        var pass = new Pass(mark: null);
+        using var pass = new Pass(mark: null);
         pass.WithoutTheStoredRecord();
         pass.Answering(Page(Descending(3)));
 
@@ -135,7 +135,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task ARowNamingTheStoredAddressWalksFromTheStoredMark()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5), rowAddress: Address);
+        using var pass = new Pass(mark: Noon.AddMinutes(-5), rowAddress: Address);
         pass.Answering(Page(Descending(3)));
 
         var result = await pass.RunAsync();
@@ -151,7 +151,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task APassWhoseAddressStayedRecordsItsMarkThroughACompetingSave()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(Page(Descending(3)));
         pass.SavingDuringTheWalk(Aiming(Address) with { UpgradeBehavior = UpgradeBehavior.Replace });
 
@@ -167,7 +167,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task APassThatImportedThreeFilesStartsOneScanCoveringAllThree()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageOfDistinctPaths(3));
 
         await pass.RunAsync();
@@ -183,7 +183,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task APassThatImportedNothingStartsNoScan()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-30));
+        using var pass = new Pass(mark: Noon.AddMinutes(-30));
         pass.Answering(Page([]));
 
         await pass.RunAsync();
@@ -196,7 +196,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task ARecordNamingASceneReachesTheCoreCarryingItsIdentifier()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageNamingAScene());
 
         await pass.RunAsync();
@@ -211,7 +211,7 @@ public sealed class BackstopPassTests
     public async Task AnInstanceNamingNoSourceIsReadForNoHistoryAndKeepsTheMark()
     {
         var mark = Noon.AddMinutes(-5);
-        var pass = new Pass(mark);
+        using var pass = new Pass(mark);
         pass.Client.Answering(
             nameof(IWhisparrClient.ReadMetadataSourceAsync),
             RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"somewhereElse"}"""));
@@ -228,7 +228,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task ARecordNamingNoSceneStillReachesTheCore()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(Page(Descending(1)));
 
         await pass.RunAsync();
@@ -240,7 +240,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task TwoRecordsSharingOneInstantAreBothProjected()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-1));
+        using var pass = new Pass(mark: Noon.AddMinutes(-1));
         pass.Answering(Page([Noon, Noon]));
 
         await pass.RunAsync();
@@ -254,7 +254,7 @@ public sealed class BackstopPassTests
     public async Task AnAscendingPageRefusesThePassAndImportsNothing()
     {
         var mark = Noon.AddMinutes(-30);
-        var pass = new Pass(mark);
+        using var pass = new Pass(mark);
         pass.Answering(Page([Noon.AddMinutes(-5), Noon]));
 
         var result = await pass.RunAsync();
@@ -270,7 +270,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task ARouteThatDoesNotPageRefusesRatherThanWalkingForever()
     {
-        var pass = new Pass(mark: Noon.AddYears(-1));
+        using var pass = new Pass(mark: Noon.AddYears(-1));
         pass.Answering(FullPage(0));
 
         var result = await pass.RunAsync();
@@ -287,7 +287,7 @@ public sealed class BackstopPassTests
     public async Task ARouteAnsweringOnePageOfOneInstantRefusesRatherThanWalkingForever()
     {
         var mark = Noon.AddYears(-1);
-        var pass = new Pass(mark, requestBudget: 8);
+        using var pass = new Pass(mark, requestBudget: 8);
         pass.Answering(Page(Enumerable.Repeat(Noon, BackstopPass.PageSize)));
 
         var result = await pass.RunAsync();
@@ -303,7 +303,7 @@ public sealed class BackstopPassTests
     public async Task ARouteAnsweringOnePageOfIdentifiedRecordsRefusesRatherThanWalkingForever()
     {
         var mark = Noon.AddYears(-1);
-        var pass = new Pass(mark, requestBudget: 8);
+        using var pass = new Pass(mark, requestBudget: 8);
         pass.Answering(PageOf(AtOneInstant(NewestRecordId, BackstopPass.PageSize)));
 
         var result = await pass.RunAsync();
@@ -319,7 +319,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task RecordsAddedAtTheHeadDuringTheWalkDoNotRefuseThePass()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-60));
+        using var pass = new Pass(mark: Noon.AddMinutes(-60));
         pass.Answering(
             PageOf(History(0, BackstopPass.PageSize)),
             PageOf(History(BackstopPass.PageSize - 3, BackstopPass.PageSize)));
@@ -339,7 +339,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task ATieRunSpanningAPageBoundaryIsWalkedThrough()
     {
-        var pass = new Pass(mark: Noon.AddYears(-1), requestBudget: 8);
+        using var pass = new Pass(mark: Noon.AddYears(-1), requestBudget: 8);
         pass.Answering(
             PageOf(AtOneInstant(NewestRecordId, BackstopPass.PageSize)),
             PageOf(AtOneInstant(NewestRecordId - BackstopPass.PageSize, BackstopPass.PageSize)),
@@ -356,7 +356,7 @@ public sealed class BackstopPassTests
     [InlineData("[]")]
     public async Task AnAnswerThatIsNotAPageRefusesThePass(string body)
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-30));
+        using var pass = new Pass(mark: Noon.AddMinutes(-30));
         pass.Answering(RecordingWhisparrClient.Json(200, body));
 
         var result = await pass.RunAsync();
@@ -373,7 +373,7 @@ public sealed class BackstopPassTests
     public async Task ARecordWhoseIngestThrowsDoesNotAbortTheWalkOrFreezeTheMark()
     {
         var mark = Noon.AddMinutes(-5);
-        var pass = new Pass(mark);
+        using var pass = new Pass(mark);
         pass.Answering(PageOfDistinctPaths(3));
         pass.Paths.ThrowFor("/data/scene1.mp4", new InvalidOperationException());
 
@@ -396,7 +396,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task AWalkWhoseEveryRecordFailedStillAdvancesTheMark()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageOfDistinctPaths(3));
         pass.Paths.ThrowForEverything(new FileNotFoundException());
 
@@ -416,7 +416,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task AWalkThatTookEveryRecordRecordsNoContainment()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageOfDistinctPaths(3));
 
         var result = await pass.RunAsync();
@@ -433,7 +433,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task TheContainmentTotalCarriesAcrossPasses()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageOfDistinctPaths(3), Page([Noon.AddMinutes(2), Noon.AddMinutes(1)]));
         pass.Paths.ThrowForEverything(new FileNotFoundException());
 
@@ -451,7 +451,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task APassThatContainedNothingKeepsWhenTheLastContainmentHappened()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-5));
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(PageOfDistinctPaths(3), Page([Noon.AddMinutes(2), Noon.AddMinutes(1)]));
         pass.Paths.ThrowFor("/data/scene0.mp4", new InvalidOperationException());
 
@@ -470,7 +470,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task ARecordWithNoReadablePathIsPassedOverAndLoggedAsRefused()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-1));
+        using var pass = new Pass(mark: Noon.AddMinutes(-1));
         pass.Answering(Page([Noon], path: null));
 
         var result = await pass.RunAsync();
@@ -483,7 +483,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task AnUnconfiguredConnectionMakesNoRequest()
     {
-        var pass = new Pass(mark: null, address: "");
+        using var pass = new Pass(mark: null, address: "");
 
         var result = await pass.RunAsync();
 
@@ -496,7 +496,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task TheWholePassMakesOnlyTheSourceReadAndHistoryReads()
     {
-        var pass = new Pass(mark: Noon.AddMinutes(-125));
+        using var pass = new Pass(mark: Noon.AddMinutes(-125));
         pass.Answering(FullPage(0), FullPage(1), FullPage(2));
 
         await pass.RunAsync();
@@ -523,11 +523,11 @@ public sealed class BackstopPassTests
 
         pages[20] = Page([]);
 
-        var many = new Pass(mark: Noon.AddYears(-1));
+        using var many = new Pass(mark: Noon.AddYears(-1));
         many.Answering(pages);
         var overAThousand = await many.RunAsync();
 
-        var few = new Pass(mark: Noon.AddYears(-1));
+        using var few = new Pass(mark: Noon.AddYears(-1));
         few.Answering(Page(Descending(3)));
         var overThree = await few.RunAsync();
 
@@ -647,13 +647,13 @@ public sealed class BackstopPassTests
             200, new JsonObject { ["records"] = records }.ToJsonString());
     }
 
-    private sealed class Pass
+    private sealed class Pass : IDisposable
     {
         public static readonly DateTimeOffset Now = new(2026, 8, 31, 9, 0, 0, TimeSpan.Zero);
 
         private readonly OptionsStore _options;
         private readonly int? _requestBudget;
-        private readonly RecordingCredentialPort _credentials;
+        private readonly ExtensionTables _tables;
         private WhisparrSyncSettingsSaveRequest? _competing;
 
         // The row holds the address the stored blob names, which is what a save writes. Naming a
@@ -665,7 +665,7 @@ public sealed class BackstopPassTests
             string? rowAddress = null)
         {
             _requestBudget = requestBudget;
-            _credentials = new RecordingCredentialPort().Holding(rowAddress ?? address, ApiKey);
+            _tables = new ExtensionTables().Holding(rowAddress ?? address, ApiKey);
             // A case that leaves the address empty is one where nothing is sent, so the recorder
             // answers for the address the fixture normally carries.
             Client = new RecordingWhisparrClient(
@@ -693,6 +693,8 @@ public sealed class BackstopPassTests
 
         public FakeStore Store { get; } = new();
 
+        public void Dispose() => _tables.Dispose();
+
         public OptionsWriteGate Gate { get; } = new();
 
         public RecordingWhisparrClient Client { get; }
@@ -716,7 +718,7 @@ public sealed class BackstopPassTests
             => new BackstopPass(
                     new WhisparrAccess(
                         _options,
-                        _credentials,
+                        _tables.Credentials,
                         TestWhisparrClient.SourceOf(ClientForRun()),
                         new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                         Log),
@@ -755,8 +757,8 @@ public sealed class BackstopPassTests
                 _options,
                 async (_, writeCt) =>
                 {
-                    before = (await _credentials.ReadConnectionAsync(writeCt))?.Address;
-                    await _credentials.ApplyAsync(
+                    before = (await _tables.Credentials.ReadConnectionAsync(writeCt))?.Address;
+                    await _tables.Credentials.ApplyAsync(
                         SettingsProjector.CredentialWriteFor(save.Connection),
                         SettingsProjector.AddressFor(save.Connection, before),
                         Now,

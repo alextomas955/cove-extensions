@@ -10,7 +10,7 @@ namespace WhisparrSync.Connection;
 /// </remarks>
 internal sealed record CallbackAddressing(
     OptionsStore Options,
-    ICallbackSecretPort Secrets,
+    CallbackSecretPort Secrets,
     HostLockdownPort Lockdown,
     TimeProvider Clock);
 
@@ -21,6 +21,6 @@ internal sealed record CallbackAddressing(
 /// </remarks>
 internal sealed record CallbackRegistering(
     OptionsWriteGate Gate,
-    ICredentialPort Credentials,
+    CredentialPort Credentials,
     NotificationPort Notifications,
     RegistrationGate Registrations);

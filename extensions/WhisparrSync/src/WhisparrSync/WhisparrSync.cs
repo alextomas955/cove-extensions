@@ -66,7 +66,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         services.AddScoped(services => new WhisparrAccess(
             services.GetRequiredService<OptionsStore>(),
-            services.GetRequiredService<ICredentialPort>(),
+            services.GetRequiredService<CredentialPort>(),
             services.GetRequiredService<WhisparrClientSource>(),
             services.GetRequiredService<MetadataSourcePort>(),
             _log));
@@ -76,10 +76,10 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<CallbackRegistering>();
         services.AddScoped<ConnectionTester>();
         services.AddScoped<ConnectionTestRunner>();
-        services.AddScoped<ICredentialPort, CredentialPort>();
+        services.AddScoped<CredentialPort>();
         services.AddScoped(services => new HostLockdownPort(
             services.GetService<CoveConfiguration>(), services.GetService<IUserService>()));
-        services.AddScoped<ICallbackSecretPort, CallbackSecretPort>();
+        services.AddScoped<CallbackSecretPort>();
         services.AddScoped<NotificationPort>();
         services.AddScoped(_ => NewOptionsStore());
         services.AddScoped<IEntityIdentityPort, EntityIdentityPort>();

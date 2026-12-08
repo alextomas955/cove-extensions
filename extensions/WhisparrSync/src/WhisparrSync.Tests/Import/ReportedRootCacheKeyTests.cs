@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Connection;
 using WhisparrSync.Import;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -8,7 +9,7 @@ namespace WhisparrSync.Tests.Import;
 // The roots a held entry names are one instance's own hand-created paths. An entry answering for an
 // instance it was not read from sends the next delivery's file to a root the new instance does not
 // declare.
-public sealed class ReportedRootCacheKeyTests
+public sealed class ReportedRootCacheKeyTests : IDisposable
 {
     private const string FirstAddress = "http://whisparr-first:6969";
     private const string SecondAddress = "http://whisparr-second:6969";
@@ -16,16 +17,20 @@ public sealed class ReportedRootCacheKeyTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
+    private readonly ExtensionTables _tables = new();
+
+    public void Dispose() => _tables.Dispose();
+
     [Fact]
     public async Task ASecondReadAtADifferentAddressAnswersThatInstancesOwnRoots()
     {
         var instances = new RootsPerHost();
-        var credentials = new RecordingCredentialPort()
-            .Holding(FirstAddress, Key);
-        var port = PortOver(instances, credentials);
+        _tables.Holding(FirstAddress, Key);
+        var port = PortOver(instances);
 
         await port.ReadAsync(TestCt);
-        credentials.Holding(SecondAddress, Key);
+        await _tables.Credentials.ApplyAsync(
+            CredentialWrite.Keep, SecondAddress, DateTimeOffset.UnixEpoch, TestCt);
         var second = await port.ReadAsync(TestCt);
 
         Assert.Equal(["/media/second"], second);
@@ -40,9 +45,8 @@ public sealed class ReportedRootCacheKeyTests
     public async Task ASecondReadAtTheSameAddressIsAnsweredWithoutReachingTheInstance()
     {
         var instances = new RootsPerHost();
-        var credentials = new RecordingCredentialPort()
-            .Holding(FirstAddress, Key);
-        var port = PortOver(instances, credentials);
+        _tables.Holding(FirstAddress, Key);
+        var port = PortOver(instances);
 
         await port.ReadAsync(TestCt);
         var second = await port.ReadAsync(TestCt);
@@ -57,22 +61,21 @@ public sealed class ReportedRootCacheKeyTests
     public async Task ConfiguringAnAddressAfterAnUnconfiguredReadReachesTheInstance()
     {
         var instances = new RootsPerHost();
-        var credentials = new RecordingCredentialPort();
-        var port = PortOver(instances, credentials);
+        var port = PortOver(instances);
 
         Assert.Null(await port.ReadAsync(TestCt));
-        credentials.Holding(FirstAddress, Key);
+        await _tables.Credentials.ApplyAsync(
+            CredentialWrite.Replace(Key), FirstAddress, DateTimeOffset.UnixEpoch, TestCt);
 
         Assert.Equal(["/media/first"], await port.ReadAsync(TestCt));
     }
 
     // Held still, so what the two reads differ by is the address alone rather than an entry ageing
     // out between them.
-    private static ReportedRootPort PortOver(
-        RootsPerHost instances, RecordingCredentialPort credentials)
+    private ReportedRootPort PortOver(RootsPerHost instances)
         => new(
             instances.Bound,
-            credentials,
+            _tables.Credentials,
             new ReportedRootCache(new FixedClock(DateTimeOffset.UnixEpoch)),
             NullLogger<ReportedRootPort>.Instance);
 

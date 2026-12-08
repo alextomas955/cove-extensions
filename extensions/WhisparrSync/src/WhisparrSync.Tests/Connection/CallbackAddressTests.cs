@@ -1,6 +1,8 @@
 using System.Buffers.Text;
 using System.Reflection;
 using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -146,6 +148,24 @@ public sealed class CallbackAddressTests
         }
     }
 
+    // Two requests that find no secret each mint one, and the primary key lets one insert land. The
+    // request that loses answers the secret already stored, so both authenticate against one value.
+    [Fact]
+    public async Task AMintThatLosesTheInsertAnswersTheSecretAlreadyStored()
+    {
+        const string storedFirst = "the-other-requests-secret";
+        using var tables = new ExtensionTables();
+        var secrets = new CallbackSecretPort(
+            tables.NewContext(new StoringFirst(tables, storedFirst)),
+            NullLogger<CallbackSecretPort>.Instance);
+
+        var answered = await secrets.EnsureAsync(
+            DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+
+        Assert.Equal(storedFirst, answered);
+        Assert.Equal(storedFirst, tables.StoredSecret());
+    }
+
     [Fact]
     public void AMintedSecretMatchesItselfAndNothingElse()
     {
@@ -232,5 +252,18 @@ public sealed class CallbackAddressTests
         }
 
         return names;
+    }
+
+    // The other request's insert, landing after this one found no secret and before it saves.
+    private sealed class StoringFirst(ExtensionTables tables, string secret) : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            tables.HoldingSecret(secret);
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 }

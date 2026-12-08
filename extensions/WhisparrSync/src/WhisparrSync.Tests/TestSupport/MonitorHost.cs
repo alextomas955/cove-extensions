@@ -68,6 +68,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     private HttpClient? _http;
     private DbContext _db = null!;
     private SqliteConnection _connection = null!;
+    private readonly ExtensionTables _tables = new();
     private CoveLibraryPort _library = null!;
     private int _seeded;
 
@@ -182,10 +183,9 @@ internal sealed class MonitorHost : IAsyncDisposable
 
         // The address goes in beside the key, which is what a save writes. A row holding the key
         // alone is a row no save produces.
-        var credentials = new RecordingCredentialPort();
         if (apiKey is not null)
         {
-            credentials.Holding(StoredAddress, apiKey);
+            host._tables.Holding(StoredAddress, apiKey);
         }
 
         var builder = WebApplication.CreateSlimBuilder();
@@ -232,7 +232,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton(
             resolved => new ReportedRootPort(
                 resolved.GetRequiredService<WhisparrClientSource>(),
-                credentials,
+                host._tables.NewCredentials(),
                 new ReportedRootCache(TimeProvider.System),
                 NullLogger<ReportedRootPort>.Instance));
         builder.Services.AddSingleton(
@@ -261,7 +261,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         // A real gate rather than the registration-only null: a run writes back what it established
         // about each library root through it, so a case driving a run reaches it.
         builder.Services.AddSingleton(host._writeGate);
-        builder.Services.AddSingleton<ICredentialPort>(credentials);
+        builder.Services.AddScoped(_ => host._tables.NewCredentials());
 
         // The catalogue routes take these, and minimal-API binding resolves a handler's services
         // before the handler runs, so a route-input case never reaches its own guard without them.
@@ -289,7 +289,8 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton(StatusRecordingHandler.ReachingNothing().Tester());
         builder.Services.AddSingleton<ConnectionTestRunner>();
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddSingleton<ICallbackSecretPort>(new MintedSecretPort());
+        builder.Services.AddScoped(_ => new CallbackSecretPort(
+            host._tables.NewContext(), NullLogger<CallbackSecretPort>.Instance));
         // A host that would lock nothing down, so a callback route a case drives for its gate alone
         // reaches the gate rather than the reading in front of it.
         builder.Services.AddSingleton(new HostLockdownPort(null, null));
@@ -303,7 +304,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton(
             services => new WhisparrAccess(
                 options,
-                credentials,
+                host._tables.NewCredentials(),
                 services.GetRequiredService<WhisparrClientSource>(),
                 host.Sources,
                 host.Log));
@@ -320,13 +321,13 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton(
             services => new CallbackAddressing(
                 options,
-                services.GetRequiredService<ICallbackSecretPort>(),
+                host._tables.Secrets,
                 services.GetRequiredService<HostLockdownPort>(),
                 services.GetRequiredService<TimeProvider>()));
         builder.Services.AddSingleton(
             services => new CallbackRegistering(
                 host._writeGate,
-                credentials,
+                host._tables.NewCredentials(),
                 services.GetRequiredService<NotificationPort>(),
                 services.GetRequiredService<RegistrationGate>()));
 
@@ -685,6 +686,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         await _app.DisposeAsync();
         await _db.DisposeAsync();
         await _connection.DisposeAsync();
+        _tables.Dispose();
         Assert.Empty(Client.UnexpectedCalls);
     }
 
