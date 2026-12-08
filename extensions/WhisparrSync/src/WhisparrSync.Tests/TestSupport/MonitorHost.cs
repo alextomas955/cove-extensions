@@ -304,7 +304,9 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton<ConnectionTestRunner>();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICallbackSecretPort>(new MintedSecretPort());
-        builder.Services.AddSingleton<IHostLockdownPort>(new NoLockdown());
+        // A host that would lock nothing down, so a callback route a case drives for its gate alone
+        // reaches the gate rather than the reading in front of it.
+        builder.Services.AddSingleton<IHostLockdownPort>(new Lockdown(false));
         builder.Services.AddSingleton(
             services => new NotificationPort(
                 services.GetRequiredService<IWhisparrInstanceFactory>(), NullLogger.Instance));
@@ -681,9 +683,9 @@ internal sealed class MonitorHost : IAsyncDisposable
     }
 
     private async Task<int> SeedSceneAsync(
-        int? studioId, int? performerId, string? endpoint, string? remoteId)
+        int? studioId, int? performerId, string? endpoint, string? remoteId, string? title = null)
     {
-        var title = "Scene " + (++_seeded).ToString(CultureInfo.InvariantCulture);
+        title ??= "Scene " + (++_seeded).ToString(CultureInfo.InvariantCulture);
         var video = new Video { Title = title, StudioId = studioId };
         _db.Add(video);
         await _db.SaveChangesAsync(TestCt);
@@ -797,42 +799,19 @@ internal sealed class MonitorHost : IAsyncDisposable
         string folderPath, int? studioId, int? performerId, long size)
     {
         var basename = "scene " + (++_seeded).ToString(CultureInfo.InvariantCulture) + ".mp4";
-
-        var folder = await _db.Set<Folder>().FirstOrDefaultAsync(row => row.Path == folderPath, TestCt);
-        if (folder is null)
-        {
-            folder = new Folder { Path = folderPath };
-            _db.Add(folder);
-            await _db.SaveChangesAsync(TestCt);
-        }
-
-        var video = new Video { Title = basename, StudioId = studioId };
-        _db.Add(video);
-        await _db.SaveChangesAsync(TestCt);
-
-        if (performerId is { } linked)
-        {
-            _db.Add(new VideoPerformer { VideoId = video.Id, PerformerId = linked });
-            await _db.SaveChangesAsync(TestCt);
-        }
+        var folder = await FolderAtAsync(folderPath);
+        var videoId = await SeedSceneAsync(studioId, performerId, null, null, basename);
 
         var file = new VideoFile
         {
             Basename = basename,
             ParentFolderId = folder.Id,
-            VideoId = video.Id,
+            VideoId = videoId,
             Size = size,
         };
         _db.Add(file);
         await _db.SaveChangesAsync(TestCt);
         return file.Path;
-    }
-
-    // A host that would lock nothing down, so a callback route a case drives for its gate alone
-    // reaches the gate rather than the reading in front of it.
-    private sealed class NoLockdown : IHostLockdownPort
-    {
-        public Task<bool> WouldLockDownAsync(CancellationToken ct) => Task.FromResult(false);
     }
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
