@@ -15,27 +15,15 @@ public sealed class BulkVerbGuardTests
     // Mirrors the selection cap the bulk route declares.
     private const int Cap = 1000;
 
-    [Fact]
-    public async Task ABodyNamingNoVerbIsRefusedAndNothingIsEnqueued()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostBulkAsync("""{"entityType":"studios","entityIds":[1,2,3]}""");
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("MISSING_VERB", refusal!.Code);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
     // A member spelled out as null binds the same as one left out.
-    [Fact]
-    public async Task ABodyNamingANullVerbIsRefusedTheSameWay()
+    [Theory]
+    [InlineData("""{"entityType":"studios","entityIds":[1,2,3]}""")]
+    [InlineData("""{"entityType":"studios","verb":null,"entityIds":[1,2,3]}""")]
+    public async Task ABodyNamingNoVerbIsRefusedAndNothingIsEnqueued(string body)
     {
         await using var host = await MonitorHost.CreateAsync();
 
-        var answered = await host.PostBulkAsync(
-            """{"entityType":"studios","verb":null,"entityIds":[1,2,3]}""");
+        var answered = await host.PostBulkAsync(body);
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
@@ -43,7 +31,7 @@ public sealed class BulkVerbGuardTests
         Assert.Empty(host.Jobs.Enqueued);
     }
 
-    // The control for the two refusals above. Without it a refused enqueue could equally mean the
+    // The control for the refusal above. Without it a refused enqueue could equally mean the
     // route stopped accepting anything.
     [Fact]
     public async Task ABodyNamingAVerbThisProductServesIsStillEnqueued()

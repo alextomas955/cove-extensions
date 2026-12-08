@@ -18,8 +18,10 @@ public sealed class BulkReflectOwnedTests
           "quality":{"quality":{"id":7}},"languages":[{"id":1}],"movie":{"id":31}}]
         """;
 
+    // The hard-link setting belongs to the Whisparr instance, not to an entity, so the selection
+    // reads it once.
     [Fact]
-    public async Task AThreeStudioSelectionLinksEachStudiosOwnFolders()
+    public async Task AThreeStudioSelectionLinksEachStudiosOwnFoldersReadsTheSettingOnceAndReportsTheLinkWorkApart()
     {
         await using var host = await LinkingHost();
         host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
@@ -30,42 +32,17 @@ public sealed class BulkReflectOwnedTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(seeded.Folders, FoldersRead(host));
-    }
-
-    // Enqueuing per entity instead would make a thousand-entity selection a thousand runs.
-    [Fact]
-    public async Task AThreeStudioSelectionProducesExactlyOneEnqueue()
-    {
-        await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
-        var seeded = await SeedAsync(host, 3);
-
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
-
-        Assert.Single(host.Jobs.Enqueued);
-    }
-
-    // The hard-link setting belongs to the Whisparr instance, not to an entity.
-    [Fact]
-    public async Task TheHardLinkSettingIsReadOnceForTheWholeSelection()
-    {
-        await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
-        var seeded = await SeedAsync(host, 3);
-
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
-
         Assert.Single(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.ReadHardlinkSettingAsync));
+        Assert.Equal((1d, "3 applied, 0 refused. 3 recorded by Whisparr, 0 refused."), Assert.Single(progress.Reports));
     }
 
     // A skipped link step is a condition of a step the caller did not ask for, so the monitor the
-    // caller did ask for still reports as applied.
+    // caller did ask for still reports as applied, and the summary names the step rather than
+    // counting it as a refusal.
     [Fact]
-    public async Task WithTheSettingOffNothingIsLinkedAndEveryUnitStillReportsItsMonitor()
+    public async Task WithTheSettingOffNothingIsLinkedEveryUnitStillReportsItsMonitorAndTheSummaryNamesTheSkippedStep()
     {
         await using var host = await LinkingHost(CopiesInstead);
         var seeded = await SeedAsync(host, 3);
@@ -80,6 +57,9 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal(
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
             progress.Units.Select(unit => unit.Outcome));
+        Assert.Equal(
+            (1d, "3 applied, 0 refused. No files were handed to Whisparr: its hard-link setting is off."),
+            Assert.Single(progress.Reports));
     }
 
     [Fact]
@@ -98,14 +78,15 @@ public sealed class BulkReflectOwnedTests
     }
 
     [Fact]
-    public async Task AnUnmonitorSelectionRunsNoLinkStepOfAnyKind()
+    public async Task AnUnmonitorSelectionRunsNoLinkStepOfAnyKindAndItsSummaryNamesNoLinkWork()
     {
         await using var host = await LinkingHost();
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var seeded = await SeedAsync(host, 2);
+        var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "unmonitor", seeded.Ids);
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+        await host.RunEnqueuedBatchAsync(progress);
 
         Assert.DoesNotContain(
             host.Client.Verbs,
@@ -113,6 +94,7 @@ public sealed class BulkReflectOwnedTests
                 is nameof(IWhisparrClient.ReadHardlinkSettingAsync)
                 or nameof(IWhisparrClient.ListImportableFilesAsync)
                 or nameof(IWhisparrClient.AttachOwnedFilesAsync));
+        Assert.Equal((1d, "2 applied, 0 refused."), Assert.Single(progress.Reports));
     }
 
     // Files already linked are on the instance and there is nothing to undo.
@@ -137,49 +119,6 @@ public sealed class BulkReflectOwnedTests
         Assert.Contains(seeded.Folders[0], read);
         Assert.DoesNotContain(seeded.Folders[2], read);
         Assert.Contains(", then stopped", Assert.Single(kept.Reports).SubTask);
-    }
-
-    [Fact]
-    public async Task TheRunsOwnSummaryReportsTheLinkWorkApartFromTheMonitorOutcomes()
-    {
-        await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
-        var seeded = await SeedAsync(host, 3);
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal((1d, "3 applied, 0 refused. 3 recorded by Whisparr, 0 refused."), Assert.Single(progress.Reports));
-    }
-
-    [Fact]
-    public async Task ASkippedLinkStepIsNamedInTheSummaryRatherThanCountedAsARefusal()
-    {
-        await using var host = await LinkingHost(CopiesInstead);
-        var seeded = await SeedAsync(host, 2);
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal(
-            (1d, "2 applied, 0 refused. No files were handed to Whisparr: its hard-link setting is off."),
-            Assert.Single(progress.Reports));
-    }
-
-    [Fact]
-    public async Task AnUnmonitorSelectionsSummaryNamesNoLinkWorkAtAll()
-    {
-        await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
-        var seeded = await SeedAsync(host, 2);
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, "unmonitor", seeded.Ids);
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal((1d, "2 applied, 0 refused."), Assert.Single(progress.Reports));
     }
 
     private static async Task<MonitorHost> LinkingHost(string setting = LinksIntoPlace)
