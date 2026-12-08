@@ -34,6 +34,7 @@ public sealed class MissingKindCoverageTests
 
         Assert.Equal(MissingRefusalKind.None, view.Refusal);
         Assert.Equal(2, view.Cards.Count);
+        Assert.Equal(1, catalogue.SizeReads);
         Assert.Equal(
             [nameof(IWhisparrClient.ReadEntityCatalogueAsync), nameof(IWhisparrClient.ReduceExclusionsAsync)],
             instance.Verbs);
