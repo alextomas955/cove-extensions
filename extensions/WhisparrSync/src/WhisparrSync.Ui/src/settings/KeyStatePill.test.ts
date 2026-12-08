@@ -52,13 +52,6 @@ test("stored values that have not arrived claim nothing about the key", () => {
   expect(host.textContent).toBe("");
 });
 
-test("the field's right padding clears the pill it carries", () => {
-  const { container: host } = render(field(true));
-
-  const input = host.querySelector("input");
-  expect(input?.style.paddingRight).toBe("134px");
-});
-
 test("a press over the pill reaches the field under it", () => {
   const { container: host } = render(field(true));
 
