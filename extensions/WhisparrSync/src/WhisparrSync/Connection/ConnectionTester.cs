@@ -120,12 +120,7 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
     {
         var kind = ConnectionFailureClassifier.Classify(observation);
         var reading = VersionDetector.Read(observation.Document);
-        var appName = observation.Document?.AppName;
-        var otherApplication =
-            appName is not null
-            && !appName.Equals(ConnectionFailureClassifier.WhisparrAppName, StringComparison.OrdinalIgnoreCase)
-                ? appName
-                : null;
+        var otherApplication = ConnectionFailureClassifier.OtherApplication(observation.Document);
 
         // Nothing between the response buffer's ceiling and this projection bounds what the answering
         // instance sent, so every echoed string is shortened here.

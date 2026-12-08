@@ -86,8 +86,7 @@ public static class ConnectionFailureClassifier
         }
 
         // A negative test, so it cannot mis-refuse a real Whisparr, whose appName is measured.
-        if (!string.IsNullOrEmpty(document.AppName)
-            && !document.AppName.Equals(WhisparrAppName, StringComparison.OrdinalIgnoreCase))
+        if (OtherApplication(document) is not null)
         {
             return ConnectionFailureKind.VersionNotManaged;
         }
@@ -98,6 +97,14 @@ public static class ConnectionFailureClassifier
             ? ConnectionFailureKind.Connected
             : ConnectionFailureKind.VersionNotManaged;
     }
+
+    // The name of the application that answered in Whisparr's place. Null for Whisparr and for a
+    // document whose name is absent or empty.
+    internal static string? OtherApplication(WhisparrStatusDocument? document)
+        => document?.AppName is { Length: > 0 } appName
+            && !appName.Equals(WhisparrAppName, StringComparison.OrdinalIgnoreCase)
+                ? appName
+                : null;
 
     // Parsed and compared on the media type alone: the measured values carry a charset parameter,
     // with and without a space after the semicolon. A +json suffix counts.
