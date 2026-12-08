@@ -32,7 +32,8 @@ internal sealed record SceneInTree(EntityPlacement Placement, AddressedTree? Add
 // the root at any time. Source is the metadata source the instance identifies scenes by, which the
 // library's identifiers are read in. Link carries the same aim an entity's own reflect-owned run is
 // given, or the reason the instance refused one; a null Link means the run links nothing. Relocate
-// moves where the instance records one entity to the folder this run built for it.
+// moves where the instance records one entity to the folder this run built for it. IdentifyFiles
+// pairs the files of one folder with the instance ids the run registered for them, by file name.
 internal sealed record SyncLibraryAiming(
     MetadataSource Source,
     Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>> RegisterScene,
@@ -43,7 +44,10 @@ internal sealed record SyncLibraryAiming(
     TreeAiming Tree,
     TreeSweepStep Sweep,
     LinkTally Tally,
-    Func<string, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate);
+    Func<string, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
+    Func<string, IReadOnlyDictionary<string, RegisteredScene>, CancellationToken,
+        Task<IReadOnlyDictionary<string, RegisteredScene>>> IdentifyFiles,
+    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadFile);
 
 /// <summary>The figures a run's linking half gathers, carried across the whole walk.</summary>
 /// <remarks>
@@ -140,16 +144,12 @@ public static class SyncLibraryJob
 
         if (instanceRoots is null)
         {
-            aimed.Tally.Add(
-                new ReflectOwnedRun(
-                    ReflectOwnedRunOutcome.Completed, 0, 0, RootsCouldNotBeRead: true));
+            aimed.Tally.Add(ReflectOwnedJob.RootsUnread);
 
-            return new FolderLinking(
-                aim, [], aimed.OutOfReach, acts: false, aimed.Tree, aimed.Tally);
+            return new FolderLinking(aim, [], acts: false, aimed);
         }
 
-        return new FolderLinking(
-            aim, instanceRoots, aimed.OutOfReach, acts: true, aimed.Tree, aimed.Tally);
+        return new FolderLinking(aim, instanceRoots, acts: true, aimed);
     }
 
     // Carries the total across a walk rather than one per folder, so the run states one line
@@ -159,10 +159,8 @@ public static class SyncLibraryJob
     private sealed class FolderLinking(
         ReflectOwnedAiming aim,
         IReadOnlyList<string> instanceRoots,
-        IReadOnlyList<string> outOfReach,
         bool acts,
-        TreeAiming tree,
-        LinkTally tally)
+        SyncLibraryAiming library)
     {
         private readonly Dictionary<string, RegisteredScene> _registeredHere =
             new(StringComparer.Ordinal);
@@ -214,20 +212,20 @@ public static class SyncLibraryJob
         {
             // The most specific root: a shallower one would put the entity's tree on a drive its
             // files are not on, where no link can reach them.
-            if (PathCandidateGuard.MostSpecificRoot(folder, tree.CoveRoots) is not { } coveRoot)
+            if (PathCandidateGuard.MostSpecificRoot(folder, library.Tree.CoveRoots) is not { } coveRoot)
             {
                 return null;
             }
 
-            var built = await tree.Build.BuildAsync(
+            var built = await library.Tree.Build.BuildAsync(
                 coveRoot,
                 remoteId,
-                tree.FilesOfScene(remoteId, coveRoot, ct),
+                library.Tree.FilesOfScene(remoteId, coveRoot, ct),
                 ct).ConfigureAwait(false);
 
             // Folded in as the walk leaves this entity, so a run stopped part way still reports
             // what it did for the entities it reached.
-            tally.Add(ReportedBuild(built, coveRoot));
+            library.Tally.Add(ReportedBuild(built, coveRoot));
 
             if (built.EntityFolder is not { } entityFolder)
             {
@@ -265,22 +263,20 @@ public static class SyncLibraryJob
             ArgumentNullException.ThrowIfNull(addressed);
             ArgumentNullException.ThrowIfNull(answered);
 
-            if (aim.ReadFile is null
-                || MonitoringProjector.EntityIdIn(answered.Answer?.Body) is not { } entityId)
+            if (MonitoringProjector.EntityIdIn(answered.Answer?.Body) is not { } entityId)
             {
                 return;
             }
 
             var scene = new RegisteredScene(entityId, addressed.OnInstance);
             var identified = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
-            foreach (var name in tree.Links.NamesIn(addressed.EntityFolder))
+            foreach (var name in library.Tree.Links.NamesIn(addressed.EntityFolder))
             {
                 identified[name] = scene;
             }
 
-            tally.Add(
-                await ReflectOwnedJob.AttachAsync(
-                    aim, instanceRoots, addressed.CoveRoot, addressed.OnInstance, identified, ct)
+            library.Tally.Add(
+                await AttachAsync(addressed.CoveRoot, addressed.OnInstance, identified, ct)
                     .ConfigureAwait(false));
         }
 
@@ -295,14 +291,95 @@ public static class SyncLibraryJob
                 return;
             }
 
-            tally.Add(
-                await ReflectOwnedJob
-                    .LinkOneFolderAsync(aim, instanceRoots, folder, registered, ct)
-                    .ConfigureAwait(false));
+            library.Tally.Add(await LinkOneFolderAsync(folder, registered, ct).ConfigureAwait(false));
         }
 
         private bool UnderAnUnreachableRoot(string folder)
-            => outOfReach.Any(root => PathCandidateGuard.TailBelow(folder, root) is not null);
+            => library.OutOfReach.Any(root => PathCandidateGuard.TailBelow(folder, root) is not null);
+
+        // One folder, as the walk leaves it. The declared roots were read once for the whole walk rather
+        // than once per folder. The files are the ones
+        // the library owns there, so the cost follows what the reader holds rather than the size of the
+        // directory, and the instance is never asked to walk a folder it would take minutes to answer
+        // about.
+        private async Task<ReflectOwnedRun> LinkOneFolderAsync(
+            string folder, Dictionary<string, RegisteredScene> registered, CancellationToken ct)
+        {
+            if (registered.Count == 0)
+            {
+                return ReflectOwnedJob.Untaken;
+            }
+
+            var addressed = await aim.Address(folder, ct).ConfigureAwait(false);
+            if (addressed.InstancePath is not { } onInstance)
+            {
+                return new ReflectOwnedRun(
+                    ReflectOwnedRunOutcome.Completed,
+                    0,
+                    0,
+                    FoldersNotAddressed: 1,
+                    AddressRefusals: addressed.Refusal is { } refusal
+                        ? [new FolderAddressRefusal(addressed.CoveRoot, refusal, addressed.Tried)]
+                        : null);
+            }
+
+            return await AttachAsync(
+                addressed.CoveRoot,
+                onInstance,
+                await library.IdentifyFiles(folder, registered, ct).ConfigureAwait(false),
+                ct).ConfigureAwait(false);
+        }
+
+        // The files of one folder the instance can open, each already paired with the entry it belongs
+        // to. What decides which entry a file reaches is settled by the caller: the instance reads a
+        // studio and a date out of a file name, so a library whose names it cannot parse gets nothing
+        // attached however certainly the library knows which entry the file is.
+        private async Task<ReflectOwnedRun> AttachAsync(
+            string coveRoot,
+            string onInstance,
+            IReadOnlyDictionary<string, RegisteredScene> identified,
+            CancellationToken ct)
+        {
+            var filesAttached = 0;
+            var filesRefused = 0;
+            var leftUnderAnotherRoot = 0;
+            var anyAttached = false;
+            var anyRefused = false;
+
+            // Each batch is sent as it is composed. The whole folder held back until the last file was
+            // read would show nothing for as long as the reads took and lose all of it on a stop.
+            await foreach (var planned in ReflectOwnedPlanner
+                .ComposedFilesAsync(
+                    onInstance, identified, instanceRoots, library.ReadFile, ct)
+                .ConfigureAwait(false))
+            {
+                leftUnderAnotherRoot += planned.LeftUnderAnotherRoot;
+                if (planned.Entries is not { } files)
+                {
+                    continue;
+                }
+
+                if (await aim.Attach(files, ct).ConfigureAwait(false))
+                {
+                    anyAttached = true;
+                    filesAttached += files.Count;
+                }
+                else
+                {
+                    anyRefused = true;
+                    filesRefused += files.Count;
+                }
+            }
+
+            return new ReflectOwnedRun(
+                ReflectOwnedRunOutcome.Completed,
+                anyAttached ? 1 : 0,
+                anyAttached || !anyRefused ? 0 : 1,
+                AddressedRoots: [coveRoot],
+                EntriesLeftUnderAnotherRoot: leftUnderAnotherRoot,
+                FilesAttached: filesAttached,
+                FilesRefused: filesRefused);
+        }
     }
 
     /// <summary>What one entity's build did, as the run's own tally carries it.</summary>

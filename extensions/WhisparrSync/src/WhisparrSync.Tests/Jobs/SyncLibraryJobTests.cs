@@ -174,7 +174,9 @@ public sealed class SyncLibraryJobTests
                         [], new TreeReconcileStep(links), links, (_, _, _) => AsyncEnumerable.Empty<string>()),
                     Sweep: new TreeSweepStep(links, TimeProvider.System),
                     Tally: new LinkTally(),
-                    Relocate: (_, _, _) => throw new InvalidOperationException("Nothing relocates here."))),
+                    Relocate: (_, _, _) => throw new InvalidOperationException("Nothing relocates here."),
+                    IdentifyFiles: (_, _, _) => throw new InvalidOperationException("Nothing links here."),
+                    ReadFile: (_, _) => throw new InvalidOperationException("Nothing links here."))),
             progress,
             TestCt);
     }

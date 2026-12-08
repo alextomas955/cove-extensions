@@ -6,22 +6,15 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Jobs;
 
 // Resolved when the run starts, not when it was enqueued. The hard-link setting decides whether a
 // matched file is linked or copied in full, and it is the instance's to change at any time.
-// Identify pairs the files of one folder with the instance ids the run registered for them, by file
-// name. Null for a run that attaches whatever the instance matched, which is every run but the
-// library one.
 internal sealed record ReflectOwnedAiming(
     Func<string, CancellationToken, Task<AddressedFolder>> Address,
     Func<string, CancellationToken, Task<ImportableListing>> ReadImportable,
-    Func<JsonArray, CancellationToken, Task<bool>> Attach,
-    Func<string, IReadOnlyDictionary<string, RegisteredScene>, CancellationToken,
-        Task<IReadOnlyDictionary<string, RegisteredScene>>>? Identify = null,
-    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>>? ReadFile = null);
+    Func<JsonArray, CancellationToken, Task<bool>> Attach);
 
 // A null Through with a Skipped reason means the instance's linking setting stopped the run. A null
 // Through with no reason reports as a completed run that attached nothing.
@@ -117,8 +110,7 @@ public static class ReflectOwnedJob
             .ReadAsync(ct).ConfigureAwait(false);
         if (instanceRoots is null)
         {
-            return new ReflectOwnedRun(
-                ReflectOwnedRunOutcome.Completed, 0, 0, RootsCouldNotBeRead: true);
+            return RootsUnread;
         }
 
         return await ReflectOwnedPlanner.RunAsync(
@@ -126,113 +118,6 @@ public static class ReflectOwnedJob
             services.GetRequiredService<IEntityFolderPort>().FoldersFor(kind, coveId, ct),
             new ReflectOwnedSteps(aimed.Address, aimed.ReadImportable, aimed.Attach),
             ct).ConfigureAwait(false);
-    }
-
-    // One folder, for the library run that registers and links as it walks. The declared roots are
-    // read by the caller once for the whole walk rather than once per folder. The files are the ones
-    // the library owns there, so the cost follows what the reader holds rather than the size of the
-    // directory, and the instance is never asked to walk a folder it would take minutes to answer
-    // about.
-    internal static async Task<ReflectOwnedRun> LinkOneFolderAsync(
-        ReflectOwnedAiming aimed,
-        IReadOnlyList<string> instanceRoots,
-        string folder,
-        IReadOnlyDictionary<string, RegisteredScene> registered,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(aimed);
-        ArgumentNullException.ThrowIfNull(instanceRoots);
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-        ArgumentNullException.ThrowIfNull(registered);
-
-        if (aimed.Identify is null || aimed.ReadFile is null || registered.Count == 0)
-        {
-            return Untaken;
-        }
-
-        var addressed = await aimed.Address(folder, ct).ConfigureAwait(false);
-        if (addressed.InstancePath is not { } onInstance)
-        {
-            return new ReflectOwnedRun(
-                ReflectOwnedRunOutcome.Completed,
-                0,
-                0,
-                FoldersNotAddressed: 1,
-                AddressRefusals: addressed.Refusal is { } refusal
-                    ? [new FolderAddressRefusal(addressed.CoveRoot, refusal, addressed.Tried)]
-                    : null);
-        }
-
-        return await AttachAsync(
-            aimed,
-            instanceRoots,
-            addressed.CoveRoot,
-            onInstance,
-            await aimed.Identify(folder, registered, ct).ConfigureAwait(false),
-            ct).ConfigureAwait(false);
-    }
-
-    // The files of one folder the instance can open, each already paired with the entry it belongs
-    // to. What decides which entry a file reaches is settled by the caller: the instance reads a
-    // studio and a date out of a file name, so a library whose names it cannot parse gets nothing
-    // attached however certainly the library knows which entry the file is.
-    internal static async Task<ReflectOwnedRun> AttachAsync(
-        ReflectOwnedAiming aimed,
-        IReadOnlyList<string> instanceRoots,
-        string coveRoot,
-        string onInstance,
-        IReadOnlyDictionary<string, RegisteredScene> identified,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(aimed);
-        ArgumentNullException.ThrowIfNull(instanceRoots);
-        ArgumentException.ThrowIfNullOrWhiteSpace(onInstance);
-        ArgumentNullException.ThrowIfNull(identified);
-
-        if (aimed.ReadFile is null)
-        {
-            return Untaken;
-        }
-
-        var filesAttached = 0;
-        var filesRefused = 0;
-        var leftUnderAnotherRoot = 0;
-        var anyAttached = false;
-        var anyRefused = false;
-
-        // Each batch is sent as it is composed. The whole folder held back until the last file was
-        // read would show nothing for as long as the reads took and lose all of it on a stop.
-        await foreach (var planned in ReflectOwnedPlanner
-            .ComposedFilesAsync(
-                onInstance, identified, instanceRoots, aimed.ReadFile, ct)
-            .ConfigureAwait(false))
-        {
-            leftUnderAnotherRoot += planned.LeftUnderAnotherRoot;
-            if (planned.Entries is not { } files)
-            {
-                continue;
-            }
-
-            if (await aimed.Attach(files, ct).ConfigureAwait(false))
-            {
-                anyAttached = true;
-                filesAttached += files.Count;
-            }
-            else
-            {
-                anyRefused = true;
-                filesRefused += files.Count;
-            }
-        }
-
-        return new ReflectOwnedRun(
-            ReflectOwnedRunOutcome.Completed,
-            anyAttached ? 1 : 0,
-            anyAttached || !anyRefused ? 0 : 1,
-            AddressedRoots: [coveRoot],
-            EntriesLeftUnderAnotherRoot: leftUnderAnotherRoot,
-            FilesAttached: filesAttached,
-            FilesRefused: filesRefused);
     }
 
     // Counts, never a list of folders: the line must not grow with the entity, and it would put
@@ -450,4 +335,8 @@ public static class ReflectOwnedJob
     // the record rather than on this instance.
     internal static ReflectOwnedRun Untaken { get; } =
         new(ReflectOwnedRunOutcome.Completed, 0, 0);
+
+    // The instance's declared roots could not be read, so nothing was handed over: an import made
+    // without the comparison copies the bytes in full rather than linking them.
+    internal static ReflectOwnedRun RootsUnread { get; } = Untaken with { RootsCouldNotBeRead = true };
 }
