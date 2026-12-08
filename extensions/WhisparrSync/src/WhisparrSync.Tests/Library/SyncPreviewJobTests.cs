@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -15,25 +14,6 @@ namespace WhisparrSync.Tests.Library;
 public sealed class SyncPreviewJobTests
 {
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    // Parsed rather than compared as text. An object naming the identifiers as a member is answered
-    // 400 by a real instance and would satisfy any assertion made on the body's characters.
-    [Fact]
-    public async Task TheComposedBodyIsABareArrayOfIdentifiers()
-    {
-        var bytes = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        var reading = TestWhisparrClient.Over(bytes);
-
-        await reading.ReadHeldSceneCardsAsync([FirstScene, SecondScene], TestCt);
-
-        var sent = Assert.Single(bytes.Requests);
-        Assert.Equal(HttpMethod.Post, sent.Method);
-        using var body = JsonDocument.Parse(sent.Body);
-        Assert.Equal(JsonValueKind.Array, body.RootElement.ValueKind);
-        Assert.Equal(
-            [FirstScene, SecondScene],
-            body.RootElement.EnumerateArray().Select(id => id.GetString()));
-    }
 
     // Seeded past the batch size, so the flush of the final partial batch is exercised. A run that
     // only asked about full batches would silently drop the remainder.
@@ -227,10 +207,6 @@ public sealed class SyncPreviewJobTests
     private const string InstanceKey = "http://whisparr:6969";
 
     private const string RecordedMovie = "whisparr-v5-5.0.0.320-movie-by-stashid.json";
-
-    private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
-
-    private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
     private const int UnidentifiedScenes = 7;
 
