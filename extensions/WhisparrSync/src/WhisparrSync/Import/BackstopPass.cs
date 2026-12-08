@@ -215,7 +215,9 @@ internal sealed class BackstopPass(
         }
     }
 
-    // Answers how many of the page's records the ingest could not take.
+    // Answers how many of the page's records the ingest could not take. A record this product
+    // handles and could not read a path from is logged as a refusal, as the webhook logs the same
+    // shape, and is not counted: it never reached the ingest.
     private async Task<int> IngestPageAsync(
         MetadataSource source,
         JsonArray records,
@@ -225,8 +227,15 @@ internal sealed class BackstopPass(
         var contained = 0;
         for (var index = reading.Skip; index < reading.Skip + reading.Take; index++)
         {
-            if (HistoryProjector.Read(source, records[index] as JsonObject)
-                is { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate }
+            var read = HistoryProjector.Read(source, records[index] as JsonObject);
+            if (read.Outcome == HistoryProjectionOutcome.NoReadablePath)
+            {
+                WhisparrSyncLog.ImportRefused(
+                    whisparr.Log,
+                    ImportOutcome.RefusedUnreadablePayload,
+                    ImportRefusalProjector.NoReportedRoot);
+            }
+            else if (read is { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate }
                 && !await IngestRecordAsync(candidate, ct).ConfigureAwait(false))
             {
                 contained++;
