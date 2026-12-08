@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { lineFor, viewOf } from "../common/lib/testImportBanner";
 import { minutesAgo } from "./settingsCopy";
-import type { ImportBannerRootLine, ImportBannerView } from "../wire";
+import type { ImportBannerView } from "../wire";
 import {
   bannerLines,
   hasAnythingToSay,
@@ -9,21 +10,6 @@ import {
   NO_REPORTED_ROOT,
   passedOverLine,
 } from "./importBannerLogic";
-
-function lineFor(root: string, count: number, paths: number): ImportBannerRootLine {
-  return {
-    root,
-    countSinceLastSuccess: count,
-    newestPaths: Array.from({ length: paths }, (_, index) => ({
-      path: `${root}/${String(index)}.mp4`,
-      cause: "notFoundUnderAnyRoot" as const,
-    })),
-  };
-}
-
-function viewOf(...roots: ImportBannerRootLine[]): ImportBannerView {
-  return { roots, recordsContained: 0, lastContainedAtUtc: null };
-}
 
 function passedOver(count: number, at: string | null): ImportBannerView {
   return { roots: [], recordsContained: count, lastContainedAtUtc: at };

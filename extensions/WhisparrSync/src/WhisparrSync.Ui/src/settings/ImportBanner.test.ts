@@ -3,8 +3,9 @@ import { afterEach, expect, test } from "vitest";
 import { createElement } from "react";
 import { cleanup, render, within } from "@testing-library/react";
 
+import { lineFor, viewOf } from "../common/lib/testImportBanner";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { ImportBannerRootLine, ImportBannerView } from "../wire";
+import type { ImportBannerView } from "../wire";
 import {
   IMPORT_CAUSE_AMBIGUOUS,
   IMPORT_CAUSE_NOT_FOUND,
@@ -17,21 +18,6 @@ import { ImportBanner } from "./ImportBanner";
 
 const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
 const STILL_READING: AsyncRead = { reading: true, failed: false, hasContent: false };
-
-function lineFor(root: string, count: number, paths: number): ImportBannerRootLine {
-  return {
-    root,
-    countSinceLastSuccess: count,
-    newestPaths: Array.from({ length: paths }, (_, index) => ({
-      path: `${root}/${String(index)}.mp4`,
-      cause: "notFoundUnderAnyRoot" as const,
-    })),
-  };
-}
-
-function viewOf(...roots: ImportBannerRootLine[]): ImportBannerView {
-  return { roots, recordsContained: 0, lastContainedAtUtc: null };
-}
 
 const NOW_MS = Date.parse("2026-08-31T09:00:00Z");
 
