@@ -243,6 +243,18 @@ public sealed class StoredConnectionTestTests
         Assert.Equal(version, view.Version);
     }
 
+    // An empty name names no application, so the page reports the version rather than an unnamed
+    // other application.
+    [Fact]
+    public async Task AnEmptyApplicationNameNamesNoOtherApplication()
+    {
+        var view = await ViewOfAsync("4.0", "develop", "");
+
+        Assert.Equal(ConnectionFailureKind.VersionNotManaged, view.Kind);
+        Assert.Equal("4.0", view.Version);
+        Assert.Null(view.OtherApplication);
+    }
+
     // The instance chooses these three readings, so the projection shortens them. The ordinary
     // document is the control: a projection that dropped all three would satisfy the length
     // assertions on their own.
