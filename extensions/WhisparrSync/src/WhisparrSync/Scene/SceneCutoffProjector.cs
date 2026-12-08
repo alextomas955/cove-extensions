@@ -135,14 +135,14 @@ internal static class SceneCutoffProjector
         }
     }
 
-    private static int? NumberIn(JsonElement holder, string member)
+    internal static int? NumberIn(JsonElement holder, string member)
         => holder.TryGetProperty(member, out var named)
             && named.ValueKind == JsonValueKind.Number
             && named.TryGetInt32(out var held)
                 ? held
                 : null;
 
-    private static string? TextIn(JsonElement holder, string member)
+    internal static string? TextIn(JsonElement holder, string member)
         => holder.TryGetProperty(member, out var named)
             && named.ValueKind == JsonValueKind.String
             && named.GetString() is { Length: > 0 } held

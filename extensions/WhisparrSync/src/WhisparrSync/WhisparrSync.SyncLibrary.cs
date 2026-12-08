@@ -287,7 +287,7 @@ public sealed partial class WhisparrSync
                 _log,
                 ct).ConfigureAwait(false);
 
-            if (held is null || SceneStatusPort.ReadRow(held) is not { InstanceId: { } sceneId } row)
+            if (held is null || SceneRowProjector.ReadRow(held) is not { InstanceId: { } sceneId } row)
             {
                 return TreeRelocation.NothingToCompare;
             }
@@ -406,7 +406,7 @@ public sealed partial class WhisparrSync
                 target,
                 _log,
                 ct).ConfigureAwait(false);
-            sceneId = held is null ? null : SceneStatusPort.ReadRow(held).InstanceId;
+            sceneId = held is null ? null : SceneRowProjector.ReadRow(held).InstanceId;
         }
 
         // No id is no flag to set. Answering nothing counts it as not monitored, which is the

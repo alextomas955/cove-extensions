@@ -104,7 +104,7 @@ public sealed partial class WhisparrSync
             return (null, SceneRefusalKind.DidNotReachWhisparr);
         }
 
-        var row = SceneStatusPort.ReadRow(answered);
+        var row = SceneRowProjector.ReadRow(answered);
         return row.State == MissingSceneState.StatusUnknown
             ? (null, SceneRefusalKind.DidNotReachWhisparr)
             : (row, SceneRefusalKind.None);

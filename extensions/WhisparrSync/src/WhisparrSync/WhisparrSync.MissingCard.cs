@@ -233,7 +233,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
-        var scene = SceneStatusPort.ReadRow(answered);
+        var scene = SceneRowProjector.ReadRow(answered);
         if (scene.State == MissingSceneState.NotAdded)
         {
             return TypedResults.Ok(
