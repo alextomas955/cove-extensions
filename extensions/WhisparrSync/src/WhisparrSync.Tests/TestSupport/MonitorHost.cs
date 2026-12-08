@@ -393,6 +393,10 @@ internal sealed class MonitorHost : IAsyncDisposable
         return studio.Id;
     }
 
+    // A studio carrying the one identity the stored namespace and the instance's catalogue share.
+    public Task<int> SeedIdentifiedStudioAsync()
+        => SeedStudioAsync(StoredEndpoint, StudioRemoteIdValue);
+
     // Exists so a case can hold two rows the host's same-source rule treats as one source, which is
     // the shape a first-row pick would resolve silently.
     public async Task AddStudioIdentityAsync(int studioId, string endpoint, string remoteId)
@@ -532,6 +536,10 @@ internal sealed class MonitorHost : IAsyncDisposable
     // video carries, and a video carries one whether or not the library holds a file for it.
     public Task<int> SeedStudioSceneAsync(int studioId, string? endpoint, string? remoteId)
         => SeedSceneAsync(studioId, null, endpoint, remoteId);
+
+    // A scene under an identified studio, so the scene's own identity is the only one a case varies.
+    public async Task<int> SeedSceneUnderIdentifiedStudioAsync(string? endpoint, string? remoteId)
+        => await SeedStudioSceneAsync(await SeedIdentifiedStudioAsync(), endpoint, remoteId);
 
     // Linked through the join row rather than through the studio column, so a source reading the
     // studio column answers nothing here.

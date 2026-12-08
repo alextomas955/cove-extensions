@@ -157,8 +157,8 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     }
 
     public static WhisparrCatalogueScene CatalogueScene(
-        string id, bool monitored = false, string? date = null)
-        => new(id, id, date, null, null, null, [], [], monitored, HasFile: false, InstanceSceneId: 0);
+        string id, bool monitored = false, string? date = null, int instanceSceneId = 0)
+        => new(id, id, date, null, null, null, [], [], monitored, HasFile: false, instanceSceneId);
 
     public static WhisparrResponse Json(int status, string body)
         => new(status, JsonContentType, body);

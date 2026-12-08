@@ -140,7 +140,7 @@ public sealed class SceneSearchReadBackTests
     public async Task TheMissingTabsSearchConfirmsFromTheSameReadBack()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         SceneAnswering(host, HeldSceneRow(monitored: true));
         Confirming(host, CommandOnTheInstance);
 
@@ -157,7 +157,7 @@ public sealed class SceneSearchReadBackTests
     public async Task TheMissingTabsSearchIsRefusedWhenThePostNamesNoReadableCommandId()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
             nameof(IWhisparrClient.SearchSceneAsync),
@@ -173,7 +173,7 @@ public sealed class SceneSearchReadBackTests
     public async Task TheMissingTabsSearchIsDidNotReachWhenTheReadBackNeverArrives()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
             nameof(IWhisparrClient.SearchSceneAsync),
@@ -191,7 +191,7 @@ public sealed class SceneSearchReadBackTests
     public async Task NeitherSurfaceReportsASearchWhisparrDoesNotHoldAsASuccess()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         var coveId = await host.SeedStudioSceneAsync(
             studioId, MonitorHost.StoredEndpoint, SceneId);
         SceneAnswering(host, HeldSceneRow(monitored: true));
@@ -226,14 +226,10 @@ public sealed class SceneSearchReadBackTests
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, row));
 
-    private static Task<int> StudioIn(MonitorHost host)
-        => host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
     private static async Task<int> SeedSceneAsync(MonitorHost host, string row)
     {
         SceneAnswering(host, row);
-        var studioId = await StudioIn(host);
-        return await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SceneId);
+        return await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
     }
 
     private static async Task<MissingSceneActionResult> MissingSearchAsync(

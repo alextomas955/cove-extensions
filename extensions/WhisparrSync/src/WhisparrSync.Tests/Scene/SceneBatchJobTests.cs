@@ -306,8 +306,6 @@ public sealed class SceneBatchJobTests
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
             MonitorHost.Json(200, row));
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        return await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SceneId);
+        return await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
     }
 }

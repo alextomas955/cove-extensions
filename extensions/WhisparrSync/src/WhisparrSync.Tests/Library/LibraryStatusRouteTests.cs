@@ -22,9 +22,6 @@ public sealed class LibraryStatusRouteTests
 
     private static string Asking(params int[] coveIds) => JsonSerializer.Serialize(new { coveIds });
 
-    private static Task<int> StudioIn(MonitorHost host)
-        => host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
     private static async Task<LibraryStatusView> ReadAsync(HttpResponseMessage answered)
     {
         answered.EnsureSuccessStatusCode();
@@ -99,7 +96,7 @@ public sealed class LibraryStatusRouteTests
     public async Task TheAnswerCarriesOneRowPerRequestedIdInTheOrderRequested()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var first = await StudioIn(host);
+        var first = await host.SeedIdentifiedStudioAsync();
         var second = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, null);
 
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(second, first)));
@@ -167,7 +164,7 @@ public sealed class LibraryStatusRouteTests
     public async Task NothingConnectedIsStatedOnceForThePage()
     {
         await using var host = await MonitorHost.CreateAsync(apiKey: null);
-        await StudioIn(host);
+        await host.SeedIdentifiedStudioAsync();
 
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(1)));
 
@@ -183,7 +180,7 @@ public sealed class LibraryStatusRouteTests
         await using var host = await MonitorHost.CreateAsync(
             bytes: BodyRecordingHandler.Answering(
                 HttpStatusCode.OK, """{"message":"not a list"}"""));
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
 
@@ -197,7 +194,7 @@ public sealed class LibraryStatusRouteTests
     {
         await using var host = await MonitorHost.CreateAsync(
             bytes: BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
 
@@ -212,7 +209,7 @@ public sealed class LibraryStatusRouteTests
         await using (var reading = await MonitorHost.CreateAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead)))
         {
-            var studioId = await StudioIn(reading);
+            var studioId = await reading.SeedIdentifiedStudioAsync();
             var answered = await reading.PostLibraryStatusAsync("studio", Asking(studioId));
             Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
         }
@@ -230,7 +227,7 @@ public sealed class LibraryStatusRouteTests
     public async Task ReadingAStatusReachesNoMetadataProvider()
     {
         await using var host = await MonitorHost.CreateAsync(catalogue: new ThrowingCatalogue());
-        var studioId = await StudioIn(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
 
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
 

@@ -110,7 +110,7 @@ public sealed class ReflectOwnedNeverTransfersTests
     {
         var bytes = BodyRecordingHandler.Answering(HttpStatusCode.OK, CopiesInstead);
         await using var host = await MonitorHost.CreateAsync(bytes: bytes);
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
 
         var answered = await host.ReflectOwnedViewAsync("studio", studioId);
@@ -139,7 +139,7 @@ public sealed class ReflectOwnedNeverTransfersTests
                 nameof(IWhisparrClient.ReadStudioAsync),
                 MonitorHost.Json(200, """{"id":9,"monitored":false}"""),
                 MonitorHost.Json(200, """{"id":9,"monitored":true}"""));
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
 
         Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
@@ -180,7 +180,7 @@ public sealed class ReflectOwnedNeverTransfersTests
         var host = await MonitorHost.CreateAsync(
             bytes: bytes,
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
-        var studioId = await SeededStudio(host);
+        var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
         await host.SeedStudioFileAsync(studioId, Earlier);
         mount = await host.SharedMountListingAsync();
@@ -192,9 +192,6 @@ public sealed class ReflectOwnedNeverTransfersTests
         await host.Jobs.RunLastAsync(progress, TestCt);
         return (host, progress);
     }
-
-    private static Task<int> SeededStudio(MonitorHost host)
-        => host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
     private static List<string> Bodies(MonitorHost host)
         => [.. host.Bytes!.Requests.Select(sent => sent.Body).Where(body => body.Length > 0)];
