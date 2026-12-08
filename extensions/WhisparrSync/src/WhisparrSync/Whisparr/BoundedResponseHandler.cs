@@ -9,24 +9,9 @@ public sealed class AnswerTooLargeException : Exception
 {
     private const string Reason = "The answer was longer than this product will read.";
 
-    public AnswerTooLargeException()
-        : base(Reason)
-    {
-    }
-
     public AnswerTooLargeException(int statusCode)
         : base(Reason)
         => StatusCode = statusCode;
-
-    public AnswerTooLargeException(string message)
-        : base(message)
-    {
-    }
-
-    public AnswerTooLargeException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
 
     /// <summary>The status the instance answered with before the bound was reached.</summary>
     public int StatusCode { get; }
