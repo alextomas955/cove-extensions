@@ -41,7 +41,7 @@ public sealed partial class WhisparrSync
             BackgroundWork work,
             CancellationToken ct)
     {
-        var (jobs, scopes) = work;
+        var (_, scopes) = work;
 
         var (_, coveId) = route;
 
@@ -49,9 +49,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(identities);
-        ArgumentNullException.ThrowIfNull(jobs);
 
         if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))

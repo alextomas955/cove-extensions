@@ -99,8 +99,6 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        ArgumentNullException.ThrowIfNull(identities);
-
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
             is not { } target)
         {
@@ -125,8 +123,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(whisparr);
 
         return TypedResults.Ok(
             await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null
@@ -163,7 +159,6 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(identities);
 
         if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))
@@ -224,8 +219,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(identities);
 
         if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))
@@ -305,8 +298,6 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        ArgumentNullException.ThrowIfNull(identities);
-
         if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))
         {
@@ -381,7 +372,6 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(identities);
 
         if (!TryReadEntity(route, out var entityKind)
             || !ExpressesAScope(entityKind)

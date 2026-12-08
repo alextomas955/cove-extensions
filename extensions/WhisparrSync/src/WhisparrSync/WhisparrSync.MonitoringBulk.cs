@@ -78,7 +78,6 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(jobs);
 
         if (!TryParseSelectionType(request.EntityType, out _))
         {
@@ -128,8 +127,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(jobs);
 
         // A job outside this extension's prefix is answered not found, not forbidden: forbidden
         // would confirm the id names a real job, which is what the host's gate withholds.

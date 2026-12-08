@@ -44,17 +44,12 @@ public sealed partial class WhisparrSync
             BackgroundWork work,
             CancellationToken ct)
     {
-        var (jobs, _) = work;
-
         var (_, coveId) = route;
 
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(identities);
-        ArgumentNullException.ThrowIfNull(jobs);
 
         if (!TryReadEntity(route, out var entityKind)
             || !MonitorsKind(entityKind))

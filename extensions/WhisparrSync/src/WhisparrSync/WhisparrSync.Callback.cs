@@ -68,9 +68,6 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(http);
-        ArgumentNullException.ThrowIfNull(scopes);
-
         var presented = CallbackSecret.PresentedIn(
             http.Request.Headers[CallbackSecret.CustomHeaderName],
             http.Request.Query[CallbackAddress.SecretQueryParameter]);
@@ -239,18 +236,10 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        ArgumentNullException.ThrowIfNull(addressing);
-        ArgumentNullException.ThrowIfNull(registering);
         var (options, secrets, lockdown, clock) = addressing;
         var (gate, credentials, notifications, registrations) = registering;
 
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(http);
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(gate);
-        ArgumentNullException.ThrowIfNull(notifications);
-        ArgumentNullException.ThrowIfNull(registrations);
-        ArgumentNullException.ThrowIfNull(lockdown);
 
         // Stored even when it equals the host this request arrived on. What storing it buys is that a
         // later request from a different host does not move the address.
@@ -346,14 +335,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        ArgumentNullException.ThrowIfNull(addressing);
         var (options, secrets, lockdown, clock) = addressing;
-
-        ArgumentNullException.ThrowIfNull(http);
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(secrets);
-        ArgumentNullException.ThrowIfNull(lockdown);
-        ArgumentNullException.ThrowIfNull(clock);
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var secret = await secrets.EnsureAsync(clock.GetUtcNow(), ct).ConfigureAwait(false);
@@ -404,8 +386,6 @@ public sealed partial class WhisparrSync
         CallbackSecretPosition position,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(gate);
-
         return gate.MutateAsync(
             options,
             stored => stored.Connection is { } connection

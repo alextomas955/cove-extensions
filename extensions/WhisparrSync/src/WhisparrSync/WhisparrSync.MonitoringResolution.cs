@@ -75,10 +75,6 @@ public sealed partial class WhisparrSync
     {
         var (options, credentials, instances, _) = whisparr;
 
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(credentials);
-        ArgumentNullException.ThrowIfNull(instances);
-
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
 

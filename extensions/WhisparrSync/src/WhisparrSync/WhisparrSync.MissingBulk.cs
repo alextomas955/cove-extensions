@@ -43,16 +43,12 @@ public sealed partial class WhisparrSync
             WhisparrAccess whisparr,
             CancellationToken ct)
     {
-        var (jobs, _) = work;
-
         var (_, coveId) = route;
 
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(jobs);
 
         // Bounded to one page of scenes: a longer body is one no page of this surface can produce,
         // and the run's cost grows with what it carries.

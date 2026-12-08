@@ -41,7 +41,6 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(jobs);
 
         if (request.EntityType != VideosSelectionType)
         {

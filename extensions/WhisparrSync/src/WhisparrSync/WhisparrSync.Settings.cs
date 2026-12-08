@@ -101,7 +101,6 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(runner);
 
         return TypedResults.Ok(
             string.IsNullOrWhiteSpace(request.Address) && string.IsNullOrWhiteSpace(request.ApiKey)
@@ -138,10 +137,6 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(gate);
-        ArgumentNullException.ThrowIfNull(credentials);
-        ArgumentNullException.ThrowIfNull(clock);
 
         // The address is written with the key, in one row, before the options blob. An outbound
         // request is built from that row alone, so a reader running during this save sees one whole
@@ -191,8 +186,6 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        ArgumentNullException.ThrowIfNull(options);
-
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var instance = stored.InstanceSettings;
         return TypedResults.Ok(ImportBannerView.From(instance.ImportRefusals, stored.ImportHealth));
@@ -208,8 +201,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(options);
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var instance = stored.InstanceSettings;
@@ -237,11 +228,7 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(whisparr);
-        ArgumentNullException.ThrowIfNull(gate);
-        ArgumentNullException.ThrowIfNull(library);
         var options = whisparr.Options;
-        ArgumentNullException.ThrowIfNull(addressing);
 
         // The host's own spelling of the root, not the caller's: what is stored has to key the same
         // way the sample-file read and the folder loop key it.
@@ -318,8 +305,6 @@ public sealed partial class WhisparrSync
     private static async Task<WhisparrSyncSettingsView> ProjectSettingsAsync(
         WhisparrSyncOptions stored, ICredentialPort credentials, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(credentials);
-
         return SettingsProjector.ToView(
             stored, await credentials.ReadConnectionAsync(ct).ConfigureAwait(false));
     }

@@ -106,8 +106,6 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        ArgumentNullException.ThrowIfNull(sceneCards);
-
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
             is not { } target)
         {
