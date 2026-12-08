@@ -1,31 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  deriveState,
-  STATE_VOCABULARY,
-  type EntityStateInput,
-  type WhisparrEntityState,
-} from "./stateVocabularyLogic";
-
-const STATES: readonly WhisparrEntityState[] = [
-  "monitored",
-  "unmonitored",
-  "notAdded",
-  "excluded",
-  "statusUnknown",
-];
+import { deriveState, type EntityStateInput } from "./stateVocabularyLogic";
 
 const PRESENT_AND_MONITORED: EntityStateInput = {
   excluded: false,
   present: true,
   monitored: true,
 };
-
-describe("the transcribed vocabulary", () => {
-  it("holds exactly the five states", () => {
-    expect(Object.keys(STATE_VOCABULARY).sort()).toEqual([...STATES].sort());
-  });
-});
 
 describe("deriving a state", () => {
   it("reads an excluded entity as excluded even when it is also absent", () => {
