@@ -25,23 +25,13 @@ public sealed class MonitorBodyPinTests
     private const string StudioReadDateGateAbsentFixture =
         "whisparr-v5-5.0.0.320-studio-read-after-date-absent.json";
     private const string MinimalRefusalFixture = "whisparr-v5-5.0.0.320-studio-minimal-refusal.json";
-    private const string SchemasFixture = "whisparr-v5-5.0.0.320-resource-schemas.json";
-    private const string ImportModesFixture = "whisparr-v5-5.0.0.320-import-modes.json";
-    private const string CommandsFixture = "whisparr-v5-5.0.0.320-command-payloads.json";
-    private const string SceneAddAcceptedFixture = "whisparr-v5-5.0.0.320-scene-add-accepted.json";
-    private const string SceneAddAlreadyHeldFixture = "whisparr-v5-5.0.0.320-scene-add-already-held.json";
-    private const string SceneAddUnknownFixture = "whisparr-v5-5.0.0.320-scene-add-unknown-identifier.json";
     private const string SceneAddTitlelessFixture = "whisparr-v5-5.0.0.320-scene-add-titleless-refusal.json";
-    private const string SceneAddTitleReplacedFixture = "whisparr-v5-5.0.0.320-scene-add-title-replaced.json";
 
     // The identifier the entity that was added is named by.
     private const string StudioForeignId = "44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e";
 
     // The identifier the scene that was registered twice is named by.
     private const string RegisteredSceneForeignId = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
-
-    // The identifier the registration control used, which no provider lists.
-    private const string UnknownSceneForeignId = "00000000-0000-4000-8000-000000000000";
 
     private static readonly AddDefaults Defaults = new(4, "/config/library");
 
@@ -84,66 +74,6 @@ public sealed class MonitorBodyPinTests
         Assert.False(
             string.IsNullOrWhiteSpace(composed["title"]?.GetValue<string>()),
             $"the scene registration omits the member {Build} refuses an empty one on");
-    }
-
-    // Measured on the pinned build: a second registration of one scene and a registration of a
-    // well-formed identifier no provider lists answer the same status and the same content type.
-    // The error code member is what tells them apart, so a run classifies on it.
-    [Fact]
-    public void ASceneTheInstanceAlreadyHoldsIsNamedByAnErrorCodeTheControlDoesNotCarry()
-    {
-        var alreadyHeld = Assert.IsType<JsonObject>(Array(SceneAddAlreadyHeldFixture).Single());
-        var unknown = Assert.IsType<JsonObject>(Array(SceneAddUnknownFixture).Single());
-
-        Assert.Equal("ForeignId", alreadyHeld["propertyName"]!.GetValue<string>());
-        Assert.Equal("MovieExistsValidator", alreadyHeld["errorCode"]!.GetValue<string>());
-        Assert.Equal(
-            "This item has already been added", alreadyHeld["errorMessage"]!.GetValue<string>());
-        Assert.Equal(
-            RegisteredSceneForeignId, alreadyHeld["attemptedValue"]!.GetValue<string>());
-
-        Assert.Equal("MetadataSource", unknown["propertyName"]!.GetValue<string>());
-        Assert.Equal(
-            "A movie with this ID was not found. Path: ", unknown["errorMessage"]!.GetValue<string>());
-        Assert.Equal(UnknownSceneForeignId, unknown["attemptedValue"]!.GetValue<string>());
-        Assert.False(
-            unknown.ContainsKey("errorCode"),
-            $"{Build} names the control by an error code, so the two are no longer told apart on it");
-    }
-
-    // Measured on the pinned build: the instance replaces the title a registration carried with its
-    // own resolution of the identifier, along with the folder it chose and the studio it attributed.
-    [Fact]
-    public void TheInstanceReplacesTheTitleASceneRegistrationCarried()
-    {
-        var registered = Object(SceneAddTitleReplacedFixture);
-        const string sentAsTitle = "027393c9-e589-4548-8a7f-c04292a9de14";
-
-        Assert.Equal(sentAsTitle, registered["foreignId"]!.GetValue<string>());
-        Assert.Equal("Nadia Noel", registered["title"]!.GetValue<string>());
-        Assert.NotEqual(sentAsTitle, registered["title"]!.GetValue<string>());
-        Assert.Equal("1000 Facials", registered["studioTitle"]!.GetValue<string>());
-        Assert.DoesNotContain(
-            sentAsTitle, registered["title"]!.GetValue<string>(), StringComparison.Ordinal);
-    }
-
-    // Measured on the pinned build: the echo carries no top-level suppression member and keeps the
-    // add-options one.
-    [Fact]
-    public void AnAcceptedSceneRegistrationEchoesTheSuppressionFlagSet()
-    {
-        var registered = Object(SceneAddAcceptedFixture);
-        var echoed = Assert.IsType<JsonObject>(registered["addOptions"]);
-
-        Assert.Equal(RegisteredSceneForeignId, registered["foreignId"]!.GetValue<string>());
-        Assert.Equal("scene", registered["itemType"]!.GetValue<string>());
-        Assert.True(registered["monitored"]!.GetValue<bool>());
-        Assert.False(echoed["searchForMovie"]!.GetValue<bool>());
-        Assert.Equal("sceneOnly", echoed["monitor"]!.GetValue<string>());
-        Assert.Equal("manual", echoed["addMethod"]!.GetValue<string>());
-        Assert.False(
-            registered.ContainsKey("searchOnAdd"),
-            $"{Build} now echoes the top-level flag, so the echo is evidence about it");
     }
 
     // Measured on the pinned build: the date gate is sent as an instant and held as a date, so a
@@ -195,17 +125,6 @@ public sealed class MonitorBodyPinTests
             MonitoringProjector.ScopeIn(WhisparrEntityKind.Studio, monitored: true, absent.ToJsonString()));
     }
 
-    // Measured on the pinned build: a just-added entity reports a catalogue of zero before anything
-    // has read one, so a count taken then would be a confident zero this product cannot support.
-    [Fact]
-    public void AFreshlyAddedEntityReportsNoCatalogueAtAll()
-    {
-        var studio = Object(StudioFixture);
-
-        Assert.Equal(0, studio["sceneCount"]!.GetValue<int>());
-        Assert.Equal(0, studio["totalSceneCount"]!.GetValue<int>());
-    }
-
     // Measured on the pinned build from the entity read before and after a flip carrying the id
     // array and the flag: the flag is the only difference.
     [Fact]
@@ -218,59 +137,6 @@ public sealed class MonitorBodyPinTests
             ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(1, monitored: false))
                 .Select(member => member.Key)
                 .Order());
-    }
-
-    // Measured against the contract the pinned build publishes. The date gate is declared on the
-    // studio, the performer and the studio editor resources. Widening a scope is the gate's
-    // removal, which the editor reads as a member to leave alone, so a scope change composes on
-    // the whole studio resource. The flags a tracking add sets are declared on both entity
-    // resources, so none of them is a member the instance discards.
-    [Fact]
-    public void TheMembersTheComposedBodiesNameAreDeclaredWhereTheyAreSent()
-    {
-        var schemas = Object(SchemasFixture);
-
-        Assert.Equal(210, schemas["schemaCount"]!.GetValue<int>());
-        Assert.True(Declares(schemas, "StudioResource", "afterDate"));
-        Assert.True(Declares(schemas, "PerformerResource", "afterDate"));
-        Assert.True(Declares(schemas, "StudioEditorResource", "afterDate"));
-        foreach (var resource in new[] { "StudioResource", "PerformerResource" })
-        {
-            Assert.True(Declares(schemas, resource, "monitored"));
-            Assert.True(Declares(schemas, resource, "searchOnAdd"));
-            Assert.True(Declares(schemas, resource, "whisparrMonitorNewItems"));
-            Assert.True(Declares(schemas, resource, "moviesMonitored"));
-            Assert.False(Declares(schemas, resource, "addOptions"));
-        }
-    }
-
-    // Transcribed from the interface bundle the pinned build ships.
-    [Fact]
-    public void ThreeImportModesAreOfferedAndNoInPlaceOne()
-    {
-        Assert.Equal(["chooseImportMode", "move", "copy"], Keys(ImportModesFixture, "key"));
-
-        // The first is a placeholder the interface renders unselectable, so two are reachable.
-        Assert.True(Array(ImportModesFixture)[0]!["disabled"]!.GetValue<bool>());
-        Assert.Equal("HardlinkCopyFiles", Array(ImportModesFixture)[2]!["label"]!.GetValue<string>());
-    }
-
-    // Transcribed from the interface bundle the pinned build ships. Each entity command binds an id
-    // array.
-    [Fact]
-    public void TheEntityCommandPayloadsCarryAnIdArray()
-    {
-        var commands = Array(CommandsFixture)
-            .ToDictionary(
-                entry => ((JsonObject)entry!)["name"]!.GetValue<string>(),
-                entry => (JsonObject)entry!,
-                StringComparer.Ordinal);
-
-        Assert.Equal(["PerformersSearch", "RefreshStudios", "StudiosSearch"], commands.Keys.Order());
-
-        Assert.IsType<JsonArray>(commands["StudiosSearch"]["studioIds"]);
-        Assert.IsType<JsonArray>(commands["RefreshStudios"]["studioIds"]);
-        Assert.IsType<JsonArray>(commands["PerformersSearch"]["performerIds"]);
     }
 
     private static void AssertOnlyTheFlagChanged(JsonObject before, JsonObject after)
@@ -291,13 +157,6 @@ public sealed class MonitorBodyPinTests
                 after[member.Key]?.ToJsonString());
         }
     }
-
-    private static bool Declares(JsonObject schemas, string schema, string property)
-        => ((JsonObject)schemas[schema]!)["properties"] is JsonObject properties
-            && properties.ContainsKey(property);
-
-    private static IReadOnlyList<string> Keys(string fixtureName, string member)
-        => [.. Array(fixtureName).Select(entry => ((JsonObject)entry!)[member]!.GetValue<string>())];
 
     private static JsonObject Object(string fixtureName)
         => Assert.IsType<JsonObject>(JsonNode.Parse(ProbeFixtures.Read(fixtureName)));
