@@ -47,9 +47,21 @@ internal sealed class StubEntityIdentities(IdentityResolution answer) : IEntityI
         => Task.FromResult(answer);
 }
 
-internal sealed class StubOwnedScenes(params string[] owned) : IOwnedScenePort
+// Keeps the identifier arrays it was handed and answers only about the ones in each, as the
+// library query does, so a case can read what one query actually carried rather than what the loop
+// was asked to send.
+internal sealed class RecordingOwnedScenes(params string[] owned) : IOwnedScenePort
 {
+    private readonly HashSet<string> _owned = owned.ToHashSet(StringComparer.Ordinal);
+
+    public List<IReadOnlyList<string>> Asked { get; } = [];
+
     public Task<IReadOnlySet<string>> ReadOwnedAsync(
         string identityEndpoint, IReadOnlyList<string> providerSceneIds, CancellationToken ct)
-        => Task.FromResult<IReadOnlySet<string>>(owned.ToHashSet(StringComparer.Ordinal));
+    {
+        Asked.Add([.. providerSceneIds]);
+
+        return Task.FromResult<IReadOnlySet<string>>(
+            providerSceneIds.Where(_owned.Contains).ToHashSet(StringComparer.Ordinal));
+    }
 }

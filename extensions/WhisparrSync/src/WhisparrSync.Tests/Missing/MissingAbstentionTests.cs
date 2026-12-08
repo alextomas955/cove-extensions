@@ -49,7 +49,7 @@ public sealed class MissingAbstentionTests
                 TestProviderCatalogues.Naming(catalogue),
                 new StubEntityNames(new EntityName("Brazzers", []))),
             TestProviderCatalogues.Naming(catalogue),
-            new StubOwnedScenes(),
+            new RecordingOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System))
             .PlanAsync(Request(), Context(new RecordingWhisparrClient()), NullLogger.Instance, TestCt);
 
@@ -68,7 +68,7 @@ public sealed class MissingAbstentionTests
                 TestProviderCatalogues.Naming(catalogue),
                 new StubEntityNames(new EntityName("Brazzers", []))),
             TestProviderCatalogues.Naming(catalogue),
-            new StubOwnedScenes(),
+            new RecordingOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System))
             .PlanAsync(Request(), Context(new RecordingWhisparrClient()), NullLogger.Instance, TestCt);
 
@@ -109,7 +109,7 @@ public sealed class MissingAbstentionTests
                 TestProviderCatalogues.Naming(new StubProviderCatalogue()),
                 new StubEntityNames()),
             TestProviderCatalogues.Naming(new StubProviderCatalogue()),
-            new StubOwnedScenes(),
+            new RecordingOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System));
 
     // The shipped catalogue over a transport that refuses the credential. A stub could report a

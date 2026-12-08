@@ -206,7 +206,7 @@ public sealed class MissingQueryBindingTests
                 TestProviderCatalogues.Naming(catalogue),
                 new StubEntityNames()),
             TestProviderCatalogues.Naming(catalogue),
-            new StubOwnedScenes(),
+            new RecordingOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System));
 
     private sealed class RecordingCatalogue : IProviderCatalogue

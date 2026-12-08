@@ -119,6 +119,6 @@ public sealed class MissingKindCoverageTests
                 TestProviderCatalogues.Naming(catalogue),
                 names),
             TestProviderCatalogues.Naming(catalogue),
-            new StubOwnedScenes(),
+            new RecordingOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System));
 }

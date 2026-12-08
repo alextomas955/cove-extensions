@@ -501,7 +501,7 @@ public sealed class SafetyInvariantTests
                 TestProviderCatalogues.Naming(catalogue),
                 new StubEntityNames()),
             TestProviderCatalogues.Naming(catalogue),
-            new StubOwnedScenes(owned),
+            new RecordingOwnedScenes(owned),
             new InstanceCatalogueCache(TimeProvider.System));
 
         return planner.PlanAsync(
