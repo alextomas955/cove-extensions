@@ -36,8 +36,13 @@ internal sealed class ImportCore(
         if (resolution.Path is not { } path)
         {
             return await RefusedAsync(
-                candidate, reading, OutcomeOf(resolution.Cause), resolution.Cause, ct)
-                .ConfigureAwait(false);
+                candidate,
+                reading,
+                resolution.Cause == ImportRefusalCause.AmbiguousCandidates
+                    ? ImportOutcome.RefusedAmbiguous
+                    : ImportOutcome.RefusedNotFound,
+                resolution.Cause,
+                ct).ConfigureAwait(false);
         }
 
         // Before the identity read and before the placement, because neither has anything to settle
@@ -200,15 +205,6 @@ internal sealed class ImportCore(
         // The registrable domain, which is all a log line is given of the source.
         public string Source { get; } = EndpointMatchGuard.RegistrableDomain(Endpoint);
     }
-
-    private static ImportOutcome OutcomeOf(ImportRefusalCause? cause)
-        => cause switch
-        {
-            ImportRefusalCause.NotFoundUnderAnyRoot => ImportOutcome.RefusedNotFound,
-            ImportRefusalCause.AmbiguousCandidates => ImportOutcome.RefusedAmbiguous,
-            ImportRefusalCause.Unreadable => ImportOutcome.RefusedHostRefusedFile,
-            _ => ImportOutcome.RefusedUnreadablePayload,
-        };
 
     private static ImportOutcome OutcomeOf(PathCandidateRefusal refusal)
         => refusal switch
