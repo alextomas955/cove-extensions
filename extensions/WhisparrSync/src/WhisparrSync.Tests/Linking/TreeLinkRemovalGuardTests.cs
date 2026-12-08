@@ -19,7 +19,7 @@ public sealed class TreeLinkRemovalGuardTests
     // Well past any window a constant could name, so a case about the name is never also a case
     // about the clock.
     private static readonly DateTimeOffset LongSettled =
-        Now - TreeLinkRemovalGuard.SettleWindow - TimeSpan.FromDays(30);
+        Now - TimeSpan.FromDays(30);
 
     [Fact]
     public void ANameThisExtensionComposedWhoseFileCarriesNoOtherNameMayBeRemoved()
@@ -97,7 +97,7 @@ public sealed class TreeLinkRemovalGuardTests
     public void ANameChangedInsideTheSettleWindowIsKeptAndReportedAsWaiting()
     {
         var verdict = Decide(
-            new ProbedLink(Identity, 1, Now - TreeLinkRemovalGuard.SettleWindow + TimeSpan.FromMinutes(1)));
+            new ProbedLink(Identity, 1, Now - TimeSpan.FromMinutes(59)));
 
         Assert.Equal(TreeNameKept.WaitingToSettle, verdict.Kept);
     }

@@ -14,7 +14,7 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
 {
     // How much of a name the answering instance chose is echoed back. The version is bounded by the
     // stored reading's ceiling instead, so the echoed and the recorded version cannot differ.
-    internal const int ReportedNameMaxLength = 64;
+    private const int ReportedNameMaxLength = 64;
 
     public async Task<ConnectionTestView> TestAsync(string? address, string? apiKey, CancellationToken ct)
     {
