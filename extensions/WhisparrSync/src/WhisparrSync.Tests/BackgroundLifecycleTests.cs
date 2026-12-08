@@ -517,7 +517,6 @@ public sealed class BackgroundLifecycleTests
                 new ImportFilesystem(new PresentPaths(), new InMemoryTreeLinks()),
                 new OptionsWriting(options, gate),
                 followUp,
-                clock,
                 NullLogger.Instance),
             clock,
             followUp,

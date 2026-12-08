@@ -144,30 +144,9 @@ public sealed class BackstopPassTests
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
-    // The failure streak is built first, so its reset is an observation rather than the value an
-    // untouched aggregate already holds.
-    [Fact]
-    public async Task APassWhoseAddressMovedUnderItStillRecordsThatItRan()
-    {
-        var pass = new Pass(mark: Noon.AddMinutes(-30));
-        pass.Answering(Page([Noon.AddMinutes(-5), Noon]), Page(Descending(3)));
-
-        await pass.RunAsync();
-        Assert.Equal(1, (await pass.StoredAsync()).ImportHealth.ConsecutiveFailures);
-
-        pass.SavingDuringTheWalk(Aiming(MovedAddress));
-        var walked = await pass.RunAsync();
-
-        var stored = await pass.StoredAsync();
-        Assert.Equal(BackstopPassOutcome.Walked, walked.Outcome);
-        Assert.Null(stored.Connection?.BackstopWatermarkUtc);
-        Assert.Equal(0, stored.ImportHealth.ConsecutiveFailures);
-        Assert.Equal("", stored.ImportHealth.LastError);
-        Assert.False(stored.ImportHealth.BackstopPositionLost);
-    }
-
-    // Control for the two cases above: a refusal keyed on a write having met the pass, rather than on
-    // the instance having changed, would satisfy both and stop the backstop advancing at all.
+    // Control for the moved-address case above: a refusal keyed on a write having met the pass,
+    // rather than on the instance having changed, would satisfy it and stop the backstop advancing
+    // at all.
     [Fact]
     public async Task APassWhoseAddressStayedRecordsItsMarkThroughACompetingSave()
     {
@@ -285,60 +264,6 @@ public sealed class BackstopPassTests
         Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
-    // The last-failed instant is left where it was. It records that a failure happened, and a later
-    // readout has to be able to say when.
-    [Fact]
-    public async Task AWalkedPassClearsTheFailureStreakAndKeepsWhenTheFailureHappened()
-    {
-        var pass = new Pass(mark: Noon.AddMinutes(-30));
-        pass.Answering(Page([Noon.AddMinutes(-5), Noon]), Page(Descending(3)));
-
-        var refused = await pass.RunAsync();
-        Assert.Equal(BackstopPassOutcome.RefusedPageOrder, refused.Outcome);
-        var refusedHealth = (await pass.StoredAsync()).ImportHealth;
-        Assert.Equal(1, refusedHealth.ConsecutiveFailures);
-        Assert.NotEmpty(refusedHealth.LastError);
-        var failed = refusedHealth.LastFailedAtUtc;
-        Assert.NotNull(failed);
-
-        var walked = await pass.RunAsync();
-
-        Assert.Equal(BackstopPassOutcome.Walked, walked.Outcome);
-        var health = (await pass.StoredAsync()).ImportHealth;
-        Assert.Equal(0, health.ConsecutiveFailures);
-        Assert.Equal("", health.LastError);
-        Assert.Equal(failed, health.LastFailedAtUtc);
-    }
-
-    [Fact]
-    public async Task ThePositionLostFlagAFirstConnectRaisesIsClearedByTheNextWalk()
-    {
-        var pass = new Pass(mark: null);
-        pass.Answering(Page(Descending(3)));
-
-        await pass.RunAsync();
-        Assert.True((await pass.StoredAsync()).ImportHealth.BackstopPositionLost);
-
-        var walked = await pass.RunAsync();
-
-        Assert.Equal(BackstopPassOutcome.Walked, walked.Outcome);
-        Assert.False((await pass.StoredAsync()).ImportHealth.BackstopPositionLost);
-    }
-
-    [Fact]
-    public async Task AWalkedPassThatImportedNothingStillCountsAsTheChannelWorking()
-    {
-        var pass = new Pass(mark: Noon.AddMinutes(-30));
-        pass.Answering(Page([Noon.AddMinutes(-5), Noon]), Page([]));
-
-        await pass.RunAsync();
-        var walked = await pass.RunAsync();
-
-        Assert.Equal(BackstopPassOutcome.Walked, walked.Outcome);
-        Assert.Empty(pass.Library.Imported);
-        Assert.Equal(0, (await pass.StoredAsync()).ImportHealth.ConsecutiveFailures);
-    }
-
     // The order is read across the page boundary as well as within a page, so a second page starting
     // newer than the first one ended is the same refusal as a page that ascends.
     [Fact]
@@ -423,31 +348,6 @@ public sealed class BackstopPassTests
 
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
         Assert.Equal(2 * BackstopPass.PageSize, pass.Library.Imported.Count);
-    }
-
-    // The streak tells one bad pass from a channel that is stuck. Past the point where it has said
-    // that, a number that keeps rising reports a condition getting worse while nothing has changed.
-    [Fact]
-    public async Task ARefusalThatRepeatsStopsClimbingRatherThanReadingAsAWorseningOutage()
-    {
-        var pass = new Pass(mark: Noon.AddMinutes(-30));
-        pass.Answering(Page([Noon.AddMinutes(-5), Noon]));
-
-        await RefusedRepeatedlyAsync(pass, ImportHealthAggregate.ConsecutiveFailuresCeiling);
-        var streak = (await pass.StoredAsync()).ImportHealth.ConsecutiveFailures;
-
-        await RefusedRepeatedlyAsync(pass, ImportHealthAggregate.ConsecutiveFailuresCeiling);
-
-        Assert.Equal(ImportHealthAggregate.ConsecutiveFailuresCeiling, streak);
-        Assert.Equal(streak, (await pass.StoredAsync()).ImportHealth.ConsecutiveFailures);
-    }
-
-    private static async Task RefusedRepeatedlyAsync(Pass pass, int passes)
-    {
-        for (var attempt = 0; attempt < passes; attempt++)
-        {
-            Assert.Equal(BackstopPassOutcome.RefusedPageOrder, (await pass.RunAsync()).Outcome);
-        }
     }
 
     [Theory]
@@ -828,7 +728,6 @@ public sealed class BackstopPassTests
                         new ImportFilesystem(Paths, new InMemoryTreeLinks()),
                         new OptionsWriting(_options, Gate),
                         FollowUp,
-                        new FixedClock(Now),
                         NullLogger.Instance),
                     new FixedClock(Now),
                     FollowUp,

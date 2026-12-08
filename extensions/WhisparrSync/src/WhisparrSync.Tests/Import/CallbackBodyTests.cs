@@ -243,7 +243,6 @@ public sealed class CallbackBodyTests
                     services.GetRequiredService<OptionsStore>(),
                     services.GetRequiredService<OptionsWriteGate>()),
                 new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
-                TimeProvider.System,
                 NullLogger.Instance))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
 

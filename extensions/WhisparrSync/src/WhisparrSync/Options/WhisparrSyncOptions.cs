@@ -144,58 +144,13 @@ public sealed record MetadataProviderEndpoints
     public string ThePornDb { get; init; } = "";
 }
 
-/// <summary>The import channel's health, as state rather than as a journal.</summary>
+/// <summary>What the backstop pass could not take, as state rather than as a journal.</summary>
 /// <remarks>
-/// A fixed member set: a thousand imports leave this the same size as one. It records the import
-/// channel alone, which is the only part with a writer.
+/// A fixed member set: a thousand passes leave this the same size as one. The settings page's import
+/// banner reads both members.
 /// </remarks>
 public sealed record ImportHealthAggregate
 {
-    /// <summary>The longest recorded failure text this keeps.</summary>
-    public const int LastErrorMaxLength = 400;
-
-    /// <summary>The longest failure streak this counts to.</summary>
-    public const int ConsecutiveFailuresCeiling = 10;
-
-    private readonly string _lastError = "";
-    private readonly int _consecutiveFailures;
-
-    public DateTimeOffset? LastWorkedAtUtc { get; init; }
-
-    public DateTimeOffset? LastFailedAtUtc { get; init; }
-
-    /// <summary>The most recent failure's text, blank until one occurs.</summary>
-    /// <remarks>
-    /// Shortened to <see cref="LastErrorMaxLength"/> here rather than at each writer. An exception
-    /// message has no length of its own, and this blob is served whole by the host's bulk
-    /// extension-data route.
-    /// </remarks>
-    public string LastError
-    {
-        get => _lastError;
-        init => _lastError = BoundedText.Shorten(value, LastErrorMaxLength) ?? "";
-    }
-
-    /// <summary>How many failures have followed the last success, counted to a ceiling.</summary>
-    /// <remarks>
-    /// Held to <see cref="ConsecutiveFailuresCeiling"/> here rather than at each writer, as
-    /// <see cref="LastError"/> is shortened. Past the ceiling the exact length says only that the
-    /// same failure is still recurring.
-    /// </remarks>
-    public int ConsecutiveFailures
-    {
-        get => _consecutiveFailures;
-        init => _consecutiveFailures = Math.Min(value, ConsecutiveFailuresCeiling);
-    }
-
-    /// <summary>Whether the backstop's stored position was lost, so a gap may exist.</summary>
-    /// <remarks>
-    /// Set by a pass that found no readable watermark and wrote a fresh one at the current position.
-    /// The records between the lost position and that mark are never replayed; Cove's own library
-    /// scan is what finds files already on disk.
-    /// </remarks>
-    public bool BackstopPositionLost { get; init; }
-
     /// <summary>How many history records a backstop pass could not take, over every pass.</summary>
     /// <remarks>
     /// A running total rather than a streak: the mark moves past a contained record, so this channel

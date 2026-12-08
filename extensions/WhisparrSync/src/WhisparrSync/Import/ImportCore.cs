@@ -14,7 +14,6 @@ internal sealed class ImportCore(
     ImportFilesystem filesystem,
     OptionsWriting writing,
     FollowUpScanCoalescer followUp,
-    TimeProvider clock,
     ILogger log)
 {
     public async Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
@@ -123,7 +122,7 @@ internal sealed class ImportCore(
         }
 
         followUp.NoteImported(libraryPath, library);
-        await RecordImportedAsync(reading.RefusalRoot, ct).ConfigureAwait(false);
+        await ClearAsync(reading.RefusalRoot, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
     }
 
@@ -329,8 +328,8 @@ internal sealed class ImportCore(
                     stored.InstanceSettings.ImportRefusals, root, path, cause)),
             ct).ConfigureAwait(false);
 
-    // No member of the health aggregate is touched: the caller reached this without registering a
-    // file, and a delivery whose file was already there is not an import.
+    // A path under the root that is now taken, by an import or because its file was already there,
+    // clears the root's refusals.
     private async Task ClearAsync(string root, CancellationToken ct)
         => await writing.Gate.MutateAsync(
             writing.Store,
@@ -338,24 +337,6 @@ internal sealed class ImportCore(
                 stored,
                 ImportRefusalProjector.Succeed(stored.InstanceSettings.ImportRefusals, root)),
             ct).ConfigureAwait(false);
-
-    // The instant is taken before the gate is entered, so it records when the file was registered
-    // rather than when the lock came free. This is its only writer: the live channel imports with no
-    // pass running, so a member the pass wrote would read as never against a working webhook.
-    private async Task RecordImportedAsync(string root, CancellationToken ct)
-    {
-        var workedAt = clock.GetUtcNow();
-        await writing.Gate.MutateAsync(
-            writing.Store,
-            stored => WithRefusals(
-                stored,
-                ImportRefusalProjector.Succeed(stored.InstanceSettings.ImportRefusals, root))
-                with
-            {
-                ImportHealth = stored.ImportHealth with { LastWorkedAtUtc = workedAt },
-            },
-            ct).ConfigureAwait(false);
-    }
 
     private static WhisparrSyncOptions WithRefusals(
         WhisparrSyncOptions stored, List<ImportRootRefusals> refusals)

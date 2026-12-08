@@ -184,7 +184,7 @@ public sealed class OptionsPersistenceTests
         var walked = PersistedMembers().Count;
 
         Assert.True(
-            walked > 20,
+            walked > 16,
             $"{walked} members were walked, which is fewer than the model declares. The walk "
                 + "stopped short of a nested record.");
     }
