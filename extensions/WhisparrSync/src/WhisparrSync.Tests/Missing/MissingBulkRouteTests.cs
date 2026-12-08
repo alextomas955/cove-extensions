@@ -243,27 +243,14 @@ public sealed class MissingBulkRouteTests
         Assert.Equal([SecondScene], AddedIn(host));
     }
 
-    [Fact]
-    public async Task AMonitoringRunWhoseCatalogueWasNotReadStillRegistersThroughTheAdd()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMonitoringRunWhoseCatalogueReadFailedStillRegistersThroughTheAdd(bool timedOut)
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Unreachable.Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
-        host.Client.Answering(
-            nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-
-        await ReadEnqueuedAsync(
-            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
-        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
-
-        Assert.Equal([FirstScene, SecondScene], AddedIn(host));
-    }
-
-    [Fact]
-    public async Task AMonitoringRunWhoseCatalogueReadTimedOutStillRegistersThroughTheAdd()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.TimingOut.Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
+        (timedOut ? host.Client.TimingOut : host.Client.Unreachable)
+            .Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
         host.Client.Answering(
             nameof(RecordingWhisparrClient.AddSceneAsync), MonitorHost.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();

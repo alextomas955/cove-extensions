@@ -269,6 +269,7 @@ public sealed class MissingSceneActionTests
     [InlineData("%20")]
     [InlineData("%20leading-space")]
     [InlineData("trailing-space%20")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     public async Task AnIdentifierOutsideTheBoundReachesNoOutboundRequest(string providerSceneId)
     {
         await using var host = await MonitorHost.CreateAsync();
@@ -276,21 +277,6 @@ public sealed class MissingSceneActionTests
 
         var answered = await host.PostRawAsync(
             "studio", studioId, MonitorVerb(providerSceneId), "{}");
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.DoesNotContain(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
-    }
-
-    [Fact]
-    public async Task AnIdentifierLongerThanTheBoundReachesNoOutboundRequest()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-
-        var answered = await host.PostRawAsync(
-            "studio", studioId, MonitorVerb(new string('a', 129)), "{}");
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.DoesNotContain(
@@ -342,35 +328,22 @@ public sealed class MissingSceneActionTests
         Assert.Equal(MissingSceneState.StatusUnknown, result.State);
     }
 
-    [Fact]
-    public async Task AnInstanceOfferingNoQualityProfileIsNamedAsTheCause()
+    [Theory]
+    [InlineData(
+        nameof(IWhisparrClient.ReadQualityProfilesAsync), MissingSceneActionRefusal.InstanceOffersNoQualityProfile)]
+    [InlineData(
+        nameof(IWhisparrClient.ReadRootFoldersAsync), MissingSceneActionRefusal.InstanceOffersNoRootFolder)]
+    public async Task AnInstanceOfferingNoAddDefaultIsNamedAsTheCause(
+        string emptyRead, MissingSceneActionRefusal cause)
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedIdentifiedStudioAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadQualityProfilesAsync), MonitorHost.Json(200, "[]"));
+        host.Client.Answering(emptyRead, MonitorHost.Json(200, "[]"));
 
         var result = await ReadResultAsync(
             await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
 
-        Assert.Equal(MissingSceneActionRefusal.InstanceOffersNoQualityProfile, result.Refusal);
-        Assert.DoesNotContain(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
-    }
-
-    [Fact]
-    public async Task AnInstanceOfferingNoRootFolderIsNamedAsTheCause()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadRootFoldersAsync), MonitorHost.Json(200, "[]"));
-
-        var result = await ReadResultAsync(
-            await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
-
-        Assert.Equal(MissingSceneActionRefusal.InstanceOffersNoRootFolder, result.Refusal);
+        Assert.Equal(cause, result.Refusal);
         Assert.DoesNotContain(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
