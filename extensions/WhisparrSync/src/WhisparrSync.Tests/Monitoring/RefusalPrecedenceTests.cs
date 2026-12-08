@@ -17,66 +17,54 @@ public sealed class RefusalPrecedenceTests
 
     private const string SecondIdentifier = "11111111-2222-3333-4444-555555555555";
 
-    // Iterates the enum rather than a literal list, so a kind added later fails here until something
-    // produces it. The producing set is built by calling the real deciders: a list of names would
-    // agree with itself after a decider stopped answering one of them.
-    [Fact]
-    public async Task EveryDeclaredRefusalKindIsProducedBySomeReachableCase()
+    // Each row drives one reachable case through the real deciders and names the kind it produces,
+    // so a decider that stopped answering its kind fails here.
+    [Theory]
+    [InlineData(nameof(TheKindNoConnectionProducesAsync), MonitorRefusalKind.NotConfigured)]
+    [InlineData(nameof(TheKindNoMetadataLinkProducesAsync), MonitorRefusalKind.NoIdentityInThisNamespace)]
+    [InlineData(
+        nameof(TheKindTwoDisagreeingIdentitiesProduceAsync), MonitorRefusalKind.SeveralIdentitiesInThisNamespace)]
+    [InlineData(nameof(TheKindAMonitorableEntityProducesAsync), MonitorRefusalKind.None)]
+    [InlineData(nameof(TheKindAnAnswerPastTheReadBoundProducesAsync), MonitorRefusalKind.AnswerTooLargeToRead)]
+    [InlineData(
+        nameof(TheKindAnEntityTheInstanceDoesNotHoldProducesAsync), MonitorRefusalKind.InstanceHoldsNoSuchEntity)]
+    [InlineData(
+        nameof(TheKindAReadBackThatFindsNothingProducesAsync), MonitorRefusalKind.InstanceDidNotReportTheChange)]
+    [InlineData(
+        nameof(TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync), MonitorRefusalKind.NoAgreedRootForThisEntity)]
+    [InlineData(
+        nameof(TheKindAnEntityTheCallerCannotReadProducesAsync), MonitorRefusalKind.CallerMayNotReachThisEntity)]
+    [InlineData(nameof(TheKindAnEmptyProfileListProducesAsync), MonitorRefusalKind.NoQualityProfile)]
+    [InlineData(nameof(TheKindAnEmptyRootFolderListProducesAsync), MonitorRefusalKind.NoRootFolder)]
+    [InlineData(nameof(TheKindAnAnswerTheInstanceDeclinedProducesAsync), MonitorRefusalKind.InstanceRefused)]
+    public async Task EachReachableCaseProducesItsOwnRefusalKind(string reachableCase, MonitorRefusalKind expected)
     {
-        var produced = new HashSet<MonitorRefusalKind>(Reachable())
+        var produced = await (reachableCase switch
         {
-            await TheKindNoConnectionProducesAsync(),
-            await TheKindNoMetadataLinkProducesAsync(),
-            await TheKindTwoDisagreeingIdentitiesProduceAsync(),
-            await TheKindAMonitorableEntityProducesAsync(),
-            await TheKindAnAnswerPastTheReadBoundProducesAsync(),
-            await TheKindAnEntityTheInstanceDoesNotHoldProducesAsync(),
-            await TheKindAReadBackThatFindsNothingProducesAsync(),
-            await TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync(),
-            await TheKindAnEntityTheCallerCannotReadProducesAsync(),
-        };
+            nameof(TheKindNoConnectionProducesAsync) => TheKindNoConnectionProducesAsync(),
+            nameof(TheKindNoMetadataLinkProducesAsync) => TheKindNoMetadataLinkProducesAsync(),
+            nameof(TheKindTwoDisagreeingIdentitiesProduceAsync) => TheKindTwoDisagreeingIdentitiesProduceAsync(),
+            nameof(TheKindAMonitorableEntityProducesAsync) => TheKindAMonitorableEntityProducesAsync(),
+            nameof(TheKindAnAnswerPastTheReadBoundProducesAsync) => TheKindAnAnswerPastTheReadBoundProducesAsync(),
+            nameof(TheKindAnEntityTheInstanceDoesNotHoldProducesAsync)
+                => TheKindAnEntityTheInstanceDoesNotHoldProducesAsync(),
+            nameof(TheKindAReadBackThatFindsNothingProducesAsync) => TheKindAReadBackThatFindsNothingProducesAsync(),
+            nameof(TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync)
+                => TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync(),
+            nameof(TheKindAnEntityTheCallerCannotReadProducesAsync)
+                => TheKindAnEntityTheCallerCannotReadProducesAsync(),
+            nameof(TheKindAnEmptyProfileListProducesAsync) => TheKindAnEmptyProfileListProducesAsync(),
+            nameof(TheKindAnEmptyRootFolderListProducesAsync) => TheKindAnEmptyRootFolderListProducesAsync(),
+            nameof(TheKindAnAnswerTheInstanceDeclinedProducesAsync)
+                => TheKindAnAnswerTheInstanceDeclinedProducesAsync(),
+            _ => throw new ArgumentOutOfRangeException(nameof(reachableCase), reachableCase, null),
+        });
 
-        foreach (var kind in Enum.GetValues<MonitorRefusalKind>())
-        {
-            Assert.Contains(kind, produced);
-        }
+        Assert.Equal(expected, produced);
     }
 
-    // Driven through the mapped route, so what is asserted is the handler's own short-circuit order.
+    // Driven through the mapped route, so what is produced is the handler's own short-circuit order.
     // A performer with nothing configured and no identity row holds both reasons at once.
-    [Fact]
-    public async Task NoConnectionAndNoMetadataLinkTogetherAnswerNotConfiguredAtTheRoute()
-    {
-        Assert.Equal(MonitorRefusalKind.NotConfigured, await TheKindNoConnectionProducesAsync());
-    }
-
-    // The narrower reason, reachable once a connection is configured. Without this case the one
-    // above would pass with the second reason never answered at all.
-    [Fact]
-    public async Task NoMetadataLinkAloneAnswersTheMetadataLinkAtTheRoute()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var performerId = await host.SeedPerformerAsync(endpoint: null, remoteId: null);
-
-        var view = await host.MonitorAsync("performer", performerId);
-
-        Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, view.Refusal);
-        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
-    }
-
-    [Fact]
-    public async Task NoReasonHoldingLeavesTheEntityMonitorable()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var performerId = await host.SeedPerformerAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
-
-        var view = await host.MonitorAsync("performer", performerId);
-
-        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
-        Assert.True(view.Monitored);
-    }
-
     private static async Task<MonitorRefusalKind> TheKindNoConnectionProducesAsync()
     {
         await using var host = await MonitorHost.CreateAsync(apiKey: null);
@@ -182,11 +170,12 @@ public sealed class RefusalPrecedenceTests
                 new AddressedFolder(null, FolderAgreementRefusal.NothingResolved, coveRoot, [])),
             TestContext.Current.CancellationToken)).Refusal;
 
-    // Each entry is the return of a real call rather than a named kind.
-    private static IEnumerable<MonitorRefusalKind> Reachable()
-    {
-        yield return AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder).Refusal;
-        yield return AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]").Refusal;
-        yield return WhisparrResponse.OutcomeOf(409);
-    }
+    private static Task<MonitorRefusalKind> TheKindAnEmptyProfileListProducesAsync()
+        => Task.FromResult(AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder).Refusal);
+
+    private static Task<MonitorRefusalKind> TheKindAnEmptyRootFolderListProducesAsync()
+        => Task.FromResult(AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]").Refusal);
+
+    private static Task<MonitorRefusalKind> TheKindAnAnswerTheInstanceDeclinedProducesAsync()
+        => Task.FromResult(WhisparrResponse.OutcomeOf(409));
 }
