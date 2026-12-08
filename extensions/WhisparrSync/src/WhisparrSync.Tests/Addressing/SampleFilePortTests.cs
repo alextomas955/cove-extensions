@@ -1,23 +1,38 @@
-using WhisparrSync.Tests.TestSupport;
+using System.Globalization;
+using Cove.Core.Entities;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Addressing;
 
 namespace WhisparrSync.Tests.Addressing;
 
 // One row whatever the root holds. A library reaches millions of files, so a read that materialised
 // a root's files to pick one would answer correctly and be unusable.
-public sealed class SampleFilePortTests
+public sealed class SampleFilePortTests : IAsyncLifetime
 {
     private const string Root = "/library/vixen";
 
+    private DbContext _db = null!;
+    private SqliteConnection _connection = null!;
+    private int _seeded;
+
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+        => (_db, _connection) = await CoveContextFactory.CreateSqliteContextAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        await _db.DisposeAsync();
+        await _connection.DisposeAsync();
+    }
 
     [Fact]
     public async Task ARootTheLibraryHoldsFilesUnderAnswersOneOfThemWithItsSize()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        var seeded = await host.SeedStudioFileAsync(studioId, Root + "/2026", 41);
+        var seeded = await SeedFileAsync(Root + "/2026", 41);
 
-        var sample = await host.SampleFiles.ReadSampleFileAsync(Root, TestCt);
+        var sample = await new SampleFilePort(_db).ReadSampleFileAsync(Root, TestCt);
 
         Assert.NotNull(sample);
         Assert.Equal(seeded, sample.Path);
@@ -27,11 +42,9 @@ public sealed class SampleFilePortTests
     [Fact]
     public async Task ARootTheLibraryHoldsNoFileUnderAnswersNothing()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, "/elsewhere/2026", 41);
+        await SeedFileAsync("/elsewhere/2026", 41);
 
-        Assert.Null(await host.SampleFiles.ReadSampleFileAsync(Root, TestCt));
+        Assert.Null(await new SampleFilePort(_db).ReadSampleFileAsync(Root, TestCt));
     }
 
     [Theory]
@@ -40,11 +53,9 @@ public sealed class SampleFilePortTests
     [InlineData("/library/vixen/")]
     public async Task EitherSpellingOfTheRootAnswersTheSameFile(string spelling)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        var seeded = await host.SeedStudioFileAsync(studioId, Root + "/2026", 41);
+        var seeded = await SeedFileAsync(Root + "/2026", 41);
 
-        var sample = await host.SampleFiles.ReadSampleFileAsync(spelling, TestCt);
+        var sample = await new SampleFilePort(_db).ReadSampleFileAsync(spelling, TestCt);
 
         Assert.NotNull(sample);
         Assert.Equal(seeded, sample.Path);
@@ -54,13 +65,12 @@ public sealed class SampleFilePortTests
     [Fact]
     public async Task ARootHoldingSeveralFilesAnswersTheSameOneEveryTime()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, Root + "/2026", 41);
-        await host.SeedStudioFileAsync(studioId, Root + "/2025", 42);
+        await SeedFileAsync(Root + "/2026", 41);
+        await SeedFileAsync(Root + "/2025", 42);
+        var port = new SampleFilePort(_db);
 
-        var first = await host.SampleFiles.ReadSampleFileAsync(Root, TestCt);
-        var second = await host.SampleFiles.ReadSampleFileAsync(Root, TestCt);
+        var first = await port.ReadSampleFileAsync(Root, TestCt);
+        var second = await port.ReadSampleFileAsync(Root, TestCt);
 
         Assert.NotNull(first);
         Assert.Equal(first.Path, second?.Path);
@@ -71,19 +81,33 @@ public sealed class SampleFilePortTests
     [Fact]
     public async Task ASiblingWhoseNameStartsWithTheRootsIsNotUnderIt()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, Root + "22/2026", 41);
+        await SeedFileAsync(Root + "22/2026", 41);
 
-        Assert.Null(await host.SampleFiles.ReadSampleFileAsync(Root, TestCt));
+        Assert.Null(await new SampleFilePort(_db).ReadSampleFileAsync(Root, TestCt));
     }
 
     [Fact]
     public async Task ABlankRootIsRefused()
-    {
-        await using var host = await MonitorHost.CreateAsync();
+        => await Assert.ThrowsAsync<ArgumentException>(
+            () => new SampleFilePort(_db).ReadSampleFileAsync("  ", TestCt));
 
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => host.SampleFiles.ReadSampleFileAsync("  ", TestCt));
+    private async Task<string> SeedFileAsync(string folderPath, long size)
+    {
+        var name = "scene " + (++_seeded).ToString(CultureInfo.InvariantCulture);
+        var folder = new Folder { Path = folderPath };
+        var video = new Video { Title = name };
+        _db.AddRange(folder, video);
+        await _db.SaveChangesAsync(TestCt);
+
+        var file = new VideoFile
+        {
+            Basename = name + ".mp4",
+            ParentFolderId = folder.Id,
+            VideoId = video.Id,
+            Size = size,
+        };
+        _db.Add(file);
+        await _db.SaveChangesAsync(TestCt);
+        return file.Path;
     }
 }

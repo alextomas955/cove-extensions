@@ -70,6 +70,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     private SqliteConnection _connection = null!;
     private readonly ExtensionTables _tables = new();
     private CoveLibraryPort _library = null!;
+    private SampleFilePort _sampleFiles = null!;
     private int _seeded;
 
     public RecordingWhisparrClient Client { get; private set; } = null!;
@@ -85,8 +86,6 @@ internal sealed class MonitorHost : IAsyncDisposable
     // One composition asks about every configured root once, so this is what tells a root composed
     // once for a run apart from one composed again for every scene in it.
     public List<string> RootCounts { get; } = [];
-
-    public ISampleFilePort SampleFiles { get; private set; } = null!;
 
     public EntitySceneIdentityPort SceneIdentities { get; private set; } = null!;
 
@@ -219,9 +218,9 @@ internal sealed class MonitorHost : IAsyncDisposable
         host.CardIdentities = new LibraryCardIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.CardIdentities);
         host.Folders = new CountRecordingFolders(new EntityFolderPort(host._db), host.RootCounts);
-        host.SampleFiles = new SampleFilePort(host._db);
+        host._sampleFiles = new SampleFilePort(host._db);
         builder.Services.AddSingleton(host.Folders);
-        builder.Services.AddSingleton(host.SampleFiles);
+        builder.Services.AddSingleton<ISampleFilePort>(host._sampleFiles);
 
         // The whole outbound addressing chain, stood over the same database and the same client the
         // routes use, so a case can drive a folder all the way to the request that leaves.
@@ -237,7 +236,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 NullLogger<ReportedRootPort>.Instance));
         builder.Services.AddSingleton(
             resolved => new FolderAddressPort(
-                host.SampleFiles,
+                host._sampleFiles,
                 libraryPort,
                 resolved.GetRequiredService<ReportedRootPort>(),
                 options,
@@ -505,7 +504,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         var files = new JsonArray();
         foreach (var root in _library.LibraryRoots)
         {
-            if (await SampleFiles.ReadSampleFileAsync(root, TestCt) is { } sample)
+            if (await _sampleFiles.ReadSampleFileAsync(root, TestCt) is { } sample)
             {
                 files.Add(new JsonObject { ["path"] = sample.Path, ["size"] = sample.Size });
             }
