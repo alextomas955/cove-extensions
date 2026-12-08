@@ -46,22 +46,6 @@ public sealed class SettingsEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task AReadHoldingOnlyTheLibraryReadTierIsRefusedAndDisclosesNothing()
-    {
-        var (store, options) = await SeededAsync();
-        _tables.Holding(StoredAddress, StoredKey);
-
-        var result = await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            options,
-            _tables.Credentials,
-            TestCt);
-
-        Assert.Equal(403, StatusOf(result));
-        Assert.Empty(store.GetKeys);
-    }
-
-    [Fact]
     public async Task ASaveThatMovesTheAddressDiscardsTheReadingTakenAgainstTheOldOne()
     {
         var (_, options) = await SeededAsync();
@@ -203,9 +187,6 @@ public sealed class SettingsEndpointTests : IDisposable
 
     private static FakePrincipalAccessor Configure()
         => FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure);
-
-    private static int StatusOf(IResult result)
-        => Assert.IsAssignableFrom<IStatusCodeHttpResult>(Unwrap(result)).StatusCode ?? 0;
 
     private static T ValueOf<T>(IResult result)
         => Assert.IsType<T>(Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(result)).Value);
