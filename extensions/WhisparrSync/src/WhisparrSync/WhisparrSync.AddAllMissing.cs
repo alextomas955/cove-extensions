@@ -98,27 +98,16 @@ public sealed partial class WhisparrSync
         Func<AddDefaults, CancellationToken, Task<EntityAddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
-        var identity = await IdentityOfAsync(identities, kind, coveId, target, ct)
-            .ConfigureAwait(false);
-
-        if (target.Source is not { } source || identity.ForeignId is not { } named)
-        {
-            return new AddAllMissingResolution(null, identity.Refusal);
-        }
-
-        var read = await ContainedAsync(
-                () => HeldActingFor(kind, target)(named).ReadEntity(ct), target, _log, ct)
-            .ConfigureAwait(false);
-        if (read is null)
+        if (target.Source is not { } source)
         {
             return new AddAllMissingResolution(null, MonitorRefusalKind.InstanceRefused);
         }
 
-        var answer = MonitoringProjector.Classify(read);
-        if (answer.Reading != MonitoringProjector.EntityReading.Held
-            || MonitoringProjector.EntityIdIn(read.Body) is not { } entityId)
+        var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, _log, ct)
+            .ConfigureAwait(false);
+        if (reading.Held is not { } held)
         {
-            return new AddAllMissingResolution(null, RefusalIn(answer));
+            return new AddAllMissingResolution(null, reading.Refusal);
         }
 
         // Composed once for the run rather than once per scene. The agreement is cached per library
@@ -143,7 +132,7 @@ public sealed partial class WhisparrSync
                 {
                     await ContainedAsync(
                         () => target.Instance.RefreshCatalogueAsync(
-                            kind, entityId, refreshCt),
+                            kind, held.EntityId, refreshCt),
                         target,
                         _log,
                         refreshCt).ConfigureAwait(false);

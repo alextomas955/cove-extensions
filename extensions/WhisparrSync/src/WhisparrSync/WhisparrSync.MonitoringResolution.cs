@@ -101,17 +101,6 @@ public sealed partial class WhisparrSync
         Func<int, bool, CancellationToken, Task<WhisparrResponse>> SetMonitored,
         Func<int, MonitorScope, CancellationToken, Task<WhisparrResponse>>? SetScope);
 
-    private static KindActing StudioActingOn(
-        IWhisparrClient acting, string foreignId, MonitorScope scope)
-        => new(
-            StudioHeldOn(acting, foreignId),
-            (defaults, addCt) => acting.AddMonitoredStudioAsync(foreignId, scope, defaults, addCt));
-
-    private static KindActing PerformerActingOn(IWhisparrClient acting, string foreignId)
-        => new(
-            PerformerHeldOn(acting, foreignId),
-            (defaults, addCt) => acting.AddMonitoredPerformerAsync(foreignId, defaults, addCt));
-
     private static HeldActing StudioHeldOn(IWhisparrClient acting, string foreignId)
         => new(
             readCt => acting.ReadStudioAsync(foreignId, readCt),
@@ -235,26 +224,18 @@ public sealed partial class WhisparrSync
             : await composeAdd(runWide, ct).ConfigureAwait(false);
     }
 
-    private static Func<string, CancellationToken, Task<WhisparrResponse>> ReadingEntity(
-        WhisparrEntityKind kind, MonitoringTarget target)
+    private static KindActing ActingOn(
+        WhisparrEntityKind kind, MonitoringTarget target, MonitorScope scope, string foreignId)
         => kind switch
         {
-            WhisparrEntityKind.Studio
-                => (foreignId, readCt) => target.Instance.ReadStudioAsync(foreignId, readCt),
-            WhisparrEntityKind.Performer
-                => (foreignId, readCt) => target.Instance.ReadPerformerAsync(foreignId, readCt),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "Whisparr keeps no entity of this kind."),
-        };
-
-    private static Func<string, KindActing> ActingFor(
-        WhisparrEntityKind kind, MonitoringTarget target, MonitorScope scope)
-        => kind switch
-        {
-            WhisparrEntityKind.Studio
-                => foreignId => StudioActingOn(target.Instance, foreignId, scope),
-            WhisparrEntityKind.Performer
-                => foreignId => PerformerActingOn(target.Instance, foreignId),
+            WhisparrEntityKind.Studio => new(
+                StudioHeldOn(target.Instance, foreignId),
+                (defaults, addCt) => target.Instance.AddMonitoredStudioAsync(
+                    foreignId, scope, defaults, addCt)),
+            WhisparrEntityKind.Performer => new(
+                PerformerHeldOn(target.Instance, foreignId),
+                (defaults, addCt) => target.Instance.AddMonitoredPerformerAsync(
+                    foreignId, defaults, addCt)),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind), kind, "Whisparr keeps no entity of this kind."),
         };
