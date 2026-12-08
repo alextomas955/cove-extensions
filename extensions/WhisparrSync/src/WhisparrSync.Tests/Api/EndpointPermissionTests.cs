@@ -22,8 +22,12 @@ namespace WhisparrSync.Tests.Api;
 // The host enforces each declaration in middleware this test host does not run, so the deny cases
 // read the gate each handler checks through ICurrentPrincipalAccessor. Each deny case is paired
 // with a caller who holds the gate: a 403 alone could mean the handler is broken for everyone.
-public sealed class EndpointPermissionTests
+public sealed class EndpointPermissionTests : IDisposable
 {
+    private readonly ExtensionTables _tables = new();
+
+    public void Dispose() => _tables.Dispose();
+
     // The one route that answers a caller holding no Cove permission. A single value rather than a
     // list, so a second anonymous route fails here instead of being added beside this one.
     private const string AnonymousRoute = "POST /api/extensions/com.alextomas955.whisparrsync/callback";
@@ -105,7 +109,7 @@ public sealed class EndpointPermissionTests
     public async Task TheSceneReadRefusesACallerWithoutTheReadTierAndResolvesNoIdentity()
     {
         var (store, options) = NewStore();
-        var credentials = new RecordingCredentialPort();
+        var credentials = _tables.Credentials;
         var identities = new RecordingCardIdentities();
         var client = new RecordingWhisparrClient();
 
@@ -118,7 +122,6 @@ public sealed class EndpointPermissionTests
 
         Assert.Equal(403, StatusOf(refused));
         Assert.Empty(store.GetKeys);
-        Assert.Equal(0, credentials.Reads);
         Assert.Empty(identities.Resolved);
 
         var answered = await global::WhisparrSync.WhisparrSync.SceneDetailAsync(
@@ -146,7 +149,7 @@ public sealed class EndpointPermissionTests
         string verb)
     {
         var (store, options) = NewStore();
-        var credentials = new RecordingCredentialPort();
+        var credentials = _tables.Credentials;
         var identities = new RecordingCardIdentities();
         var client = new RecordingWhisparrClient();
 
@@ -160,7 +163,6 @@ public sealed class EndpointPermissionTests
 
         Assert.Equal(403, StatusOf(refused));
         Assert.Empty(store.GetKeys);
-        Assert.Equal(0, credentials.Reads);
         Assert.Empty(identities.Resolved);
         Assert.Empty(client.Verbs);
 
@@ -181,7 +183,7 @@ public sealed class EndpointPermissionTests
             instance.Tester(),
             options,
             gate,
-            new RecordingCredentialPort(),
+            _tables.Credentials,
             new NotificationPort(
                 TestWhisparrClient.SourceOf(new RecordingWhisparrClient()), NullLogger<NotificationPort>.Instance),
             TimeProvider.System,
@@ -207,14 +209,13 @@ public sealed class EndpointPermissionTests
     public async Task TheSettingsReadRefusesACallerWithoutTheConfigureTierAndReadsNothing()
     {
         var (store, options) = NewStore();
-        var credentials = new RecordingCredentialPort();
+        var credentials = _tables.Credentials;
 
         var refused = await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), options, credentials, TestCt);
 
         Assert.Equal(403, StatusOf(refused));
         Assert.Empty(store.GetKeys);
-        Assert.Equal(0, credentials.Reads);
 
         var answered = await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
             Configure(), options, credentials, TestCt);
@@ -227,7 +228,7 @@ public sealed class EndpointPermissionTests
     public async Task TheSettingsWriteRefusesACallerWithoutTheConfigureTierAndWritesNothing()
     {
         var (store, options) = NewStore();
-        var credentials = new RecordingCredentialPort();
+        var credentials = _tables.Credentials;
         var save = new WhisparrSyncSettingsSaveRequest(
             new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, "a-key"));
 
@@ -241,21 +242,21 @@ public sealed class EndpointPermissionTests
             TestCt);
 
         Assert.Equal(403, StatusOf(refused));
-        Assert.Empty(credentials.Writes);
+        Assert.Null(_tables.StoredConnection());
         Assert.Equal(0, store.SetCallCount);
 
         var answered = await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
             save, Configure(), options, new OptionsWriteGate(), credentials, TimeProvider.System, TestCt);
 
         Assert.NotEqual(403, StatusOf(answered));
-        Assert.Contains(credentials.Writes, write => write.ApiKey == "a-key");
+        Assert.Equal("a-key", _tables.StoredConnection()?.ApiKey);
     }
 
     private static async Task<IResult> SceneWriteAsync(
         string verb,
         ICurrentPrincipalAccessor principal,
         OptionsStore options,
-        ICredentialPort credentials,
+        CredentialPort credentials,
         IWhisparrClient client,
         ILibraryCardIdentityPort identities)
         => verb switch
@@ -301,7 +302,7 @@ public sealed class EndpointPermissionTests
         };
 
     private static WhisparrAccess Access(
-        OptionsStore options, ICredentialPort credentials, IWhisparrClient client)
+        OptionsStore options, CredentialPort credentials, IWhisparrClient client)
         => new(
             options,
             credentials,

@@ -10,7 +10,7 @@ namespace WhisparrSync.Tests.Whisparr;
 
 // Each emptiness assertion is paired with a send taken through the same double, so an empty log
 // is evidence rather than the only thing the case could report.
-public sealed class RefusalBeforeRequestTests
+public sealed class RefusalBeforeRequestTests : IDisposable
 {
     private const string StatusFixture = "whisparr-v5-5.0.0.320-system-status.json";
     private const string StoredAddress = "http://whisparr:6969";
@@ -20,13 +20,18 @@ public sealed class RefusalBeforeRequestTests
 
     private static readonly DateTimeOffset Midnight = new(2026, 8, 31, 0, 0, 0, TimeSpan.Zero);
 
+    private readonly ExtensionTables _tables = new();
+
+    public void Dispose() => _tables.Dispose();
+
     // The control the other cases rest on: the recorder reports the address and key it sent, not
     // merely that something was sent.
     [Fact]
     public async Task APathThatDoesSendRecordsTheAddressAndKeyItSent()
     {
         var sent = StatusRecordingHandler.AnsweringFixture(StatusFixture);
-        var runner = await RunnerOverAsync(sent, StoredAddress, StoredKey);
+        _tables.Holding(StoredAddress, StoredKey);
+        var runner = await RunnerOverAsync(sent);
 
         var view = await runner.TestStoredAsync(TestCt);
 
@@ -36,28 +41,33 @@ public sealed class RefusalBeforeRequestTests
         Assert.Equal(StoredKey, call.ApiKey);
     }
 
+    // A row with an address and no key is not one a save writes: clearing the key deletes the row.
     [Theory]
-    [InlineData("", null, ConnectionSetting.Address)]
-    [InlineData("", StoredKey, ConnectionSetting.Address)]
-    [InlineData(StoredAddress, null, ConnectionSetting.ApiKey)]
-    public async Task ARefusalTakenBeforeAnythingWasConfiguredSendsNothing(
-        string address, string? apiKey, ConnectionSetting missing)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARefusalTakenBeforeAnythingWasConfiguredSendsNothing(bool keyHeldWithoutAddress)
     {
+        if (keyHeldWithoutAddress)
+        {
+            _tables.Holding("", StoredKey);
+        }
+
         var sent = StatusRecordingHandler.AnsweringFixture(StatusFixture);
-        var runner = await RunnerOverAsync(sent, address, apiKey);
+        var runner = await RunnerOverAsync(sent);
 
         var view = await runner.TestStoredAsync(TestCt);
 
         Assert.Empty(sent.Calls);
         Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
-        Assert.Equal(missing, view.MissingSetting);
+        Assert.Equal(ConnectionSetting.Address, view.MissingSetting);
     }
 
     [Fact]
     public async Task ATransientTestOfAnUnconfiguredPairSendsNothing()
     {
         var sent = StatusRecordingHandler.AnsweringFixture(StatusFixture);
-        var runner = await RunnerOverAsync(sent, StoredAddress, StoredKey);
+        _tables.Holding(StoredAddress, StoredKey);
+        var runner = await RunnerOverAsync(sent);
 
         var view = await runner.TestTransientAsync(" ", " ", TestCt);
 
@@ -77,7 +87,8 @@ public sealed class RefusalBeforeRequestTests
     {
         var unreachable = new RecordingWhisparrClient();
         unreachable.Unreachable.Add(nameof(IWhisparrClient.ReadRootFoldersAsync));
-        var roots = RootPortOver(unreachable, StoredAddress, StoredKey, new MovableClock(Midnight));
+        _tables.Holding(StoredAddress, StoredKey);
+        var roots = RootPortOver(unreachable, new MovableClock(Midnight));
 
         for (var delivery = 0; delivery < Burst; delivery++)
         {
@@ -92,7 +103,7 @@ public sealed class RefusalBeforeRequestTests
     {
         var client = new RecordingWhisparrClient().Answering(
             nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, "[]"));
-        var unconfigured = RootPortOver(client, "", null, new MovableClock(Midnight));
+        var unconfigured = RootPortOver(client, new MovableClock(Midnight));
 
         for (var delivery = 0; delivery < Burst; delivery++)
         {
@@ -101,8 +112,8 @@ public sealed class RefusalBeforeRequestTests
 
         Assert.Empty(client.Notifications);
 
-        var configured = RootPortOver(
-            client, StoredAddress, StoredKey, new MovableClock(Midnight));
+        _tables.Holding(StoredAddress, StoredKey);
+        var configured = RootPortOver(client, new MovableClock(Midnight));
         await configured.ReadAsync(TestCt);
         Assert.Single(client.Notifications);
     }
@@ -115,7 +126,8 @@ public sealed class RefusalBeforeRequestTests
         var unreachable = new RecordingWhisparrClient();
         unreachable.Unreachable.Add(nameof(IWhisparrClient.ReadRootFoldersAsync));
         var clock = new MovableClock(Midnight);
-        var roots = RootPortOver(unreachable, StoredAddress, StoredKey, clock);
+        _tables.Holding(StoredAddress, StoredKey);
+        var roots = RootPortOver(unreachable, clock);
 
         await roots.ReadAsync(TestCt);
         await roots.ReadAsync(TestCt);
@@ -135,8 +147,8 @@ public sealed class RefusalBeforeRequestTests
     {
         var declaring = new RecordingWhisparrClient().Answering(
             nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, "[]"));
-        var roots = RootPortOver(
-            declaring, StoredAddress, StoredKey, new MovableClock(Midnight));
+        _tables.Holding(StoredAddress, StoredKey);
+        var roots = RootPortOver(declaring, new MovableClock(Midnight));
 
         Assert.Empty((await roots.ReadAsync(TestCt))!);
     }
@@ -151,25 +163,12 @@ public sealed class RefusalBeforeRequestTests
 
     // The whole runtime the reported-root read runs through, with the client at the seam every
     // request would leave by.
-    private static ReportedRootPort RootPortOver(
-        IWhisparrClient client, string address, string? apiKey, TimeProvider clock)
-    {
-        var credentials = new RecordingCredentialPort();
-        if (apiKey is null)
-        {
-            credentials.HoldingAddressOnly(address);
-        }
-        else
-        {
-            credentials.Holding(address, apiKey);
-        }
-
-        return new ReportedRootPort(
+    private ReportedRootPort RootPortOver(IWhisparrClient client, TimeProvider clock)
+        => new(
             TestWhisparrClient.SourceOf(client),
-            credentials,
+            _tables.Credentials,
             new ReportedRootCache(clock),
             NullLogger<ReportedRootPort>.Instance);
-    }
 
     private sealed class MovableClock(DateTimeOffset start) : TimeProvider
     {
@@ -180,30 +179,17 @@ public sealed class RefusalBeforeRequestTests
         public void Advance(TimeSpan by) => _now += by;
     }
 
-    private static async Task<ConnectionTestRunner> RunnerOverAsync(
-        StatusRecordingHandler sent,
-        string address,
-        string? apiKey)
+    private async Task<ConnectionTestRunner> RunnerOverAsync(StatusRecordingHandler sent)
     {
         var options = new OptionsStore(new FakeStore());
         await options.SaveAsync(
             new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() }, TestCt);
 
-        var credentials = new RecordingCredentialPort();
-        if (apiKey is null)
-        {
-            credentials.HoldingAddressOnly(address);
-        }
-        else
-        {
-            credentials.Holding(address, apiKey);
-        }
-
         return new ConnectionTestRunner(
             sent.Tester(),
             options,
             new OptionsWriteGate(),
-            credentials,
+            _tables.Credentials,
             new NotificationPort(
                 TestWhisparrClient.SourceOf(new RecordingWhisparrClient().Answering(
                     nameof(IWhisparrClient.ListNotificationsAsync),

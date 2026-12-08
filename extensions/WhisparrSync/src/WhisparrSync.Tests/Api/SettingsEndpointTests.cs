@@ -13,7 +13,7 @@ namespace WhisparrSync.Tests.Api;
 
 // Every case starts from a store and a credential port of its own, so a case that writes cannot
 // change what another one reads.
-public sealed class SettingsEndpointTests
+public sealed class SettingsEndpointTests : IDisposable
 {
     private const string StoredKey = "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f";
     private const string StoredAddress = "http://whisparr:6969";
@@ -22,16 +22,20 @@ public sealed class SettingsEndpointTests
     private static readonly DateTimeOffset Verified = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
+    private readonly ExtensionTables _tables = new();
+
+    public void Dispose() => _tables.Dispose();
+
     // Never verified and verified-then-failed are different answers, so the page can say which it
     // is holding.
     [Fact]
     public async Task AReadAsAConfigureTierCallerAnswersWithTheStoredConnection()
     {
         var (store, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
+        _tables.Holding(StoredAddress, StoredKey);
         var writesBefore = store.SetCallCount;
 
-        var view = await ReadAsync(options, credentials, Configure());
+        var view = await ReadAsync(options, Configure());
 
         Assert.Equal(StoredAddress, view.Connection.Address);
         Assert.True(view.Connection.KeyIsSet);
@@ -45,13 +49,15 @@ public sealed class SettingsEndpointTests
     public async Task AReadHoldingOnlyTheLibraryReadTierIsRefusedAndDisclosesNothing()
     {
         var (store, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
+        _tables.Holding(StoredAddress, StoredKey);
 
         var result = await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), options, credentials, TestCt);
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
+            options,
+            _tables.Credentials,
+            TestCt);
 
         Assert.Equal(403, StatusOf(result));
-        Assert.Equal(0, credentials.Reads);
         Assert.Empty(store.GetKeys);
     }
 
@@ -60,10 +66,10 @@ public sealed class SettingsEndpointTests
     {
         var (_, options) = await SeededAsync();
 
+        _tables.Holding(StoredAddress, StoredKey);
+
         var view = await SaveAsync(
-            options,
-            new RecordingCredentialPort().HoldingAddressOnly(StoredAddress),
-            Saving("http://whisparr-somewhere-else:6969", KeyWriteSignal.Keep, null));
+            options, Saving("http://whisparr-somewhere-else:6969", KeyWriteSignal.Keep, null));
 
         Assert.Equal("http://whisparr-somewhere-else:6969", view.Connection.Address);
         Assert.Null(view.Connection.RecordedVersion);
@@ -80,10 +86,9 @@ public sealed class SettingsEndpointTests
     {
         var (_, options) = await SeededAsync();
 
-        var view = await SaveAsync(
-            options,
-            new RecordingCredentialPort().HoldingAddressOnly(StoredAddress),
-            Saving(address, KeyWriteSignal.Keep, null));
+        _tables.Holding(StoredAddress, StoredKey);
+
+        var view = await SaveAsync(options, Saving(address, KeyWriteSignal.Keep, null));
 
         Assert.Equal("5.0.0.320", view.Connection.RecordedVersion);
         Assert.Equal(Verified, view.Connection.VersionVerifiedAtUtc);
@@ -100,46 +105,36 @@ public sealed class SettingsEndpointTests
     public async Task ASaveCarryingNoKeyKeepsTheStoredOne(KeyWriteSignal signal, string? submitted)
     {
         var (_, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
+        _tables.Holding(StoredAddress, StoredKey);
 
-        var view = await SaveAsync(
-            options,
-            credentials,
-            Saving(StoredAddress, signal, submitted));
+        var view = await SaveAsync(options, Saving(StoredAddress, signal, submitted));
 
         Assert.True(view.Connection.KeyIsSet);
-        Assert.Equal(StoredKey, (await credentials.ReadConnectionAsync(TestCt))?.ApiKey);
-        Assert.All(credentials.Writes, write => Assert.Equal(CredentialWriteKind.Keep, write.Kind));
+        Assert.Equal(StoredKey, _tables.StoredConnection()?.ApiKey);
     }
 
     [Fact]
     public async Task AnExplicitClearRemovesTheStoredKey()
     {
         var (_, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
+        _tables.Holding(StoredAddress, StoredKey);
 
-        var view = await SaveAsync(
-            options,
-            credentials,
-            Saving(StoredAddress, KeyWriteSignal.Clear, null));
+        var view = await SaveAsync(options, Saving(StoredAddress, KeyWriteSignal.Clear, null));
 
         Assert.False(view.Connection.KeyIsSet);
-        Assert.Empty((await credentials.ReadConnectionAsync(TestCt))!.ApiKey);
+        Assert.Null(_tables.StoredConnection());
     }
 
     [Fact]
     public async Task AReplacementIsWrittenAsTheKeyItCarries()
     {
         var (_, options) = await SeededAsync();
-        var credentials = new RecordingCredentialPort();
-
         var view = await SaveAsync(
-            options,
-            credentials,
-            Saving(StoredAddress, KeyWriteSignal.Replace, "a-new-key"));
+            options, Saving(StoredAddress, KeyWriteSignal.Replace, "a-new-key"));
 
         Assert.True(view.Connection.KeyIsSet);
-        Assert.Equal((CredentialWriteKind.Replace, "a-new-key"), Assert.Single(credentials.Writes));
+        Assert.Equal(
+            new WhisparrStoredConnection(StoredAddress, "a-new-key"), _tables.StoredConnection());
     }
 
     // The competing writer is the production secret-position write, which a delivery arriving
@@ -150,12 +145,11 @@ public sealed class SettingsEndpointTests
     {
         var (_, options) = await SeededAsync();
         using var gate = new OptionsWriteGate();
-        var credentials = new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
+        _tables.Holding(StoredAddress, StoredKey);
 
         var view = await RegisterAsync(
             options,
             gate,
-            credentials,
             DeliveringDuringTheCreate(options, gate, CallbackSecretPosition.Address));
 
         // The blob first, then the answer: a handler that stored both and still answered from its
@@ -193,10 +187,11 @@ public sealed class SettingsEndpointTests
                 new CoveConfiguration { Auth = { Enabled = enabled } }, new OwnerUsers(ownerExists))
             : new HostLockdownPort(null, null);
 
+        _tables.Holding(StoredAddress, StoredKey);
+
         var view = await RegisterAsync(
             options,
             gate,
-            new RecordingCredentialPort().Holding(StoredAddress, StoredKey),
             DeliveringDuringTheCreate(options, gate, CallbackSecretPosition.OutOfBand),
             lockdown);
 
@@ -215,31 +210,31 @@ public sealed class SettingsEndpointTests
     private static T ValueOf<T>(IResult result)
         => Assert.IsType<T>(Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(result)).Value);
 
-    private static async Task<WhisparrSyncSettingsView> ReadAsync(
-        OptionsStore options, RecordingCredentialPort credentials, FakePrincipalAccessor principal)
+    private async Task<WhisparrSyncSettingsView> ReadAsync(
+        OptionsStore options, FakePrincipalAccessor principal)
         => ValueOf<WhisparrSyncSettingsView>(
-            await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(principal, options, credentials, TestCt));
+            await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
+                principal, options, _tables.Credentials, TestCt));
 
     private static WhisparrSyncSettingsSaveRequest Saving(
         string address, KeyWriteSignal signal, string? apiKey)
         => new(new WhisparrSyncConnectionSaveRequest(address, signal, apiKey));
 
-    private static async Task<WhisparrSyncSettingsView> SaveAsync(
-        OptionsStore options, RecordingCredentialPort credentials, WhisparrSyncSettingsSaveRequest request)
+    private async Task<WhisparrSyncSettingsView> SaveAsync(
+        OptionsStore options, WhisparrSyncSettingsSaveRequest request)
         => ValueOf<WhisparrSyncSettingsView>(
             await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
                 request,
                 Configure(),
                 options,
                 new OptionsWriteGate(),
-                credentials,
+                _tables.Credentials,
                 new FixedClock(Now),
                 TestCt));
 
-    private static async Task<CallbackView> RegisterAsync(
+    private async Task<CallbackView> RegisterAsync(
         OptionsStore options,
         OptionsWriteGate gate,
-        RecordingCredentialPort credentials,
         NotificationPort notifications,
         HostLockdownPort? lockdown = null)
         => ValueOf<CallbackView>(
@@ -250,12 +245,12 @@ public sealed class SettingsEndpointTests
                 ExtensionId,
                 new CallbackAddressing(
                     options,
-                    new MintedSecretPort(),
+                    _tables.Secrets,
                     lockdown ?? new HostLockdownPort(null, null),
                     new FixedClock(Now)),
                 new CallbackRegistering(
                     gate,
-                    credentials,
+                    _tables.Credentials,
                     notifications,
                     new RegistrationGate()),
                 TestCt));

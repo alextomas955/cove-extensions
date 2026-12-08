@@ -78,21 +78,9 @@ public static class CallbackSecret
 /// The secret lives beside the API key, in a table this extension owns, rather than in the options
 /// blob: Cove's bulk extension-data route returns an extension's stored values whole.
 /// </remarks>
-public interface ICallbackSecretPort
+internal sealed class CallbackSecretPort(DbContext db, ILogger<CallbackSecretPort> log)
 {
     /// <summary>The stored secret, or null when none has been minted.</summary>
-    Task<string?> ReadAsync(CancellationToken ct);
-
-    /// <summary>The stored secret, minting and storing one when none is held.</summary>
-    /// <remarks>
-    /// Returns the secret stored after the call, which is the one already there when a concurrent
-    /// caller won the insert.
-    /// </remarks>
-    Task<string> EnsureAsync(DateTimeOffset nowUtc, CancellationToken ct);
-}
-
-internal sealed class CallbackSecretPort(DbContext db, ILogger<CallbackSecretPort> log) : ICallbackSecretPort
-{
     public async Task<string?> ReadAsync(CancellationToken ct)
     {
         var row = await db.Set<WhisparrSecretEntity>()
@@ -103,6 +91,11 @@ internal sealed class CallbackSecretPort(DbContext db, ILogger<CallbackSecretPor
         return row?.Secret;
     }
 
+    /// <summary>The stored secret, minting and storing one when none is held.</summary>
+    /// <remarks>
+    /// Returns the secret stored after the call, which is the one already there when a concurrent
+    /// caller won the insert.
+    /// </remarks>
     public async Task<string> EnsureAsync(DateTimeOffset nowUtc, CancellationToken ct)
     {
         if (await ReadAsync(ct).ConfigureAwait(false) is { } held)

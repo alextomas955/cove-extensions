@@ -92,7 +92,7 @@ internal sealed class ReportedRootCache(TimeProvider clock)
 /// </remarks>
 internal sealed class ReportedRootPort(
     WhisparrClientSource instances,
-    ICredentialPort credentials,
+    CredentialPort credentials,
     ReportedRootCache cache,
     ILogger<ReportedRootPort> log)
 {

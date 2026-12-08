@@ -504,7 +504,7 @@ public sealed class BackgroundLifecycleTests
         return new BackstopPass(
             new WhisparrAccess(
                 options,
-                new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
+                ExtensionTables.HoldingTheTestInstance(),
                 TestWhisparrClient.SourceOf(instance),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance),

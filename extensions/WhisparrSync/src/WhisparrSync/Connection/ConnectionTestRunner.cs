@@ -12,7 +12,7 @@ internal sealed class ConnectionTestRunner(
     ConnectionTester tester,
     OptionsStore options,
     OptionsWriteGate gate,
-    ICredentialPort credentials,
+    CredentialPort credentials,
     NotificationPort notifications,
     TimeProvider clock,
     ILogger<ConnectionTestRunner> log)

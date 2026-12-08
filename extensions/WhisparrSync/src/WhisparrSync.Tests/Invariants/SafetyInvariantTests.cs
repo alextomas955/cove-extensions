@@ -124,7 +124,7 @@ public sealed class SafetyInvariantTests
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
     public async Task AWholeIngestAndABackstopPassLeaveOnlyReadClassCallsBehind()
     {
-        var ingest = new Ingest();
+        using var ingest = new Ingest();
 
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(Ingest.ReportedPath));
         Assert.Equal(
@@ -170,7 +170,7 @@ public sealed class SafetyInvariantTests
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
     public async Task AnIngestThatRegisteredNothingStillSendsOnlyReadClassCalls()
     {
-        var ingest = new Ingest();
+        using var ingest = new Ingest();
 
         Assert.Equal(ImportOutcome.RefusedNotFound, await ingest.DeliverAsync(Ingest.PathOnNoDisk));
         Assert.Equal(
@@ -190,7 +190,7 @@ public sealed class SafetyInvariantTests
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
     public async Task ReplayingOneDeliveryMutatesNoPathAndCreatesNothingTheSecondTime()
     {
-        var ingest = new Ingest();
+        using var ingest = new Ingest();
 
         Assert.Equal(
             ImportOutcome.Imported, await ingest.DeliverAsync(Ingest.ReportedPath, Ingest.RemoteId));
@@ -286,7 +286,7 @@ public sealed class SafetyInvariantTests
     // The whole ingest path over doubles, with one recorder at the outbound seam. The reported-root
     // read, the ingest core and the backstop pass are the shipped types, so every request they make
     // leaves through the one recorded client.
-    private sealed class Ingest
+    private sealed class Ingest : IDisposable
     {
         public const string ApiKey = "5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f";
         public const string RemoteId = "e1a5c0d2-0000-4000-8000-000000000008";
@@ -321,8 +321,7 @@ public sealed class SafetyInvariantTests
         private readonly OptionsStore _options;
         private readonly FollowUpScanCoalescer _followUp;
         private readonly ReportedRootPort _reportedRoots;
-        private readonly ICredentialPort _credentials =
-            new RecordingCredentialPort().Holding(Address, ApiKey);
+        private readonly ExtensionTables _tables = new ExtensionTables().Holding(Address, ApiKey);
 
         public Ingest()
         {
@@ -355,7 +354,7 @@ public sealed class SafetyInvariantTests
             _followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
             _reportedRoots = new ReportedRootPort(
                 TestWhisparrClient.SourceOf(Client),
-                _credentials,
+                _tables.Credentials,
                 new ReportedRootCache(clock),
                 NullLogger<ReportedRootPort>.Instance);
         }
@@ -388,11 +387,13 @@ public sealed class SafetyInvariantTests
         // The one gate every write in a case goes through, as the container has it.
         public OptionsWriteGate Gate { get; } = new();
 
+        public void Dispose() => _tables.Dispose();
+
         public Task<BackstopPassResult> BackstopAsync()
             => new BackstopPass(
                     new WhisparrAccess(
                         _options,
-                        _credentials,
+                        _tables.NewCredentials(),
                         TestWhisparrClient.SourceOf(Client),
                         new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                         NullLogger.Instance),

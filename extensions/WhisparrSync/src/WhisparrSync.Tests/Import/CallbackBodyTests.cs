@@ -15,9 +15,13 @@ namespace WhisparrSync.Tests.Import;
 // This is the one route Cove admits without a permission, so every assertion here is about what a
 // caller who has not authenticated can reach. The ingest is the real one, so a path that hands the
 // recording library nothing registered nothing.
-public sealed class CallbackBodyTests
+public sealed class CallbackBodyTests : IDisposable
 {
     private const string StoredSecret = "the-stored-secret";
+
+    private readonly ExtensionTables _tables = new ExtensionTables().HoldingSecret(StoredSecret);
+
+    public void Dispose() => _tables.Dispose();
     private const string DeliveredPath =
         "/data/lib2/moved-scene/2013-06-10 - La Pequena Fugitiva.mp4";
 
@@ -174,7 +178,7 @@ public sealed class CallbackBodyTests
             Request(new WatchedStream(Captured()), StoredSecret),
             library,
             options,
-            new RecordingCredentialPort());
+            _tables.Credentials);
 
         Assert.Equal(200, StatusOf(answered));
         Assert.Equal((DeliveredPath, (int?)null), Assert.Single(library.Imported));
@@ -202,11 +206,11 @@ public sealed class CallbackBodyTests
         return options;
     }
 
-    private static async Task<IResult> CallbackAsync(
+    private async Task<IResult> CallbackAsync(
         HttpContext http,
         RecordingLibrary library,
         OptionsStore? options = null,
-        RecordingCredentialPort? credentials = null)
+        CredentialPort? credentials = null)
     {
         await using var services = Container(library, options, credentials);
         return await global::WhisparrSync.WhisparrSync.CallbackAsync(
@@ -219,16 +223,16 @@ public sealed class CallbackBodyTests
     // the library spell alike.
     private static RecordingLibrary Library() => new(reached: true, ["/data"]);
 
-    private static ServiceProvider Container(
+    private ServiceProvider Container(
         RecordingLibrary library,
         OptionsStore? options = null,
-        RecordingCredentialPort? credentials = null)
+        CredentialPort? credentials = null)
         => new ServiceCollection()
-            .AddScoped<ICallbackSecretPort>(_ => new StoredSecretPort())
+            .AddScoped(_ => _tables.Secrets)
             .AddScoped(_ => options ?? new OptionsStore(new FakeStore()))
             .AddScoped(services => new WhisparrAccess(
                 services.GetRequiredService<OptionsStore>(),
-                credentials ?? new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
+                credentials ?? ExtensionTables.HoldingTheTestInstance(),
                 TestWhisparrClient.SourceOf(new RecordingWhisparrClient().ReadingStashDb()),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance))
@@ -322,13 +326,5 @@ public sealed class CallbackBodyTests
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    }
-
-    private sealed class StoredSecretPort : ICallbackSecretPort
-    {
-        public Task<string?> ReadAsync(CancellationToken ct) => Task.FromResult<string?>(StoredSecret);
-
-        public Task<string> EnsureAsync(DateTimeOffset nowUtc, CancellationToken ct)
-            => Task.FromResult(StoredSecret);
     }
 }

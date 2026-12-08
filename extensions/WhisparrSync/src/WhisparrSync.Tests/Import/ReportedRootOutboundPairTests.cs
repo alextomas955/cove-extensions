@@ -8,21 +8,24 @@ namespace WhisparrSync.Tests.Import;
 
 // The address and the key are one row, and that row is the only place either is stored. A root read
 // binds to the pair it holds, so it cannot present one instance's key to another.
-public sealed class ReportedRootOutboundPairTests
+public sealed class ReportedRootOutboundPairTests : IDisposable
 {
     private const string MovedAddress = "http://whisparr-elsewhere:6969";
     private const string MovedKey = "2a4a2a4a2a4a2a4a2a4a2a4a2a4a2a4a";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
+    private readonly ExtensionTables _tables = new();
+
+    public void Dispose() => _tables.Dispose();
+
     [Fact]
     public async Task TheRootReadBindsToTheAddressHeldBesideTheKeyItSends()
     {
         var instances = Recording();
-        var credentials = new RecordingCredentialPort()
-            .Holding(MovedAddress, MovedKey);
+        _tables.Holding(MovedAddress, MovedKey);
 
-        await ReadRootsAsync(credentials, instances);
+        await ReadRootsAsync(instances);
 
         var binding = Assert.Single(instances.Bindings);
         Assert.True(ConnectionTester.IsSameAddress(MovedAddress, binding.BaseAddress.ToString()));
@@ -34,9 +37,9 @@ public sealed class ReportedRootOutboundPairTests
     public async Task ARowCarryingNoAddressReachesNothing()
     {
         var instances = Recording();
-        var credentials = new RecordingCredentialPort().Holding(MovedKey);
+        _tables.Holding("", MovedKey);
 
-        await ReadRootsAsync(credentials, instances);
+        await ReadRootsAsync(instances);
 
         Assert.Empty(instances.Bindings);
     }
@@ -45,12 +48,11 @@ public sealed class ReportedRootOutboundPairTests
         => new(new RecordingWhisparrClient().Answering(
             nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, "[]")));
 
-    private static async Task ReadRootsAsync(
-        ICredentialPort credentials, RecordingClientSource instances)
+    private async Task ReadRootsAsync(RecordingClientSource instances)
     {
         await new ReportedRootPort(
                 instances.Bound,
-                credentials,
+                _tables.Credentials,
                 new ReportedRootCache(TimeProvider.System),
                 NullLogger<ReportedRootPort>.Instance)
             .ReadAsync(TestCt);

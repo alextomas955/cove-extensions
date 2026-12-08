@@ -14,7 +14,7 @@ namespace WhisparrSync.Tests.Api;
 // A registration writes this product's callback secret into the instance it reaches. The address
 // and the key are two writes in two stores, so a registration reading one from either side of a
 // save that moved both would plant the secret at the instance the user is moving away from.
-public sealed class CallbackOutboundPairTests
+public sealed class CallbackOutboundPairTests : IDisposable
 {
     private const string StoredAddress = "http://whisparr:6969";
     private const string MovedAddress = "http://whisparr-elsewhere:6969";
@@ -26,16 +26,19 @@ public sealed class CallbackOutboundPairTests
 
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
+    private readonly ExtensionTables _tables = new();
+
+    public void Dispose() => _tables.Dispose();
+
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task TheRegistrationBindsToTheAddressHeldBesideTheKeyItSends()
     {
         var instance = new Instance();
-        var credentials = new RecordingCredentialPort()
-            .Holding(MovedAddress, MovedKey);
+        _tables.Holding(MovedAddress, MovedKey);
 
-        await RegisterCallbackAsync(credentials, instance);
+        await RegisterCallbackAsync(instance);
 
         Assert.Contains(nameof(IWhisparrClient.CreateNotificationAsync), instance.Client.Verbs);
         Assert.All(instance.Factory.Bindings, sent =>
@@ -51,23 +54,10 @@ public sealed class CallbackOutboundPairTests
     public async Task ARowCarryingNoAddressRegistersNothing()
     {
         var instance = new Instance();
-        var credentials = new RecordingCredentialPort().Holding(MovedKey);
+        _tables.Holding("", MovedKey);
 
-        await RegisterCallbackAsync(credentials, instance);
+        await RegisterCallbackAsync(instance);
 
-        Assert.Empty(instance.Client.Verbs);
-    }
-
-    [Fact]
-    public async Task AConnectionWithNoKeyNamesTheKeyAndRegistersNothing()
-    {
-        var instance = new Instance();
-
-        var view = await RegisterCallbackAsync(
-            new RecordingCredentialPort().HoldingAddressOnly(StoredAddress),
-            instance);
-
-        Assert.Equal(ConnectionSetting.ApiKey, view.MissingSetting);
         Assert.Empty(instance.Client.Verbs);
     }
 
@@ -75,11 +65,9 @@ public sealed class CallbackOutboundPairTests
     public async Task TheRegisteredAddressCarriesNoneOfTheCredentialsTheEditedOneDid()
     {
         var instance = new Instance();
-        var credentials = new RecordingCredentialPort()
-            .Holding(MovedAddress, MovedKey);
+        _tables.Holding(MovedAddress, MovedKey);
 
-        await RegisterCallbackAsync(
-            credentials, instance, "http://someone:hunter2@cove.example:8080");
+        await RegisterCallbackAsync(instance, "http://someone:hunter2@cove.example:8080");
 
         var created = Assert.Single(
             instance.Client.Notifications,
@@ -94,15 +82,11 @@ public sealed class CallbackOutboundPairTests
     public async Task ARegistrationWhoseAddressMovedUnderTheCallRecordsNoStatus()
     {
         var options = new OptionsStore(new FakeStore());
-        var credentials = new RecordingCredentialPort()
-            .Holding(StoredAddress, MovedKey);
-        var instance = new Instance(_ =>
-        {
-            credentials.Holding(MovedAddress, MovedKey);
-            return Task.CompletedTask;
-        });
+        _tables.Holding(StoredAddress, MovedKey);
+        var instance = new Instance(
+            ct => _tables.Credentials.ApplyAsync(CredentialWrite.Keep, MovedAddress, Now, ct));
 
-        await RegisterCallbackAsync(credentials, instance, options: options);
+        await RegisterCallbackAsync(instance, options: options);
 
         Assert.Contains(nameof(IWhisparrClient.CreateNotificationAsync), instance.Client.Verbs);
         var stored = (await options.LoadAsync(TestCt)).Connection;
@@ -114,17 +98,15 @@ public sealed class CallbackOutboundPairTests
     public async Task ARegistrationTheRowStillNamesRecordsItsStatus()
     {
         var options = new OptionsStore(new FakeStore());
-        var credentials = new RecordingCredentialPort()
-            .Holding(StoredAddress, MovedKey);
+        _tables.Holding(StoredAddress, MovedKey);
 
-        await RegisterCallbackAsync(credentials, new Instance(), options: options);
+        await RegisterCallbackAsync(new Instance(), options: options);
 
         var stored = (await options.LoadAsync(TestCt)).Connection;
         Assert.Equal(RegistrationStatus.Registered, stored!.CallbackRegistration);
     }
 
-    private static async Task<CallbackView> RegisterCallbackAsync(
-        ICredentialPort credentials,
+    private async Task<CallbackView> RegisterCallbackAsync(
         Instance instance,
         string? editedAddress = null,
         OptionsStore? options = null)
@@ -144,12 +126,12 @@ public sealed class CallbackOutboundPairTests
                 ExtensionId,
                 new CallbackAddressing(
                     options,
-                    new MintedSecretPort(),
+                    _tables.Secrets,
                     new HostLockdownPort(null, null),
                     new FixedClock(Now)),
                 new CallbackRegistering(
                     gate,
-                    credentials,
+                    _tables.Credentials,
                     new NotificationPort(instance.Factory.Bound, NullLogger<NotificationPort>.Instance),
                     registrations),
                 TestCt));

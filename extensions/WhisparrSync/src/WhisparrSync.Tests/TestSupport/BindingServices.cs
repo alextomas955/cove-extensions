@@ -28,8 +28,8 @@ internal static class BindingServices
         services.AddSingleton<LibraryStatusPort>(_ => null!);
         services.AddSingleton<ILibraryCardIdentityPort>(_ => null!);
         services.AddSingleton<SyncPreviewCache>(_ => null!);
-        services.AddSingleton<ICredentialPort>(_ => null!);
-        services.AddSingleton<ICallbackSecretPort>(_ => null!);
+        services.AddSingleton<CredentialPort>(_ => null!);
+        services.AddSingleton<CallbackSecretPort>(_ => null!);
         services.AddSingleton<ProviderEndpointPort>(_ => null!);
         services.AddSingleton<MissingPagePlanner>(_ => null!);
         services.AddSingleton<OptionsStore>(_ => null!);

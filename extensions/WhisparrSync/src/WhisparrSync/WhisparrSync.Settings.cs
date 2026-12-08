@@ -32,7 +32,7 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
         endpoints.MapGet(SettingsRoute,
-            (ICurrentPrincipalAccessor principal, OptionsStore options, ICredentialPort credentials,
+            (ICurrentPrincipalAccessor principal, OptionsStore options, CredentialPort credentials,
              CancellationToken ct)
                 => ReadSettingsAsync(principal, options, credentials, ct))
             .WithName("WhisparrSyncGetSettings")
@@ -41,7 +41,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(SettingsRoute,
             (WhisparrSyncSettingsSaveRequest request, ICurrentPrincipalAccessor principal,
-             OptionsStore options, OptionsWriteGate gate, ICredentialPort credentials,
+             OptionsStore options, OptionsWriteGate gate, CredentialPort credentials,
              TimeProvider clock, CancellationToken ct)
                 => SaveSettingsAsync(request, principal, options, gate, credentials, clock, ct))
             .WithName("WhisparrSyncSaveSettings")
@@ -113,7 +113,7 @@ public sealed partial class WhisparrSync
     internal static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> ReadSettingsAsync(
         ICurrentPrincipalAccessor principal,
         OptionsStore options,
-        ICredentialPort credentials,
+        CredentialPort credentials,
         CancellationToken ct)
         => HasConfigurePermission(principal)
             ? TypedResults.Ok(
@@ -127,7 +127,7 @@ public sealed partial class WhisparrSync
         ICurrentPrincipalAccessor principal,
         OptionsStore options,
         OptionsWriteGate gate,
-        ICredentialPort credentials,
+        CredentialPort credentials,
         TimeProvider clock,
         CancellationToken ct)
     {
@@ -303,7 +303,7 @@ public sealed partial class WhisparrSync
             StringComparison.Ordinal);
 
     private static async Task<WhisparrSyncSettingsView> ProjectSettingsAsync(
-        WhisparrSyncOptions stored, ICredentialPort credentials, CancellationToken ct)
+        WhisparrSyncOptions stored, CredentialPort credentials, CancellationToken ct)
     {
         return SettingsProjector.ToView(
             stored, await credentials.ReadConnectionAsync(ct).ConfigureAwait(false));

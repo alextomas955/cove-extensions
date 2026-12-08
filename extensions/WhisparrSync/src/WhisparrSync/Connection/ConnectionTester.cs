@@ -81,7 +81,7 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
     internal static Task<WhisparrSyncOptions> FoldCheckingAddressAsync(
         OptionsWriteGate gate,
         OptionsStore options,
-        ICredentialPort credentials,
+        CredentialPort credentials,
         string? probedAddress,
         Func<WhisparrSyncOptions, bool, WhisparrSyncOptions> fold,
         CancellationToken ct)

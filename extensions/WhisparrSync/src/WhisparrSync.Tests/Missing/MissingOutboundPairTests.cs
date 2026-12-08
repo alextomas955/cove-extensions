@@ -12,19 +12,25 @@ namespace WhisparrSync.Tests.Missing;
 
 // The address and the key are one row, and that row is the only place either is stored. A page
 // binds to the pair it holds, so it cannot present one instance's key to another.
-public sealed class MissingOutboundPairTests
+public sealed class MissingOutboundPairTests : IDisposable
 {
     private const string MovedAddress = "http://whisparr-elsewhere:6969";
     private const string MovedKey = "1f3f1f3f1f3f1f3f1f3f1f3f1f3f1f3f";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
+    private readonly ExtensionTables _tables = new();
+
+    public void Dispose() => _tables.Dispose();
+
     [Fact]
     public async Task ThePageBindsToTheAddressHeldBesideTheKeyItSends()
     {
         var instances = Recording();
 
-        await ReadPageAsync(MovedRow(), instances);
+        _tables.Holding(MovedAddress, MovedKey);
+
+        await ReadPageAsync(instances);
 
         // The source read and the page read each bind, and both bind to the moved row.
         Assert.Equal(2, instances.Bindings.Count);
@@ -41,21 +47,17 @@ public sealed class MissingOutboundPairTests
     public async Task ARowCarryingNoAddressReachesNothing()
     {
         var instances = Recording();
-        var credentials = new RecordingCredentialPort().Holding(MovedKey);
+        _tables.Holding("", MovedKey);
 
-        await ReadPageAsync(credentials, instances);
+        await ReadPageAsync(instances);
 
         Assert.Empty(instances.Bindings);
     }
 
-    private static RecordingCredentialPort MovedRow()
-        => new RecordingCredentialPort().Holding(MovedAddress, MovedKey);
-
     private static RecordingClientSource Recording()
         => new(new RecordingWhisparrClient().ReadingStashDb());
 
-    private static async Task ReadPageAsync(
-        ICredentialPort credentials, RecordingClientSource instances)
+    private async Task ReadPageAsync(RecordingClientSource instances)
     {
         var options = new OptionsStore(new FakeStore());
         await options.SaveAsync(
@@ -68,7 +70,7 @@ public sealed class MissingOutboundPairTests
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             new WhisparrAccess(
                 options,
-                credentials,
+                _tables.Credentials,
                 instances.Bound,
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance),

@@ -18,11 +18,11 @@ internal static class OutboundPair
     // Null rather than a binding over an empty pair, so an unconfigured connection reaches nothing
     // that could make a request.
     internal static async Task<WhisparrBinding?> BindingAsync(
-        ICredentialPort credentials, CancellationToken ct)
+        CredentialPort credentials, CancellationToken ct)
         => (await ResolveAsync(credentials, ct).ConfigureAwait(false)).Binding;
 
     internal static async Task<OutboundResolution> ResolveAsync(
-        ICredentialPort credentials, CancellationToken ct)
+        CredentialPort credentials, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(credentials);
 

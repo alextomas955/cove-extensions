@@ -76,7 +76,7 @@ public sealed partial class WhisparrSync
         var authenticated = presented is not null
             && await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
             {
-                var stored = await services.GetRequiredService<ICallbackSecretPort>()
+                var stored = await services.GetRequiredService<CallbackSecretPort>()
                     .ReadAsync(ct)
                     .ConfigureAwait(false);
                 return CallbackSecret.Matches(stored, presented.Value);
