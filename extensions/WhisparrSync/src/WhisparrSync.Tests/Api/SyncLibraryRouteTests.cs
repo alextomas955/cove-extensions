@@ -184,7 +184,6 @@ public sealed class SyncLibraryRouteTests
             CultureInfo.InvariantCulture,
             $$"""[{"id":{{HeldSceneId}},"foreignId":"{{SecondScene}}","monitored":false}]""");
 
-    // A host whose instance takes every scene it is offered.
     // Registering a scene and linking its file are one gesture: a run that registered and stopped leaves every entry reading as missing while the reader owns the file.
     [Fact]
     public async Task TheRunLinksTheFilesItOwnsOnceItHasRegisteredThem()
@@ -256,6 +255,7 @@ public sealed class SyncLibraryRouteTests
                 call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync)));
     }
 
+    // A host whose instance takes every scene it is offered.
     private static async Task<MonitorHost> HoldingHost()
     {
         var host = await MonitorHost.CreateAsync();
