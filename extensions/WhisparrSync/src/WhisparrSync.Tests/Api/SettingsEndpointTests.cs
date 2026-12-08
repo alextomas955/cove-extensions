@@ -263,7 +263,7 @@ public sealed class SettingsEndpointTests
                         CoveOrigin + "/api/extensions/" + ExtensionId + "/callback"),
                     ct => global::WhisparrSync.WhisparrSync.RecordSecretPositionAsync(
                         options, gate, position, ct))),
-            NullLogger.Instance);
+            NullLogger<NotificationPort>.Instance);
 
     // A connection that has been tested once.
     private static async Task<(FakeStore Store, OptionsStore Options)> SeededAsync()

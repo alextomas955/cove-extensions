@@ -95,7 +95,7 @@ public interface ICallbackSecretPort
     Task<string> EnsureAsync(DateTimeOffset nowUtc, CancellationToken ct);
 }
 
-internal sealed class CallbackSecretPort(DbContext db, ILogger log) : ICallbackSecretPort
+internal sealed class CallbackSecretPort(DbContext db, ILogger<CallbackSecretPort> log) : ICallbackSecretPort
 {
     public async Task<string?> ReadAsync(CancellationToken ct)
     {

@@ -76,7 +76,7 @@ public sealed class FollowUpScanCoalescerTests
     {
         var library = new RecordingLibrary(reached: true, ["/data"]);
         var clock = new MovableClock(Start);
-        var followUp = new FollowUpScanCoalescer(clock, NullLogger.Instance);
+        var followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
 
         for (var file = 0; file < FollowUpScanCoalescer.PendingCeiling; file++)
         {
@@ -98,7 +98,7 @@ public sealed class FollowUpScanCoalescerTests
     {
         var library = new RecordingLibrary(reached: true, ["/data"]);
         var clock = new MovableClock(Start);
-        var followUp = new FollowUpScanCoalescer(clock, NullLogger.Instance);
+        var followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
 
         followUp.NoteImported("/data/first.mp4", library);
         followUp.Flush(library);
@@ -184,7 +184,7 @@ public sealed class FollowUpScanCoalescerTests
 
         public StubPaths Paths { get; } = new();
 
-        public FollowUpScanCoalescer FollowUp => _followUp ??= new(Clock, NullLogger.Instance);
+        public FollowUpScanCoalescer FollowUp => _followUp ??= new(Clock, NullLogger<FollowUpScanCoalescer>.Instance);
 
         private FollowUpScanCoalescer? _followUp;
 
@@ -229,7 +229,7 @@ public sealed class FollowUpScanCoalescerTests
         public void Advance(TimeSpan by) => _now += by;
     }
 
-    private sealed class CountingLogger : ILogger
+    private sealed class CountingLogger : ILogger<FollowUpScanCoalescer>
     {
         private const int BatchDroppedEventId = 2109;
         private const int ScanUnavailableEventId = 2110;

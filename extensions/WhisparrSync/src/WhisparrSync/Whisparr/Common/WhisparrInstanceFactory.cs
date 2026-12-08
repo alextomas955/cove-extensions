@@ -15,7 +15,7 @@ public interface IWhisparrInstanceFactory
 
 // An instance is cheap, holding no connection and no buffer; the transport it sends through is the
 // registered one.
-internal sealed class WhisparrInstanceFactory(WhisparrTransport transport, ILogger log)
+internal sealed class WhisparrInstanceFactory(WhisparrTransport transport, ILogger<WhisparrInstanceFactory> log)
     : IWhisparrInstanceFactory
 {
     public IWhisparrClient Bound(WhisparrBinding binding)

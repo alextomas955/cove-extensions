@@ -232,7 +232,7 @@ public sealed class CallbackBodyTests
                 new FixedInstanceFactory(new RecordingWhisparrClient().ReadingStashDb()),
                 NullLogger.Instance)
             {
-                Sources = new MetadataSourcePort(NullLogger.Instance),
+                Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
             })
             .AddSingleton<OptionsWriteGate>()
             .AddScoped(services => new ImportCore(
@@ -242,7 +242,7 @@ public sealed class CallbackBodyTests
                 new OptionsWriting(
                     services.GetRequiredService<OptionsStore>(),
                     services.GetRequiredService<OptionsWriteGate>()),
-                new FollowUpScanCoalescer(TimeProvider.System, NullLogger.Instance),
+                new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
                 TimeProvider.System,
                 NullLogger.Instance))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });

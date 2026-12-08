@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Whisparr;
 
@@ -17,30 +16,28 @@ internal static class TestWhisparrClient
     public static IWhisparrClient Over(
         HttpClient http,
         HttpMessageHandler? handler = null,
-        ILogger? log = null,
         Uri? baseAddress = null,
         string? apiKey = null)
-        => FactoryOver(http, handler, log)
+        => FactoryOver(http, handler)
             .Bound(new WhisparrBinding(baseAddress ?? Instance, apiKey ?? ApiKey));
 
     public static IWhisparrClient Over(
         HttpMessageHandler handler,
-        ILogger? log = null,
         Uri? baseAddress = null,
         string? apiKey = null)
     {
         var http = new HttpClient(handler);
         WhisparrTransport.Configure(http);
-        return Over(http, handler, log, baseAddress, apiKey);
+        return Over(http, handler, baseAddress, apiKey);
     }
 
     public static WhisparrInstanceFactory FactoryOver(
-        HttpClient http, HttpMessageHandler? handler = null, ILogger? log = null)
-        => new(TransportOver(http, handler, log), log ?? NullLogger.Instance);
+        HttpClient http, HttpMessageHandler? handler = null)
+        => new(TransportOver(http, handler), NullLogger<WhisparrInstanceFactory>.Instance);
 
     public static WhisparrTransport TransportOver(
-        HttpClient http, HttpMessageHandler? handler = null, ILogger? log = null)
-        => new(http, GatewayOver(handler), log ?? NullLogger.Instance);
+        HttpClient http, HttpMessageHandler? handler = null)
+        => new(http, GatewayOver(handler), NullLogger<WhisparrTransport>.Instance);
 
     private static WhisparrGateway GatewayOver(HttpMessageHandler? handler)
     {

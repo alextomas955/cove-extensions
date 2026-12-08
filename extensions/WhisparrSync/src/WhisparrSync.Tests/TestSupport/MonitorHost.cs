@@ -104,7 +104,7 @@ internal sealed class MonitorHost : IAsyncDisposable
 
     // Held per host, as the shipped registration holds one per process, so a locked answer read by
     // one request is the one every later request in the case reads.
-    public MetadataSourcePort Sources { get; } = new(NullLogger.Instance);
+    public MetadataSourcePort Sources { get; } = new(NullLogger<MetadataSourcePort>.Instance);
 
     public RecordingAuthorizationService Authz { get; } = new();
 
@@ -235,7 +235,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 resolved.GetRequiredService<IWhisparrInstanceFactory>(),
                 credentials,
                 new ReportedRootCache(TimeProvider.System),
-                NullLogger.Instance));
+                NullLogger<ReportedRootPort>.Instance));
         builder.Services.AddSingleton(
             resolved => new FolderAddressPort(
                 host.SampleFiles,
@@ -296,7 +296,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton<IHostLockdownPort>(new Lockdown(false));
         builder.Services.AddSingleton(
             services => new NotificationPort(
-                services.GetRequiredService<IWhisparrInstanceFactory>(), NullLogger.Instance));
+                services.GetRequiredService<IWhisparrInstanceFactory>(), NullLogger<NotificationPort>.Instance));
         builder.Services.AddSingleton(new RegistrationGate());
 
         // The bundles the route lambdas take. Built from the same instances registered above, so a

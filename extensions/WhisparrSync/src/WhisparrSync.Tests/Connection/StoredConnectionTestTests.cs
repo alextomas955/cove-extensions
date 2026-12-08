@@ -200,7 +200,7 @@ public sealed class StoredConnectionTestTests
                 options,
                 gate,
                 KeyPort(),
-                new NotificationPort(Listing(Registered), NullLogger.Instance),
+                new NotificationPort(Listing(Registered), NullLogger<NotificationPort>.Instance),
                 new FixedClock(Now),
                 NullLogger<ConnectionTestRunner>.Instance)
             .TestStoredAsync(TestCt);
@@ -434,7 +434,7 @@ public sealed class StoredConnectionTestTests
             options,
             new OptionsWriteGate(),
             credentials,
-            new NotificationPort(notifications ?? Listing(Registered), NullLogger.Instance),
+            new NotificationPort(notifications ?? Listing(Registered), NullLogger<NotificationPort>.Instance),
             new FixedClock(Now),
             log ?? NullLogger<ConnectionTestRunner>.Instance);
 

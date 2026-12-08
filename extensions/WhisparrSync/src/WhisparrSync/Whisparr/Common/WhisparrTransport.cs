@@ -9,7 +9,7 @@ namespace WhisparrSync.Whisparr;
 
 // What every outbound request crosses. The bounds live here as one set, so an attempt's timeout, its
 // redirect cap and the size of answer that will be read are stated once.
-internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway, ILogger log)
+internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway, ILogger<WhisparrTransport> log)
 {
     // The header the instance authenticates an API request with.
     internal const string ApiKeyHeader = "X-Api-Key";

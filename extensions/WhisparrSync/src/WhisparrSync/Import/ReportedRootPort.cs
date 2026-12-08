@@ -94,7 +94,7 @@ internal sealed class ReportedRootPort(
     IWhisparrInstanceFactory instances,
     ICredentialPort credentials,
     ReportedRootCache cache,
-    ILogger log)
+    ILogger<ReportedRootPort> log)
 {
     // The roots the configured instance declares, an empty list where it declares none, or null
     // where the list could not be established at all. Null rather than throwing on an unreachable

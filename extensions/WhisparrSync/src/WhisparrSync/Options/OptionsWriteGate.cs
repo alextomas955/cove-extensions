@@ -22,10 +22,10 @@ namespace WhisparrSync.Options;
 /// </para>
 /// </para>
 /// </remarks>
-public sealed class OptionsWriteGate(ILogger? logger = null) : IDisposable
+public sealed class OptionsWriteGate(ILogger<OptionsWriteGate>? logger = null) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly ILogger _log = logger ?? NullLogger.Instance;
+    private readonly ILogger _log = logger ?? NullLogger<OptionsWriteGate>.Instance;
 
     /// <summary>
     /// Applies <paramref name="fold"/> to the stored options and answers what is persisted after the

@@ -183,7 +183,7 @@ public sealed class EndpointPermissionTests
             gate,
             new RecordingCredentialPort(),
             new NotificationPort(
-                new FixedInstanceFactory(new RecordingWhisparrClient()), NullLogger.Instance),
+                new FixedInstanceFactory(new RecordingWhisparrClient()), NullLogger<NotificationPort>.Instance),
             TimeProvider.System,
             NullLogger<ConnectionTestRunner>.Instance);
 
@@ -304,7 +304,7 @@ public sealed class EndpointPermissionTests
         OptionsStore options, ICredentialPort credentials, IWhisparrClient client)
         => new(options, credentials, new FixedInstanceFactory(client), NullLogger.Instance)
         {
-            Sources = new MetadataSourcePort(NullLogger.Instance),
+            Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
         };
 
     private sealed class UnreachableScopes : IServiceScopeFactory

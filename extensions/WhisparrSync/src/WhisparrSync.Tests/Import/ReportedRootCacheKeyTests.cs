@@ -74,7 +74,7 @@ public sealed class ReportedRootCacheKeyTests
             instances,
             credentials,
             new ReportedRootCache(new FixedClock(DateTimeOffset.UnixEpoch)),
-            NullLogger.Instance);
+            NullLogger<ReportedRootPort>.Instance);
 
     // Each instance declares a root naming itself, so an answer says which one produced it.
     private sealed class RootsPerHost : IWhisparrInstanceFactory

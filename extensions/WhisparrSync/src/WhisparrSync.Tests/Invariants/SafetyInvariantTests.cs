@@ -361,12 +361,12 @@ public sealed class SafetyInvariantTests
                 .GetResult();
 
             var clock = new FixedClock(Now);
-            _followUp = new FollowUpScanCoalescer(clock, NullLogger.Instance);
+            _followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
             _reportedRoots = new ReportedRootPort(
                 new FixedInstanceFactory(Client),
                 _credentials,
                 new ReportedRootCache(clock),
-                NullLogger.Instance);
+                NullLogger<ReportedRootPort>.Instance);
         }
 
         public FakeStore Store { get; } = new();
@@ -405,7 +405,7 @@ public sealed class SafetyInvariantTests
                         new FixedInstanceFactory(Client),
                         NullLogger.Instance)
                     {
-                        Sources = new MetadataSourcePort(NullLogger.Instance),
+                        Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                     },
                     Gate,
                     Core(),

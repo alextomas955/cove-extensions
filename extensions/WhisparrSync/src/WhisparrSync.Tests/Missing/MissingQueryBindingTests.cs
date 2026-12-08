@@ -141,7 +141,7 @@ public sealed class MissingQueryBindingTests
             new FixedInstanceFactory(client),
             NullLogger.Instance)
         {
-            Sources = new MetadataSourcePort(NullLogger.Instance),
+            Sources = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
         };
 
     private static RecordingWhisparrClient Listing(params string[] ids)
