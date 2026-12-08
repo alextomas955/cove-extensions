@@ -197,7 +197,7 @@ public sealed class FolderAgreementMappingTests
         var declared = InstanceRoots.Declaring("/data");
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, HoldingTheSample);
         var saved = await Port(options, declared, cache)
-            .AddressAsync(Target(handler), CoveRoot, "/mnt/media/", TestCt);
+            .ProbeSuppliedRootAsync(Target(handler), CoveRoot, "/mnt/media/", TestCt);
         Assert.Equal("/mnt/media", saved.InstancePath);
         await options.SaveAsync(Mapping(saved.InstancePath), TestCt);
 
