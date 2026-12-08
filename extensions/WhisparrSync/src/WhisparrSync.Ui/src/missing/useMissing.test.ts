@@ -61,8 +61,9 @@ async function mounted(coveId = 42) {
 
 const posted = () => hostCalls.filter((call) => call.method === "POST");
 
-test("the selection asks for the bulk route and carries exactly the ticked scenes", async () => {
+test("the selection asks for the bulk route with exactly the ticked scenes, and reads nothing first", async () => {
   const { result } = await mounted();
+  const before = hostCalls.length;
 
   act(() => {
     result.current.pressSelection("monitor", [FIRST_SCENE, SECOND_SCENE]);
@@ -71,6 +72,7 @@ test("the selection asks for the bulk route and carries exactly the ticked scene
   await waitFor(() => {
     expect(posted()).toHaveLength(1);
   });
+  expect(hostCalls.slice(before), "a read ran between the press and the enqueue").toHaveLength(1);
   expect(posted()[0].route).toBe("entity/studio/42/missing/bulk-monitor");
   expect(posted()[0].body).toEqual({
     providerSceneIds: [FIRST_SCENE, SECOND_SCENE],
