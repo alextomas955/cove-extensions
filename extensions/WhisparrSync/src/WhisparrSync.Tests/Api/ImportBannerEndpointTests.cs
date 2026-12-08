@@ -71,6 +71,8 @@ public sealed class ImportBannerEndpointTests
         Assert.Contains("\"roots\":[]", Serialize(view), StringComparison.Ordinal);
     }
 
+    // The first stored count is larger than the paths listed beside it, so a projection deriving the
+    // count from the list fails here.
     [Fact]
     public async Task ThreeRootsProjectThreeLinesEachHoldingAtMostThreePaths()
     {
@@ -90,20 +92,6 @@ public sealed class ImportBannerEndpointTests
         Assert.All(
             view.Roots,
             line => Assert.True(line.NewestPaths.Count <= ImportRootRefusals.NewestPathsKept));
-    }
-
-    // The stored count is larger than the paths listed beside it, so a projection deriving the
-    // count from the list fails here.
-    [Fact]
-    public async Task TheCountIsTheStoredIntegerRatherThanTheNumberOfPathsListed()
-    {
-        var (_, options) = await StoredAsync(RootWith("/whisparr-media", 412, 3));
-
-        var view = ViewIn(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
-            Configure(), options, TestCt));
-
-        Assert.Equal(412, Assert.Single(view.Roots).CountSinceLastSuccess);
-        Assert.Equal(3, view.Roots[0].NewestPaths.Count);
     }
 
     // The blank key counts a delivery falling under none of the instance's roots. Dropping it
