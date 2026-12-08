@@ -145,7 +145,7 @@ public sealed class CallbackOutboundPairTests
                 new CallbackAddressing(
                     options,
                     new MintedSecretPort(),
-                    new Lockdown(wouldLockDown: false),
+                    new HostLockdownPort(null, null),
                     new FixedClock(Now)),
                 new CallbackRegistering(
                     gate,

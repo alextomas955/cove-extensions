@@ -19,17 +19,10 @@ namespace WhisparrSync.Connection;
 /// Both halves matter. A product that refused whenever sign-in was off would block the second case,
 /// which is a Cove nobody can be locked out of.
 /// </para>
-/// </remarks>
-public interface IHostLockdownPort
-{
-    /// <summary>Whether a call from outside this machine would lock Cove down.</summary>
-    Task<bool> WouldLockDownAsync(CancellationToken ct);
-}
-
-/// <summary>Reads the two host facts that decide it.</summary>
-/// <remarks>
-/// Read on each call rather than captured. Cove writes both at run time, so a value read once at
-/// start would answer for a Cove that no longer exists.
+/// <para>
+/// The two host facts that decide it are read on each call rather than captured. Cove writes both
+/// at run time, so a value read once at start would answer for a Cove that no longer exists.
+/// </para>
 /// <para>
 /// A host that publishes neither answers <see langword="false"/>, which registers as before. The
 /// refusal exists to stop a lockout this product can see coming; where it cannot see the facts it
@@ -37,8 +30,8 @@ public interface IHostLockdownPort
 /// </para>
 /// </remarks>
 internal sealed class HostLockdownPort(CoveConfiguration? configuration, IUserService? users)
-    : IHostLockdownPort
 {
+    /// <summary>Whether a call from outside this machine would lock Cove down.</summary>
     public async Task<bool> WouldLockDownAsync(CancellationToken ct)
     {
         if (configuration is null || users is null || configuration.Auth.Enabled)
