@@ -76,13 +76,6 @@ const WHISPARR_DOWNLOADS = `${WHISPARR_DATA_MOUNT}/downloads`;
 const COVE_SHARED = "/shared";
 const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
 
-/**
- * The name Whisparr reaches Cove by, which is the compose service's own network alias.
- *
- * Not the mapped host port the test process uses: that is published on the host, and inside a
- * container `localhost` is the container itself.
- */
-
 const DOWNLOAD_BUDGET_MS = 180_000;
 const IMPORT_BUDGET_MS = 300_000;
 
