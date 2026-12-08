@@ -90,10 +90,3 @@ public enum ImportOutcome
     /// </remarks>
     RefusedArrivalNotPlaced,
 }
-
-// Both ingest channels enter here, and this is the only place a file becomes a library item, so the
-// classification, the refusals and the bookkeeping have one writer.
-internal interface IImportCore
-{
-    Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct);
-}

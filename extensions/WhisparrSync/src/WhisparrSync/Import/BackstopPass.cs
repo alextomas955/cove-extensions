@@ -9,7 +9,7 @@ namespace WhisparrSync.Import;
 internal sealed class BackstopPass(
     WhisparrAccess whisparr,
     OptionsWriteGate gate,
-    IImportCore core,
+    ImportCore core,
     TimeProvider clock,
     FollowUpScanCoalescer followUp,
     ICoveLibraryPort library) : IBackstopPass
