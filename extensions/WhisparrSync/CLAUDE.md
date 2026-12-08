@@ -26,9 +26,10 @@ chooses a source itself. An id from the other source matches nothing on that ins
   manifest value with no warning. Override none of them.
 - The API route prefix is `/api/extensions/` plus `Id`, computed on instance members at runtime,
   never a literal.
-- Every endpoint declares its permission gate and re-checks the principal in its handler. Both read
-  one shared array. The host's attribute filter is MVC-only and does nothing on a minimal-API
-  endpoint. A handler that only checks itself advertises nothing to the host.
+- Every endpoint declares its permission gate on the route, and its handler checks the principal
+  again. Both read one shared array.
+- The host's middleware enforces the route declaration before the handler runs. The test hosts do
+  not run that middleware, so a route test reaches only the handler's check.
 
 ## The one anonymous route
 
