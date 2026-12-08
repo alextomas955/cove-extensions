@@ -5,9 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// A library reaches millions of files, so a set assembled by loading every row and reducing it in
-// memory answers correctly and is unusable. The shape of the read is asserted beside the answer
-// for that reason.
+// A library reaches millions of files, so the answers are checked at a size larger than a plausible
+// row cap. A capped read would drop identities and answer with no error.
 public sealed class EntitySceneIdentityPortTests
 {
     // The standard spelling of the source the instance identifies against. It differs from the spelling
