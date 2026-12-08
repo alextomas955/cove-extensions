@@ -55,9 +55,6 @@ public sealed class CallbackAddressTests
         var stored = CallbackAddress.HostPartOf(edited, ExtensionId);
 
         Assert.Equal(expected, stored);
-        Assert.DoesNotContain("user", stored, StringComparison.Ordinal);
-        Assert.DoesNotContain("pass", stored, StringComparison.Ordinal);
-        Assert.DoesNotContain("@", stored, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -25,7 +25,6 @@ public sealed class ReflectOwnedSummaryTests
             Run(0, 0, Refused(FolderAgreementRefusal.NothingResolved)));
 
         Assert.Equal(Under + "Whisparr holds nothing at " + Tried + ".", line);
-        Assert.DoesNotContain("0 recorded", line, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -99,7 +98,6 @@ public sealed class ReflectOwnedSummaryTests
                 + "Nothing under H:/Second could be handed to Whisparr: "
                 + "Whisparr declares no root folder to build a path under.",
             line);
-        Assert.DoesNotContain("second.mp4", line, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -174,7 +172,6 @@ public sealed class ReflectOwnedSummaryTests
             "Some files were not handed to Whisparr: it holds their scene under a different "
                 + "root from the files, and nothing was copied.",
             line);
-        Assert.DoesNotContain("0 recorded", line, StringComparison.Ordinal);
     }
 
     [Fact]
