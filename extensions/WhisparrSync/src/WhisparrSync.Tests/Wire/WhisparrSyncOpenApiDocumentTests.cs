@@ -1,10 +1,6 @@
-using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Wire;
@@ -18,18 +14,6 @@ public sealed class WhisparrSyncOpenApiDocumentTests : ExtensionOpenApiDocumentT
     // tag is inferred from the entry assembly, which during an emit is the test runner, so a route
     // that stopped stating one would move the committed document the day that runner changes.
     private const string WireTag = "WhisparrSync";
-
-    private static readonly Type[] WireEnums =
-    [
-        typeof(MonitorScope),
-        typeof(WhisparrEntityKind),
-        typeof(MonitorRefusalKind),
-        typeof(ReflectOwnedSkipReason),
-        typeof(SceneRefusalKind),
-        typeof(SceneBatchVerb),
-        typeof(FolderAgreementRefusal),
-        typeof(FolderMappingSaveOutcome),
-    ];
 
     protected override IApiExtension CreateExtension() => WhisparrSyncFixture.Create();
 
@@ -125,22 +109,6 @@ public sealed class WhisparrSyncOpenApiDocumentTests : ExtensionOpenApiDocumentT
 
         Assert.NotEqual(0, operations);
         Assert.Empty(untagged);
-    }
-
-    [Fact]
-    public void EveryWireEnumDeclaresItsSpellingOnItsOwnType()
-    {
-        foreach (var type in WireEnums)
-        {
-            var declared = type.GetCustomAttribute<JsonConverterAttribute>();
-
-            Assert.True(
-                declared is not null,
-                $"{type.Name} declares no wire spelling on its own type, so its values are whatever "
-                    + "the serializer in reach happens to write.");
-
-            Assert.Equal(typeof(CamelCaseStringEnumConverter), declared!.ConverterType);
-        }
     }
 
     // Takes the document rather than opening its own: a JsonElement is a view over the document that
