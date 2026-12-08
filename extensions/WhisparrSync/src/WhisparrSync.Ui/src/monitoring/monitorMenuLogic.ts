@@ -115,19 +115,10 @@ const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
   none: { sentence: null, leavesNothingToOffer: false },
   notConfigured: { sentence: NO_INSTANCE_CONNECTED, leavesNothingToOffer: true },
   // These three are stated against the entity and the source its answer named, by
-  // describeMonitorRefusal.
-  callerMayNotReachThisEntity: {
-    sentence: callerMayNotReach("entity"),
-    leavesNothingToOffer: true,
-  },
-  noIdentityInThisNamespace: {
-    sentence: noLinkFromTheInstanceSource("entity", null),
-    leavesNothingToOffer: true,
-  },
-  severalIdentitiesInThisNamespace: {
-    sentence: severalLinksFromTheInstanceSource("entity", null),
-    leavesNothingToOffer: true,
-  },
+  // describeMonitorRefusal, so the table holds no sentence for them.
+  callerMayNotReachThisEntity: { sentence: null, leavesNothingToOffer: true },
+  noIdentityInThisNamespace: { sentence: null, leavesNothingToOffer: true },
+  severalIdentitiesInThisNamespace: { sentence: null, leavesNothingToOffer: true },
   noQualityProfile: { sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE, leavesNothingToOffer: false },
   noRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, leavesNothingToOffer: false },
   noAgreedRootForThisEntity: {

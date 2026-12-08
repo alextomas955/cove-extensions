@@ -33,9 +33,6 @@ import {
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
 
-// Where the answer named no source, so the sentence names none either.
-const NO_LINK_IN_AN_UNNAMED_SOURCE = noLinkFromTheInstanceSource("scene", null);
-const SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE = severalLinksFromTheInstanceSource("scene", null);
 const CALLER_MAY_NOT_REACH_THIS_SCENE = callerMayNotReach("scene");
 
 export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
@@ -89,13 +86,14 @@ export interface SceneReadRefusal {
 }
 
 // Total by type, so a member added to the wire enum fails this build. Null is a kind only a verb
-// can answer, read through deriveSceneControls instead.
+// can answer, read through deriveSceneControls instead, or one of the two link refusals, which
+// namingTheSource states against the source the answer named.
 const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   callerMayNotReachThisScene: null,
-  noIdentityInThisNamespace: NO_LINK_IN_AN_UNNAMED_SOURCE,
-  severalIdentitiesInThisNamespace: SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE,
+  noIdentityInThisNamespace: null,
+  severalIdentitiesInThisNamespace: null,
   didNotReachWhisparr: WHISPARR_STATUS_COULD_NOT_BE_READ,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: null,
@@ -129,13 +127,13 @@ const PLACE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, VerbRefusalPlace> = {
 };
 
 // Held apart from the read's own table: a read that never arrived cannot state a status, and a
-// verb that never arrived changed nothing.
+// verb that never arrived changed nothing. The two link refusals are stated by namingTheSource.
 const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   callerMayNotReachThisScene: CALLER_MAY_NOT_REACH_THIS_SCENE,
-  noIdentityInThisNamespace: NO_LINK_IN_AN_UNNAMED_SOURCE,
-  severalIdentitiesInThisNamespace: SEVERAL_LINKS_IN_AN_UNNAMED_SOURCE,
+  noIdentityInThisNamespace: null,
+  severalIdentitiesInThisNamespace: null,
   didNotReachWhisparr: ACTION_DID_NOT_REACH_WHISPARR,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
