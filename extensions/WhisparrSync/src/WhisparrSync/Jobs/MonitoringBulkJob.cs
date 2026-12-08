@@ -3,6 +3,7 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Jobs;
 
@@ -201,7 +202,7 @@ public static class MonitoringBulkJob
     // per-entity answers are the run's own units.
     // The linking work is reported apart from the monitor outcomes, because a monitor that took
     // while linking was passed over is not a refused monitor.
-    internal static string SummaryOf(MonitorBulkRun run, LinkedTally? linking = null)
+    internal static string SummaryOf(MonitorBulkRun run, ReflectOwnedRun? linking = null)
     {
         ArgumentNullException.ThrowIfNull(run);
 

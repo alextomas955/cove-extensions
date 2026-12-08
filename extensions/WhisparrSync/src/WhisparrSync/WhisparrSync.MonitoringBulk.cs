@@ -307,40 +307,20 @@ public sealed partial class WhisparrSync
     // selection, and every entity under one root reaches the same reason.
     private sealed class BulkLinking(WhisparrEntityKind kind, WhisparrSync owner)
     {
-        private readonly Dictionary<string, FolderAddressRefusal> _refusalByRoot =
-            new(StringComparer.Ordinal);
-
-        private readonly HashSet<string> _addressedRoots = new(StringComparer.Ordinal);
+        private readonly LinkTally _tally = new();
 
         private ReflectOwnedAiming? _through;
         private ReflectOwnedSkipReason? _skipped;
         private bool _aimed;
-        private int _filesAttached;
-        private int _foldersRefused;
-        private int _entriesLeftUnderAnotherRoot;
 
-        private int _filesWithoutAnEntry;
+        internal IReadOnlyList<FolderAddressRefusal> AddressRefusals
+            => _tally.Total.AddressRefusals ?? [];
 
-        private int _filesRefused;
-        private bool _rootsCouldNotBeRead;
-
-        internal IReadOnlyList<FolderAddressRefusal> AddressRefusals => [.. _refusalByRoot.Values];
-
-        internal IReadOnlyList<string> AddressedRoots => [.. _addressedRoots];
+        internal IReadOnlyList<string> AddressedRoots => _tally.Total.AddressedRoots ?? [];
 
         // Null where no instance was reached to aim at, which the summary states as an absence
         // rather than as a run that linked nothing.
-        internal LinkedTally? Summary => _aimed
-            ? new LinkedTally(
-                _skipped,
-                _filesAttached,
-                _foldersRefused,
-                AddressRefusals,
-                _entriesLeftUnderAnotherRoot,
-                _rootsCouldNotBeRead,
-                _filesWithoutAnEntry,
-                NotRecorded: _filesRefused)
-            : null;
+        internal ReflectOwnedRun? Summary => _aimed ? _tally.Total with { Skipped = _skipped } : null;
 
         internal async Task LinkAsync(
             IServiceProvider services,
@@ -354,7 +334,7 @@ public sealed partial class WhisparrSync
                 return;
             }
 
-            Add(await ReflectOwnedJob.RunOneAsync(services, aimed, kind, coveId, ct)
+            _tally.Add(await ReflectOwnedJob.RunOneAsync(services, aimed, kind, coveId, ct)
                 .ConfigureAwait(false));
         }
 
@@ -377,25 +357,6 @@ public sealed partial class WhisparrSync
                 : null;
         }
 
-        private void Add(ReflectOwnedRun linked)
-        {
-            _filesAttached += linked.FilesAttached;
-            _foldersRefused += linked.FoldersRefused;
-            _entriesLeftUnderAnotherRoot += linked.EntriesLeftUnderAnotherRoot;
-            _filesWithoutAnEntry += linked.FilesWithoutAnEntry;
-            _filesRefused += linked.FilesRefused;
-            _rootsCouldNotBeRead |= linked.RootsCouldNotBeRead;
-
-            foreach (var root in linked.AddressedRoots ?? [])
-            {
-                _addressedRoots.Add(root);
-            }
-
-            foreach (var refusal in linked.AddressRefusals ?? [])
-            {
-                _refusalByRoot.TryAdd(refusal.CoveRoot, refusal);
-            }
-        }
     }
 
     // Read rather than write: what a scoped account is refused here is an entity Cove hides from it,

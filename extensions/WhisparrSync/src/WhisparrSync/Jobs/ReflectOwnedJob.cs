@@ -23,40 +23,6 @@ internal sealed record ReflectOwnedAiming(
         Task<IReadOnlyDictionary<string, RegisteredScene>>>? Identify = null,
     Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>>? ReadFile = null);
 
-/// <summary>What one linking run came to, as the sentence describing it is composed from.</summary>
-/// <remarks>
-/// A single entity's run and a selection's linking step both compose their line from this, so a
-/// selection cannot report the same work in different words from a click.
-/// </remarks>
-internal sealed record LinkedTally(
-    ReflectOwnedSkipReason? Skipped,
-    int FilesAttached,
-    int FoldersRefused,
-    IReadOnlyList<FolderAddressRefusal>? Unaddressed,
-    int LeftUnderAnotherRoot,
-    bool RootsCouldNotBeRead = false,
-    int WithoutAnEntry = 0,
-    int NamesNotComposedHere = 0,
-    int GivenAFolder = 0,
-    int Linked = 0,
-    int OnAnotherDevice = 0,
-    int Refused = 0,
-    int NotRecorded = 0,
-    int Removed = 0,
-    int Waiting = 0,
-    IReadOnlyList<string>? RootsWithNoTree = null)
-{
-    // A run that did none of these reached the instance for nothing, and its line leads with why
-    // instead of a row of zeros.
-    internal bool DidNothing
-        => FilesAttached == 0
-            && FoldersRefused == 0
-            && GivenAFolder == 0
-            && Linked == 0
-            && Removed == 0
-            && Waiting == 0;
-}
-
 // A null Through with a Skipped reason means the instance's linking setting stopped the run. A null
 // Through with no reason reports as a completed run that attached nothing.
 internal sealed record ReflectOwnedAim(
@@ -275,42 +241,30 @@ public static class ReflectOwnedJob
     {
         ArgumentNullException.ThrowIfNull(run);
 
-        return LineFor(
-            new LinkedTally(
-                run.Skipped,
-                run.FilesAttached,
-                run.FoldersRefused,
-                run.AddressRefusals,
-                run.EntriesLeftUnderAnotherRoot,
-                run.RootsCouldNotBeRead,
-                run.FilesWithoutAnEntry,
-                run.NamesNotComposedHere,
-                run.EntitiesGivenAFolder,
-                run.LinksMade + run.LinksAlreadyThere,
-                run.LinksOnAnotherDevice,
-                run.LinksRefused,
-                run.FilesRefused,
-                run.LinksRemoved,
-                run.LinksWaiting,
-                run.RootsWithNoTree),
-            run.Outcome == ReflectOwnedRunOutcome.Cancelled);
+        return LineFor(run, run.Outcome == ReflectOwnedRunOutcome.Cancelled);
     }
 
     // Read by the entity's own enqueued run and by a selection's linking step alike, so a selection
     // cannot report a run in different words from a click.
     // A run that reached the instance for nothing leads with why instead of its counts: two zeros
     // read as a clean pass over every folder.
-    internal static string LineFor(LinkedTally tally, bool cancelled)
+    internal static string LineFor(ReflectOwnedRun run, bool cancelled)
     {
-        ArgumentNullException.ThrowIfNull(tally);
+        ArgumentNullException.ThrowIfNull(run);
 
-        var reasons = ReasonsIn(tally);
-        if (tally.DidNothing && reasons.Length > 0)
+        var reasons = ReasonsIn(run);
+        var didNothing = run.FilesAttached == 0
+            && run.FoldersRefused == 0
+            && run.EntitiesGivenAFolder == 0
+            && LinkedIn(run) == 0
+            && run.LinksRemoved == 0
+            && run.LinksWaiting == 0;
+        if (didNothing && reasons.Length > 0)
         {
             return cancelled ? reasons + " The run was then stopped." : reasons;
         }
 
-        var counts = CountsIn(tally, cancelled);
+        var counts = CountsIn(run, cancelled);
 
         return reasons.Length == 0 ? counts : counts + " " + reasons;
     }
@@ -322,42 +276,45 @@ public static class ReflectOwnedJob
     // The recorded pair is always stated, because a run that reached the instance and did nothing
     // is itself a fact a reader acts on. Every other figure is left out where it is zero: a row of
     // zeros says nothing and buries the one figure that is not.
-    private static string CountsIn(LinkedTally tally, bool cancelled)
+    private static string CountsIn(ReflectOwnedRun run, bool cancelled)
     {
-        var counts = Figured(string.Empty, tally.GivenAFolder, "given a folder of their own");
-        counts = Figured(counts, tally.Linked, "linked");
+        var counts = Figured(string.Empty, run.EntitiesGivenAFolder, "given a folder of their own");
+        counts = Figured(counts, LinkedIn(run), "linked");
         counts += counts.Length == 0 ? string.Empty : ", ";
         counts += string.Create(
             CultureInfo.InvariantCulture,
-            $"{tally.FilesAttached:N0} recorded by Whisparr, {tally.FoldersRefused:N0} refused");
-        counts = Figured(counts, tally.NotRecorded, "not recorded");
-        counts = Figured(counts, tally.Removed, "taken back");
-        counts = Figured(counts, tally.Waiting, "left until they settle");
+            $"{run.FilesAttached:N0} recorded by Whisparr, {run.FoldersRefused:N0} refused");
+        counts = Figured(counts, run.FilesRefused, "not recorded");
+        counts = Figured(counts, run.LinksRemoved, "taken back");
+        counts = Figured(counts, run.LinksWaiting, "left until they settle");
 
         return counts + (cancelled ? ", then stopped." : ".");
     }
 
-    // One paragraph, however many sentences the run carries.
-    private static string ReasonsIn(LinkedTally tally)
-    {
-        var linked = tally.FilesAttached > 0 || tally.Linked > 0;
-        var reasons = Carrying(
-            NothingHandedOver(tally),
-            (tally.Unaddressed ?? []).Count,
-            string.Join(
-                ' ', (tally.Unaddressed ?? []).Select(refusal => SentenceFor(refusal, linked))));
+    // One figure for a name in place, whether this run made it or found it from an earlier one.
+    private static int LinkedIn(ReflectOwnedRun run) => run.LinksMade + run.LinksAlreadyThere;
 
-        foreach (var root in tally.RootsWithNoTree ?? [])
+    // One paragraph, however many sentences the run carries.
+    private static string ReasonsIn(ReflectOwnedRun run)
+    {
+        var linked = run.FilesAttached > 0 || LinkedIn(run) > 0;
+        var reasons = Carrying(
+            NothingHandedOver(run),
+            (run.AddressRefusals ?? []).Count,
+            string.Join(
+                ' ', (run.AddressRefusals ?? []).Select(refusal => SentenceFor(refusal, linked))));
+
+        foreach (var root in run.RootsWithNoTree ?? [])
         {
             reasons = Carrying(reasons, 1, NoTreeSentence(root, linked));
         }
 
-        reasons = Carrying(reasons, tally.LeftUnderAnotherRoot, LeftUnderAnotherRootSentence);
-        reasons = Carrying(reasons, tally.OnAnotherDevice, OnAnotherDeviceSentence);
-        reasons = Carrying(reasons, tally.Refused, LinksRefusedSentence);
-        reasons = Carrying(reasons, tally.WithoutAnEntry, WithoutAnEntrySentence);
+        reasons = Carrying(reasons, run.EntriesLeftUnderAnotherRoot, LeftUnderAnotherRootSentence);
+        reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
+        reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
+        reasons = Carrying(reasons, run.FilesWithoutAnEntry, WithoutAnEntrySentence);
 
-        return Carrying(reasons, tally.NamesNotComposedHere, NamesNotComposedHereSentence);
+        return Carrying(reasons, run.NamesNotComposedHere, NamesNotComposedHereSentence);
     }
 
     // One library root, named once. The roots are few and operator-created, and every entity under
@@ -399,14 +356,14 @@ public static class ReflectOwnedJob
     //
     // The linking reading answers first, so an instance failing both readings reports what it
     // reported before the naming one existed rather than a reason that changed under a reader.
-    private static string NothingHandedOver(LinkedTally tally)
+    private static string NothingHandedOver(ReflectOwnedRun run)
     {
-        if (tally.Skipped is { } reason)
+        if (run.Skipped is { } reason)
         {
             return SentenceFor(reason);
         }
 
-        return tally.RootsCouldNotBeRead ? NoRootToCompareSentence : string.Empty;
+        return run.RootsCouldNotBeRead ? NoRootToCompareSentence : string.Empty;
     }
 
     internal static string SentenceFor(ReflectOwnedSkipReason reason)
