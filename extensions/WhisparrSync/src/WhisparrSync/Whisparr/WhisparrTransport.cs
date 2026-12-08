@@ -14,9 +14,6 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
     // The header the instance authenticates an API request with.
     internal const string ApiKeyHeader = "X-Api-Key";
 
-    // Relative, so it composes onto a base address carrying a URL base (a reverse-proxy subpath).
-    internal const string NotificationPath = "api/v5/notification";
-
     // Newest-first is the only order a walk that stops at a stored position can read, so the order
     // belongs to the verb rather than to a call.
     internal const string NewestFirstSortKey = "date";
