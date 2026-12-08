@@ -37,6 +37,15 @@ public sealed class SeamRouteAndCommandTests
         "api/v5/system/status",
     ];
 
+    // The drive table names every member once, so a member added to the seam and left out of it fails
+    // here before the two drives below can miss it.
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
+    public void TheDriveReachesEveryMemberOfTheSeam()
+        => Assert.Equal(
+            typeof(IWhisparrClient).GetMethods().Select(method => method.Name).Order().ToList(),
+            Drives.Select(drive => drive.Member).Order().ToList());
+
     // Driven rather than read off a constant, because the generated client composes the route and
     // only a request it made shows what it composed. The equality runs both directions: a member
     // reaching a route nobody wrote down fails, and so does a transcribed route no call drives.
