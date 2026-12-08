@@ -161,7 +161,6 @@ public sealed class SafetyInvariantTests
                 Assert.Equal(Ingest.ApiKey, call.ApiKey);
                 Assert.Equal(BackstopPass.PageSize, call.PageSize);
             });
-
     }
 
     // The refusals are asserted by cause rather than counted, so a run in which the core answered

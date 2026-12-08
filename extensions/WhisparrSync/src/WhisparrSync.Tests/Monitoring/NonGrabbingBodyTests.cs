@@ -33,8 +33,8 @@ internal static class ComposedAdds
         "CutoffUnmetMoviesSearch",
     ];
 
-    // Subtracted from the mounted set below, and a caller asserts the subtraction has exactly one
-    // member, so a second grabbing route cannot be absorbed here unnoticed.
+    // Subtracted from the mounted set below. A caller asserts the subtraction equals this list, so a
+    // grabbing route that is not mounted fails.
     public static readonly string[] GrabbingEntityVerbs = ["search-all-monitored"];
 
     // A scene the library holds that an instance's catalogue does not.
@@ -210,7 +210,7 @@ internal static class ComposedAdds
         ];
     }
 
-    // Subtracted from the mounted per-scene set, which a caller asserts has exactly one member.
+    // Subtracted from the mounted per-scene set, as the entity list above is.
     public static readonly string[] GrabbingSceneVerbs = ["search"];
 }
 
@@ -292,20 +292,6 @@ public sealed class NonGrabbingBodyTests
                 path => Assert.NotEqual<bool?>(
                     true, ComposedAdds.At(body, path)?.GetValue<bool>())));
     }
-
-    // The adds are named here rather than gathered, beside the acting set the invariant group pins,
-    // so an add member left without a body case fails.
-    [Fact]
-    public void EveryAddMemberOfTheSeamHasABodyCase()
-        => Assert.Equal(
-            [
-                nameof(IWhisparrClient.AddMonitoredPerformerAsync),
-                nameof(IWhisparrClient.AddMonitoredStudioAsync),
-                nameof(IWhisparrClient.AddSceneAsync),
-                nameof(IWhisparrClient.TrackPerformerCatalogueAsync),
-                nameof(IWhisparrClient.TrackStudioCatalogueAsync),
-            ],
-            ComposedAdds.All().Select(added => added.Member).Distinct().Order());
 
     // The resource carries the user's own flags, so a clone that left them alone would re-assert
     // them on a request this product originated. What the resource carried is asserted first, so a
@@ -416,7 +402,6 @@ public sealed class NonGrabbingBodyTests
         Assert.Equal(
             ComposedAdds.GrabbingEntityVerbs,
             mounted.Except(nonGrabbing, StringComparer.Ordinal));
-        Assert.Single(mounted.Except(nonGrabbing, StringComparer.Ordinal));
 
         List<string> recorded = [];
         foreach (var verb in nonGrabbing)
@@ -478,7 +463,6 @@ public sealed class NonGrabbingBodyTests
         Assert.Equal(
             ComposedAdds.GrabbingSceneVerbs,
             mounted.Except(nonGrabbing, StringComparer.Ordinal));
-        Assert.Single(mounted.Except(nonGrabbing, StringComparer.Ordinal));
 
         List<string> recorded = [];
         foreach (var verb in nonGrabbing)

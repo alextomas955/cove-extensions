@@ -142,7 +142,7 @@ public sealed class BulkEndpointTests
     // Answering forbidden would confirm the id names a real job. The job asked about here is a real
     // one this service holds, so the not-found is about the prefix, not about an unknown id.
     [Fact]
-    public async Task AJobOutsideThisExtensionsOwnPrefixIsAnsweredNotFoundAndNeverForbidden()
+    public async Task AJobOutsideThisExtensionsOwnPrefixIsAnsweredNotFound()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Jobs.Holding("someone-elses-job", "ext:com.example.other:their-batch");
@@ -150,7 +150,6 @@ public sealed class BulkEndpointTests
         var answered = await host.ReadJobStatusAsync("someone-elses-job");
 
         Assert.Equal(HttpStatusCode.NotFound, answered.StatusCode);
-        Assert.NotEqual(HttpStatusCode.Forbidden, answered.StatusCode);
     }
 
     [Fact]
