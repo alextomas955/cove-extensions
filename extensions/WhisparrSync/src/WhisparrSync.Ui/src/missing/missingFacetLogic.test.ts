@@ -39,9 +39,7 @@ describe("a menu is the provider's own", () => {
   });
 
   it("marks the value in force and no other", () => {
-    const marked = facetMenuRows(YEAR, { value: "2023", label: "2023" }).filter(
-      (row) => row.selected,
-    );
+    const marked = facetMenuRows(YEAR, "2023").filter((row) => row.selected);
     expect(marked.map((row) => row.value)).toEqual(["2023"]);
   });
 });
@@ -74,15 +72,15 @@ describe("picking a value produces the next filter map", () => {
 });
 
 describe("a value in force the menu does not carry is still a row", () => {
-  it("leads the rows with it, marked, so it can be unpicked where it was picked", () => {
-    const rows = facetMenuRows(PERFORMER, { value: "p-99", label: "Ada Lovelace" });
+  it("leads the rows with it, marked and named by its value, so it can be unpicked", () => {
+    const rows = facetMenuRows(PERFORMER, "p-99");
 
-    expect(rows.map((row) => row.label)).toEqual(["Ada Lovelace", "Ada Byron", "Grace Hopper"]);
+    expect(rows.map((row) => row.label)).toEqual(["p-99", "Ada Byron", "Grace Hopper"]);
     expect(rows.filter((row) => row.selected).map((row) => row.value)).toEqual(["p-99"]);
   });
 
   it("adds no second row for one the menu already carries", () => {
-    const rows = facetMenuRows(PERFORMER, { value: "p-2", label: "Grace Hopper" });
+    const rows = facetMenuRows(PERFORMER, "p-2");
 
     expect(rows.map((row) => row.value)).toEqual(["p-1", "p-2"]);
   });

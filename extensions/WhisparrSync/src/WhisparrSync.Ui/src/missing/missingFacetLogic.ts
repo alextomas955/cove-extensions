@@ -11,36 +11,23 @@ export interface MissingFacetRow {
   readonly selected: boolean;
 }
 
-export interface MissingFacetChoice {
-  /** The opaque string the provider itself issued. */
-  readonly value: string;
-  readonly label: string;
-}
-
 /**
- * The rows to draw for one menu. A value in force the menu does not carry leads the rows, so a
- * narrowing the served list does not name can still be cleared.
+ * The rows to draw for one menu. A value in force the menu does not carry leads the rows, named by
+ * its value, so a narrowing the served list does not name can still be cleared.
+ *
+ * @param inForce the value picked in this menu, or null where none is
  */
 export function facetMenuRows(
   menu: MissingFacetMenu,
-  inForce: MissingFacetChoice | null,
+  inForce: string | null,
 ): readonly MissingFacetRow[] {
-  return withInForce(
-    menu.values.map((value) => ({
-      value: value.value,
-      label: value.label,
-      selected: value.value === inForce?.value,
-    })),
-    inForce,
-  );
-}
-
-function withInForce(
-  rows: readonly MissingFacetRow[],
-  inForce: MissingFacetChoice | null,
-): readonly MissingFacetRow[] {
-  if (inForce === null || rows.some((row) => row.value === inForce.value)) return rows;
-  return [{ value: inForce.value, label: inForce.label, selected: true }, ...rows];
+  const rows = menu.values.map((value) => ({
+    value: value.value,
+    label: value.label,
+    selected: value.value === inForce,
+  }));
+  if (inForce === null || rows.some((row) => row.selected)) return rows;
+  return [{ value: inForce, label: inForce, selected: true }, ...rows];
 }
 
 /**
