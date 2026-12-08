@@ -33,13 +33,7 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
                 response.ContentType,
                 WhisparrStatusDocument.Parse(response.Body));
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // A shutdown is not a verdict about the address, so it must not be reported as one.
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             // The caller turns this into an answer for the user, so nothing here rethrows and the
             // swallowed failure emits exactly one line.

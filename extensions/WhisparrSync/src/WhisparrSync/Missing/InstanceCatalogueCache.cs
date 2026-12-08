@@ -107,9 +107,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         {
             return await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false);
         }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);

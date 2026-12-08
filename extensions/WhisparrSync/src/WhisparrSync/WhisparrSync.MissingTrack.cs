@@ -240,9 +240,7 @@ public sealed partial class WhisparrSync
                 : await target.Instance.TrackPerformerCatalogueAsync(foreignId, defaults, ct)
                     .ConfigureAwait(false);
         }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.TrackRequestContained(
                 log,

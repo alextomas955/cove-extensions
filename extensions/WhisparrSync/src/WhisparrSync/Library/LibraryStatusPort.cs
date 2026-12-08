@@ -134,12 +134,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
         {
             return await read().ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             Contained(binding, failure);
             return null;

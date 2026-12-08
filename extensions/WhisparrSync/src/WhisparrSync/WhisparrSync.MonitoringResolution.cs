@@ -247,29 +247,33 @@ public sealed partial class WhisparrSync
         };
 
     // A failure is contained rather than propagated, because the route's declared results hold no
-    // failure. A shutdown rethrows: it is not a verdict about the instance.
-    // The filter names IOException as well as HttpRequestException. A body is read out of the
-    // response stream, so a connection dropped part way through an answer raises the former.
-    private static async Task<WhisparrResponse?> ContainedAsync(
+    // failure. Null stands for a request whose answer did not arrive.
+    private static Task<WhisparrResponse?> ContainedAsync(
         Func<Task<WhisparrResponse>> request,
         MonitoringTarget target,
+        ILogger log,
+        CancellationToken ct)
+        => ContainedAsync<WhisparrResponse?>(
+            async () => await request().ConfigureAwait(false), target, null, log, ct);
+
+    // A read that raised produced no whole answer, which the caller tells apart from an answer
+    // through the value it passes for dropped.
+    private static async Task<T> ContainedAsync<T>(
+        Func<Task<T>> read,
+        MonitoringTarget target,
+        T dropped,
         ILogger log,
         CancellationToken ct)
     {
         try
         {
-            return await request().ConfigureAwait(false);
+            return await read().ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception failure)
-            when (failure is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.MonitoringRequestContained(
                 log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
-            return null;
+            return dropped;
         }
     }
 }

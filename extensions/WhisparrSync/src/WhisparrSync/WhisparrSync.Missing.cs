@@ -10,6 +10,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -107,9 +108,7 @@ public sealed partial class WhisparrSync
         {
             return TypedResults.Ok(await planner.PlanAsync(request, context, log, ct).ConfigureAwait(false));
         }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(
@@ -170,9 +169,7 @@ public sealed partial class WhisparrSync
         {
             return TypedResults.Ok(await planner.CountAsync(request, context, ct).ConfigureAwait(false));
         }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(NoCount);

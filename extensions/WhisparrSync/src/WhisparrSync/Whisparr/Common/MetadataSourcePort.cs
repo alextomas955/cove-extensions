@@ -43,9 +43,7 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
         {
             answered = await instances.Bound(binding).ReadMetadataSourceAsync(ct).ConfigureAwait(false);
         }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.MetadataSourceReadContained(
                 log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
