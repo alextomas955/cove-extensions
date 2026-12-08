@@ -30,7 +30,7 @@ import {
   STASHDB_ENDPOINT,
   test,
 } from "../../lib/connected-fixture.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { visit, watchBundleErrors } from "../../lib/steps.mjs";
 
 /** The control's two names, transcribed by hand from the shipped sentences. */
 const SHOW_STATUS = "Show Whisparr status";
@@ -275,15 +275,7 @@ test.describe("library status", () => {
   test("studio status behind the pill", async ({ page, baseUrl, connected }) => {
     const { api: coveApi } = connected;
 
-    // Everything the browser reported, so a bundle-load throw is named by this spec rather than left
-    // as a card that simply drew nothing.
-    const consoleErrors = [];
-    page.on("console", (message) => {
-      if (message.type() === "error") consoleErrors.push(message.text());
-    });
-    page.on("pageerror", (failure) => {
-      consoleErrors.push(String(failure));
-    });
+    const bundleErrors = watchBundleErrors(page);
 
     const { identified, unidentified } = await seedTwoStudios(coveApi);
 
@@ -324,13 +316,7 @@ test.describe("library status", () => {
       "a studio Cove holds no usable link for was given a state anyway",
     ).toHaveText(new RegExp(`${NOT_LINKED}$`));
 
-    const missingComponent = consoleErrors.filter((line) =>
-      /component not found|does not provide an export|SyntaxError/i.test(line),
-    );
-    expect(
-      missingComponent,
-      `a page reported a component the bundle does not register: ${missingComponent.join(" | ")}`,
-    ).toEqual([]);
+    bundleErrors.assertNone("the studios page");
   });
 
   test("the control changes colour, and one press costs one request", async ({
@@ -513,13 +499,7 @@ test.describe("library status", () => {
   test("scene status behind the pill", async ({ page, baseUrl, connected }) => {
     const { api: coveApi, whisparr } = connected;
 
-    const consoleErrors = [];
-    page.on("console", (message) => {
-      if (message.type() === "error") consoleErrors.push(message.text());
-    });
-    page.on("pageerror", (failure) => {
-      consoleErrors.push(String(failure));
-    });
+    const bundleErrors = watchBundleErrors(page);
 
     const monitored = await seedScene(coveApi, whisparr, {
       label: "Monitored scene",
@@ -629,13 +609,7 @@ test.describe("library status", () => {
       "the row does not count the card carrying no identity the instance could be given",
     ).toContainText(/1\s*Not linked/);
 
-    const missingComponent = consoleErrors.filter((line) =>
-      /component not found|does not provide an export|SyntaxError/i.test(line),
-    );
-    expect(
-      missingComponent,
-      `a page reported a component the bundle does not register: ${missingComponent.join(" | ")}`,
-    ).toEqual([]);
+    bundleErrors.assertNone("the videos page");
   });
 
   test("the row of counts appears with the badges and leaves with them", async ({

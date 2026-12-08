@@ -36,7 +36,7 @@ import {
   test,
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
-import { hostDetailTabs, visit } from "../../lib/steps.mjs";
+import { hostDetailTabs, visit, watchBundleErrors } from "../../lib/steps.mjs";
 
 // The tab's label, transcribed by hand from the manifest that advertises it. A spec importing the
 // same constant the manifest declares would be asserting that a string equals itself.
@@ -488,15 +488,7 @@ test.describe("scene tab", () => {
   test("states the state Whisparr holds for the scene", async ({ page, baseUrl, connected }) => {
     const { api: coveApi, whisparr } = connected;
 
-    // Everything the browser reported, so a bundle-load throw is named by this spec rather than
-    // left as a blank region someone has to go and explain.
-    const consoleErrors = [];
-    page.on("console", (message) => {
-      if (message.type() === "error") consoleErrors.push(message.text());
-    });
-    page.on("pageerror", (failure) => {
-      consoleErrors.push(String(failure));
-    });
+    const bundleErrors = watchBundleErrors(page);
 
     const scene = await seedScene(coveApi, whisparr, { label: "Held", monitored: true });
 
@@ -590,16 +582,9 @@ test.describe("scene tab", () => {
       `the instance's longest quality name is now "${longestQualityName}" at ${String(longestQualityName.length)} characters, so the Quality row can carry a name this measurement never drove through it`,
     ).toBeLessThan(LONG_NAME_FLOOR);
 
-    // Does NOT depend on the tab rendering. A wrong export name throws an ESM SyntaxError at
-    // bundle load, and the host loads every extension bundle under one promise, so that one throw
-    // takes down every extension surface on the page with no build failure anywhere.
-    const loadFailures = consoleErrors.filter((line) =>
-      /SyntaxError|component not found|does not provide an export/i.test(line),
-    );
-    expect(
-      loadFailures,
-      `the browser reported a bundle-load failure: ${loadFailures.join(" | ")}`,
-    ).toEqual([]);
+    // Does NOT depend on the tab rendering: a bundle that failed to load is reported to the console
+    // whether or not anything drew.
+    bundleErrors.assertNone("the video detail page");
   });
 
   // FIVE CASES IN ONE TEST, and the reason is cost rather than convenience. Each case needs a Cove

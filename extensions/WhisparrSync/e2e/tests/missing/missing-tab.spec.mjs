@@ -27,6 +27,7 @@ import {
   missingTab,
   statedReasons,
   visit,
+  watchBundleErrors,
 } from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -58,15 +59,7 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
 }) => {
   const { api: coveApi, whisparr } = connected;
 
-  // Everything the browser reported, so a bundle-load throw is named by this spec rather than left
-  // as a blank region someone has to go and explain.
-  const consoleErrors = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") consoleErrors.push(message.text());
-  });
-  page.on("pageerror", (failure) => {
-    consoleErrors.push(String(failure));
-  });
+  const bundleErrors = watchBundleErrors(page);
 
   const { studio, catalogue } = await seedHeldStudio(coveApi, whisparr, {
     name: `Brazzers Exxtra ${randomUUID().slice(0, 8)}`,
@@ -158,13 +151,7 @@ test("the bundle loads with the tab in it, and the tab renders on every page it 
   // tab component, which imports the module re-exporting all seven host symbols, so every one of
   // those names is resolved when the bundle is evaluated. A wrong export name throws an ESM
   // SyntaxError there and takes the settings panel down with it.
-  const transcriptionFailures = consoleErrors.filter((line) =>
-    /SyntaxError|component not found|does not provide an export/i.test(line),
-  );
-  expect(
-    transcriptionFailures,
-    `the browser reported a bundle-load failure, which is what a wrong host-symbol transcription produces: ${transcriptionFailures.join(" | ")}`,
-  ).toEqual([]);
+  bundleErrors.assertNone("the studio and performer pages");
 
   // The cards are evidence about this product only if they came from the catalogue this spec
   // seeded, so one of the seeded titles has to be among them. Read from the instance's own works
