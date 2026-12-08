@@ -2,9 +2,9 @@
 //
 // None of these asserts anything about the folder this product hands an instance. They set the
 // instance's hard-link setting, monitor the seeded studio, press the row and read the instance's
-// file rows afterwards: the arrangement a spec needs around its own assertions. A copy in every spec that drives a run drifts, and a
-// drifted copy is a spec doing something slightly different from the one beside it for no reason
-// anybody chose.
+// file rows afterwards: the arrangement a spec needs around its own assertions. A copy in every
+// spec that drives a run drifts, and a drifted copy is a spec doing something slightly different
+// from the one beside it for no reason anybody chose.
 import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 
 import {
