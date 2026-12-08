@@ -1,7 +1,6 @@
 import type {
   FolderAgreementRefusal,
   FolderAgreementRootLine,
-  FolderAgreementView,
   FolderMappingSaveResult,
 } from "../wire";
 import {
@@ -61,13 +60,6 @@ export function asksForAPath(line: FolderAgreementRootLine): boolean {
     return !withdrawsOnly(line);
   }
   return line.refusal === null || !NOTHING_TO_STATE.has(line.refusal);
-}
-
-/** The folders to prompt for, in the order the server stored them. */
-export function agreementLines(
-  view: FolderAgreementView | null,
-): readonly FolderAgreementRootLine[] {
-  return view?.roots ?? [];
 }
 
 /** What a folder's own row says about it at a glance. */

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type {
   FolderAgreementRefusal,
   FolderAgreementRootLine,
-  FolderAgreementView,
   FolderMappingSaveResult,
 } from "../wire";
 import {
@@ -17,7 +16,6 @@ import {
   FOLDER_SAVE_STORED,
 } from "../common/ui/copy";
 import {
-  agreementLines,
   asksForAPath,
   reasonFor,
   saveAnswerSentence,
@@ -52,23 +50,9 @@ function settledLineFor(root: string, mapping: string): FolderAgreementRootLine 
   return { root, refusal: null, pathsTried: [], mapping };
 }
 
-function viewOf(...roots: FolderAgreementRootLine[]): FolderAgreementView {
-  return { roots };
-}
-
 function answered(result: FolderMappingSaveResult): FolderSaveAnswer {
   return { kind: "answered", result };
 }
-
-describe("a page with every folder settled has nothing to show", () => {
-  it("lists no folder for an answer with no folders", () => {
-    expect(agreementLines(viewOf())).toEqual([]);
-  });
-
-  it("lists no folder before the read has answered at all", () => {
-    expect(agreementLines(null)).toEqual([]);
-  });
-});
 
 describe("each folder says what happened to it", () => {
   it("gives the reason where nothing resolved", () => {
