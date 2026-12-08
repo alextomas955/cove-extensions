@@ -61,9 +61,9 @@ const LONG_CUTOFF_GROUP_NAME =
 const SHORT_PROFILE_NAME = "Short";
 const SHORT_CUTOFF_GROUP_NAME = "Small";
 
-// What makes a name long enough to be worth measuring. Asserted rather than trusted: a later edit
-// that shortened either name above would leave a value that fits its box, and a measurement of
-// truncation on a value that does not overflow reports nothing.
+// What makes a name long enough to overflow its box. The overflow itself is measured on the page,
+// where the long names are read as wider than the box they sit in. The Quality row's own names are
+// held under this length, so that row never carries a name this measurement did not drive.
 const LONG_NAME_FLOOR = 80;
 
 // The two widths the fact block is measured at: the default the rest of this suite drives, and the
@@ -535,13 +535,6 @@ test.describe("scene tab", () => {
     // says whether the text overflows its own box or whether the block grew to fit it. Both are
     // layout reads: text wider than its box, and a block no wider than the column it sits in and
     // no wider than the same block with a short value.
-    expect(
-      [LONG_PROFILE_NAME.length, LONG_CUTOFF_GROUP_NAME.length].every(
-        (length) => length >= LONG_NAME_FLOOR,
-      ),
-      `the names driven here are ${String(LONG_PROFILE_NAME.length)} and ${String(LONG_CUTOFF_GROUP_NAME.length)} characters, under the ${String(LONG_NAME_FLOOR)} this measurement needs to be about truncation at all`,
-    ).toBe(true);
-
     // One scene, read twice. The profile is renamed between the two readings rather than a second
     // scene being seeded under a second profile: the width of the host's content column follows
     // the page it is on, so two pages cannot tell a block widened by a value from a block sitting
