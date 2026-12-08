@@ -25,12 +25,17 @@
 import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 
 import {
-  ACTION_REFLECT_OWNED,
   REFLECT_OWNED_SKIPPED,
   WHISPARR_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect, SETTLE_DWELL_MS, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { monitorStudio } from "../../lib/reflect-owned-steps.mjs";
+import {
+  monitoredMenu,
+  monitorStudio,
+  pressReflectOwned,
+  pressReflectOwnedAnswering,
+  setHardLinks,
+} from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine } from "../../lib/steps.mjs";
 import {
   ownedEntryHoldsFile,
@@ -38,98 +43,19 @@ import {
   whisparrActivity,
 } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The instance setting the verb reads before it links anything, and where it is read.
-const HARD_LINK_SETTING = "copyUsingHardlinks";
-const MEDIA_MANAGEMENT_PATH = "/api/v5/config/mediamanagement";
-
 // The command the linking work issues, so the skipped case can assert the instance was asked for
 // nothing.
 const MANUAL_IMPORT_COMMAND = "ManualImport";
 
 const GESTURE_BUDGET_MS = 60_000;
-
-// One attempt at getting the menu open, not the whole gesture: the block around it retries, and a
-// long budget here would spend the gesture's own on a single attempt.
-const MENU_OPEN_BUDGET_MS = 5_000;
 const JOB_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
-
-const monitoredControl = (page) =>
-  page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) }).first();
-
-/**
- * Turns the instance's hard-link setting on or off.
- *
- * The whole resource is read and written back with one member changed: these config routes REPLACE
- * what they are sent, so a body carrying only the one flag would blank the rest. The read-back is
- * what says the case below is the one it names.
- */
-async function setHardLinks(instance, on) {
-  const current = await instance.get(MEDIA_MANAGEMENT_PATH);
-  if (current.status !== 200) {
-    throw new Error(
-      `setHardLinks: GET ${MEDIA_MANAGEMENT_PATH} answered ${String(current.status)}, so the setting this verb reads could not be arranged`,
-    );
-  }
-  const written = await instance.put(MEDIA_MANAGEMENT_PATH, {
-    ...current.json,
-    [HARD_LINK_SETTING]: on,
-    enableMediaInfo: false,
-  });
-  if (written.status >= 300) {
-    throw new Error(
-      `setHardLinks: PUT ${MEDIA_MANAGEMENT_PATH} answered ${String(written.status)}: ${String(written.text).slice(0, 300)}`,
-    );
-  }
-  const read = await instance.get(MEDIA_MANAGEMENT_PATH);
-  if (read.json?.[HARD_LINK_SETTING] !== on) {
-    throw new Error(
-      `setHardLinks: the instance reports ${HARD_LINK_SETTING}=${JSON.stringify(read.json?.[HARD_LINK_SETTING])} after being asked for ${String(on)}, so the case below is not the one it names`,
-    );
-  }
-}
 
 /** How many commands whose name is `named` the instance holds right now. */
 async function commandCount(instance, named) {
   const { commandNames } = await whisparrActivity(instance);
   return commandNames.filter((name) => name === named).length;
-}
-
-/**
- * Presses one row of a monitored entity's menu and answers what the browser itself received.
- *
- * The menu deliberately STAYS OPEN across an action, so what a reader sees next is the state the
- * instance answered rather than the menu they pressed vanishing before anything changed. A control
- * press is a toggle, so pressing it unconditionally here would close the menu a previous action left
- * open.
- */
-async function pressRow(page, label, route) {
-  const answered = page.waitForResponse(
-    (response) => new URL(response.url()).pathname.endsWith(`/${route}`),
-    { timeout: GESTURE_BUDGET_MS },
-  );
-  // Retried as a block. `isVisible` reads at an instant, so a menu caught part way through opening
-  // reads as closed and the press below shuts it; retrying reopens it rather than failing on a menu
-  // this helper closed itself.
-  await expect(async () => {
-    if (!(await monitoredMenu(page).isVisible())) {
-      await monitoredControl(page).click();
-    }
-    await expect(
-      monitoredMenu(page),
-      `the monitored control did not open its menu before "${label}" could be pressed`,
-    ).toBeVisible({ timeout: MENU_OPEN_BUDGET_MS });
-  }).toPass({ timeout: GESTURE_BUDGET_MS });
-  const row = monitoredMenu(page).getByRole("menuitem", { name: label, exact: true });
-  await expect(row, `the menu offers no "${label}" row`).toBeVisible();
-  await expect(row, `the "${label}" row is not pressable on a monitored studio`).toBeEnabled();
-  await row.click();
-
-  const response = await answered;
-  return { status: response.status(), body: await response.json().catch(() => null) };
 }
 
 /**
@@ -253,20 +179,12 @@ test("the menu hands the instance a file the library holds, and says so when the
   await monitorStudio(page, baseUrl, studio, studioMonitored);
 
   // ---- The setting permits it, so the file is handed over. ----
-  const reflectOn = await pressRow(page, ACTION_REFLECT_OWNED, "reflect-owned");
-  expect(
-    reflectOn.body?.skipped ?? null,
-    `with the instance's hard-link setting ON the route answered skipped=${JSON.stringify(reflectOn.body?.skipped)}, so it declined work the setting permits`,
-  ).toBeNull();
-  expect(
-    reflectOn.body?.jobId,
-    `the route answered ${String(reflectOn.status)} ${JSON.stringify(reflectOn.body)} with no job id, so nothing could follow the run it started`,
-  ).toBeTruthy();
+  const reflectOn = await pressReflectOwned(page);
 
   // The gesture enqueues and answers; the linking happens in the run it started. So the answer
   // says only that the run was accepted, and what it did is read off the instance once it is
   // done.
-  const reflectRun = await followJob(api, reflectOn.body.jobId, "the reflect-owned run");
+  const reflectRun = await followJob(api, reflectOn.jobId, "the reflect-owned run");
   expect(
     reportedLine(reflectRun, /\d+ recorded by Whisparr, \d+ refused/),
     `the run completed and reported no line saying what it linked. A run that reports nothing tells a reader neither what it attached nor that it attached nothing. The whole status was ${JSON.stringify(reflectRun)}`,
@@ -321,13 +239,13 @@ test("the menu hands the instance a file the library holds, and says so when the
   // ---- The setting forbids it, so the verb is declined and the notice says so. ----
   await setHardLinks(instance, false);
   const importsBefore = await commandCount(instance, MANUAL_IMPORT_COMMAND);
-  const reflectOff = await pressRow(page, ACTION_REFLECT_OWNED, "reflect-owned");
+  const reflectOff = await pressReflectOwnedAnswering(page);
   expect(
-    reflectOff.body?.skipped,
-    `with the instance's hard-link setting OFF the route answered ${JSON.stringify(reflectOff.body)}; the skip is what keeps a file from being copied rather than linked`,
+    reflectOff?.skipped,
+    `with the instance's hard-link setting OFF the route answered ${JSON.stringify(reflectOff)}; the skip is what keeps a file from being copied rather than linked`,
   ).toBe("hardLinksOff");
   expect(
-    reflectOff.body?.jobId ?? null,
+    reflectOff?.jobId ?? null,
     "the skipped route still answered a job id, so a run was enqueued for work it had already declined",
   ).toBeNull();
 

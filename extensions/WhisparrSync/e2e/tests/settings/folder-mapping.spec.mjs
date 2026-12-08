@@ -31,10 +31,10 @@ import {
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import {
-  linkIntoPlace,
   monitorStudio,
   openMonitoredMenu,
   pressReflectOwned,
+  setHardLinks,
 } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine, visit } from "../../lib/steps.mjs";
 import { ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -115,7 +115,7 @@ test("a path stated at the settings page is refused until it resolves, the run t
 }) => {
   const { api, instance, owned, run, studio, studioMonitored } = connected;
 
-  await linkIntoPlace(instance);
+  await setHardLinks(instance, true);
 
   // The bound on the claim below, read off the instance. An entry already carrying a file would
   // make its rows after the run indistinguishable from its rows before it.
