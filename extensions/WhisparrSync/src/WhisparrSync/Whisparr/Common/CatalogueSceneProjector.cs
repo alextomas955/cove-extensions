@@ -1,5 +1,5 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
@@ -13,7 +13,7 @@ internal static class CatalogueSceneProjector
     /// <returns>Null where the answer is not a list of rows at all.</returns>
     internal static IReadOnlyList<WhisparrCatalogueScene>? Works(string? body)
     {
-        if (AsArray(body) is not { } rows)
+        if (ArrayIn(body) is not { } rows)
         {
             return null;
         }
@@ -21,7 +21,7 @@ internal static class CatalogueSceneProjector
         var scenes = new List<WhisparrCatalogueScene>(rows.Count);
         foreach (var row in rows)
         {
-            if (row is not JsonObject entry || !WhisparrPayloadReader.IsSceneOrUntyped(entry))
+            if (row is not JsonObject entry || !IsSceneOrUntyped(entry))
             {
                 continue;
             }
@@ -118,27 +118,4 @@ internal static class CatalogueSceneProjector
 
         return values;
     }
-
-    private static JsonArray? AsArray(string? body)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonNode.Parse(body) as JsonArray;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static string? Text(JsonObject row, string field)
-        => row[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
-
-    private static bool? Flag(JsonObject row, string field)
-        => row[field] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
 }

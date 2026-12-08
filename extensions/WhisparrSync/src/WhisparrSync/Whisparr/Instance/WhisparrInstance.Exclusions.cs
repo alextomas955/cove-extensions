@@ -35,16 +35,7 @@ internal sealed partial class WhisparrInstance
     {
         ArgumentNullException.ThrowIfNull(providerSceneIds);
 
-        // Keyed without regard to case: an identifier is a hexadecimal uuid and each side stored its
-        // own spelling. The caller's spelling is what is answered back.
-        var asked = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var id in providerSceneIds)
-        {
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                asked[id] = id;
-            }
-        }
+        var asked = WhisparrPayloadReader.CallerSpellings(providerSceneIds);
 
         var excluded = new HashSet<string>(StringComparer.Ordinal);
         if (asked.Count == 0)

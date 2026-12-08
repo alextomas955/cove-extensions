@@ -20,6 +20,47 @@ internal static class WhisparrPayloadReader
     // to a jav item.
     internal static IReadOnlyList<string> RenamingMembers { get; } = ["renameMovies", "renameScenes"];
 
+    // Null where the body is not a JSON array at all.
+    internal static JsonArray? ArrayIn(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonNode.Parse(body) as JsonArray;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // A member of any other JSON kind reads as absent.
+    internal static string? Text(JsonObject row, string field)
+        => row[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    internal static bool? Flag(JsonObject row, string field)
+        => row[field] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
+
+    // Keyed without regard to case: an identifier is a hexadecimal uuid and each side stored its own
+    // spelling. Each key maps to the caller's spelling, which is what is answered back.
+    internal static Dictionary<string, string> CallerSpellings(IEnumerable<string> ids)
+    {
+        var spellings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in ids)
+        {
+            if (!string.IsNullOrWhiteSpace(id))
+            {
+                spellings[id] = id;
+            }
+        }
+
+        return spellings;
+    }
+
     // A row naming no item type is kept: a studio or performer row carries none.
     internal static bool IsSceneOrUntyped(JsonObject row)
     {
