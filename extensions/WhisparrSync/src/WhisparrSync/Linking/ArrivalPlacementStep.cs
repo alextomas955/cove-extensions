@@ -2,24 +2,6 @@ using WhisparrSync.Import;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Where the library is to hold a file that arrived inside the tree.</summary>
-/// <remarks>
-/// A null <see cref="Path"/> is a refusal, and a caller acts on it by registering nothing and
-/// leaving the downloaded file where it is.
-/// </remarks>
-internal sealed record ArrivalPlacement
-{
-    private ArrivalPlacement(string? path) => Path = path;
-
-    /// <summary>The path to register, or null where the arrival could not be placed.</summary>
-    public string? Path { get; }
-
-    /// <summary>Nowhere to place it, with nothing moved, removed or overwritten.</summary>
-    internal static ArrivalPlacement Refused { get; } = new((string?)null);
-
-    internal static ArrivalPlacement At(string path) => new(path);
-}
-
 /// <summary>
 /// Gives a file the instance downloaded into the tree a name in the library the reader keeps.
 /// </summary>
@@ -46,10 +28,14 @@ internal sealed record ArrivalPlacement
 /// </remarks>
 internal static class ArrivalPlacementStep
 {
-    /// <summary>Where <paramref name="arrivalPath"/> belongs, or that it cannot be placed.</summary>
+    /// <summary>Where <paramref name="arrivalPath"/> belongs, or null where it cannot be placed.</summary>
     /// <remarks>
+    /// Null is a refusal, with nothing moved, removed or overwritten. A caller acts on it by
+    /// registering nothing and leaving the downloaded file where it is.
+    /// <para>
     /// A path in no tree is answered as itself: it is not an arrival, and the caller registers it
     /// where it already is.
+    /// </para>
     /// <para>
     /// <paramref name="heldByTheItem"/> reads the file the item this delivery names currently
     /// holds, and is asked only where the answer can change the destination.
@@ -57,7 +43,7 @@ internal static class ArrivalPlacementStep
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="arrivalPath"/> is blank.</exception>
     /// <exception cref="ArgumentNullException">Any other argument is null.</exception>
-    internal static async Task<ArrivalPlacement> PlaceAsync(
+    internal static async Task<string?> PlaceAsync(
         string arrivalPath,
         IReadOnlyList<string> coveRoots,
         Func<CancellationToken, Task<string?>> heldByTheItem,
@@ -71,7 +57,7 @@ internal static class ArrivalPlacementStep
 
         if (TreePathGuard.RootOfTreeHolding(arrivalPath, coveRoots) is not { } coveRoot)
         {
-            return ArrivalPlacement.At(arrivalPath);
+            return arrivalPath;
         }
 
         var name = PathCandidateGuard.LeafOf(arrivalPath);
@@ -85,22 +71,22 @@ internal static class ArrivalPlacementStep
             switch (links.Link(arrivalPath, destination))
             {
                 case LinkOutcome.Linked:
-                    return ArrivalPlacement.At(destination);
+                    return destination;
                 case LinkOutcome.NameAlreadyThere:
                     // The arrival's own bytes under that name is this delivery arriving a second
                     // time. Anything else there is a file of the reader's, and no destination this
                     // step could reach for instead would be less of a guess.
                     return HoldsTheSameFile(links, arrivalPath, destination)
-                        ? ArrivalPlacement.At(destination)
-                        : ArrivalPlacement.Refused;
+                        ? destination
+                        : null;
                 case LinkOutcome.OnAnotherDevice:
                     continue;
                 default:
-                    return ArrivalPlacement.Refused;
+                    return null;
             }
         }
 
-        return ArrivalPlacement.Refused;
+        return null;
     }
 
     // The item's own folder first, then the top of the root the tree sits under. Distinct, so a

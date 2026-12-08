@@ -34,7 +34,7 @@ public sealed class ArrivalPlacementStepTests
 
         var placement = await PlaceAsync(port, ItemFile, heldByTheItem: null);
 
-        Assert.Equal(ItemFile, placement.Path);
+        Assert.Equal(ItemFile, placement);
         Assert.Empty(port.Calls);
     }
 
@@ -47,7 +47,7 @@ public sealed class ArrivalPlacementStepTests
 
         var placement = await PlaceAsync(port, Arrival, ItemFile);
 
-        Assert.Equal(BesideTheItem, placement.Path);
+        Assert.Equal(BesideTheItem, placement);
         Assert.Equal(new TreeLinkCall("link", BesideTheItem, Arrival), Assert.Single(port.Calls));
     }
 
@@ -59,7 +59,7 @@ public sealed class ArrivalPlacementStepTests
 
         var placement = await PlaceAsync(port, Arrival, heldByTheItem: null);
 
-        Assert.Equal(AtTheTopOfTheRoot, placement.Path);
+        Assert.Equal(AtTheTopOfTheRoot, placement);
     }
 
     // The verdict is the platform's answer to the attempt, never a comparison of the two paths'
@@ -75,7 +75,7 @@ public sealed class ArrivalPlacementStepTests
 
         var placement = await PlaceAsync(port, Arrival, ItemFile);
 
-        Assert.Equal(AtTheTopOfTheRoot, placement.Path);
+        Assert.Equal(AtTheTopOfTheRoot, placement);
         Assert.Equal(
             [
                 new TreeLinkCall("link", BesideTheItem, Arrival),
@@ -94,7 +94,7 @@ public sealed class ArrivalPlacementStepTests
 
         var placement = await PlaceAsync(port, Arrival, heldByTheItem: null);
 
-        Assert.Equal(AtTheTopOfTheRoot, placement.Path);
+        Assert.Equal(AtTheTopOfTheRoot, placement);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class ArrivalPlacementStepTests
 
         var placement = await PlaceAsync(port, Arrival, ItemFile);
 
-        Assert.Null(placement.Path);
+        Assert.Null(placement);
         Assert.Equal([BesideTheItem], port.Calls.Where(call => call.Verb == "link").Select(call => call.Path));
     }
 
@@ -121,7 +121,7 @@ public sealed class ArrivalPlacementStepTests
 
         var placement = await PlaceAsync(port, Arrival, EntityFolder + "/Earlier.mp4");
 
-        Assert.Equal(AtTheTopOfTheRoot, placement.Path);
+        Assert.Equal(AtTheTopOfTheRoot, placement);
     }
 
     private static RecordingTreeLinkPort Arrived()
@@ -131,7 +131,7 @@ public sealed class ArrivalPlacementStepTests
         return port;
     }
 
-    private static Task<ArrivalPlacement> PlaceAsync(
+    private static Task<string?> PlaceAsync(
         RecordingTreeLinkPort port, string arrival, string? heldByTheItem)
         => ArrivalPlacementStep.PlaceAsync(
             arrival, Roots, _ => Task.FromResult(heldByTheItem), port, TestCt);
