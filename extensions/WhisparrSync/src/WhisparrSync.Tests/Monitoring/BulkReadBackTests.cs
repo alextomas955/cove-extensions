@@ -25,7 +25,7 @@ public sealed class BulkReadBackTests
     private const string NotHeld = "";
 
     [Fact]
-    public async Task AnAcceptedAddWhoseReadBackReportsNotMonitoredIsNotSucceeded()
+    public async Task AnAcceptedAddWhoseReadBackReportsNotMonitoredIsNotSucceededAndIsCountedAsRefused()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client
@@ -45,26 +45,6 @@ public sealed class BulkReadBackTests
         var unit = Assert.Single(progress.Units);
         Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
         Assert.Equal(nameof(MonitorRefusalKind.InstanceDidNotReportTheChange), unit.Message);
-    }
-
-    [Fact]
-    public async Task ThatUnitIsCountedAsRefusedInTheRunsOwnSummary()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.AddMonitoredStudioAsync),
-                RecordingWhisparrClient.Json(201, AcceptedWithTheFieldDropped))
-            .Answering(
-                nameof(IWhisparrClient.ReadStudioAsync),
-                RecordingWhisparrClient.Json(404, NotHeld),
-                RecordingWhisparrClient.Json(200, HeldUnmonitored));
-        var studio = await host.SeedIdentifiedStudioAsync();
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, "monitor", studio);
-        await host.RunEnqueuedBatchAsync(progress);
-
         Assert.Equal((1d, "0 applied, 1 refused."), Assert.Single(progress.Reports));
     }
 
