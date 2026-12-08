@@ -909,9 +909,4 @@ public sealed class BackstopPassTests
                 : base.ReadHistoryAsync(page, pageSize, ct);
         }
     }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }
