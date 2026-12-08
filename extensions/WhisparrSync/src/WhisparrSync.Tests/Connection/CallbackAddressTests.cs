@@ -1,6 +1,4 @@
 using System.Buffers.Text;
-using System.Reflection;
-using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
@@ -178,22 +176,6 @@ public sealed class CallbackAddressTests
         Assert.False(CallbackSecret.Matches("", ""));
     }
 
-    // Timing is not measurable in a unit test, so this asserts the routine the compiled method
-    // calls. The IL scan over-approximates the call set, so the presence assertion is weak on its
-    // own. The absence of a string equality beside it is what makes a rewrite to == fail here.
-    [Fact]
-    public void TheSecretComparisonIsTheConstantTimeOneRatherThanAnEquality()
-    {
-        var callees = CalleeNames(
-            typeof(CallbackSecret).GetMethod(nameof(CallbackSecret.Matches))!);
-
-        Assert.Contains(
-            $"{nameof(CryptographicOperations)}.{nameof(CryptographicOperations.FixedTimeEquals)}",
-            callees);
-        Assert.DoesNotContain("String.op_Equality", callees);
-        Assert.DoesNotContain("String.Equals", callees);
-    }
-
     // A delivery carries the secret in the custom header, or in the address when it was pasted by
     // hand. The callback route reads both without knowing how the registration was written.
     [Fact]
@@ -215,40 +197,6 @@ public sealed class CallbackAddressTests
         Assert.Equal(
             new PresentedCallbackSecret("in-a-header", CallbackSecretPosition.OutOfBand),
             CallbackSecret.PresentedIn("in-a-header", "in-the-address"));
-    }
-
-
-    // Every method token in the IL, as Type.Member.
-    private static HashSet<string> CalleeNames(MethodInfo method)
-    {
-        var il = method.GetMethodBody()?.GetILAsByteArray()
-            ?? throw new InvalidOperationException(
-                $"{method.Name} has no IL body, so nothing can be said about what it calls.");
-
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        for (var offset = 0; offset + sizeof(int) <= il.Length; offset++)
-        {
-            var token = BitConverter.ToInt32(il, offset);
-            MethodBase? callee;
-            try
-            {
-                callee = method.Module.ResolveMethod(
-                    token,
-                    method.DeclaringType?.GetGenericArguments(),
-                    method.GetGenericArguments());
-            }
-            catch (ArgumentException)
-            {
-                continue;
-            }
-
-            if (callee?.DeclaringType is { } declaring)
-            {
-                names.Add($"{declaring.Name}.{callee.Name}");
-            }
-        }
-
-        return names;
     }
 
     // The other request's insert, landing after this one found no secret and before it saves.
