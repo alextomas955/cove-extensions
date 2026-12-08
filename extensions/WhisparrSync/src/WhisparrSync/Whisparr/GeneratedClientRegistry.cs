@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WhisparrSync.Whisparr;
 
-// One registry belongs to one gateway.
+// The generated client's registrations, one per target, which the transport reaches once per request.
 internal sealed class GeneratedClientRegistry(Func<WhisparrTarget, ServiceProvider> register)
     : IDisposable
 {
@@ -20,7 +20,7 @@ internal sealed class GeneratedClientRegistry(Func<WhisparrTarget, ServiceProvid
     private long _reachCount;
     private bool _disposed;
 
-    // Throws once disposed: a gateway is a container singleton, so a request still in flight at
+    // Throws once disposed: the registry is a container singleton, so a request still in flight at
     // teardown would otherwise register against a cleared cache and leak the provider it built.
     public Lease Reach(WhisparrTarget target)
     {
@@ -103,11 +103,9 @@ internal sealed class GeneratedClientRegistry(Func<WhisparrTarget, ServiceProvid
     {
         private int _released;
 
-        public ServiceProvider Provider { get; } = provider;
-
         public TApi Api<TApi>()
             where TApi : notnull
-            => Provider.GetRequiredService<TApi>();
+            => provider.GetRequiredService<TApi>();
 
         public void Dispose()
         {
@@ -172,5 +170,17 @@ internal sealed class GeneratedClientRegistry(Func<WhisparrTarget, ServiceProvid
 
             finished?.Dispose();
         }
+    }
+}
+
+// The whole record is the registry cache key by value. The key is part of it because a key edited
+// against the same address is a different registration. The budget is part of it because
+// HttpClient.Timeout cannot change once a client has been used, so a second budget against the same
+// address needs a registration of its own.
+internal readonly record struct WhisparrTarget(Uri BaseAddress, string ApiKey, TimeSpan Budget)
+{
+    public WhisparrTarget(Uri baseAddress, string apiKey)
+        : this(baseAddress, apiKey, WhisparrTransport.RequestTimeout)
+    {
     }
 }

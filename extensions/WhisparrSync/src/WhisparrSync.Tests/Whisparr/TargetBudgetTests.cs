@@ -8,7 +8,7 @@ namespace WhisparrSync.Tests.Whisparr;
 
 // The budgets here are milliseconds so a case finishes. What is under test is that the number the
 // target names is the one the request is bounded by, not the size of either shipped number.
-public sealed class GatewayBudgetTests
+public sealed class TargetBudgetTests
 {
     private const string SomeKey = "0123456789abcdef0123456789abcdef";
     private const string SomeStudioIdentifier = "a30bc641-6afe-4c80-9c73-ecb68104a68d";
@@ -20,23 +20,23 @@ public sealed class GatewayBudgetTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    // Over a gateway built the way ConfigureServices builds one, so what bounds the send is the
+    // Over a registry built the way ConfigureServices builds one, so what bounds the send is the
     // target's budget and nothing a case supplied.
     [Fact]
     public async Task AnAnswerSlowerThanTheTargetsBudgetIsGivenUpOn()
     {
-        using var gateway = new WhisparrGateway(() => new SlowHandler(TheSlowAnswer));
+        using var registry = TestWhisparrClient.RegistryOver(() => new SlowHandler(TheSlowAnswer));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => ReadAsync(gateway, ShorterThanTheSlowAnswer));
+            () => ReadAsync(registry, ShorterThanTheSlowAnswer));
     }
 
     [Fact]
     public async Task TheSameAnswerIsWaitedForWhereTheTargetAsksForLonger()
     {
-        using var gateway = new WhisparrGateway(() => new SlowHandler(TheSlowAnswer));
+        using var registry = TestWhisparrClient.RegistryOver(() => new SlowHandler(TheSlowAnswer));
 
-        Assert.Equal(HttpStatusCode.OK, await ReadAsync(gateway, LongerThanTheSlowAnswer));
+        Assert.Equal(HttpStatusCode.OK, await ReadAsync(registry, LongerThanTheSlowAnswer));
     }
 
     // Driving the real timeout would mean waiting out the per-item budget. A registration is held
@@ -69,15 +69,15 @@ public sealed class GatewayBudgetTests
         Assert.True(budgets.AsksForAHandler<WhisparrApi.IStudioApi>(WhisparrTransport.LibraryReadTimeout));
     }
 
-    private static async Task<HttpStatusCode> ReadAsync(WhisparrGateway gateway, TimeSpan budget)
+    private static async Task<HttpStatusCode> ReadAsync(GeneratedClientRegistry registry, TimeSpan budget)
     {
-        using var apis = gateway.For(new WhisparrTarget(SomeAddress, SomeKey, budget));
+        using var apis = registry.Reach(new WhisparrTarget(SomeAddress, SomeKey, budget));
         return (await apis.Api<WhisparrApi.IRootFolderApi>().GetRootfolderAsync(TestCt)).StatusCode;
     }
 
     private sealed class BudgetProbe : IDisposable
     {
-        private readonly WhisparrGateway _gateway;
+        private readonly GeneratedClientRegistry _registry;
         private int _handlersAskedFor;
 
         public BudgetProbe()
@@ -85,13 +85,13 @@ public sealed class GatewayBudgetTests
             var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
             var http = new HttpClient(handler);
             WhisparrTransport.Configure(http);
-            _gateway = new WhisparrGateway(() =>
+            _registry = TestWhisparrClient.RegistryOver(() =>
             {
                 _handlersAskedFor++;
                 return handler;
             });
             Client = new WhisparrInstanceFactory(
-                    new WhisparrTransport(http, _gateway, NullLogger<WhisparrTransport>.Instance),
+                    new WhisparrTransport(http, _registry, NullLogger<WhisparrTransport>.Instance),
                     NullLogger<WhisparrInstanceFactory>.Instance)
                 .Bound(new WhisparrBinding(SomeAddress, SomeKey));
         }
@@ -103,12 +103,12 @@ public sealed class GatewayBudgetTests
             where TApi : notnull
         {
             var before = _handlersAskedFor;
-            using var apis = _gateway.For(new WhisparrTarget(SomeAddress, SomeKey, budget));
+            using var apis = _registry.Reach(new WhisparrTarget(SomeAddress, SomeKey, budget));
             _ = apis.Api<TApi>();
             return _handlersAskedFor > before;
         }
 
-        public void Dispose() => _gateway.Dispose();
+        public void Dispose() => _registry.Dispose();
     }
 
     private sealed class SlowHandler(TimeSpan delay) : HttpMessageHandler
