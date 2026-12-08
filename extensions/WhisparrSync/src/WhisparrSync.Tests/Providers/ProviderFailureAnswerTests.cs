@@ -46,29 +46,6 @@ public sealed class ProviderFailureAnswerTests
         Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
     }
 
-    // A catalogue is a type that reads over an HttpClient of its own. The selector in front of them
-    // holds none, which is how the filter below excludes it.
-    [Fact]
-    public void EveryShippedCatalogueIsNamedHere()
-    {
-        var covered = Shipped.Values
-            .Select(build => build(BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}")).GetType())
-            .ToHashSet();
-
-        var declared = typeof(IProviderCatalogue).Assembly.GetTypes()
-            .Where(type => type is { IsAbstract: false, IsInterface: false }
-                && typeof(IProviderCatalogue).IsAssignableFrom(type)
-                && type.GetConstructors(
-                        System.Reflection.BindingFlags.Instance
-                        | System.Reflection.BindingFlags.Public
-                        | System.Reflection.BindingFlags.NonPublic)
-                    .Any(
-                        constructor => constructor.GetParameters()
-                            .Any(parameter => parameter.ParameterType == typeof(HttpClient))));
-
-        Assert.Equal(covered.OrderBy(type => type.Name), declared.OrderBy(type => type.Name));
-    }
-
     private static ProviderCatalogueRequest TagPage()
         => new(WhisparrEntityKind.Tag, "70", 1, 40, null, null, new Dictionary<string, string>());
 

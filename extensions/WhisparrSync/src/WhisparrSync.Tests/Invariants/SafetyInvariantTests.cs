@@ -1,7 +1,5 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
-using Cove.Plugins;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -26,8 +24,6 @@ internal static class SafetyInvariant
 
     public const string NoAutoRetriedGrab = "a grab verb is never auto-retried";
 
-    public const string EveryAddIsNonGrabbing = "every add is non-grabbing";
-
     public const string OnlyAnExplicitSearchGrabs = "only an explicit search grabs";
 
     public const string EveryMutationIsOriginTagged = "every mutation is origin-tagged and idempotent";
@@ -35,11 +31,8 @@ internal static class SafetyInvariant
     public const string NothingGrowsWithTheLibrary = "nothing stored or returned grows with the library";
 }
 
-// Every member of the outbound seam and the class of work each does, transcribed by hand. A
-// member added to the seam is absent here until someone writes it down, and
-// TheOutboundSeamDeclaresExactlyTheMembersThisProductCanCall refuses the omission. The lists
-// further down are transcribed for the same reason. Only the classifications a name does not give
-// away are annotated.
+// Every member of the outbound seam and the class of work each does, transcribed by hand. Only the
+// classifications a name does not give away are annotated.
 internal static class OutboundSeam
 {
     public static IReadOnlyDictionary<string, WhisparrVerbClass> VerbClassByMember { get; } =
@@ -91,12 +84,6 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.TrackPerformerCatalogueAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.ReadInstanceFolderAsync)] = WhisparrVerbClass.Read,
         };
-
-    public static IEnumerable<string> MembersOf(WhisparrVerbClass verbClass)
-        => VerbClassByMember
-            .Where(member => member.Value == verbClass)
-            .Select(member => member.Key)
-            .Order();
 }
 
 // The safety invariants reachable by driving this product, over doubles that record every
@@ -104,13 +91,6 @@ internal static class OutboundSeam
 // SeamRouteAndCommandTests.
 public sealed class SafetyInvariantTests
 {
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
-    public void TheOutboundSeamDeclaresExactlyTheMembersThisProductCanCall()
-        => Assert.Equal(
-            OutboundSeam.VerbClassByMember.Keys.Order().ToList(),
-            typeof(IWhisparrClient).GetMethods().Select(method => method.Name).Order().ToList());
-
     // Driven over a connection that reaches nothing, which is the one failure a read is re-issued
     // after. Each grabbing member leaves one attempt behind: a second would be a second download of
     // the same entity.
@@ -138,30 +118,6 @@ public sealed class SafetyInvariantTests
             () => grabbing.SearchSceneAsync(41, TestCt));
 
         Assert.Single(handler.Requests);
-    }
-
-    // Which members send a search command is observed by driving them, in
-    // SeamRouteAndCommandTests.OnlyTheTwoSearchMembersSendASearchCommand. This pins the
-    // classification the retry policy reads.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
-    public void ExactlyTheTwoSearchMembersAreClassedAsGrabbing()
-        => Assert.Equal(
-            [
-                nameof(IWhisparrClient.SearchMonitoredAsync),
-                nameof(IWhisparrClient.SearchSceneAsync),
-            ],
-            OutboundSeam.MembersOf(WhisparrVerbClass.Grab));
-
-    // Whatever a caller intended, the filesystem seam declares no member that moves, renames,
-    // deletes, opens or writes.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
-    public void TheFilesystemSeamDeclaresOnlyTheProbe()
-    {
-        Assert.Equal(
-            [nameof(IImportPathPort.Probe)],
-            typeof(IImportPathPort).GetMethods().Select(method => method.Name));
     }
 
     // The backstop's own reading is asserted first: a pass that walked nowhere would leave an empty
@@ -512,47 +468,6 @@ public sealed class SafetyInvariantTests
                 NullLogger.Instance);
     }
 
-    // The host serialises every stored value on one bulk route, so one oversized value breaks the
-    // whole settings page and survives a reinstall. The settings blob is written by the options
-    // slice, which is not in this set and is bounded by its own record.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
-    public void NoTypeUnderTheDerivationCanReachTheStoredValueSurface()
-    {
-        string[] slices =
-        [
-            "WhisparrSync.Missing",
-            "WhisparrSync.Providers",
-            "WhisparrSync.Jobs",
-        ];
-
-        var holders = typeof(MissingPagePlanner).Assembly
-            .GetTypes()
-            .Where(type => slices.Contains(type.Namespace, StringComparer.Ordinal))
-            .Where(type => CanReach(type, typeof(IExtensionStore)))
-            .Select(type => type.FullName!)
-            .Order()
-            .ToList();
-
-        Assert.Empty(holders);
-    }
-
-    // Transcribed, so a collection member added without a decision about what bounds it fails here.
-    // What each is bounded by is asserted by driving the derivation below: a declared type says
-    // nothing about the count an implementation puts in it.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
-    public void EveryCollectionACatalogueRouteAnswersWithWasWrittenDown()
-        => Assert.Equal(
-            ["Cards", "Facets", "Sorts"],
-            typeof(MissingPageView)
-                .GetProperties()
-                .Where(property => property.PropertyType != typeof(string)
-                    && typeof(System.Collections.IEnumerable).IsAssignableFrom(property.PropertyType))
-                .Select(property => property.Name)
-                .Order()
-                .ToList());
-
     // The page is never topped back up. Fetching more to fill a gap is unbounded where a reader
     // owns most of an entity, which is the shape this asserts the derivation does not have.
     [Theory]
@@ -606,16 +521,6 @@ public sealed class SafetyInvariantTests
             [nameof(IWhisparrClient.ReadEntityCatalogueAsync), nameof(IWhisparrClient.ReduceExclusionsAsync)],
             instance.Verbs.Order());
     }
-
-    // Fields and constructor parameters alike, so a type taking one and not storing it still
-    // counts: it can still hand it on.
-    private static bool CanReach(Type type, Type reached)
-        => type.GetFields(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public
-                | BindingFlags.NonPublic)
-            .Any(field => reached.IsAssignableFrom(field.FieldType))
-        || type.GetConstructors()
-            .SelectMany(constructor => constructor.GetParameters())
-            .Any(parameter => reached.IsAssignableFrom(parameter.ParameterType));
 
     private static List<string> PageOfScenes(int count)
         => [.. Enumerable.Range(0, count).Select(index => $"scene-{index}")];

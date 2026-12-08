@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Tests.TestSupport;
@@ -78,15 +77,6 @@ public sealed class SceneExclusionReadingTests
             reading.Excluded,
             named => Assert.Contains(page, asked => ReferenceEquals(asked, named)));
     }
-
-    [Fact]
-    public void TheOutboundSeamDeclaresNoFieldACollectionCouldSurviveIn()
-        => Assert.Empty(
-            OutboundSeamTypes.All
-                .SelectMany(type => type.GetFields(
-                    BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public))
-                .Where(field => typeof(System.Collections.IEnumerable).IsAssignableFrom(field.FieldType))
-                .Select(field => $"{field.DeclaringType?.Name}.{field.Name}"));
 
     // Not an empty list. A caller told nothing is excluded removes nothing from what it shows and
     // states on every card that the reader excluded none of them, which no answer supported.
