@@ -593,6 +593,13 @@ internal sealed class MonitorHost : IAsyncDisposable
         return await Http.PostAsync(RouteBase + "/entities/bulk-monitor", content, TestCt);
     }
 
+    public Task<HttpResponseMessage> PostBulkAsync(string entityType, string verb, params int[] ids)
+        => PostBulkAsync(string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""
+            {"entityType":"{{entityType}}","verb":"{{verb}}","scope":"futureScenes","entityIds":[{{string.Join(',', ids)}}]}
+            """));
+
     // Sent as given, so a case can name a selection type the route answers for nothing, an absent
     // member, and an id array of any length.
     public async Task<HttpResponseMessage> PostSceneBatchAsync(string body)

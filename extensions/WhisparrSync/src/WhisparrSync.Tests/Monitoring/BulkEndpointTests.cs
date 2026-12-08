@@ -74,7 +74,7 @@ public sealed class BulkEndpointTests
     {
         await using var host = await MonitorHost.CreateAsync();
 
-        var answered = await host.PostBulkAsync(BodyFor(Studios, "monitor", Cap + 1));
+        var answered = await host.PostBulkAsync(Studios, "monitor", [.. Enumerable.Range(1, Cap + 1)]);
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
@@ -91,7 +91,7 @@ public sealed class BulkEndpointTests
     {
         await using var host = await MonitorHost.CreateAsync();
 
-        var answered = await host.PostBulkAsync(BodyFor(Studios, "monitor", Cap));
+        var answered = await host.PostBulkAsync(Studios, "monitor", [.. Enumerable.Range(1, Cap)]);
 
         Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
         var accepted = await answered.Content.ReadFromJsonAsync<JobEnqueued>(TestCt);
@@ -105,7 +105,7 @@ public sealed class BulkEndpointTests
     {
         await using var host = await MonitorHost.CreateAsync();
 
-        var answered = await host.PostBulkAsync(BodyFor(Studios, "monitor", 0));
+        var answered = await host.PostBulkAsync(Studios, "monitor");
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
@@ -118,7 +118,7 @@ public sealed class BulkEndpointTests
     {
         await using var host = await MonitorHost.CreateAsync();
 
-        var answered = await host.PostBulkAsync(BodyFor("tags", "monitor", 3));
+        var answered = await host.PostBulkAsync("tags", "monitor", 1, 2, 3);
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
@@ -132,7 +132,7 @@ public sealed class BulkEndpointTests
         await using var host = await MonitorHost.CreateAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        var answered = await host.PostBulkAsync(BodyFor(Studios, "monitor", 2));
+        var answered = await host.PostBulkAsync(Studios, "monitor", 1, 2);
 
         Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
         Assert.Empty(host.Jobs.Enqueued);
@@ -166,7 +166,7 @@ public sealed class BulkEndpointTests
     public async Task ThisExtensionsOwnJobIsReported()
     {
         await using var host = await MonitorHost.CreateAsync();
-        var enqueued = await host.PostBulkAsync(BodyFor(Studios, "monitor", 2));
+        var enqueued = await host.PostBulkAsync(Studios, "monitor", 1, 2);
         var accepted = await enqueued.Content.ReadFromJsonAsync<JobEnqueued>(TestCt);
 
         var answered = await host.ReadJobStatusAsync(accepted!.JobId);
@@ -189,12 +189,15 @@ public sealed class BulkEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
     }
 
+    // Sent in the record's PascalCase spelling, the one case that does: requests bind
+    // case-insensitively, so a camelCase-only binding would enqueue nothing here.
     [Fact]
     public async Task TheBatchIsEnqueuedExclusiveUnderThisExtensionsOwnJobTypePrefix()
     {
         await using var host = await MonitorHost.CreateAsync();
 
-        await host.PostBulkAsync(BodyFor(Studios, "monitor", 2));
+        await host.PostBulkAsync(
+            """{"EntityType":"studios","Verb":"monitor","Scope":"futureScenes","EntityIds":[1,2]}""");
 
         var enqueued = Assert.Single(host.Jobs.Enqueued);
         Assert.True(enqueued.Exclusive);
@@ -209,7 +212,7 @@ public sealed class BulkEndpointTests
         var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio, studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio, studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal([Unit(studio)], progress.Units.Select(unit => unit.UnitId));
@@ -250,7 +253,7 @@ public sealed class BulkEndpointTests
         await host.ShareTheLibraryMountAsync();
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
@@ -283,7 +286,7 @@ public sealed class BulkEndpointTests
         await host.SeedStudioFileAsync(studio, coveRoot + "/Blue Harbor", 41);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal((1d, "0 applied, 1 refused."), Assert.Single(progress.Reports));
@@ -303,7 +306,7 @@ public sealed class BulkEndpointTests
             RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
         var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
-        await host.PostBulkAsync(BodyOf(Studios, "unmonitor", [studio]));
+        await host.PostBulkAsync(Studios, "unmonitor", studio);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Contains(
@@ -323,11 +326,4 @@ public sealed class BulkEndpointTests
         => [.. WhisparrSyncFixture.Create().GetUIManifest().Actions
             .Where(action => action.ActionType == "bulk")];
 
-    private static string BodyFor(string entityType, string verb, int idCount)
-        => BodyOf(entityType, verb, [.. Enumerable.Range(1, idCount)]);
-
-    private static string BodyOf(string entityType, string verb, IReadOnlyList<int> ids)
-        => $$"""
-        {"EntityType":"{{entityType}}","Verb":"{{verb}}","Scope":"futureScenes","EntityIds":[{{string.Join(',', ids)}}]}
-        """;
 }

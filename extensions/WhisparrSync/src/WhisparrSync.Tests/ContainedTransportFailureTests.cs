@@ -49,7 +49,7 @@ public sealed class ContainedTransportFailureTests
         var second = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, SecondStudioRemoteId);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf("studios", "monitor", [first, second]));
+        await host.PostBulkAsync("studios", "monitor", first, second);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
@@ -176,11 +176,4 @@ public sealed class ContainedTransportFailureTests
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     private static string UnitOf(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
-
-    private static string BodyOf(string entityType, string verb, IReadOnlyList<int> ids)
-        => string.Create(
-            CultureInfo.InvariantCulture,
-            $$"""
-            {"entityType":"{{entityType}}","verb":"{{verb}}","scope":"futureScenes","entityIds":[{{string.Join(',', ids)}}]}
-            """);
 }

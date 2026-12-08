@@ -1,4 +1,3 @@
-using System.Globalization;
 using Cove.Core.Entities;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
@@ -149,11 +148,7 @@ public sealed class RefusalPrecedenceTests
         host.Authz.Denying(EntityKinds.Studio, studioId);
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(string.Create(
-            CultureInfo.InvariantCulture,
-            $$"""
-            {"entityType":"studios","verb":"monitor","scope":"futureScenes","entityIds":[{{studioId}}]}
-            """));
+        await host.PostBulkAsync("studios", "monitor", studioId);
         await host.RunEnqueuedBatchAsync(progress);
 
         return Enum.Parse<MonitorRefusalKind>(Assert.Single(progress.Units).Message!);

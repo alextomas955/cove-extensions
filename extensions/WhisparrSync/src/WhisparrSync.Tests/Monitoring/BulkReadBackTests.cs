@@ -1,4 +1,3 @@
-using System.Globalization;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -40,7 +39,7 @@ public sealed class BulkReadBackTests
         var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         var unit = Assert.Single(progress.Units);
@@ -63,7 +62,7 @@ public sealed class BulkReadBackTests
         var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal((1d, "0 applied, 1 refused."), Assert.Single(progress.Reports));
@@ -81,7 +80,7 @@ public sealed class BulkReadBackTests
         var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
@@ -102,7 +101,7 @@ public sealed class BulkReadBackTests
         var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
@@ -121,7 +120,7 @@ public sealed class BulkReadBackTests
         var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Contains(
@@ -144,7 +143,7 @@ public sealed class BulkReadBackTests
         var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
@@ -163,7 +162,7 @@ public sealed class BulkReadBackTests
             RecordingWhisparrClient.Json(200, HeldMonitored));
         var studio = await host.SeedIdentifiedStudioAsync();
 
-        await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
+        await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Equal(
@@ -198,11 +197,4 @@ public sealed class BulkReadBackTests
         Assert.False(view.Monitored);
         Assert.Equal(MonitorRefusalKind.InstanceDidNotReportTheChange, view.Refusal);
     }
-
-    private static string BodyOf(string entityType, string verb, IReadOnlyList<int> ids)
-        => string.Create(
-            CultureInfo.InvariantCulture,
-            $$"""
-            {"entityType":"{{entityType}}","verb":"{{verb}}","scope":"futureScenes","entityIds":[{{string.Join(',', ids)}}]}
-            """);
 }
