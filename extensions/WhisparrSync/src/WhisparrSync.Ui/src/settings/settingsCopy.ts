@@ -1,6 +1,7 @@
 /** The settings page's specified sentences. */
 import type { MetadataSource } from "../wire";
-import { SOURCE_NAME, groupThousands } from "../common/ui/copy";
+// The e2e specs load this module under Node, which resolves only an explicit extension.
+import { SOURCE_NAME, groupThousands } from "../common/ui/copy.ts";
 
 /** "a", "a and b", "a, b and c". */
 function listWithAnd(items: readonly string[]): string {
