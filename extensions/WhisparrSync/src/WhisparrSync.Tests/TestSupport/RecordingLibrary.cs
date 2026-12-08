@@ -34,8 +34,6 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
 
     public bool IdentityIsAmbiguous { get; set; }
 
-    public int ImportedVideoId { get; set; } = 1;
-
     public IReadOnlyList<string> LibraryRoots => roots;
 
     public IReadOnlyList<string> ConfiguredMetadataEndpoints => ConfiguredEndpoints;
@@ -58,17 +56,15 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
         }
 
         return Task.FromResult(
-            new LibraryImport(LibraryImportOutcome.Registered, videoId ?? ImportedVideoId));
+            new LibraryImport(LibraryImportOutcome.Registered, videoId ?? 1));
     }
 
     public List<(int VideoId, string KeptPath)> Detached { get; } = [];
 
-    public int DetachedRowCount { get; set; } = 1;
-
     public Task<int> DetachSupersededFilesAsync(int videoId, string keptPath, CancellationToken ct)
     {
         Detached.Add((videoId, keptPath));
-        return Task.FromResult(DetachedRowCount);
+        return Task.FromResult(1);
     }
 
     public bool StartFollowUpScan(IReadOnlyList<string> paths)

@@ -7,7 +7,7 @@ namespace WhisparrSync.Tests.TestSupport;
 // hand-written route list would go on agreeing with itself.
 internal static class WireDocument
 {
-    internal const string KindSegment = "{kind}";
+    private const string KindSegment = "{kind}";
 
     // The method is lower-case, as the document spells it.
     internal readonly record struct MountedRoute(string Method, string Template);

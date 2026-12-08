@@ -11,11 +11,11 @@ internal sealed class RecordingAuthorizationService : IAuthorizationService
     public List<(string Permission, string EntityKind, int EntityId)> Asked { get; } = [];
 
     // The entities to deny; anything absent is allowed.
-    public HashSet<(string EntityKind, int EntityId)> Denied { get; } = [];
+    private readonly HashSet<(string EntityKind, int EntityId)> _denied = [];
 
     public RecordingAuthorizationService Denying(string entityKind, int entityId)
     {
-        Denied.Add((entityKind, entityId));
+        _denied.Add((entityKind, entityId));
         return this;
     }
 
@@ -30,7 +30,7 @@ internal sealed class RecordingAuthorizationService : IAuthorizationService
         var id = int.Parse(target.Id, CultureInfo.InvariantCulture);
         Asked.Add((permission, target.Kind, id));
 
-        return Task.FromResult(Denied.Contains((target.Kind, id))
+        return Task.FromResult(_denied.Contains((target.Kind, id))
             ? AuthorizationResult.Deny("denied by test", permission)
             : AuthorizationResult.Allow());
     }

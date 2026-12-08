@@ -29,7 +29,7 @@ internal sealed class StubLibraryIdentities : ILibrarySceneIdentityPort
     }
 
     /// <summary>The folder every scene sits in where a case does not say otherwise.</summary>
-    internal const string OneFolder = "/library/one";
+    private const string OneFolder = "/library/one";
 
     public static StubLibraryIdentities OfScenes(
         IReadOnlyList<string> scenes, int? unidentified = null)
