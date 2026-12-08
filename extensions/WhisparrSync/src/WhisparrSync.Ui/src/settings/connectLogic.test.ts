@@ -1,21 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import type { WhisparrSyncConnectionSettingsView } from "../wire";
+import type { ConnectionTestView, WhisparrSyncConnectionSettingsView } from "../wire";
 import {
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
   TEST_IS_STILL_RUNNING,
 } from "../common/ui/copy";
 import {
-  clearsTransientResult,
   isAddressEdit,
-  normaliseAddress,
   recordedRead,
   sentenceForKind,
   testUnavailability,
-  valuesOf,
   type RefusalKind,
-  type RefusalValues,
 } from "./connectLogic";
 
 // Transcribed by hand from the C# enum, less "connected". A list derived from the module under test
@@ -27,6 +23,8 @@ const REFUSAL_KINDS: readonly RefusalKind[] = [
   "notTheWhisparrApi",
   "versionNotManaged",
 ];
+
+type RefusalValues = Pick<ConnectionTestView, "address" | "version" | "otherApplication">;
 
 const NO_REFUSAL_VALUES: RefusalValues = { address: null, version: null, otherApplication: null };
 
@@ -91,38 +89,6 @@ describe("what each refusal names", () => {
   });
 });
 
-describe("reading the values off a response", () => {
-  it("takes them in the spelling the response carries them", () => {
-    expect(
-      valuesOf({
-        kind: "versionNotManaged",
-        version: "5.14.0.9383",
-        branch: "master",
-        otherApplication: "Radarr",
-        address: "http://radarr:7878",
-        missingSetting: null,
-      }),
-    ).toEqual({
-      address: "http://radarr:7878",
-      version: "5.14.0.9383",
-      otherApplication: "Radarr",
-    });
-  });
-});
-
-describe("normalising an address", () => {
-  it("drops surrounding space and trailing separators", () => {
-    expect(normaliseAddress("  http://whisparr:6969/  ")).toBe("http://whisparr:6969");
-    expect(normaliseAddress("http://whisparr:6969///")).toBe("http://whisparr:6969");
-  });
-
-  // An address with no scheme stays without one, so it is refused and named rather than guessed at.
-  it("adds nothing that was not typed", () => {
-    expect(normaliseAddress("whisparr:6969")).toBe("whisparr:6969");
-    expect(normaliseAddress("")).toBe("");
-  });
-});
-
 describe("deciding whether a result still describes the field", () => {
   it("reports no edit for a change that does not move the address", () => {
     expect(isAddressEdit("http://whisparr:6969", "http://whisparr:6969/")).toBe(false);
@@ -140,21 +106,6 @@ describe("deciding whether a result still describes the field", () => {
     expect(isAddressEdit("http://whisparr:6969", "http://whisparr:6970")).toBe(true);
     expect(isAddressEdit("http://whisparr:6969", "https://whisparr:6969")).toBe(true);
     expect(isAddressEdit("http://whisparr:6969", "")).toBe(true);
-  });
-});
-
-describe("what retires the transient result", () => {
-  it("is any change that moves the address, and no change that does not", () => {
-    expect(clearsTransientResult("http://whisparr:6969", "http://whisparr:6969/")).toBe(false);
-    expect(clearsTransientResult("http://whisparr:6969", "HTTP://WHISPARR:6969")).toBe(false);
-    expect(clearsTransientResult("http://whisparr:6969", "http://whisparr:6970")).toBe(true);
-  });
-
-  // There is no address left for a result to be about, whatever the previous value was.
-  it("is an emptied field, always", () => {
-    expect(clearsTransientResult("http://whisparr:6969", "")).toBe(true);
-    expect(clearsTransientResult("http://whisparr:6969", "   ")).toBe(true);
-    expect(clearsTransientResult("", "")).toBe(true);
   });
 });
 

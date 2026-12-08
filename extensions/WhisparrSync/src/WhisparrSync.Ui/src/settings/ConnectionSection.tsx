@@ -47,7 +47,6 @@ import {
   recordedRead,
   sentenceForKind,
   testUnavailability,
-  valuesOf,
   type TransientTest,
 } from "./connectLogic";
 import type { SettingsDraft } from "./settingsDraftLogic";
@@ -276,5 +275,5 @@ function TestResult({ test }: Readonly<{ test: TransientTest }>) {
     return <StatusText kind="success">{connectedSentence(result.version)}</StatusText>;
   }
 
-  return <StatusText kind="error">{sentenceForKind(result.kind, valuesOf(result))}</StatusText>;
+  return <StatusText kind="error">{sentenceForKind(result.kind, result)}</StatusText>;
 }

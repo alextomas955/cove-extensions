@@ -29,14 +29,10 @@ import { describeInstant } from "./relativeTimeLogic";
 
 export type RefusalKind = Exclude<ConnectionFailureKind, "connected">;
 
-/** The values a refusal sentence may name, in the spelling the response carries them. */
-export interface RefusalValues {
-  address: string | null;
-  version: string | null;
-  otherApplication: string | null;
-}
-
-export function sentenceForKind(kind: RefusalKind, values: RefusalValues): string {
+export function sentenceForKind(
+  kind: RefusalKind,
+  values: Pick<ConnectionTestView, "address" | "version" | "otherApplication">,
+): string {
   switch (kind) {
     case "notConfigured":
       return CONNECT_NOT_CONFIGURED;
@@ -51,19 +47,11 @@ export function sentenceForKind(kind: RefusalKind, values: RefusalValues): strin
   }
 }
 
-export function valuesOf(view: ConnectionTestView): RefusalValues {
-  return {
-    address: view.address,
-    version: view.version,
-    otherApplication: view.otherApplication,
-  };
-}
-
 /**
  * Trims space and trailing separators. Nothing is added: an address with no scheme is left without
  * one, so it is refused and named rather than guessed at.
  */
-export function normaliseAddress(raw: string): string {
+function normaliseAddress(raw: string): string {
   return raw.trim().replace(/\/+$/, "");
 }
 
@@ -92,19 +80,15 @@ export type TransientTest =
 export const NO_TRANSIENT_TEST: TransientTest = { phase: "none" };
 
 /**
- * Whether changing the address field retires the result on screen. An emptied field always does:
- * there is no address left for a result to be about.
+ * The result left on screen after the address field changes. An edit that moves the address retires
+ * it, and so does an emptied field: there is no address left for a result to be about.
  */
-export function clearsTransientResult(previous: string, next: string): boolean {
-  return normaliseAddress(next) === "" || isAddressEdit(previous, next);
-}
-
 export function afterAddressEdit(
   test: TransientTest,
   previous: string,
   next: string,
 ): TransientTest {
-  return clearsTransientResult(previous, next) ? NO_TRANSIENT_TEST : test;
+  return normaliseAddress(next) === "" || isAddressEdit(previous, next) ? NO_TRANSIENT_TEST : test;
 }
 
 /**
