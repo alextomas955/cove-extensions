@@ -309,7 +309,7 @@ public sealed partial class WhisparrSync
     private static async Task<(IReadOnlyList<string> Order, IReadOnlyList<string> OutOfReach)>
         RankedRootsAsync(MonitoringTarget target, IServiceProvider services, CancellationToken ct)
     {
-        var agreed = AgreedRootThrough(target, services.GetRequiredService<IFolderAddressPort>());
+        var agreed = AgreedRootThrough(target, services.GetRequiredService<FolderAddressPort>());
         var reachable = new List<string>();
         var outOfReach = new List<string>();
 
@@ -373,7 +373,7 @@ public sealed partial class WhisparrSync
     }
 
     private static Func<string, CancellationToken, Task<AddressedFolder>> AgreedRootThrough(
-        MonitoringTarget target, IFolderAddressPort addressing)
+        MonitoringTarget target, FolderAddressPort addressing)
     {
         var aimed = new FolderAddressTarget(target.Binding, target.Instance);
 

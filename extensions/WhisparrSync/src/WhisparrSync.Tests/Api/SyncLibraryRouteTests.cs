@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Cove.Core.Auth;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Tests.TestSupport;
@@ -192,6 +193,7 @@ public sealed class SyncLibraryRouteTests
         var studioId = await host.SeedStudioAsync(null, null);
         var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
         await host.SeedSceneFileAsync(videoId, LibraryFolder);
+        await host.ShareTheLibraryMountAsync();
 
         await RunAsync(host);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
@@ -215,6 +217,7 @@ public sealed class SyncLibraryRouteTests
         var studioId = await host.SeedStudioAsync(null, null);
         var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
         await host.SeedSceneFileAsync(videoId, LibraryFolder);
+        await host.ShareTheLibraryMountAsync();
 
         await RunAsync(host);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
@@ -240,6 +243,7 @@ public sealed class SyncLibraryRouteTests
         var second = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
         await host.SeedSceneFileAsync(first, FirstFolder);
         await host.SeedSceneFileAsync(second, SecondFolder);
+        await host.ShareTheLibraryMountAsync();
 
         await RunAsync(host);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
@@ -265,7 +269,8 @@ public sealed class SyncLibraryRouteTests
 
     private static async Task<MonitorHost> LinkingHost(string setting = LinksIntoPlace)
     {
-        var host = await MonitorHost.CreateAsync();
+        var host = await MonitorHost.CreateAsync(
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),

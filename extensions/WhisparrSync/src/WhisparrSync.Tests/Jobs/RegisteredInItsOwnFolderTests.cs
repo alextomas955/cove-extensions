@@ -208,8 +208,7 @@ public sealed class RegisteredInItsOwnFolderTests
     private static async Task<MonitorHost> HostAsync(Action<MonitorHost> answering)
     {
         var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] },
-            foldersAddressThemselves: true);
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
 
         host.Client
             .Answering(
@@ -228,6 +227,8 @@ public sealed class RegisteredInItsOwnFolderTests
     // The ending the host shows, which is the last summary the run set.
     private static async Task<string> RunAsync(MonitorHost host)
     {
+        await host.ShareTheLibraryMountAsync();
+
         using var content = new StringContent(
             """{"alsoMonitor":false}""", Encoding.UTF8, "application/json");
 

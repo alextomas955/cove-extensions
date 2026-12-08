@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
@@ -68,6 +69,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     private HttpClient? _http;
     private DbContext _db = null!;
     private SqliteConnection _connection = null!;
+    private CoveLibraryPort _library = null!;
     private int _seeded;
 
     public RecordingWhisparrClient Client { get; private set; } = null!;
@@ -144,9 +146,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         MonitorScope defaultScope = MonitorScope.FutureScenes,
         IProviderCatalogue? catalogue = null,
         CoveConfiguration? metadataConfig = null,
-        CoveConfiguration? libraryConfig = null,
-        bool foldersAddressThemselves = false,
-        Func<OptionsStore, IFolderAddressPort>? folderAddressing = null)
+        CoveConfiguration? libraryConfig = null)
     {
         var host = new MonitorHost();
         (host._db, host._connection) = await CoveContextFactory.CreateSqliteContextAsync();
@@ -229,36 +229,21 @@ internal sealed class MonitorHost : IAsyncDisposable
         var libraryPort = new CoveLibraryPort(
             host._db, null, null, libraryConfig, NullLogger.Instance);
         builder.Services.AddSingleton<ICoveLibraryPort>(libraryPort);
+        host._library = libraryPort;
         builder.Services.AddSingleton(
             resolved => new ReportedRootPort(
                 resolved.GetRequiredService<IWhisparrInstanceFactory>(),
                 credentials,
                 new ReportedRootCache(TimeProvider.System),
                 NullLogger.Instance));
-        // With no library configuration the shipped chain would answer that every folder sits under
-        // no root, which is true and is not what a case about the folder loop is asking. Those cases
-        // run over an instance whose spelling is the library's own instead; a case whose subject IS
-        // the addressing names a configuration and gets the shipped chain. A case that needs a
-        // configured root for some other reason asks for both.
-        if (folderAddressing is { } supplied)
-        {
-            builder.Services.AddSingleton(supplied(options));
-        }
-        else if (libraryConfig is null || foldersAddressThemselves)
-        {
-            builder.Services.AddSingleton<IFolderAddressPort>(new PassThroughFolderAddresses());
-        }
-        else
-        {
-            builder.Services.AddSingleton<IFolderAddressPort>(
-                resolved => new FolderAddressPort(
-                    host.SampleFiles,
-                    libraryPort,
-                    resolved.GetRequiredService<ReportedRootPort>(),
-                    options,
-                    new FolderAgreementCache(TimeProvider.System),
-                    NullLogger.Instance));
-        }
+        builder.Services.AddSingleton(
+            resolved => new FolderAddressPort(
+                host.SampleFiles,
+                libraryPort,
+                resolved.GetRequiredService<ReportedRootPort>(),
+                options,
+                new FolderAgreementCache(TimeProvider.System),
+                NullLogger.Instance));
         host.SceneIdentities = new EntitySceneIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.SceneIdentities);
         host.LibraryScenes = new LibrarySceneIdentityPort(host._db, options);
@@ -512,6 +497,28 @@ internal sealed class MonitorHost : IAsyncDisposable
             ["PRAGMA foreign_keys = OFF", $"DROP TABLE \"{table}\"", .. statements, "PRAGMA foreign_keys = ON"]);
         await rebuild.ExecuteNonQueryAsync(TestCt);
     }
+
+    // An instance reaching the library at the library's own spelling, as one sharing Cove's mount
+    // does. The listing names the file the addressing probes each configured root with, so a case
+    // composes it once its files are seeded.
+    public async Task<string> SharedMountListingAsync()
+    {
+        var files = new JsonArray();
+        foreach (var root in _library.LibraryRoots)
+        {
+            if (await SampleFiles.ReadSampleFileAsync(root, TestCt) is { } sample)
+            {
+                files.Add(new JsonObject { ["path"] = sample.Path, ["size"] = sample.Size });
+            }
+        }
+
+        return new JsonObject { ["files"] = files }.ToJsonString();
+    }
+
+    public async Task ShareTheLibraryMountAsync()
+        => Client.Answering(
+            nameof(IWhisparrClient.ReadInstanceFolderAsync),
+            Json(200, await SharedMountListingAsync()));
 
     // A folder already seeded at the given path is reused, so a case can put two of one entity's
     // files in a single folder and see whether the folder is answered twice.
@@ -838,23 +845,4 @@ internal sealed class MonitorHost : IAsyncDisposable
             return held.VideoFilesUnderAsync(videoId, coveRoot, ct);
         }
     }
-}
-
-// For a case whose subject is the folder loop rather than the agreement. It answers every folder
-// unchanged, which is what a Cove and a Whisparr sharing one mount really agree on.
-internal sealed class PassThroughFolderAddresses : IFolderAddressPort
-{
-    public Task<AddressedFolder> AddressAsync(
-        FolderAddressTarget target, string folder, CancellationToken ct)
-        => Task.FromResult(new AddressedFolder(folder, null, "/config/library", []));
-
-    // Raises: a case whose subject is a supplied mapping names a library configuration and gets the
-    // shipped chain, so reaching this one would be a case reading an answer nobody probed for.
-    public Task<AddressedFolder> AddressAsync(
-        FolderAddressTarget target, string coveRoot, string supplied, CancellationToken ct)
-        => throw new NotSupportedException();
-
-    public Task<AddressedFolder> AgreedRootAsync(
-        FolderAddressTarget target, string coveRoot, CancellationToken ct)
-        => Task.FromResult(new AddressedFolder(coveRoot, null, coveRoot, []));
 }

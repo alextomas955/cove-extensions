@@ -144,6 +144,7 @@ public sealed class SearchGrabbingRouteTests
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         var studioId = await SeededStudio(host);
         await host.SeedStudioFileAsync(studioId, "/library/vixen/2026");
+        await host.ShareTheLibraryMountAsync();
 
         Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
         await host.ChangeScopeAsync("studio", studioId, "allScenes");
@@ -274,7 +275,8 @@ public sealed class SearchGrabbingRouteTests
     // and not another.
     private static async Task<MonitorHost> AnsweringStudioReads(params WhisparrResponse[] answers)
     {
-        var host = await MonitorHost.CreateAsync();
+        var host = await MonitorHost.CreateAsync(
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
             .Answering(nameof(IWhisparrClient.ReadStudioAsync), answers)
             .Answering(

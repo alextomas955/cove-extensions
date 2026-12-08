@@ -20,7 +20,7 @@ internal static class AddressingServiceRegistration
             resolved => new FolderAgreementCache(resolved.GetRequiredService<TimeProvider>()));
         services.AddScoped<ISampleFilePort>(
             resolved => new SampleFilePort(resolved.GetRequiredService<DbContext>()));
-        services.AddScoped<IFolderAddressPort>(resolved => new FolderAddressPort(
+        services.AddScoped(resolved => new FolderAddressPort(
             resolved.GetRequiredService<ISampleFilePort>(),
             resolved.GetRequiredService<ICoveLibraryPort>(),
             resolved.GetRequiredService<ReportedRootPort>(),

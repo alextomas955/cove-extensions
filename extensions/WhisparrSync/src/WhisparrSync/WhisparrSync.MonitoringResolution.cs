@@ -172,7 +172,7 @@ public sealed partial class WhisparrSync
     {
         var files = services.GetRequiredService<IEntityFolderPort>();
         var agreedRoot = AgreedRootThrough(
-            target, services.GetRequiredService<IFolderAddressPort>());
+            target, services.GetRequiredService<FolderAddressPort>());
 
         return EntityAddDefaults.ComposeAsync(
             runWide,

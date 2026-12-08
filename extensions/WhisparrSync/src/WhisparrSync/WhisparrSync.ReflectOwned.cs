@@ -145,7 +145,7 @@ public sealed partial class WhisparrSync
     // per-entity step alike, so a selection cannot behave differently from a click.
     private ReflectOwnedAiming AimedAt(MonitoringTarget target, IServiceProvider services)
         => new(
-            AddressingThrough(target, services.GetRequiredService<IFolderAddressPort>()),
+            AddressingThrough(target, services.GetRequiredService<FolderAddressPort>()),
             async (folder, readCt) => (await ContainedAsync(
                     () => target.Instance.ListImportableFilesAsync(
                         folder, readCt),
@@ -165,7 +165,7 @@ public sealed partial class WhisparrSync
                 && MonitoringProjector.Accepted(attached) == MonitorRefusalKind.None);
 
     private static Func<string, CancellationToken, Task<AddressedFolder>> AddressingThrough(
-        MonitoringTarget target, IFolderAddressPort addressing)
+        MonitoringTarget target, FolderAddressPort addressing)
     {
         var aimed = new FolderAddressTarget(target.Binding, target.Instance);
 
