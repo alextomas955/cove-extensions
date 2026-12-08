@@ -45,7 +45,14 @@ import {
   SETTLE_DWELL_MS,
   STASHDB_ENDPOINT,
 } from "../../lib/contract.mjs";
-import { cardToggles, chooserPanel, followJob, hostJobs, visit } from "../../lib/steps.mjs";
+import {
+  cardToggles,
+  chooserPanel,
+  followJob,
+  hostJobs,
+  selectFirstCards,
+  visit,
+} from "../../lib/steps.mjs";
 
 // Transcribed by hand from the extension's own registration and copy module, never imported.
 const BULK_ACTION_LABEL = "Whisparr";
@@ -70,7 +77,6 @@ const SEEDED_STUDIOS = 2;
 const SEEDED_PERFORMERS = 2;
 
 // Each budget names the operation it bounds, so a failure says which one blew it.
-const PAGE_BUDGET_MS = 60_000;
 const BULK_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
 
@@ -85,38 +91,6 @@ const ROW_BUDGET_MS = 20_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const bulkButton = (page) => page.getByRole("button", { name: BULK_ACTION_LABEL, exact: true });
-
-/**
- * Selects the first `count` cards on an entity list page, addressing each by position.
- *
- * Positional rather than by label, because the label a card carries depends on the state the
- * previous click left it in. The selection is read back off `aria-pressed`: a selection that did not
- * take is otherwise indistinguishable from a bulk button the host declined to render, and only one
- * of those is this spec's subject.
- */
-async function selectFirstCards(page, count, where) {
-  const toggles = cardToggles(page);
-  await expect(
-    toggles.first(),
-    `${where}: no selectable card rendered within ${PAGE_BUDGET_MS}ms, so nothing could be selected`,
-  ).toBeVisible({ timeout: PAGE_BUDGET_MS });
-  await expect(
-    toggles,
-    `${where}: the page does not hold the ${count} cards this spec seeded`,
-  ).toHaveCount(count);
-
-  for (let index = 0; index < count; index++) {
-    await toggles.nth(index).click();
-  }
-
-  const pressed = await toggles.evaluateAll((buttons) =>
-    buttons.map((button) => button.getAttribute("aria-pressed")),
-  );
-  expect(
-    pressed,
-    `${where}: the cards report ${JSON.stringify(pressed)} after ${count} click(s), so the selection this spec needs never happened and nothing below would be about the extension`,
-  ).toEqual(Array.from({ length: count }, () => "true"));
-}
 
 test("both bulk buttons appear in the real host, one gesture monitors two real studios, and cancelling sends nothing", async ({
   page,
@@ -187,7 +161,7 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
   // The studios selection bar. This is the assertion the whole spec exists for: the host matched
   // the raw plural the bar passes against the string this extension registered.
   await visit(page, baseUrl, "/studios", cardToggles(page).first(), "the studios page");
-  await selectFirstCards(page, SEEDED_STUDIOS, "the studios page");
+  await selectFirstCards(page, SEEDED_STUDIOS, "the studios page", { onlyCards: true });
   await expect(
     bulkButton(page),
     `the studios selection bar carries no "${BULK_ACTION_LABEL}" button within ${BULK_BUTTON_BUDGET_MS}ms. ` +
@@ -356,7 +330,7 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
   // The performers selection bar. Its own registration, and the second half of the raw-plural
   // fact: the two are registered separately because the host allows one permission per action.
   await visit(page, baseUrl, "/performers", cardToggles(page).first(), "the performers page");
-  await selectFirstCards(page, SEEDED_PERFORMERS, "the performers page");
+  await selectFirstCards(page, SEEDED_PERFORMERS, "the performers page", { onlyCards: true });
   await expect(
     bulkButton(page),
     `the performers selection bar carries no "${BULK_ACTION_LABEL}" button within ${BULK_BUTTON_BUDGET_MS}ms; the host matched no action against the spelling its bar passes for a performer selection.`,

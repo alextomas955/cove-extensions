@@ -44,7 +44,7 @@ import {
   SETTLE_DWELL_MS,
   STASHDB_ENDPOINT,
 } from "../../lib/contract.mjs";
-import { cardToggles, chooserPanel, hostJobs, visit } from "../../lib/steps.mjs";
+import { cardToggles, chooserPanel, hostJobs, selectFirstCards, visit } from "../../lib/steps.mjs";
 
 // The button's label, transcribed by hand from the registration that declares it. A spec importing
 // the same constant would be asserting that a string equals itself.
@@ -90,7 +90,6 @@ const READER_FACING_STRINGS = ["description", "subTask", "summary", "error"];
 const SEEDED_SCENES = 2;
 
 // Each budget names the operation it bounds, so a failure says which one blew it.
-const PAGE_BUDGET_MS = 60_000;
 const BATCH_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
 const JOB_BUDGET_MS = 120_000;
@@ -115,30 +114,6 @@ const batchButton = (page) => page.getByRole("button", { name: BATCH_BUTTON_LABE
  */
 const contributedSelectionButtons = (page) =>
   page.locator("main").locator("button:has(svg.lucide-puzzle)");
-
-/**
- * Selects the first `count` cards, addressing each by position and reading the selection back.
- *
- * Positional rather than by label, because the label a card carries depends on the state the
- * previous click left it in. A selection that did not take is otherwise indistinguishable from a
- * button the host declined to render, and only one of those is this spec's subject.
- */
-async function selectFirstCards(page, count, where) {
-  const toggles = cardToggles(page);
-  await expect(
-    toggles.first(),
-    `${where}: no selectable card rendered within ${String(PAGE_BUDGET_MS)}ms, so nothing could be selected`,
-  ).toBeVisible({ timeout: PAGE_BUDGET_MS });
-
-  for (let index = 0; index < count; index++) {
-    await toggles.nth(index).click();
-  }
-
-  await expect(
-    page.getByRole("button", { name: "Deselect item" }),
-    `${where}: the cards do not report ${String(count)} selected after ${String(count)} click(s), so the selection this spec needs never happened and nothing below would be about the extension`,
-  ).toHaveCount(count);
-}
 
 /** How many cards report themselves selected right now. */
 const selectedCount = (page) => page.getByRole("button", { name: "Deselect item" }).count();
