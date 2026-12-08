@@ -114,10 +114,11 @@ internal sealed class CallbackSecretPort(DbContext db, ILogger log) : ICallbackS
             return held;
         }
 
+        var minted = CallbackSecret.Mint();
         db.Set<WhisparrSecretEntity>().Add(new WhisparrSecretEntity
         {
             Name = WhisparrSecretSchema.CallbackSecretName,
-            Secret = CallbackSecret.Mint(),
+            Secret = minted,
             UpdatedAtUtcTicks = nowUtc.UtcTicks,
         });
 
@@ -137,7 +138,6 @@ internal sealed class CallbackSecretPort(DbContext db, ILogger log) : ICallbackS
                     "The callback secret insert was refused and no stored secret was found afterwards.");
         }
 
-        return await ReadAsync(ct).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("The callback secret was written and did not read back.");
+        return minted;
     }
 }
