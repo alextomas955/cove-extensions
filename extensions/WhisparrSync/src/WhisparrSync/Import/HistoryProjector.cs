@@ -78,7 +78,7 @@ internal static class HistoryProjector
         var ids = new List<string>(records.Count);
         foreach (var record in records)
         {
-            if (ValueOf(record as JsonObject, "id") is not { } id)
+            if (WhisparrPayloadReader.RenderedText(record as JsonObject, "id") is not { } id)
             {
                 return null;
             }
@@ -91,7 +91,8 @@ internal static class HistoryProjector
 
     internal static HistoryReading Read(MetadataSource source, JsonObject? record)
     {
-        if (record is null || ValueOf(record, "eventType") is not { } eventType)
+        if (record is null
+            || WhisparrPayloadReader.RenderedText(record, "eventType") is not { } eventType)
         {
             return new HistoryReading(HistoryProjectionOutcome.Ignored, null);
         }
@@ -107,7 +108,8 @@ internal static class HistoryProjector
             return new HistoryReading(HistoryProjectionOutcome.Ignored, null);
         }
 
-        if (ValueOf(record["data"] as JsonObject, "importedPath") is not { } path)
+        if (WhisparrPayloadReader.RenderedText(record["data"] as JsonObject, "importedPath")
+            is not { } path)
         {
             return new HistoryReading(HistoryProjectionOutcome.NoReadablePath, null);
         }
@@ -124,7 +126,7 @@ internal static class HistoryProjector
     }
 
     private static DateTimeOffset? InstantOf(JsonObject? record)
-        => ValueOf(record, "date") is { } rendered
+        => WhisparrPayloadReader.RenderedText(record, "date") is { } rendered
             && DateTimeOffset.TryParse(
                 rendered,
                 CultureInfo.InvariantCulture,
@@ -132,15 +134,4 @@ internal static class HistoryProjector
                 out var instant)
                 ? instant
                 : null;
-
-    private static string? ValueOf(JsonObject? parent, string name)
-    {
-        if (parent?[name] is not JsonValue value)
-        {
-            return null;
-        }
-
-        var rendered = value.TryGetValue<string>(out var text) ? text : value.ToString();
-        return string.IsNullOrWhiteSpace(rendered) ? null : rendered;
-    }
 }

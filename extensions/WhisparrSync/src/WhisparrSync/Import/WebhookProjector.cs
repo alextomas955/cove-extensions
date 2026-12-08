@@ -43,7 +43,8 @@ internal static class WebhookProjector
 
     internal static WebhookReading Read(MetadataSource? source, JsonObject? body)
     {
-        if (body is null || ValueOf(body, "eventType") is not { } eventType)
+        if (body is null
+            || WhisparrPayloadReader.RenderedText(body, "eventType") is not { } eventType)
         {
             return new WebhookReading(WebhookProjectionOutcome.Unreadable, null, null);
         }
@@ -60,7 +61,7 @@ internal static class WebhookProjector
         }
 
         var file = ObjectAt(body, "movieFile");
-        if (file is null || ValueOf(file, "path") is not { } path)
+        if (file is null || WhisparrPayloadReader.RenderedText(file, "path") is not { } path)
         {
             return new WebhookReading(WebhookProjectionOutcome.NoReadablePath, eventType, null);
         }
@@ -77,21 +78,6 @@ internal static class WebhookProjector
 
     private static JsonObject? ObjectAt(JsonObject? parent, string name)
         => parent?[name] as JsonObject;
-
-    // A member carried as a JSON number renders as its invariant text, so a body spelling one as a
-    // number and another as a string reaches the core in one form.
-    private static string? ValueOf(JsonObject? parent, string name)
-    {
-        if (parent?[name] is not JsonValue value)
-        {
-            return null;
-        }
-
-        var rendered = value.TryGetValue<string>(out var text)
-            ? text
-            : value.ToString();
-        return string.IsNullOrWhiteSpace(rendered) ? null : rendered;
-    }
 
     private static long? LongAt(JsonObject parent, string name)
     {
