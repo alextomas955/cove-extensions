@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -21,6 +20,10 @@ public sealed record CallbackRegistrationOutcome(
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
 internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<NotificationPort> log)
 {
+    // The custom header the registration asks the instance to send the secret under, which is what
+    // this product's own callbacks are recognised by.
+    internal const string SecretHeaderName = "X-Cove-Whisparr-Sync-Secret";
+
     // The registration is found again by this name alone, so changing it leaves the old registration
     // in place and delivering, and creates a second. The instance does not refuse a second entry
     // under this name when the address matches, so RegistrationGate serialises find-then-write.
@@ -212,7 +215,7 @@ internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<N
                 {
                     new JsonObject
                     {
-                        ["key"] = CallbackSecret.CustomHeaderName,
+                        ["key"] = SecretHeaderName,
                         ["value"] = secret,
                     },
                 },

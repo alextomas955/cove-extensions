@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using WhisparrSync.Monitoring;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -41,7 +40,7 @@ internal sealed partial class WhisparrInstance
             WhisparrTransport.LibraryReadTimeout);
 
     public Task<WhisparrResponse> AttachOwnedFilesAsync(JsonNode files, CancellationToken ct)
-        => GeneratedCommandAsync(ReflectOwnedPlanner.Command(files), ct);
+        => GeneratedCommandAsync(WhisparrBodyProjector.AttachFiles(files), ct);
 
     public Task<WhisparrResponse> ReadInstanceFolderAsync(string directory, CancellationToken ct)
     {

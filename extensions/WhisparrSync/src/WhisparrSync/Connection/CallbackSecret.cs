@@ -21,10 +21,6 @@ public static class CallbackSecret
 {
     internal const int EntropyBytes = 32;
 
-    /// <summary>The custom header this product's own callbacks are recognised by.</summary>
-    public const string CustomHeaderName = "X-Cove-Whisparr-Sync-Secret";
-
-
     /// <summary>A fresh secret, drawn from the cryptographic random source.</summary>
     /// <remarks>
     /// Base64url, so the value needs no escaping in a query string, a header value or a copy-paste.
