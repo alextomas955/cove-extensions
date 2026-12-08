@@ -241,7 +241,7 @@ public sealed class AddDefaultsProjectorTests
     // added to the seam is classified where it was written down and not by a spelling rule here.
     private static IEnumerable<ActingCall> Acts(MonitorHost host)
         => host.Client.Acting.Where(call =>
-            OutboundSeam.VerbClassByMember.GetValueOrDefault(call.Verb) != WhisparrVerbClass.Read);
+            OutboundSeam.VerbClassByMember[call.Verb] != WhisparrVerbClass.Read);
 
     // A hard link cannot cross a filesystem. An instance reaching two of the library's volumes mounts
     // each under its own leading segment, so a folder is registered on the root sharing that segment

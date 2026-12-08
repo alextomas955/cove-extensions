@@ -45,7 +45,7 @@ public sealed class MonitorPathTests
         // be just as acquiring, and an assertion on the final entry would not see it.
         Assert.DoesNotContain(
             host.Client.Verbs,
-            verb => OutboundSeam.VerbClassByMember.GetValueOrDefault(verb) == WhisparrVerbClass.Grab);
+            verb => OutboundSeam.VerbClassByMember[verb] == WhisparrVerbClass.Grab);
 
         var add = host.Client.Acting.Single(
             call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
@@ -481,7 +481,7 @@ public sealed class MonitorPathTests
         Assert.DoesNotContain(nameof(IWhisparrClient.AddMonitoredStudioAsync), host.Client.Verbs);
         Assert.DoesNotContain(
             host.Client.Verbs,
-            verb => OutboundSeam.VerbClassByMember.GetValueOrDefault(verb) == WhisparrVerbClass.Grab);
+            verb => OutboundSeam.VerbClassByMember[verb] == WhisparrVerbClass.Grab);
 
         var add = host.Client.Acting.Single(
             call => call.Verb == nameof(IWhisparrClient.AddMonitoredPerformerAsync));
