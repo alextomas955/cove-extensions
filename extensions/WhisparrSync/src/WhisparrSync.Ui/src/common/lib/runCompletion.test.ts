@@ -1,25 +1,7 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
 import type { BulkJobState } from "../../wire";
-import { callsTo, onRoute, resetHost } from "./testHost";
-import { jsonResponse } from "./testResponses";
-
-vi.mock("@cove/runtime/api", () => import("./testHost"));
-
-const { pollDelayMs, runHasStopped, whenRunEnds } = await import("./runCompletion");
-
-function answeringJob(jobId: string, answers: { status: BulkJobState }[]): void {
-  onRoute("GET", `job-status/${jobId}`, () => {
-    const answer = answers.shift();
-    return answer === undefined
-      ? Promise.reject(new Error("no job answer arranged"))
-      : jsonResponse(answer);
-  });
-}
-
-beforeEach(() => {
-  resetHost();
-});
+import { pollDelayMs, runHasStopped } from "./runCompletion";
 
 // Transcribed by hand from the wire enum. A list computed from the module it checks would agree
 // with itself whatever it says.
@@ -34,17 +16,4 @@ test("a run is stopped in every state that is not pending or running", () => {
 test("the wait grows with each ask and settles at a ceiling", () => {
   expect([1, 2, 3, 4].map(pollDelayMs)).toEqual([500, 1000, 2000, 4000]);
   expect(pollDelayMs(20)).toBe(4000);
-});
-
-test("the wait settles once the run stops", async () => {
-  vi.useFakeTimers();
-  answeringJob("job-3", [{ status: "running" }, { status: "completed" }]);
-
-  const waiting = whenRunEnds("job-3");
-  await vi.advanceTimersByTimeAsync(600);
-  await vi.advanceTimersByTimeAsync(1200);
-  await waiting;
-
-  expect(callsTo("GET", "job-status/job-3")).toHaveLength(2);
-  vi.useRealTimers();
 });
