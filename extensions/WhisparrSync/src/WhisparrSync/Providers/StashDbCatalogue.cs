@@ -110,28 +110,16 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     {
         ArgumentNullException.ThrowIfNull(aliases);
 
-        foreach (var candidate in ProviderLookup.Candidates(name, aliases))
-        {
-            var found = kind switch
+        return await ProviderLookup.FirstDecidedAsync(
+            name,
+            aliases,
+            candidate => kind switch
             {
-                WhisparrEntityKind.Performer => await PerformerByNameAsync(candidate, ct)
-                    .ConfigureAwait(false),
-                WhisparrEntityKind.Tag => await FoundByNameAsync(
-                        TagByNameQuery, "findTagOrAlias", candidate, ct)
-                    .ConfigureAwait(false),
-                _ => await FoundByNameAsync(StudioByNameQuery, "findStudio", candidate, ct)
-                    .ConfigureAwait(false),
-            };
-
-            // A candidate that did not reach the provider ends the walk. Asking under the next
-            // alias would send again into the same failure and could answer an absence for it.
-            if (!found.WasReached || found.IsAmbiguous || found.ProviderEntityId is not null)
-            {
-                return found;
-            }
-        }
-
-        return ProviderIdentityLookup.Unmatched;
+                WhisparrEntityKind.Performer => PerformerByNameAsync(candidate, ct),
+                WhisparrEntityKind.Tag => FoundByNameAsync(
+                    TagByNameQuery, "findTagOrAlias", candidate, ct),
+                _ => FoundByNameAsync(StudioByNameQuery, "findStudio", candidate, ct),
+            }).ConfigureAwait(false);
     }
 
     // A studio counts its own scenes, not its descendants'. One row is asked for because the answer

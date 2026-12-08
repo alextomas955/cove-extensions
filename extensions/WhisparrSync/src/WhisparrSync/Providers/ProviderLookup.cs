@@ -2,11 +2,30 @@ using System.Text.Json;
 
 namespace WhisparrSync.Providers;
 
-// What both catalogues read an answer with: the names a lookup tries, and a row's text members.
+// What both catalogues read an answer with: the walk over the names a lookup tries, and a row's
+// text members.
 internal static class ProviderLookup
 {
+    // Asks under each candidate until one decides. A candidate that did not reach the provider ends
+    // the walk: asking under the next alias would send again into the same failure and could answer
+    // an absence for it.
+    internal static async Task<ProviderIdentityLookup> FirstDecidedAsync(
+        string name, IReadOnlyList<string> aliases, Func<string, Task<ProviderIdentityLookup>> ask)
+    {
+        foreach (var candidate in Candidates(name, aliases))
+        {
+            var found = await ask(candidate).ConfigureAwait(false);
+            if (!found.WasReached || found.IsAmbiguous || found.ProviderEntityId is not null)
+            {
+                return found;
+            }
+        }
+
+        return ProviderIdentityLookup.Unmatched;
+    }
+
     // The name first, then each alias, skipping blanks.
-    internal static IEnumerable<string> Candidates(string name, IReadOnlyList<string> aliases)
+    private static IEnumerable<string> Candidates(string name, IReadOnlyList<string> aliases)
     {
         if (!string.IsNullOrWhiteSpace(name))
         {

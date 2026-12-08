@@ -157,19 +157,10 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             return ProviderIdentityLookup.NotReached;
         }
 
-        foreach (var candidate in ProviderLookup.Candidates(name, aliases))
-        {
-            var found = await SearchExactAsync(resolved, kind, candidate, ct).ConfigureAwait(false);
-
-            // A candidate that did not reach the provider ends the walk. Asking under the next
-            // alias would send again into the same failure and could answer an absence for it.
-            if (!found.WasReached || found.IsAmbiguous || found.ProviderEntityId is not null)
-            {
-                return found;
-            }
-        }
-
-        return ProviderIdentityLookup.Unmatched;
+        return await ProviderLookup.FirstDecidedAsync(
+            name,
+            aliases,
+            candidate => SearchExactAsync(resolved, kind, candidate, ct)).ConfigureAwait(false);
     }
 
     private static JsonElement Meta(JsonElement answer)
