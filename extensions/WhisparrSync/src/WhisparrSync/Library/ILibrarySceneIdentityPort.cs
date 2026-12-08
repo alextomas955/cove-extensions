@@ -94,10 +94,6 @@ public interface ILibrarySceneIdentityPort
     Task<int> CountUnidentifiedAsync(MetadataSource source, CancellationToken ct);
 }
 
-/// <summary>One identifier the library carries, and the folder it was placed under.</summary>
-/// <remarks>A null folder means the library holds no file for it.</remarks>
-internal sealed record PlacedIdentity(string Endpoint, string? RemoteId, string? Folder);
-
 /// <summary>One file in a library folder, named, and the identifier its video carries.</summary>
 public sealed record LibraryFileIdentity(string FileName, string RemoteId);
 
