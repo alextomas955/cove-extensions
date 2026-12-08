@@ -43,7 +43,8 @@ import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 
 vi.mock("@cove-extensions/ui-shared", async () => {
   const { createElement: h } = await import("react");
-  // The real Toggle, because whether a press can act rests on the native attribute it carries.
+  // Real components unless stubbed below: the page draws more than this section, and whether a
+  // press on the real Toggle can act rests on the native attribute it carries.
   const shared = await vi.importActual<typeof import("@cove-extensions/ui-shared")>(
     "@cove-extensions/ui-shared",
   );
@@ -75,7 +76,6 @@ vi.mock("@cove-extensions/ui-shared", async () => {
         },
         props.children,
       ),
-    Toggle: shared.Toggle,
   };
 });
 
