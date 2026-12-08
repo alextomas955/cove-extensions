@@ -105,10 +105,6 @@ public sealed class RouteInputGuardTests
                 "status",
                 "track",
                 "unmonitor",
-
-                // The facet-value lookup, which names the facet in its last segment rather than a
-                // verb.
-                "{facetKey}",
             ],
             templates);
     }

@@ -251,14 +251,6 @@ public sealed class LibraryStatusRouteTests
             WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
             => throw Reached();
 
-
-        public Task<ProviderFacetSearch> SearchFacetValuesAsync(
-            WhisparrEntityKind kind,
-            string providerEntityId,
-            string facetKey,
-            string fragment,
-            CancellationToken ct) => throw Reached();
-
         private static InvalidOperationException Reached()
             => new("A library card status read reached a metadata provider.");
     }

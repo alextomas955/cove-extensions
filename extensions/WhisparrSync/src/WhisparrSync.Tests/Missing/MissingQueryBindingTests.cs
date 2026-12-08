@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
@@ -134,72 +133,6 @@ public sealed class MissingQueryBindingTests
         Assert.IsType<BadRequest>(answered.Result);
     }
 
-    [Fact]
-    public async Task AFacetFragmentReachesTheSourceThroughTheRoute()
-    {
-        var catalogue = new RecordingCatalogue();
-
-        var answered = await WhisparrSync.ReadMissingFacetValuesAsync(
-            new EntityRoute("studio", 7),
-            "tags",
-            " ana ",
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            WhisparrOver(new RecordingWhisparrClient().ReadingStashDb()),
-            PlannerOver(catalogue),
-            TestCt);
-
-        var view = Assert.IsType<Ok<MissingFacetSearchView>>(answered.Result).Value;
-        Assert.NotNull(view);
-        Assert.Equal(MissingFacetSearchOutcome.Matched, view.Outcome);
-        Assert.Equal("t-1", Assert.Single(view.Values).Value);
-        Assert.Equal(64, view.ReportedValueCount);
-
-        // Trimmed, so a trailing space does not become a fragment the source matches nothing for.
-        Assert.Equal("ana", Assert.Single(catalogue.Fragments));
-    }
-
-    [Theory]
-    [InlineData("a")]
-    [InlineData(" ")]
-    [InlineData("")]
-    public async Task AFragmentBelowTheBoundAsksTheSourceNothing(string fragment)
-    {
-        var catalogue = new RecordingCatalogue();
-
-        var answered = await WhisparrSync.ReadMissingFacetValuesAsync(
-            new EntityRoute("studio", 7),
-            "tags",
-            fragment,
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            WhisparrOver(null!),
-            PlannerOver(catalogue),
-            TestCt);
-
-        var view = Assert.IsType<Ok<MissingFacetSearchView>>(answered.Result).Value;
-        Assert.NotNull(view);
-        Assert.Equal(MissingFacetSearchOutcome.FragmentTooShort, view.Outcome);
-        Assert.Empty(view.Values);
-        Assert.Empty(catalogue.Fragments);
-    }
-
-    [Fact]
-    public async Task AFacetLookupIsRefusedWithoutTheReadPermission()
-    {
-        var catalogue = new RecordingCatalogue();
-
-        var answered = await WhisparrSync.ReadMissingFacetValuesAsync(
-            new EntityRoute("studio", 7),
-            "tags",
-            "ana",
-            FakePrincipalAccessor.WithPermissions(),
-            WhisparrOver(null!),
-            PlannerOver(catalogue),
-            TestCt);
-
-        Assert.IsType<ForbiddenProblem>(answered.Result);
-        Assert.Empty(catalogue.Fragments);
-    }
-
     // The bundle a handler reaches the instance through, over a client a case supplies.
     private static WhisparrAccess WhisparrOver(IWhisparrClient client)
         => new(
@@ -281,8 +214,6 @@ public sealed class MissingQueryBindingTests
 
     private sealed class RecordingCatalogue : IProviderCatalogue
     {
-        public List<string> Fragments { get; } = [];
-
         public string? SceneAddress(string providerSceneId) => null;
 
         public string ProviderName => "StashDB";
@@ -299,17 +230,5 @@ public sealed class MissingQueryBindingTests
             IReadOnlyList<string> aliases,
             CancellationToken ct)
             => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-        public Task<ProviderFacetSearch> SearchFacetValuesAsync(
-            WhisparrEntityKind kind,
-            string providerEntityId,
-            string facetKey,
-            string fragment,
-            CancellationToken ct)
-        {
-            Fragments.Add(fragment);
-            return Task.FromResult(
-                ProviderFacetSearch.Matched([new ProviderFacetValue("t-1", "Anal Sex")], 64));
-        }
     }
 }

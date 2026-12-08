@@ -553,86 +553,6 @@ public sealed class MissingPagePlannerTests
         Assert.Equal("ThePornDB", refused.ProviderName);
     }
 
-    [Fact]
-    public async Task AFragmentReachesTheSourceAndItsValuesComeBackAsMenuRows()
-    {
-        var catalogue = new RecordingCatalogue()
-        {
-            FacetSearch = ProviderFacetSearch.Matched(
-                [new ProviderFacetValue("t-1", "Anal Sex")], 64),
-        };
-        var planner = PlannerOver(catalogue);
-
-        var found = await planner.SearchFacetValuesAsync(
-            new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "ana"),
-            MetadataSource.StashDb,
-            TestCt);
-
-        Assert.Equal(MissingFacetSearchOutcome.Matched, found.Outcome);
-        Assert.Equal("t-1", Assert.Single(found.Values).Value);
-        Assert.Equal(64, found.ReportedValueCount);
-        Assert.Equal("ana", catalogue.SearchedFor);
-        Assert.Equal("tags", catalogue.SearchedFacet);
-        Assert.Equal("a-studio", catalogue.SearchedEntityId);
-    }
-
-    [Fact]
-    public async Task ALookupThatAnsweredNothingIsHeldApartFromAMatchOfNothing()
-    {
-        var unread = new RecordingCatalogue()
-        {
-            FacetSearch = ProviderFacetSearch.NotReached,
-        };
-        var matched = new RecordingCatalogue()
-        {
-            FacetSearch = ProviderFacetSearch.Matched([], 0),
-        };
-
-        var refused = await PlannerOver(unread).SearchFacetValuesAsync(
-            new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "zz"),
-            MetadataSource.StashDb,
-            TestCt);
-        var none = await PlannerOver(matched).SearchFacetValuesAsync(
-            new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "zz"),
-            MetadataSource.StashDb,
-            TestCt);
-
-        Assert.Equal(MissingFacetSearchOutcome.NoAnswer, refused.Outcome);
-        Assert.Equal(MissingFacetSearchOutcome.Matched, none.Outcome);
-        Assert.Empty(none.Values);
-    }
-
-    [Fact]
-    public async Task AFacetTheSourceCannotSearchSaysSo()
-    {
-        var catalogue = new RecordingCatalogue()
-        {
-            FacetSearch = ProviderFacetSearch.NotSearchable,
-        };
-
-        var answer = await PlannerOver(catalogue).SearchFacetValuesAsync(
-            new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "year", "201"),
-            MetadataSource.StashDb,
-            TestCt);
-
-        Assert.Equal(MissingFacetSearchOutcome.NotSearchable, answer.Outcome);
-        Assert.Empty(answer.Values);
-    }
-
-    [Fact]
-    public async Task AnUnresolvedIdentityAsksTheSourceNothingAndStatesNoAbsence()
-    {
-        var catalogue = new RecordingCatalogue();
-
-        var answer = await PlannerOver(catalogue, identity: null).SearchFacetValuesAsync(
-            new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "ana"),
-            MetadataSource.StashDb,
-            TestCt);
-
-        Assert.Equal(MissingFacetSearchOutcome.NoAnswer, answer.Outcome);
-        Assert.Null(catalogue.SearchedFor);
-    }
-
     // The figure beside the tab and the list under it are one derivation. A scene excluded on the
     // instance leaves both, so a reader is never given a count their own list cannot account for.
     [Fact]
@@ -773,14 +693,6 @@ public sealed class MissingPagePlannerTests
 
         public ProviderCatalogueRequest? SizeRequest { get; private set; }
 
-        public ProviderFacetSearch FacetSearch { get; init; } = ProviderFacetSearch.NotReached;
-
-        public string? SearchedFor { get; private set; }
-
-        public string? SearchedFacet { get; private set; }
-
-        public string? SearchedEntityId { get; private set; }
-
         public Func<string, string?> Address { get; init; } = _ => null;
 
         public string ProviderName { get; init; } = "StashDB";
@@ -805,18 +717,5 @@ public sealed class MissingPagePlannerTests
             IReadOnlyList<string> aliases,
             CancellationToken ct)
             => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-        public Task<ProviderFacetSearch> SearchFacetValuesAsync(
-            WhisparrEntityKind kind,
-            string providerEntityId,
-            string facetKey,
-            string fragment,
-            CancellationToken ct)
-        {
-            SearchedFor = fragment;
-            SearchedFacet = facetKey;
-            SearchedEntityId = providerEntityId;
-            return Task.FromResult(FacetSearch);
-        }
     }
 }

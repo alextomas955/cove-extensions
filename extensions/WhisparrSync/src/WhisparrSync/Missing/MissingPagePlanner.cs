@@ -22,9 +22,6 @@ internal sealed record MissingPageRequest(
     bool MenusAlreadyHeld,
     bool Fresh = false);
 
-internal sealed record MissingFacetSearchRequest(
-    WhisparrEntityKind Kind, int CoveId, string FacetKey, string Fragment);
-
 // Source is the metadata source the instance identifies scenes by, read once for the operation.
 internal sealed record MissingPageContext(
     WhisparrBinding Binding,
@@ -304,44 +301,6 @@ internal sealed class MissingPagePlanner(
             MissingRefusalKind.None,
             scenes.Count);
     }
-
-    internal async Task<MissingFacetSearchView> SearchFacetValuesAsync(
-        MissingFacetSearchRequest request, MetadataSource source, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var identity = await identities
-            .ResolveAsync(request.Kind, request.CoveId, source, ct)
-            .ConfigureAwait(false);
-
-        // No identifier is no catalogue to search, not a source that lists no matching value, so
-        // nothing states an absence the source never reported.
-        if (identity.ProviderEntityId is not { Length: > 0 } providerEntityId)
-        {
-            return NoFacetValues(MissingFacetSearchOutcome.NoAnswer);
-        }
-
-        var answer = await catalogues(source)
-            .SearchFacetValuesAsync(
-                request.Kind, providerEntityId, request.FacetKey, request.Fragment, ct)
-            .ConfigureAwait(false);
-
-        if (!answer.IsSearchable)
-        {
-            return NoFacetValues(MissingFacetSearchOutcome.NotSearchable);
-        }
-
-        return answer.Values is not { } values
-            ? NoFacetValues(MissingFacetSearchOutcome.NoAnswer)
-            : new MissingFacetSearchView(
-                [.. values.Select(value => new MissingFacetValue(value.Value, value.Label))],
-                answer.ReportedValueCount,
-                MissingFacetSearchOutcome.Matched);
-    }
-
-    // The count is zero rather than a figure, because nothing was measured.
-    internal static MissingFacetSearchView NoFacetValues(MissingFacetSearchOutcome outcome)
-        => new([], 0, outcome);
 
     // Nothing kept is nothing to subtract, so no request is issued and the answer is a complete
     // reading of none rather than one that did not arrive.
