@@ -177,14 +177,4 @@ public sealed class ImportCoreRefusalTests
         public Task<WhisparrSyncOptions> StoredAsync()
             => new OptionsStore(Store).LoadAsync(TestContext.Current.CancellationToken);
     }
-
-    private sealed class StubPaths : IImportPathPort
-    {
-        public Dictionary<string, long> Present { get; } = [];
-
-        public ProbedPath Probe(string path)
-            => Present.TryGetValue(path, out var size)
-                ? new ProbedPath(true, size)
-                : new ProbedPath(false, null);
-    }
 }
