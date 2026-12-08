@@ -58,7 +58,7 @@ internal sealed partial class WhisparrInstance
             .ConfigureAwait(false);
 
         // A refusal carries a JSON object of its own, so the status is read before the body.
-        if (WhisparrTransport.Refused(held)
+        if (held.Outcome() is not MonitorRefusalKind.None
             || MonitoringProjector.AsObject(held.Body) is not { } studio)
         {
             return held;

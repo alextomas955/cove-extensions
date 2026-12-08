@@ -125,7 +125,7 @@ internal sealed partial class WhisparrInstance
     private async Task<bool> VisitRowsAsync(
         HttpResponseMessage response, Func<ExclusionRow, bool> visit, CancellationToken ct)
     {
-        if (!WhisparrTransport.IsSuccess((int)response.StatusCode))
+        if (!response.IsSuccessStatusCode)
         {
             WhisparrSyncLog.ExclusionsReadContained(
                 log,

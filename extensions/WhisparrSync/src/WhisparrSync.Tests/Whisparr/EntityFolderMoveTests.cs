@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -131,7 +130,7 @@ public sealed class EntityFolderMoveTests
         var (answered, sent) = await MoveAsync(readAnswer: "null");
 
         Assert.Equal([HttpMethod.Get], sent.Requests.Select(request => request.Method));
-        Assert.NotEqual(MonitorRefusalKind.None, MonitoringProjector.Accepted(answered));
+        Assert.NotEqual(MonitorRefusalKind.None, answered.Outcome());
     }
 
     [Fact]

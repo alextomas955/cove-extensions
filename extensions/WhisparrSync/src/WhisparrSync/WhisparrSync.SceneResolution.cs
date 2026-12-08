@@ -3,7 +3,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
@@ -33,7 +32,7 @@ public sealed partial class WhisparrSync
             return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
         }
 
-        return MonitoringProjector.Accepted(answered) is MonitorRefusalKind.None
+        return answered.Outcome() is MonitorRefusalKind.None
             ? Took()
             : ActionRefused(SceneRefusalKind.InstanceRefused);
     }
@@ -148,7 +147,7 @@ public sealed partial class WhisparrSync
             return SceneSearchOutcome.DidNotReach;
         }
 
-        if (MonitoringProjector.Accepted(posted) is not MonitorRefusalKind.None
+        if (posted.Outcome() is not MonitorRefusalKind.None
             || CommandProjector.IdIn(posted) is not { } commandId)
         {
             return SceneSearchOutcome.Declined;

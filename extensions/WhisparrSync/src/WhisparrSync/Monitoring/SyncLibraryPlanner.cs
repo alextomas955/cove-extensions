@@ -32,9 +32,7 @@ internal readonly record struct SceneMonitorTally(int Monitored, int Refused)
     // An answer nothing could be read out of counts as refused. Reporting a flag as set that was
     // not leaves a reader believing the instance is watching for a scene it is not.
     internal static SceneMonitorTally For(WhisparrResponse? answer)
-        => answer is not null
-            && answer.Refusal is MonitorRefusalKind.None
-            && MonitoringProjector.AcceptedStatus(answer.StatusCode) is MonitorRefusalKind.None
+        => answer?.Outcome() is MonitorRefusalKind.None
                 ? new SceneMonitorTally(1, 0)
                 : new SceneMonitorTally(0, 1);
 

@@ -18,7 +18,7 @@ public sealed partial class WhisparrSync
                     target,
                     _log,
                     readCt).ConfigureAwait(false))
-                is { } parsed && MonitoringProjector.Accepted(parsed) == MonitorRefusalKind.None
+                is { } parsed && parsed.Outcome() == MonitorRefusalKind.None
                     ? ImportableListing.Listed(parsed.Body)
                     : ImportableListing.Refused,
             async (files, attachCt) => (await ContainedAsync(
@@ -28,7 +28,7 @@ public sealed partial class WhisparrSync
                     _log,
                     attachCt).ConfigureAwait(false))
                 is { } attached
-                && MonitoringProjector.Accepted(attached) == MonitorRefusalKind.None);
+                && attached.Outcome() == MonitorRefusalKind.None);
 
     private static Func<string, CancellationToken, Task<AddressedFolder>> AddressingThrough(
         MonitoringTarget target, FolderAddressPort addressing)

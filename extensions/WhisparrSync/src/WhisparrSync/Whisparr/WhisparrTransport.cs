@@ -64,15 +64,6 @@ internal sealed class WhisparrTransport(HttpClient http, WhisparrGateway gateway
             MaxAutomaticRedirections = MaxRedirects,
         };
 
-    internal static bool IsSuccess(int statusCode) => statusCode is >= 200 and < 300;
-
-    // A refusal the send read for itself outranks the status, the rule MonitoringProjector.Classify
-    // applies too. An answer past the read bound arrives with whatever status the instance gave, so
-    // a success one, and an empty body: parsing it would report the entity as absent and lose the
-    // reason the send established.
-    internal static bool Refused(WhisparrResponse answered)
-        => answered.Refusal is not MonitorRefusalKind.None || !IsSuccess(answered.StatusCode);
-
     // Without a trailing separator the instance reads the spelling as a partial name and answers
     // the names its parent holds that start with it. The separator already in the spelling is the
     // one appended, so a path rooted on a drive letter keeps its own.

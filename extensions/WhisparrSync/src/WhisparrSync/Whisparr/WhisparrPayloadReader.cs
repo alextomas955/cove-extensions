@@ -89,7 +89,7 @@ internal static class WhisparrPayloadReader
     internal static (MetadataSource Source, bool Locked)? MetadataSourceIn(WhisparrResponse answered)
     {
         ArgumentNullException.ThrowIfNull(answered);
-        if (WhisparrTransport.Refused(answered))
+        if (answered.Outcome() is not MonitorRefusalKind.None)
         {
             return null;
         }

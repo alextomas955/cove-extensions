@@ -101,7 +101,7 @@ public sealed partial class WhisparrSync
 
             return searched is null
                 ? MonitorRefusalKind.InstanceRefused
-                : MonitoringProjector.Accepted(searched);
+                : searched.Outcome();
         }
 
         private async Task<MonitorRefusalKind> ActOnOneAsync(

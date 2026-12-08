@@ -60,7 +60,7 @@ internal static class AddAllMissingPlanner
     // refused rather than held, so a reader is not told a catalogue is complete when it is not.
     internal static SceneRegistration Classify(int statusCode, string? body)
     {
-        if (MonitoringProjector.AcceptedStatus(statusCode) == MonitorRefusalKind.None)
+        if (WhisparrResponse.OutcomeOf(statusCode) == MonitorRefusalKind.None)
         {
             return SceneRegistration.Registered;
         }
