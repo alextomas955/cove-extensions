@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
-// The host's authenticated fetch and its shared primitives stand in, because each resolves only
-// inside a consuming bundle.
 import { afterEach, beforeEach, test, expect, vi } from "vitest";
-import type { ReactNode } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -14,41 +11,6 @@ import { jsonResponse } from "../common/lib/testResponses";
 import * as copy from "../common/ui/copy";
 import type { SceneActionResult, SceneDetailView } from "../wire";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";
-
-interface Slotted {
-  icon?: ReactNode;
-  children?: ReactNode;
-}
-
-interface Pressable extends Slotted {
-  disabled?: boolean;
-  onClick?: () => void;
-  variant?: string;
-  fill?: boolean;
-}
-
-vi.mock("@cove-extensions/ui-shared", () => ({
-  // Stand-ins drawing their own slots and nothing else, so what is asserted below is which slot
-  // each value lands in.
-  StatusPill: ({ icon, children }: Slotted) => (
-    <span>
-      {icon}
-      {children}
-    </span>
-  ),
-  StatusText: ({ children }: Slotted) => <span>{children}</span>,
-  Spinner: () => <span>reading</span>,
-  Button: ({ children, disabled, onClick, variant, fill }: Pressable) => (
-    <button
-      disabled={disabled}
-      onClick={onClick}
-      data-variant={variant}
-      data-fill={fill === true ? "" : undefined}
-    >
-      {children}
-    </button>
-  ),
-}));
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -156,7 +118,7 @@ test("the four controls draw as bars, each announcing its own name", async () =>
 
   // All four go through the wrapper that takes a nullable reason, and each fills its row.
   expect(controls.every((one) => one.parentElement?.matches("span.flex.w-full"))).toBe(true);
-  expect(controls.every((one) => one.hasAttribute("data-fill"))).toBe(true);
+  expect(controls.every((one) => one.classList.contains("w-full"))).toBe(true);
 
   const monitor = controls[1];
   expect(monitor.disabled).toBe(true);

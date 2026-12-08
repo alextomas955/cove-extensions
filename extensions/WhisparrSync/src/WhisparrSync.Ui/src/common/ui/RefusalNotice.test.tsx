@@ -1,27 +1,14 @@
 // @vitest-environment jsdom
 // Absence is asserted as no element rather than as an empty one, because an empty notice still
 // reads as a constraint in force.
-import { afterEach, expect, test, vi } from "vitest";
-import type { ReactNode } from "react";
+import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { WAITING_FOR_WHISPARR } from "./copy";
+import { DisabledControl } from "./DisabledControl";
+import { RefusalNotice } from "./RefusalNotice";
 
 afterEach(cleanup);
-
-// The shared primitives stand in because their `react` import resolves only inside a consuming
-// bundle.
-vi.mock("@cove-extensions/ui-shared", () => ({
-  Button: (props: { children?: ReactNode; disabled?: boolean; onClick?: () => void }) => (
-    <button type="button" disabled={props.disabled} onClick={props.onClick}>
-      {props.children}
-    </button>
-  ),
-  StatusText: (props: { children?: ReactNode }) => <span>{props.children}</span>,
-}));
-
-const { RefusalNotice } = await import("./RefusalNotice");
-const { DisabledControl } = await import("./DisabledControl");
 
 const REASON = WAITING_FOR_WHISPARR;
 

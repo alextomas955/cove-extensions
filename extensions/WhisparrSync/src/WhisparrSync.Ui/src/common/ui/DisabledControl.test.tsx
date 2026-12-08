@@ -1,26 +1,14 @@
 // @vitest-environment jsdom
 // A button with no aria-label takes its accessible name from its contents in document order: the
 // name first, then the off-screen reason.
-import { afterEach, expect, test, vi } from "vitest";
-import type { ReactNode } from "react";
+import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { visibleText } from "../lib/visibleText";
 import { WAITING_FOR_WHISPARR } from "./copy";
+import { DisabledControl } from "./DisabledControl";
 
 afterEach(cleanup);
-
-// The shared primitives stand in because their `react` import resolves only inside a consuming
-// bundle.
-vi.mock("@cove-extensions/ui-shared", () => ({
-  Button: (props: { children?: ReactNode; disabled?: boolean; onClick?: () => void }) => (
-    <button type="button" disabled={props.disabled} onClick={props.onClick}>
-      {props.children}
-    </button>
-  ),
-}));
-
-const { DisabledControl } = await import("./DisabledControl");
 
 const NAME = "Monitor";
 const REASON = WAITING_FOR_WHISPARR;

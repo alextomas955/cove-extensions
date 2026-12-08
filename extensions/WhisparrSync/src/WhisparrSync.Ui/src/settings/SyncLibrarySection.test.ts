@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -42,44 +42,6 @@ import {
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
 } from "./settingsCopy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
-
-vi.mock("@cove-extensions/ui-shared", async () => {
-  const { createElement: h } = await import("react");
-  // Real components unless stubbed below: the page draws more than this section, and whether a
-  // press on the real Toggle can act rests on the native attribute it carries.
-  const shared = await vi.importActual<typeof import("@cove-extensions/ui-shared")>(
-    "@cove-extensions/ui-shared",
-  );
-  return {
-    ...shared,
-    SectionCard: (props: { title?: string; description?: string; children: ReactNode }) =>
-      h(
-        "section",
-        null,
-        h("h2", null, props.title),
-        h("p", null, props.description),
-        props.children,
-      ),
-    StatusText: (props: { children: ReactNode }) => h("span", null, props.children),
-    Spinner: () => h("span", { role: "status", "aria-label": "spinner" }),
-    // The variant is rendered because the section's claim is which control it asks for in accent.
-    Button: (props: {
-      children: ReactNode;
-      disabled?: boolean;
-      variant?: string;
-      onClick: () => void;
-    }) =>
-      h(
-        "button",
-        {
-          disabled: props.disabled,
-          onClick: props.onClick,
-          "data-variant": props.variant ?? "primary",
-        },
-        props.children,
-      ),
-  };
-});
 
 vi.mock("@cove/runtime/components", () => ({
   ConfirmDialog: ({
@@ -230,8 +192,8 @@ function syncButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", { name: startsWith(SYNC_LIBRARY) });
 }
 
-function spinners(): HTMLElement[] {
-  return screen.queryAllByRole("status", { name: "spinner" });
+function spinners(): Element[] {
+  return [...document.body.querySelectorAll("svg.animate-spin")];
 }
 
 function countRows(): { label: string; value: string }[] {
@@ -736,10 +698,8 @@ test("the section asks for one accent control, and it is the one that syncs", ()
 
   const buttons = screen.getAllByRole("button");
   expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
-  // Keyed on the shared control's variant, so the switch the toggle draws is not counted as one.
-  const accent = buttons.filter(
-    (button) => button.dataset.variant !== undefined && button.dataset.variant !== "ghost",
-  );
+  // A checked switch also draws in accent, but it carries the switch role and is not among these.
+  const accent = buttons.filter((button) => button.classList.contains("bg-accent"));
   expect(accent, "the section asks for more than one accent control").toHaveLength(1);
   expect(accent[0].textContent).toContain(SYNC_LIBRARY);
 });
