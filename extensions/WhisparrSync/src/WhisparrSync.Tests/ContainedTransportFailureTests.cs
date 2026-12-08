@@ -70,8 +70,9 @@ public sealed class ContainedTransportFailureTests
     }
 
     // One line per swallowed failure. The count is asserted, not merely a presence: a second line
-    // for one failure is the defect the rule names. The two reads share one member, so a case driving
-    // only the first could not tell whether the second reaches the line at all.
+    // for one failure is the defect the rule names. The line carries no exception, because a sink
+    // writes one whole, message and path included. The two reads share one member, so a case
+    // driving only the first could not tell whether the second reaches the line at all.
     [Theory]
     [InlineData("POST", "/studio")]
     [InlineData("GET", "/qualityprofile")]
@@ -88,7 +89,7 @@ public sealed class ContainedTransportFailureTests
         var result = await TrackAsync(host, studio);
 
         Assert.Equal(MissingTrackOutcome.NotStarted, result.Outcome);
-        Assert.Single(host.Log.Entries);
+        Assert.Null(Assert.Single(host.Log.Entries).Error);
     }
 
     // The control for the cases above: a run every call answers whole logs nothing.
@@ -120,7 +121,7 @@ public sealed class ContainedTransportFailureTests
         var result = await TrackAsync(host, studio);
 
         Assert.Equal(MissingTrackOutcome.NotStarted, result.Outcome);
-        Assert.Single(host.Log.Entries);
+        Assert.Null(Assert.Single(host.Log.Entries).Error);
     }
 
     // The reads an add composes its defaults from, answered so a case reaches the call it is about.

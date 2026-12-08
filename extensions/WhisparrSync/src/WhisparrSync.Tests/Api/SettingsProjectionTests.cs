@@ -1,8 +1,6 @@
-using System.Reflection;
 using System.Text.Json;
 using Cove.Core.Auth;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -69,29 +67,4 @@ public sealed class SettingsProjectionTests
         Assert.DoesNotContain("whisparr:6969", blob, StringComparison.Ordinal);
         Assert.DoesNotContain(key, blob, StringComparison.OrdinalIgnoreCase);
     }
-
-    // The source generator hands an Exception parameter to the sink rather than rendering it, and a
-    // sink writes it whole, message and path included.
-    [Fact]
-    public void NoContainedFailureTemplateTakesAnException()
-    {
-        var templates = LogTemplates()
-            .Where(template => template.Name.EndsWith("Contained", StringComparison.Ordinal))
-            .ToList();
-
-        Assert.NotEmpty(templates);
-        Assert.Empty(templates
-            .SelectMany(template => template.GetParameters(), (template, parameter) => (template, parameter))
-            .Where(pair => typeof(Exception).IsAssignableFrom(pair.parameter.ParameterType))
-            .Select(pair => $"{pair.template.Name}.{pair.parameter.Name}")
-            .ToList());
-    }
-
-    private static IEnumerable<MethodInfo> LogTemplates()
-        => typeof(global::WhisparrSync.WhisparrSync).Assembly
-            .GetTypes()
-            .SelectMany(type => type.GetMethods(
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance
-                | BindingFlags.DeclaredOnly))
-            .Where(method => method.GetCustomAttribute<LoggerMessageAttribute>() is not null);
 }
