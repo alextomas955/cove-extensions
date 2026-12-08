@@ -28,11 +28,11 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
-  linkIntoPlace,
   monitorStudio,
   openMonitoredMenu,
   pressReflectOwnedAnswering,
   renameOnImport,
+  setHardLinks,
 } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine } from "../../lib/steps.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -63,7 +63,7 @@ test("an instance set to rename links nothing and says what to change, and turni
 }) => {
   const { api, instance, owned, studio, studioMonitored } = connected;
 
-  await linkIntoPlace(instance);
+  await setHardLinks(instance, true);
 
   // The bound on both claims below, read off the instance. An entry already carrying a file
   // would make its rows after either run indistinguishable from its rows before them.

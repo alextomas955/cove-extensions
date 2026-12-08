@@ -1,7 +1,7 @@
 // The steps a spec takes to get a reflect-owned run started.
 //
-// None of these asserts anything about the folder this product hands an instance. They turn the
-// instance's hard-link setting on, monitor the seeded studio and press the row: the arrangement a
+// None of these asserts anything about the folder this product hands an instance. They set the
+// instance's hard-link setting, monitor the seeded studio and press the row: the arrangement a
 // spec needs before its own assertions begin. A copy in every spec that drives a run drifts, and a
 // drifted copy is a spec doing something slightly different from the one beside it for no reason
 // anybody chose.
@@ -31,28 +31,33 @@ const GESTURE_BUDGET_MS = 60_000;
 export const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
 
 /**
- * Turns the instance's hard-link setting on.
+ * Turns the instance's hard-link setting on or off.
  *
- * A spec taking it on is one whose outcome is decided by the path rather than by the setting. The
+ * A spec turning it on is one whose outcome is decided by the path rather than by the setting. The
  * whole resource is read and written back with one member changed: these config routes REPLACE what
  * they are sent, so a body carrying only the one flag would blank the rest.
  */
-export async function linkIntoPlace(instance) {
+export async function setHardLinks(instance, on) {
   const current = await instance.get(MEDIA_MANAGEMENT_PATH);
   if (current.status !== 200) {
     throw new Error(
-      `linkIntoPlace: GET ${MEDIA_MANAGEMENT_PATH} answered ${String(current.status)}, so the setting this verb reads could not be arranged`,
+      `setHardLinks: GET ${MEDIA_MANAGEMENT_PATH} answered ${String(current.status)}, so the setting this verb reads could not be arranged`,
     );
   }
-  await instance.put(MEDIA_MANAGEMENT_PATH, {
+  const written = await instance.put(MEDIA_MANAGEMENT_PATH, {
     ...current.json,
-    [HARD_LINK_SETTING]: true,
+    [HARD_LINK_SETTING]: on,
     enableMediaInfo: false,
   });
-  const read = await instance.get(MEDIA_MANAGEMENT_PATH);
-  if (read.json?.[HARD_LINK_SETTING] !== true) {
+  if (written.status >= 300) {
     throw new Error(
-      `linkIntoPlace: the instance reports ${HARD_LINK_SETTING}=${JSON.stringify(read.json?.[HARD_LINK_SETTING])}, so the run below is not about the path`,
+      `setHardLinks: PUT ${MEDIA_MANAGEMENT_PATH} answered ${String(written.status)}: ${String(written.text).slice(0, 300)}`,
+    );
+  }
+  const read = await instance.get(MEDIA_MANAGEMENT_PATH);
+  if (read.json?.[HARD_LINK_SETTING] !== on) {
+    throw new Error(
+      `setHardLinks: the instance reports ${HARD_LINK_SETTING}=${JSON.stringify(read.json?.[HARD_LINK_SETTING])} after being asked for ${String(on)}, so the run below is not the one the spec names`,
     );
   }
 }

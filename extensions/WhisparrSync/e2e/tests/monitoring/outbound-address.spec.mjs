@@ -24,7 +24,7 @@ import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
-import { linkIntoPlace, monitorStudio, pressReflectOwned } from "../../lib/reflect-owned-steps.mjs";
+import { monitorStudio, pressReflectOwned, setHardLinks } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine } from "../../lib/steps.mjs";
 
 /** The volume as Cove reaches it, and the library path naming the instance's own catalogue root. */
@@ -51,7 +51,7 @@ test("an instance mounting the library's volume elsewhere still ends up holding 
   const { api, instance, owned, run, studio, studioMonitored } = connected;
 
   await addCoveLibraryRoot(api, COVE_ROOT, COVE_ROOTS);
-  await linkIntoPlace(instance);
+  await setHardLinks(instance, true);
 
   // The bound on the claim below, read off the instance. An entry already carrying a file would
   // make its rows after the run indistinguishable from its rows before it.
@@ -116,7 +116,7 @@ test("an instance that cannot reach the library's volume leaves a run naming the
 }) => {
   const { api, instance, owned, run, studio, studioMonitored } = connected;
 
-  await linkIntoPlace(instance);
+  await setHardLinks(instance, true);
 
   await monitorStudio(page, baseUrl, studio, studioMonitored);
   const enqueued = await pressReflectOwned(page);
