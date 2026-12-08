@@ -16,6 +16,8 @@ public sealed class WhisparrBodyProjectorTests
 
     private const string PerformerForeignId = "9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10";
 
+    private const string SceneForeignId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+
     // Fields a flag flip leaves alone, because the user owns each of them.
     private static readonly string[] FieldsAFlagFlipMustNotCarry =
         ["qualityProfileId", "rootFolderPath", "tags", "afterDate", "searchOnAdd", "addOptions"];
@@ -195,18 +197,22 @@ public sealed class WhisparrBodyProjectorTests
     // same off a deserialized object. The studio and performer resources declare a top-level
     // suppression flag and no add-options member, and the scene resource declares the reverse.
     [Fact]
-    public void EveryComposedAddCarriesTheSuppressionSpellingItsResourceDeclares()
+    public void EveryComposedEntityAddCarriesTheTopLevelSuppressionSpelling()
     {
-        Assert.All(EveryAdd(), AssertSuppressedWhereTheResourceDeclaresIt);
-        Assert.NotEmpty(EveryAdd());
+        Assert.All(EveryEntityAdd(), AssertSuppressedWhereTheResourceDeclaresIt);
+        Assert.NotEmpty(EveryEntityAdd());
     }
 
     // Both columns are NOT NULL in the instance's database with no validation rule in front of
     // them, so a missing value is answered with a raw database message.
     [Fact]
     public void EveryComposedAddCarriesTheColumnsTheInstanceRequiresAndANonZeroProfile()
-        => Assert.All(
-            EveryAdd(),
+    {
+        JsonObject[] adds =
+            [.. EveryEntityAdd(), ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults))];
+
+        Assert.All(
+            adds,
             body =>
             {
                 Assert.Equal("/config/library", body["rootFolderPath"]!.GetValue<string>());
@@ -215,6 +221,7 @@ public sealed class WhisparrBodyProjectorTests
                 Assert.True(body["qualityProfileId"]!.GetValue<int>() > 0);
                 Assert.True(body["monitored"]!.GetValue<bool>());
             });
+    }
 
     // The instance accepts a zero profile id and echoes it back. The entity then monitors and can never
     // acquire anything, so composing refuses the value.
@@ -227,6 +234,8 @@ public sealed class WhisparrBodyProjectorTests
             () => ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, unusable, Now)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, unusable)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, unusable)));
     }
 
     // This product sets no date gate on a performer.
@@ -239,7 +248,35 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Equal(PerformerForeignId, body["foreignId"]!.GetValue<string>());
     }
 
-    private static IReadOnlyList<JsonObject> EveryAdd() =>
+    [Fact]
+    public void TheSceneAddNamesItsSceneTheSceneOnlyMonitorTypeAndTheManualAddMethod()
+    {
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults));
+        var addOptions = Assert.IsType<JsonObject>(body["addOptions"]);
+
+        Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
+        Assert.Equal("sceneOnly", addOptions["monitor"]!.GetValue<string>());
+        Assert.Equal("manual", addOptions["addMethod"]!.GetValue<string>());
+    }
+
+    // A payload naming the wrong id member is answered as created and does nothing, so what is
+    // asserted is the composed body rather than any status.
+    [Fact]
+    public void TheRefreshCommandNamesTheIdArrayOfItsKind()
+    {
+        var studio = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 1);
+        var performer = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 1);
+
+        Assert.Equal("RefreshStudios", studio.Name);
+        Assert.Equal(
+            [1], Assert.IsType<JsonArray>(studio.Payload["studioIds"]).Select(id => id!.GetValue<int>()));
+        Assert.Equal("RefreshPerformers", performer.Name);
+        Assert.Equal(
+            [1],
+            Assert.IsType<JsonArray>(performer.Payload["performerIds"]).Select(id => id!.GetValue<int>()));
+    }
+
+    private static IReadOnlyList<JsonObject> EveryEntityAdd() =>
     [
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.FutureScenes, Defaults, Now)),
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, Defaults, Now)),
