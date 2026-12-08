@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
@@ -89,10 +88,6 @@ public sealed class MonitorBodyPinTests
 
         Assert.Equal("2026-12-06T00:00:00Z", sent);
         Assert.Equal("2026-12-06", held);
-        Assert.NotEqual(sent, held);
-        Assert.Equal(
-            DateTimeOffset.Parse(sent, CultureInfo.InvariantCulture).Date,
-            DateTime.Parse(held, CultureInfo.InvariantCulture).Date);
     }
 
     // Measured on the pinned build from two reads of one studio, added once with the date gate and
