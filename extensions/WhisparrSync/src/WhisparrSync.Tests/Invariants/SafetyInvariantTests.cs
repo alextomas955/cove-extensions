@@ -162,9 +162,6 @@ public sealed class SafetyInvariantTests
                 Assert.Equal(BackstopPass.PageSize, call.PageSize);
             });
 
-        Assert.Equal(
-            [nameof(IImportPathPort.Probe)],
-            ingest.Paths.Operations.Select(operation => operation.Operation).Distinct());
     }
 
     // The refusals are asserted by cause rather than counted, so a run in which the core answered
@@ -187,9 +184,6 @@ public sealed class SafetyInvariantTests
         Assert.All(
             ingest.Client.Verbs,
             verb => Assert.Equal(WhisparrVerbClass.Read, OutboundSeam.VerbClassByMember[verb]));
-        Assert.Equal(
-            [nameof(IImportPathPort.Probe)],
-            ingest.Paths.Operations.Select(operation => operation.Operation).Distinct());
     }
 
     [Fact]
@@ -200,7 +194,7 @@ public sealed class SafetyInvariantTests
 
         Assert.Equal(
             ImportOutcome.Imported, await ingest.DeliverAsync(Ingest.ReportedPath, Ingest.RemoteId));
-        var probesAfterTheFirst = ingest.Paths.Operations.Count;
+        var probesAfterTheFirst = ingest.Paths.Probes;
 
         // The state the second delivery meets: the host registered the file, which is what the live
         // dedupe reads back.
@@ -212,12 +206,9 @@ public sealed class SafetyInvariantTests
         Assert.Equal((Ingest.VerifiedPath, (int?)null), Assert.Single(ingest.Library.Imported));
         Assert.Single(ingest.Library.Stamped);
         Assert.Empty(ingest.Library.Detached);
-        Assert.Equal(
-            [nameof(IImportPathPort.Probe)],
-            ingest.Paths.Operations.Select(operation => operation.Operation).Distinct());
 
         // The second delivery derived its answer rather than remembering the first's.
-        Assert.True(ingest.Paths.Operations.Count > probesAfterTheFirst);
+        Assert.True(ingest.Paths.Probes > probesAfterTheFirst);
     }
 
     // The composition is compared as text, so a re-run is proved to send what the first run sent.
@@ -376,7 +367,7 @@ public sealed class SafetyInvariantTests
         public RecordingLibrary Library { get; } =
             new(reached: true, [FirstLibraryRoot, SecondLibraryRoot]);
 
-        public RecordingPathPort Paths { get; } =
+        public StubPaths Paths { get; } =
             new()
             {
                 Present =
@@ -532,20 +523,5 @@ public sealed class SafetyInvariantTests
                 instance),
             NullLogger.Instance,
             TestContext.Current.CancellationToken);
-    }
-
-    private sealed class RecordingPathPort : IImportPathPort
-    {
-        public Dictionary<string, long> Present { get; } = [];
-
-        public List<(string Operation, string Path)> Operations { get; } = [];
-
-        public ProbedPath Probe(string path)
-        {
-            Operations.Add((nameof(Probe), path));
-            return Present.TryGetValue(path, out var size)
-                ? new ProbedPath(true, size)
-                : new ProbedPath(false, null);
-        }
     }
 }

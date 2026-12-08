@@ -7,8 +7,13 @@ internal sealed class StubPaths : IImportPathPort
 {
     public Dictionary<string, long> Present { get; } = [];
 
+    public int Probes { get; private set; }
+
     public ProbedPath Probe(string path)
-        => Present.TryGetValue(path, out var size)
+    {
+        Probes++;
+        return Present.TryGetValue(path, out var size)
             ? new ProbedPath(true, size)
             : new ProbedPath(false, null);
+    }
 }
