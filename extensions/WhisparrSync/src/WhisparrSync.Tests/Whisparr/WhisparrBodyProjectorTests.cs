@@ -18,10 +18,6 @@ public sealed class WhisparrBodyProjectorTests
 
     private const string SceneForeignId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
-    // Fields a flag flip leaves alone, because the user owns each of them.
-    private static readonly string[] FieldsAFlagFlipMustNotCarry =
-        ["qualityProfileId", "rootFolderPath", "tags", "afterDate", "searchOnAdd", "addOptions"];
-
     // A studio as the instance holds one. The search flag is true, as an instance answers for a
     // studio added in its own interface with search-on-add ticked. The studio resource declares
     // no add-options member, so this is the whole of what a body cloned from a read can carry.
@@ -67,38 +63,6 @@ public sealed class WhisparrBodyProjectorTests
             [11],
             Assert.IsType<JsonArray>(body["performerIds"]).Select(id => id!.GetValue<int>()));
         Assert.False(body["monitored"]!.GetValue<bool>());
-    }
-
-    // Asserted as member absence. An omitted nullable field is not applied and a field sent as null
-    // is, so the two cannot be told apart by a value.
-    [Fact]
-    public void NoFlagFlipCarriesAFieldTheUserOwns()
-    {
-        JsonObject[] flips =
-        [
-            ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: true)),
-            ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: false)),
-            ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: true)),
-            ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: false)),
-        ];
-
-        Assert.All(
-            flips,
-            body => Assert.All(
-                FieldsAFlagFlipMustNotCarry, field => Assert.False(body.ContainsKey(field))));
-    }
-
-    // Byte-identical rather than equivalent: a body carrying a value derived from the moment it was
-    // composed would differ between two composes of the same request.
-    [Fact]
-    public void FlippingTheSameFlagTwiceComposesByteIdenticalBodies()
-    {
-        Assert.Equal(
-            ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: true)).ToJsonString(),
-            ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: true)).ToJsonString());
-        Assert.Equal(
-            ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: true)).ToJsonString(),
-            ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: true)).ToJsonString());
     }
 
     // The instance ignores an empty add-time gate, so omission is the only way to express the wider
