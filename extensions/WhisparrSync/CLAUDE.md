@@ -67,8 +67,8 @@ Use the generated client package `Whisparr5.Net`.
   member set would drop whatever else the instance answered with.
 - Stream the exclusions read because its row count grows with the library. Keep per-operation
   memory bounded independently of library size.
-- The generated client fixes its address and key at registration. The gateway holds one registration
-  per address-and-key pair because both are settings a person edits.
+- The generated client fixes its address and key at registration. The client registry holds one
+  registration per address-and-key pair because both are settings a person edits.
 - The generated client applies no response bound, no redirect cap and no timeout of its own. All
   three are attached through `ConfigureHttpClient`.
 - The add resources declare one acquisition-suppressing flag each and they differ: studio and
