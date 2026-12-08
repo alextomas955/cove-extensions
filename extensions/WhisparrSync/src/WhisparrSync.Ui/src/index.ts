@@ -22,8 +22,8 @@ import { WhisparrLibraryToggle } from "./library/WhisparrLibraryToggle";
 import {
   WhisparrPerformerCardBadge,
   WhisparrStudioCardBadge,
-} from "./library/WhisparrEntityCardBadge";
-import { WhisparrVideoCardBadge } from "./library/WhisparrVideoCardBadge";
+  WhisparrVideoCardBadge,
+} from "./library/CardStatusBadge";
 import {
   WhisparrPerformerLibraryRow,
   WhisparrStudioLibraryRow,
