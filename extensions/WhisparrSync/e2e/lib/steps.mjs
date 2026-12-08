@@ -202,6 +202,37 @@ export function missingPage(overrides = {}) {
   };
 }
 
+/** What the browser reports when a bundle failed to load or a page named a component it lacks. */
+const BUNDLE_LOAD_FAILURE = /SyntaxError|component not found|does not provide an export/i;
+
+/**
+ * Watches `page` for a bundle-load failure from the moment it is called, so a throw is named by
+ * the spec rather than left as a blank region someone has to go and explain.
+ *
+ * A wrong host export name throws an ESM SyntaxError at bundle load, and the host loads every
+ * extension bundle under one promise, so that one throw takes down every extension surface on the
+ * page with no build failure anywhere. The browser's console is the only place it is reported.
+ */
+export function watchBundleErrors(page) {
+  const reported = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") reported.push(message.text());
+  });
+  page.on("pageerror", (failure) => {
+    reported.push(String(failure));
+  });
+  return {
+    /** Insists the browser reported no bundle-load failure since the watch began. */
+    assertNone(where) {
+      const failures = reported.filter((line) => BUNDLE_LOAD_FAILURE.test(line));
+      expect(
+        failures,
+        `${where}: the browser reported a bundle-load failure: ${failures.join(" | ")}`,
+      ).toEqual([]);
+    },
+  };
+}
+
 /** The connection card's own heading, transcribed by hand from the shipped copy. */
 const CONNECTION_TITLE = "Connection";
 
