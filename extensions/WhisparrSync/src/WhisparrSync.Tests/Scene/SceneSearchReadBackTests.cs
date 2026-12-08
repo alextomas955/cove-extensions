@@ -54,7 +54,7 @@ public sealed class SceneSearchReadBackTests
         Assert.Equal(SceneOnTheInstance, searched.EntityId);
 
         var asked = Assert.Single(
-            host.Client.Notifications,
+            host.Client.IdAndBodyCalls,
             call => call.Verb == nameof(IWhisparrClient.ReadCommandAsync));
         Assert.Equal(CommandOnTheInstance, asked.Id);
     }
@@ -148,7 +148,7 @@ public sealed class SceneSearchReadBackTests
 
         Assert.Equal(MissingSceneActionRefusal.None, result.Refusal);
         var asked = Assert.Single(
-            host.Client.Notifications,
+            host.Client.IdAndBodyCalls,
             call => call.Verb == nameof(IWhisparrClient.ReadCommandAsync));
         Assert.Equal(CommandOnTheInstance, asked.Id);
     }

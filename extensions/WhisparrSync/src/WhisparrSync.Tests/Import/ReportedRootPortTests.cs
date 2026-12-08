@@ -33,7 +33,7 @@ public sealed class ReportedRootPortTests : IDisposable
             Assert.Null(await roots.ReadAsync(TestCt));
         }
 
-        Assert.Single(unreachable.Notifications);
+        Assert.Single(unreachable.Verbs);
     }
 
     [Fact]
@@ -48,12 +48,12 @@ public sealed class ReportedRootPortTests : IDisposable
             Assert.Null(await unconfigured.ReadAsync(TestCt));
         }
 
-        Assert.Empty(client.Notifications);
+        Assert.Empty(client.Verbs);
 
         _tables.Holding(StoredAddress, StoredKey);
         var configured = RootPortOver(client, new MovableClock(Midnight));
         await configured.ReadAsync(TestCt);
-        Assert.Single(client.Notifications);
+        Assert.Single(client.Verbs);
     }
 
     // The control for the burst case above: without this, that assertion would pass against a
@@ -69,12 +69,12 @@ public sealed class ReportedRootPortTests : IDisposable
 
         await roots.ReadAsync(TestCt);
         await roots.ReadAsync(TestCt);
-        Assert.Single(unreachable.Notifications);
+        Assert.Single(unreachable.Verbs);
 
         clock.Advance(ReportedRootCache.NothingToReadLifetime);
         await roots.ReadAsync(TestCt);
 
-        Assert.Equal(2, unreachable.Notifications.Count);
+        Assert.Equal(2, unreachable.Verbs.Count);
     }
 
     // The cross-root guard can be applied to an instance that declares none, and cannot be applied

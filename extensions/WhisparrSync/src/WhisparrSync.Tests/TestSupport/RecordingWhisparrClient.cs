@@ -4,7 +4,9 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-public sealed record NotificationCall(string Verb, Uri BaseAddress, int? Id, JsonNode? Body);
+// A member taking at most an id and a body: the notification verbs and the reads that take no
+// argument or only a command id.
+public sealed record IdAndBodyCall(string Verb, Uri BaseAddress, int? Id, JsonNode? Body);
 
 public sealed record HistoryCall(Uri BaseAddress, string ApiKey, int Page, int PageSize);
 
@@ -56,7 +58,8 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public WhisparrBinding Binding { get; } = binding ?? AnyInstance;
 
-    public List<SceneStatusCall> SceneStatuses { get; } = [];
+    // The remote id each per-scene status read asked for.
+    public List<string> SceneStatuses { get; } = [];
 
     public List<IReadOnlyCollection<string>> ExclusionReads { get; } = [];
 
@@ -84,7 +87,8 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public Dictionary<string, int> ExclusionIdByScene { get; } = new(StringComparer.Ordinal);
 
-    public bool ExclusionReadCompletes { get; set; } = true;
+    /// <summary>The exclusion lookup answers as one that did not arrive whole.</summary>
+    public bool ExclusionLookupDoesNotArrive { get; set; }
 
     // The call is recorded first, so a case can state both that the request was made and that
     // nothing came back. It is the one answer a queued response cannot express: a status is an
@@ -101,7 +105,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     private const int LanguageRead = 1;
 
-    public List<NotificationCall> Notifications { get; } = [];
+    public List<IdAndBodyCall> IdAndBodyCalls { get; } = [];
 
     public List<HistoryCall> Histories { get; } = [];
 
@@ -357,7 +361,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public Task<WhisparrResponse> ReadSceneByRemoteIdAsync(string remoteId, CancellationToken ct)
     {
-        SceneStatuses.Add(new SceneStatusCall(null, null, remoteId));
+        SceneStatuses.Add(remoteId);
         Verbs.Add(nameof(ReadSceneByRemoteIdAsync));
         return Task.FromResult(Answer(nameof(ReadSceneByRemoteIdAsync)));
     }
@@ -429,7 +433,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         ExclusionLookups.Add(foreignId);
         Verbs.Add(nameof(FindSceneExclusionAsync));
 
-        if (!ExclusionReadCompletes)
+        if (ExclusionLookupDoesNotArrive)
         {
             return Task.FromResult(SceneExclusionLookup.DidNotComplete);
         }
@@ -444,7 +448,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     private Task<WhisparrResponse> Record(string verb, int? id, JsonNode? body)
     {
-        Notifications.Add(new NotificationCall(verb, Binding.BaseAddress, id, body?.DeepClone()));
+        IdAndBodyCalls.Add(new IdAndBodyCall(verb, Binding.BaseAddress, id, body?.DeepClone()));
         Verbs.Add(verb);
         return Task.FromResult(Answer(verb));
     }
@@ -504,7 +508,3 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 }
 
 #pragma warning restore IDE0060, S1172
-
-// Kind and ForeignId are set for an entity probe, RemoteId for a per-scene read.
-internal sealed record SceneStatusCall(
-    WhisparrEntityKind? Kind, string? ForeignId, string? RemoteId);

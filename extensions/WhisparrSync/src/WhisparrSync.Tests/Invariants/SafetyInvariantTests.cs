@@ -91,7 +91,7 @@ public sealed class SafetyInvariantTests
         // The arguments rather than the count. A request that acts on the instance carries a body and
         // names what it acts on, and neither is present on anything this path sent.
         Assert.All(
-            ingest.Client.Notifications,
+            ingest.Client.IdAndBodyCalls,
             call =>
             {
                 Assert.Equal(Ingest.BaseAddress, call.BaseAddress);
