@@ -504,9 +504,4 @@ public sealed class StoredConnectionTestTests
             CredentialWrite write, string address, DateTimeOffset nowUtc, CancellationToken ct)
             => inner.ApplyAsync(write, address, nowUtc, ct);
     }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

@@ -212,9 +212,4 @@ public sealed class TreeSweepStepTests
     private static TreeSweep Sweep(RecordingTreeLinkPort port)
         => new TreeSweepStep(port, Clock).Over(
             [CoveRoot], libraryReadToTheEnd: true, TestCt);
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

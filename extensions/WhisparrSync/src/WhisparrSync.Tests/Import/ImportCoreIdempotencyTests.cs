@@ -250,9 +250,4 @@ public sealed class ImportCoreIdempotencyTests
                         MetadataSource.StashDb, reportedPath, ReportedSize, remoteId),
                     TestContext.Current.CancellationToken);
     }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

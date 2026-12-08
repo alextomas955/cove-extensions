@@ -203,9 +203,4 @@ public sealed class ImportCoreArrivalTests
                         MetadataSource.StashDb, reportedPath, ReportedSize, RemoteId),
                     TestContext.Current.CancellationToken);
     }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }
