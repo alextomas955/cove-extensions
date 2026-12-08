@@ -57,8 +57,6 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        ArgumentNullException.ThrowIfNull(whisparr);
-
         return TypedResults.Ok(
             await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null
                 ? MissingEntryOffer.NotConfigured
@@ -100,8 +98,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(entry);
 
         if (!TryReadEntity(route, out var entityKind) || !MonitorsKind(entityKind))
         {

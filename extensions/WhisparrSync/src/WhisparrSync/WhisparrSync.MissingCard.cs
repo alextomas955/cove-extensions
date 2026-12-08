@@ -57,7 +57,6 @@ public sealed partial class WhisparrSync
             IServiceScopeFactory scopes,
             CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(scene);
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
 
@@ -67,9 +66,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(identities);
-        ArgumentNullException.ThrowIfNull(cache);
 
         if (!TryReadEntity(route, out var owning) || !IsBoundedSceneId(providerSceneId))
         {
@@ -206,7 +202,6 @@ public sealed partial class WhisparrSync
             WhisparrAccess whisparr,
             CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(addressed);
         var (kind, coveId, providerSceneId) = addressed;
         var route = new EntityRoute(kind, coveId);
         var (_, _, _, log) = whisparr;

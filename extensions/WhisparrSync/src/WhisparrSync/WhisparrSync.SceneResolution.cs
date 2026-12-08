@@ -59,8 +59,6 @@ public sealed partial class WhisparrSync
             ILibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(sceneCards);
-
         if ((known
                 ?? await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false))
             is not { } target)

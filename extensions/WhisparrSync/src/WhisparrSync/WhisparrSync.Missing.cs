@@ -78,7 +78,6 @@ public sealed partial class WhisparrSync
             MissingPagePlanner planner,
             CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(narrowing);
         var (_, coveId) = route;
         var (page, perPage, sort, q, filters, menusHeld, fresh) = narrowing;
 
@@ -144,7 +143,6 @@ public sealed partial class WhisparrSync
             MissingPagePlanner planner,
             CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(narrowing);
         var (_, coveId) = route;
         var (q, filters) = narrowing;
 
@@ -203,8 +201,6 @@ public sealed partial class WhisparrSync
             MissingPagePlanner planner,
             CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(whisparr);
-        ArgumentNullException.ThrowIfNull(planner);
         var (_, coveId) = route;
         var (_, credentials, instances, log) = whisparr;
 
@@ -273,10 +269,6 @@ public sealed partial class WhisparrSync
             CancellationToken ct)
     {
         var (options, credentials, instances, _) = whisparr;
-
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(credentials);
-        ArgumentNullException.ThrowIfNull(endpoints);
 
         var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
         if (binding is null)

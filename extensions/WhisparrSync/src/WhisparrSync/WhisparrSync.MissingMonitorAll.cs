@@ -47,16 +47,12 @@ public sealed partial class WhisparrSync
             WhisparrAccess whisparr,
             CancellationToken ct)
     {
-        var (jobs, _) = work;
-
         var (_, coveId) = route;
 
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(jobs);
 
         if (!TryReadEntity(route, out var entityKind)
             || entityKind == WhisparrEntityKind.Tag)

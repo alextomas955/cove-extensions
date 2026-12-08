@@ -57,9 +57,6 @@ public sealed partial class WhisparrSync
             ? request.CoveIds.Take(MissingPerPage).ToArray()
             : request.CoveIds;
 
-        ArgumentNullException.ThrowIfNull(cards);
-        ArgumentNullException.ThrowIfNull(sceneCards);
-
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
             is not { } target)
         {

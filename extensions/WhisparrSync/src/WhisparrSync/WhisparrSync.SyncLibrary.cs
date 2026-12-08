@@ -70,8 +70,6 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        ArgumentNullException.ThrowIfNull(jobs);
-
         var refused = await SyncRefusalFor(whisparr, ct).ConfigureAwait(false);
         if (refused is not SyncRefusalKind.None)
         {
@@ -100,10 +98,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(jobs);
-        ArgumentNullException.ThrowIfNull(counts);
-        ArgumentNullException.ThrowIfNull(whisparr);
 
         var running = SyncRunInFlight(jobs) is not null;
         if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
@@ -168,8 +162,6 @@ public sealed partial class WhisparrSync
         {
             return new ForbiddenProblem();
         }
-
-        ArgumentNullException.ThrowIfNull(jobs);
 
         var refused = await SyncRefusalFor(whisparr, ct).ConfigureAwait(false);
         if (refused is not SyncRefusalKind.None)
