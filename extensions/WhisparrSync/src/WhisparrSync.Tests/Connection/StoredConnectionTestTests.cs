@@ -332,9 +332,13 @@ public sealed class StoredConnectionTestTests
     }
 
     // A reading that did not arrive settles nothing, and must not turn a connection the instance
-    // answered into a failed test.
-    [Fact]
-    public async Task AReadingThatDidNotArriveLeavesTheStatusAndTheTestAloneAndEmitsOneLine()
+    // answered into a failed test. An instance that took the request and answered nothing within the
+    // bound is the same absence.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AReadingThatDidNotArriveLeavesTheStatusAndTheTestAloneAndEmitsOneLine(
+        bool timedOut)
     {
         var options = await SeededAsync(
             null, null, null, registration: RegistrationStatus.Registered);
@@ -344,7 +348,7 @@ public sealed class StoredConnectionTestTests
                 StatusRecordingHandler.Reporting("5.0.0.320"),
                 options,
                 KeyPort(),
-                ListingNothing(),
+                ListingNothing(timedOut),
                 log)
             .TestStoredAsync(TestCt);
 
@@ -444,10 +448,11 @@ public sealed class StoredConnectionTestTests
             nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(200, list)));
 
     // The one failure a registration read may raise: no whole answer arrived.
-    private static FixedInstanceFactory ListingNothing()
+    private static FixedInstanceFactory ListingNothing(bool timedOut)
     {
         var client = new RecordingWhisparrClient();
-        client.Unreachable.Add(nameof(IWhisparrClient.ListNotificationsAsync));
+        (timedOut ? client.TimingOut : client.Unreachable)
+            .Add(nameof(IWhisparrClient.ListNotificationsAsync));
         return new FixedInstanceFactory(client);
     }
 
