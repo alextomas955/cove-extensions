@@ -47,36 +47,19 @@ public static class MissingMonitorAllJob
                 return MissingBulkJob.Untaken;
             }
 
-            return await MarkAsync(
-                () => readScenes(services, batch, ct), mark, ct).ConfigureAwait(false);
+            IReadOnlyList<string>? providerSceneIds;
+            try
+            {
+                providerSceneIds = await readScenes(services, batch, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return new MissingBulkRun(MissingBulkRunOutcome.Cancelled, 0, 0, 0);
+            }
+
+            return providerSceneIds is null
+                ? new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead, 0, 0, 0)
+                : await MissingBulkJob.MarkAsync(providerSceneIds, mark, ct).ConfigureAwait(false);
         });
-    }
-
-    private static async Task<MissingBulkRun> MarkAsync(
-        Func<Task<IReadOnlyList<string>?>> readScenes,
-        Func<string, CancellationToken, Task<WhisparrResponse?>> mark,
-        CancellationToken ct)
-    {
-        var tally = new MissingBulkTally();
-
-        try
-        {
-            if (await readScenes().ConfigureAwait(false) is not { } providerSceneIds)
-            {
-                return tally.StoppedAs(MissingBulkRunOutcome.ScenesNotRead);
-            }
-
-            foreach (var providerSceneId in providerSceneIds.Distinct(StringComparer.Ordinal))
-            {
-                ct.ThrowIfCancellationRequested();
-                await tally.OfferAsync(providerSceneId, mark, ct).ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return tally.StoppedAs(MissingBulkRunOutcome.Cancelled);
-        }
-
-        return tally.Finished();
     }
 }
