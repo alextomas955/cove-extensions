@@ -43,27 +43,6 @@ import {
 } from "./settingsCopy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 
-vi.mock("@cove/runtime/components", () => ({
-  ConfirmDialog: ({
-    title,
-    message,
-    confirmLabel,
-    onConfirm,
-    onCancel,
-  }: {
-    title: string;
-    message: string;
-    confirmLabel: string;
-    onConfirm: () => void;
-    onCancel: () => void;
-  }) =>
-    createElement("div", { role: "dialog", "aria-label": title }, [
-      createElement("p", { key: "message" }, message),
-      createElement("button", { key: "confirm", type: "button", onClick: onConfirm }, confirmLabel),
-      createElement("button", { key: "cancel", type: "button", onClick: onCancel }, "Cancel"),
-    ]),
-}));
-
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { SyncLibrarySection } = await import("./SyncLibrarySection");

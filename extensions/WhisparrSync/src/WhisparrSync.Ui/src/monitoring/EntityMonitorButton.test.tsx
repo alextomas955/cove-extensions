@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// The host's authenticated fetch and its confirm dialog stand in, because each resolves only inside
-// a running Cove.
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -32,34 +30,6 @@ import {
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-// The stand-in draws the same two buttons as the host dialog, because what a press of each sends is
-// under test.
-vi.mock("@cove/runtime/components", () => ({
-  ConfirmDialog: ({
-    title,
-    message,
-    confirmLabel,
-    onConfirm,
-    onCancel,
-  }: {
-    title: string;
-    message: string;
-    confirmLabel: string;
-    onConfirm: () => void;
-    onCancel: () => void;
-  }) => (
-    <div role="dialog" aria-label={title}>
-      <p>{message}</p>
-      <button type="button" onClick={onConfirm}>
-        {confirmLabel}
-      </button>
-      <button type="button" onClick={onCancel}>
-        Cancel
-      </button>
-    </div>
-  ),
-}));
 
 // Each answer is a function called at request time, not a promise created ahead of one. A promise
 // that settles before anything reads it is reported as unhandled.
