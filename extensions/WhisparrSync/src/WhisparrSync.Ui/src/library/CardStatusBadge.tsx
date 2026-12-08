@@ -5,11 +5,11 @@
  * nothing; the reason is stated once for the page on the toolbar control.
  */
 import { StateChip } from "../common/ui/StateChip";
-import { NotLinkedChip } from "../common/ui/NotLinkedChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import { deriveState, type WhisparrEntityState } from "../common/ui/stateVocabularyLogic";
 import type { LibraryCardKind } from "../wire";
 import { badgeChipFor } from "./badgeChipLogic";
+import { NotLinkedChip } from "./NotLinkedChip";
 import { BADGE_STRIP_CLASS } from "./libraryClasses";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useCardStatus } from "./useCardStatus";
