@@ -181,16 +181,10 @@ internal sealed record ReflectOwnedSteps(
 // absence. Nothing outlives one folder's command.
 internal static class ReflectOwnedPlanner
 {
-    internal const string CommandName = "ManualImport";
-
     // How many of a folder's files one import carries. The reads that compose them cost about a
     // second each, and they are held in memory until the import goes, so a folder of a few thousand
     // would read for half an hour, show nothing while it did, and lose all of it on a stop.
     internal const int FilesAttachedAtOnce = 100;
-
-    // The import mode that links when it can. The only other mode moves the file out of the
-    // library, and is never composed.
-    internal const string ImportMode = "copy";
 
     internal const string HardLinkSetting = "copyUsingHardlinks";
 
@@ -422,12 +416,6 @@ internal static class ReflectOwnedPlanner
         var trimmed = instanceFolder.TrimEnd('/');
         var cut = trimmed.LastIndexOf('/');
         return cut < 0 ? trimmed : trimmed[(cut + 1)..];
-    }
-
-    internal static (string Name, JsonObject Payload) Command(JsonNode files)
-    {
-        ArgumentNullException.ThrowIfNull(files);
-        return (CommandName, new JsonObject { ["files"] = files, ["importMode"] = ImportMode });
     }
 
     // One line per library root, keyed by the root: every folder under one root reaches the same

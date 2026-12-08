@@ -256,6 +256,12 @@ internal static class WhisparrBodyProjector
     internal static (string Name, JsonObject Payload) SearchScene(int sceneId)
         => Command(ScenesSearchCommand, SceneIdsProperty, sceneId);
 
+    // The import mode is the one that links when it can, which the instance labels a copy. The only
+    // other mode moves the file out of the library, and is never composed. Whether a link is
+    // possible is the reflect-owned planner's decision, made before it composes this.
+    internal static (string Name, JsonObject Payload) AttachFiles(JsonNode files)
+        => ("ManualImport", new JsonObject { ["files"] = files, ["importMode"] = "copy" });
+
     internal static (string Name, JsonObject Payload) Command(
         string name, string idsProperty, int entityId)
     {

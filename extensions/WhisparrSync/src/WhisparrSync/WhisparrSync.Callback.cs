@@ -16,6 +16,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -69,7 +70,7 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
     {
         var presented = CallbackSecret.PresentedIn(
-            http.Request.Headers[CallbackSecret.CustomHeaderName],
+            http.Request.Headers[NotificationPort.SecretHeaderName],
             http.Request.Query[CallbackAddress.SecretQueryParameter]);
 
         var authenticated = presented is not null

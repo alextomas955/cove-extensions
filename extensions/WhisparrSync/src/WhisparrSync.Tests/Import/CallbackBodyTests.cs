@@ -260,7 +260,7 @@ public sealed class CallbackBodyTests
 
         if (secret is not null)
         {
-            http.Request.Headers[CallbackSecret.CustomHeaderName] = secret;
+            http.Request.Headers[NotificationPort.SecretHeaderName] = secret;
         }
 
         return http;

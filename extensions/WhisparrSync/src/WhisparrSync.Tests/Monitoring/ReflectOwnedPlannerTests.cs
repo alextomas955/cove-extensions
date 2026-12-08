@@ -343,7 +343,7 @@ public sealed class ReflectOwnedPlannerTests
             $"[{InboxRowMatchedToRootA},{RootARowMatchedToRootA}]",
             DeclaredRoots);
 
-        var command = ReflectOwnedPlanner.Command(planned.Entries!).Payload.ToJsonString();
+        var command = WhisparrBodyProjector.AttachFiles(planned.Entries!).Payload.ToJsonString();
 
         Assert.Equal(1, planned.LeftUnderAnotherRoot);
         Assert.Contains("/library/rootA/Tushy/scene.mp4", command, StringComparison.Ordinal);
