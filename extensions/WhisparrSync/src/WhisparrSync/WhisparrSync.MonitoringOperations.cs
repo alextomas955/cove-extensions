@@ -157,13 +157,7 @@ public sealed partial class WhisparrSync
 
     // The field a narrower scope is carried in exists on the studio resource only.
     private static bool ExpressesAScope(WhisparrEntityKind kind)
-        => kind switch
-        {
-            WhisparrEntityKind.Studio => true,
-            WhisparrEntityKind.Performer => false,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "This is not an entity kind this product expresses."),
-        };
+        => kind == WhisparrEntityKind.Studio;
 
     private sealed record HeldEntity(HeldActing Acting, int EntityId, string Body);
 
