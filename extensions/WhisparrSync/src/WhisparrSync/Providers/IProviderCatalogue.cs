@@ -2,19 +2,8 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Providers;
 
-/// <summary>What one page of a provider's catalogue is asked for.</summary>
-/// <remarks>
-/// Page is counted from one. Sort, and every filter key and value, are opaque strings the provider
-/// itself issued: this product composes none of its own.
-/// </remarks>
-public sealed record ProviderCatalogueRequest(
-    WhisparrEntityKind Kind,
-    string ProviderEntityId,
-    int Page,
-    int PerPage,
-    string? Sort,
-    string? TitleSearch,
-    IReadOnlyDictionary<string, string> Filters);
+/// <summary>The entity whose whole provider catalogue is counted.</summary>
+public sealed record ProviderCatalogueRequest(WhisparrEntityKind Kind, string ProviderEntityId);
 
 /// <summary>One value a provider's facet menu offers.</summary>
 public sealed record ProviderFacetValue(string Value, string Label);

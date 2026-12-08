@@ -163,24 +163,16 @@ public sealed class StashDbCatalogueTests
     }
 
     // StashDB attributes a parent studio's scenes to its children, so on a network the direct
-    // spelling answers nothing.
+    // spelling answers nothing. The count is the studio's own.
     [Fact]
-    public void TheSubStudioToggleChoosesBetweenTheTwoStudioSpellings()
+    public void AStudioIsCountedUnderTheDirectSpelling()
     {
-        var direct = StashDbCatalogue.ScopeFor(StudioPage());
-        var withChildren = StashDbCatalogue.ScopeFor(
-            StudioPage(
-                new Dictionary<string, string>
-                {
-                    [StashDbCatalogue.IncludeSubStudiosKey] = "true",
-                }));
+        var scope = StashDbCatalogue.ScopeFor(StudioPage());
 
-        Assert.Null(direct["parentStudio"]);
-        Assert.NotNull(direct["studios"]);
-        Assert.Equal("INCLUDES", direct["studios"]!["modifier"]!.GetValue<string>());
-
-        Assert.Equal("a-studio", withChildren["parentStudio"]!.GetValue<string>());
-        Assert.Null(withChildren["studios"]);
+        Assert.Null(scope["parentStudio"]);
+        Assert.Equal("a-studio", scope["studios"]!["value"]![0]!.GetValue<string>());
+        Assert.Equal("INCLUDES", scope["studios"]!["modifier"]!.GetValue<string>());
+        Assert.Equal(1, scope["per_page"]!.GetValue<int>());
     }
 
     // Both are non-null on the provider's own input type, so both are always sent.
@@ -188,67 +180,6 @@ public sealed class StashDbCatalogueTests
     public void TheSortAndTheDirectionAreAlwaysSent()
     {
         var scope = StashDbCatalogue.ScopeFor(StudioPage());
-
-        Assert.Equal("DATE", scope["sort"]!.GetValue<string>());
-        Assert.Equal("DESC", scope["direction"]!.GetValue<string>());
-    }
-
-    // Composed into the provider's query, a search narrows the whole catalogue rather than the page
-    // that happened to load. The same holds for the facet cases below.
-    [Fact]
-    public void ATitleSearchIsComposedIntoTheProvidersOwnQuery()
-    {
-        var scope = StashDbCatalogue.ScopeFor(StudioPage(titleSearch: "pool"));
-
-        Assert.Equal("pool", scope["title"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void AFacetSelectionIsComposedIntoTheProvidersOwnQuery()
-    {
-        var chosen = StashDbCatalogue.ScopeFor(
-            StudioPage(
-                new Dictionary<string, string>
-                {
-                    [StashDbCatalogue.PerformerFacetKey] = "a-performer",
-                }));
-
-        Assert.Equal(
-            "a-performer",
-            chosen[StashDbCatalogue.PerformerFacetKey]!["value"]![0]!.GetValue<string>());
-        Assert.Null(StashDbCatalogue.ScopeFor(StudioPage())[StashDbCatalogue.PerformerFacetKey]);
-    }
-
-    // Added beside the studio scope rather than replacing it, the selection would widen the read.
-    [Fact]
-    public void AChosenSubStudioReplacesTheStudioScope()
-    {
-        var chosen = StashDbCatalogue.ScopeFor(
-            StudioPage(
-                new Dictionary<string, string>
-                {
-                    [StashDbCatalogue.IncludeSubStudiosKey] = "true",
-                    [StashDbCatalogue.SubStudioFacetKey] = "a-child",
-                }));
-
-        Assert.Null(chosen["parentStudio"]);
-        Assert.Equal(
-            "a-child", chosen[StashDbCatalogue.SubStudioFacetKey]!["value"]![0]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void AChosenOrderingReachesBothOfTheProvidersFields()
-    {
-        var scope = StashDbCatalogue.ScopeFor(StudioPage(sort: "TITLE:ASC"));
-
-        Assert.Equal("TITLE", scope["sort"]!.GetValue<string>());
-        Assert.Equal("ASC", scope["direction"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void AnOrderingTheProviderDidNotIssueFallsBackToTheDefault()
-    {
-        var scope = StashDbCatalogue.ScopeFor(StudioPage(sort: "not-an-ordering"));
 
         Assert.Equal("DATE", scope["sort"]!.GetValue<string>());
         Assert.Equal("DESC", scope["direction"]!.GetValue<string>());
@@ -299,7 +230,7 @@ public sealed class StashDbCatalogueTests
     [Theory]
     [InlineData(WhisparrEntityKind.Tag, StashDbCatalogue.TagFacetKey)]
     [InlineData(WhisparrEntityKind.Performer, StashDbCatalogue.PerformerFacetKey)]
-    [InlineData(WhisparrEntityKind.Studio, ThePornDbCatalogue.YearKey)]
+    [InlineData(WhisparrEntityKind.Studio, "year")]
     public async Task AFacetThisPageIsOfferedNoMenuOfIsNotSearchable(
         WhisparrEntityKind kind, string facetKey)
     {
@@ -325,18 +256,7 @@ public sealed class StashDbCatalogueTests
         return new JsonObject { ["data"] = response.DeepClone() }.ToJsonString();
     }
 
-    private static ProviderCatalogueRequest StudioPage(
-        IReadOnlyDictionary<string, string>? filters = null,
-        string? titleSearch = null,
-        string? sort = null)
-        => new(
-            WhisparrEntityKind.Studio,
-            "a-studio",
-            1,
-            40,
-            sort,
-            titleSearch,
-            filters ?? new Dictionary<string, string>());
+    private static ProviderCatalogueRequest StudioPage() => new(WhisparrEntityKind.Studio, "a-studio");
 
     // Measured 2026-09-09: a real identifier under this path redirected to the sign-in page
     // carrying the same path back, so the route resolves.

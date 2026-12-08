@@ -102,10 +102,10 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(reads, CatalogueReads(instance));
     }
 
-    // The figures state how large the entity's catalogue is on each side, so a source narrowed to
-    // what one page shows would answer a number no reader could act on.
+    // The figures state how large the entity's catalogue is on each side, so the source is counted
+    // for the page's own entity whatever narrowing the page carries.
     [Fact]
-    public async Task TheSourceIsCountedOverTheWholeCatalogueAndNotTheNarrowedView()
+    public async Task TheSourceIsCountedForThePagesOwnEntity()
     {
         var catalogue = new RecordingCatalogue() { Counted = 12 };
         var instance = InstanceListing(ScenesNamed("alpha", "beta"));
@@ -114,8 +114,6 @@ public sealed class MissingPagePlannerTests
             Request() with
             {
                 Page = 2,
-                PerPage = 10,
-                Sort = InstanceCatalogueLogic.TitleAscending,
                 TitleSearch = "a",
                 Filters = new Dictionary<string, string> { ["tag"] = "t-1" },
             },
@@ -123,12 +121,9 @@ public sealed class MissingPagePlannerTests
             NullLogger.Instance,
             TestCt);
 
-        var asked = Assert.IsType<ProviderCatalogueRequest>(catalogue.SizeRequest);
-        Assert.Equal("a-studio", asked.ProviderEntityId);
-        Assert.Equal(1, asked.Page);
-        Assert.Null(asked.Sort);
-        Assert.Null(asked.TitleSearch);
-        Assert.Empty(asked.Filters);
+        Assert.Equal(
+            new ProviderCatalogueRequest(WhisparrEntityKind.Studio, "a-studio"),
+            catalogue.SizeRequest);
     }
 
     // A source that answered no figure and one that lists nothing are different answers, and the

@@ -50,18 +50,15 @@ public sealed class ThePornDbCatalogueTests
         }
     }
 
-    // ThePornDB refuses a page larger than its own maximum, which reads as a catalogue that could
-    // not be reached.
+    // The answer is the total beside the rows, so one row is all the count asks for.
     [Fact]
-    public async Task NoComposedRequestAsksForMoreThanTheProvidersLargestPage()
+    public async Task TheCountAsksForOneRow()
     {
         var (catalogue, handler) = CatalogueOver(Recorded(PageFixture));
 
-        await catalogue.ReadCatalogueSizeAsync(TagPage(perPage: 500), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
 
-        Assert.Contains(
-            $"per_page={ThePornDbCatalogue.MaxPerPage}", handler.Targets[0], StringComparison.Ordinal);
-        Assert.DoesNotContain("per_page=500", handler.Targets[0], StringComparison.Ordinal);
+        Assert.Contains("per_page=1&", handler.Targets[0], StringComparison.Ordinal);
     }
 
     // ThePornDB's scene route refuses the uuid Cove stores, so one read converts it to a number.
@@ -285,7 +282,7 @@ public sealed class ThePornDbCatalogueTests
         var (catalogue, handler) = CatalogueOver(TagsMenuAnswer);
 
         var answer = await catalogue.SearchFacetValuesAsync(
-            WhisparrEntityKind.Studio, "92", ThePornDbCatalogue.YearKey, "201", TestCt);
+            WhisparrEntityKind.Studio, "92", "year", "201", TestCt);
 
         Assert.False(answer.IsSearchable);
         Assert.Null(answer.Values);
@@ -307,23 +304,6 @@ public sealed class ThePornDbCatalogueTests
 
         Assert.Equal(ThePornDbCatalogue.FacetPageSize, answer.Values?.Count);
         Assert.Equal(34, answer.ReportedValueCount);
-    }
-
-    [Fact]
-    public async Task TheYearReachesTheProvidersOwnParameter()
-    {
-        var (catalogue, handler) = CatalogueOver(Recorded(CeilingFixture));
-
-        await catalogue.ReadCatalogueSizeAsync(
-            TagPage(
-                filters: new Dictionary<string, string> { [ThePornDbCatalogue.YearKey] = "2015" }),
-            TestCt);
-
-        Assert.Contains("year=2015", handler.Targets[0], StringComparison.Ordinal);
-
-        var (without, plain) = CatalogueOver(Recorded(CeilingFixture));
-        await without.ReadCatalogueSizeAsync(TagPage(), TestCt);
-        Assert.DoesNotContain("year=", plain.Targets[0], StringComparison.Ordinal);
     }
 
     // A second registration would be shadowed rather than failing, leaving dead wiring a reader
@@ -375,26 +355,10 @@ public sealed class ThePornDbCatalogueTests
             .DeepClone()
             .ToJsonString();
 
-    private static ProviderCatalogueRequest TagPage(
-        int perPage = 40, IReadOnlyDictionary<string, string>? filters = null)
-        => new(
-            WhisparrEntityKind.Tag,
-            "70",
-            1,
-            perPage,
-            null,
-            null,
-            filters ?? new Dictionary<string, string>());
+    private static ProviderCatalogueRequest TagPage() => new(WhisparrEntityKind.Tag, "70");
 
     private static ProviderCatalogueRequest StudioPage(string providerEntityId = StudioUuid)
-        => new(
-            WhisparrEntityKind.Studio,
-            providerEntityId,
-            1,
-            40,
-            null,
-            null,
-            new Dictionary<string, string>());
+        => new(WhisparrEntityKind.Studio, providerEntityId);
 
     private static CoveConfiguration Configured(string key = SomeKey)
     {

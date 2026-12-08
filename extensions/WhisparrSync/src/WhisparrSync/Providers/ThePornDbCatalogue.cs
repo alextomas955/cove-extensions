@@ -22,9 +22,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // spelling identity rows are written under.
     internal const string SiteBase = "https://theporndb.net";
 
-    // A larger page is refused with 422 rather than clamped down to this one.
-    internal const int MaxPerPage = 100;
-
     // The exact-name walk is bounded by the search result, not by the library. A search is
     // relevance-ordered, so an exact match not found within these pages is not found by reading on.
     internal const int MaxLookupPages = 5;
@@ -33,9 +30,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // would grow with the provider.
     internal const int FacetPageSize = 25;
 
-    // The filter keys are the provider's own parameter spellings.
-    internal const string YearKey = "year";
-
+    // The provider's own parameter spelling.
     internal const string TagFacetKey = "tags";
 
     internal const string NewestFirst = "recently_released";
@@ -282,46 +277,15 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     }
 
     // Null where the entity has no identifier the scene route accepts, which is an answer about this
-    // entity rather than about the provider.
+    // entity rather than about the provider. One row is asked for because the answer is the total
+    // beside the rows and never the rows themselves.
     private async Task<string?> ScopeForAsync(
         ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
     {
-        var pairs = new List<(string Key, string Value)>
-        {
-            ("page", Math.Max(request.Page, 1).ToString(CultureInfo.InvariantCulture)),
-            (
-                "per_page",
-                Math.Clamp(request.PerPage, 1, MaxPerPage).ToString(CultureInfo.InvariantCulture)
-            ),
-            ("orderBy", request.Sort is { Length: > 0 } sort ? sort : NewestFirst),
-        };
-
         var scoped = await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false);
-        if (scoped is null)
-        {
-            return null;
-        }
-
-        pairs.Add(scoped.Value);
-
-        if (request.TitleSearch is { Length: > 0 } search)
-        {
-            pairs.Add(("title", search));
-        }
-
-        foreach (var (key, value) in request.Filters)
-        {
-            if (string.Equals(key, YearKey, StringComparison.Ordinal))
-            {
-                pairs.Add((YearKey, value));
-            }
-            else if (string.Equals(key, TagFacetKey, StringComparison.Ordinal))
-            {
-                pairs.Add(TagPair(value));
-            }
-        }
-
-        return Query([.. pairs]);
+        return scoped is null
+            ? null
+            : Query(("page", "1"), ("per_page", "1"), ("orderBy", NewestFirst), scoped.Value);
     }
 
     // The provider reads the identifier out of the key and ignores the value, so the identifier is
