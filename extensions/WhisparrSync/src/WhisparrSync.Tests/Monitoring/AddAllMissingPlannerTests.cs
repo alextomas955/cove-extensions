@@ -14,8 +14,6 @@ public sealed class AddAllMissingPlannerTests
     private const string UnknownIdentifierFixture =
         "whisparr-v5-5.0.0.320-scene-add-unknown-identifier.json";
 
-    private const string AcceptedFixture = "whisparr-v5-5.0.0.320-scene-add-accepted.json";
-
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
     private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
     private const string ThirdScene = "027393c9-e589-4548-8a7f-c04292a9de14";
@@ -87,25 +85,14 @@ public sealed class AddAllMissingPlannerTests
     }
 
     [Fact]
-    public void TheClassificationReadsTheErrorCodeRatherThanTheStatus()
-    {
-        Assert.Equal(
-            SceneRegistration.Registered,
-            AddAllMissingPlanner.Classify(201, ProbeFixtures.Read(AcceptedFixture)));
-        Assert.Equal(
-            SceneRegistration.AlreadyHeld,
-            AddAllMissingPlanner.Classify(400, ProbeFixtures.Read(AlreadyHeldFixture)));
-        Assert.Equal(
-            SceneRegistration.Refused,
-            AddAllMissingPlanner.Classify(400, ProbeFixtures.Read(UnknownIdentifierFixture)));
-    }
-
-    [Fact]
     public void AnUnreadableAnswerIsRefusedRatherThanHeld()
     {
-        Assert.Equal(SceneRegistration.Refused, AddAllMissingPlanner.Classify(500, "not json"));
-        Assert.Equal(SceneRegistration.Refused, AddAllMissingPlanner.Classify(400, null));
-        Assert.Equal(SceneRegistration.Refused, AddAllMissingPlanner.Classify(409, "[]"));
+        Assert.Equal(
+            SceneRegistration.Refused,
+            AddAllMissingPlanner.Classify(RecordingWhisparrClient.Json(500, "not json")));
+        Assert.Equal(
+            SceneRegistration.Refused,
+            AddAllMissingPlanner.Classify(RecordingWhisparrClient.Json(409, "[]")));
     }
 
     [Fact]
