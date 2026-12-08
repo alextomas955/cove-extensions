@@ -75,22 +75,10 @@ public sealed partial class WhisparrSync : FullExtensionBase
         {
             Sources = services.GetRequiredService<MetadataSourcePort>(),
         });
-        services.AddScoped(services => new BackgroundWork(
-            services.GetRequiredService<IJobService>(),
-            services.GetRequiredService<IServiceScopeFactory>()));
-        services.AddScoped(services => new OptionsWriting(
-            services.GetRequiredService<OptionsStore>(),
-            services.GetRequiredService<OptionsWriteGate>()));
-        services.AddScoped(services => new CallbackAddressing(
-            services.GetRequiredService<OptionsStore>(),
-            services.GetRequiredService<ICallbackSecretPort>(),
-            services.GetRequiredService<IHostLockdownPort>(),
-            services.GetRequiredService<TimeProvider>()));
-        services.AddScoped(services => new CallbackRegistering(
-            services.GetRequiredService<OptionsWriteGate>(),
-            services.GetRequiredService<ICredentialPort>(),
-            services.GetRequiredService<IWhisparrNotificationPort>(),
-            services.GetRequiredService<RegistrationGate>()));
+        services.AddScoped<BackgroundWork>();
+        services.AddScoped<OptionsWriting>();
+        services.AddScoped<CallbackAddressing>();
+        services.AddScoped<CallbackRegistering>();
         services.AddScoped<IWhisparrConnectionTester, ConnectionTester>();
         services.AddScoped<IConnectionTestRunner, ConnectionTestRunner>();
         services.AddScoped<ICredentialPort, CredentialPort>();
@@ -101,24 +89,19 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<IWhisparrNotificationPort>(services => new NotificationPort(
             services.GetRequiredService<IWhisparrInstanceFactory>(), _log));
         services.AddScoped(_ => NewOptionsStore());
-        services.AddScoped<IEntityIdentityPort>(services => new EntityIdentityPort(
-            services.GetRequiredService<DbContext>(),
-            services.GetRequiredService<OptionsStore>()));
-        services.AddScoped<IEntityFolderPort>(
-            services => new EntityFolderPort(services.GetRequiredService<DbContext>()));
-        services.AddScoped(services => new EntitySceneIdentityPort(
-            services.GetRequiredService<DbContext>(),
-            services.GetRequiredService<OptionsStore>()));
+        services.AddScoped<IEntityIdentityPort, EntityIdentityPort>();
+        services.AddScoped<IEntityFolderPort, EntityFolderPort>();
+        services.AddScoped<EntitySceneIdentityPort>();
 
         // Singletons because each holds state spanning more than one request. Per scope the write
         // gate would serialise nothing, the registration gate would not close a window spanning two
         // requests, a locked metadata source would be asked for again on every request, the root cache would take a reading per delivered file, and the preview slot
         // would be filled by a background run the later reader never sees.
         services.AddSingleton(_ => new OptionsWriteGate(_log));
-        services.AddSingleton(_ => new RegistrationGate());
+        services.AddSingleton<RegistrationGate>();
         services.AddSingleton(_ => new MetadataSourcePort(_log));
-        services.AddSingleton(services => new ReportedRootCache(services.GetRequiredService<TimeProvider>()));
-        services.AddSingleton(services => new SyncPreviewCache(services.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<ReportedRootCache>();
+        services.AddSingleton<SyncPreviewCache>();
         services.AddScoped<IImportPathPort, ImportPathPort>();
         services.AddScoped<IReportedRootPort>(services => new ReportedRootPort(
             services.GetRequiredService<IWhisparrInstanceFactory>(),
