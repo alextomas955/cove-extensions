@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { missingPage, PERFORMER, YEAR } from "../common/lib/testMissing";
 import { MissingToolbar } from "./MissingToolbar";
 import { searchSettleDelayMs } from "./missingToolbarLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
@@ -18,46 +19,6 @@ function OnTheAddress(props: Omit<ToolbarProps, "view" | "onView">) {
 }
 
 const SORTS: MissingSortOption[] = [{ value: "DATE-DESC", label: "Newest first" }];
-
-const PERFORMER: MissingFacetMenu = {
-  key: "performer",
-  label: "Performer",
-  reportedValueCount: 400,
-  values: [
-    { value: "p-1", label: "Ada Byron" },
-    { value: "p-2", label: "Grace Hopper" },
-  ],
-};
-
-const YEAR: MissingFacetMenu = {
-  key: "year",
-  label: "Year",
-  reportedValueCount: 2,
-  values: [
-    { value: "2024", label: "2024" },
-    { value: "2023", label: "2023" },
-  ],
-};
-
-function pageWith(facets: MissingFacetMenu[]): MissingPageView {
-  return {
-    cards: [],
-    catalogueSize: 0,
-    sizeIsLowerBound: false,
-    instanceCatalogueCount: 0,
-    providerCatalogueCount: null,
-    page: 1,
-    perPage: 40,
-    lastPage: 1,
-    rangeFrom: 0,
-    rangeTo: 0,
-    refusal: "none",
-    facets,
-    sorts: SORTS,
-    sortInForce: null,
-    providerName: "a source",
-  };
-}
 
 afterEach(() => {
   cleanup();
@@ -79,7 +40,11 @@ function mountToolbar(
       onMonitorAll={onMonitorAll}
       catalogue={{
         kind: over.kind ?? "studio",
-        view: { ...pageWith(facets), catalogueSize: over.catalogueSize ?? 0, ...over.view },
+        view: {
+          ...missingPage({ facets, sorts: SORTS }),
+          catalogueSize: over.catalogueSize ?? 0,
+          ...over.view,
+        },
       }}
     />,
   );

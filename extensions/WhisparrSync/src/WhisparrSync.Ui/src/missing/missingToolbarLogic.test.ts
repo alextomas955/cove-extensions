@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { PERFORMER, YEAR } from "../common/lib/testMissing";
 import { countLine } from "../common/ui/copy";
-import type { MissingFacetMenu, MissingSortOption } from "../wire";
+import type { MissingSortOption } from "../wire";
 import {
   countLineParts,
   facetMenuRows,
@@ -112,28 +113,6 @@ describe("the ordering menu is the provider's own", () => {
     expect(named.map((row) => row.label)).toEqual(["Newest first"]);
   });
 });
-
-// Every value the source reported.
-const YEAR: MissingFacetMenu = {
-  key: "year",
-  label: "Year",
-  reportedValueCount: 2,
-  values: [
-    { value: "2024", label: "2024" },
-    { value: "2023", label: "2023" },
-  ],
-};
-
-// Part of what the source reported, because the source serves one page.
-const PERFORMER: MissingFacetMenu = {
-  key: "performer",
-  label: "Performer",
-  reportedValueCount: 400,
-  values: [
-    { value: "p-1", label: "Ada Byron" },
-    { value: "p-2", label: "Grace Hopper" },
-  ],
-};
 
 describe("a menu is the provider's own", () => {
   it("draws a row for every value the provider offered and synthesises none", () => {

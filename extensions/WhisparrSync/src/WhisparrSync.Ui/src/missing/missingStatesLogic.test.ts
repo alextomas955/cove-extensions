@@ -1,41 +1,19 @@
 import { describe, expect, it } from "vitest";
 
+import { missingCard, missingPage } from "../common/lib/testMissing";
 import type { MissingCard, MissingPageView, MissingRefusalKind } from "../wire";
 import { deriveGridState, type MissingGridSituation } from "./missingStatesLogic";
 
-const CARD: MissingCard = {
-  providerSceneId: "9d1f0e5c-0000-4000-8000-000000000001",
-  title: "A scene the library does not hold",
-  releaseDate: "2019-04-02",
-  coverUrl: null,
-  sceneUrl: null,
-  studioName: "Brazzers Exxtra",
-  description: null,
-  performers: [],
-  tags: [],
-  performerCount: 0,
-  tagCount: 0,
-  state: "notAdded",
-};
+const CARD = missingCard();
 
 function pageOf(cards: MissingCard[], refusal: MissingRefusalKind): MissingPageView {
-  return {
+  return missingPage({
     cards,
     catalogueSize: cards.length,
-    sizeIsLowerBound: false,
-    instanceCatalogueCount: 0,
-    providerCatalogueCount: null,
-    page: 1,
-    perPage: 40,
-    lastPage: 1,
     rangeFrom: cards.length === 0 ? 0 : 1,
     rangeTo: cards.length,
     refusal,
-    facets: [],
-    sorts: [],
-    sortInForce: null,
-    providerName: "a source",
-  };
+  });
 }
 
 function situation(over: Partial<MissingGridSituation> = {}): MissingGridSituation {

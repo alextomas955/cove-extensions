@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { cleanup, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { missingCard } from "../common/lib/testMissing";
 import type { MissingCard as MissingCardView, MissingSceneState } from "../wire";
 import {
   MISSING_DESELECT_SCENE,
@@ -19,7 +20,7 @@ import type { CardActionState } from "./missingCardLogic";
 const TITLE = "A Scene The Library Does Not Hold";
 const SCENE_ID = "3ac7838f-0e3f-4f19-9d2b-7c1a5b9e2f10";
 
-const SCENE: MissingCardView = {
+const SCENE = missingCard({
   providerSceneId: SCENE_ID,
   title: TITLE,
   releaseDate: "2024-03-01",
@@ -27,12 +28,7 @@ const SCENE: MissingCardView = {
   sceneUrl: "https://a.source.invalid/scenes/3ac7838f",
   studioName: "A Studio",
   description: "What the source says about it.",
-  performers: [],
-  tags: [],
-  performerCount: 0,
-  tagCount: 0,
-  state: "notAdded",
-};
+});
 
 const AT_REST: CardActionState = {
   inFlight: null,

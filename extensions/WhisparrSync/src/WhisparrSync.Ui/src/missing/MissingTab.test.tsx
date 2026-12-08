@@ -6,9 +6,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { onRoute, resetHost } from "../common/lib/testHost";
+import { missingCard, missingPage } from "../common/lib/testMissing";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { jsonResponse } from "../common/lib/testResponses";
-import type { MissingCard, MissingPageView, MonitorScope } from "../wire";
+import type { MissingPageView, MonitorScope } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -36,27 +37,6 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
-function page(overrides: Partial<MissingPageView>): MissingPageView {
-  return {
-    cards: [],
-    catalogueSize: 0,
-    sizeIsLowerBound: false,
-    instanceCatalogueCount: 0,
-    providerCatalogueCount: null,
-    page: 1,
-    perPage: 40,
-    lastPage: 1,
-    rangeFrom: 0,
-    rangeTo: 0,
-    refusal: "none",
-    facets: [],
-    sorts: [],
-    sortInForce: "DATE",
-    providerName: "a source",
-    ...overrides,
-  };
-}
-
 function tabOver(view: MissingPageView, scope: MonitorScope = "allScenes", address = "/studios/7") {
   onRoute("GET", "entity/studio/7/missing", view);
   onRoute("GET", "entity/studio/7/monitoring", {
@@ -81,7 +61,7 @@ function sentences(): string[] {
 
 test("states both figures while Whisparr lists fewer than the source counts", async () => {
   tabOver(
-    page({
+    missingPage({
       instanceCatalogueCount: 340,
       providerCatalogueCount: 1205,
       catalogueSize: 12,
@@ -97,10 +77,10 @@ test("states both figures while Whisparr lists fewer than the source counts", as
 // again, so the server answers it with the list as it has grown since.
 test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
   const arriving = { catalogueSize: 12, rangeFrom: 1, rangeTo: 12, providerCatalogueCount: 1205 };
-  tabOver(page({ ...arriving, instanceCatalogueCount: 340 }));
+  tabOver(missingPage({ ...arriving, instanceCatalogueCount: 340 }));
   onRoute("GET", "entity/studio/7/missing", (call) =>
     jsonResponse(
-      page({
+      missingPage({
         ...arriving,
         instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
       }),
@@ -116,7 +96,7 @@ test("Refresh reads the instance's list again, and the first read takes the held
 // Whisparr excludes every scene a new-releases-only studio released before its date, so its list
 // stays short of the source's count for good.
 test("says only new releases are followed, and claims no catch-up, under New releases only", async () => {
-  tabOver(page({ instanceCatalogueCount: 0, providerCatalogueCount: 3806 }), "futureScenes");
+  tabOver(missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 3806 }), "futureScenes");
 
   expect(
     await screen.findByText(
@@ -129,30 +109,17 @@ test("says only new releases are followed, and claims no catch-up, under New rel
 // Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
 // owning all of them and no setting would add more.
 test("says every scene is owned when a studio has nothing missing", async () => {
-  tabOver(page({ instanceCatalogueCount: 12, providerCatalogueCount: 12 }));
+  tabOver(missingPage({ instanceCatalogueCount: 12, providerCatalogueCount: 12 }));
 
   expect(
     await screen.findByText("You own every scene a source lists for this studio."),
   ).toBeDefined();
 });
 
-const CARD: MissingCard = {
-  providerSceneId: "9d1f0e5c-0000-4000-8000-000000000001",
-  title: "A scene the library does not hold",
-  releaseDate: "2019-04-02",
-  coverUrl: null,
-  sceneUrl: null,
-  studioName: "Brazzers Exxtra",
-  description: null,
-  performers: [],
-  tags: [],
-  performerCount: 0,
-  tagCount: 0,
-  state: "notAdded",
-};
+const CARD = missingCard();
 
 test("a Refresh that fails keeps the cards on screen and says they are the last ones read", async () => {
-  const onePage = page({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 });
+  const onePage = missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 });
   tabOver(onePage);
   onRoute("GET", "entity/studio/7/missing", (call) =>
     call.query.get("fresh") === "true" ? jsonResponse(null, 500) : jsonResponse(onePage),
@@ -171,7 +138,7 @@ test("a Refresh that fails keeps the cards on screen and says they are the last 
 
 test("a page read without the exclusions shows its cards and warns they may include excluded scenes", async () => {
   tabOver(
-    page({
+    missingPage({
       cards: [CARD],
       catalogueSize: 1,
       rangeFrom: 1,
@@ -189,10 +156,12 @@ test("a page read without the exclusions shows its cards and warns they may incl
 });
 
 test("a search that matches nothing offers Clear search, which reads the list without it", async () => {
-  tabOver(page({}), "allScenes", "/studios/7?wsmQ=nothing");
+  tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=nothing");
   onRoute("GET", "entity/studio/7/missing", (call) =>
     jsonResponse(
-      call.query.has("q") ? page({}) : page({ cards: [CARD], catalogueSize: 1, rangeTo: 1 }),
+      call.query.has("q")
+        ? missingPage()
+        : missingPage({ cards: [CARD], catalogueSize: 1, rangeTo: 1 }),
     ),
   );
 
@@ -205,7 +174,7 @@ test("a search that matches nothing offers Clear search, which reads the list wi
 // tab that states it alone is one carrying no notice.
 test("states nothing where the source answered no figure", async () => {
   tabOver(
-    page({
+    missingPage({
       instanceCatalogueCount: 340,
       providerCatalogueCount: null,
       catalogueSize: 12,
