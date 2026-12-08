@@ -1,6 +1,6 @@
 /**
  * The sync section's data layer: one read on mount, the count it can start, the poll that watches
- * that count, and the run it can enqueue.
+ * that count, and the run it can enqueue and the poll that watches it.
  *
  * The mount read only returns counts the server already holds. Nothing counts and nothing syncs
  * on mount.
@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { runHasStopped, whenRunEnds } from "../common/lib/runCompletion";
+import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
 
 import {
   whisparrSyncGetJobStatus,
@@ -57,7 +57,7 @@ export function useSyncLibrary(): UseSyncLibrary {
   const [countJob, setCountJob] = useState<string | null>(null);
   const [countRefusedAt, setCountRefusedAt] = useState<number | null>(null);
   const [monitorAlso, setMonitorAlso] = useState(MONITOR_ALSO_ON_LOAD);
-  const [started, setStarted] = useState(false);
+  const [syncJob, setSyncJob] = useState<string | null>(null);
 
   const jobQuery = useQuery({
     ...whisparrSyncGetJobStatusOptions({ path: { jobId: countJob ?? "" } }),
@@ -107,7 +107,6 @@ export function useSyncLibrary(): UseSyncLibrary {
     ...whisparrSyncGetSyncPreviewOptions(),
     refetchInterval: counting ? POLL_MS : false,
   });
-  const { refetch: refetchPreview } = previewQuery;
 
   const count = useCallback(() => {
     if (counting) return;
@@ -127,31 +126,56 @@ export function useSyncLibrary(): UseSyncLibrary {
     );
   }, [counting, enqueueCount]);
 
+  // The run goes on after the enqueue answers. Without this poll the counts beside it, and the
+  // control's own state, stay at what they were before the run for as long as the page is open, so
+  // a reader is left unable to tell a long run from one that never started. A failed read ends the
+  // wait as well, because the host's own job drawer reports the run.
+  const syncJobQuery = useQuery({
+    ...whisparrSyncGetJobStatusOptions({ path: { jobId: syncJob ?? "" } }),
+    queryFn: async ({ signal }) => {
+      try {
+        const { data: run } = await whisparrSyncGetJobStatus({
+          path: { jobId: syncJob ?? "" },
+          signal,
+          throwOnError: true,
+        });
+        if (runHasStopped(run.status)) void queryClient.refetchQueries({ queryKey: PREVIEW_KEY });
+        return run;
+      } catch (error) {
+        void queryClient.refetchQueries({ queryKey: PREVIEW_KEY });
+        throw error;
+      }
+    },
+    enabled: syncJob !== null,
+    retry: false,
+    staleTime: Infinity,
+    refetchInterval: (query) =>
+      query.state.status === "error" ||
+      (query.state.data !== undefined && runHasStopped(query.state.data.status))
+        ? false
+        : pollDelayMs(query.state.dataUpdateCount),
+  });
+  const syncStopped =
+    syncJobQuery.isError ||
+    (syncJobQuery.data !== undefined && runHasStopped(syncJobQuery.data.status));
+
   const startRun = useMutation({ ...whisparrSyncStartSyncRunMutation(), meta: OWN_FEEDBACK });
   const { mutate: enqueueRun, isPending: starting } = startRun;
 
   const sync = useCallback(() => {
     if (starting) return;
-    setStarted(false);
+    setSyncJob(null);
     enqueueRun(
       { body: { alsoMonitor: monitorAlso } },
       {
         onSuccess: (enqueued) => {
           if (enqueued.jobId === null) return;
-          setStarted(true);
+          setSyncJob(enqueued.jobId);
           void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
-
-          // The run goes on after the enqueue answers. Without this the counts beside it, and the
-          // control's own state, stay at what they were before the run for as long as the page is
-          // open, so a reader is left unable to tell a long run from one that never started.
-          void whenRunEnds(enqueued.jobId).then(() => {
-            setStarted(false);
-            void refetchPreview();
-          });
         },
       },
     );
-  }, [enqueueRun, monitorAlso, queryClient, refetchPreview, starting]);
+  }, [enqueueRun, monitorAlso, queryClient, starting]);
 
   // The page's shared notice already says the settings could not be read, so a failed mount read
   // leaves the preview empty rather than failed.
@@ -173,7 +197,7 @@ export function useSyncLibrary(): UseSyncLibrary {
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
     starting,
-    started,
+    started: syncJob !== null && !syncStopped,
     refused: startRun.isError || startRun.data?.jobId === null,
     sync,
   };
