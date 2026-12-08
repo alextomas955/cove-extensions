@@ -160,8 +160,10 @@ public sealed partial class WhisparrSync
         => (runWide, ct) =>
             ComposeWithEntityRootAsync(services, target, countUnder, runWide, observe: null, ct);
 
-    // observe is null where the caller records the root readings itself, as a run does from its own
-    // loop over the roots.
+    // observe is null where nothing files the root readings this composition takes, which is every
+    // background run composing through EntityRootIn. An add-all-missing run's roots were read and
+    // filed when the route enqueued it, and a bulk monitor files what its own linking pass reads. A
+    // selection's run and a whole-catalogue run file none.
     private static Task<EntityAddDefaultsResolution> ComposeWithEntityRootAsync(
         IServiceProvider services,
         MonitoringTarget target,
