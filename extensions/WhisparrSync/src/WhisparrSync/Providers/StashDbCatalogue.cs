@@ -41,10 +41,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     internal const string ProviderName = "StashDB";
 
-    // `parentStudio` matches a studio or any descendant of it, so a studio with no children answers
-    // its own scenes under either spelling.
-    internal const string IncludeSubStudiosKey = "includeSubStudios";
-
     // The facet keys are the provider's own field spellings.
     internal const string PerformerFacetKey = "performers";
 
@@ -175,53 +171,20 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             : ProviderFacetSearch.Matched(answered.Values, answered.Reported);
     }
 
-    // A studio reads its own scenes, or itself and every descendant where the surface says the
-    // host's sub-studio toggle is on. A chosen sub-studio replaces that scope rather than joining
-    // it, so the selection narrows what is read instead of widening it.
+    // A studio counts its own scenes, not its descendants'. One row is asked for because the answer
+    // is the count beside the rows and never the rows themselves.
     internal static JsonObject ScopeFor(ProviderCatalogueRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var (sort, direction) = Ordering(request.Sort);
-        var scope = new JsonObject
+        return new JsonObject
         {
-            ["page"] = request.Page,
-            ["per_page"] = request.PerPage,
-            ["sort"] = sort,
-            ["direction"] = direction,
+            ["page"] = 1,
+            ["per_page"] = 1,
+            ["sort"] = SortByDate,
+            ["direction"] = DescendingFirst,
+            [ScopeKeyFor(request.Kind)] = Criterion(request.ProviderEntityId),
         };
-
-        if (request.TitleSearch is { Length: > 0 } search)
-        {
-            scope["title"] = search;
-        }
-
-        var entityKey = ScopeKeyFor(request.Kind);
-        var chosenSubStudio = Chosen(request, SubStudioFacetKey);
-
-        if (request.Kind == WhisparrEntityKind.Studio && chosenSubStudio is { Length: > 0 } child)
-        {
-            scope[SubStudioFacetKey] = Criterion(child);
-        }
-        else if (request.Kind == WhisparrEntityKind.Studio && IncludesSubStudios(request))
-        {
-            scope["parentStudio"] = request.ProviderEntityId;
-        }
-        else
-        {
-            scope[entityKey] = Criterion(request.ProviderEntityId);
-        }
-
-        foreach (var key in (string[])[PerformerFacetKey, TagFacetKey])
-        {
-            if (!string.Equals(key, entityKey, StringComparison.Ordinal)
-                && Chosen(request, key) is { Length: > 0 } value)
-            {
-                scope[key] = Criterion(value);
-            }
-        }
-
-        return scope;
     }
 
     private sealed record FacetQuery(string Query, string Member, string Collection, JsonObject Input);
@@ -252,29 +215,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     private static JsonObject Criterion(string value)
         => new() { ["value"] = new JsonArray(value), ["modifier"] = "INCLUDES" };
-
-    private static string? Chosen(ProviderCatalogueRequest request, string key)
-        => request.Filters.TryGetValue(key, out var value) ? value : null;
-
-    // The provider issued the whole option, so a value this type did not compose is not read into
-    // halves it might not carry.
-    private static (string Sort, string Direction) Ordering(string? option)
-    {
-        if (option is not { Length: > 0 })
-        {
-            return (SortByDate, DescendingFirst);
-        }
-
-        var split = option.Split(':');
-        return split.Length == 2 && split[0].Length > 0 && split[1].Length > 0
-            ? (split[0], split[1])
-            : (SortByDate, DescendingFirst);
-    }
-
-    private static bool IncludesSubStudios(ProviderCatalogueRequest request)
-        => request.Filters.TryGetValue(IncludeSubStudiosKey, out var value)
-            && bool.TryParse(value, out var included)
-            && included;
 
     private static string ScopeKeyFor(WhisparrEntityKind kind)
         => kind switch

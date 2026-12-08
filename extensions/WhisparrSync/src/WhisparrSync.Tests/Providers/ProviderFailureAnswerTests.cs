@@ -46,8 +46,7 @@ public sealed class ProviderFailureAnswerTests
         Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
     }
 
-    private static ProviderCatalogueRequest TagPage()
-        => new(WhisparrEntityKind.Tag, "70", 1, 40, null, null, new Dictionary<string, string>());
+    private static ProviderCatalogueRequest TagPage() => new(WhisparrEntityKind.Tag, "70");
 
     private static CoveConfiguration Configured(string endpoint)
     {

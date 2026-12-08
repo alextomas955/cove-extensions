@@ -94,7 +94,7 @@ internal sealed class MissingPagePlanner(
         // Asked for beside the page and not beside the count under the tab: the figure qualifies a
         // list a reader is looking at, and the badge carries no sentence to qualify.
         var counted = await catalogue
-            .ReadCatalogueSizeAsync(WholeCatalogue(request.Kind, providerEntityId), ct)
+            .ReadCatalogueSizeAsync(new ProviderCatalogueRequest(request.Kind, providerEntityId), ct)
             .ConfigureAwait(false);
 
         var page = InstanceCatalogueLogic.PageOf(
@@ -304,20 +304,6 @@ internal sealed class MissingPagePlanner(
             MissingRefusalKind.None,
             scenes.Count);
     }
-
-    // No narrowing of any kind, so the provider counts the entity's whole catalogue rather than
-    // the set a search, a facet or a page turn leaves. One row is asked for because the answer is
-    // the count beside the rows and never the rows themselves.
-    private static ProviderCatalogueRequest WholeCatalogue(
-        WhisparrEntityKind kind, string providerEntityId)
-        => new(
-            kind,
-            providerEntityId,
-            Page: 1,
-            PerPage: 1,
-            Sort: null,
-            TitleSearch: null,
-            Filters: new Dictionary<string, string>());
 
     internal async Task<MissingFacetSearchView> SearchFacetValuesAsync(
         MissingFacetSearchRequest request, MetadataSource source, CancellationToken ct)
