@@ -5,23 +5,6 @@ namespace WhisparrSync.Providers;
 /// <summary>The entity whose whole provider catalogue is counted.</summary>
 public sealed record ProviderCatalogueRequest(WhisparrEntityKind Kind, string ProviderEntityId);
 
-/// <summary>One value a provider's facet menu offers.</summary>
-public sealed record ProviderFacetValue(string Value, string Label);
-
-/// <summary>One facet menu offered beside a catalogue page.</summary>
-/// <remarks>
-/// ReportedValueCount is how many values the provider says the menu holds, which may exceed the
-/// number carried. A count equal to the number carried is a whole menu.
-/// </remarks>
-public sealed record ProviderFacetMenu(
-    string Key,
-    string Label,
-    IReadOnlyList<ProviderFacetValue> Values,
-    int ReportedValueCount);
-
-/// <summary>One ordering a provider offers.</summary>
-public sealed record ProviderSortOption(string Value, string Label);
-
 /// <summary>What a provider is known to call one entity, or why it has no name for it.</summary>
 /// <remarks>
 /// A lookup that never reached the provider names no entity and states no absence. The two are held

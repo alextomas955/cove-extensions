@@ -1,5 +1,5 @@
 using System.Globalization;
-using WhisparrSync.Providers;
+using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
@@ -33,11 +33,11 @@ internal static class InstanceCatalogueLogic
     internal const string TagFacet = "tag";
 
     /// <summary>The orderings this source offers, which it applies itself.</summary>
-    internal static IReadOnlyList<ProviderSortOption> Sorts { get; } =
+    internal static IReadOnlyList<MissingSortOption> Sorts { get; } =
     [
-        new ProviderSortOption(NewestFirst, "Newest first"),
-        new ProviderSortOption(OldestFirst, "Oldest first"),
-        new ProviderSortOption(TitleAscending, "Title A-Z"),
+        new MissingSortOption(NewestFirst, "Newest first"),
+        new MissingSortOption(OldestFirst, "Oldest first"),
+        new MissingSortOption(TitleAscending, "Title A-Z"),
     ];
 
     internal static List<WhisparrCatalogueScene> NarrowedInOrder(
@@ -90,7 +90,7 @@ internal static class InstanceCatalogueLogic
     /// The values are every value the entity's own catalogue carries, so a menu is whole rather than
     /// a page of one, and a facet the catalogue carries no value for is not offered at all.
     /// </remarks>
-    internal static IReadOnlyList<ProviderFacetMenu> FacetsOf(
+    internal static IReadOnlyList<MissingFacetMenu> FacetsOf(
         IReadOnlyList<WhisparrCatalogueScene> scenes)
     {
         ArgumentNullException.ThrowIfNull(scenes);
@@ -110,20 +110,20 @@ internal static class InstanceCatalogueLogic
             }
         }
 
-        var menus = new List<ProviderFacetMenu>(2);
+        var menus = new List<MissingFacetMenu>(2);
         if (performers.Count > 0)
         {
             var values = performers
                 .OrderBy(entry => entry.Value, StringComparer.OrdinalIgnoreCase)
-                .Select(entry => new ProviderFacetValue(entry.Key, entry.Value))
+                .Select(entry => new MissingFacetValue(entry.Key, entry.Value))
                 .ToArray();
-            menus.Add(new ProviderFacetMenu(PerformerFacet, "Performers", values, values.Length));
+            menus.Add(new MissingFacetMenu(PerformerFacet, "Performers", values, values.Length));
         }
 
         if (tags.Count > 0)
         {
-            var values = tags.Select(tag => new ProviderFacetValue(tag, tag)).ToArray();
-            menus.Add(new ProviderFacetMenu(TagFacet, "Tags", values, values.Length));
+            var values = tags.Select(tag => new MissingFacetValue(tag, tag)).ToArray();
+            menus.Add(new MissingFacetMenu(TagFacet, "Tags", values, values.Length));
         }
 
         return menus;

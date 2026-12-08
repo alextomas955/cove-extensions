@@ -123,9 +123,8 @@ internal sealed class MissingPagePlanner(
             page.RangeFrom,
             page.RangeTo,
             derived.Refusal,
-            [.. menus.Select(MenuFor)],
-            [.. InstanceCatalogueLogic.Sorts.Select(
-                sort => new MissingSortOption(sort.Value, sort.Label))],
+            menus,
+            InstanceCatalogueLogic.Sorts,
             request.Sort is { Length: > 0 } sort ? sort : InstanceCatalogueLogic.NewestFirst,
             catalogue.ProviderName);
     }
@@ -338,13 +337,6 @@ internal sealed class MissingPagePlanner(
             scene.Performers.Count,
             scene.Tags.Count,
             scene.Monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored);
-
-    private static MissingFacetMenu MenuFor(ProviderFacetMenu menu)
-        => new(
-            menu.Key,
-            menu.Label,
-            [.. menu.Values.Select(value => new MissingFacetValue(value.Value, value.Label))],
-            menu.ReportedValueCount);
 
     // The range is empty and no ordering is in force, because no provider was asked.
     private static MissingPageView Refused(
