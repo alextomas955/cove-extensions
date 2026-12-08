@@ -1,7 +1,7 @@
 using System.Globalization;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Library;
+namespace WhisparrSync.Tests;
 
 // A slot nothing registers makes the host render no wrapper element, so an omission here removes
 // the surface from the page.
