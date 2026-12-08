@@ -92,6 +92,9 @@ public sealed class AddAllMissingPlannerTests
             AddAllMissingPlanner.Classify(RecordingWhisparrClient.Json(500, "not json")));
         Assert.Equal(
             SceneRegistration.Refused,
+            AddAllMissingPlanner.Classify(RecordingWhisparrClient.Json(400, string.Empty)));
+        Assert.Equal(
+            SceneRegistration.Refused,
             AddAllMissingPlanner.Classify(RecordingWhisparrClient.Json(409, "[]")));
     }
 
