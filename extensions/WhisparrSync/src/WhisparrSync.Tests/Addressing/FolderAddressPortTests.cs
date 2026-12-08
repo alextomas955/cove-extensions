@@ -97,7 +97,7 @@ public sealed class FolderAddressPortTests
     public async Task ManyFoldersUnderOneRootCostOneSampleFileAndOneRoundOfProbes()
     {
         var samples = new CountingSampleFiles(new SampleFile(Sample, SampleSize));
-        var declared = new CountingInstanceRoots(["/data"]);
+        var declared = InstanceRoots.Declaring("/data");
         var (port, handler) = Over(HoldingTheSample, declared, samples);
         var target = Target(handler);
 
@@ -108,7 +108,7 @@ public sealed class FolderAddressPortTests
         }
 
         Assert.Equal(1, samples.Reads);
-        Assert.Equal(1, declared.Reads);
+        Assert.Equal(1, declared.Reads());
         Assert.Equal(
             2, handler.Targets.Count(sent => sent.Contains("filesystem", StringComparison.Ordinal)));
     }
@@ -173,7 +173,7 @@ public sealed class FolderAddressPortTests
         var port = new FolderAddressPort(
             new CountingSampleFiles(new SampleFile(nestedSample, SampleSize)),
             new StubLibraryRoots(["/shared", "/shared/media"]),
-            new CountingInstanceRoots(["/data/media"]),
+            InstanceRoots.Of("/data/media"),
             new OptionsStore(new FakeStore()),
             new FolderAgreementCache(TimeProvider.System),
             NullLogger.Instance);
@@ -195,11 +195,11 @@ public sealed class FolderAddressPortTests
         string listing,
         string[] declaredRoots,
         ISampleFilePort? samples = null)
-        => Over(listing, new CountingInstanceRoots(declaredRoots), samples);
+        => Over(listing, InstanceRoots.Declaring(declaredRoots), samples);
 
     private static (IFolderAddressPort Port, BodyRecordingHandler Handler) Over(
         string listing,
-        IReportedRootPort declared,
+        RecordingWhisparrClient declared,
         ISampleFilePort? samples = null)
     {
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, listing);
@@ -208,7 +208,7 @@ public sealed class FolderAddressPortTests
             new FolderAddressPort(
                 samples ?? new CountingSampleFiles(new SampleFile(Sample, SampleSize)),
                 new StubLibraryRoots(),
-                declared,
+                InstanceRoots.ReadFrom(declared),
                 new OptionsStore(new FakeStore()),
                 new FolderAgreementCache(TimeProvider.System),
                 NullLogger.Instance),

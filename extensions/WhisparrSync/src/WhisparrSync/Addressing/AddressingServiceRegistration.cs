@@ -23,7 +23,7 @@ internal static class AddressingServiceRegistration
         services.AddScoped<IFolderAddressPort>(resolved => new FolderAddressPort(
             resolved.GetRequiredService<ISampleFilePort>(),
             resolved.GetRequiredService<ICoveLibraryPort>(),
-            resolved.GetRequiredService<IReportedRootPort>(),
+            resolved.GetRequiredService<ReportedRootPort>(),
             resolved.GetRequiredService<OptionsStore>(),
             resolved.GetRequiredService<FolderAgreementCache>(),
             log));

@@ -229,7 +229,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         var libraryPort = new CoveLibraryPort(
             host._db, null, null, libraryConfig, NullLogger.Instance);
         builder.Services.AddSingleton<ICoveLibraryPort>(libraryPort);
-        builder.Services.AddSingleton<IReportedRootPort>(
+        builder.Services.AddSingleton(
             resolved => new ReportedRootPort(
                 resolved.GetRequiredService<IWhisparrInstanceFactory>(),
                 credentials,
@@ -254,7 +254,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 resolved => new FolderAddressPort(
                     host.SampleFiles,
                     libraryPort,
-                    resolved.GetRequiredService<IReportedRootPort>(),
+                    resolved.GetRequiredService<ReportedRootPort>(),
                     options,
                     new FolderAgreementCache(TimeProvider.System),
                     NullLogger.Instance));

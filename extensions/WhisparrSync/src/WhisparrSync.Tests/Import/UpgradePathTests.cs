@@ -164,7 +164,7 @@ public sealed class UpgradePathTests
         {
             Paths.Present["/data/" + basename] = ReportedSize;
             return new ImportCore(
-                    new StubReportedRoots(WhisparrRoot),
+                    InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
@@ -179,12 +179,6 @@ public sealed class UpgradePathTests
                         RemoteId),
                     Ct);
         }
-    }
-
-    private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
-    {
-        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 
     private sealed class StubPaths : IImportPathPort

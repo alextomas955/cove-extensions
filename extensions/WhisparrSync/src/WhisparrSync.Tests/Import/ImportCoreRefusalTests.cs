@@ -163,7 +163,7 @@ public sealed class ImportCoreRefusalTests
         public Task<ImportOutcome> DeliverAsync(
             string root = WhisparrRoot, string path = ReportedPath)
             => new ImportCore(
-                    new StubReportedRoots(root),
+                    InstanceRoots.Of(root),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
@@ -176,12 +176,6 @@ public sealed class ImportCoreRefusalTests
 
         public Task<WhisparrSyncOptions> StoredAsync()
             => new OptionsStore(Store).LoadAsync(TestContext.Current.CancellationToken);
-    }
-
-    private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
-    {
-        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 
     private sealed class StubPaths : IImportPathPort

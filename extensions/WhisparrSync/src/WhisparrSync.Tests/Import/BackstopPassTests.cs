@@ -843,7 +843,7 @@ public sealed class BackstopPassTests
                     },
                     Gate,
                     new ImportCore(
-                        new CountingInstanceRoots(["/whisparr-media"]),
+                        InstanceRoots.Of("/whisparr-media"),
                         Library,
                         new ImportFilesystem(Paths, new InMemoryTreeLinks()),
                         new OptionsWriting(_options, Gate),

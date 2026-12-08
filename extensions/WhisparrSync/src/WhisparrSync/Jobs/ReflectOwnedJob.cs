@@ -188,7 +188,7 @@ public static class ReflectOwnedJob
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(aimed);
 
-        var instanceRoots = await services.GetRequiredService<IReportedRootPort>()
+        var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
             .ReadAsync(ct).ConfigureAwait(false);
         if (instanceRoots is null)
         {

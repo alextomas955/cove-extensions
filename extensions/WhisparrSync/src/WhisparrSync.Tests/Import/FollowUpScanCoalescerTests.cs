@@ -206,7 +206,7 @@ public sealed class FollowUpScanCoalescerTests
 
         private Task<ImportOutcome> IngestAsync(string reportedPath)
             => new ImportCore(
-                    new StubReportedRoots(WhisparrRoot),
+                    InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
@@ -217,12 +217,6 @@ public sealed class FollowUpScanCoalescerTests
                     new ImportCandidate(
                         MetadataSource.StashDb, reportedPath, ReportedSize, null),
                     TestContext.Current.CancellationToken);
-    }
-
-    private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
-    {
-        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 
     private sealed class StubPaths : IImportPathPort

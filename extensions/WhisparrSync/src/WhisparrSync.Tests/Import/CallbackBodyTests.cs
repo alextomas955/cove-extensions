@@ -236,7 +236,7 @@ public sealed class CallbackBodyTests
             })
             .AddSingleton<OptionsWriteGate>()
             .AddScoped(services => new ImportCore(
-                new CountingInstanceRoots(["/data"]),
+                InstanceRoots.Of("/data"),
                 library,
                 new ImportFilesystem(new PresentPaths(2000000), new InMemoryTreeLinks()),
                 new OptionsWriting(
