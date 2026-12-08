@@ -1,4 +1,7 @@
-/** The choice a selection bar's handler opens over the selected entities. */
+/**
+ * The choice a selection bar's handler opens over the selected entities, and the sentence it states
+ * there when the route refuses to start the run.
+ */
 import { createElement } from "react";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
