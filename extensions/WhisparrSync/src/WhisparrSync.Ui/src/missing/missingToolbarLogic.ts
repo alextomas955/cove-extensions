@@ -2,8 +2,9 @@
  * The catalogue toolbar's rules: the count line, the ordering and facet menus, and what picking a
  * facet value produces.
  *
- * Every menu row comes from the page the provider answered, never from the values seen on a loaded
- * page, and an option the provider does not offer is absent rather than drawn disabled.
+ * The ordering and facet rows come from the menus the provider served with the page, never from
+ * the values on the loaded cards. The one row added is a facet value in force that the served menu
+ * does not carry. An option the provider does not offer is absent rather than drawn disabled.
  */
 import type { MissingFacetMenu, MissingSortOption } from "../wire";
 
