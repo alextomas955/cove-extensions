@@ -10,7 +10,7 @@ import type {
   ConnectionTestView,
   WhisparrSyncConnectionSettingsView,
 } from "../wire";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { storedRead, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import {
   CONNECT_KEY_REJECTED,
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
@@ -115,13 +115,10 @@ export function recordedRead(
   stored: WhisparrSyncConnectionSettingsView | null,
   failed: boolean,
 ): AsyncRead {
-  if (stored === null) {
-    return { reading: !failed, failed, hasContent: false };
-  }
-  const hasContent = stored.recordedVersion !== null || stored.lastReachableAtUtc !== null;
-  // A failure is reported only when there is content to keep beside it. With none, the failure
-  // branch would replace the stored lines with an error.
-  return { reading: false, failed: hasContent && failed, hasContent };
+  return storedRead(
+    stored === null ? null : stored.recordedVersion !== null || stored.lastReachableAtUtc !== null,
+    failed,
+  );
 }
 
 /** The two recorded lines, which measure different things and are never merged into one. */

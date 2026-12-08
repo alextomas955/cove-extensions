@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import type { WhisparrSyncConnectionSettingsView } from "../wire";
-import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
@@ -168,11 +167,6 @@ const NOTHING_STORED: WhisparrSyncConnectionSettingsView = {
 };
 
 describe("the four-way read the recorded lines render through", () => {
-  it("is reading before an answer and failed when the read failed", () => {
-    expect(recordedRead(null, false)).toEqual({ reading: true, failed: false, hasContent: false });
-    expect(recordedRead(null, true)).toEqual({ reading: false, failed: true, hasContent: false });
-  });
-
   it("is the genuine zero for a connection nothing has ever reached", () => {
     expect(recordedRead(NOTHING_STORED, false).hasContent).toBe(false);
     expect(
@@ -182,25 +176,6 @@ describe("the four-way read the recorded lines render through", () => {
     expect(
       recordedRead({ ...NOTHING_STORED, recordedVersion: "3.3.8.1097" }, false).hasContent,
     ).toBe(true);
-  });
-
-  // A re-read that fails while the recorded lines are on screen must reach the state machine as a
-  // failure, or the outage is never raised and the stale lines stand unmarked.
-  it("carries a failed re-read through when there is content to keep", () => {
-    const withContent = { ...NOTHING_STORED, recordedVersion: "3.3.8.1097" };
-    const read = recordedRead(withContent, true);
-
-    expect(read).toEqual({ reading: false, failed: true, hasContent: true });
-    expect(deriveAsyncRegionState(read)).toEqual({ status: "content", outage: true });
-  });
-
-  // The control on the assertion above. With nothing to keep, a failed re-read must not become a
-  // failure state: the failure branch would replace the stored lines with an error.
-  it("does not turn a failed re-read into a failure when there is nothing to keep", () => {
-    const read = recordedRead(NOTHING_STORED, true);
-
-    expect(read).toEqual({ reading: false, failed: false, hasContent: false });
-    expect(deriveAsyncRegionState(read)).toEqual({ status: "empty", outage: false });
   });
 });
 

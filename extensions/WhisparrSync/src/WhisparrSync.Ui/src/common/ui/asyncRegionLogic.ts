@@ -20,6 +20,19 @@ export interface AsyncRead {
 }
 
 /**
+ * The read of a stored answer, where `hasContent` is null until the answer has arrived.
+ *
+ * A failure is carried only where there is content to keep beside it. With none, the failure
+ * branch would replace an answer that is the genuine zero with an error.
+ */
+export function storedRead(hasContent: boolean | null, failed: boolean): AsyncRead {
+  if (hasContent === null) {
+    return { reading: !failed, failed, hasContent: false };
+  }
+  return { reading: false, failed: hasContent && failed, hasContent };
+}
+
+/**
  * Which of the four states `read` is in.
  *
  * A read in flight over content keeps the content, and a failed read over content keeps it and
