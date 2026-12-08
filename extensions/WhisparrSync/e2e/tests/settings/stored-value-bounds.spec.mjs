@@ -20,21 +20,19 @@ import {
   COVE_ROOT,
   DATA_ROUTE,
   OPTIONS_KEY,
-  BACKSTOP_INTERVAL_FLOOR_SECONDS,
   SECRET_HEADER,
   USER_AGENT,
   WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
 import {
+  armBackstop,
   callbackSecret,
   chooseUpgradeBehavior,
   deliveryNaming,
   instanceSettings,
-  restartWorker,
   sizeOnDisk,
   storedConnection,
   videosIn,
-  writeOptions,
 } from "../../lib/steps.mjs";
 
 // A hand-set ceiling, not a measurement of what is stored today. A number derived from the current
@@ -158,23 +156,10 @@ test("what the extension persists is one bounded key, after a run that exercised
     ).toEqual([]);
 
     // ---- the backstop, twice ----
-    // The interval has no control in the page, so it is written through Cove's own extension-data
-    // route. Driving it to the floor is what makes the whole backstop path reachable in a container
-    // that cannot fake a clock.
-    await writeOptions(api, {
-      ...initial,
-      BackstopIntervalSeconds: BACKSTOP_INTERVAL_FLOOR_SECONDS,
-    });
-    await restartWorker(api);
-
-    const firstPass = await pollUntil(
-      () => readOptions(api),
-      (options) => Boolean(storedConnection(options)?.BackstopWatermarkUtc),
-      {
-        timeoutMs: PASS_BUDGET_MS,
-        intervalMs: 2_000,
-        label: "the first backstop pass to record where history ends",
-      },
+    const firstPass = await armBackstop(
+      api,
+      initial,
+      "the first backstop pass to record where history ends",
     );
     const firstMark = storedConnection(firstPass).BackstopWatermarkUtc;
 

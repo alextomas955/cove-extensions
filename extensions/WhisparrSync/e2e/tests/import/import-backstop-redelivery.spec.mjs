@@ -13,27 +13,18 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { COVE_ROOT, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
-  BACKSTOP_INTERVAL_FLOOR_SECONDS,
-  COVE_ROOT,
-  STASHDB_ENDPOINT,
-  WHISPARR_ROOT,
-} from "../../lib/contract.mjs";
-import {
-  readOptions,
-  restartWorker,
-  storedConnection,
+  armBackstop,
   storedOptions,
   videoDetail,
   videoPathsIn,
   videosIn,
-  writeOptions,
 } from "../../lib/steps.mjs";
 import { declaredSceneIdentifier, historyEventTypeId } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const SEEDED_ROWS = 3;
 
-const WATERMARK_BUDGET_MS = 240_000;
 const IMPORT_BUDGET_MS = 240_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
@@ -47,22 +38,11 @@ test("a scene the library already holds, arriving again at a new path, joins the
   await whisparr.seedHistory({ count: SEEDED_ROWS });
   const importedEventType = historyEventTypeId(whisparr);
 
-  const configured = await storedOptions(api);
-  await writeOptions(api, {
-    ...configured,
-    BackstopIntervalSeconds: BACKSTOP_INTERVAL_FLOOR_SECONDS,
-  });
-  await restartWorker(api);
-
   // The mark first, so the record seeded after it is one the walk reaches.
-  await pollUntil(
-    () => readOptions(api),
-    (options) => Boolean(storedConnection(options)?.BackstopWatermarkUtc),
-    {
-      timeoutMs: WATERMARK_BUDGET_MS,
-      intervalMs: 2_000,
-      label: "the first backstop pass to record where the instance's history ends",
-    },
+  await armBackstop(
+    api,
+    await storedOptions(api),
+    "the first backstop pass to record where the instance's history ends",
   );
 
   const first = `whisparr/${randomUUID()}.mp4`;
