@@ -16,7 +16,7 @@ namespace WhisparrSync.Options;
 /// and the save built on it. Registered as a singleton: a gate per scope would be a gate per
 /// request. The fold is synchronous, so no outbound request is awaited while the gate is held.
 /// <para>
-/// A save that writes elsewhere before folding the blob passes that write to
+/// A caller that writes or reads a store beside the blob before folding it passes that step to
 /// <see cref="MutateAfterAsync"/>, so the two are one serialized step rather than two that can
 /// interleave with another save's.
 /// </para>
@@ -53,13 +53,15 @@ public sealed class OptionsWriteGate(ILogger<OptionsWriteGate>? logger = null) :
         => MutateAfterAsync(options, null, fold, ct);
 
     /// <summary>
-    /// Runs <paramref name="write"/> and then applies <paramref name="fold"/>, under one hold.
+    /// Runs <paramref name="write"/> against a store beside the options and then applies
+    /// <paramref name="fold"/>, under one hold.
     /// </summary>
     /// <remarks>
     /// <paramref name="write"/> receives the options as this call loaded them, so a value it derives
-    /// from the stored blob is the one the fold then lands on. It is for a store this extension owns
-    /// beside the options, never for an outbound request: the gate is held while it runs, and
-    /// everything else that writes the blob waits behind it.
+    /// from the stored blob is the one the fold then lands on. It writes or reads a store this
+    /// extension owns beside the options, such as the credential row a fold checks its address
+    /// against, and never sends an outbound request: the gate is held while it runs, and everything
+    /// else that writes the blob waits behind it.
     /// <para>
     /// The write is not undone when the fold declines to save. The two stores commit separately,
     /// which is what holding them under one gate narrows rather than removes.
