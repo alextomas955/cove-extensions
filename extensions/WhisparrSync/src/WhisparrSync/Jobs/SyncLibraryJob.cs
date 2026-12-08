@@ -164,7 +164,7 @@ public static class SyncLibraryJob
             return null;
         }
 
-        var instanceRoots = await services.GetRequiredService<IReportedRootPort>()
+        var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
             .ReadAsync(ct).ConfigureAwait(false);
 
         if (instanceRoots is null)

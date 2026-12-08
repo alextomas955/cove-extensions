@@ -98,7 +98,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton<ReportedRootCache>();
         services.AddSingleton<SyncPreviewCache>();
         services.AddScoped<IImportPathPort, ImportPathPort>();
-        services.AddScoped<IReportedRootPort>(services => new ReportedRootPort(
+        services.AddScoped(services => new ReportedRootPort(
             services.GetRequiredService<IWhisparrInstanceFactory>(),
             services.GetRequiredService<ICredentialPort>(),
             services.GetRequiredService<ReportedRootCache>(),
@@ -124,7 +124,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
             services.GetRequiredService<FollowUpScanCoalescer>(),
             services.GetRequiredService<ICoveLibraryPort>()));
         services.AddScoped(services => new ImportCore(
-            services.GetRequiredService<IReportedRootPort>(),
+            services.GetRequiredService<ReportedRootPort>(),
             services.GetRequiredService<ICoveLibraryPort>(),
             new ImportFilesystem(
                 services.GetRequiredService<IImportPathPort>(),

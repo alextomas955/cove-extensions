@@ -191,7 +191,7 @@ public sealed class ImportCoreArrivalTests
 
         public Task<ImportOutcome> DeliverAsync(string reportedPath = ReportedArrival)
             => new ImportCore(
-                    new StubReportedRoots(WhisparrRoot),
+                    InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, Links),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
@@ -207,12 +207,6 @@ public sealed class ImportCoreArrivalTests
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
-    }
-
-    private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
-    {
-        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 
     private sealed class StubPaths : IImportPathPort

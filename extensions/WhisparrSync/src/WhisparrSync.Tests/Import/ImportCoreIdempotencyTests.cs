@@ -238,7 +238,7 @@ public sealed class ImportCoreIdempotencyTests
         public Task<ImportOutcome> DeliverAsync(
             string? remoteId = RemoteId, string reportedPath = ReportedPath)
             => new ImportCore(
-                    new StubReportedRoots(WhisparrRoot),
+                    InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), Gate),
@@ -254,12 +254,6 @@ public sealed class ImportCoreIdempotencyTests
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
-    }
-
-    private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
-    {
-        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 
     private sealed class StubPaths : IImportPathPort

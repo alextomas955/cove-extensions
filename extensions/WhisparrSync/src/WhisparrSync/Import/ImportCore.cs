@@ -9,7 +9,7 @@ namespace WhisparrSync.Import;
 // Both ingest channels enter here, and this is the only place a file becomes a library item, so the
 // classification, the refusals and the bookkeeping have one writer.
 internal sealed class ImportCore(
-    IReportedRootPort reportedRoots,
+    ReportedRootPort reportedRoots,
     ICoveLibraryPort library,
     ImportFilesystem filesystem,
     OptionsWriting writing,

@@ -1,5 +1,4 @@
 using WhisparrSync.Addressing;
-using WhisparrSync.Import;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -11,16 +10,5 @@ internal sealed class CountingSampleFiles(SampleFile? answer) : ISampleFilePort
     {
         Reads++;
         return Task.FromResult(answer);
-    }
-}
-
-internal sealed class CountingInstanceRoots(IReadOnlyList<string> roots) : IReportedRootPort
-{
-    public int Reads { get; private set; }
-
-    public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-    {
-        Reads++;
-        return Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 }

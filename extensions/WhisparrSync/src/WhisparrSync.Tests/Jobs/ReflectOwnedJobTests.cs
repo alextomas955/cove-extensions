@@ -10,6 +10,7 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 using MonitorIdentity = WhisparrSync.Monitoring.IdentityResolution;
 
 namespace WhisparrSync.Tests.Jobs;
@@ -109,7 +110,7 @@ public sealed class ReflectOwnedJobTests
                     attaches++;
                     return Task.FromResult(true);
                 }),
-            new UnreadableRoots(),
+            UnreadableRoots(),
             TestContext.Current.CancellationToken,
             "/library/one");
 
@@ -216,12 +217,12 @@ public sealed class ReflectOwnedJobTests
         Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
         CancellationToken ct,
         params string[] folders)
-        => RunAsync(batch, aiming, new NoDeclaredRoots(), ct, folders);
+        => RunAsync(batch, aiming, InstanceRoots.Of(), ct, folders);
 
     private static async Task<ReflectOwnedRun> RunAsync(
         ReflectOwnedBatch batch,
         Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
-        IReportedRootPort roots,
+        ReportedRootPort roots,
         CancellationToken ct,
         params string[] folders)
     {
@@ -275,15 +276,11 @@ public sealed class ReflectOwnedJobTests
             => throw new NotSupportedException("This case is about the folder loop.");
     }
 
-    private sealed class NoDeclaredRoots : IReportedRootPort
+    // An instance that answers nothing at all, so the roots it declares cannot be established.
+    private static ReportedRootPort UnreadableRoots()
     {
-        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<string>?>([]);
-    }
-
-    private sealed class UnreadableRoots : IReportedRootPort
-    {
-        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<string>?>(null);
+        var instance = new RecordingWhisparrClient();
+        instance.Unreachable.Add(nameof(IWhisparrClient.ReadRootFoldersAsync));
+        return InstanceRoots.ReadFrom(instance);
     }
 }

@@ -512,7 +512,7 @@ public sealed class BackgroundLifecycleTests
             },
             gate,
             new ImportCore(
-                new CountingInstanceRoots(["/data"]),
+                InstanceRoots.Of("/data"),
                 library,
                 new ImportFilesystem(new PresentPaths(), new InMemoryTreeLinks()),
                 new OptionsWriting(options, gate),

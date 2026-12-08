@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -62,7 +61,7 @@ public sealed class FolderAgreementMappingTests
         Assert.Null(addressed.Refusal);
         Assert.Equal("/mnt/media/Blue Harbor", addressed.InstancePath);
         Assert.Equal(["/mnt/media/Blue Harbor/scene.mp4"], addressed.Tried);
-        Assert.Equal(0, declared.Reads);
+        Assert.Equal(0, declared.Reads());
     }
 
     [Fact]
@@ -96,7 +95,7 @@ public sealed class FolderAgreementMappingTests
     {
         var options = await StoringAsync("/mnt/media");
         var cache = new FolderAgreementCache(TimeProvider.System);
-        var declared = new CountingInstanceRoots(["/data"]);
+        var declared = InstanceRoots.Declaring("/data");
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, HoldingNothing);
         var mapped = await Port(options, declared, cache)
             .AddressAsync(Target(handler), CoveRoot + "/Blue Harbor", TestCt);
@@ -110,7 +109,7 @@ public sealed class FolderAgreementMappingTests
             .AddressAsync(Target(unmapped), CoveRoot + "/Blue Harbor", TestCt);
 
         Assert.Equal("/data/Blue Harbor", addressed.InstancePath);
-        Assert.Equal(1, declared.Reads);
+        Assert.Equal(1, declared.Reads());
     }
 
     [Fact]
@@ -118,7 +117,7 @@ public sealed class FolderAgreementMappingTests
     {
         var options = await StoringAsync("/mnt/media");
         var cache = new FolderAgreementCache(TimeProvider.System);
-        var declared = new CountingInstanceRoots(["/data"]);
+        var declared = InstanceRoots.Declaring("/data");
         var first = BodyRecordingHandler.Answering(HttpStatusCode.OK, HoldingTheSample);
         var mapped = await Port(options, declared, cache)
             .AddressAsync(Target(first), CoveRoot + "/Blue Harbor", TestCt);
@@ -147,7 +146,7 @@ public sealed class FolderAgreementMappingTests
     {
         var options = await StoringAsync("/mnt/media");
         var cache = new FolderAgreementCache(TimeProvider.System);
-        var declared = new CountingInstanceRoots(["/data"]);
+        var declared = InstanceRoots.Declaring("/data");
         var first = BodyRecordingHandler.Answering(HttpStatusCode.OK, HoldingTheSample);
         var mapped = await Port(options, declared, cache).AddressAsync(
             Target(first, new Uri(firstAddress)),
@@ -172,7 +171,7 @@ public sealed class FolderAgreementMappingTests
     {
         var options = await StoringAsync("/mnt/media");
         var cache = new FolderAgreementCache(TimeProvider.System);
-        var declared = new CountingInstanceRoots(["/data"]);
+        var declared = InstanceRoots.Declaring("/data");
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, HoldingTheSample);
         await Port(options, declared, cache).AddressAsync(
             Target(handler, new Uri("http://proxy:443/whisparr-a")),
@@ -195,7 +194,7 @@ public sealed class FolderAgreementMappingTests
     {
         var options = await StoringAsync(null);
         var cache = new FolderAgreementCache(TimeProvider.System);
-        var declared = new CountingInstanceRoots(["/data"]);
+        var declared = InstanceRoots.Declaring("/data");
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, HoldingTheSample);
         var saved = await Port(options, declared, cache)
             .AddressAsync(Target(handler), CoveRoot, "/mnt/media/", TestCt);
@@ -218,7 +217,7 @@ public sealed class FolderAgreementMappingTests
         var store = new FakeStore();
         var options = new OptionsStore(store);
         await options.SaveAsync(Mapping("/mnt/media"), TestCt);
-        var declared = new CountingInstanceRoots(["/data"]);
+        var declared = InstanceRoots.Declaring("/data");
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, HoldingTheSample);
         var port = Port(options, declared);
         var target = Target(handler);
@@ -230,7 +229,7 @@ public sealed class FolderAgreementMappingTests
         }
 
         Assert.Equal(1, Probes(handler));
-        Assert.Equal(0, declared.Reads);
+        Assert.Equal(0, declared.Reads());
         Assert.Equal(1, store.GetKeys.Count(key => key == OptionsStore.Key));
     }
 
@@ -243,11 +242,11 @@ public sealed class FolderAgreementMappingTests
             TestWhisparrClient.Over(handler));
 
     private static FolderAddressPort Port(
-        OptionsStore options, IReportedRootPort declared, FolderAgreementCache? cache = null)
+        OptionsStore options, RecordingWhisparrClient declared, FolderAgreementCache? cache = null)
         => new FolderAddressPort(
             new CountingSampleFiles(new SampleFile(Sample, SampleSize)),
             new RecordingLibrary(reached: true, [CoveRoot]),
-            declared,
+            InstanceRoots.ReadFrom(declared),
             options,
             cache ?? new FolderAgreementCache(TimeProvider.System),
             NullLogger.Instance);
@@ -274,7 +273,7 @@ public sealed class FolderAgreementMappingTests
         => handler.Targets.Count(sent => sent.Contains("filesystem", StringComparison.Ordinal));
 
     private static async Task<(FolderAddressPort Port, BodyRecordingHandler Handler,
-        CountingInstanceRoots Declared)> OverMappingAsync(string listing, string mapping)
+        RecordingWhisparrClient Declared)> OverMappingAsync(string listing, string mapping)
     {
         var options = new OptionsStore(new FakeStore());
         await options.SaveAsync(
@@ -288,7 +287,7 @@ public sealed class FolderAgreementMappingTests
             },
             TestContext.Current.CancellationToken);
 
-        var declared = new CountingInstanceRoots(["/data"]);
+        var declared = InstanceRoots.Declaring("/data");
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, listing);
         return (Port(options, declared), handler, declared);
     }

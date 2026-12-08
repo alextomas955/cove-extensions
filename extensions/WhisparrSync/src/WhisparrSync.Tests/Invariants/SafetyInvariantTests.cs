@@ -401,7 +401,7 @@ public sealed class SafetyInvariantTests
 
         private readonly OptionsStore _options;
         private readonly FollowUpScanCoalescer _followUp;
-        private readonly IReportedRootPort _reportedRoots;
+        private readonly ReportedRootPort _reportedRoots;
         private readonly ICredentialPort _credentials =
             new RecordingCredentialPort().Holding(Address, ApiKey);
 

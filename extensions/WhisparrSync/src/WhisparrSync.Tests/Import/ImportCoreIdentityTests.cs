@@ -157,7 +157,7 @@ public sealed class ImportCoreIdentityTests
             MetadataSource source = MetadataSource.StashDb,
             string? remoteId = RemoteId)
             => new ImportCore(
-                    new StubReportedRoots(WhisparrRoot),
+                    InstanceRoots.Of(WhisparrRoot),
                     Library,
                     new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                     new OptionsWriting(new OptionsStore(Store), new OptionsWriteGate()),
@@ -168,12 +168,6 @@ public sealed class ImportCoreIdentityTests
                     new ImportCandidate(
                         source, ReportedPath, ReportedSize, remoteId),
                     TestContext.Current.CancellationToken);
-    }
-
-    private sealed class StubReportedRoots(params string[] roots) : IReportedRootPort
-    {
-        public Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
-            => Task.FromResult<IReadOnlyList<string>?>(roots);
     }
 
     private sealed class StubPaths : IImportPathPort

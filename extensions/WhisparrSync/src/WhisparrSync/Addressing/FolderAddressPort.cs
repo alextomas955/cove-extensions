@@ -60,7 +60,7 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
 internal sealed class FolderAddressPort(
     ISampleFilePort samples,
     ICoveLibraryPort library,
-    IReportedRootPort instanceRoots,
+    ReportedRootPort instanceRoots,
     OptionsStore options,
     FolderAgreementCache cache,
     ILogger log) : IFolderAddressPort
