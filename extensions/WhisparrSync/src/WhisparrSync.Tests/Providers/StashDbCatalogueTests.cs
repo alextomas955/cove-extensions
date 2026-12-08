@@ -61,17 +61,6 @@ public sealed class StashDbCatalogueTests
         Assert.NotEqual(served.GetProperty("scenes").GetArrayLength(), size);
     }
 
-    // No size rather than zero, which reads as a catalogue that lists nothing. A refusal is the
-    // provider's own answer, so a second attempt collects the same one.
-    [Fact]
-    public async Task ASizeReadOverARefusedCredentialAnswersNoSizeAndIsSentOnce()
-    {
-        var (catalogue, handler) = CatalogueAnswering((HttpStatusCode.Unauthorized, "{}"));
-
-        Assert.Null(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt));
-        Assert.Single(handler.Requests);
-    }
-
     [Fact]
     public async Task ASizeReadOverARefusalInsideASuccessStatusAnswersNoSizeAndIsSentOnce()
     {
@@ -96,6 +85,8 @@ public sealed class StashDbCatalogueTests
         Assert.Equal(2, handler.Requests.Count);
     }
 
+    // No size rather than zero, which reads as a catalogue that lists nothing. A refusal is the
+    // provider's own answer, so a second attempt collects the same one.
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized)]
     [InlineData(HttpStatusCode.Forbidden)]
