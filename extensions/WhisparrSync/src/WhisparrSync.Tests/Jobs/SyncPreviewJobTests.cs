@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -51,6 +52,38 @@ public sealed class SyncPreviewJobTests
         Assert.Equal(2, instance.Asked.Count);
         Assert.Equal(SyncPreviewJob.ChunkSize, instance.Asked[0].Count);
         Assert.Equal(3, instance.Asked[1].Count);
+    }
+
+    // The transport refuses an answer past its read bound outright rather than truncating it, so a
+    // batch whose every identifier is held could answer nothing at all, and the count would fail on
+    // a library that is simply already synced. Each answered row is the one a real instance sent.
+    [Fact]
+    public async Task AFullBatchOfHeldScenesIsReadWithinTheTransportBound()
+    {
+        var identifiers = Identifiers(SyncPreviewJob.ChunkSize);
+        var recorded = JsonNode.Parse(ProbeFixtures.Read(RecordedMovie))!["response"]![0]!;
+        var rows = new JsonArray([.. identifiers.Select(id =>
+        {
+            var row = recorded.DeepClone().AsObject();
+            row["foreignId"] = id;
+            row["stashId"] = id;
+            return (JsonNode)row;
+        })]);
+        var reading = TestWhisparrClient.Over(
+            BodyRecordingHandler.Answering(HttpStatusCode.OK, rows.ToJsonString()));
+        await using var provider = Scopes(
+            StubLibraryIdentities.OfScenes(identifiers, UnidentifiedScenes),
+            new SyncPreviewCache(TimeProvider.System));
+
+        var counted = await SyncPreviewJob.RunAsync(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            (_, _) => Task.FromResult<SyncPreviewAiming?>(
+                new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, reading.ReadHeldSceneCardsAsync)),
+            NullLogger.Instance,
+            TestCt);
+
+        Assert.NotNull(counted);
+        Assert.Equal(identifiers.Count, counted.AlreadyThere);
     }
 
     // A partial count written to the slot would be answered to the page as a complete one, and the
@@ -193,6 +226,8 @@ public sealed class SyncPreviewJobTests
     }
 
     private const string InstanceKey = "http://whisparr:6969";
+
+    private const string RecordedMovie = "whisparr-v5-5.0.0.320-movie-by-stashid.json";
 
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
