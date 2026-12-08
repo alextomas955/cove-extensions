@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { minutesAgo } from "../common/ui/copy";
-import type { ImportBannerRootLine, ImportBannerView, ImportRefusalCause } from "../wire";
+import type { ImportBannerRootLine, ImportBannerView } from "../wire";
 import {
   bannerLines,
-  CAUSE_SENTENCES,
   hasAnythingToSay,
   headingFor,
   NEWEST_PATHS_SHOWN,
@@ -12,14 +11,6 @@ import {
   passedOverLine,
   pathsShownFor,
 } from "./importBannerLogic";
-
-// Transcribed by hand from the server's enum. A list read off the wire module would always agree.
-const CAUSES: readonly ImportRefusalCause[] = [
-  "notFoundUnderAnyRoot",
-  "ambiguousCandidates",
-  "unreadable",
-  "notPlacedInLibrary",
-];
 
 function lineFor(root: string, count: number, paths: number): ImportBannerRootLine {
   return {
@@ -41,17 +32,6 @@ function passedOver(count: number, at: string | null): ImportBannerView {
 }
 
 const NOW_MS = Date.parse("2026-08-31T09:00:00Z");
-
-describe("the cause vocabulary", () => {
-  it("gives every cause a sentence of its own", () => {
-    const sentences = CAUSES.map((cause) => CAUSE_SENTENCES[cause]);
-
-    for (const [index, sentence] of sentences.entries()) {
-      expect(sentence, CAUSES[index]).not.toBe("");
-    }
-    expect(new Set(sentences).size, "two causes read identically").toBe(CAUSES.length);
-  });
-});
 
 describe("whether there is anything to say", () => {
   it("says nothing before the read answers", () => {

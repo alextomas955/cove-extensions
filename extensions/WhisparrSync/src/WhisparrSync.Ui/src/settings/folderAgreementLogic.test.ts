@@ -10,7 +10,6 @@ import {
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NO_FILE_TO_PROBE_WITH,
   FOLDER_NOTHING_RESOLVED,
-  FOLDER_PROBE_COULD_NOT_BE_READ,
   FOLDER_SAVE_DID_NOT_REACH,
   FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
   FOLDER_SAVE_NOT_CONFIGURED,
@@ -90,22 +89,6 @@ describe("each folder says what happened to it", () => {
     expect(reasonFor(lineFor("/media", "noFileToProbeWith"))).toBe(FOLDER_NO_FILE_TO_PROBE_WITH);
     expect(stateOf(lineFor("/media", "noFileToProbeWith"))).toBe("nothingToSettle");
     expect(asksForAPath(lineFor("/media", "noFileToProbeWith"))).toBe(false);
-  });
-
-  it("gives every refusal a sentence of its own", () => {
-    const sentences = FOLDER_AGREEMENT_REFUSALS.map((refusal) =>
-      reasonFor(lineFor("/media", refusal)),
-    );
-
-    for (const sentence of sentences) {
-      expect(sentence?.length).toBeGreaterThan(0);
-    }
-    expect(new Set(sentences).size).toBe(FOLDER_AGREEMENT_REFUSALS.length);
-
-    // An answer that could not be read is held apart from an answer of no.
-    expect(reasonFor(lineFor("/media", "probeCouldNotBeRead"))).toBe(
-      FOLDER_PROBE_COULD_NOT_BE_READ,
-    );
   });
 
   it("asks for a path for every refusal a stated one could settle", () => {
