@@ -31,7 +31,7 @@ internal static class BindingServices
         services.AddSingleton<SyncPreviewCache>(_ => null!);
         services.AddSingleton<ICredentialPort>(_ => null!);
         services.AddSingleton<ICallbackSecretPort>(_ => null!);
-        services.AddSingleton<IWhisparrNotificationPort>(_ => null!);
+        services.AddSingleton<NotificationPort>(_ => null!);
         services.AddSingleton<ProviderEndpointPort>(_ => null!);
         services.AddSingleton<MissingPagePlanner>(_ => null!);
         services.AddSingleton<OptionsStore>(_ => null!);

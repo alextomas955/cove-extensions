@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -19,6 +21,8 @@ public sealed class CallbackOutboundPairTests
     private const string MovedKey = "8d5d8d5d8d5d8d5d8d5d8d5d8d5d8d5d";
     private const string ExtensionId = "com.alextomas955.whisparrsync";
     private const string CoveOrigin = "http://cove.example:8080";
+    private const string CallbackAddress =
+        "http://cove.example:8080/api/extensions/com.alextomas955.whisparrsync/callback";
 
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -27,16 +31,18 @@ public sealed class CallbackOutboundPairTests
     [Fact]
     public async Task TheRegistrationBindsToTheAddressHeldBesideTheKeyItSends()
     {
-        var notifications = new RecordingNotificationPort();
+        var instance = new Instance();
         var credentials = new RecordingCredentialPort()
             .Holding(MovedAddress, MovedKey);
 
-        await RegisterCallbackAsync(credentials, notifications);
+        await RegisterCallbackAsync(credentials, instance);
 
-        var sent = Assert.Single(notifications.Registrations);
-        Assert.True(ConnectionTester.IsSameAddress(
-            MovedAddress, sent.Binding.BaseAddress.ToString()));
-        Assert.Equal(MovedKey, sent.Binding.ApiKey);
+        Assert.Contains(nameof(IWhisparrClient.CreateNotificationAsync), instance.Client.Verbs);
+        Assert.All(instance.Factory.Bindings, sent =>
+        {
+            Assert.Equal(new Uri("http://whisparr-elsewhere:6969/"), sent.BaseAddress);
+            Assert.Equal(MovedKey, sent.ApiKey);
+        });
     }
 
     // The row is the only source of the address. The stored blob names one here, so a registration
@@ -44,41 +50,41 @@ public sealed class CallbackOutboundPairTests
     [Fact]
     public async Task ARowCarryingNoAddressRegistersNothing()
     {
-        var notifications = new RecordingNotificationPort();
+        var instance = new Instance();
         var credentials = new RecordingCredentialPort().Holding(MovedKey);
 
-        await RegisterCallbackAsync(credentials, notifications);
+        await RegisterCallbackAsync(credentials, instance);
 
-        Assert.Empty(notifications.Registrations);
+        Assert.Empty(instance.Client.Verbs);
     }
 
     [Fact]
     public async Task AConnectionWithNoKeyNamesTheKeyAndRegistersNothing()
     {
-        var notifications = new RecordingNotificationPort();
+        var instance = new Instance();
 
         var view = await RegisterCallbackAsync(
             new RecordingCredentialPort().HoldingAddressOnly(StoredAddress),
-            notifications);
+            instance);
 
         Assert.Equal(ConnectionSetting.ApiKey, view.MissingSetting);
-        Assert.Empty(notifications.Registrations);
+        Assert.Empty(instance.Client.Verbs);
     }
 
     [Fact]
     public async Task TheRegisteredAddressCarriesNoneOfTheCredentialsTheEditedOneDid()
     {
-        var notifications = new RecordingNotificationPort();
+        var instance = new Instance();
         var credentials = new RecordingCredentialPort()
             .Holding(MovedAddress, MovedKey);
 
         await RegisterCallbackAsync(
-            credentials, notifications, "http://someone:hunter2@cove.example:8080");
+            credentials, instance, "http://someone:hunter2@cove.example:8080");
 
-        var sent = Assert.Single(notifications.Registrations);
-        Assert.StartsWith("http://cove.example:8080/", sent.CallbackAddress, StringComparison.Ordinal);
-        Assert.DoesNotContain("someone", sent.CallbackAddress, StringComparison.Ordinal);
-        Assert.DoesNotContain("hunter2", sent.CallbackAddress, StringComparison.Ordinal);
+        var created = Assert.Single(
+            instance.Client.Notifications,
+            call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync));
+        Assert.Equal(CallbackAddress, UrlFieldOf(created.Body!));
     }
 
     // The registration round trip is the longest window another writer of this record has. A save
@@ -90,11 +96,15 @@ public sealed class CallbackOutboundPairTests
         var options = new OptionsStore(new FakeStore());
         var credentials = new RecordingCredentialPort()
             .Holding(StoredAddress, MovedKey);
-        var notifications = new MovingNotificationPort(credentials);
+        var instance = new Instance(_ =>
+        {
+            credentials.Holding(MovedAddress, MovedKey);
+            return Task.CompletedTask;
+        });
 
-        await RegisterCallbackAsync(credentials, notifications, options: options);
+        await RegisterCallbackAsync(credentials, instance, options: options);
 
-        Assert.Single(notifications.Registrations);
+        Assert.Contains(nameof(IWhisparrClient.CreateNotificationAsync), instance.Client.Verbs);
         var stored = (await options.LoadAsync(TestCt)).Connection;
         Assert.Equal(RegistrationStatus.NotCheckedYet, stored!.CallbackRegistration);
     }
@@ -107,7 +117,7 @@ public sealed class CallbackOutboundPairTests
         var credentials = new RecordingCredentialPort()
             .Holding(StoredAddress, MovedKey);
 
-        await RegisterCallbackAsync(credentials, new RecordingNotificationPort(), options: options);
+        await RegisterCallbackAsync(credentials, new Instance(), options: options);
 
         var stored = (await options.LoadAsync(TestCt)).Connection;
         Assert.Equal(RegistrationStatus.Registered, stored!.CallbackRegistration);
@@ -115,7 +125,7 @@ public sealed class CallbackOutboundPairTests
 
     private static async Task<CallbackView> RegisterCallbackAsync(
         ICredentialPort credentials,
-        IWhisparrNotificationPort notifications,
+        Instance instance,
         string? editedAddress = null,
         OptionsStore? options = null)
     {
@@ -140,7 +150,7 @@ public sealed class CallbackOutboundPairTests
                 new CallbackRegistering(
                     gate,
                     credentials,
-                    notifications,
+                    new NotificationPort(instance.Factory, NullLogger.Instance),
                     registrations),
                 TestCt));
     }
@@ -149,44 +159,24 @@ public sealed class CallbackOutboundPairTests
         => Assert.IsType<CallbackView>(
             Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(result)).Value);
 
-    // Moves the stored address while the registration is in flight, as a settings save committed in
-    // that window does.
-    private sealed class MovingNotificationPort(RecordingCredentialPort credentials)
-        : IWhisparrNotificationPort
-    {
-        private readonly RecordingNotificationPort _inner = new();
+    private static string? UrlFieldOf(JsonNode body)
+        => body["fields"]!.AsArray()
+            .Single(field => field!["name"]!.GetValue<string>() == "url")!["value"]!
+            .GetValue<string>();
 
-        public IReadOnlyList<(WhisparrBinding Binding, string CallbackAddress, string Secret)>
-            Registrations => _inner.Registrations;
-
-        public Task<CallbackRegistrationOutcome> RegisterAsync(
-            WhisparrBinding binding, string callbackAddress, string secret, CancellationToken ct)
-        {
-            credentials.Holding(MovedAddress, MovedKey);
-            return _inner.RegisterAsync(binding, callbackAddress, secret, ct);
-        }
-
-        public Task<CallbackRegistrationOutcome> ReadAsync(
-            WhisparrBinding binding, CancellationToken ct) => throw new NotSupportedException();
-    }
-
-    // Records the pair and the secret each registration carried, so a case can say which instance
+    // The factory records the pair each registration was bound to, so a case can say which instance
     // the secret was written into.
-    private sealed class RecordingNotificationPort : IWhisparrNotificationPort
+    private sealed class Instance
     {
-        public List<(WhisparrBinding Binding, string CallbackAddress, string Secret)> Registrations { get; } = [];
-
-        public Task<CallbackRegistrationOutcome> RegisterAsync(
-            WhisparrBinding binding, string callbackAddress, string secret, CancellationToken ct)
+        public Instance(Func<CancellationToken, Task>? duringCreate = null)
         {
-            ArgumentNullException.ThrowIfNull(binding);
-            Registrations.Add((binding, callbackAddress, secret));
-            return Task.FromResult(
-                new CallbackRegistrationOutcome(
-                    RegistrationStatus.Registered, callbackAddress, Created: true, Refusal: null));
+            Client = new RecordingWhisparrClient().TakingARegistrationOf(CallbackAddress);
+            Factory = new FixedInstanceFactory(
+                duringCreate is null ? Client : new CreateInFlightClient(Client, duringCreate));
         }
 
-        public Task<CallbackRegistrationOutcome> ReadAsync(
-            WhisparrBinding binding, CancellationToken ct) => throw new NotSupportedException();
+        public RecordingWhisparrClient Client { get; }
+
+        public FixedInstanceFactory Factory { get; }
     }
 }

@@ -22,5 +22,5 @@ internal sealed record CallbackAddressing(
 internal sealed record CallbackRegistering(
     OptionsWriteGate Gate,
     ICredentialPort Credentials,
-    IWhisparrNotificationPort Notifications,
+    NotificationPort Notifications,
     RegistrationGate Registrations);

@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -154,7 +155,7 @@ public sealed class SettingsEndpointTests
             options,
             gate,
             credentials,
-            new DeliveringNotificationPort(options, gate, CallbackSecretPosition.Address));
+            DeliveringDuringTheCreate(options, gate, CallbackSecretPosition.Address));
 
         // The blob first, then the answer: a handler that stored both and still answered from its
         // pre-network local would pass an answer-first assertion for the wrong reason.
@@ -187,7 +188,7 @@ public sealed class SettingsEndpointTests
             options,
             gate,
             new RecordingCredentialPort().Holding(StoredAddress, StoredKey),
-            new DeliveringNotificationPort(options, gate, CallbackSecretPosition.OutOfBand),
+            DeliveringDuringTheCreate(options, gate, CallbackSecretPosition.OutOfBand),
             wouldLockDown);
 
         Assert.Equal(registrationIsSafe, view.RegistrationIsSafe);
@@ -230,7 +231,7 @@ public sealed class SettingsEndpointTests
         OptionsStore options,
         OptionsWriteGate gate,
         RecordingCredentialPort credentials,
-        IWhisparrNotificationPort notifications,
+        NotificationPort notifications,
         bool wouldLockDown = false)
         => ValueOf<CallbackView>(
             await global::WhisparrSync.WhisparrSync.RegisterCallbackAsync(
@@ -249,6 +250,20 @@ public sealed class SettingsEndpointTests
                     notifications,
                     new RegistrationGate()),
                 TestCt));
+
+    // Commits the production secret-position write while the create is in flight, which is what a
+    // delivery arriving mid-registration does. The competing write is the real one, so it lands on
+    // the same connection record a delivery lands on.
+    private static NotificationPort DeliveringDuringTheCreate(
+        OptionsStore options, OptionsWriteGate gate, CallbackSecretPosition position)
+        => new(
+            new FixedInstanceFactory(
+                new CreateInFlightClient(
+                    new RecordingWhisparrClient().TakingARegistrationOf(
+                        CoveOrigin + "/api/extensions/" + ExtensionId + "/callback"),
+                    ct => global::WhisparrSync.WhisparrSync.RecordSecretPositionAsync(
+                        options, gate, position, ct))),
+            NullLogger.Instance);
 
     // A connection that has been tested once.
     private static async Task<(FakeStore Store, OptionsStore Options)> SeededAsync()

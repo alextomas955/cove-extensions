@@ -19,23 +19,7 @@ public sealed record CallbackRegistrationOutcome(
     string? Refusal);
 
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
-public interface IWhisparrNotificationPort
-{
-    /// <summary>Registers <paramref name="callbackAddress"/>, creating or updating in place.</summary>
-    /// <remarks>
-    /// The secret travels in a request header the registration sets, never in the address. The
-    /// binding is a parameter rather than held state: the connection is a stored setting, so an
-    /// instance obtained ahead of the call would be one bound before that setting was read.
-    /// </remarks>
-    Task<CallbackRegistrationOutcome> RegisterAsync(
-        WhisparrBinding binding, string callbackAddress, string secret, CancellationToken ct);
-
-    /// <summary>Whether the instance holds this extension's registration, as it answers now.</summary>
-    Task<CallbackRegistrationOutcome> ReadAsync(WhisparrBinding binding, CancellationToken ct);
-}
-
 internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogger log)
-    : IWhisparrNotificationPort
 {
     // The registration is found again by this name alone, so changing it leaves the old registration
     // in place and delivering, and creates a second. The instance does not refuse a second entry
@@ -66,6 +50,10 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         => flag.Contains("health", StringComparison.OrdinalIgnoreCase)
             || flag.Contains("applicationupdate", StringComparison.OrdinalIgnoreCase);
 
+    // Creates or updates in place. The secret travels in a request header the registration sets,
+    // never in the address. The binding is a parameter rather than held state: the connection is a
+    // stored setting, so an instance obtained ahead of the call would be one bound before that
+    // setting was read.
     public async Task<CallbackRegistrationOutcome> RegisterAsync(
         WhisparrBinding binding, string callbackAddress, string secret, CancellationToken ct)
     {
@@ -113,6 +101,7 @@ internal sealed class NotificationPort(IWhisparrInstanceFactory instances, ILogg
         };
     }
 
+    // Whether the instance holds this extension's registration, as it answers now.
     public async Task<CallbackRegistrationOutcome> ReadAsync(
         WhisparrBinding binding, CancellationToken ct)
     {

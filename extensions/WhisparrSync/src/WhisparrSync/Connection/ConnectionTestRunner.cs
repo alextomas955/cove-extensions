@@ -31,7 +31,7 @@ internal sealed class ConnectionTestRunner(
     OptionsStore options,
     OptionsWriteGate gate,
     ICredentialPort credentials,
-    IWhisparrNotificationPort notifications,
+    NotificationPort notifications,
     TimeProvider clock,
     ILogger<ConnectionTestRunner> log) : IConnectionTestRunner
 {

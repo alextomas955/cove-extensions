@@ -235,7 +235,11 @@ public sealed class RefusalBeforeRequestTests
             options,
             new OptionsWriteGate(),
             credentials,
-            ReadingNotificationPort.Answering(RegistrationStatus.Registered),
+            new NotificationPort(
+                new FixedInstanceFactory(new RecordingWhisparrClient().Answering(
+                    nameof(IWhisparrClient.ListNotificationsAsync),
+                    RecordingWhisparrClient.Json(200, "[]"))),
+                NullLogger.Instance),
             TimeProvider.System,
             NullLogger<ConnectionTestRunner>.Instance);
     }

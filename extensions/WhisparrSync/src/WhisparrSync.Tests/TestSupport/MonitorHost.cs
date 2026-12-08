@@ -303,9 +303,9 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICallbackSecretPort>(new MintedSecretPort());
         builder.Services.AddSingleton<IHostLockdownPort>(new NoLockdown());
-        builder.Services.AddSingleton<IWhisparrNotificationPort>(
-            new DeliveringNotificationPort(
-                options, host._writeGate, CallbackSecretPosition.OutOfBand));
+        builder.Services.AddSingleton(
+            services => new NotificationPort(
+                services.GetRequiredService<IWhisparrInstanceFactory>(), NullLogger.Instance));
         builder.Services.AddSingleton(new RegistrationGate());
 
         // The bundles the route lambdas take. Built from the same instances registered above, so a
@@ -339,7 +339,7 @@ internal sealed class MonitorHost : IAsyncDisposable
             services => new CallbackRegistering(
                 host._writeGate,
                 credentials,
-                services.GetRequiredService<IWhisparrNotificationPort>(),
+                services.GetRequiredService<NotificationPort>(),
                 services.GetRequiredService<RegistrationGate>()));
 
         host._app = builder.Build();

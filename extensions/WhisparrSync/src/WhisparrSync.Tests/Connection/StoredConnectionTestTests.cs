@@ -17,6 +17,9 @@ public sealed class StoredConnectionTestTests
     private static readonly DateTimeOffset Verified = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
+    private static readonly string Registered = RegisteringInstance.ListHolding(
+        "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback");
+
     [Fact]
     public async Task ASuccessfulStoredTestRecordsTheVersionAndWhenItWasVerified()
     {
@@ -199,7 +202,7 @@ public sealed class StoredConnectionTestTests
                 options,
                 gate,
                 KeyPort(),
-                ReadingNotificationPort.Answering(RegistrationStatus.Registered),
+                new NotificationPort(Listing(Registered), NullLogger.Instance),
                 new FixedClock(Now),
                 NullLogger<ConnectionTestRunner>.Instance)
             .TestStoredAsync(TestCt);
@@ -286,12 +289,12 @@ public sealed class StoredConnectionTestTests
     {
         var options = await SeededAsync(
             "5.0.0.320", Verified, Verified, registration: RegistrationStatus.Registered);
-        var notifications = ReadingNotificationPort.Answering(RegistrationStatus.NotRegistered);
+        var instance = Listing("[]");
 
-        await NewRunner(RecordingConnectionTester.Connected("5.0.0.320"), options, KeyPort(), notifications)
+        await NewRunner(RecordingConnectionTester.Connected("5.0.0.320"), options, KeyPort(), instance)
             .TestStoredAsync(TestCt);
 
-        Assert.Equal(new Uri(StoredAddress + "/"), Assert.Single(notifications.Reads).BaseAddress);
+        Assert.Equal(new Uri(StoredAddress + "/"), Assert.Single(instance.Bindings).BaseAddress);
         var stored = await ConnectionAsync(options);
         Assert.Equal(RegistrationStatus.NotRegistered, stored.CallbackRegistration);
     }
@@ -305,7 +308,7 @@ public sealed class StoredConnectionTestTests
                 RecordingConnectionTester.Connected("5.0.0.320"),
                 options,
                 KeyPort(),
-                ReadingNotificationPort.Answering(RegistrationStatus.Registered))
+                Listing(Registered))
             .TestStoredAsync(TestCt);
 
         var stored = await ConnectionAsync(options);
@@ -319,12 +322,12 @@ public sealed class StoredConnectionTestTests
     {
         var options = await SeededAsync(
             "5.0.0.320", Verified, Verified, registration: RegistrationStatus.Registered);
-        var notifications = ReadingNotificationPort.Answering(RegistrationStatus.NotRegistered);
+        var instance = Listing("[]");
 
-        await NewRunner(RecordingConnectionTester.KeyRejected(), options, KeyPort(), notifications)
+        await NewRunner(RecordingConnectionTester.KeyRejected(), options, KeyPort(), instance)
             .TestStoredAsync(TestCt);
 
-        Assert.Empty(notifications.Reads);
+        Assert.Empty(instance.Bindings);
         var stored = await ConnectionAsync(options);
         Assert.Equal(RegistrationStatus.Registered, stored.CallbackRegistration);
     }
@@ -342,7 +345,7 @@ public sealed class StoredConnectionTestTests
                 RecordingConnectionTester.Connected("5.0.0.320"),
                 options,
                 KeyPort(),
-                ReadingNotificationPort.Unreachable(),
+                ListingNothing(),
                 log)
             .TestStoredAsync(TestCt);
 
@@ -366,7 +369,7 @@ public sealed class StoredConnectionTestTests
                 RecordingConnectionTester.Connected("5.0.0.320"),
                 options,
                 KeyPort(),
-                ReadingNotificationPort.Answering(RegistrationStatus.Registered),
+                Listing(Registered),
                 log)
             .TestStoredAsync(TestCt);
 
@@ -420,16 +423,29 @@ public sealed class StoredConnectionTestTests
         IWhisparrConnectionTester tester,
         OptionsStore options,
         ICredentialPort credentials,
-        IWhisparrNotificationPort? notifications = null,
+        FixedInstanceFactory? instance = null,
         ILogger<ConnectionTestRunner>? log = null)
         => new(
             tester,
             options,
             new OptionsWriteGate(),
             credentials,
-            notifications ?? ReadingNotificationPort.Answering(RegistrationStatus.Registered),
+            new NotificationPort(instance ?? Listing(Registered), NullLogger.Instance),
             new FixedClock(Now),
             log ?? NullLogger<ConnectionTestRunner>.Instance);
+
+    // An instance whose notification list answers the registration reading a stored test takes.
+    private static FixedInstanceFactory Listing(string list)
+        => new(new RecordingWhisparrClient().Answering(
+            nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(200, list)));
+
+    // The one failure a registration read may raise: no whole answer arrived.
+    private static FixedInstanceFactory ListingNothing()
+    {
+        var client = new RecordingWhisparrClient();
+        client.Unreachable.Add(nameof(IWhisparrClient.ListNotificationsAsync));
+        return new FixedInstanceFactory(client);
+    }
 
     private static RecordingCredentialPort KeyPort()
         => new RecordingCredentialPort().Holding(StoredAddress, StoredKey);
