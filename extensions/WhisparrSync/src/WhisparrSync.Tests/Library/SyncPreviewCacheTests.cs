@@ -1,6 +1,7 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
 
@@ -16,7 +17,7 @@ public sealed class SyncPreviewCacheTests
     [Fact]
     public void ACountJustTakenIsAnsweredWithItsThreeNumbers()
     {
-        var clock = new SteppingClock(Start);
+        var clock = new MovableClock(Start);
         var cache = new SyncPreviewCache(clock);
 
         cache.Hold(Instance, Counted(5898, 4, 1648));
@@ -31,7 +32,7 @@ public sealed class SyncPreviewCacheTests
     [Fact]
     public void ACountInsideItsLifetimeIsStillAnswered()
     {
-        var clock = new SteppingClock(Start);
+        var clock = new MovableClock(Start);
         var cache = new SyncPreviewCache(clock);
         cache.Hold(Instance, Counted(1, 2, 3));
 
@@ -45,7 +46,7 @@ public sealed class SyncPreviewCacheTests
     [Fact]
     public void ACountPastItsLifetimeIsAnsweredByNothing()
     {
-        var clock = new SteppingClock(Start);
+        var clock = new MovableClock(Start);
         var cache = new SyncPreviewCache(clock);
         cache.Hold(Instance, Counted(1, 2, 3));
 
@@ -58,7 +59,7 @@ public sealed class SyncPreviewCacheTests
     [Fact]
     public void ACountIsAnsweredOnlyForTheInstanceItWasTakenAgainst()
     {
-        var cache = new SyncPreviewCache(new SteppingClock(Start));
+        var cache = new SyncPreviewCache(new MovableClock(Start));
 
         cache.Hold(Instance, Counted(1, 2, 3));
 
@@ -68,13 +69,4 @@ public sealed class SyncPreviewCacheTests
 
     private static SyncPreviewView Counted(int notYetThere, int alreadyThere, int skipped)
         => new(notYetThere, alreadyThere, skipped, 0, Start, MetadataSource.StashDb);
-
-    private sealed class SteppingClock(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset _now = start;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan by) => _now += by;
-    }
 }
