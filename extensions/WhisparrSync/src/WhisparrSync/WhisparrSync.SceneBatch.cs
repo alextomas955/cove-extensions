@@ -27,11 +27,6 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
     }
 
-    // The gate is re-checked in the first statement, because the host's permission filter is inert
-    // on a minimal-API endpoint and the manifest's declared permission only hides a button. The
-    // bound is applied before anything is encoded, so nothing is partially applied, and the refusal
-    // carries the bound so the browser can name the limit. An empty selection is refused rather
-    // than enqueued, because a run that does nothing still reads as work in the host's job list.
     // Exclusive, so two runs over overlapping selections cannot issue overlapping adds.
     internal Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> EnqueueSceneBatch(
         SceneBatchRequest request,
@@ -64,18 +59,13 @@ public sealed partial class WhisparrSync
             return new BadRequestProblem("MISSING_ENTITY_IDS", "The request named no videos.");
         }
 
-        var bound = BoundFor(verb);
-        if (coveIds.Length > bound)
-        {
-            return new BadRequestProblem(
+        if (SelectionRefusal(
+                coveIds.Length,
+                BoundFor(verb),
                 verb == SceneBatchVerb.Search ? "TOO_MANY_SEARCH_IDS" : "TOO_MANY_IDS",
-                $"The request named more than {bound} videos.",
-                bound);
-        }
-
-        if (coveIds.Length == 0)
+                "videos") is { } refused)
         {
-            return new BadRequestProblem("NOTHING_SELECTED", "The request named an empty selection.");
+            return refused;
         }
 
         var parameters = SceneBatchJob.Encode(verb, coveIds);
@@ -96,10 +86,9 @@ public sealed partial class WhisparrSync
         => verb == SceneBatchVerb.Search ? MaxSceneSearchIdsPerRequest : MaxEntityIdsPerRequest;
 
     // The parameters are decoded tolerantly, so a run nobody can read does nothing rather than
-    // faulting inside the host's job runner. The instance is resolved on the first scene's turn and
-    // reused, so the stored read and the credential read do not repeat per scene. Cancellation is
-    // rethrown after the summary is written, so the host classifies the run as cancelled while the
-    // reader is still told what it managed to do.
+    // faulting inside the host's job runner. Cancellation is rethrown after the summary is written,
+    // so the host classifies the run as cancelled while the reader is still told what it managed to
+    // do.
     private async Task RunSceneBatchAsync(
         IReadOnlyDictionary<string, string> parameters,
         CovePrincipal? caller,
@@ -109,8 +98,7 @@ public sealed partial class WhisparrSync
     {
         var batch = SceneBatchJob.Decode(parameters);
 
-        MonitoringTarget? target = null;
-        var targetResolved = false;
+        var target = new BatchTarget();
 
         var run = batch.Verb is { } verb
             ? await SceneBatchJob.RunAsync(
@@ -136,20 +124,12 @@ public sealed partial class WhisparrSync
         async Task<SceneRefusalKind> ActOnOneAsync(
             IServiceProvider services, int coveId, CancellationToken sceneCt)
         {
-            var whisparr = services.GetRequiredService<WhisparrAccess>();
-
-            if (!targetResolved)
-            {
-                target = await ResolveTargetAsync(whisparr, sceneCt)
-                    .ConfigureAwait(false);
-                targetResolved = true;
-            }
-
-            if (target is null)
+            if (await target.OfAsync(services, sceneCt).ConfigureAwait(false) is not { } resolved)
             {
                 return SceneRefusalKind.NoInstanceConnected;
             }
 
+            var whisparr = services.GetRequiredService<WhisparrAccess>();
             var sceneCards = services.GetRequiredService<ILibraryCardIdentityPort>();
 
             // The same verbs the single-scene routes reach, so a selection cannot behave
@@ -157,27 +137,27 @@ public sealed partial class WhisparrSync
             var acted = verb switch
             {
                 SceneBatchVerb.Add => await AddSceneResolvedAsync(
-                    coveId, target, whisparr, sceneCards, scopes, sceneCt)
+                    coveId, resolved, whisparr, sceneCards, scopes, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.Monitor => await SetSceneMonitoringResolvedAsync(
                     monitored: true,
                     coveId,
-                    target,
+                    resolved,
                     whisparr,
                     sceneCards,
                     sceneCt).ConfigureAwait(false),
                 SceneBatchVerb.Unmonitor => await SetSceneMonitoringResolvedAsync(
                     monitored: false,
                     coveId,
-                    target,
+                    resolved,
                     whisparr,
                     sceneCards,
                     sceneCt).ConfigureAwait(false),
                 SceneBatchVerb.Search => await SearchSceneResolvedAsync(
-                    coveId, target, whisparr, sceneCards, sceneCt)
+                    coveId, resolved, whisparr, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.Exclude => await ExcludeSceneResolvedAsync(
-                    coveId, target, whisparr, sceneCards, sceneCt)
+                    coveId, resolved, whisparr, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 _ => throw new InvalidOperationException(
                     $"{verb} is not a verb the scene selection carries."),
