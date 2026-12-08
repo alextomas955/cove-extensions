@@ -71,19 +71,11 @@ public static class MonitoringBulkJob
             return new MonitorBulkBatch(string.Empty, null, null, []);
         }
 
-        var entityType = Read(parameters, EntityTypeKey) ?? string.Empty;
-
-        var verb = Enum.TryParse<MonitorBulkVerb>(Read(parameters, VerbKey), ignoreCase: true, out var named)
-            && Enum.IsDefined(named)
-                ? named
-                : (MonitorBulkVerb?)null;
-
-        var scope = Enum.TryParse<MonitorScope>(Read(parameters, ScopeKey), ignoreCase: true, out var covering)
-            && Enum.IsDefined(covering)
-                ? covering
-                : (MonitorScope?)null;
-
-        return new MonitorBulkBatch(entityType, verb, scope, IdsIn(Read(parameters, EntityIdsKey)));
+        return new MonitorBulkBatch(
+            JobParameters.Read(parameters, EntityTypeKey) ?? string.Empty,
+            JobParameters.Named<MonitorBulkVerb>(parameters, VerbKey),
+            JobParameters.Named<MonitorScope>(parameters, ScopeKey),
+            JobParameters.ListIn<int>(parameters, EntityIdsKey));
     }
 
     /// <summary>The subset of a deduplicated selection the account that asked may read.</summary>
@@ -114,7 +106,7 @@ public static class MonitoringBulkJob
         ArgumentNullException.ThrowIfNull(act);
         ArgumentNullException.ThrowIfNull(progress);
 
-        var selected = Distinct(entityIds);
+        List<int> selected = [.. entityIds.Distinct()];
         if (selected.Count == 0)
         {
             return MonitorBulkRun.NothingSelected;
@@ -173,7 +165,7 @@ public static class MonitoringBulkJob
         ArgumentNullException.ThrowIfNull(act);
         ArgumentNullException.ThrowIfNull(progress);
 
-        var selected = Distinct(entityIds);
+        List<int> selected = [.. entityIds.Distinct()];
         if (selected.Count == 0)
         {
             return MonitorBulkRun.NothingSelected;
@@ -330,39 +322,4 @@ public static class MonitoringBulkJob
         };
 
     private static string UnitOf(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
-
-    private static List<int> Distinct(IReadOnlyList<int> entityIds)
-    {
-        var seen = new HashSet<int>();
-        var kept = new List<int>(entityIds.Count);
-        foreach (var coveId in entityIds)
-        {
-            if (seen.Add(coveId))
-            {
-                kept.Add(coveId);
-            }
-        }
-
-        return kept;
-    }
-
-    private static string? Read(IReadOnlyDictionary<string, string> parameters, string key)
-        => parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
-
-    private static int[] IdsIn(string? raw)
-    {
-        if (raw is null)
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<int[]>(raw) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
 }

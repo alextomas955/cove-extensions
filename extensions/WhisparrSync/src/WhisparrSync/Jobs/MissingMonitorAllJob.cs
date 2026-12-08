@@ -2,7 +2,6 @@ using System.Globalization;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Jobs;
@@ -69,18 +68,14 @@ public static class MissingMonitorAllJob
             return new MissingMonitorAllBatch(null, 0, null, null);
         }
 
-        var kind = Enum.TryParse<WhisparrEntityKind>(
-            Read(parameters, KindKey), ignoreCase: true, out var named) && Enum.IsDefined(named)
-                ? named
-                : (WhisparrEntityKind?)null;
-
-        var coveId = int.TryParse(
-            Read(parameters, CoveIdKey), CultureInfo.InvariantCulture, out var parsed) && parsed > 0
-                ? parsed
-                : 0;
+        var kind = JobParameters.Named<WhisparrEntityKind>(parameters, KindKey);
+        var coveId = JobParameters.CoveId(parameters, CoveIdKey);
 
         return new MissingMonitorAllBatch(
-            kind, coveId, Read(parameters, TitleSearchKey), Read(parameters, FiltersKey));
+            kind,
+            coveId,
+            JobParameters.Read(parameters, TitleSearchKey),
+            JobParameters.Read(parameters, FiltersKey));
     }
 
     // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
@@ -110,7 +105,7 @@ public static class MissingMonitorAllJob
             if (batch.Kind is null
                 || await aiming(services, ct).ConfigureAwait(false) is not { } mark)
             {
-                return Untaken;
+                return MissingBulkJob.Untaken;
             }
 
             return await MarkAsync(
@@ -125,10 +120,7 @@ public static class MissingMonitorAllJob
         Func<string, CancellationToken, Task<WhisparrResponse?>> mark,
         CancellationToken ct)
     {
-        var marked = 0;
-        var alreadyHeld = 0;
-        var refused = 0;
-        var offered = 0;
+        var tally = new MissingBulkTally();
         var page = 1;
 
         try
@@ -140,28 +132,15 @@ public static class MissingMonitorAllJob
                 if (await readPage(page).ConfigureAwait(false) is not { } view
                     || view.Refusal != MissingRefusalKind.None)
                 {
-                    return new MissingBulkRun(
-                        MissingBulkRunOutcome.StoppedAtAnUnreadPage, marked, alreadyHeld, refused);
+                    return tally.StoppedAs(MissingBulkRunOutcome.StoppedAtAnUnreadPage);
                 }
 
-                foreach (var providerSceneId in Distinct(view.Cards))
+                foreach (var providerSceneId in view.Cards
+                    .Select(card => card.ProviderSceneId)
+                    .Distinct(StringComparer.Ordinal))
                 {
                     ct.ThrowIfCancellationRequested();
-                    offered++;
-
-                    switch (AddAllMissingPlanner.Classify(
-                        await mark(providerSceneId, ct).ConfigureAwait(false)))
-                    {
-                        case SceneRegistration.Registered:
-                            marked++;
-                            break;
-                        case SceneRegistration.AlreadyHeld:
-                            alreadyHeld++;
-                            break;
-                        default:
-                            refused++;
-                            break;
-                    }
+                    await tally.OfferAsync(providerSceneId, mark, ct).ConfigureAwait(false);
                 }
 
                 if (page >= view.LastPage)
@@ -174,42 +153,9 @@ public static class MissingMonitorAllJob
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new MissingBulkRun(
-                MissingBulkRunOutcome.Cancelled, marked, alreadyHeld, refused);
+            return tally.StoppedAs(MissingBulkRunOutcome.Cancelled);
         }
 
-        if (offered == 0)
-        {
-            return Untaken;
-        }
-
-        return new MissingBulkRun(
-            marked == 0 && alreadyHeld == 0
-                ? MissingBulkRunOutcome.EverythingRefused
-                : MissingBulkRunOutcome.Completed,
-            marked,
-            alreadyHeld,
-            refused);
+        return tally.Finished();
     }
-
-    private static MissingBulkRun Untaken { get; } =
-        new(MissingBulkRunOutcome.NothingToMark, 0, 0, 0);
-
-    private static List<string> Distinct(IReadOnlyList<MissingCard> cards)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var kept = new List<string>(cards.Count);
-        foreach (var card in cards)
-        {
-            if (seen.Add(card.ProviderSceneId))
-            {
-                kept.Add(card.ProviderSceneId);
-            }
-        }
-
-        return kept;
-    }
-
-    private static string? Read(IReadOnlyDictionary<string, string> parameters, string key)
-        => parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
 }

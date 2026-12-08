@@ -50,15 +50,8 @@ public static class AddAllMissingJob
             return new AddAllMissingBatch(null, 0);
         }
 
-        var kind = Enum.TryParse<WhisparrEntityKind>(
-            Read(parameters, KindKey), ignoreCase: true, out var named) && Enum.IsDefined(named)
-                ? named
-                : (WhisparrEntityKind?)null;
-
-        var coveId = int.TryParse(
-            Read(parameters, CoveIdKey), CultureInfo.InvariantCulture, out var parsed) && parsed > 0
-                ? parsed
-                : 0;
+        var kind = JobParameters.Named<WhisparrEntityKind>(parameters, KindKey);
+        var coveId = JobParameters.CoveId(parameters, CoveIdKey);
 
         return new AddAllMissingBatch(kind, coveId);
     }
@@ -111,7 +104,4 @@ public static class AddAllMissingJob
 
     private static AddAllMissingRun Untaken { get; } =
         new(AddAllMissingRunOutcome.NothingToRegister, 0, 0, 0);
-
-    private static string? Read(IReadOnlyDictionary<string, string> parameters, string key)
-        => parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
 }
