@@ -4,7 +4,7 @@
 // Kept as a file rather than a string passed to `node -e`, so the linter reads it and its patterns
 // need no second level of escaping.
 //
-// Started as `node server.mjs <port> <media path> <site> <fallback date>`.
+// Started as `node server.mjs <port> <media path> <site> <fallback date> <network alias>`.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -13,6 +13,7 @@ const PORT = Number(process.argv[2]);
 const content = readFileSync(process.argv[3]);
 const SITE = process.argv[4];
 const FALLBACK_DATE = process.argv[5];
+const ALIAS = process.argv[6];
 
 const PIECE_LEN = 32768;
 const SIZE = content.length;
@@ -105,7 +106,7 @@ function rss(host, query) {
 }
 
 createServer((request, response) => {
-  const host = request.headers.host ?? `127.0.0.1:${String(PORT)}`;
+  const host = request.headers.host ?? `${ALIAS}:${String(PORT)}`;
   const url = new URL(request.url ?? "/", `http://${host}`);
   if (url.pathname === "/api") {
     if (url.searchParams.get("t") === "caps") {

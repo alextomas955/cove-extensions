@@ -84,6 +84,7 @@ export async function startFakeIndexer({ networkName }) {
       MEDIA_IN_CONTAINER,
       SCENE_SITE,
       SCENE_RELEASE_DATE,
+      ALIAS,
     ])
     .withWaitStrategy(Wait.forListeningPorts())
     .withStartupTimeout(60_000)
