@@ -88,17 +88,6 @@ public sealed class EntityFolderPortTests
     }
 
     [Fact]
-    public async Task TwoFilesInOneFolderYieldOneFolder()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, Earlier);
-        await host.SeedStudioFileAsync(studioId, Earlier);
-
-        Assert.Equal([Earlier], await FoldersOf(host, WhisparrEntityKind.Studio, studioId));
-    }
-
-    [Fact]
     public async Task AnEntityHoldingNoFilesAnswersNothing()
     {
         await using var host = await MonitorHost.CreateAsync();

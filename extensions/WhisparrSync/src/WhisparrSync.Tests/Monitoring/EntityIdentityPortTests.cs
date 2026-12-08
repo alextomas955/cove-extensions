@@ -33,6 +33,9 @@ public sealed class EntityIdentityPortTests
         }
         """;
 
+    // A monitored studio held at the narrower scope.
+    private const string StudioWithADateGate = """{"id":1,"monitored":true,"afterDate":"2026-09-03"}""";
+
     // Transcribed by hand. A set read from the route table would agree with the route table
     // whatever it says.
     public static TheoryData<string> ActionVerbs => new("monitor", "unmonitor", "scope");
@@ -256,14 +259,16 @@ public sealed class EntityIdentityPortTests
         Assert.Empty(host.Client.Verbs);
     }
 
+    // The studio read carries a date gate, so a scope answered after unmonitoring would be read off
+    // the instance rather than left out.
     [Fact]
-    public async Task UnmonitoringAMonitoredStudioSendsTheFlagFalseOnce()
+    public async Task UnmonitoringAMonitoredStudioSendsTheFlagFalseOnceAndAnswersNoScope()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, MonitorHost.AddedStudio));
+            MonitorHost.Json(200, StudioWithADateGate));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -275,6 +280,7 @@ public sealed class EntityIdentityPortTests
             call => call.Verb == nameof(IWhisparrClient.SetStudioMonitoredAsync));
         Assert.False(flip.Monitored);
         Assert.Equal(1, flip.EntityId);
+        Assert.Null(view.Scope);
     }
 
     [Fact]
@@ -293,15 +299,16 @@ public sealed class EntityIdentityPortTests
     }
 
     // Widening a scope is not the same gesture as monitoring, so the flag answered is the one the
-    // instance reports.
+    // instance reports. The studio read carries the narrower scope, so the scope answered is the one
+    // applied rather than the one read.
     [Fact]
-    public async Task AScopeChangeSendsTheScopeAskedForAndLeavesTheFlagAsTheInstanceReportsIt()
+    public async Task AScopeChangeSendsAndAnswersTheScopeAskedForAndLeavesTheFlagAsTheInstanceReportsIt()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            MonitorHost.Json(200, MonitorHost.AddedStudio));
+            MonitorHost.Json(200, StudioWithADateGate));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -313,6 +320,7 @@ public sealed class EntityIdentityPortTests
             call => call.Verb == nameof(IWhisparrClient.SetStudioScopeAsync));
         Assert.Equal(MonitorScope.AllScenes, scoped.Scope);
         Assert.Equal(1, scoped.EntityId);
+        Assert.Equal(MonitorScope.AllScenes, view.Scope);
     }
 
     [Fact]
