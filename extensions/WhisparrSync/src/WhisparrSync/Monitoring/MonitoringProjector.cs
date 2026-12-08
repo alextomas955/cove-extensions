@@ -49,20 +49,6 @@ internal static class MonitoringProjector
                 : MonitorRefusalKind.None);
     }
 
-    // Null in either member means the answer established neither.
-    internal readonly record struct EntityPresence(bool? Present, bool? Monitored);
-
-    // The single-entity read and the card batch both go through here, so they cannot disagree about
-    // the same instance answer. Not held answers a false flag, not a null one: the instance was
-    // asked and holds no entry, which is established rather than unknown.
-    internal static EntityPresence PresenceOf(EntityReading reading, string? body)
-        => reading switch
-        {
-            EntityReading.Held => new EntityPresence(true, MonitoredIn(body)),
-            EntityReading.NotHeld => new EntityPresence(false, false),
-            _ => new EntityPresence(null, null),
-        };
-
     // Absent or unreadable reads as not monitored: this paints a state in a browser, so an
     // unreadable answer claims less rather than more.
     internal static bool MonitoredIn(string? body)
