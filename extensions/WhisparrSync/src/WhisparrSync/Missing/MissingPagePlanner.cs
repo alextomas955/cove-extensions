@@ -55,35 +55,13 @@ internal sealed class MissingPagePlanner(
         // source's scenes under the other's orderings.
         var catalogue = catalogues(context.Source);
 
-        if (context.Provider is not { } provider)
-        {
-            return Refused(request, MissingRefusalKind.NoMetadataProviderConfigured, catalogue);
-        }
-
-        var identity = await identities
-            .ResolveAsync(request.Kind, request.CoveId, context.Source, ct)
-            .ConfigureAwait(false);
-
-        // A lookup that did not reach the source states nothing about which entity it holds, so it
-        // refuses as unreachable rather than as no identifier.
-        if (identity.ProviderEntityId is not { Length: > 0 } providerEntityId)
-        {
-            return Refused(
-                request,
-                identity.WasReached
-                    ? MissingRefusalKind.NoProviderIdForEntity
-                    : MissingRefusalKind.ProviderUnreachable,
-                catalogue);
-        }
-
         if (request.Fresh)
         {
             cache.Forget();
         }
 
-        var derived = await RemainingAsync(
-            request.Kind, providerEntityId, provider, context, log, ct).ConfigureAwait(false);
-        if (derived.Remaining is not { } remaining)
+        var derived = await RemainingForAsync(request, context, log, ct).ConfigureAwait(false);
+        if (derived is not { Remaining: { } remaining, ProviderEntityId: { } providerEntityId })
         {
             return Refused(request, derived.Refusal, catalogue);
         }
@@ -208,7 +186,7 @@ internal sealed class MissingPagePlanner(
         var derived = await RemainingForAsync(request, context, NullLogger.Instance, ct)
             .ConfigureAwait(false);
 
-        return new MissingCountView(derived?.Remaining?.Count);
+        return new MissingCountView(derived.Remaining?.Count);
     }
 
     // Every scene the grid draws for the request's narrowing, in the grid's order, derived once
@@ -228,28 +206,43 @@ internal sealed class MissingPagePlanner(
             .Select(scene => scene.ProviderSceneId)];
     }
 
-    // Null where no provider is configured or the entity has no identifier at the source.
+    // The page, the count and the monitor-all set pass the same gates before the set is derived, so
+    // a gate cannot apply to one of them and not the others. The provider's identifier for the
+    // entity is answered beside the set because the page asks the source for its size with it.
     private async Task<(
-        List<WhisparrCatalogueScene>? Remaining, MissingRefusalKind Refusal, int Listed)?>
+        List<WhisparrCatalogueScene>? Remaining,
+        MissingRefusalKind Refusal,
+        int Listed,
+        string? ProviderEntityId)>
         RemainingForAsync(
             MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
     {
         if (context.Provider is not { } provider)
         {
-            return null;
+            return (null, MissingRefusalKind.NoMetadataProviderConfigured, 0, null);
         }
 
         var identity = await identities
             .ResolveAsync(request.Kind, request.CoveId, context.Source, ct)
             .ConfigureAwait(false);
 
+        // A lookup that did not reach the source states nothing about which entity it holds, so it
+        // refuses as unreachable rather than as no identifier.
         if (identity.ProviderEntityId is not { Length: > 0 } providerEntityId)
         {
-            return null;
+            return (
+                null,
+                identity.WasReached
+                    ? MissingRefusalKind.NoProviderIdForEntity
+                    : MissingRefusalKind.ProviderUnreachable,
+                0,
+                null);
         }
 
-        return await RemainingAsync(request.Kind, providerEntityId, provider, context, log, ct)
-            .ConfigureAwait(false);
+        var (remaining, refusal, listed) = await RemainingAsync(
+            request.Kind, providerEntityId, provider, context, log, ct).ConfigureAwait(false);
+
+        return (remaining, refusal, listed, providerEntityId);
     }
 
     // The entity's missing set before any narrowing or paging: what the instance lists, less what
