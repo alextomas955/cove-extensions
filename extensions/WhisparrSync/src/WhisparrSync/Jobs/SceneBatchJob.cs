@@ -61,12 +61,9 @@ public static class SceneBatchJob
             return new SceneBatchBatch(null, []);
         }
 
-        var verb = Enum.TryParse<SceneBatchVerb>(
-            Read(parameters, VerbKey), ignoreCase: true, out var named) && Enum.IsDefined(named)
-                ? named
-                : (SceneBatchVerb?)null;
-
-        return new SceneBatchBatch(verb, IdsIn(Read(parameters, CoveIdsKey)));
+        return new SceneBatchBatch(
+            JobParameters.Named<SceneBatchVerb>(parameters, VerbKey),
+            JobParameters.ListIn<int>(parameters, CoveIdsKey));
     }
 
     // Deduplicated before any per-scene work: a selection can carry one video twice, and acting
@@ -90,7 +87,7 @@ public static class SceneBatchJob
         ArgumentNullException.ThrowIfNull(act);
         ArgumentNullException.ThrowIfNull(progress);
 
-        var selected = Distinct(coveIds);
+        List<int> selected = [.. coveIds.Distinct()];
         if (selected.Count == 0)
         {
             return Untaken;
@@ -217,39 +214,4 @@ public static class SceneBatchJob
         };
 
     private static string UnitOf(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
-
-    private static List<int> Distinct(IReadOnlyList<int> coveIds)
-    {
-        var seen = new HashSet<int>();
-        var kept = new List<int>(coveIds.Count);
-        foreach (var coveId in coveIds)
-        {
-            if (seen.Add(coveId))
-            {
-                kept.Add(coveId);
-            }
-        }
-
-        return kept;
-    }
-
-    private static string? Read(IReadOnlyDictionary<string, string> parameters, string key)
-        => parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
-
-    private static int[] IdsIn(string? raw)
-    {
-        if (raw is null)
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<int[]>(raw) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
 }

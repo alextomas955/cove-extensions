@@ -138,15 +138,8 @@ public static class ReflectOwnedJob
             return new ReflectOwnedBatch(null, 0);
         }
 
-        var kind = Enum.TryParse<WhisparrEntityKind>(Read(parameters, KindKey), ignoreCase: true, out var named)
-            && Enum.IsDefined(named)
-                ? named
-                : (WhisparrEntityKind?)null;
-
-        var coveId = int.TryParse(
-            Read(parameters, CoveIdKey), CultureInfo.InvariantCulture, out var parsed) && parsed > 0
-                ? parsed
-                : 0;
+        var kind = JobParameters.Named<WhisparrEntityKind>(parameters, KindKey);
+        var coveId = JobParameters.CoveId(parameters, CoveIdKey);
 
         return new ReflectOwnedBatch(kind, coveId);
     }
@@ -541,7 +534,4 @@ public static class ReflectOwnedJob
     // the record rather than on this instance.
     internal static ReflectOwnedRun Untaken { get; } =
         new(ReflectOwnedRunOutcome.Completed, 0, 0);
-
-    private static string? Read(IReadOnlyDictionary<string, string> parameters, string key)
-        => parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
 }

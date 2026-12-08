@@ -41,6 +41,53 @@ internal enum MissingBulkRunOutcome
 internal sealed record MissingBulkRun(
     MissingBulkRunOutcome Outcome, int Marked, int AlreadyHeld, int Refused);
 
+// The counts one marking run keeps and the rule that reads its outcome off them, shared by the
+// selection run and the whole-catalogue run because both report through one result type.
+internal sealed class MissingBulkTally
+{
+    private int _marked;
+    private int _alreadyHeld;
+    private int _refused;
+    private int _offered;
+
+    internal async Task OfferAsync(
+        string providerSceneId,
+        Func<string, CancellationToken, Task<WhisparrResponse?>> mark,
+        CancellationToken ct)
+    {
+        _offered++;
+
+        switch (AddAllMissingPlanner.Classify(await mark(providerSceneId, ct).ConfigureAwait(false)))
+        {
+            case SceneRegistration.Registered:
+                _marked++;
+                break;
+            case SceneRegistration.AlreadyHeld:
+                _alreadyHeld++;
+                break;
+            default:
+                _refused++;
+                break;
+        }
+    }
+
+    internal MissingBulkRun StoppedAs(MissingBulkRunOutcome outcome)
+        => new(outcome, _marked, _alreadyHeld, _refused);
+
+    internal MissingBulkRun Finished()
+    {
+        if (_offered == 0)
+        {
+            return MissingBulkJob.Untaken;
+        }
+
+        return StoppedAs(
+            _marked == 0 && _alreadyHeld == 0
+                ? MissingBulkRunOutcome.EverythingRefused
+                : MissingBulkRunOutcome.Completed);
+    }
+}
+
 /// <summary>
 /// The bulk marking job's id, its (de)serialization onto the host's string-only parameter map, and
 /// the scene loop one selection's run goes through.
@@ -84,26 +131,16 @@ public static class MissingBulkJob
             return new MissingBulkBatch(null, 0, []);
         }
 
-        var kind = Enum.TryParse<WhisparrEntityKind>(
-            Read(parameters, KindKey), ignoreCase: true, out var named) && Enum.IsDefined(named)
-                ? named
-                : (WhisparrEntityKind?)null;
-
-        var coveId = int.TryParse(
-            Read(parameters, CoveIdKey), CultureInfo.InvariantCulture, out var parsed) && parsed > 0
-                ? parsed
-                : 0;
+        var kind = JobParameters.Named<WhisparrEntityKind>(parameters, KindKey);
+        var coveId = JobParameters.CoveId(parameters, CoveIdKey);
 
         // A map carrying no verb, or one it cannot read, is a run enqueued to monitor: that is
         // what every run meant before the verb existed, and it is the gesture that adds rather than
         // retracts.
-        var verb = Enum.TryParse<MissingBulkVerb>(
-            Read(parameters, VerbKey), ignoreCase: true, out var named2) && Enum.IsDefined(named2)
-                ? named2
-                : MissingBulkVerb.Monitor;
+        var verb = JobParameters.Named<MissingBulkVerb>(parameters, VerbKey) ?? MissingBulkVerb.Monitor;
 
         return new MissingBulkBatch(
-            kind, coveId, SceneIdsIn(Read(parameters, SceneIdsKey)), verb);
+            kind, coveId, JobParameters.ListIn<string>(parameters, SceneIdsKey), verb);
     }
 
     // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
@@ -172,89 +209,25 @@ public static class MissingBulkJob
         Func<string, CancellationToken, Task<WhisparrResponse?>> mark,
         CancellationToken ct)
     {
-        var marked = 0;
-        var alreadyHeld = 0;
-        var refused = 0;
-        var offered = 0;
+        var tally = new MissingBulkTally();
 
         try
         {
             ct.ThrowIfCancellationRequested();
-            foreach (var providerSceneId in Distinct(providerSceneIds))
+            foreach (var providerSceneId in providerSceneIds.Distinct(StringComparer.Ordinal))
             {
                 ct.ThrowIfCancellationRequested();
-                offered++;
-
-                switch (AddAllMissingPlanner.Classify(
-                    await mark(providerSceneId, ct).ConfigureAwait(false)))
-                {
-                    case SceneRegistration.Registered:
-                        marked++;
-                        break;
-                    case SceneRegistration.AlreadyHeld:
-                        alreadyHeld++;
-                        break;
-                    default:
-                        refused++;
-                        break;
-                }
+                await tally.OfferAsync(providerSceneId, mark, ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new MissingBulkRun(
-                MissingBulkRunOutcome.Cancelled, marked, alreadyHeld, refused);
+            return tally.StoppedAs(MissingBulkRunOutcome.Cancelled);
         }
 
-        if (offered == 0)
-        {
-            return Untaken;
-        }
-
-        return new MissingBulkRun(
-            marked == 0 && alreadyHeld == 0
-                ? MissingBulkRunOutcome.EverythingRefused
-                : MissingBulkRunOutcome.Completed,
-            marked,
-            alreadyHeld,
-            refused);
+        return tally.Finished();
     }
 
-    private static MissingBulkRun Untaken { get; } =
+    internal static MissingBulkRun Untaken { get; } =
         new(MissingBulkRunOutcome.NothingToMark, 0, 0, 0);
-
-    private static List<string> Distinct(IReadOnlyList<string> providerSceneIds)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var kept = new List<string>(providerSceneIds.Count);
-        foreach (var providerSceneId in providerSceneIds)
-        {
-            if (seen.Add(providerSceneId))
-            {
-                kept.Add(providerSceneId);
-            }
-        }
-
-        return kept;
-    }
-
-    private static string? Read(IReadOnlyDictionary<string, string> parameters, string key)
-        => parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
-
-    private static string[] SceneIdsIn(string? raw)
-    {
-        if (raw is null)
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<string[]>(raw) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
 }
