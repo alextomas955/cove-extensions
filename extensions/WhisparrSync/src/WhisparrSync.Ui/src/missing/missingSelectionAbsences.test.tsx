@@ -40,7 +40,7 @@ function Probe() {
       type="button"
       onClick={() => {
         const selectAll = selectionActionsFor(loaded, new Set());
-        missing.monitorSelection(selectAll[0].resulting);
+        missing.pressSelection("monitor", selectAll[0].resulting);
       }}
     >
       {`Monitor ${String(loaded.length)} scenes`}

@@ -53,10 +53,8 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   const {
     state,
     refresh,
-    monitorScene,
-    searchScene,
-    monitorSelection,
-    unmonitorSelection,
+    pressCard,
+    pressSelection,
     monitorAll,
     readEntryOffer,
     entryOffer,
@@ -116,10 +114,10 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         runUnderWay={runUnderWay}
         onSelect={onSelect}
         onUnmonitorSelection={() => {
-          unmonitorSelection([...selectedIds]);
+          pressSelection("unmonitor", [...selectedIds]);
         }}
         onMonitorSelection={() => {
-          monitorSelection([...selectedIds]);
+          pressSelection("monitor", [...selectedIds]);
         }}
       />
       <MissingGrid
@@ -156,8 +154,12 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           onToggleSelect: toggle,
           actions: state.cardActions,
           running: state.running,
-          onMonitor: monitorScene,
-          onSearch: searchScene,
+          onMonitor: (providerSceneId) => {
+            pressCard("monitor", providerSceneId);
+          },
+          onSearch: (providerSceneId) => {
+            pressCard("search", providerSceneId);
+          },
         }}
       />
       {/* The panel opens once the offer has answered, so its rows are never a guess. A read that
