@@ -27,6 +27,7 @@ export const CALLBACK_STATUS_ROUTE = extensionRoute("callback/status");
 export const CALLBACK_REGISTER_ROUTE = extensionRoute("callback/register");
 export const HOST_CONFIGURATION_ROUTE = extensionRoute("host-configuration");
 export const CONNECTION_TEST_ROUTE = extensionRoute("connection/test");
+export const IMPORT_BANNER_ROUTE = extensionRoute("import/banner");
 
 // The host's own, not this extension's: stopping and starting the extension is how a spec makes the
 // background worker run again without waiting out an interval.

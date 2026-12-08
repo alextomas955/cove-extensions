@@ -24,7 +24,7 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { CALLBACK_ROUTE, extensionRoute, SETTLE_DWELL_MS } from "../../lib/contract.mjs";
+import { CALLBACK_ROUTE, IMPORT_BANNER_ROUTE, SETTLE_DWELL_MS } from "../../lib/contract.mjs";
 import {
   armBackstop,
   callbackSecret,
@@ -41,8 +41,6 @@ import {
 } from "../../lib/steps.mjs";
 import { historyEventTypeId } from "../../lib/whisparr-sync-fixtures.mjs";
 
-const BANNER_ROUTE = extensionRoute("import/banner");
-
 // How many rows the seeder puts on the instance before anything else, spanning every event type it
 // declares.
 const SEEDED_ROWS = 3;
@@ -52,8 +50,11 @@ const WATERMARK_BUDGET_MS = 240_000;
 
 /** The banner the settings page reads, as the extension answers it. */
 async function bannerRoots(api) {
-  const answered = await api.get(`${BANNER_ROUTE}?_=${randomUUID()}`);
-  expect(answered.status, `GET ${BANNER_ROUTE} answered: ${answered.text.slice(0, 300)}`).toBe(200);
+  const answered = await api.get(`${IMPORT_BANNER_ROUTE}?_=${randomUUID()}`);
+  expect(
+    answered.status,
+    `GET ${IMPORT_BANNER_ROUTE} answered: ${answered.text.slice(0, 300)}`,
+  ).toBe(200);
   return answered.json?.roots ?? [];
 }
 

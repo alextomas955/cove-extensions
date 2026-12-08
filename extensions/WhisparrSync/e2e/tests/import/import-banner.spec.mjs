@@ -23,7 +23,12 @@ import { registerRootFolder } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
 
 import { expect, test } from "../../lib/connected-fixture.mjs";
-import { COVE_ROOT, EXTENSION_ID, SETTINGS_PAGE_PATH, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import {
+  COVE_ROOT,
+  IMPORT_BANNER_ROUTE,
+  SETTINGS_PAGE_PATH,
+  WHISPARR_ROOT,
+} from "../../lib/contract.mjs";
 import {
   callbackSecret,
   deliver,
@@ -38,10 +43,6 @@ import {
 // Wider than the fixture's own budget: nine deliveries and seven panel loads sit on top of the
 // container stack this scenario starts.
 const BANNER_BUDGET_MS = 1_200_000;
-
-// What the panel's own banner read asks for. Matched as a tail rather than a whole address, because
-// the page reaches it through the host's own client and the origin is the browser's.
-const BANNER_ROUTE_TAIL = `/api/extensions/${EXTENSION_ID}/import/banner`;
 
 // Transcribed by hand from the bundle's own copy module. A fragment rather than the whole sentence:
 // the sentence carries a character this file would otherwise have to reproduce exactly to find it.
@@ -84,7 +85,9 @@ async function openPanel(page, baseUrl) {
     // visible, and a wait started afterwards would never see it - which would let an absent banner
     // stand for a read that never ran.
     const bannerRead = page
-      .waitForResponse((response) => response.url().includes(BANNER_ROUTE_TAIL), {
+      // Matched as a tail rather than a whole address, because the page reaches the route through
+      // the host's own client and the origin is the browser's.
+      .waitForResponse((response) => response.url().includes(IMPORT_BANNER_ROUTE), {
         timeout: PANEL_ATTEMPT_BUDGET_MS,
       })
       .then(() => true)
