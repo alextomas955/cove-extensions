@@ -36,13 +36,7 @@ internal static class TestWhisparrClient
 
     public static WhisparrInstanceFactory FactoryOver(
         HttpClient http, HttpMessageHandler? handler = null, ILogger? log = null)
-    {
-        var gateway = GatewayOver(handler);
-        return new WhisparrInstanceFactory(
-            new WhisparrTransport(http, gateway, log ?? NullLogger.Instance),
-            gateway,
-            log ?? NullLogger.Instance);
-    }
+        => new(TransportOver(http, handler, log), log ?? NullLogger.Instance);
 
     public static WhisparrTransport TransportOver(
         HttpClient http, HttpMessageHandler? handler = null, ILogger? log = null)
