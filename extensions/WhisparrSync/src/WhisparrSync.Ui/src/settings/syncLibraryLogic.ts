@@ -18,11 +18,8 @@ import {
   SYNC_MONITORS_NOTHING,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
-  SYNC_OFFERS_ONE_SCENE,
-  SYNC_SKIPS_ONE,
-  groupThousands,
   syncOffersScenes,
-  syncSkipsMany,
+  syncSkips,
   syncStillToHandOver,
 } from "../common/ui/copy";
 
@@ -74,23 +71,14 @@ function offered(counts: SyncCounts): number {
  * at every size: a gesture reaching a whole library reads as a download of that size otherwise.
  */
 export function syncConfirmation(counts: SyncCounts, monitorAlso: boolean): string {
-  const count = offered(counts);
-  const covers = count === 1 ? SYNC_OFFERS_ONE_SCENE : syncOffersScenes(groupThousands(count));
-
-  const skips =
-    counts.skipped === 0
-      ? ""
-      : counts.skipped === 1
-        ? SYNC_SKIPS_ONE
-        : syncSkipsMany(groupThousands(counts.skipped));
+  const covers = syncOffersScenes(offered(counts));
+  const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped);
 
   // Stated before what the run does, because it is the reason to press where everything is already
   // registered. Left out at zero, where it would read as a report that nothing is outstanding and
   // then be followed by a run that hands files over anyway.
   const outstanding =
-    counts.withNoFileRecorded === 0
-      ? ""
-      : `${syncStillToHandOver(groupThousands(counts.withNoFileRecorded), counts.withNoFileRecorded)} `;
+    counts.withNoFileRecorded === 0 ? "" : `${syncStillToHandOver(counts.withNoFileRecorded)} `;
 
   const monitoring = monitorAlso
     ? `${SYNC_ALSO_MONITORS_EACH} ${MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF}`
