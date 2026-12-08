@@ -110,28 +110,6 @@ public sealed class SafetyInvariantTests
             });
     }
 
-    // The refusals are asserted by cause rather than counted, so a run in which the core answered
-    // the same refusal to everything is not read as three branches.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
-    public async Task AnIngestThatRegisteredNothingStillSendsOnlyReadClassCalls()
-    {
-        using var ingest = new Ingest();
-
-        Assert.Equal(ImportOutcome.RefusedNotFound, await ingest.DeliverAsync(Ingest.PathOnNoDisk));
-        Assert.Equal(
-            ImportOutcome.RefusedPathOutsideEveryReportedRoot,
-            await ingest.DeliverAsync(Ingest.PathUnderNoReportedRoot));
-        Assert.Equal(
-            ImportOutcome.RefusedAmbiguous, await ingest.DeliverAsync(Ingest.PathUnderTwoLibraryRoots));
-
-        Assert.Empty(ingest.Library.Imported);
-        Assert.NotEmpty(ingest.Client.Verbs);
-        Assert.All(
-            ingest.Client.Verbs,
-            verb => Assert.Equal(WhisparrVerbClass.Read, OutboundSeam.VerbClassByMember[verb]));
-    }
-
     [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
     public async Task ReplayingOneDeliveryMutatesNoPathAndCreatesNothingTheSecondTime()

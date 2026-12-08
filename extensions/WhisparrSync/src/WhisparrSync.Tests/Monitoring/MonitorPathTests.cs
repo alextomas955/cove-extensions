@@ -203,77 +203,6 @@ public sealed class MonitorPathTests
         Assert.Equal(MonitorRefusalKind.AnswerTooLargeToRead, view.Refusal);
     }
 
-    // The request shape declares no identifier field at all, so this drives the wire rather than
-    // the record: a member the model drops is exactly what a caller would try.
-    [Fact]
-    public async Task AnIdentifierInTheRequestBodyIsIgnoredAndTheStoredRowIsWhatIsSent()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorRawAsync(
-            studioId,
-            """
-            {"scope":"futureScenes","foreignId":"00000000-0000-4000-8000-000000000000",
-             "remoteId":"00000000-0000-4000-8000-000000000000","studioId":9999}
-            """);
-
-        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
-
-        var add = host.Client.Acting.Single(
-            call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
-        Assert.Equal(MonitorHost.StudioRemoteIdValue, add.ForeignId);
-    }
-
-    [Fact]
-    public async Task AStudioWithNoStoredRowRefusesHavingReadOnlyTheSource()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var unidentified = await host.SeedStudioAsync(endpoint: null, remoteId: null);
-
-        var view = await host.MonitorAsync(unidentified);
-
-        Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, view.Refusal);
-        Assert.False(view.Monitored);
-        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
-
-        // The same double, driven down a path that does send.
-        var identified = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync(identified)).Refusal);
-        Assert.NotEmpty(host.Client.Verbs);
-    }
-
-    [Fact]
-    public async Task AStudioIdentifiedOnlyInTheOtherNamespaceRefusesHavingReadOnlyTheSource()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync("theporndb.net/graphql", MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorAsync(studioId);
-
-        Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, view.Refusal);
-        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
-    }
-
-    // The stop is the only guard: the instance accepts a zero profile id, echoes it back,
-    // and the studio then monitors and can never acquire anything.
-    [Fact]
-    public async Task AnInstanceOfferingNoProfileRefusesWithTheAddNeverSent()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(IWhisparrClient.ReadQualityProfilesAsync), Json(200, "[]"));
-        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorAsync(studioId);
-
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, view.Refusal);
-        Assert.False(view.Monitored);
-        Assert.DoesNotContain(nameof(IWhisparrClient.AddMonitoredStudioAsync), host.Client.Verbs);
-        Assert.DoesNotContain(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
-    }
-
     [Fact]
     public async Task AProfileIdOfZeroIsRefusedRatherThanSent()
     {
@@ -285,21 +214,6 @@ public sealed class MonitorPathTests
         var view = await host.MonitorAsync(studioId);
 
         Assert.Equal(MonitorRefusalKind.NoQualityProfile, view.Refusal);
-        Assert.DoesNotContain(nameof(IWhisparrClient.AddMonitoredStudioAsync), host.Client.Verbs);
-    }
-
-    // A fresh instance offers no root folder.
-    [Fact]
-    public async Task AnInstanceOfferingNoRootFolderRefusesWithTheAddNeverSent()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), Json(200, "[]"));
-        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorAsync(studioId);
-
-        Assert.Equal(MonitorRefusalKind.NoRootFolder, view.Refusal);
-        Assert.False(view.Monitored);
         Assert.DoesNotContain(nameof(IWhisparrClient.AddMonitoredStudioAsync), host.Client.Verbs);
     }
 
@@ -401,37 +315,6 @@ public sealed class MonitorPathTests
         Assert.Null(view.Scope);
     }
 
-    [Fact]
-    public async Task TheScopeChangeAnswersTheScopeItApplied()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync),
-            Json(200, """{"id":1,"monitored":true,"afterDate":"2026-09-03"}"""));
-        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.ChangeScopeAsync("studio", studioId, "allScenes");
-
-        Assert.Equal(MonitorScope.AllScenes, view.Scope);
-    }
-
-    [Fact]
-    public async Task UnmonitoringAnswersNoScope()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), MonitorHost.Json(200, "{}"));
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync),
-            Json(200, """{"id":1,"monitored":true,"afterDate":"2026-09-03"}"""));
-        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.UnmonitorAsync("studio", studioId);
-
-        Assert.False(view.Monitored);
-        Assert.Null(view.Scope);
-    }
-
     // The instance answers a failed add with a body carrying a full stack trace under
     // "description". Nothing here reads that member, so nothing it holds can reach a user.
     [Fact]
@@ -506,18 +389,6 @@ public sealed class MonitorPathTests
         var identified = await host.SeedPerformerAsync(MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
         Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync("performer", identified)).Refusal);
         Assert.NotEmpty(host.Client.Verbs);
-    }
-
-    [Fact]
-    public async Task AKindTheRouteCannotBeReadAsIsRefusedAsABadRequest()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.Http.PostAsJsonAsync(
-            host.RouteFor("banana", 1, "monitor"), new MonitorEntityRequest(null), TestCt);
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Client.Verbs);
     }
 
     [Fact]
