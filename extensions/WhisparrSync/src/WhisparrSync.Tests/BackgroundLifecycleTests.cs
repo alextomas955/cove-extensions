@@ -505,7 +505,7 @@ public sealed class BackgroundLifecycleTests
             new WhisparrAccess(
                 options,
                 new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
-                new FixedInstanceFactory(instance),
+                TestWhisparrClient.SourceOf(instance),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance),
             gate,

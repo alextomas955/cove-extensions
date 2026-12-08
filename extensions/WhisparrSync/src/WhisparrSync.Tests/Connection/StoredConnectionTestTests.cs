@@ -200,7 +200,7 @@ public sealed class StoredConnectionTestTests
                 options,
                 gate,
                 KeyPort(),
-                new NotificationPort(Listing(Registered), NullLogger<NotificationPort>.Instance),
+                new NotificationPort(Listing(Registered).Bound, NullLogger<NotificationPort>.Instance),
                 new FixedClock(Now),
                 NullLogger<ConnectionTestRunner>.Instance)
             .TestStoredAsync(TestCt);
@@ -431,29 +431,29 @@ public sealed class StoredConnectionTestTests
         StatusRecordingHandler instance,
         OptionsStore options,
         ICredentialPort credentials,
-        FixedInstanceFactory? notifications = null,
+        RecordingClientSource? notifications = null,
         ILogger<ConnectionTestRunner>? log = null)
         => new(
             instance.Tester(),
             options,
             new OptionsWriteGate(),
             credentials,
-            new NotificationPort(notifications ?? Listing(Registered), NullLogger<NotificationPort>.Instance),
+            new NotificationPort((notifications ?? Listing(Registered)).Bound, NullLogger<NotificationPort>.Instance),
             new FixedClock(Now),
             log ?? NullLogger<ConnectionTestRunner>.Instance);
 
     // An instance whose notification list answers the registration reading a stored test takes.
-    private static FixedInstanceFactory Listing(string list)
+    private static RecordingClientSource Listing(string list)
         => new(new RecordingWhisparrClient().Answering(
             nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(200, list)));
 
     // The one failure a registration read may raise: no whole answer arrived.
-    private static FixedInstanceFactory ListingNothing(bool timedOut)
+    private static RecordingClientSource ListingNothing(bool timedOut)
     {
         var client = new RecordingWhisparrClient();
         (timedOut ? client.TimingOut : client.Unreachable)
             .Add(nameof(IWhisparrClient.ListNotificationsAsync));
-        return new FixedInstanceFactory(client);
+        return new RecordingClientSource(client);
     }
 
     private static RecordingCredentialPort KeyPort()

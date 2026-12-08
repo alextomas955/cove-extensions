@@ -165,7 +165,7 @@ public sealed class RefusalBeforeRequestTests
         }
 
         return new ReportedRootPort(
-            new FixedInstanceFactory(client),
+            TestWhisparrClient.SourceOf(client),
             credentials,
             new ReportedRootCache(clock),
             NullLogger<ReportedRootPort>.Instance);
@@ -205,7 +205,7 @@ public sealed class RefusalBeforeRequestTests
             new OptionsWriteGate(),
             credentials,
             new NotificationPort(
-                new FixedInstanceFactory(new RecordingWhisparrClient().Answering(
+                TestWhisparrClient.SourceOf(new RecordingWhisparrClient().Answering(
                     nameof(IWhisparrClient.ListNotificationsAsync),
                     RecordingWhisparrClient.Json(200, "[]"))),
                 NullLogger<NotificationPort>.Instance),

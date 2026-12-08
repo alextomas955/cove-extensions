@@ -82,7 +82,7 @@ public sealed partial class WhisparrSync
             ? null
             : new MonitoringTarget(
                 binding,
-                instances.Bound(binding),
+                instances(binding),
                 stored.DefaultMonitorScope,
                 await whisparr.Sources.ReadAsync(instances, binding, ct).ConfigureAwait(false));
     }

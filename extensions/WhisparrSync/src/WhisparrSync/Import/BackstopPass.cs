@@ -128,7 +128,7 @@ internal sealed class BackstopPass(
         DateTimeOffset? mark,
         CancellationToken ct)
     {
-        var instance = whisparr.Instances.Bound(binding);
+        var instance = whisparr.Instances(binding);
         var contained = 0;
         var page = 1;
         DateTimeOffset? newest = null;

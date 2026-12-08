@@ -26,7 +26,7 @@ internal static class InstanceRoots
 
     public static ReportedRootPort ReadFrom(RecordingWhisparrClient instance)
         => new(
-            new FixedInstanceFactory(instance),
+            TestWhisparrClient.SourceOf(instance),
             new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
             new ReportedRootCache(TimeProvider.System),
             NullLogger<ReportedRootPort>.Instance);

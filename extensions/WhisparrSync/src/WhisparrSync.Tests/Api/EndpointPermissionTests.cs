@@ -183,7 +183,7 @@ public sealed class EndpointPermissionTests
             gate,
             new RecordingCredentialPort(),
             new NotificationPort(
-                new FixedInstanceFactory(new RecordingWhisparrClient()), NullLogger<NotificationPort>.Instance),
+                TestWhisparrClient.SourceOf(new RecordingWhisparrClient()), NullLogger<NotificationPort>.Instance),
             TimeProvider.System,
             NullLogger<ConnectionTestRunner>.Instance);
 
@@ -305,7 +305,7 @@ public sealed class EndpointPermissionTests
         => new(
             options,
             credentials,
-            new FixedInstanceFactory(client),
+            TestWhisparrClient.SourceOf(client),
             new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
             NullLogger.Instance);
 

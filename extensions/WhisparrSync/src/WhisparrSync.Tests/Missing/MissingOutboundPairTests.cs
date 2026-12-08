@@ -51,11 +51,11 @@ public sealed class MissingOutboundPairTests
     private static RecordingCredentialPort MovedRow()
         => new RecordingCredentialPort().Holding(MovedAddress, MovedKey);
 
-    private static FixedInstanceFactory Recording()
+    private static RecordingClientSource Recording()
         => new(new RecordingWhisparrClient().ReadingStashDb());
 
     private static async Task ReadPageAsync(
-        ICredentialPort credentials, FixedInstanceFactory instances)
+        ICredentialPort credentials, RecordingClientSource instances)
     {
         var options = new OptionsStore(new FakeStore());
         await options.SaveAsync(
@@ -69,7 +69,7 @@ public sealed class MissingOutboundPairTests
             new WhisparrAccess(
                 options,
                 credentials,
-                instances,
+                instances.Bound,
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance),
             new ProviderEndpointPort(null),

@@ -354,7 +354,7 @@ public sealed class SafetyInvariantTests
             var clock = new FixedClock(Now);
             _followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
             _reportedRoots = new ReportedRootPort(
-                new FixedInstanceFactory(Client),
+                TestWhisparrClient.SourceOf(Client),
                 _credentials,
                 new ReportedRootCache(clock),
                 NullLogger<ReportedRootPort>.Instance);
@@ -393,7 +393,7 @@ public sealed class SafetyInvariantTests
                     new WhisparrAccess(
                         _options,
                         _credentials,
-                        new FixedInstanceFactory(Client),
+                        TestWhisparrClient.SourceOf(Client),
                         new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                         NullLogger.Instance),
                     Gate,

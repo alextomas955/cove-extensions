@@ -201,15 +201,15 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton<IAuthorizationService>(host.Authz);
         if (bytes is null)
         {
-            builder.Services.AddSingleton<IWhisparrInstanceFactory>(
-                new FixedInstanceFactory(host.Client));
+            builder.Services.AddSingleton<WhisparrClientSource>(
+                TestWhisparrClient.SourceOf(host.Client));
         }
         else
         {
             host.Bytes = bytes;
             host._http = new HttpClient(bytes);
-            builder.Services.AddSingleton<IWhisparrInstanceFactory>(
-                TestWhisparrClient.FactoryOver(host._http, bytes));
+            builder.Services.AddSingleton<WhisparrClientSource>(
+                TestWhisparrClient.SourceOver(host._http, bytes));
         }
 
         builder.Services.AddSingleton<IJobService>(host.Jobs);
@@ -231,7 +231,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         host._library = libraryPort;
         builder.Services.AddSingleton(
             resolved => new ReportedRootPort(
-                resolved.GetRequiredService<IWhisparrInstanceFactory>(),
+                resolved.GetRequiredService<WhisparrClientSource>(),
                 credentials,
                 new ReportedRootCache(TimeProvider.System),
                 NullLogger<ReportedRootPort>.Instance));
@@ -295,7 +295,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton<IHostLockdownPort>(new Lockdown(false));
         builder.Services.AddSingleton(
             services => new NotificationPort(
-                services.GetRequiredService<IWhisparrInstanceFactory>(), NullLogger<NotificationPort>.Instance));
+                services.GetRequiredService<WhisparrClientSource>(), NullLogger<NotificationPort>.Instance));
         builder.Services.AddSingleton(new RegistrationGate());
 
         // The bundles the route lambdas take. Built from the same instances registered above, so a
@@ -304,7 +304,7 @@ internal sealed class MonitorHost : IAsyncDisposable
             services => new WhisparrAccess(
                 options,
                 credentials,
-                services.GetRequiredService<IWhisparrInstanceFactory>(),
+                services.GetRequiredService<WhisparrClientSource>(),
                 host.Sources,
                 host.Log));
         builder.Services.AddSingleton(

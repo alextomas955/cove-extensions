@@ -55,14 +55,19 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         // The address and key are a stored setting read per request, so an instance registered here
         // would predate the connection it describes.
-        services.AddTransient<IWhisparrInstanceFactory, WhisparrInstanceFactory>();
+        services.AddTransient<WhisparrClientSource>(services =>
+        {
+            var transport = services.GetRequiredService<WhisparrTransport>();
+            var log = services.GetRequiredService<ILogger<WhisparrInstance>>();
+            return binding => new WhisparrInstance(binding, transport, log);
+        });
 
         services.AddSingleton(TimeProvider.System);
 
         services.AddScoped(services => new WhisparrAccess(
             services.GetRequiredService<OptionsStore>(),
             services.GetRequiredService<ICredentialPort>(),
-            services.GetRequiredService<IWhisparrInstanceFactory>(),
+            services.GetRequiredService<WhisparrClientSource>(),
             services.GetRequiredService<MetadataSourcePort>(),
             _log));
         services.AddScoped<BackgroundWork>();

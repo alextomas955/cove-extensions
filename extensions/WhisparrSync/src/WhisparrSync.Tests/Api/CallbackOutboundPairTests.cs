@@ -150,7 +150,7 @@ public sealed class CallbackOutboundPairTests
                 new CallbackRegistering(
                     gate,
                     credentials,
-                    new NotificationPort(instance.Factory, NullLogger<NotificationPort>.Instance),
+                    new NotificationPort(instance.Factory.Bound, NullLogger<NotificationPort>.Instance),
                     registrations),
                 TestCt));
     }
@@ -164,19 +164,19 @@ public sealed class CallbackOutboundPairTests
             .Single(field => field!["name"]!.GetValue<string>() == "url")!["value"]!
             .GetValue<string>();
 
-    // The factory records the pair each registration was bound to, so a case can say which instance
+    // The source records the pair each registration was bound to, so a case can say which instance
     // the secret was written into.
     private sealed class Instance
     {
         public Instance(Func<CancellationToken, Task>? duringCreate = null)
         {
             Client = new RecordingWhisparrClient().TakingARegistrationOf(CallbackAddress);
-            Factory = new FixedInstanceFactory(
+            Factory = new RecordingClientSource(
                 duringCreate is null ? Client : new CreateInFlightClient(Client, duringCreate));
         }
 
         public RecordingWhisparrClient Client { get; }
 
-        public FixedInstanceFactory Factory { get; }
+        public RecordingClientSource Factory { get; }
     }
 }
