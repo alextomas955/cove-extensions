@@ -170,15 +170,6 @@ public sealed class RefusalBeforeRequestTests : IDisposable
             new ReportedRootCache(clock),
             NullLogger<ReportedRootPort>.Instance);
 
-    private sealed class MovableClock(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset _now = start;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan by) => _now += by;
-    }
-
     private async Task<ConnectionTestRunner> RunnerOverAsync(StatusRecordingHandler sent)
     {
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);

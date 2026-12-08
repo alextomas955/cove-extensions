@@ -218,16 +218,6 @@ public sealed class FollowUpScanCoalescerTests
                     TestContext.Current.CancellationToken);
     }
 
-    // A clock a test moves by hand. Nothing here waits on a timer.
-    private sealed class MovableClock(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset _now = start;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan by) => _now += by;
-    }
-
     private sealed class CountingLogger : ILogger<FollowUpScanCoalescer>
     {
         private const int BatchDroppedEventId = 2109;
