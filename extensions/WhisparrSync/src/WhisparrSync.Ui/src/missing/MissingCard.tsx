@@ -42,14 +42,27 @@ import {
 // Type-only, so it is erased at build and adds no runtime import of the host barrel. A wrong
 // export name in a runtime import throws at bundle load; an erased type cannot reach load.
 import type { MultiSelectToggleOptions } from "@cove/runtime/components";
-import {
-  CARD_BODY_CLASS,
-  CARD_CLASS,
-  CARD_MEDIA_CLASS,
-  CARD_META_CLASS,
-  CARD_SELECTED_CLASS,
-  CARD_TITLE_CLASS,
-} from "./missingClasses";
+
+// `rounded` and not `rounded-xl`: under the glass component style the host declares a `border`
+// shorthand on `.rounded-xl.border.border-border`, which resets border colour and box shadow.
+const CARD_CLASS =
+  "video-card group relative flex h-full flex-col overflow-hidden rounded border border-border bg-card text-left";
+
+// Selection is carried by a ring, which is a box shadow, so it survives any redeclaration of the
+// border colour.
+const CARD_SELECTED_CLASS =
+  "video-card group relative flex h-full flex-col overflow-hidden rounded border border-accent bg-card text-left ring-2 ring-accent";
+
+// Reserves the cover's space before the image arrives.
+const CARD_MEDIA_CLASS = "card-media relative aspect-video overflow-hidden bg-black";
+
+const CARD_BODY_CLASS =
+  "card-body px-2.5 pt-2 pb-2 border-t border-border/50 flex-1 flex flex-col gap-1.5 min-h-0";
+
+const CARD_TITLE_CLASS =
+  "card-title font-semibold text-foreground line-clamp-2 group-hover:text-accent transition-colors leading-snug";
+
+const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
 
 // `focus:` and not `focus-visible:`, which is the spelling the host stylesheet emits.
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";

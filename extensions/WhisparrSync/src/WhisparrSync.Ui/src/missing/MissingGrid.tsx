@@ -10,7 +10,6 @@ import { MissingCard } from "./MissingCard";
 import { runCovers, type MissingRun } from "./missingRunLogic";
 import type { CardActionState } from "./missingCardLogic";
 import { MissingGridStates } from "./MissingGridStates";
-import { GRID_CLASS, GRID_TEMPLATE_COLUMNS } from "./missingClasses";
 import {
   deriveGridState,
   describeGridState,
@@ -50,6 +49,10 @@ export interface MissingGridCards {
   readonly onMonitor: (providerSceneId: string) => void;
   readonly onSearch: (providerSceneId: string) => void;
 }
+
+// Inline rather than a utility: the responsive column classes Cove's own grid uses are absent
+// from the host stylesheet and would render nothing. The minimum is the host's own card width.
+const GRID_TEMPLATE_COLUMNS = "repeat(auto-fill, minmax(var(--card-min-width, 240px), 1fr))";
 
 // The reasons no retry and no change of view could answer.
 const NEVER_ANSWERS: ReadonlySet<MissingGridStateKind> = new Set([
@@ -112,7 +115,7 @@ export function MissingGrid({
         )}
         outageNotice={kind === "readIsStale" ? stated : null}
         content={
-          <div className={GRID_CLASS} style={{ gridTemplateColumns: GRID_TEMPLATE_COLUMNS }}>
+          <div className="grid gap-3" style={{ gridTemplateColumns: GRID_TEMPLATE_COLUMNS }}>
             {cards.map((card) => (
               <MissingCard
                 key={card.providerSceneId}
