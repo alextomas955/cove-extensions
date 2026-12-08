@@ -9,11 +9,11 @@
 import { INPUT_CLASS, SectionCard, StatusPill, StatusText } from "@cove-extensions/ui-shared";
 import { useState } from "react";
 
-import type { FolderAgreementRootLine, FolderAgreementView } from "../wire";
+import type { FolderAgreementRootLine } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { OptionallyDisabled } from "../common/ui/DisabledControl";
 import { StateGlyph, type GlyphKey } from "../common/ui/StateGlyph";
-import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   folderAgreementTriedSummary,
   FOLDER_AGREEMENT_CHANGE,
@@ -37,6 +37,7 @@ import {
   type FolderAgreementState,
   type FolderSaveAnswer,
 } from "./folderAgreementLogic";
+import { useFolderAgreement } from "./useFolderAgreement";
 
 // A tint and a mark, never a tint alone: every other status pill the product draws carries one.
 const PILL_FACE: Record<
@@ -48,30 +49,8 @@ const PILL_FACE: Record<
   nothingToSettle: { variant: "gray", glyph: "circleDashed" },
 };
 
-export interface FolderAgreementSectionProps {
-  read: AsyncRead;
-  view: FolderAgreementView | null;
-  /** The path typed under each folder, keyed by folder. */
-  drafts: Readonly<Record<string, string>>;
-  /** The folder whose save is in flight, or null when none is. */
-  saving: string | null;
-  /** What the last save under each folder came to, keyed by folder. */
-  answers: Readonly<Record<string, FolderSaveAnswer>>;
-  onPathChange: (root: string, next: string) => void;
-  onSave: (root: string) => void;
-  onWithdraw: (root: string) => void;
-}
-
-export function FolderAgreementSection({
-  read,
-  view,
-  drafts,
-  saving,
-  answers,
-  onPathChange,
-  onSave,
-  onWithdraw,
-}: Readonly<FolderAgreementSectionProps>) {
+export function FolderAgreementSection() {
+  const { read, view, drafts, saving, answers, editPath, save, withdraw } = useFolderAgreement();
   const lines = view?.roots ?? [];
 
   return (
@@ -97,9 +76,9 @@ export function FolderAgreementSection({
                 saving={saving === line.root}
                 blocked={saving !== null && saving !== line.root}
                 answer={answers[line.root] ?? null}
-                onPathChange={onPathChange}
-                onSave={onSave}
-                onWithdraw={onWithdraw}
+                onPathChange={editPath}
+                onSave={save}
+                onWithdraw={withdraw}
               />
             ))}
           </ul>

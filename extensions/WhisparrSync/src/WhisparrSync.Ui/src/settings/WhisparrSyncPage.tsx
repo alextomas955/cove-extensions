@@ -18,7 +18,6 @@ import { ImportWebhookSection } from "./ImportWebhookSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { testsStoredConnection, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
 import { useSettingsDraft, type SaveState } from "./useSettingsDraft";
-import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useSyncLibrary } from "./useSyncLibrary";
 import { useRegistration } from "./useRegistration";
@@ -36,7 +35,6 @@ export function WhisparrSyncPage() {
   const settings = useSettingsDraft();
   const registration = useRegistration();
   const banner = useImportBanner();
-  const agreement = useFolderAgreement();
   const sync = useSyncLibrary();
   const unsaved = unsavedFields(settings.settings, settings.draft);
   const now = useNow();
@@ -52,16 +50,7 @@ export function WhisparrSyncPage() {
     <div className="space-y-4" style={{ paddingBottom: BAR_GUTTER }}>
       <ImportBanner read={banner.read} view={banner.view} now={now} />
 
-      <FolderAgreementSection
-        read={agreement.read}
-        view={agreement.view}
-        drafts={agreement.drafts}
-        saving={agreement.saving}
-        answers={agreement.answers}
-        onPathChange={agreement.editPath}
-        onSave={agreement.save}
-        onWithdraw={agreement.withdraw}
-      />
+      <FolderAgreementSection />
 
       {sharedReason === null ? null : (
         <RefusalNotice reason={sharedReason} affectedControls={SHARED_REASON_CONTROLS} />

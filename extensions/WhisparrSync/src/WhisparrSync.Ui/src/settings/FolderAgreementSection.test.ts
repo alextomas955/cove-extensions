@@ -78,7 +78,6 @@ beforeEach(() => {
 });
 
 const { FolderAgreementSection } = await import("./FolderAgreementSection");
-const { useFolderAgreement } = await import("./useFolderAgreement");
 
 afterEach(() => {
   cleanup();
@@ -102,24 +101,10 @@ function viewOf(...roots: FolderAgreementRootLine[]): FolderAgreementView {
   return { roots };
 }
 
-function Page() {
-  const agreement = useFolderAgreement();
-  return createElement(FolderAgreementSection, {
-    read: agreement.read,
-    view: agreement.view,
-    drafts: agreement.drafts,
-    saving: agreement.saving,
-    answers: agreement.answers,
-    onPathChange: agreement.editPath,
-    onSave: agreement.save,
-    onWithdraw: agreement.withdraw,
-  });
-}
-
 async function mount() {
   const user = userEvent.setup();
   const client = createTestQueryClient();
-  const { container } = render(withQueryClient(createElement(Page), client));
+  const { container } = render(withQueryClient(createElement(FolderAgreementSection), client));
   await waitFor(() => {
     expect(callsTo("GET", MAPPINGS)).toHaveLength(1);
     expect(client.isFetching(), "the first read never answered").toBe(0);
