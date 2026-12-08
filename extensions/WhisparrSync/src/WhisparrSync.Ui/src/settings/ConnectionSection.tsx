@@ -16,7 +16,7 @@ import {
 
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
-import { OptionallyDisabled } from "../common/ui/DisabledControl";
+import { DisabledControl } from "../common/ui/DisabledControl";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
@@ -129,7 +129,7 @@ export function ConnectionSection({
         <div className="flex items-center gap-3">
           <KeyIntent draft={draft} />
           {stored?.keyIsSet === true && !draft.keyCleared ? (
-            <OptionallyDisabled
+            <DisabledControl
               name={CONNECT_CLEAR_STORED_KEY}
               variant="ghost"
               reason={sharedReason}
@@ -139,7 +139,7 @@ export function ConnectionSection({
             />
           ) : null}
           {draft.keyCleared ? (
-            <OptionallyDisabled
+            <DisabledControl
               name={CONNECT_KEEP_STORED_KEY}
               variant="ghost"
               reason={sharedReason}
@@ -153,7 +153,7 @@ export function ConnectionSection({
         {/* Checking the connection is a different subject from setting it, so a hairline closes
             the fields above rather than spacing alone. */}
         <div className="flex items-center gap-3 border-t border-border pt-4" aria-busy={testing}>
-          <OptionallyDisabled
+          <DisabledControl
             name={testing ? CONNECT_TESTING : CONNECT_TEST}
             reason={testReason}
             onClick={onTest}

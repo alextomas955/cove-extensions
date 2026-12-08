@@ -31,13 +31,7 @@ function screenWith(count: number) {
     <div>
       <RefusalNotice reason={REASON} affectedControls={count} />
       {names.map((name) => (
-        <DisabledControl
-          key={name}
-          name={name}
-          reason={REASON}
-          disabled
-          onClick={() => undefined}
-        />
+        <DisabledControl key={name} name={name} reason={REASON} onClick={() => undefined} />
       ))}
     </div>,
   );

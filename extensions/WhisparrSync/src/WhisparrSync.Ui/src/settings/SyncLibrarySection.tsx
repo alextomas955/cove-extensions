@@ -10,7 +10,7 @@ import { SectionCard, Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import type { SyncPreviewView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
-import { OptionallyDisabled } from "../common/ui/DisabledControl";
+import { DisabledControl } from "../common/ui/DisabledControl";
 import { DisabledToggle } from "../common/ui/DisabledToggle";
 import {
   MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
@@ -115,7 +115,7 @@ export function SyncLibrarySection({
       </div>
 
       <div className="flex items-center gap-3">
-        <OptionallyDisabled
+        <DisabledControl
           name={control.name}
           variant="ghost"
           reason={control.reason}
@@ -137,7 +137,7 @@ export function SyncLibrarySection({
 
         <div className="space-y-2">
           <div className="flex items-center gap-3">
-            <OptionallyDisabled
+            <DisabledControl
               name={SYNC_LIBRARY}
               variant="primary"
               reason={syncReason}

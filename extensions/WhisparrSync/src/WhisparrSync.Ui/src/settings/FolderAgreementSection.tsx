@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import type { FolderAgreementRootLine } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
-import { OptionallyDisabled } from "../common/ui/DisabledControl";
+import { DisabledControl } from "../common/ui/DisabledControl";
 import { StateGlyph, type GlyphKey } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
@@ -178,7 +178,7 @@ function Prompt({
             }}
             className={`${INPUT_CLASS} flex-1 font-mono`}
           />
-          <OptionallyDisabled
+          <DisabledControl
             name={FOLDER_AGREEMENT_SAVE}
             variant="ghost"
             reason={blockedReason}
@@ -191,7 +191,7 @@ function Prompt({
 
       {withdrawsOnly(line) ? (
         <div className="border-t border-border pt-2">
-          <OptionallyDisabled
+          <DisabledControl
             name={FOLDER_AGREEMENT_WITHDRAW}
             variant="ghost"
             reason={blockedReason}

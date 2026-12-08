@@ -10,7 +10,7 @@ import { Field, SectionCard, Spinner, StatusText, TextInput } from "@cove-extens
 
 import type { CallbackView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
-import { OptionallyDisabled } from "../common/ui/DisabledControl";
+import { DisabledControl } from "../common/ui/DisabledControl";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   READ_IS_STALE,
@@ -85,13 +85,13 @@ export function ImportWebhookSection({
             closes the address above rather than spacing alone. */}
         <div className="space-y-2 border-t border-border pt-4">
           <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
-            <OptionallyDisabled
+            <DisabledControl
               name={WEBHOOK_COPY}
               variant="ghost"
               reason={address.trim() === "" ? WEBHOOK_NOTHING_TO_COPY : null}
               onClick={onCopy}
             />
-            <OptionallyDisabled
+            <DisabledControl
               name={registering ? WEBHOOK_REGISTERING : WEBHOOK_REGISTER}
               reason={registerReason}
               onClick={onRegister}
