@@ -14,6 +14,8 @@
 // deliveries below are paths to those recordings, not transcriptions of them.
 import { join } from "node:path";
 
+import { CONNECT_ADDRESS_HELPER } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+
 /** This extension's own id, as its manifest declares it. */
 export const EXTENSION_ID = "com.alextomas955.whisparrsync";
 
@@ -48,12 +50,12 @@ export const SETTINGS_PAGE_PATH = "/settings/whisparr-sync";
  * probe for the extension's name is satisfied by a bundle that never loaded. This sentence is not
  * in the manifest, so seeing it means the bundle ran.
  *
- * Transcribed by hand, because the specs cannot import the panel's own module. It is a probe rather
- * than a claim: no spec asserts this wording, and any sentence unique to the panel would serve. It
- * lives here because four specs used it and a reworded helper broke all four at once, each with a
- * navigation timeout that named nothing.
+ * The specs read the shipped copy module for text they only find a control by, and type the text by
+ * hand where the wording is what is asserted. This sentence is a probe rather than a claim: no spec
+ * asserts its wording, and any sentence unique to the panel would serve. So it is read from the copy
+ * module, and a reworded helper cannot break every spec that probes for it.
  */
-export const SETTINGS_PANEL_SENTENCE = "Where Cove itself reaches Whisparr, including the port.";
+export const SETTINGS_PANEL_SENTENCE = CONNECT_ADDRESS_HELPER;
 
 /** Where an inbound delivery carries its shared secret, in each position that is accepted. */
 export const SECRET_HEADER = "X-Cove-Whisparr-Sync-Secret";

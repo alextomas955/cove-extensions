@@ -24,8 +24,6 @@ import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 import {
   FOLDER_AGREEMENT_CHANGE,
   FOLDER_AGREEMENT_SAVE,
-  FOLDER_AGREEMENT_SETTLED,
-  FOLDER_NOTHING_RESOLVED,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
@@ -38,6 +36,12 @@ import {
 } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine, visit } from "../../lib/steps.mjs";
 import { ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
+
+// What the prompt states, transcribed by hand from the shipped copy, because the wording is what is
+// asserted. The controls the prompt is driven through are imported, because they are only found.
+const FOLDER_NOTHING_RESOLVED =
+  "Whisparr holds no file of the right size at any path Cove asked it about.";
+const FOLDER_AGREEMENT_SETTLED = "Settled";
 
 /** The volume as Cove reaches it, which is the library root the seeded file sits under. */
 const COVE_SHARED = "/shared";
