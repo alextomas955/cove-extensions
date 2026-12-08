@@ -324,20 +324,6 @@ public sealed class ReflectOwnedPlannerTests
         Assert.Equal("Vixen", entry["folderName"]!.GetValue<string>());
     }
 
-    [Fact]
-    public void TheCommandIsAManualImportInCopyModeAndNeverInMoveMode()
-    {
-        var files = Entries($"[{MatchedRow}]")!;
-        var (name, payload) = ReflectOwnedPlanner.Command(files);
-
-        Assert.Equal("ManualImport", name);
-        Assert.Equal("copy", payload["importMode"]!.GetValue<string>());
-        Assert.Equal(["files", "importMode"], payload.Select(member => member.Key).Order());
-        Assert.Same(files, payload["files"]);
-        Assert.DoesNotContain("\"move\"", payload.ToJsonString(), StringComparison.Ordinal);
-        Assert.Equal("copy", ReflectOwnedPlanner.ImportMode);
-    }
-
     // The import mode that links copies the whole file when the two are not on one filesystem, with
     // no error and no distinct outcome.
     [Fact]

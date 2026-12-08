@@ -100,18 +100,6 @@ public sealed class ThePornDbCatalogueTests
         Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
     }
 
-    // No size rather than zero, which reads as a catalogue that lists nothing. A tag already
-    // carries the number the scene route takes, so the size costs one read and the request count
-    // means something.
-    [Fact]
-    public async Task ASizeReadOverARefusedCredentialAnswersNoSizeAndIsSentOnce()
-    {
-        var (catalogue, handler) = CatalogueOver(HttpStatusCode.Unauthorized, "{}");
-
-        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
-        Assert.Single(handler.Requests);
-    }
-
     // ThePornDB serves its message member inside a success status as well as outside one.
     [Fact]
     public async Task ASizeReadOverARefusalInsideASuccessStatusAnswersNoSizeAndIsSentOnce()
@@ -137,6 +125,9 @@ public sealed class ThePornDbCatalogueTests
         Assert.Equal(2, handler.Requests.Count);
     }
 
+    // No size rather than zero, which reads as a catalogue that lists nothing. A tag already
+    // carries the number the scene route takes, so the size costs one read and the request count
+    // means something.
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized)]
     [InlineData(HttpStatusCode.Forbidden)]
