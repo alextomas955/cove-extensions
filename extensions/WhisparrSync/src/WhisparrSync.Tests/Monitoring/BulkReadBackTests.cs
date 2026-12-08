@@ -37,7 +37,7 @@ public sealed class BulkReadBackTests
                 nameof(IWhisparrClient.ReadStudioAsync),
                 RecordingWhisparrClient.Json(404, NotHeld),
                 RecordingWhisparrClient.Json(200, HeldUnmonitored));
-        var studio = await SeedAsync(host);
+        var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
@@ -60,7 +60,7 @@ public sealed class BulkReadBackTests
                 nameof(IWhisparrClient.ReadStudioAsync),
                 RecordingWhisparrClient.Json(404, NotHeld),
                 RecordingWhisparrClient.Json(200, HeldUnmonitored));
-        var studio = await SeedAsync(host);
+        var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
@@ -78,7 +78,7 @@ public sealed class BulkReadBackTests
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(404, NotHeld),
             RecordingWhisparrClient.Json(200, HeldMonitored));
-        var studio = await SeedAsync(host);
+        var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
@@ -99,7 +99,7 @@ public sealed class BulkReadBackTests
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(404, NotHeld),
             RecordingWhisparrClient.Json(500, NotHeld));
-        var studio = await SeedAsync(host);
+        var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
@@ -118,7 +118,7 @@ public sealed class BulkReadBackTests
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(200, HeldUnmonitored),
             RecordingWhisparrClient.Json(200, HeldUnmonitored));
-        var studio = await SeedAsync(host);
+        var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
@@ -141,7 +141,7 @@ public sealed class BulkReadBackTests
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(200, HeldUnmonitored),
             RecordingWhisparrClient.Json(200, HeldMonitored));
-        var studio = await SeedAsync(host);
+        var studio = await host.SeedIdentifiedStudioAsync();
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
@@ -161,7 +161,7 @@ public sealed class BulkReadBackTests
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(404, NotHeld),
             RecordingWhisparrClient.Json(200, HeldMonitored));
-        var studio = await SeedAsync(host);
+        var studio = await host.SeedIdentifiedStudioAsync();
 
         await host.PostBulkAsync(BodyOf(Studios, "monitor", [studio]));
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
@@ -191,16 +191,13 @@ public sealed class BulkReadBackTests
                 nameof(IWhisparrClient.ReadStudioAsync),
                 RecordingWhisparrClient.Json(404, NotHeld),
                 RecordingWhisparrClient.Json(200, HeldUnmonitored));
-        var studio = await SeedAsync(host);
+        var studio = await host.SeedIdentifiedStudioAsync();
 
         var view = await host.MonitorAsync(studio);
 
         Assert.False(view.Monitored);
         Assert.Equal(MonitorRefusalKind.InstanceDidNotReportTheChange, view.Refusal);
     }
-
-    private static Task<int> SeedAsync(MonitorHost host)
-        => host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
     private static string BodyOf(string entityType, string verb, IReadOnlyList<int> ids)
         => string.Create(
