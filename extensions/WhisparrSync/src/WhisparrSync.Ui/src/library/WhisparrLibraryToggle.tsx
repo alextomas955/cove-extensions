@@ -22,13 +22,6 @@ import {
   subscribeCardStatus,
   type LibraryPageRefusal,
 } from "./cardStatusStore";
-import {
-  TOGGLE_CLASS,
-  TOGGLE_MARK_CLASS,
-  TOGGLE_MARK_OFF_CLASS,
-  TOGGLE_OFF_CLASS,
-  TOGGLE_ON_CLASS,
-} from "./libraryClasses";
 import { toggleLibraryStatus, useLibraryStatusOn } from "./libraryToggleStore";
 
 // The sentence each refusal states beside the control's name, or null where the page was answered.
@@ -91,11 +84,14 @@ export function WhisparrLibraryToggle() {
       aria-pressed={on}
       title={spoken}
       aria-label={spoken}
-      className={`${TOGGLE_CLASS} ${on ? TOGGLE_ON_CLASS : TOGGLE_OFF_CLASS}`}
+      // Icon-only and bare, matching Cove's grid, list and wall buttons in the same toolbar group.
+      // The shared `Button` primitive draws a different control from the ones beside it.
+      className={`inline-flex items-center justify-center rounded-lg p-2 transition-colors ${
+        on ? "text-accent" : "text-secondary hover:text-foreground"
+      }`}
     >
-      <WhisparrLogo
-        className={on ? TOGGLE_MARK_CLASS : `${TOGGLE_MARK_CLASS} ${TOGGLE_MARK_OFF_CLASS}`}
-      />
+      {/* Small enough to sit on one line with the host's own toolbar buttons. */}
+      <WhisparrLogo className={on ? "h-4 w-4" : "h-4 w-4 opacity-60"} />
     </button>
   );
 }
