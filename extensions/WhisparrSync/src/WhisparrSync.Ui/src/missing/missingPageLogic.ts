@@ -17,7 +17,7 @@ export function pagerTotalFor(bounds: PageBounds): number {
   return lastReachablePage(bounds) * Math.max(1, bounds.perPage);
 }
 
-export function lastReachablePage(bounds: PageBounds): number {
+function lastReachablePage(bounds: PageBounds): number {
   return Math.max(1, bounds.lastPage);
 }
 

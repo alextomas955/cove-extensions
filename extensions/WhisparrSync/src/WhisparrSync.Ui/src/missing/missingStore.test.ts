@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { runCovers, runOver } from "./missingRunLogic";
-import { createMissingStore, NO_PRESSES } from "./missingStore";
+import { createMissingStore } from "./missingStore";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
 const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
@@ -22,7 +22,11 @@ describe("createMissingStore", () => {
 
     store.mounted(OTHER_STUDIO);
 
-    expect(store.getSnapshot()).toEqual(NO_PRESSES);
+    expect(store.getSnapshot()).toEqual({
+      cardActions: {},
+      bulk: { kind: "atRest" },
+      running: null,
+    });
   });
 
   it("paints no press on a card the landed page does not carry", () => {

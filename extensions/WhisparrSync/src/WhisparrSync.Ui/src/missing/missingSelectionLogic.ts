@@ -29,13 +29,6 @@ export interface SelectionAction {
   readonly resulting: readonly string[];
 }
 
-export function invertSelection(
-  loadedPageIds: readonly string[],
-  selected: ReadonlySet<string>,
-): readonly string[] {
-  return loadedPageIds.filter((id) => !selected.has(id));
-}
-
 /**
  * The three gestures, each carrying the selection it would produce.
  *
@@ -58,7 +51,7 @@ export function selectionActionsFor(
       label: INVERT_SELECTION,
       shortcutId: "list.select.invert",
       keys: "s i",
-      resulting: invertSelection(loadedPageIds, selected),
+      resulting: loadedPageIds.filter((id) => !selected.has(id)),
     },
     {
       key: "selectNone",
@@ -70,7 +63,7 @@ export function selectionActionsFor(
   ];
 }
 
-export type SelectionRefusalKind = "noInstanceConnected" | "notStarted";
+type SelectionRefusalKind = "noInstanceConnected" | "notStarted";
 
 /** Carries an outcome and no scene identifiers, so nothing here grows with the page. */
 export type SelectionOutcome =
@@ -86,12 +79,8 @@ const REFUSAL_LINES: Record<SelectionRefusalKind, string> = {
   notStarted: RUN_WAS_NOT_STARTED,
 };
 
-export function selectionRefusalLine(kind: SelectionRefusalKind): string {
-  return REFUSAL_LINES[kind];
-}
-
 export function selectionOutcomeLine(outcome: SelectionOutcome): string | null {
-  return outcome.kind === "refused" ? selectionRefusalLine(outcome.refusal) : null;
+  return outcome.kind === "refused" ? REFUSAL_LINES[outcome.refusal] : null;
 }
 
 /**

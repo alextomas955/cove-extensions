@@ -12,7 +12,6 @@ import type { MissingPageView } from "../wire";
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { useMissing } = await import("./useMissing");
-const { DEFAULT_MISSING_VIEW } = await import("./missingUrlLogic");
 
 const FIRST_SCENE = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 const SECOND_SCENE = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
@@ -68,7 +67,7 @@ function mount(coveId = 42, page = 1) {
   const client = createTestQueryClient();
   return renderHook(
     (props: { coveId: number; page: number }) =>
-      useMissing("studio", props.coveId, { ...DEFAULT_MISSING_VIEW, page: props.page }),
+      useMissing("studio", props.coveId, { q: "", page: props.page, sort: null, filters: {} }),
     {
       initialProps: { coveId, page },
       wrapper: ({ children }) => withQueryClient(children, client),

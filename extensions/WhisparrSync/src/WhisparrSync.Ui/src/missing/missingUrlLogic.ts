@@ -6,7 +6,7 @@
 
 // Prefixed because the host's own tab switch deletes every key in its managed list on every tab
 // change, including the change into this tab, so a plain name is erased on arrival.
-export const MISSING_URL_KEYS = {
+const MISSING_URL_KEYS = {
   q: "wsmQ",
   page: "wsmPage",
   sort: "wsmSort",
@@ -29,7 +29,7 @@ export interface MissingView {
   readonly filters: Readonly<Record<string, string>>;
 }
 
-export const DEFAULT_MISSING_VIEW: MissingView = { q: "", page: 1, sort: null, filters: {} };
+const DEFAULT_MISSING_VIEW: MissingView = { q: "", page: 1, sort: null, filters: {} };
 
 export function readMissingView(search: string): MissingView {
   const params = new URLSearchParams(search);

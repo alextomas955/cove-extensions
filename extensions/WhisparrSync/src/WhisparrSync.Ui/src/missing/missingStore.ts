@@ -35,7 +35,7 @@ export interface MissingPresses {
   readonly running: MissingRun | null;
 }
 
-export const NO_PRESSES: MissingPresses = {
+const NO_PRESSES: MissingPresses = {
   cardActions: {},
   bulk: SELECTION_AT_REST,
   running: null,
