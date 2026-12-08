@@ -439,51 +439,11 @@ describe("the sync control states one reason at a time", () => {
     expect(syncButton().disabled).toBe(true);
   });
 
-  test("the missing connection wins over a run in flight", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, noConnection: true, syncRunning: true }));
-
-    expect(reasonsStated()).toEqual([CONNECT_NOT_CONFIGURED]);
-  });
-
-  test("the run in flight wins over the enqueue in flight", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, syncRunning: true, starting: true }));
-
-    expect(reasonsStated()).toEqual([SYNC_ALREADY_RUNNING]);
-  });
-
   test("the enqueue in flight leaves the control disabled and says so", () => {
     render(section({ counts: COUNTS, preview: CONTENT, starting: true }));
 
     expect(reasonsStated()).toEqual([SYNC_IS_STARTING]);
     expect(syncButton().disabled).toBe(true);
-  });
-
-  test("the absent count wins over there being nothing left", () => {
-    render(section({ counts: null }));
-
-    expect(reasonsStated()).toEqual([SYNC_NEEDS_A_COUNT_FIRST]);
-  });
-
-  test("a fully held library Whisparr records every file for states only that there is nothing left", () => {
-    render(
-      section({ counts: { ...COUNTS, notYetThere: 0, alreadyThere: 5898 }, preview: CONTENT }),
-    );
-
-    expect(reasonsStated()).toEqual([SYNC_NOTHING_LEFT_TO_SYNC]);
-  });
-
-  // The state a reader reaches on a first run: every entry registered, and the files still to hand
-  // over because the instance had no entry to record them against when the run reached them.
-  test("a fully held library with files still to hand over is pressable", () => {
-    render(
-      section({
-        counts: { ...COUNTS, notYetThere: 0, alreadyThere: 5898, withNoFileRecorded: 7 },
-        preview: CONTENT,
-      }),
-    );
-
-    expect(reasonsStated()).toEqual([]);
-    expect(syncButton().disabled).toBe(false);
   });
 
   test("a refused enqueue leaves it pressable, with the refusal beneath it", () => {

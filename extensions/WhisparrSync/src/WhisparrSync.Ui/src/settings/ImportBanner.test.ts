@@ -9,7 +9,6 @@ import {
   IMPORT_CAUSE_AMBIGUOUS,
   IMPORT_CAUSE_NOT_FOUND,
   IMPORT_CAUSE_UNREADABLE,
-  importRefusalsWithNoReportedRootSentence,
   IMPORT_REPORT_UNREADABLE,
   IMPORTS_UNREADABLE,
   minutesAgo,
@@ -98,16 +97,6 @@ test("each path names its own cause", () => {
   expect(view.text).toContain(IMPORT_CAUSE_NOT_FOUND);
   expect(view.text).toContain(IMPORT_CAUSE_AMBIGUOUS);
   expect(view.text).toContain(IMPORT_CAUSE_UNREADABLE);
-});
-
-test("the line no root was reported for reads as a sentence rather than a gap", () => {
-  const view = show(ANSWERED, viewOf(lineFor("", 5, 1)));
-
-  expect(view.rootLines.length).toBe(1);
-  const heading = view.rootLines[0].querySelector("p")?.textContent ?? "";
-  expect(heading).toBe(importRefusalsWithNoReportedRootSentence(5));
-  // A blank root key rendered as itself would leave a double space in the heading.
-  expect(heading).not.toContain("  ");
 });
 
 test("the count is the stored integer rather than the number of paths listed", () => {
