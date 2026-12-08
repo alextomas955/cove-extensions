@@ -1,10 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
@@ -193,7 +191,7 @@ public sealed class ThePornDbCatalogueTests
     public async Task TheApiAddressNeverStandsInForTheIdentitySpelling()
     {
         var (catalogue, handler) = CatalogueOver(Recorded(PageFixture));
-        var identity = new ProviderEndpointPort(Configured())
+        var identity = new ProviderEndpointPort(TestProviderCatalogues.Configured(ConfiguredSpelling))
             .Resolve(MetadataSource.ThePornDb, new MetadataProviderEndpoints())!;
 
         await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
@@ -252,12 +250,8 @@ public sealed class ThePornDbCatalogueTests
         Assert.SkipWhen(
             string.IsNullOrWhiteSpace(key), "no ThePornDB credential is present on this machine");
 
-        var catalogue = new ThePornDbCatalogue(
-            new HttpClient { Timeout = WhisparrTransport.RequestTimeout },
-            new ProviderEndpointPort(Configured(key!)),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            NullLogger.Instance);
+        var catalogue = TestProviderCatalogues.ThePornDbCatalogueOver(
+            new HttpClient { Timeout = WhisparrTransport.RequestTimeout }, ConfiguredSpelling, key!);
 
         Assert.True(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt) > 0);
     }
@@ -276,23 +270,6 @@ public sealed class ThePornDbCatalogueTests
 
     private static ProviderCatalogueRequest StudioPage(string providerEntityId = StudioUuid)
         => new(WhisparrEntityKind.Studio, providerEntityId);
-
-    private static CoveConfiguration Configured(string key = SomeKey)
-    {
-        var config = new CoveConfiguration();
-        config.Scraping.MetadataServers.Add(
-            new MetadataServerInstance
-            {
-                Endpoint = ConfiguredSpelling,
-                ApiKey = key,
-                Name = "ThePornDB",
-
-                // Zero paces nothing, so no case waits on the limiter.
-                MaxRequestsPerMinute = 0,
-            });
-
-        return config;
-    }
 
     // The picture fields and the status are the whole subject of these, so the answers are written
     // here rather than taken from a recording of one scene that happens to carry every field.
@@ -410,12 +387,8 @@ public sealed class ThePornDbCatalogueTests
     private static (ThePornDbCatalogue Catalogue, BodyRecordingHandler Handler) CatalogueOver(
         BodyRecordingHandler handler, ILogger? log = null)
     {
-        var catalogue = new ThePornDbCatalogue(
-            new HttpClient(handler),
-            new ProviderEndpointPort(Configured()),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            log ?? NullLogger.Instance);
+        var catalogue = TestProviderCatalogues.ThePornDbCatalogueOver(
+            new HttpClient(handler), ConfiguredSpelling, log: log);
 
         return (catalogue, handler);
     }

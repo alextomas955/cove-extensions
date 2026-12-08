@@ -1,7 +1,5 @@
 using System.Net;
-using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
@@ -14,7 +12,6 @@ namespace WhisparrSync.Tests.Providers;
 // implement.
 public sealed class ProviderCapabilityTests
 {
-    private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
     // ThePornDB's scene route carries a picture beside the row Cove stores. StashDB was measured for
     // no single-scene read, so it implements no cover role and a page leaves its cards as composed.
@@ -32,7 +29,7 @@ public sealed class ProviderCapabilityTests
     public void TheChosenCatalogueIsTheSourceTheInstanceReads(MetadataSource source, string named)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(Configured("https://stashdb.org/graphql"));
+        services.AddSingleton(TestProviderCatalogues.Configured("https://stashdb.org/graphql"));
         services.AddScoped(_ => new OptionsStore(new FakeStore()));
         services.AddMissingProviders();
         using var provider = services.BuildServiceProvider();
@@ -43,34 +40,13 @@ public sealed class ProviderCapabilityTests
             scope.ServiceProvider.GetRequiredService<ProviderCatalogueSource>()(source).ProviderName);
     }
 
-    private static CoveConfiguration Configured(string endpoint)
-    {
-        var config = new CoveConfiguration();
-        config.Scraping.MetadataServers.Add(
-            new MetadataServerInstance
-            {
-                Endpoint = endpoint,
-                ApiKey = SomeKey,
-                Name = "provider",
-                MaxRequestsPerMinute = 0,
-            });
-
-        return config;
-    }
-
     private static StashDbCatalogue StashDb()
-        => new(
+        => TestProviderCatalogues.StashDbCatalogueOver(
             new HttpClient(BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}")),
-            new ProviderEndpointPort(Configured("https://stashdb.org/graphql")),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            NullLogger.Instance);
+            "https://stashdb.org/graphql");
 
     private static ThePornDbCatalogue ThePornDb()
-        => new(
+        => TestProviderCatalogues.ThePornDbCatalogueOver(
             new HttpClient(BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}")),
-            new ProviderEndpointPort(Configured("https://theporndb.net/graphql")),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            NullLogger.Instance);
+            "https://theporndb.net/graphql");
 }

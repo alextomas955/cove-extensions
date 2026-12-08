@@ -1,9 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Cove.Core.Interfaces;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 
@@ -18,7 +15,6 @@ public sealed class ProviderNameLookupTests
 
     private const string StashDbSpelling = "https://stashdb.org/graphql";
     private const string ThePornDbSpelling = "https://theporndb.net/graphql";
-    private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -296,23 +292,6 @@ public sealed class ProviderNameLookupTests
             .DeepClone()
             .ToJsonString();
 
-    private static CoveConfiguration Configured(string endpoint)
-    {
-        var config = new CoveConfiguration();
-        config.Scraping.MetadataServers.Add(
-            new MetadataServerInstance
-            {
-                Endpoint = endpoint,
-                ApiKey = SomeKey,
-                Name = "provider",
-
-                // Zero paces nothing, so no case waits on the limiter.
-                MaxRequestsPerMinute = 0,
-            });
-
-        return config;
-    }
-
     private static StashDbCatalogue StashDbOver(params string[] answers)
         => StashDbRecording(answers).Catalogue;
 
@@ -325,12 +304,8 @@ public sealed class ProviderNameLookupTests
     {
         var handler = BodyRecordingHandler.AnsweringInTurn(answers);
 
-        var catalogue = new StashDbCatalogue(
-            new HttpClient(handler) { BaseAddress = new Uri(StashDbSpelling) },
-            new ProviderEndpointPort(Configured(StashDbSpelling)),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            NullLogger.Instance);
+        var catalogue = TestProviderCatalogues.StashDbCatalogueOver(
+            new HttpClient(handler) { BaseAddress = new Uri(StashDbSpelling) }, StashDbSpelling);
 
         return (catalogue, handler);
     }
@@ -344,12 +319,8 @@ public sealed class ProviderNameLookupTests
     {
         var handler = BodyRecordingHandler.AnsweringInTurn(answers);
 
-        var catalogue = new ThePornDbCatalogue(
-            new HttpClient(handler),
-            new ProviderEndpointPort(Configured(ThePornDbSpelling)),
-            new OptionsStore(new FakeStore()),
-            new ProviderPacer(),
-            NullLogger.Instance);
+        var catalogue = TestProviderCatalogues.ThePornDbCatalogueOver(
+            new HttpClient(handler), ThePornDbSpelling);
 
         return (catalogue, handler);
     }
