@@ -4,13 +4,12 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Whisparr;
 
-// No search is executed here. The fixture instance reports no indexer and no download client, so a
-// search that did start could find nothing. The grabbing verb is asserted on the body it composes.
-// A command payload naming an id member the command does not declare is accepted and does nothing,
-// so the id member each command binds is the subject.
-public sealed class SecondaryVerbTests
+// Read off a stub below the client rather than off the recording client. A payload naming the wrong
+// id member is answered as created and does nothing, so a status says nothing about whether the
+// right shape was sent.
+public sealed class WhisparrInstanceRequestTests
 {
     private const string SceneForeignId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
@@ -18,60 +17,6 @@ public sealed class SecondaryVerbTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    // Presence is asserted apart from the value: an absent member and a false one read the same off
-    // a value, and the instance's default for the absent case is not this product's to rely on.
-    [Fact]
-    public void TheSceneAddSuppressesAcquisitionAndNamesTheSceneOnlyMonitorTypeAndTheManualAddMethod()
-    {
-        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults));
-        var addOptions = Assert.IsType<JsonObject>(body["addOptions"]);
-
-        Assert.True(addOptions.ContainsKey("searchForMovie"));
-        Assert.False(addOptions["searchForMovie"]!.GetValue<bool>());
-
-        // The scene resource declares its acquisition flag inside the add-options member and declares
-        // no top-level one, so a top-level flag here would be a member the instance discards.
-        Assert.False(body.ContainsKey("searchOnAdd"));
-
-        Assert.Equal("sceneOnly", addOptions["monitor"]!.GetValue<string>());
-        Assert.Equal("manual", addOptions["addMethod"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void EveryComposedSceneAddCarriesTheRootTheTagsAndAUsableProfile()
-    {
-        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults));
-
-        Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
-        Assert.Equal("/config/library", body["rootFolderPath"]!.GetValue<string>());
-        Assert.Empty(Assert.IsType<JsonArray>(body["tags"]));
-        Assert.Equal(4, body["qualityProfileId"]!.GetValue<int>());
-        Assert.True(body["monitored"]!.GetValue<bool>());
-
-        // The instance accepts a zero profile and echoes it back, and the scene then monitors and can
-        // never acquire anything.
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, new AddDefaults(0, "/config/library"))));
-    }
-
-    // A payload naming the wrong id member is answered as created and does nothing, so what is
-    // asserted is the composed body rather than any status.
-    [Fact]
-    public void TheRefreshCommandNamesTheIdArrayOfItsKind()
-    {
-        var studio = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 1);
-        var performer = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 1);
-
-        Assert.Equal("RefreshStudios", studio.Name);
-        Assert.Equal(
-            [1], Assert.IsType<JsonArray>(studio.Payload["studioIds"]).Select(id => id!.GetValue<int>()));
-        Assert.Equal("RefreshPerformers", performer.Name);
-        Assert.Equal(
-            [1],
-            Assert.IsType<JsonArray>(performer.Payload["performerIds"]).Select(id => id!.GetValue<int>()));
-    }
-
-    // Read off a stub below the client rather than off the recording client.
     [Fact]
     public async Task TheSceneAddAndTheRefreshReachTheirOwnRoutesWithTheComposedBodies()
     {
@@ -154,12 +99,10 @@ public sealed class SecondaryVerbTests
         Assert.Equal("copy", attach["importMode"]!.GetValue<string>());
     }
 
-    // Read off a stub below the client. A payload naming the wrong id member is answered as created
-    // and does nothing, so a status says nothing about whether the right shape was sent.
     [Fact]
     public async Task TheSearchBodyIsComposedInsideTheSeam()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Created, EmptyEntity);
+        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Created, """{"id":1}""");
         using var http = new HttpClient(handler);
         var grabbing = TestWhisparrClient.Over(http, handler);
 
@@ -171,6 +114,4 @@ public sealed class SecondaryVerbTests
         Assert.Equal("StudiosSearch", studio["name"]!.GetValue<string>());
         Assert.Equal([4], Assert.IsType<JsonArray>(studio["studioIds"]).Select(id => id!.GetValue<int>()));
     }
-
-    private const string EmptyEntity = """{"id":1}""";
 }
