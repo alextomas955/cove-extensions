@@ -386,7 +386,6 @@ public sealed class BackstopPassTests
         Assert.Equal(1, result.Contained);
         Assert.Equal(Noon, result.Watermark);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
-        Assert.NotEqual(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // The pages were read either way, which is what the mark records; leaving it behind would make

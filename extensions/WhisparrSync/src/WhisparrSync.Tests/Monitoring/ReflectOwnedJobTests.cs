@@ -74,10 +74,6 @@ public sealed class ReflectOwnedJobTests
 
         var line = ReflectOwnedJob.SummaryOf(run);
         Assert.Equal(SettingIsOff, line);
-
-        // A line carrying both would say two things about one run, and the counts of a run that
-        // reached no folder are zero for a reason that has nothing to do with what it linked.
-        Assert.DoesNotContain("linked,", line, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -123,7 +119,6 @@ public sealed class ReflectOwnedJobTests
 
         var line = ReflectOwnedJob.SummaryOf(run);
         Assert.Equal(AttachedNothing, line);
-        Assert.DoesNotContain("setting", line, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -137,7 +132,6 @@ public sealed class ReflectOwnedJobTests
 
         var line = ReflectOwnedJob.SummaryOf(run);
         Assert.Equal("1 recorded by Whisparr, 0 refused.", line);
-        Assert.DoesNotContain("setting", line, StringComparison.OrdinalIgnoreCase);
     }
 
     // Files linked before the stop are on the instance and there is nothing to undo.
