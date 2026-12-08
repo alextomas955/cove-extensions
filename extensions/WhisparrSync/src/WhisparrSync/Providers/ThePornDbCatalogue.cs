@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Providers;
 
@@ -46,10 +45,9 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     private const string TagsRoute = "tags";
     private const string PerformersRoute = "performers";
 
-    private readonly HttpClient _http;
+    private readonly ProviderExchange _exchange;
     private readonly ProviderEndpointPort _endpoints;
     private readonly OptionsStore _options;
-    private readonly ProviderPacer _pacer;
     private readonly ILogger _log;
 
     public ThePornDbCatalogue(
@@ -59,10 +57,9 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         ProviderPacer pacer,
         ILogger log)
     {
-        _http = http;
+        _exchange = new ProviderExchange(http, pacer, log, ProviderName);
         _endpoints = endpoints;
         _options = options;
-        _pacer = pacer;
         _log = log;
     }
 
@@ -117,7 +114,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
         return entity is null
             ? null
-            : Sized(entity.Value, "background") ?? Text(entity.Value, "poster");
+            : Sized(entity.Value, "background") ?? ProviderLookup.Text(entity.Value, "poster");
     }
 
     // The sized variants of one picture, narrowest first past the card's own width. A row carries
@@ -141,7 +138,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
         foreach (var size in (string[])["medium", "large", "full", "small"])
         {
-            if (Text(sizes, size) is { Length: > 0 } address)
+            if (ProviderLookup.Text(sizes, size) is { Length: > 0 } address)
             {
                 return address;
             }
@@ -164,7 +161,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             return ProviderIdentityLookup.NotReached;
         }
 
-        foreach (var candidate in Candidates(name, aliases))
+        foreach (var candidate in ProviderLookup.Candidates(name, aliases))
         {
             var found = await SearchExactAsync(resolved, kind, candidate, ct).ConfigureAwait(false);
 
@@ -222,7 +219,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
                 break;
             }
 
-            if (Identifier(row, "id") is { Length: > 0 } id && Text(row, "name") is { Length: > 0 } label)
+            if (Identifier(row, "id") is { Length: > 0 } id
+                && ProviderLookup.Text(row, "name") is { Length: > 0 } label)
             {
                 values.Add(new ProviderFacetValue(id, label));
             }
@@ -230,22 +228,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
         return ProviderFacetSearch.Matched(
             values, Number(Meta(answered.Value), "total") ?? values.Count);
-    }
-
-    private static IEnumerable<string> Candidates(string name, IReadOnlyList<string> aliases)
-    {
-        if (!string.IsNullOrWhiteSpace(name))
-        {
-            yield return name;
-        }
-
-        foreach (var alias in aliases)
-        {
-            if (!string.IsNullOrWhiteSpace(alias))
-            {
-                yield return alias;
-            }
-        }
     }
 
     private static JsonElement Meta(JsonElement answer)
@@ -258,13 +240,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             && row.TryGetProperty(property, out var value)
             && value.ValueKind == JsonValueKind.Number
                 ? value.GetInt32()
-                : null;
-
-    private static string? Text(JsonElement row, string property)
-        => row.ValueKind == JsonValueKind.Object
-            && row.TryGetProperty(property, out var value)
-            && value.ValueKind == JsonValueKind.String
-                ? value.GetString()
                 : null;
 
     // An identifier the provider spells as a number on one route and as text on another.
@@ -468,7 +443,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         var matched = new List<string>();
         foreach (var row in rows.EnumerateArray())
         {
-            if (string.Equals(Text(row, "name"), term, StringComparison.OrdinalIgnoreCase)
+            if (string.Equals(ProviderLookup.Text(row, "name"), term, StringComparison.OrdinalIgnoreCase)
                 && Identifier(row, property) is { Length: > 0 } id)
             {
                 matched.Add(id);
@@ -484,70 +459,25 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     }
 
     // No body where no catalogue arrived: no whole answer, a status that is not a success, or a
-    // body carrying the provider's own refusal. A refusal is never read as an empty catalogue, and
-    // an answer the provider stated ends the attempts.
-    private async Task<ProviderSend> AskAsync(
+    // body carrying the provider's own refusal. A refusal is never read as an empty catalogue.
+    private Task<ProviderSend> AskAsync(
         ResolvedProvider resolved, string collection, string query, CancellationToken ct)
+        => _exchange.AskAsync(
+            resolved.MaxRequestsPerMinute,
+            () => Compose(resolved, collection, query),
+            (response, answered) => Parse(answered, response.IsSuccessStatusCode, response.StatusCode),
+            ct);
+
+    // The API address rather than the configured one: the configured spelling is where identity
+    // rows are stamped, and this provider serves no catalogue there.
+    private static HttpRequestMessage Compose(
+        ResolvedProvider resolved, string collection, string query)
     {
-        var attempts = WhisparrRetryPolicy.ReadAttempts;
-        var read = ProviderSend.Nothing;
-        for (var attempt = 1; attempt <= attempts; attempt++)
-        {
-            read = await TryReadAsync(resolved, collection, query, ct).ConfigureAwait(false);
-            if (read.Body is not null || read.WasDefinite)
-            {
-                return read;
-            }
-        }
-
-        return read;
-    }
-
-    private async Task<ProviderSend> TryReadAsync(
-        ResolvedProvider resolved, string collection, string query, CancellationToken ct)
-    {
-        if (!await _pacer.WaitForTurnAsync(resolved.MaxRequestsPerMinute, ct).ConfigureAwait(false))
-        {
-            return ProviderSend.Nothing;
-        }
-
-        // The API address rather than the configured one: the configured spelling is where identity
-        // rows are stamped, and this provider serves no catalogue there.
-        using var message = new HttpRequestMessage(
+        var message = new HttpRequestMessage(
             HttpMethod.Get, $"{ProviderApiBase.ThePornDb}/{collection}{query}");
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", resolved.ApiKey);
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        // The whole attempt is bounded here, headers and body alike. The client's own timeout stops
-        // at the headers once the body is asked for separately.
-        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        attempt.CancelAfter(_http.Timeout);
-
-        try
-        {
-            using var response = await _http
-                .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
-                .ConfigureAwait(false);
-
-            var answered = await BoundedBody.ReadTextAsync(response.Content, attempt.Token)
-                .ConfigureAwait(false);
-            if (answered is null)
-            {
-                WhisparrSyncLog.ProviderAnswerBeyondReadBound(
-                    _log, ProviderName, WhisparrTransport.MaxResponseBytes);
-                return ProviderSend.Nothing;
-            }
-
-            return Parse(answered, response.IsSuccessStatusCode, response.StatusCode);
-        }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is OperationCanceledException && !ct.IsCancellationRequested))
-        {
-            WhisparrSyncLog.ProviderReadContained(
-                _log, ProviderName, WhisparrSyncLog.Classify(failure));
-            return ProviderSend.Nothing;
-        }
+        return message;
     }
 
     private ProviderSend Parse(string answered, bool wasSuccess, HttpStatusCode status)
