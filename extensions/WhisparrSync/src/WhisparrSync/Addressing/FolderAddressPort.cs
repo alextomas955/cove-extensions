@@ -24,6 +24,10 @@ public sealed record AddressedFolder(
     string CoveRoot,
     IReadOnlyList<string> Tried);
 
+// One line per library root, named once however many folders sit under it.
+internal sealed record FolderAddressRefusal(
+    string CoveRoot, FolderAgreementRefusal Refusal, IReadOnlyList<string> Tried);
+
 // A singleton, bounded by construction: one entry per instance address and configured library root,
 // both operator-created. Nothing per folder, file or entity joins it.
 //

@@ -1,6 +1,7 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
