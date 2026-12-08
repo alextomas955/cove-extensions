@@ -14,7 +14,7 @@ namespace WhisparrSync.Tests.Missing;
 
 public sealed class MissingSceneActionTests
 {
-    private static readonly CancellationToken TestCt = TestContext.Current.CancellationToken;
+    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     private const string SceneId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
