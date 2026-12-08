@@ -1,19 +1,15 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
+using static WhisparrSync.Tests.TestSupport.MissingPlanning;
 
 namespace WhisparrSync.Tests.Missing;
 
 public sealed class MissingKindCoverageTests
 {
-    private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
-    private const string StashDb = "https://stashdb.org/graphql";
-
-    private static Uri SomeInstance => new("http://whisparr.invalid:6969");
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -30,7 +26,7 @@ public sealed class MissingKindCoverageTests
         var instance = new RecordingWhisparrClient().Listing("an-entity", "one", "two");
 
         var view = await PlannerOver(catalogue, identity: "an-entity", names: names)
-            .PlanAsync(Request(kind), Context(instance), NullLogger.Instance, TestCt);
+            .PlanAsync(Request(kind, menusAlreadyHeld: true), Context(instance), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.None, view.Refusal);
         Assert.Equal(2, view.Cards.Count);
@@ -52,7 +48,7 @@ public sealed class MissingKindCoverageTests
         var names = new StubEntityNames(new EntityName("Vixen", ["Vixen Media"]));
 
         var view = await PlannerOver(catalogue, identity: null, names: names)
-            .PlanAsync(Request(kind), Context(new RecordingWhisparrClient().Listing("looked-up", "one")), NullLogger.Instance, TestCt);
+            .PlanAsync(Request(kind, menusAlreadyHeld: true), Context(new RecordingWhisparrClient().Listing("looked-up", "one")), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.None, view.Refusal);
         Assert.Single(view.Cards);
@@ -70,7 +66,7 @@ public sealed class MissingKindCoverageTests
         var catalogue = new StubProviderCatalogue(catalogueSize: 1);
 
         var view = await PlannerOver(catalogue, identity: null, names: new StubEntityNames())
-            .PlanAsync(Request(kind), Context(), NullLogger.Instance, TestCt);
+            .PlanAsync(Request(kind, menusAlreadyHeld: true), Context(new RecordingWhisparrClient()), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
         Assert.Empty(view.Cards);
@@ -86,39 +82,9 @@ public sealed class MissingKindCoverageTests
         var names = new StubEntityNames(new EntityName("Vixen", []));
 
         var view = await PlannerOver(catalogue, identity: null, names: names)
-            .PlanAsync(Request(kind), Context(), NullLogger.Instance, TestCt);
+            .PlanAsync(Request(kind, menusAlreadyHeld: true), Context(new RecordingWhisparrClient()), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
         Assert.Equal(0, catalogue.SizeReads);
     }
-
-    // The instance publishes no tag entity, so a tag has nothing to probe.
-    private static MissingPageRequest Request(WhisparrEntityKind kind)
-        => new(
-            kind,
-            7,
-            Page: 1,
-            PerPage: 40,
-            Sort: null,
-            TitleSearch: null,
-            Filters: new Dictionary<string, string>(),
-            MenusAlreadyHeld: true);
-
-    private static MissingPageContext Context(RecordingWhisparrClient? instance = null)
-        => new(
-            new WhisparrBinding(SomeInstance, SomeKey),
-            MetadataSource.StashDb,
-            new ResolvedProvider(StashDb, "a-key", 240),
-            instance ?? new RecordingWhisparrClient());
-
-    private static MissingPagePlanner PlannerOver(
-        StubProviderCatalogue catalogue, string? identity, StubEntityNames names)
-        => new(
-            new MissingIdentityResolver(
-                new StubEntityIdentities(identity),
-                TestProviderCatalogues.Naming(catalogue),
-                names),
-            TestProviderCatalogues.Naming(catalogue),
-            new RecordingOwnedScenes(),
-            new InstanceCatalogueCache(TimeProvider.System));
 }

@@ -6,10 +6,8 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
-using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
-using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -418,32 +416,12 @@ public sealed class SafetyInvariantTests
     private static Task<MissingPageView> DeriveAsync(
         List<string> scenes, string[] owned, RecordingWhisparrClient instance)
     {
-        var catalogue = new StubProviderCatalogue(scenes.Count);
-        var planner = new MissingPagePlanner(
-            new MissingIdentityResolver(
-                new StubEntityIdentities("an-entity"),
-                TestProviderCatalogues.Naming(catalogue),
-                new StubEntityNames()),
-            TestProviderCatalogues.Naming(catalogue),
-            new RecordingOwnedScenes(owned),
-            new InstanceCatalogueCache(TimeProvider.System));
+        var planner = MissingPlanning.PlannerOver(
+            new StubProviderCatalogue(scenes.Count), new RecordingOwnedScenes(owned), identity: "an-entity");
 
         return planner.PlanAsync(
-            new MissingPageRequest(
-                WhisparrEntityKind.Studio,
-                7,
-                Page: 1,
-                PerPage: 40,
-                Sort: null,
-                TitleSearch: null,
-                Filters: new Dictionary<string, string>(),
-                MenusAlreadyHeld: true),
-            new MissingPageContext(
-                new WhisparrBinding(new Uri("http://whisparr.invalid:6969"),
-                    "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e"),
-                MetadataSource.StashDb,
-                new ResolvedProvider("https://stashdb.org/graphql", "a-key", 240),
-                instance),
+            MissingPlanning.Request(menusAlreadyHeld: true),
+            MissingPlanning.Context(instance),
             NullLogger.Instance,
             TestContext.Current.CancellationToken);
     }
