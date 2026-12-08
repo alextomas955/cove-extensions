@@ -55,30 +55,9 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     internal const string SubStudioFacetKey = "studios";
 
-    // Past this many values a menu is offered as a type-ahead. A large network's performer list
-    // runs to thousands and the whole tag set to more, so a menu read whole would grow with the
-    // provider rather than with the page.
+    // One page of a facet search's values. A large network's performer list runs to thousands and
+    // the whole tag set to more, so a search answered whole would grow with the provider.
     internal const int FacetPageSize = 25;
-
-    // The one catalogue query this type composes. Its field set is what the projector reads; a field
-    // added here with no reader is a larger answer bought for nothing.
-    private const string PageQuery = """
-        query MissingPage($input: SceneQueryInput!) {
-          queryScenes(input: $input) {
-            count
-            scenes {
-              id
-              title
-              details
-              release_date
-              studio { id name }
-              performers { performer { id name images { url } } }
-              tags { id name }
-              images { url }
-            }
-          }
-        }
-        """;
 
     private const string CountQuery = """
         query MissingCount($input: SceneQueryInput!) {
@@ -122,23 +101,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     // Both are NON_NULL on the provider's own input, so both are always sent.
     private const string SortByDate = "DATE";
     private const string DescendingFirst = "DESC";
-    private const string AscendingFirst = "ASC";
-
-    private const string NewestFirst = $"{SortByDate}:{DescendingFirst}";
-
-    // Ordering and direction joined into one opaque value, because the provider's input carries
-    // them as two non-null fields. Nothing outside this type reads either half.
-    public IReadOnlyList<ProviderSortOption> Sorts { get; } =
-    [
-        new(NewestFirst, "Newest first"),
-        new($"{SortByDate}:{AscendingFirst}", "Oldest first"),
-        new($"TITLE:{AscendingFirst}", "Title A to Z"),
-        new($"TITLE:{DescendingFirst}", "Title Z to A"),
-        new($"DURATION:{DescendingFirst}", "Longest first"),
-        new($"DURATION:{AscendingFirst}", "Shortest first"),
-    ];
-
-    public string DefaultSort => NewestFirst;
 
     // Explicit, so the constant above keeps the name a caller reads it by.
     string IProviderCatalogue.ProviderName => ProviderName;
@@ -148,46 +110,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         => string.IsNullOrWhiteSpace(providerSceneId)
             ? null
             : $"{SiteBase}/scenes/{Uri.EscapeDataString(providerSceneId)}";
-
-    public async Task<ProviderCatalogueAnswer> ReadPageAsync(
-        ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var answered = await AskAsync(PageQuery, Scope(request), ct).ConfigureAwait(false);
-        if (answered is null || !answered.Value.TryGetProperty("queryScenes", out var result))
-        {
-            return ProviderCatalogueAnswer.NotReached;
-        }
-
-        var scenes = new List<ProviderScene>();
-        if (result.TryGetProperty("scenes", out var rows) && rows.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var row in rows.EnumerateArray())
-            {
-                if (ProviderSceneProjector.Project(row) is { } scene)
-                {
-                    scenes.Add(scene);
-                }
-            }
-        }
-
-        var size = Count(result);
-
-        // The provider's count is exact at every page size and a short page really is the end, so the
-        // last page is derived from it rather than probed for.
-        var lastPage = size <= 0 ? 1 : (int)Math.Ceiling(size / (double)request.PerPage);
-        var rangeFrom = ((request.Page - 1) * request.PerPage) + 1;
-
-        return ProviderCatalogueAnswer.Answered(
-            new ProviderCataloguePage(
-                scenes,
-                size,
-                SizeIsLowerBound: false,
-                Math.Max(lastPage, 1),
-                rangeFrom,
-                Math.Min(rangeFrom + request.PerPage - 1, Math.Max(size, rangeFrom))));
-    }
 
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
@@ -232,29 +154,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         return ProviderIdentityLookup.Unmatched;
     }
 
-    public async Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-        WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
-    {
-        var menus = new List<ProviderFacetMenu>();
-
-        foreach (var key in MenuOrder)
-        {
-            if (FacetQueryFor(kind, key, providerEntityId) is not { } facet)
-            {
-                continue;
-            }
-
-            if (await MenuAsync(facet, ct).ConfigureAwait(false) is { } menu)
-            {
-                menus.Add(menu);
-            }
-        }
-
-        return menus;
-    }
-
-    // The same queries the menus are filled from, under the provider's own `name` criterion, which
-    // it matches on a substring. Its `alias` criterion answers the whole set, so it is not used.
+    // Each facet is searched under the provider's own `name` criterion, which it matches on a
+    // substring. Its `alias` criterion answers the whole set, so it is not used.
     public async Task<ProviderFacetSearch> SearchFacetValuesAsync(
         WhisparrEntityKind kind,
         string providerEntityId,
@@ -326,21 +227,10 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         return scope;
     }
 
-    private sealed record FacetQuery(
-        string Query,
-        string Member,
-        string Collection,
-        string Key,
-        string Label,
-        JsonObject Input);
+    private sealed record FacetQuery(string Query, string Member, string Collection, JsonObject Input);
 
-    // The order the menus are drawn in.
-    private static readonly string[] MenuOrder =
-        [PerformerFacetKey, SubStudioFacetKey, TagFacetKey];
-
-    // The one table both the menu fill and the value search read, so the two cannot come to offer
-    // different facets. A studio's performers and sub-studios are listable and a tag's are not, and
-    // a tag menu on a tag page would narrow a tag to itself.
+    // The facets a value search may ask about. A studio's performers and sub-studios are listable
+    // and a tag's are not, and a tag facet on a tag page would narrow a tag to itself.
     private static FacetQuery? FacetQueryFor(
         WhisparrEntityKind kind, string facetKey, string providerEntityId)
         => facetKey switch
@@ -349,18 +239,14 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
                 PerformersQuery,
                 "queryPerformers",
                 "performers",
-                PerformerFacetKey,
-                "Performers",
                 new JsonObject { ["studio_id"] = providerEntityId }),
             SubStudioFacetKey when kind == WhisparrEntityKind.Studio => new(
                 SubStudiosQuery,
                 "queryStudios",
                 "studios",
-                SubStudioFacetKey,
-                "Sub-studios",
                 new JsonObject { ["parent"] = Criterion(providerEntityId) }),
             TagFacetKey when kind != WhisparrEntityKind.Tag => new(
-                TagsQuery, "queryTags", "tags", TagFacetKey, "Tags", []),
+                TagsQuery, "queryTags", "tags", []),
             _ => null,
         };
 
@@ -490,20 +376,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         };
     }
 
-    private async Task<ProviderFacetMenu?> MenuAsync(FacetQuery facet, CancellationToken ct)
-    {
-        var read = await ValuesAsync(facet, ct).ConfigureAwait(false);
-
-        // A menu the provider filled with nothing is absent rather than empty, which a search's own
-        // empty answer is not: that one is a measurement of what matches.
-        return read is not { } answered || answered.Values.Count == 0
-            ? null
-            : new ProviderFacetMenu(
-                facet.Key, facet.Label, answered.Values, answered.Reported);
-    }
-
-    // Null where no whole answer arrived. One page of values, so a menu read whole cannot grow with
-    // the provider's own list.
+    // Null where no whole answer arrived. One page of values, so an answer cannot grow with the
+    // provider's own list.
     private async Task<(IReadOnlyList<ProviderFacetValue> Values, int Reported)?> ValuesAsync(
         FacetQuery facet, CancellationToken ct)
     {

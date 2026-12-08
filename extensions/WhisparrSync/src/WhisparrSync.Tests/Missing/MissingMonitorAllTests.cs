@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -23,7 +22,7 @@ public sealed class MissingMonitorAllTests
 
     // The instance's own list is what a run walks now, so the host is given the same scenes the
     // paged source stands for.
-    private static async Task<MonitorHost> HostOverAsync(PagedProviderCatalogue catalogue)
+    private static async Task<MonitorHost> HostOverAsync(StubProviderCatalogue catalogue)
     {
         var host = await HostWithProviderAsync(catalogue);
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
@@ -40,7 +39,7 @@ public sealed class MissingMonitorAllTests
             CultureInfo.InvariantCulture,
             $"{(at % 3 == 0 ? "pool" : "room")}-scene-{at}"));
 
-    private static Task<MonitorHost> HostWithProviderAsync(PagedProviderCatalogue catalogue)
+    private static Task<MonitorHost> HostWithProviderAsync(StubProviderCatalogue catalogue)
     {
         var config = new CoveConfiguration();
         config.Scraping.MetadataServers.Add(
@@ -55,11 +54,7 @@ public sealed class MissingMonitorAllTests
         return MonitorHost.CreateAsync(catalogue: catalogue, metadataConfig: config);
     }
 
-    private static PagedProviderCatalogue PagedCatalogue()
-        => new([.. CatalogueSceneIds().Select(SceneNamed)], perPage: 40);
-
-    private static ProviderScene SceneNamed(string id)
-        => new(id, id, null, null, null, null, [], []);
+    private static StubProviderCatalogue PagedCatalogue() => new(catalogueSize: Catalogue);
 
     private static async Task<MissingBulkEnqueued> MonitorAllAsync(
         MonitorHost host, string kind, int coveId, string? query = null)

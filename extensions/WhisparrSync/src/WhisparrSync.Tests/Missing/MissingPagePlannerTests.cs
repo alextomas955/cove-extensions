@@ -71,7 +71,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ThePageCarriesWhatTheInstanceListsBesideWhatTheSourceCounts()
     {
-        var catalogue = new RecordingCatalogue([]) { Counted = 1205 };
+        var catalogue = new RecordingCatalogue() { Counted = 1205 };
         var instance = InstanceListing(
             ScenesNamed([.. Enumerable.Range(0, 40).Select(index => $"scene-{index}")]));
         var owned = new StubOwned("scene-0", "scene-1", "scene-2", "scene-3", "scene-4");
@@ -92,7 +92,7 @@ public sealed class MissingPagePlannerTests
     [InlineData(true, 2)]
     public async Task OnlyAFreshRequestReadsTheCatalogueAgain(bool fresh, int reads)
     {
-        var catalogue = new RecordingCatalogue([]) { Counted = 1205 };
+        var catalogue = new RecordingCatalogue() { Counted = 1205 };
         var instance = InstanceListing(ScenesNamed("a", "b"));
         var planner = PlannerOver(catalogue);
 
@@ -108,7 +108,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task TheSourceIsCountedOverTheWholeCatalogueAndNotTheNarrowedView()
     {
-        var catalogue = new RecordingCatalogue([]) { Counted = 12 };
+        var catalogue = new RecordingCatalogue() { Counted = 12 };
         var instance = InstanceListing(ScenesNamed("alpha", "beta"));
 
         await PlannerOver(catalogue).PlanAsync(
@@ -139,7 +139,7 @@ public sealed class MissingPagePlannerTests
     [InlineData(0)]
     public async Task ASourceThatCountedNothingIsHeldApartFromOneThatAnsweredNoFigure(int? counted)
     {
-        var catalogue = new RecordingCatalogue([]) { Counted = counted };
+        var catalogue = new RecordingCatalogue() { Counted = counted };
         var instance = InstanceListing(ScenesNamed("a", "b"));
 
         var view = await PlannerOver(catalogue)
@@ -385,7 +385,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ACardCarriesTheAddressTheSourceNamedForItsScene()
     {
-        var catalogue = new RecordingCatalogue([])
+        var catalogue = new RecordingCatalogue()
         {
             Address = id => $"https://a.source.invalid/scenes/{id}",
         };
@@ -404,7 +404,7 @@ public sealed class MissingPagePlannerTests
     {
         var instance = InstanceListing(ScenesNamed("a"));
 
-        var view = await PlannerOver(new RecordingCatalogue([]))
+        var view = await PlannerOver(new RecordingCatalogue())
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
 
         Assert.Null(Assert.Single(view.Cards).SceneUrl);
@@ -413,7 +413,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ACardTheInstanceNamedNoCoverForTakesTheSourcesPoster()
     {
-        var catalogue = new CoverReadingCatalogue([])
+        var catalogue = new CoverReadingCatalogue()
         {
             Cover = id => $"https://a.source.invalid/{id}.jpg",
         };
@@ -430,7 +430,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ACardTheInstanceAlreadyCoveredKeepsItAndIsNotAskedAbout()
     {
-        var catalogue = new CoverReadingCatalogue([]) { Cover = _ => "https://a.source.invalid/other.jpg" };
+        var catalogue = new CoverReadingCatalogue() { Cover = _ => "https://a.source.invalid/other.jpg" };
         var instance = InstanceListing(
         [
             Scene("a", cover: "https://an.instance.invalid/a.jpg"),
@@ -449,7 +449,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ASourceHoldingNoCoverRoleLeavesEveryCardBareAndIssuesNoRead()
     {
-        var catalogue = new RecordingCatalogue([]) { Cover = _ => "https://a.source.invalid/a.jpg" };
+        var catalogue = new RecordingCatalogue() { Cover = _ => "https://a.source.invalid/a.jpg" };
         var instance = InstanceListing(ScenesNamed("a", "b"));
 
         var view = await PlannerOver(catalogue)
@@ -462,7 +462,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ASceneTheSourceNamedNoCoverForKeepsNoneWhileTheRestOfThePageFills()
     {
-        var catalogue = new CoverReadingCatalogue([])
+        var catalogue = new CoverReadingCatalogue()
         {
             Cover = id => id == "b" ? null : $"https://a.source.invalid/{id}.jpg",
         };
@@ -480,7 +480,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ThePageCostsOneCoverReadPerCardAndNoneForTheCatalogueBehindIt()
     {
-        var catalogue = new CoverReadingCatalogue([])
+        var catalogue = new CoverReadingCatalogue()
         {
             Cover = id => $"https://a.source.invalid/{id}.jpg",
         };
@@ -546,7 +546,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task EveryPageNamesTheSourceItWasReadFrom()
     {
-        var catalogue = new CoverReadingCatalogue([]) { ProviderName = "ThePornDB" };
+        var catalogue = new CoverReadingCatalogue() { ProviderName = "ThePornDB" };
         var instance = InstanceListing(ScenesNamed("a"));
 
         var answered = await PlannerOver(catalogue)
@@ -562,7 +562,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AFragmentReachesTheSourceAndItsValuesComeBackAsMenuRows()
     {
-        var catalogue = new RecordingCatalogue([])
+        var catalogue = new RecordingCatalogue()
         {
             FacetSearch = ProviderFacetSearch.Matched(
                 [new ProviderFacetValue("t-1", "Anal Sex")], 64),
@@ -585,11 +585,11 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ALookupThatAnsweredNothingIsHeldApartFromAMatchOfNothing()
     {
-        var unread = new RecordingCatalogue([])
+        var unread = new RecordingCatalogue()
         {
             FacetSearch = ProviderFacetSearch.NotReached,
         };
-        var matched = new RecordingCatalogue([])
+        var matched = new RecordingCatalogue()
         {
             FacetSearch = ProviderFacetSearch.Matched([], 0),
         };
@@ -611,7 +611,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AFacetTheSourceCannotSearchSaysSo()
     {
-        var catalogue = new RecordingCatalogue([])
+        var catalogue = new RecordingCatalogue()
         {
             FacetSearch = ProviderFacetSearch.NotSearchable,
         };
@@ -628,7 +628,7 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task AnUnresolvedIdentityAsksTheSourceNothingAndStatesNoAbsence()
     {
-        var catalogue = new RecordingCatalogue([]);
+        var catalogue = new RecordingCatalogue();
 
         var answer = await PlannerOver(catalogue, identity: null).SearchFacetValuesAsync(
             new MissingFacetSearchRequest(WhisparrEntityKind.Studio, 7, "tags", "ana"),
@@ -704,7 +704,7 @@ public sealed class MissingPagePlannerTests
         IOwnedScenePort? owned = null,
         string? identity = ListedIdentity)
     {
-        var source = TestProviderCatalogues.Naming(catalogue ?? new RecordingCatalogue([]));
+        var source = TestProviderCatalogues.Naming(catalogue ?? new RecordingCatalogue());
         var resolver = new MissingIdentityResolver(
             new StubIdentities(identity), source, new StubEntityNames());
         var port = owned ?? new StubOwned();
@@ -734,12 +734,7 @@ public sealed class MissingPagePlannerTests
             InstanceSceneId: 0);
 
     // The source that does read a cover, named by the cases about the cover fill.
-    private sealed class CoverReadingCatalogue(
-        List<ProviderScene> scenes,
-        int catalogueSize = 0,
-        int rangeFrom = 1,
-        int rangeTo = 40)
-        : RecordingCatalogue(scenes, catalogueSize, rangeFrom, rangeTo), IReadsSceneCover
+    private sealed class CoverReadingCatalogue : RecordingCatalogue, IReadsSceneCover
     {
         public Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct)
         {
@@ -789,14 +784,8 @@ public sealed class MissingPagePlannerTests
 
     // Reads no cover, which is what a source holding none looks like to the planner. The variant
     // below is the one that does.
-    private class RecordingCatalogue(
-        List<ProviderScene> scenes,
-        int catalogueSize = 0,
-        int rangeFrom = 1,
-        int rangeTo = 40) : IProviderCatalogue
+    private class RecordingCatalogue : IProviderCatalogue
     {
-        public int PageReads { get; private set; }
-
         public int SizeReads { get; private set; }
 
         // Null is the default because it is what a source states nothing with, so a case wanting a
@@ -805,11 +794,6 @@ public sealed class MissingPagePlannerTests
 
         public ProviderCatalogueRequest? SizeRequest { get; private set; }
 
-        public int MenuReads { get; private set; }
-
-
-        public IReadOnlyList<ProviderFacetMenu> Menus { get; init; } = [];
-
         public ProviderFacetSearch FacetSearch { get; init; } = ProviderFacetSearch.NotReached;
 
         public string? SearchedFor { get; private set; }
@@ -817,11 +801,6 @@ public sealed class MissingPagePlannerTests
         public string? SearchedFacet { get; private set; }
 
         public string? SearchedEntityId { get; private set; }
-
-        public IReadOnlyList<ProviderSortOption> Sorts { get; } =
-            [new ProviderSortOption("DATE", "Newest first")];
-
-        public string DefaultSort { get; init; } = "DATE";
 
         public Func<string, string?> Address { get; init; } = _ => null;
 
@@ -832,21 +811,6 @@ public sealed class MissingPagePlannerTests
         public List<string> CoverReads { get; } = [];
 
         public string? SceneAddress(string providerSceneId) => Address(providerSceneId);
-
-        public Task<ProviderCatalogueAnswer> ReadPageAsync(
-            ProviderCatalogueRequest request, CancellationToken ct)
-        {
-            PageReads++;
-            return Task.FromResult(
-                ProviderCatalogueAnswer.Answered(
-                    new ProviderCataloguePage(
-                        scenes,
-                        catalogueSize == 0 ? scenes.Count : catalogueSize,
-                        SizeIsLowerBound: false,
-                        LastPage: 1,
-                        rangeFrom,
-                        rangeTo)));
-        }
 
         public Task<int?> ReadCatalogueSizeAsync(
             ProviderCatalogueRequest request, CancellationToken ct)
@@ -862,13 +826,6 @@ public sealed class MissingPagePlannerTests
             IReadOnlyList<string> aliases,
             CancellationToken ct)
             => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-        public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-            WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
-        {
-            MenuReads++;
-            return Task.FromResult(Menus);
-        }
 
         public Task<ProviderFacetSearch> SearchFacetValuesAsync(
             WhisparrEntityKind kind,

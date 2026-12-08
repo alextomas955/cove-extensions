@@ -240,16 +240,9 @@ public sealed class LibraryStatusRouteTests
 
     private sealed class ThrowingCatalogue : IProviderCatalogue
     {
-        public IReadOnlyList<ProviderSortOption> Sorts => throw Reached();
-
-        public string DefaultSort => throw Reached();
-
         public string? SceneAddress(string providerSceneId) => throw Reached();
 
         public string ProviderName => throw Reached();
-
-        public Task<ProviderCatalogueAnswer> ReadPageAsync(
-            ProviderCatalogueRequest request, CancellationToken ct) => throw Reached();
 
         public Task<int?> ReadCatalogueSizeAsync(
             ProviderCatalogueRequest request, CancellationToken ct) => throw Reached();
@@ -258,8 +251,6 @@ public sealed class LibraryStatusRouteTests
             WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
             => throw Reached();
 
-        public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-            WhisparrEntityKind kind, string providerEntityId, CancellationToken ct) => throw Reached();
 
         public Task<ProviderFacetSearch> SearchFacetValuesAsync(
             WhisparrEntityKind kind,

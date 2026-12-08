@@ -74,9 +74,9 @@ public sealed class MissingOutboundPairTests
             new MissingPagePlanner(
                 new MissingIdentityResolver(
                     new StubEntityIdentities("a-studio"),
-                    TestProviderCatalogues.Naming(new StubProviderCatalogue([])),
+                    TestProviderCatalogues.Naming(new StubProviderCatalogue()),
                     new StubEntityNames()),
-                TestProviderCatalogues.Naming(new StubProviderCatalogue([])),
+                TestProviderCatalogues.Naming(new StubProviderCatalogue()),
                 new StubOwnedScenes(),
                 new InstanceCatalogueCache(TimeProvider.System)),
             TestCt);

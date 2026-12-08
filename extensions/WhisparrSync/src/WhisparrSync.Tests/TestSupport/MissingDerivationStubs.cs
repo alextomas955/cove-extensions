@@ -10,45 +10,21 @@ namespace WhisparrSync.Tests.TestSupport;
 // rather than an empty result, which an implementation that called and discarded would also
 // produce.
 internal sealed class StubProviderCatalogue(
-    List<ProviderScene>? scenes = null, ProviderIdentityLookup? lookup = null) : IProviderCatalogue
+    int catalogueSize = 0, ProviderIdentityLookup? lookup = null) : IProviderCatalogue
 {
-    public int PageReads { get; private set; }
-
     public int SizeReads { get; private set; }
 
     public List<(WhisparrEntityKind Kind, string Name, IReadOnlyList<string> Aliases)> Lookups { get; }
         = [];
 
-
-    public IReadOnlyList<ProviderSortOption> Sorts { get; } =
-        [new ProviderSortOption("DATE", "Newest first")];
-
-    public string DefaultSort => "DATE";
-
     public string ProviderName => "StashDB";
 
     public string? SceneAddress(string providerSceneId) => null;
 
-    public Task<ProviderCatalogueAnswer> ReadPageAsync(
-        ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        PageReads++;
-        var listed = scenes ?? [];
-        return Task.FromResult(
-            ProviderCatalogueAnswer.Answered(
-                new ProviderCataloguePage(
-                    listed,
-                    listed.Count,
-                    SizeIsLowerBound: false,
-                    LastPage: 1,
-                    RangeFrom: 1,
-                    RangeTo: 40)));
-    }
-
     public Task<int?> ReadCatalogueSizeAsync(ProviderCatalogueRequest request, CancellationToken ct)
     {
         SizeReads++;
-        return Task.FromResult<int?>(scenes?.Count ?? 0);
+        return Task.FromResult<int?>(catalogueSize);
     }
 
     public Task<ProviderIdentityLookup> LookUpByNameAsync(
@@ -57,76 +33,6 @@ internal sealed class StubProviderCatalogue(
         Lookups.Add((kind, name, aliases));
         return Task.FromResult(lookup ?? ProviderIdentityLookup.Unmatched);
     }
-
-    public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-        WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
-        => Task.FromResult<IReadOnlyList<ProviderFacetMenu>>([]);
-
-    public Task<ProviderFacetSearch> SearchFacetValuesAsync(
-        WhisparrEntityKind kind,
-        string providerEntityId,
-        string facetKey,
-        string fragment,
-        CancellationToken ct)
-        => Task.FromResult(ProviderFacetSearch.NotReached);
-}
-
-// Held apart from StubProviderCatalogue, which answers one page and reports one. A walk over a
-// catalogue is only observable where a second page exists, and a narrowing that narrows nothing
-// would let a run over the whole catalogue pass for a run over the narrowed one.
-internal sealed class PagedProviderCatalogue(List<ProviderScene> scenes, int perPage)
-    : IProviderCatalogue
-{
-
-    public IReadOnlyList<ProviderSortOption> Sorts { get; } =
-        [new ProviderSortOption("DATE", "Newest first")];
-
-    public string DefaultSort => "DATE";
-
-    public string ProviderName => "StashDB";
-
-    public string? SceneAddress(string providerSceneId) => null;
-
-    public List<ProviderScene> Matching(string? titleSearch)
-        => titleSearch is null
-            ? scenes
-            : [.. scenes.Where(scene => scene.Title.Contains(titleSearch, StringComparison.Ordinal))];
-
-    public Task<ProviderCatalogueAnswer> ReadPageAsync(
-        ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        var matching = Matching(request.TitleSearch);
-        var lastPage = Math.Max(1, (matching.Count + perPage - 1) / perPage);
-        var from = (request.Page - 1) * perPage;
-        var served = from >= matching.Count ? [] : matching.GetRange(from, Math.Min(perPage, matching.Count - from));
-
-        return Task.FromResult(
-            ProviderCatalogueAnswer.Answered(
-                new ProviderCataloguePage(
-                    served,
-                    matching.Count,
-                    SizeIsLowerBound: false,
-                    lastPage,
-                    RangeFrom: from + 1,
-                    RangeTo: from + served.Count)));
-    }
-
-    public Task<int?> ReadCatalogueSizeAsync(ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        return Task.FromResult<int?>(Matching(request.TitleSearch).Count);
-    }
-
-    public Task<ProviderIdentityLookup> LookUpByNameAsync(
-        WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
-        => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-
-
-    public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-        WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
-        => Task.FromResult<IReadOnlyList<ProviderFacetMenu>>([]);
 
     public Task<ProviderFacetSearch> SearchFacetValuesAsync(
         WhisparrEntityKind kind,

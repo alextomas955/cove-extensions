@@ -14,7 +14,6 @@ public sealed class ProbeFixtureProvenanceTests
     [InlineData("theporndb-2026-09-openapi-version.json", "https://api.theporndb.net")]
     [InlineData("theporndb-2026-09-scenes-page.json", "https://api.theporndb.net")]
     [InlineData("theporndb-2026-09-scenes-at-ceiling.json", "https://api.theporndb.net")]
-    [InlineData("theporndb-2026-09-scenes-short-first-page.json", "https://api.theporndb.net")]
     public void EveryProviderFixtureStatesWhenAndWhereItWasRecorded(string fixture, string against)
     {
         var document = JsonDocument.Parse(ProbeFixtures.Read(fixture)).RootElement;

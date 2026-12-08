@@ -11,7 +11,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Providers;
 
-// The page is a recording of one live read, not a document written to suit the projector.
+// The recorded page is one live read, not a document written to suit the reader.
 // StashDB answers an authentication failure with 200 and an errors member, so the refusal cases
 // answer a success status on purpose.
 public sealed class StashDbCatalogueTests
@@ -24,11 +24,11 @@ public sealed class StashDbCatalogueTests
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task OnePageIsOneOutboundCall()
+    public async Task ASizeReadIsOneOutboundCall()
     {
         var (catalogue, handler) = CatalogueOver(RecordedPage());
 
-        await catalogue.ReadPageAsync(StudioPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt);
 
         Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
@@ -40,37 +40,10 @@ public sealed class StashDbCatalogueTests
     {
         var (catalogue, handler) = CatalogueOver(RecordedPage());
 
-        await catalogue.ReadPageAsync(StudioPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt);
 
         Assert.DoesNotContain(SomeKey, handler.Targets[0], StringComparison.Ordinal);
         Assert.DoesNotContain("apikey=", handler.Targets[0], StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task ARecordedPageProjectsEveryScenesFields()
-    {
-        var (catalogue, _) = CatalogueOver(RecordedPage());
-
-        var page = await PageFrom(catalogue, StudioPage(), TestCt);
-
-        Assert.Equal(40, page.Scenes.Count);
-        Assert.All(page.Scenes, scene => Assert.NotEmpty(scene.ProviderSceneId));
-        Assert.All(page.Scenes, scene => Assert.NotEmpty(scene.Title));
-
-        // Read off the recording, so the claim stays about what the provider served.
-        var served = RecordedScenes();
-        Assert.Equal(served[0].GetProperty("id").GetString(), page.Scenes[0].ProviderSceneId);
-        Assert.Equal(served[0].GetProperty("title").GetString(), page.Scenes[0].Title);
-        Assert.Equal(
-            served[0].GetProperty("studio").GetProperty("name").GetString(),
-            page.Scenes[0].StudioName);
-        Assert.Equal(
-            served[0].GetProperty("images")[0].GetProperty("url").GetString(),
-            page.Scenes[0].CoverUrl);
-        Assert.Equal(
-            served[0].GetProperty("performers").GetArrayLength(),
-            page.Scenes[0].Performers.Count);
-        Assert.Equal(served[0].GetProperty("tags").GetArrayLength(), page.Scenes[0].Tags.Count);
     }
 
     // Taken from the served array's length the size would read as forty scenes for every studio.
@@ -79,61 +52,34 @@ public sealed class StashDbCatalogueTests
     {
         var (catalogue, _) = CatalogueOver(RecordedPage());
 
-        var page = await PageFrom(catalogue, StudioPage(), TestCt);
+        var size = await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt);
 
         var served = JsonDocument.Parse(ProbeFixtures.Read(FixtureName))
             .RootElement.GetProperty("response")
             .GetProperty("queryScenes");
 
-        Assert.Equal(served.GetProperty("count").GetInt32(), page.CatalogueSize);
-        Assert.NotEqual(page.Scenes.Count, page.CatalogueSize);
+        Assert.Equal(served.GetProperty("count").GetInt32(), size);
+        Assert.NotEqual(served.GetProperty("scenes").GetArrayLength(), size);
     }
 
-    // A page shorter than the count is the end of a catalogue, not a truncated read.
+    // No size rather than zero, which reads as a catalogue that lists nothing. A refusal is the
+    // provider's own answer, so a second attempt collects the same one.
     [Fact]
-    public async Task ACountLargerThanTheServedArrayStillAnswersTheCount()
-    {
-        var (catalogue, _) = CatalogueOver(
-            """{"data":{"queryScenes":{"count":3941,"scenes":[]}}}""");
-
-        var page = await PageFrom(catalogue, StudioPage(), TestCt);
-
-        Assert.Equal(3941, page.CatalogueSize);
-        Assert.Empty(page.Scenes);
-        Assert.False(page.SizeIsLowerBound);
-    }
-
-    [Fact]
-    public async Task ARefusalInsideASuccessStatusIsNotReadAsAnEmptyCatalogue()
-    {
-        var (catalogue, _) = CatalogueOver(
-            """{"errors":[{"message":"not authorized"}],"data":null}""");
-
-        Assert.Null(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt));
-    }
-
-    // No page rather than an empty one. The surface reads an empty page as a catalogue that listed
-    // nothing. A refusal is the provider's own answer, so a second attempt collects the same one.
-    [Fact]
-    public async Task AReadPageOverARefusedCredentialAnswersNoPageAndIsSentOnce()
+    public async Task ASizeReadOverARefusedCredentialAnswersNoSizeAndIsSentOnce()
     {
         var (catalogue, handler) = CatalogueAnswering((HttpStatusCode.Unauthorized, "{}"));
 
-        var answer = await catalogue.ReadPageAsync(StudioPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt));
         Assert.Single(handler.Requests);
     }
 
     [Fact]
-    public async Task AReadPageOverARefusalInsideASuccessStatusAnswersNoPageAndIsSentOnce()
+    public async Task ASizeReadOverARefusalInsideASuccessStatusAnswersNoSizeAndIsSentOnce()
     {
         var (catalogue, handler) = CatalogueAnswering(
-            (HttpStatusCode.OK, """{"errors":[{"message":"not authorized"}]}"""));
+            (HttpStatusCode.OK, """{"errors":[{"message":"not authorized"}],"data":null}"""));
 
-        var answer = await catalogue.ReadPageAsync(StudioPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt));
         Assert.Single(handler.Requests);
     }
 
@@ -143,13 +89,11 @@ public sealed class StashDbCatalogueTests
     [InlineData(HttpStatusCode.RequestTimeout)]
     [InlineData(HttpStatusCode.BadGateway)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]
-    public async Task AReadPageOverAPassingFailureIsSentTwice(HttpStatusCode status)
+    public async Task ASizeReadOverAPassingFailureIsSentTwice(HttpStatusCode status)
     {
         var (catalogue, handler) = CatalogueAnswering((status, "{}"));
 
-        var answer = await catalogue.ReadPageAsync(StudioPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt));
         Assert.Equal(2, handler.Requests.Count);
     }
 
@@ -157,23 +101,21 @@ public sealed class StashDbCatalogueTests
     [InlineData(HttpStatusCode.Unauthorized)]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
-    public async Task AReadPageOverAStatedStatusIsSentOnce(HttpStatusCode status)
+    public async Task ASizeReadOverAStatedStatusIsSentOnce(HttpStatusCode status)
     {
         var (catalogue, handler) = CatalogueAnswering((status, "{}"));
 
-        var answer = await catalogue.ReadPageAsync(StudioPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt));
         Assert.Single(handler.Requests);
     }
 
     [Fact]
-    public async Task AReadPageOverADroppedConnectionAnswersNoPage()
+    public async Task ASizeReadOverADroppedConnectionAnswersNoSize()
     {
         var (catalogue, _) = CatalogueOver(
             BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
 
-        Assert.Null((await catalogue.ReadPageAsync(StudioPage(), TestCt)).Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt));
     }
 
     // One line per attempt a dropped connection cost, so a provider that cannot be reached is told
@@ -185,7 +127,7 @@ public sealed class StashDbCatalogueTests
         var (catalogue, handler) = CatalogueOver(
             BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay(), log);
 
-        await catalogue.ReadPageAsync(StudioPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt);
 
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal([2140, 2140], log.Entries.Select(entry => entry.EventId));
@@ -198,18 +140,18 @@ public sealed class StashDbCatalogueTests
         var (catalogue, handler) = CatalogueOver(
             BodyRecordingHandler.Answering(HttpStatusCode.OK, "not json"), log);
 
-        await catalogue.ReadPageAsync(StudioPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt);
 
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal([2141, 2141], log.Entries.Select(entry => entry.EventId));
     }
 
     [Fact]
-    public async Task AReadPageOverAnAnswerPastTheReadBoundAnswersNoPage()
+    public async Task ASizeReadOverAnAnswerPastTheReadBoundAnswersNoSize()
     {
         var (catalogue, _) = CatalogueOver(BodyRecordingHandler.AnsweringPastTheReadBound());
 
-        Assert.Null((await catalogue.ReadPageAsync(StudioPage(), TestCt)).Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt));
     }
 
     [Fact]
@@ -249,18 +191,6 @@ public sealed class StashDbCatalogueTests
 
         Assert.Equal("DATE", scope["sort"]!.GetValue<string>());
         Assert.Equal("DESC", scope["direction"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void TheReportedDefaultOrderingIsTheOneAnUnnamedReadSends()
-    {
-        var scope = StashDbCatalogue.ScopeFor(StudioPage());
-        var sort = scope["sort"]!.GetValue<string>();
-        var direction = scope["direction"]!.GetValue<string>();
-        var (catalogue, _) = CatalogueOver("{}");
-
-        Assert.Equal($"{sort}:{direction}", catalogue.DefaultSort);
-        Assert.Contains(catalogue.Sorts, offered => offered.Value == catalogue.DefaultSort);
     }
 
     // Composed into the provider's query, a search narrows the whole catalogue rather than the page
@@ -322,71 +252,6 @@ public sealed class StashDbCatalogueTests
 
         Assert.Equal("DATE", scope["sort"]!.GetValue<string>());
         Assert.Equal("DESC", scope["direction"]!.GetValue<string>());
-    }
-
-    // A network's performer list runs to thousands, so a menu carries at most one page.
-    [Fact]
-    public async Task EachFacetMenuIsOneRequestAndAtMostOnePageOfValues()
-    {
-        var (catalogue, handler) = CatalogueOverEach(
-            Facet("studioPerformers"), Facet("subStudios"), Facet("tags"));
-
-        var menus = await catalogue.ListFacetMenusAsync(
-            WhisparrEntityKind.Studio, "a-studio", TestCt);
-
-        // A network has no performers of its own, so that menu is absent rather than empty.
-        Assert.Equal(3, handler.Requests.Count);
-        Assert.Equal(2, menus.Count);
-        Assert.All(
-            menus, menu => Assert.True(menu.Values.Count <= StashDbCatalogue.FacetPageSize));
-        Assert.All(menus, menu => Assert.True(menu.ReportedValueCount > menu.Values.Count));
-
-        // The counts the recorded responses report, against 25 values each.
-        Assert.Equal([48, 2941], menus.Select(menu => menu.ReportedValueCount));
-        Assert.All(menus, menu => Assert.Equal(StashDbCatalogue.FacetPageSize, menu.Values.Count));
-    }
-
-    [Fact]
-    public async Task AMenuTheProviderReportsNoMoreOfCarriesItsOwnValueCount()
-    {
-        var (catalogue, _) = CatalogueOverEach(Facet("shortPerformerMenu"), "{}", "{}");
-
-        var menus = await catalogue.ListFacetMenusAsync(
-            WhisparrEntityKind.Studio, "a-studio", TestCt);
-
-        var menu = Assert.Single(menus);
-        Assert.NotEmpty(menu.Values);
-        Assert.Equal(menu.Values.Count, menu.ReportedValueCount);
-    }
-
-    // StashDB's scene query carries one date criterion with no inclusive bound, so a year is not
-    // expressible and no control for one is drawn.
-    [Theory]
-    [InlineData(WhisparrEntityKind.Studio)]
-    [InlineData(WhisparrEntityKind.Performer)]
-    [InlineData(WhisparrEntityKind.Tag)]
-    public async Task NoMenuOffersAYear(WhisparrEntityKind kind)
-    {
-        var (catalogue, _) = CatalogueOverEach(
-            Facet("studioPerformers"), Facet("subStudios"), Facet("tags"));
-
-        var menus = await catalogue.ListFacetMenusAsync(kind, "an-entity", TestCt);
-
-        Assert.DoesNotContain(
-            menus,
-            menu => menu.Key.Contains("year", StringComparison.OrdinalIgnoreCase)
-                || menu.Label.Contains("year", StringComparison.OrdinalIgnoreCase));
-    }
-
-    // A tag's own performers and studios are not listable, and a tag menu there would narrow a tag
-    // to itself.
-    [Fact]
-    public async Task ATagPageIsOfferedNoMenu()
-    {
-        var (catalogue, handler) = CatalogueOver(Facet("tags"));
-
-        Assert.Empty(await catalogue.ListFacetMenusAsync(WhisparrEntityKind.Tag, "a-tag", TestCt));
-        Assert.Empty(handler.Requests);
     }
 
     // The fragment travels on the query the menu is filled from, so a value the menu never carried
@@ -452,13 +317,6 @@ public sealed class StashDbCatalogueTests
             .DeepClone()
             .ToJsonString();
 
-    private static JsonElement[] RecordedScenes()
-        => [.. JsonDocument.Parse(ProbeFixtures.Read(FixtureName))
-            .RootElement.GetProperty("response")
-            .GetProperty("queryScenes")
-            .GetProperty("scenes")
-            .EnumerateArray()];
-
     // The fixture wraps the response with its own provenance, so the client is answered the
     // response half alone.
     private static string RecordedPage()
@@ -500,12 +358,6 @@ public sealed class StashDbCatalogueTests
         Assert.Equal("https://stashdb.org/scenes/..%2Fusers", catalogue.SceneAddress("../users"));
     }
 
-    private static (StashDbCatalogue Catalogue, BodyRecordingHandler Handler) CatalogueOverEach(
-        params string[] answers)
-        => CatalogueOver(
-            BodyRecordingHandler.AnsweringInTurn(
-                [.. answers.Select(answer => (HttpStatusCode.OK, answer))]));
-
     private static (StashDbCatalogue Catalogue, BodyRecordingHandler Handler) CatalogueAnswering(
         params (HttpStatusCode Status, string Answer)[] answers)
         => CatalogueOver(BodyRecordingHandler.AnsweringInTurn(answers));
@@ -539,16 +391,5 @@ public sealed class StashDbCatalogueTests
             log ?? NullLogger.Instance);
 
         return (catalogue, handler);
-    }
-
-    // The answer carries no page where nothing arrived, so a case about projection states that a
-    // page arrived before reading one.
-    private static async Task<ProviderCataloguePage> PageFrom(
-        StashDbCatalogue catalogue, ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        var answer = await catalogue.ReadPageAsync(request, ct);
-
-        Assert.NotNull(answer.Page);
-        return answer.Page;
     }
 }

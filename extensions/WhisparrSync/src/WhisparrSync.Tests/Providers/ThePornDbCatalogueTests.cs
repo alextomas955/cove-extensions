@@ -14,15 +14,14 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Providers;
 
-// Every page here is a recording of a live read. The client depends on the provider's paging
-// metadata, and a document written to suit the client would agree with whatever it did.
+// Every page here is a recording of a live read. The client reads the provider's own total, and a
+// document written to suit the client would agree with whatever it did.
 // ThePornDB refuses a malformed request with a status outside the success range and a body naming
 // the field, so the refusal cases answer both.
 public sealed class ThePornDbCatalogueTests
 {
     private const string PageFixture = "theporndb-2026-09-scenes-page.json";
     private const string CeilingFixture = "theporndb-2026-09-scenes-at-ceiling.json";
-    private const string ShortPageFixture = "theporndb-2026-09-scenes-short-first-page.json";
     private const string VersionFixture = "theporndb-2026-09-openapi-version.json";
     private const string LookupFixture = "theporndb-2026-09-name-lookups.json";
 
@@ -41,7 +40,7 @@ public sealed class ThePornDbCatalogueTests
             .RootElement.GetProperty("documentVersion")
             .GetString();
 
-        foreach (var fixture in (string[])[PageFixture, CeilingFixture, ShortPageFixture])
+        foreach (var fixture in (string[])[PageFixture, CeilingFixture])
         {
             Assert.Equal(
                 declared,
@@ -58,7 +57,7 @@ public sealed class ThePornDbCatalogueTests
     {
         var (catalogue, handler) = CatalogueOver(Recorded(PageFixture));
 
-        await catalogue.ReadPageAsync(TagPage(perPage: 500), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(TagPage(perPage: 500), TestCt);
 
         Assert.Contains(
             $"per_page={ThePornDbCatalogue.MaxPerPage}", handler.Targets[0], StringComparison.Ordinal);
@@ -72,7 +71,7 @@ public sealed class ThePornDbCatalogueTests
     {
         var (catalogue, handler) = CatalogueOver(RecordedSite(), Recorded(PageFixture));
 
-        await catalogue.ReadPageAsync(StudioPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt);
 
         Assert.Equal(2, handler.Targets.Count);
         Assert.Equal($"/sites/{StudioUuid}", handler.Targets[0]);
@@ -80,90 +79,18 @@ public sealed class ThePornDbCatalogueTests
         Assert.DoesNotContain(StudioUuid, handler.Targets[1], StringComparison.Ordinal);
     }
 
+    // Taken from the served array's length the size would read as one page for every catalogue.
     [Fact]
-    public async Task TheReportedDefaultOrderingIsTheOneAnUnnamedReadSends()
-    {
-        var (catalogue, handler) = CatalogueOver(RecordedSite(), Recorded(PageFixture));
-
-        await catalogue.ReadPageAsync(StudioPage(), TestCt);
-
-        Assert.Contains(
-            $"orderBy={catalogue.DefaultSort}", handler.Targets[1], StringComparison.Ordinal);
-        Assert.Contains(catalogue.Sorts, offered => offered.Value == catalogue.DefaultSort);
-    }
-
-    // ThePornDB serves no more than its ceiling and clamps a page past the last one, so a size at
-    // the ceiling is a floor.
-    [Fact]
-    public async Task AtTheCeilingTheSizeIsAFloorAndTheLastPageIsTheProvidersOwn()
-    {
-        var served = Response(CeilingFixture);
-        var (catalogue, _) = CatalogueOver(served.ToJsonString());
-
-        var page = await PageFrom(catalogue, TagPage(), TestCt);
-
-        Assert.True(page.SizeIsLowerBound);
-        Assert.Equal(ThePornDbCatalogue.CatalogueCeiling, page.CatalogueSize);
-        Assert.Equal(served["meta"]!["last_page"]!.GetValue<int>(), page.LastPage);
-        Assert.Equal(served["meta"]!["from"]!.GetValue<int>(), page.RangeFrom);
-        Assert.Equal(served["meta"]!["to"]!.GetValue<int>(), page.RangeTo);
-    }
-
-    [Fact]
-    public async Task BelowTheCeilingTheSizeIsExact()
+    public async Task TheCatalogueSizeIsTheProvidersTotalAndNotThePagesLength()
     {
         var served = Response(PageFixture);
         var (catalogue, _) = CatalogueOver(served.ToJsonString());
 
-        var page = await PageFrom(catalogue, StudioPage(providerEntityId: "92"), TestCt);
+        var size = await catalogue.ReadCatalogueSizeAsync(
+            StudioPage(providerEntityId: "92"), TestCt);
 
-        Assert.False(page.SizeIsLowerBound);
-        Assert.Equal(served["meta"]!["total"]!.GetValue<int>(), page.CatalogueSize);
-        Assert.NotEqual(page.Scenes.Count, page.CatalogueSize);
-    }
-
-    // The rows are cut to a count a short page was measured at while the metadata stays as the
-    // provider served it, so the client's rule is what is exercised.
-    [Fact]
-    public async Task APageShorterThanItsOwnRangeIsNotReadAsTheEndOfTheCatalogue()
-    {
-        var served = Response(ShortPageFixture);
-        var rows = served["data"]!.AsArray();
-        while (rows.Count > 39)
-        {
-            rows.RemoveAt(rows.Count - 1);
-        }
-
-        var (catalogue, _) = CatalogueOver(served.ToJsonString());
-
-        var page = await PageFrom(catalogue, TagPage(), TestCt);
-
-        Assert.Equal(39, page.Scenes.Count);
-        Assert.Equal(served["meta"]!["last_page"]!.GetValue<int>(), page.LastPage);
-        Assert.True(page.LastPage > 1);
-    }
-
-    [Fact]
-    public async Task ARecordedPageProjectsEveryScenesFields()
-    {
-        var served = Response(PageFixture);
-        var (catalogue, _) = CatalogueOver(served.ToJsonString());
-
-        var page = await PageFrom(catalogue, StudioPage(providerEntityId: "92"), TestCt);
-
-        var rows = served["data"]!.AsArray();
-        Assert.Equal(rows.Count, page.Scenes.Count);
-        Assert.All(page.Scenes, scene => Assert.NotEmpty(scene.ProviderSceneId));
-        Assert.All(page.Scenes, scene => Assert.NotEmpty(scene.Title));
-
-        Assert.Equal(rows[0]!["id"]!.GetValue<string>(), page.Scenes[0].ProviderSceneId);
-        Assert.Equal(rows[0]!["title"]!.GetValue<string>(), page.Scenes[0].Title);
-        Assert.Equal(rows[0]!["date"]!.GetValue<string>(), page.Scenes[0].ReleaseDate);
-        Assert.Equal(rows[0]!["site"]!["name"]!.GetValue<string>(), page.Scenes[0].StudioName);
-        Assert.Equal(rows[0]!["performers"]!.AsArray().Count, page.Scenes[0].Performers.Count);
-        Assert.Equal(rows[0]!["tags"]!.AsArray().Count, page.Scenes[0].Tags.Count);
-        Assert.All(page.Scenes[0].Performers, performer => Assert.NotNull(performer.ImageUrl));
-        Assert.NotNull(page.Scenes[0].CoverUrl);
+        Assert.Equal(served["meta"]!["total"]!.GetValue<int>(), size);
+        Assert.NotEqual(served["data"]!.AsArray().Count, size);
     }
 
     [Fact]
@@ -176,30 +103,26 @@ public sealed class ThePornDbCatalogueTests
         Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
     }
 
-    // No page rather than an empty one. The surface reads an empty page as a catalogue that listed
-    // nothing. A tag already carries the number the scene route takes, so the page costs one read
-    // and the request count means something.
+    // No size rather than zero, which reads as a catalogue that lists nothing. A tag already
+    // carries the number the scene route takes, so the size costs one read and the request count
+    // means something.
     [Fact]
-    public async Task AReadPageOverARefusedCredentialAnswersNoPageAndIsSentOnce()
+    public async Task ASizeReadOverARefusedCredentialAnswersNoSizeAndIsSentOnce()
     {
         var (catalogue, handler) = CatalogueOver(HttpStatusCode.Unauthorized, "{}");
 
-        var answer = await catalogue.ReadPageAsync(TagPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
         Assert.Single(handler.Requests);
     }
 
     // ThePornDB serves its message member inside a success status as well as outside one.
     [Fact]
-    public async Task AReadPageOverARefusalInsideASuccessStatusAnswersNoPageAndIsSentOnce()
+    public async Task ASizeReadOverARefusalInsideASuccessStatusAnswersNoSizeAndIsSentOnce()
     {
         var (catalogue, handler) = CatalogueOver(
             HttpStatusCode.OK, """{"message":"Unauthenticated."}""");
 
-        var answer = await catalogue.ReadPageAsync(TagPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
         Assert.Single(handler.Requests);
     }
 
@@ -209,13 +132,11 @@ public sealed class ThePornDbCatalogueTests
     [InlineData(HttpStatusCode.RequestTimeout)]
     [InlineData(HttpStatusCode.BadGateway)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]
-    public async Task AReadPageOverAPassingFailureIsSentTwice(HttpStatusCode status)
+    public async Task ASizeReadOverAPassingFailureIsSentTwice(HttpStatusCode status)
     {
         var (catalogue, handler) = CatalogueOver(status, "{}");
 
-        var answer = await catalogue.ReadPageAsync(TagPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
         Assert.Equal(2, handler.Requests.Count);
     }
 
@@ -223,23 +144,21 @@ public sealed class ThePornDbCatalogueTests
     [InlineData(HttpStatusCode.Unauthorized)]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
-    public async Task AReadPageOverAStatedStatusIsSentOnce(HttpStatusCode status)
+    public async Task ASizeReadOverAStatedStatusIsSentOnce(HttpStatusCode status)
     {
         var (catalogue, handler) = CatalogueOver(status, "{}");
 
-        var answer = await catalogue.ReadPageAsync(TagPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
         Assert.Single(handler.Requests);
     }
 
     [Fact]
-    public async Task AReadPageOverADroppedConnectionAnswersNoPage()
+    public async Task ASizeReadOverADroppedConnectionAnswersNoSize()
     {
         var (catalogue, _) = CatalogueOver(
             BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
 
-        Assert.Null((await catalogue.ReadPageAsync(TagPage(), TestCt)).Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
     }
 
     // One line per attempt a dropped connection cost, so a provider that cannot be reached is told
@@ -251,7 +170,7 @@ public sealed class ThePornDbCatalogueTests
         var (catalogue, handler) = CatalogueOver(
             BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay(), log);
 
-        await catalogue.ReadPageAsync(TagPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
 
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal([2140, 2140], log.Entries.Select(entry => entry.EventId));
@@ -264,18 +183,18 @@ public sealed class ThePornDbCatalogueTests
         var (catalogue, handler) = CatalogueOver(
             BodyRecordingHandler.Answering(HttpStatusCode.OK, "not json"), log);
 
-        await catalogue.ReadPageAsync(TagPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
 
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal([2141, 2141], log.Entries.Select(entry => entry.EventId));
     }
 
     [Fact]
-    public async Task AReadPageOverAnAnswerPastTheReadBoundAnswersNoPage()
+    public async Task ASizeReadOverAnAnswerPastTheReadBoundAnswersNoSize()
     {
         var (catalogue, _) = CatalogueOver(BodyRecordingHandler.AnsweringPastTheReadBound());
 
-        Assert.Null((await catalogue.ReadPageAsync(TagPage(), TestCt)).Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
     }
 
     // The catalogue is read from the API address while ownership is matched on the configured
@@ -289,7 +208,7 @@ public sealed class ThePornDbCatalogueTests
         var identity = new ProviderEndpointPort(Configured())
             .Resolve(MetadataSource.ThePornDb, new MetadataProviderEndpoints())!;
 
-        await catalogue.ReadPageAsync(TagPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
 
         Assert.Equal(ConfiguredSpelling, identity.IdentityEndpoint);
         Assert.NotEqual(ProviderApiBase.ThePornDb, identity.IdentityEndpoint);
@@ -304,7 +223,7 @@ public sealed class ThePornDbCatalogueTests
     {
         var (catalogue, handler) = CatalogueOver(Recorded(PageFixture));
 
-        await catalogue.ReadPageAsync(TagPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
 
         Assert.DoesNotContain(SomeKey, handler.Targets[0], StringComparison.Ordinal);
         Assert.DoesNotContain("api_key=", handler.Targets[0], StringComparison.OrdinalIgnoreCase);
@@ -316,83 +235,10 @@ public sealed class ThePornDbCatalogueTests
     {
         var (catalogue, handler) = CatalogueOver(Recorded(CeilingFixture));
 
-        await catalogue.ReadPageAsync(TagPage(), TestCt);
+        await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt);
 
         Assert.Single(handler.Targets);
         Assert.Contains("tags%5B70%5D=70", handler.Targets[0], StringComparison.Ordinal);
-    }
-
-    // The only menu this provider fills is tags, which on a tag page would narrow a tag to itself.
-    [Fact]
-    public async Task ATagPageIsOfferedNoMenu()
-    {
-        var (catalogue, handler) = CatalogueOver(TagsMenuAnswer);
-
-        Assert.Empty(await catalogue.ListFacetMenusAsync(WhisparrEntityKind.Tag, "70", TestCt));
-        Assert.Empty(handler.Requests);
-    }
-
-    [Fact]
-    public async Task AStudioPageIsOfferedTheTagsMenu()
-    {
-        var (catalogue, handler) = CatalogueOver(TagsMenuAnswer, NoScenes, NoScenes);
-
-        var menus = await catalogue.ListFacetMenusAsync(WhisparrEntityKind.Studio, "92", TestCt);
-
-        var menu = Assert.Single(menus);
-        Assert.Equal(ThePornDbCatalogue.TagFacetKey, menu.Key);
-        Assert.Equal("70", Assert.Single(menu.Values).Value);
-        Assert.Equal(menu.Values.Count, menu.ReportedValueCount);
-        Assert.StartsWith("/tags", handler.Targets[0], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ATagsMenuCarriesTheTotalTheProviderReported()
-    {
-        var (catalogue, _) = CatalogueOver(BoundedTagsMenuAnswer, NoScenes, NoScenes);
-
-        var menus = await catalogue.ListFacetMenusAsync(WhisparrEntityKind.Studio, "92", TestCt);
-
-        var menu = Assert.Single(menus, item => item.Key == ThePornDbCatalogue.TagFacetKey);
-        Assert.Equal(2, menu.Values.Count);
-        Assert.Equal(400, menu.ReportedValueCount);
-    }
-
-    // The years span the two edges of the entity's own catalogue, so both edges are read.
-    [Fact]
-    public async Task AYearMenuCarriesEveryYearTheCatalogueSpans()
-    {
-        var (catalogue, handler) = CatalogueOver(
-            TagsMenuAnswer, SceneDated("2019-04-02"), SceneDated("2016-11-30"));
-
-        var menus = await catalogue.ListFacetMenusAsync(WhisparrEntityKind.Studio, "92", TestCt);
-
-        var years = Assert.Single(menus, menu => menu.Key == ThePornDbCatalogue.YearKey);
-        Assert.Equal("Year", years.Label);
-        Assert.Equal(years.Values.Count, years.ReportedValueCount);
-        Assert.Equal(
-            ["2019", "2018", "2017", "2016"], years.Values.Select(value => value.Value));
-        Assert.Equal(years.Values.Select(value => value.Value), years.Values.Select(value => value.Label));
-
-        // Both edges are read under the provider's own orderings, one row each.
-        Assert.Contains($"orderBy={ThePornDbCatalogue.NewestFirst}", handler.Targets[1], StringComparison.Ordinal);
-        Assert.Contains($"orderBy={ThePornDbCatalogue.OldestFirst}", handler.Targets[2], StringComparison.Ordinal);
-        Assert.All(
-            handler.Targets.Skip(1),
-            target => Assert.Contains("per_page=1", target, StringComparison.Ordinal));
-    }
-
-    // A half-read extent would offer years at a guess.
-    [Theory]
-    [InlineData(NoScenes)]
-    [InlineData("""{"data":[{"id":"a","date":"0001-01-01"}],"meta":{"total":1}}""")]
-    public async Task AnUnreadableEdgeLeavesTheYearMenuOut(string edge)
-    {
-        var (catalogue, _) = CatalogueOver(TagsMenuAnswer, SceneDated("2019-04-02"), edge);
-
-        var menus = await catalogue.ListFacetMenusAsync(WhisparrEntityKind.Studio, "92", TestCt);
-
-        Assert.DoesNotContain(menus, menu => menu.Key == ThePornDbCatalogue.YearKey);
     }
 
     // The fragment reaches the provider's own search parameter, so a value the menu never carried
@@ -432,9 +278,9 @@ public sealed class ThePornDbCatalogueTests
         Assert.True(unread.IsSearchable);
     }
 
-    // The year menu is derived from the catalogue's two date edges, not from a value list.
+    // A year is a parameter the provider takes, not a value list it serves.
     [Fact]
-    public async Task TheYearMenuAnswersThatItCannotBeSearched()
+    public async Task AYearAnswersThatItCannotBeSearched()
     {
         var (catalogue, handler) = CatalogueOver(TagsMenuAnswer);
 
@@ -468,7 +314,7 @@ public sealed class ThePornDbCatalogueTests
     {
         var (catalogue, handler) = CatalogueOver(Recorded(CeilingFixture));
 
-        await catalogue.ReadPageAsync(
+        await catalogue.ReadCatalogueSizeAsync(
             TagPage(
                 filters: new Dictionary<string, string> { [ThePornDbCatalogue.YearKey] = "2015" }),
             TestCt);
@@ -476,7 +322,7 @@ public sealed class ThePornDbCatalogueTests
         Assert.Contains("year=2015", handler.Targets[0], StringComparison.Ordinal);
 
         var (without, plain) = CatalogueOver(Recorded(CeilingFixture));
-        await without.ReadPageAsync(TagPage(), TestCt);
+        await without.ReadCatalogueSizeAsync(TagPage(), TestCt);
         Assert.DoesNotContain("year=", plain.Targets[0], StringComparison.Ordinal);
     }
 
@@ -497,7 +343,7 @@ public sealed class ThePornDbCatalogueTests
     // Every other case answers from a recording, so this is the only one that reports a parameter
     // the provider stopped accepting. It is skipped where no credential is present.
     [Fact]
-    public async Task ALiveStudioPageArrivesWhereACredentialIsPresent()
+    public async Task ALiveStudioCatalogueIsSizedWhereACredentialIsPresent()
     {
         var key = Environment.GetEnvironmentVariable("THEPORNDB_API_KEY");
         Assert.SkipWhen(
@@ -510,11 +356,7 @@ public sealed class ThePornDbCatalogueTests
             new ProviderPacer(),
             NullLogger.Instance);
 
-        var page = await PageFrom(catalogue, StudioPage(), TestCt);
-
-        Assert.NotEmpty(page.Scenes);
-        Assert.True(page.CatalogueSize > page.Scenes.Count);
-        Assert.All(page.Scenes, scene => Assert.NotEmpty(scene.Title));
+        Assert.True(await catalogue.ReadCatalogueSizeAsync(StudioPage(), TestCt) > 0);
     }
 
     private const string TagsMenuAnswer = """{"data":[{"id":70,"name":"Anal"}],"meta":{"total":1}}""";
@@ -522,13 +364,6 @@ public sealed class ThePornDbCatalogueTests
     // A tags page the provider reports far more values for than it served.
     private const string BoundedTagsMenuAnswer =
         """{"data":[{"id":70,"name":"Anal"},{"id":71,"name":"Solo"}],"meta":{"total":400}}""";
-
-    private const string NoScenes = """{"data":[],"meta":{"total":0}}""";
-
-    private static string SceneDated(string date)
-        => $$$"""
-            {"data":[{"id":"a-scene","title":"A scene","date":"{{{date}}}"}],"meta":{"total":1}}
-            """;
 
     private static JsonObject Response(string fixture)
         => JsonNode.Parse(ProbeFixtures.Read(fixture))!["response"]!.DeepClone().AsObject();
@@ -702,16 +537,5 @@ public sealed class ThePornDbCatalogueTests
             log ?? NullLogger.Instance);
 
         return (catalogue, handler);
-    }
-
-    // The answer carries no page where nothing arrived, so a case about projection states that a
-    // page arrived before reading one.
-    private static async Task<ProviderCataloguePage> PageFrom(
-        ThePornDbCatalogue catalogue, ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        var answer = await catalogue.ReadPageAsync(request, ct);
-
-        Assert.NotNull(answer.Page);
-        return answer.Page;
     }
 }
