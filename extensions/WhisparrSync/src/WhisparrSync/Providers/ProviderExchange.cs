@@ -15,7 +15,7 @@ internal sealed class ProviderExchange(
         Func<HttpResponseMessage, string, ProviderSend> read,
         CancellationToken ct)
     {
-        var attempts = WhisparrRetryPolicy.ReadAttempts;
+        var attempts = WhisparrTransport.ReadAttempts;
         var sent = ProviderSend.Nothing;
         for (var attempt = 1; attempt <= attempts; attempt++)
         {

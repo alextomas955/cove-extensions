@@ -12,15 +12,6 @@ namespace WhisparrSync.Providers;
 public sealed record ResolvedProvider(
     string IdentityEndpoint, string ApiKey, int MaxRequestsPerMinute);
 
-// Cove stamps remote-id rows under IdentityEndpoint.ThePornDb, and an ownership match keys on that
-// stored spelling by exact string. This API address must never stand in for it, or every scene in
-// the library reads as missing. EndpointMatchGuard.SameSource does not catch the substitution: it
-// compares registrable domains, which both addresses share.
-internal static class ProviderApiBase
-{
-    internal const string ThePornDb = "https://api.theporndb.net";
-}
-
 // Nothing in the host applies MaxRequestsPerMinute to an outbound request, so it is a rate this
 // product paces itself to.
 internal sealed class ProviderEndpointPort(CoveConfiguration? config)
