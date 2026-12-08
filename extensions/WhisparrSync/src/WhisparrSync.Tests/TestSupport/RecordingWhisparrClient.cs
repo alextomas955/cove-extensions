@@ -138,6 +138,11 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
             nameof(IWhisparrClient.ReadHardlinkSettingAsync),
             Json(200, """{"copyUsingHardlinks":false}"""));
 
+    public RecordingWhisparrClient AnsweringThatLinkingLinksInPlace()
+        => Answering(
+            nameof(IWhisparrClient.ReadHardlinkSettingAsync),
+            Json(200, """{"copyUsingHardlinks":true}"""));
+
     // The other reading the linking path refuses to act without, arranged as an instance that
     // leaves a name alone.
     public RecordingWhisparrClient AnsweringThatNamesAreLeftAlone()

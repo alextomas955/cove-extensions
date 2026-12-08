@@ -14,10 +14,6 @@ namespace WhisparrSync.Tests.Monitoring;
 // send, or reachable by a caller the declaration excludes.
 public sealed class ReflectOwnedRouteTests
 {
-    private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
-
-    private const string CopiesInstead = """{"copyUsingHardlinks":false}""";
-
     // A row missing either the quality or the languages member is excluded rather than filled in,
     // so a fixture without both would make every attach assertion below vacuous.
     private const string AttachableRow = """
@@ -49,9 +45,7 @@ public sealed class ReflectOwnedRouteTests
     public async Task TheHardLinkSettingBeingOffStatesTheReasonAndSendsNothingElse()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-            RecordingWhisparrClient.Json(200, CopiesInstead));
+        host.Client.AnsweringThatLinkingWouldCopy();
         var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
 
@@ -258,9 +252,7 @@ public sealed class ReflectOwnedRouteTests
         var host = await MonitorHost.CreateAsync(
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, LinksIntoPlace))
+            .AnsweringThatLinkingLinksInPlace()
             .AnsweringThatNamesAreLeftAlone();
         return host;
     }

@@ -1,7 +1,4 @@
-using System.Net.Http.Json;
-using System.Text;
 using Cove.Core.Interfaces;
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -30,10 +27,6 @@ public sealed class RegistrationFollowsItsFilesTests
 
     private const string Accepted = """{"id":31,"path":"/dataB"}""";
 
-    private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
     private static string FolderOn(string root)
         => TreePathGuard.EntityFolderIn(
             TreePathGuard.TreeRootUnder(root)!, Scene)!;
@@ -44,7 +37,7 @@ public sealed class RegistrationFollowsItsFilesTests
         await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
         await SeedSceneOnAsync(host, DriveB);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         var moved = Assert.Single(Moves(host));
         Assert.Equal(DriveB, moved.Folder);
@@ -62,7 +55,7 @@ public sealed class RegistrationFollowsItsFilesTests
         host.TreeLinks.Watching = _ => movedFirst |= Moves(host).Any();
         await SeedSceneOnAsync(host, DriveB);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         Assert.Single(Moves(host));
         Assert.Single(host.TreeLinks.NamesIn(FolderOn(DriveB)));
@@ -75,7 +68,7 @@ public sealed class RegistrationFollowsItsFilesTests
         await using var host = await HostAsync(recordedAt: FolderOn(DriveB));
         await SeedSceneOnAsync(host, DriveB);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         Assert.Empty(Moves(host));
     }
@@ -93,7 +86,7 @@ public sealed class RegistrationFollowsItsFilesTests
         host.TreeLinks.Forget(onTheOldDrive);
         var onTheNewDrive = await SeedSceneOnAsync(host, DriveB);
 
-        await RunAsync(host);
+        await host.RunLibrarySyncAsync();
 
         Assert.Empty(host.TreeLinks.NamesIn(FolderOn(DriveA)));
         Assert.Equal([onTheNewDrive], host.TreeLinks.Links.Values);
@@ -106,7 +99,7 @@ public sealed class RegistrationFollowsItsFilesTests
         await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
         await SeedSceneOnAsync(host, DriveB);
 
-        var ending = await RunAsync(host);
+        var ending = await host.RunLibrarySyncAsync();
 
         Assert.Contains(
             "1 moved to the root holding their files", ending, StringComparison.Ordinal);
@@ -122,7 +115,7 @@ public sealed class RegistrationFollowsItsFilesTests
             recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.Json(400, "{}"));
         await SeedSceneOnAsync(host, DriveB);
 
-        var ending = await RunAsync(host);
+        var ending = await host.RunLibrarySyncAsync();
 
         Assert.Contains("1 refused", ending, StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -153,12 +146,8 @@ public sealed class RegistrationFollowsItsFilesTests
 
         host.Client
             .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, TwoRoots))
-            .Answering(
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-                RecordingWhisparrClient.Json(200, LinksIntoPlace))
-            .Answering(
-                nameof(IWhisparrClient.ReadNamingSettingsAsync),
-                RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
+            .AnsweringThatLinkingLinksInPlace()
+            .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"))
             .Answering(
@@ -177,23 +166,5 @@ public sealed class RegistrationFollowsItsFilesTests
                 $$"""[{"id":31,"monitored":true,"path":"{{recordedAt}}"}]"""));
 
         return host;
-    }
-
-    private static async Task<string> RunAsync(MonitorHost host)
-    {
-        await host.ShareTheLibraryMountAsync();
-
-        using var content = new StringContent(
-            """{"alsoMonitor":false}""", Encoding.UTF8, "application/json");
-
-        var answered = await host.Http.PostAsync(
-            "/api/extensions/" + host.ExtensionId + "/sync/run", content, TestCt);
-        answered.EnsureSuccessStatusCode();
-        Assert.NotNull(await answered.Content.ReadFromJsonAsync<SyncEnqueued>(TestCt));
-
-        var progress = new RecordingJobProgress();
-        await host.RunEnqueuedBatchAsync(progress);
-
-        return progress.Summaries[^1];
     }
 }
