@@ -30,6 +30,14 @@ vi.mock("@cove/runtime/components", () => ({
 
 const { MissingToolbar } = await import("./MissingToolbar");
 
+type ToolbarProps = Parameters<typeof MissingToolbar>[0];
+
+// Stands in for the tab shell, which owns the address and hands the toolbar its view.
+function OnTheAddress(props: Omit<ToolbarProps, "view" | "onView">) {
+  const [view, setView] = useMissingUrlState();
+  return <MissingToolbar {...props} view={view} onView={setView} />;
+}
+
 const SORTS: MissingSortOption[] = [{ value: "DATE-DESC", label: "Newest first" }];
 
 const PERFORMER: MissingFacetMenu = {
@@ -87,7 +95,7 @@ function mountToolbar(
   onMonitorAll: () => void = () => undefined,
 ) {
   return render(
-    <MissingToolbar
+    <OnTheAddress
       onRefresh={() => undefined}
       onMonitorAll={onMonitorAll}
       catalogue={{
@@ -252,30 +260,36 @@ function settle() {
 test("clearing the search from outside the box leaves it cleared after the settle delay", async () => {
   const user = typingWithFakeTimers();
   try {
-    let clear: (() => void) | null = null;
-    const Clearer = () => {
+    const Shell = () => {
       const [view, setView] = useMissingUrlState();
-      clear = () => {
-        setView({ ...view, q: "", page: 1 });
-      };
-      return null;
+      return (
+        <>
+          <MissingToolbar
+            view={view}
+            onView={setView}
+            onRefresh={() => undefined}
+            onMonitorAll={() => undefined}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setView({ ...view, q: "", page: 1 });
+            }}
+          >
+            Clear search
+          </button>
+        </>
+      );
     };
 
-    render(
-      <>
-        <Clearer />
-        <MissingToolbar onRefresh={() => undefined} onMonitorAll={() => undefined} />
-      </>,
-    );
+    render(<Shell />);
 
     const box = screen.getByRole<HTMLInputElement>("textbox");
     await user.type(box, "harbor");
     settle();
     expect(window.location.search).toContain("harbor");
 
-    act(() => {
-      clear?.();
-    });
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
     settle();
 
     expect(window.location.search).not.toContain("harbor");
@@ -289,7 +303,7 @@ test("clearing the search from outside the box leaves it cleared after the settl
 test("a typed search is still written once typing settles", async () => {
   const user = typingWithFakeTimers();
   try {
-    render(<MissingToolbar onRefresh={() => undefined} onMonitorAll={() => undefined} />);
+    render(<OnTheAddress onRefresh={() => undefined} onMonitorAll={() => undefined} />);
 
     const box = screen.getByRole<HTMLInputElement>("textbox");
     await user.type(box, "harbor");

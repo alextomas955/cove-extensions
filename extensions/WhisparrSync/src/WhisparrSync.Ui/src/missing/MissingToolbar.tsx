@@ -2,8 +2,8 @@
  * The bar above the grid: the tab's name and range, the search, the ordering, the facet
  * dropdowns, Refresh and the whole-catalogue control.
  *
- * Every control writes through the tab's own URL hook, so a change reaches the tab shell that
- * refetches. This file parses no query string of its own.
+ * Every control writes through the view writer the tab shell hands it, so a change reaches the
+ * shell that refetches. This file parses no query string of its own.
  *
  * The catalogue prop is absent until a page has answered. Before that there is no range, no
  * ordering and no facet to offer, so the bar draws the two controls that need neither.
@@ -45,7 +45,7 @@ import {
   sortOptionsFor,
   toggleFacetValue,
 } from "./missingToolbarLogic";
-import { useMissingUrlState } from "./useMissingUrlState";
+import type { MissingView } from "./missingUrlLogic";
 
 // Cove's own list toolbar surface.
 const BAR_CLASS =
@@ -85,16 +85,21 @@ export interface MissingToolbarCatalogue {
 }
 
 export function MissingToolbar({
+  view,
+  onView,
   onRefresh,
   onMonitorAll,
   catalogue,
 }: Readonly<{
+  /** The view the address describes. */
+  view: MissingView;
+  /** Rewrites the address to describe `view`. */
+  onView: (view: MissingView) => void;
   onRefresh: () => void;
   /** Marks everything the narrowing in the address covers, once the reader has confirmed. */
   onMonitorAll: () => void;
   catalogue?: MissingToolbarCatalogue;
 }>) {
-  const [view, setView] = useMissingUrlState();
   const [text, setText] = useState(() => view.q);
   const [confirming, setConfirming] = useState(false);
   const headingId = useId();
@@ -117,12 +122,12 @@ export function MissingToolbar({
     if (text === view.q) return undefined;
     const timer = setTimeout(() => {
       written.current = text;
-      setView({ ...view, q: text, page: 1 });
+      onView({ ...view, q: text, page: 1 });
     }, searchSettleDelayMs);
     return () => {
       clearTimeout(timer);
     };
-  }, [text, view, setView]);
+  }, [text, view, onView]);
 
   const sortRows =
     catalogue === undefined
@@ -167,7 +172,7 @@ export function MissingToolbar({
           aria-label={MISSING_SORT_MENU}
           value={sortInForce?.value ?? ""}
           onChange={(event) => {
-            setView({ ...view, sort: event.target.value || null, page: 1 });
+            onView({ ...view, sort: event.target.value || null, page: 1 });
           }}
           className={DROPDOWN_CLASS}
         >
@@ -187,7 +192,7 @@ export function MissingToolbar({
               menu={menu}
               selected={view.filters[menu.key] ?? null}
               onPick={(value) => {
-                setView({
+                onView({
                   ...view,
                   filters: toggleFacetValue(view.filters, menu.key, value),
                   page: 1,

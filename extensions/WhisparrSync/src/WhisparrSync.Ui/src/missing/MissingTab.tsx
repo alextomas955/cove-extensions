@@ -96,6 +96,8 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   return (
     <div className="mx-auto max-w-7xl px-4">
       <MissingToolbar
+        view={view}
+        onView={setView}
         onRefresh={refresh}
         onMonitorAll={monitorAll}
         catalogue={page === null ? undefined : { kind, view: page }}
