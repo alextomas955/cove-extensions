@@ -69,39 +69,24 @@ public sealed partial class WhisparrSync
         }
 
         var target = ground.Resolved.Target;
-        var profiles = await ContainedAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        var roots = profiles is null
-            ? null
-            : await ContainedAsync(
-                () => target.Instance.ReadRootFoldersAsync(ct),
-                target,
-                log,
-                ct).ConfigureAwait(false);
-        if (profiles is null || roots is null)
+
+        // The indexer list is not read and no verb is refused for it: an absent indexer is the
+        // instance's own business.
+        //
+        // The root is counted over this scene's own files rather than its studio's, and as System: a
+        // per-principal filter would report a video that holds a file as holding none, and the add
+        // would go to the wrong root with no error.
+        var defaults = await ReadAddDefaultsAsync(
+            target, log, EntityRootThrough(scopes, target, FilesOfVideo(coveId)), ct)
+            .ConfigureAwait(false);
+        if (defaults is null)
         {
             return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
         }
 
-        // The indexer list is not read and no verb is refused for it: an absent indexer is the
-        // instance's own business.
-        var defaults = AddDefaultsProjector.From(profiles.Body, roots.Body);
-        if (defaults.Defaults is not { } runWide)
+        if (defaults.Defaults is not { } composeWith)
         {
             return ActionRefused(SceneRefusalFor(defaults.Refusal));
-        }
-
-        // Counted over this scene's own files rather than its studio's, and as System: a
-        // per-principal filter would report a video that holds a file as holding none, and the add
-        // would go to the wrong root with no error.
-        var composed = await EntityRootThrough(scopes, target, FilesOfVideo(coveId))(runWide, ct)
-            .ConfigureAwait(false);
-        if (composed.Defaults is not { } composeWith)
-        {
-            return ActionRefused(SceneRefusalFor(composed.Refusal));
         }
 
         var added = await ContainedAsync(

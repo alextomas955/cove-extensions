@@ -233,17 +233,6 @@ internal static partial class WhisparrSyncLog
         string failure,
         string host);
 
-    // The read is named, because one member serves the quality-profile read and the root-folder
-    // read and two lines a reader cannot tell apart say less than one.
-    [LoggerMessage(
-        EventId = 2136, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the {Read} read from Whisparr at {Host} was contained ({Failure}); no add defaults could be composed")]
-    internal static partial void AddDefaultsReadContained(
-        ILogger logger,
-        string read,
-        string failure,
-        string host);
-
     [LoggerMessage(
         EventId = 2137, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the metadata source read from Whisparr at {Host} was contained ({Failure}); no scene was identified")]

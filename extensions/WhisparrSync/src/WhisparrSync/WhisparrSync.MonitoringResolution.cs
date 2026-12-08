@@ -204,6 +204,37 @@ public sealed partial class WhisparrSync
             ct);
     }
 
+    // The profile and the root an add names are the instance's own, read rather than assumed: an add
+    // naming either one the instance does not hold is refused by it. Null where either read did not
+    // arrive. A caller passing no composeAdd keeps the run-wide root.
+    private static async Task<EntityAddDefaultsResolution?> ReadAddDefaultsAsync(
+        MonitoringTarget target,
+        ILogger log,
+        Func<AddDefaults, CancellationToken, Task<EntityAddDefaultsResolution>>? composeAdd,
+        CancellationToken ct)
+    {
+        var profiles = await ContainedAsync(
+            () => target.Instance.ReadQualityProfilesAsync(ct), target, log, ct).ConfigureAwait(false);
+        var roots = profiles is null
+            ? null
+            : await ContainedAsync(
+                () => target.Instance.ReadRootFoldersAsync(ct), target, log, ct).ConfigureAwait(false);
+        if (profiles is null || roots is null)
+        {
+            return null;
+        }
+
+        var defaults = AddDefaultsProjector.From(profiles.Body, roots.Body);
+        if (defaults.Defaults is not { } runWide)
+        {
+            return new EntityAddDefaultsResolution(null, defaults.Refusal);
+        }
+
+        return composeAdd is null
+            ? new EntityAddDefaultsResolution(runWide, MonitorRefusalKind.None)
+            : await composeAdd(runWide, ct).ConfigureAwait(false);
+    }
+
     private static Func<string, CancellationToken, Task<WhisparrResponse>> ReadingEntity(
         WhisparrEntityKind kind, MonitoringTarget target)
         => kind switch
