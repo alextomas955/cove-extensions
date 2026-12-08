@@ -150,18 +150,9 @@ const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
 };
 
 /**
- * Which kinds Whisparr can monitor.
- *
- * Total by type, so an entity kind added to the wire enum fails this build. Whisparr holds no entry
- * for a tag, so no tag page mounts this menu and the server refuses every monitor route for one.
+ * The kinds Whisparr can monitor. It holds no entry for a tag, so no tag page mounts the menu and a
+ * selection of tags is offered nothing.
  */
-const MONITORABLE: Record<WhisparrEntityKind, boolean> = {
-  studio: true,
-  performer: true,
-  tag: false,
-};
-
-/** The kinds a selection can be monitored as. */
 export type SelectableKind = Exclude<WhisparrEntityKind, "tag">;
 
 /**
@@ -170,10 +161,9 @@ export type SelectableKind = Exclude<WhisparrEntityKind, "tag">;
  * Total by type. A performer expresses no date gate, so monitoring one is All-Scenes behaviour and
  * a pair would offer a choice that does not exist.
  */
-const OFFERS_A_SCOPE_PAIR: Record<WhisparrEntityKind, boolean> = {
+const OFFERS_A_SCOPE_PAIR: Record<SelectableKind, boolean> = {
   studio: true,
   performer: false,
-  tag: false,
 };
 
 /** What each secondary action is called. */
@@ -353,12 +343,15 @@ export function controlUnavailability(
  * @param inFlight whether a monitor action for this entity is still on its way, which disables every
  * item so two cannot be in flight for one entity
  */
-export function monitorMenu(view: EntityMonitoringView, inFlight: boolean): MonitorMenu {
+export function monitorMenu(
+  view: EntityMonitoringView & { kind: SelectableKind },
+  inFlight: boolean,
+): MonitorMenu {
   const refusal = describeMonitorRefusal(view.refusal, view);
 
   // One sentence, and the server's kind chooses it.
   const reason = refusal.sentence;
-  const available = !refusal.leavesNothingToOffer && MONITORABLE[view.kind];
+  const available = !refusal.leavesNothingToOffer;
   if (!available) {
     return { available, reason, items: [] };
   }

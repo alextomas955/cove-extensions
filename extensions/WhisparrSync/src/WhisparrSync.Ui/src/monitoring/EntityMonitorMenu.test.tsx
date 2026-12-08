@@ -8,7 +8,12 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { EntityMonitorMenu } from "./EntityMonitorMenu";
-import { monitorMenu, type MonitorMenu, type MonitorMenuItem } from "./monitorMenuLogic";
+import {
+  monitorMenu,
+  type MonitorMenu,
+  type MonitorMenuItem,
+  type SelectableKind,
+} from "./monitorMenuLogic";
 import {
   ACTION_REFLECT_OWNED,
   MENU_UNMONITOR,
@@ -19,7 +24,9 @@ import type { EntityMonitoringView } from "../wire";
 
 afterEach(cleanup);
 
-function viewOf(overrides: Partial<EntityMonitoringView>): EntityMonitoringView {
+function viewOf(
+  overrides: Partial<EntityMonitoringView> & { kind?: SelectableKind },
+): EntityMonitoringView & { kind: SelectableKind } {
   return {
     kind: "studio",
     present: false,

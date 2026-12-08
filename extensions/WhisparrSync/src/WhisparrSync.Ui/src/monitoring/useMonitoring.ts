@@ -22,7 +22,12 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MonitorActionAnswer, MonitorActionRoute, ReflectOwnedSkip } from "./monitorMenuLogic";
+import type {
+  MonitorActionAnswer,
+  MonitorActionRoute,
+  ReflectOwnedSkip,
+  SelectableKind,
+} from "./monitorMenuLogic";
 
 export interface Monitoring {
   readonly read: AsyncRead;
@@ -79,7 +84,7 @@ interface MonitorAction {
   readonly body: MonitorEntityRequest;
 }
 
-export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitoring {
+export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring {
   const queryClient = useQueryClient();
   const query = useQuery(whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }));
 
