@@ -24,15 +24,11 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import {
-  CALLBACK_ROUTE,
-  extensionRoute,
-  SETTINGS_ROUTE,
-  SETTLE_DWELL_MS,
-} from "../../lib/contract.mjs";
+import { CALLBACK_ROUTE, extensionRoute, SETTLE_DWELL_MS } from "../../lib/contract.mjs";
 import {
   armBackstop,
   callbackSecret,
+  chooseUpgradeBehavior,
   deliveryNaming,
   instanceSettings,
   placeForDelivery,
@@ -74,11 +70,7 @@ test("a redelivery naming a path the extension detached answers inside its contr
 
   // Replace is what manufactures the detached row, so the whole scenario is about a state only
   // this behaviour reaches.
-  const chosen = await api.put(SETTINGS_ROUTE, { connection: null, upgradeBehavior: "replace" });
-  expect(chosen.status, `saving the upgrade behaviour failed: ${chosen.text.slice(0, 300)}`).toBe(
-    200,
-  );
-  expect(chosen.json?.upgradeBehavior).toBe("replace");
+  expect(await chooseUpgradeBehavior(api, "replace")).toBe("replace");
 
   const secret = await callbackSecret(api);
   const asWhisparr = whisparrCaller(() => isolatedCove.baseUrl, {

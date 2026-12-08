@@ -14,7 +14,11 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { addCoveLibraryRoot, placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { registerRootFolder, startWhisparr } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
-import { connectWhisparr, isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
+import {
+  connectWhisparr,
+  historyEventTypeId,
+  isolatedCoveFixture,
+} from "../../lib/whisparr-sync-fixtures.mjs";
 import { COVE_ROOT, DATA_ROUTE, OPTIONS_KEY, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   armBackstop,
@@ -23,6 +27,7 @@ import {
   deliver,
   deliveryNaming,
   instanceSettings,
+  readOptions,
   sizeOnDisk,
   storedConnection,
   videosIn,
@@ -38,10 +43,6 @@ const STORED_BYTES_CEILING = 8192;
 const GROWTH_SLACK_BYTES = 512;
 
 const FURTHER_IMPORTS = 20;
-
-// The history route's own spelling of the event this product acts on, transcribed from the
-// extension's constant.
-const IMPORTED_EVENT_TYPE = "downloadFolderImported";
 
 // How many rows the fixture seeds before the extension is pointed at the instance.
 const SEEDED_ROWS = 3;
@@ -64,12 +65,6 @@ async function storedData(api) {
   const stored = await api.get(`${DATA_ROUTE}?_=${randomUUID()}`);
   expect(stored.status, `GET ${DATA_ROUTE} answered: ${stored.text.slice(0, 300)}`).toBe(200);
   return stored;
-}
-
-/** The stored options blob, parsed, or null while the route is not answering. */
-async function readOptions(api) {
-  const data = await api.get(`${DATA_ROUTE}?_=${randomUUID()}`);
-  return data.status === 200 ? JSON.parse(data.json?.[OPTIONS_KEY] ?? "{}") : null;
 }
 
 /** The longest array anywhere in `value`, however deeply nested. */
@@ -153,15 +148,7 @@ test("what the extension persists is one bounded key, after a run that exercised
     // A record the second pass can take: an import naming a real file that really sits under a Cove
     // root. Against a past nothing could be taken from, a pass that walked and one that did not are
     // the same observation.
-    const importedEventType = Number(
-      Object.entries(whisparr.history.eventTypeNames).find(
-        ([, rendered]) => rendered === IMPORTED_EVENT_TYPE,
-      )?.[0],
-    );
-    expect(
-      Number.isInteger(importedEventType),
-      `no seeded row rendered as ${IMPORTED_EVENT_TYPE}; the instance rendered ${JSON.stringify(whisparr.history.eventTypeNames)}`,
-    ).toBe(true);
+    const importedEventType = historyEventTypeId(whisparr);
 
     const replayable = await place();
     await whisparr.seedHistory({

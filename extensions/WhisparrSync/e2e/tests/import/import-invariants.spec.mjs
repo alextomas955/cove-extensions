@@ -25,6 +25,7 @@ import {
   SECRET_QUERY_PARAMETER,
 } from "../../lib/contract.mjs";
 import {
+  callbackSecret,
   deliveryNaming,
   placeForDelivery,
   videoPathsIn,
@@ -56,9 +57,7 @@ test("the shared secret is the whole of the inbound authentication, in each posi
 }) => {
   const { api } = connected;
 
-  const copyable = (await callbackStatus(api)).copyableAddress;
-  const shared = new URL(copyable).searchParams.get(SECRET_QUERY_PARAMETER);
-  expect(shared, `the copyable address carried no ${SECRET_QUERY_PARAMETER}`).toBeTruthy();
+  const shared = await callbackSecret(api);
 
   // The discriminating control, and the reason each rejection below is this product's own: this
   // instance answers an unauthenticated in-network caller, so nothing in front of the route

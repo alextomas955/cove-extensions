@@ -46,6 +46,7 @@ import { provisionAcquirePipeline, seedAcquirableScene } from "../../lib/acquire
 import { cleanupStack, expect, extensionRoute, test } from "../../lib/connected-fixture.mjs";
 import { startFakeIndexer } from "../../lib/fake-indexer.mjs";
 import { startQBittorrent } from "../../lib/qbittorrent-container.mjs";
+import { videoPathsIn } from "../../lib/steps.mjs";
 import { identityOf, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import {
   entryPath,
@@ -79,21 +80,6 @@ const COVE_ROOT = `${COVE_SHARED}/media`;
 
 const DOWNLOAD_BUDGET_MS = 180_000;
 const IMPORT_BUDGET_MS = 300_000;
-
-/**
- * Every file path Cove holds a video for.
- *
- * The path and not the title. A video Cove registered from a file carries no title of its own until a
- * metadata source names it, and no such source is reachable from a sealed container, so every title
- * here is null. The path is also the stronger claim: it is the one thing that proves Cove opened the
- * file Whisparr imported rather than some other file.
- */
-async function videoFilePaths(api) {
-  const answered = await api.get("/api/videos?perPage=100");
-  return (answered.json?.items ?? []).flatMap((video) =>
-    (video?.files ?? []).map((file) => file?.path).filter(Boolean),
-  );
-}
 
 // The library's own volume under the instance's catalogue root at the instance's own path.
 test.use({ instanceMount: WHISPARR_DATA_MOUNT });
@@ -166,9 +152,12 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     await sharedBetweenBothProducts(isolatedCove.container, COVE_ROOT);
 
     // Cove is deliberately left holding nothing for this scene, so a video it holds at the end
-    // can only have come from the file it opened.
+    // can only have come from the file it opened. Read by path and not by title: a video Cove
+    // registered from a file carries no title until a metadata source names it, and none is
+    // reachable from a sealed container. The path is also the stronger claim, because it proves Cove
+    // opened the file Whisparr imported rather than some other file.
     expect(
-      await videoFilePaths(api),
+      await videoPathsIn(api),
       "Cove already held a video before anything was downloaded",
     ).toEqual([]);
 
@@ -292,7 +281,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     // there.
     try {
       const held = await pollUntil(
-        () => videoFilePaths(api),
+        () => videoPathsIn(api),
         (paths) => paths.length > 0,
         {
           timeoutMs: IMPORT_BUDGET_MS,
