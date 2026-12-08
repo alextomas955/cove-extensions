@@ -244,6 +244,19 @@ public sealed class EntityIdentityPortTests
     }
 
     [Fact]
+    public async Task TheScopeRouteRefusesATagAsAMalformedRequest()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var tagId = await host.SeedTagAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        using var answered = await host.PostRawAsync("tag", tagId, "scope", ScopedBody);
+
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        Assert.Empty(host.Client.Verbs);
+    }
+
+    [Fact]
     public async Task UnmonitoringAMonitoredStudioSendsTheFlagFalseOnce()
     {
         await using var host = await MonitorHost.CreateAsync();
