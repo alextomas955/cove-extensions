@@ -17,7 +17,7 @@ import {
   WHISPARR_NOT_MONITORED,
   WHISPARR_UNREAD,
 } from "../common/ui/copy";
-import type { MonitorEntityRequest, WhisparrEntityKind } from "../wire";
+import type { MonitorEntityRequest } from "../wire";
 import { EntityMonitorMenu, NOTICE_SURFACE_CLASS } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "@cove/runtime/components";
 import {
@@ -28,6 +28,7 @@ import {
   routeFor,
   type MonitorActionRoute,
   type MonitorMenuItem,
+  type SelectableKind,
 } from "./monitorMenuLogic";
 import { useAnchoredTo } from "./useAnchoredTo";
 import { WhisparrMark } from "./WhisparrMark";
@@ -76,7 +77,7 @@ function controlName(monitored: boolean | null): string {
 function EntityMonitorControl({
   kind,
   coveId,
-}: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
+}: Readonly<{ kind: SelectableKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
@@ -95,7 +96,7 @@ function EntityMonitorControl({
 
   // The action or the read that follows it, so no second gesture starts before the first settles.
   const inFlight = monitoring.acting || (monitoring.read.reading && view !== null);
-  const menu = view === null ? null : monitorMenu(view, inFlight);
+  const menu = view === null ? null : monitorMenu({ ...view, kind }, inFlight);
 
   // A reason disables and an absent reason enables, so the control cannot be dimmed with nothing
   // to hear.

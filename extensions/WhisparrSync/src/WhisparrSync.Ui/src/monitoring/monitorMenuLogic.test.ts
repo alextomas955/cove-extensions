@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EntityMonitoringView, MonitorRefusalKind, WhisparrEntityKind } from "../wire";
+import type { EntityMonitoringView, MonitorRefusalKind } from "../wire";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
@@ -62,8 +62,8 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
 const MONITOR_REFUSAL_KINDS = membersOf(EXPECTED_NOTICE);
 
 function view(
-  over: Partial<EntityMonitoringView> & { kind: WhisparrEntityKind },
-): EntityMonitoringView {
+  over: Partial<EntityMonitoringView> & { kind: SelectableKind },
+): EntityMonitoringView & { kind: SelectableKind } {
   return {
     present: false,
     monitored: false,
@@ -207,15 +207,6 @@ describe("a performer", () => {
     const monitor = menu.items.find((item) => item.item === "monitor");
 
     expect(monitor?.label).toBe(MENU_MONITOR);
-  });
-});
-
-describe("a tag", () => {
-  it("is offered nothing, because Whisparr holds no entry for one", () => {
-    const menu = monitorMenu(view({ kind: "tag" }), false);
-
-    expect(menu.available).toBe(false);
-    expect(menu.items).toEqual([]);
   });
 });
 

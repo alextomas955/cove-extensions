@@ -11,7 +11,7 @@ import path from "node:path";
 import { test, expect } from "vitest";
 
 import type { EntityMonitoringView } from "../wire";
-import { monitorMenu, routeFor } from "./monitorMenuLogic";
+import { monitorMenu, routeFor, type SelectableKind } from "./monitorMenuLogic";
 
 const wireDocument = path.resolve(
   import.meta.dirname,
@@ -39,7 +39,7 @@ function offeredVerbs(): string[] {
   const verbs = new Set<string>();
   for (const kind of ["studio", "performer"] as const) {
     for (const monitored of [false, true]) {
-      const view: EntityMonitoringView = {
+      const view: EntityMonitoringView & { kind: SelectableKind } = {
         kind,
         present: true,
         monitored,
