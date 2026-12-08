@@ -192,17 +192,13 @@ One bar above the grid carries the tab's name, the range you are looking at and 
 
 - **Search titles** narrows the whole catalogue, not the page you are on. Typing settles before the
   list is re-read.
-- The ordering control offers the orderings the source itself declares. It reads the ordering in
-  force, such as **Newest first**, from the moment the page loads: with none picked the source
-  applies its own, and the control names that one.
-- One dropdown per facet the source filled, listing the values the source served. It reads what it
-  covers while nothing is picked, such as **All tags**, and reads the value once you pick one.
-  Choose the first entry again to clear it. The source decides how many values it serves, so a
-  dropdown can carry fewer values than the source lists.
-- A value in force the served list does not carry stays in the dropdown, so you can always clear it.
-- **Year**, where the source filters by one. It lists every year between the oldest and the newest
-  scene the source holds for that entity, so a year with nothing in it is not offered. Its years are
-  worked out from those two dates rather than listed by the source.
+- The ordering control offers **Newest first**, **Oldest first** and **Title A-Z**. With none
+  picked, **Newest first** is in force and the control names it. A scene with no release date
+  sorts last under both date orderings.
+- One dropdown each for **Performers** and **Tags**, listing every performer and tag the missing
+  scenes carry. It reads what it covers while nothing is picked, such as **All tags**, and reads the
+  value once you pick one. Choose the first entry again to clear it.
+- A value in force the list does not carry stays in the dropdown, so you can always clear it.
 - **Refresh** reads the page again.
 
 Every one of these travels in the page address, so the link you copy shows the reader what you were
@@ -210,17 +206,10 @@ looking at. Changing any of them takes you back to the first page.
 
 ## Why a control you expected is not there
 
-**The tab leaves out a control the source cannot honour. It does not show one greyed out.** An
-absence is the answer rather than a fault, and which controls are absent depends on which metadata
-source your Whisparr uses.
-
-- **A sort one source does not declare.** Title A-Z is offered on StashDB and not on ThePornDB,
-  which declares no title ordering.
-- **A facet one source cannot scope to the entity.** On StashDB a studio page offers
-  Performers, Sub-studios and Tags, and a performer page offers Tags. On ThePornDB a studio page and
-  a performer page each offer Tags.
-- **A year filter is offered on ThePornDB and not on StashDB.** ThePornDB narrows to an exact year.
-  StashDB carries one date bound that cannot express a year, so no year control is drawn there.
+**The tab leaves out a dropdown it has no values for. It does not show one greyed out.** If no
+missing scene names a performer, there is no **Performers** dropdown. If no missing scene carries
+a tag, there is no **Tags** dropdown. The orderings are the same whichever metadata source your
+Whisparr uses.
 
 ## When a studio page shows nothing
 
