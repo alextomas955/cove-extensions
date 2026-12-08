@@ -8,19 +8,10 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Connection;
 
 /// <summary>Tests one Whisparr address and key and reports what answered.</summary>
-public interface IWhisparrConnectionTester
-{
-    /// <summary>
-    /// Tests <paramref name="address"/> with <paramref name="apiKey"/> and classifies the answer.
-    /// </summary>
-    /// <remarks>
-    /// Holds no state between calls, so two tests running at once each describe their own address.
-    /// </remarks>
-    Task<ConnectionTestView> TestAsync(string? address, string? apiKey, CancellationToken ct);
-}
-
+/// <remarks>
+/// Holds no state between calls, so two tests running at once each describe their own address.
+/// </remarks>
 internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<ConnectionTester> logger)
-    : IWhisparrConnectionTester
 {
     // How much of a name the answering instance chose is echoed back. The version is bounded by the
     // stored reading's ceiling instead, so the echoed and the recorded version cannot differ.

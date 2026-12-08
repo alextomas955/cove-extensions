@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -27,7 +25,7 @@ public sealed class RefusalBeforeRequestTests
     [Fact]
     public async Task APathThatDoesSendRecordsTheAddressAndKeyItSent()
     {
-        var sent = new StatusRecordingHandler(StatusFixture);
+        var sent = StatusRecordingHandler.AnsweringFixture(StatusFixture);
         var runner = await RunnerOverAsync(sent, StoredAddress, StoredKey);
 
         var view = await runner.TestStoredAsync(TestCt);
@@ -45,7 +43,7 @@ public sealed class RefusalBeforeRequestTests
     public async Task ARefusalTakenBeforeAnythingWasConfiguredSendsNothing(
         string address, string? apiKey, ConnectionSetting missing)
     {
-        var sent = new StatusRecordingHandler(StatusFixture);
+        var sent = StatusRecordingHandler.AnsweringFixture(StatusFixture);
         var runner = await RunnerOverAsync(sent, address, apiKey);
 
         var view = await runner.TestStoredAsync(TestCt);
@@ -58,7 +56,7 @@ public sealed class RefusalBeforeRequestTests
     [Fact]
     public async Task ATransientTestOfAnUnconfiguredPairSendsNothing()
     {
-        var sent = new StatusRecordingHandler(StatusFixture);
+        var sent = StatusRecordingHandler.AnsweringFixture(StatusFixture);
         var runner = await RunnerOverAsync(sent, StoredAddress, StoredKey);
 
         var view = await runner.TestTransientAsync(" ", " ", TestCt);
@@ -182,30 +180,6 @@ public sealed class RefusalBeforeRequestTests
         public void Advance(TimeSpan by) => _now += by;
     }
 
-    // The whole runtime the outbound path runs through, with the recording client at the seam every
-    // request would leave by. The status read is composed by the generated client and sent through
-    // the transport, so what a case reads back is the request that left rather than a call log.
-    private sealed class StatusRecordingHandler(string statusFixture) : HttpMessageHandler
-    {
-        public List<(Uri? Target, string? ApiKey)> Calls { get; } = [];
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Calls.Add((
-                request.RequestUri,
-                request.Headers.TryGetValues(WhisparrTransport.ApiKeyHeader, out var keys)
-                    ? keys.FirstOrDefault()
-                    : null));
-
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(
-                    ProbeFixtures.Read(statusFixture), Encoding.UTF8, "application/json"),
-            });
-        }
-    }
-
     private static async Task<ConnectionTestRunner> RunnerOverAsync(
         StatusRecordingHandler sent,
         string address,
@@ -225,13 +199,8 @@ public sealed class RefusalBeforeRequestTests
             credentials.Holding(address, apiKey);
         }
 
-        var http = new HttpClient(sent);
-        WhisparrTransport.Configure(http);
-
         return new ConnectionTestRunner(
-            new ConnectionTester(
-                TestWhisparrClient.TransportOver(http, sent),
-                NullLogger<ConnectionTester>.Instance),
+            sent.Tester(),
             options,
             new OptionsWriteGate(),
             credentials,

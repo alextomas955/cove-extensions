@@ -299,7 +299,9 @@ internal sealed class MonitorHost : IAsyncDisposable
 
         // Minimal-API binding resolves a handler's services before the handler runs, so a route a
         // case drives for its gate alone still needs one.
-        builder.Services.AddSingleton<IConnectionTestRunner>(new RecordingConnectionTestRunner());
+        // Its probe reaches nothing, so a case that got past the gate fails rather than answering.
+        builder.Services.AddSingleton(StatusRecordingHandler.ReachingNothing().Tester());
+        builder.Services.AddSingleton<ConnectionTestRunner>();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICallbackSecretPort>(new MintedSecretPort());
         builder.Services.AddSingleton<IHostLockdownPort>(new NoLockdown());
