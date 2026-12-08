@@ -81,7 +81,7 @@ public sealed partial class WhisparrSync
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
     // wanting.
-    internal static async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
+    internal async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
         AddEntityAsync(
             EntityRoute route,
             MissingEntryRequest? request,
@@ -128,9 +128,9 @@ public sealed partial class WhisparrSync
                     .ConfigureAwait(false));
     }
 
-    // The same operation the entity monitor button is carried out by, so the two cannot come to
-    // behave differently for one gesture.
-    private static async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
+    // The same operation the entity monitor button is carried out by, followed by the same
+    // reflect-owned run, so the two cannot come to behave differently for one gesture.
+    private async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
         WhisparrEntityKind kind,
         int coveId,
         MonitorScope scope,
@@ -154,6 +154,11 @@ public sealed partial class WhisparrSync
         if (monitoring.Refusal is not MonitorRefusalKind.None)
         {
             return new MissingTrackResult(OutcomeOf(monitoring.Refusal));
+        }
+
+        if (monitoring.Monitored)
+        {
+            EnqueueReflectOwned(work, kind, coveId);
         }
 
         cache.Forget();

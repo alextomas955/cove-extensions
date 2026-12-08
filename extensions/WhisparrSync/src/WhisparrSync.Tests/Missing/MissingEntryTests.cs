@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -113,6 +114,25 @@ public sealed class MissingEntryTests
         var call = Assert.Single(host.Client.Acting, acting => acting.Verb == verb);
         Assert.Equal(MonitorHost.StudioRemoteIdValue, call.ForeignId);
         Assert.Equal(scope, call.Scope);
+    }
+
+    // A monitor from this tab is the gesture the entity's own monitor button makes, so it starts the
+    // same run that links the files the library already holds.
+    [Theory]
+    [InlineData(MissingEntryMode.MonitorNewReleases)]
+    [InlineData(MissingEntryMode.MonitorAllScenes)]
+    public async Task AMonitorModeEnqueuesOneReflectOwnedRun(MissingEntryMode mode)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var result = await AddAsync(
+            host, "studio", studioId, JsonContent.Create(new MissingEntryRequest(mode)));
+
+        Assert.Equal(MissingTrackOutcome.Added, result.Outcome);
+        var enqueued = Assert.Single(host.Jobs.Enqueued);
+        Assert.EndsWith(ReflectOwnedJob.JobId, enqueued.Type, StringComparison.Ordinal);
     }
 
     // The browser that only ever asked for the catalogue sends no body at all, and one that names no
