@@ -28,10 +28,6 @@ public static class SyncPreviewJob
     // transport refuses outright rather than truncating.
     internal const int ChunkSize = 1000;
 
-    // What one answered entry costs. A constant so the bound above is arithmetic a test can
-    // re-derive.
-    internal const int MeasuredBytesPerHit = 2370;
-
     // Runs as System: the job carries no principal, and Cove's filters answer an anonymous reader
     // zero rows and no error, so the library would read as empty. Nothing per scene is held, the
     // only collection alive being one batch bounded by ChunkSize. A batch the instance did not

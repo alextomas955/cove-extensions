@@ -17,6 +17,9 @@ namespace WhisparrSync.Tests.Jobs;
 // observed against a small fixture, which is why it is pinned at all.
 public sealed class SyncPreviewJobTests
 {
+    // What one answered entry measured at.
+    private const int MeasuredBytesPerHit = 2370;
+
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     // The transport refuses an answer past its bound outright rather than truncating it, so a batch
@@ -25,7 +28,7 @@ public sealed class SyncPreviewJobTests
     [Fact]
     public void OneBatchsWorstCaseAnswerStaysInsideWhatTheTransportWillRead()
     {
-        var worstCase = (long)SyncPreviewJob.ChunkSize * SyncPreviewJob.MeasuredBytesPerHit;
+        var worstCase = (long)SyncPreviewJob.ChunkSize * MeasuredBytesPerHit;
 
         Assert.True(
             worstCase < WhisparrTransport.MaxResponseBytes,

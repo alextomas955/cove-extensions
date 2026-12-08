@@ -201,11 +201,12 @@ public sealed class WhisparrClientTransportTests
         await served;
     }
 
-    // The client asks for the headers and reads the body itself, so the framework's own timeout is
-    // satisfied before the body phase begins and a stalled body would otherwise end when the server
-    // gives up. The bound is read as an elapsed time, because a property would agree with itself.
-    // TimeoutException as the cause is what tells this bound from the caller's own token, and
-    // TaskCanceledException as the type is what carries it into the unreachable classification.
+    // A hand-composed request asks for the headers and reads the body itself, so the framework's own
+    // timeout is satisfied before the body phase begins and a stalled body would otherwise end when
+    // the server gives up. The studio scope change opens with such a read. The bound is read as an
+    // elapsed time, because a property would agree with itself. TimeoutException as the cause is
+    // what tells this bound from the caller's own token, and TaskCanceledException as the type is
+    // what carries it into the unreachable classification.
     [Fact]
     public async Task AnAnswerThatStallsAfterItsHeadersIsBoundedByTheConfiguredTimeout()
     {
@@ -219,7 +220,9 @@ public sealed class WhisparrClientTransportTests
         var started = Stopwatch.StartNew();
 
         var failure = await Assert.ThrowsAsync<TaskCanceledException>(
-            () => ReadThroughAsync(http, port));
+            () => TestWhisparrClient
+                .Over(http, baseAddress: new Uri($"http://127.0.0.1:{port}"), apiKey: SomeKey)
+                .SetStudioScopeAsync(1, MonitorScope.AllScenes, TestContext.Current.CancellationToken));
 
         started.Stop();
         Assert.IsType<TimeoutException>(failure.InnerException);

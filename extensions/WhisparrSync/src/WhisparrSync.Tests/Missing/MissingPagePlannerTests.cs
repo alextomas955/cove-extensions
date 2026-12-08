@@ -498,23 +498,6 @@ public sealed class MissingPagePlannerTests
     // The identifiers travel as a query parameter list, so a catalogue-sized one is a query whose
     // length grows with the library.
     [Fact]
-    public async Task TheOwnedPortIsNeverHandedMoreIdentifiersThanOneBatch()
-    {
-        var instance = InstanceListing(ScenesNamed([.. Many(25)]));
-        var owned = new RecordingOwned();
-
-        await PlannerOver(owned: owned, ownedQueryBatch: 4)
-            .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
-
-        Assert.Equal(25, owned.Asked.Sum(batch => batch.Count));
-        Assert.Equal(4, owned.Asked.Max(batch => batch.Count));
-    }
-
-    // The case above seeds the batch, so it holds whatever figure it was handed. This one drives the
-    // planner the product constructs and reads the figure off the query, because a widened default
-    // is a query parameter list the size of an entity's catalogue and every case that seeds its own
-    // batch stays green through it.
-    [Fact]
     public async Task TheShippedBatchIsFiveHundredIdentifiersPerQuery()
     {
         var instance = InstanceListing(ScenesNamed([.. Many(ShippedOwnedQueryBatch + 1)]));
@@ -532,7 +515,7 @@ public sealed class MissingPagePlannerTests
     {
         var instance = InstanceListing(ScenesNamed([.. Many(25)]));
 
-        var view = await PlannerOver(owned: new RecordingOwned(), ownedQueryBatch: 4)
+        var view = await PlannerOver(owned: new RecordingOwned())
             .PlanAsync(Request(perPage: 6), Context(instance), NullLogger.Instance, TestCt);
 
         Assert.Equal(6, view.Cards.Count);
@@ -544,14 +527,14 @@ public sealed class MissingPagePlannerTests
     [Fact]
     public async Task ASceneTheLibraryHoldsInALaterBatchStillLeavesTheSet()
     {
-        var instance = InstanceListing(ScenesNamed([.. Many(25)]));
-        var owned = new RecordingOwned("scene-00", "scene-24");
+        var instance = InstanceListing(ScenesNamed([.. Many(ShippedOwnedQueryBatch + 1)]));
+        var owned = new RecordingOwned("scene-00", "scene-500");
 
-        var view = await PlannerOver(owned: owned, ownedQueryBatch: 4)
+        var view = await PlannerOver(owned: owned)
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
 
-        Assert.Equal(23, view.Cards.Count);
-        Assert.DoesNotContain(view.Cards, card => card.ProviderSceneId == "scene-24");
+        Assert.Equal(2, owned.Asked.Count);
+        Assert.Equal(499, view.CatalogueSize);
     }
 
     private static IEnumerable<string> Many(int count)
@@ -719,8 +702,7 @@ public sealed class MissingPagePlannerTests
     private static MissingPagePlanner PlannerOver(
         RecordingCatalogue? catalogue = null,
         IOwnedScenePort? owned = null,
-        string? identity = ListedIdentity,
-        int? ownedQueryBatch = null)
+        string? identity = ListedIdentity)
     {
         var source = TestProviderCatalogues.Naming(catalogue ?? new RecordingCatalogue([]));
         var resolver = new MissingIdentityResolver(
@@ -728,9 +710,7 @@ public sealed class MissingPagePlannerTests
         var port = owned ?? new StubOwned();
         var cache = new InstanceCatalogueCache(TimeProvider.System);
 
-        return ownedQueryBatch is { } batch
-            ? new MissingPagePlanner(resolver, source, port, cache) { OwnedQueryBatch = batch }
-            : new MissingPagePlanner(resolver, source, port, cache);
+        return new MissingPagePlanner(resolver, source, port, cache);
     }
 
     private static WhisparrCatalogueScene Scene(
