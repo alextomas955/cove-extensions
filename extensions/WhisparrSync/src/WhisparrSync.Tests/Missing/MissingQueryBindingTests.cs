@@ -296,28 +296,11 @@ public sealed class MissingQueryBindingTests
 
     private sealed class RecordingCatalogue : IProviderCatalogue
     {
-
         public List<string> Fragments { get; } = [];
-
-
-        public IReadOnlyList<ProviderFacetMenu> Menus { get; init; } = [];
-
-        public IReadOnlyList<ProviderSortOption> Sorts { get; } =
-            [new ProviderSortOption("DATE", "Newest first")];
-
-        public string DefaultSort { get; init; } = "DATE";
 
         public string? SceneAddress(string providerSceneId) => null;
 
         public string ProviderName => "StashDB";
-
-        public Task<ProviderCatalogueAnswer> ReadPageAsync(
-            ProviderCatalogueRequest request, CancellationToken ct)
-        {
-            return Task.FromResult(
-                ProviderCatalogueAnswer.Answered(
-                    new ProviderCataloguePage([], 0, SizeIsLowerBound: false, 1, 1, 0)));
-        }
 
         public Task<int?> ReadCatalogueSizeAsync(
             ProviderCatalogueRequest request, CancellationToken ct)
@@ -331,10 +314,6 @@ public sealed class MissingQueryBindingTests
             IReadOnlyList<string> aliases,
             CancellationToken ct)
             => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-        public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-            WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
-            => Task.FromResult(Menus);
 
         public Task<ProviderFacetSearch> SearchFacetValuesAsync(
             WhisparrEntityKind kind,

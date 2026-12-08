@@ -16,20 +16,6 @@ public sealed class ProviderCapabilityTests
 {
     private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
-    // ThePornDB's ordering vocabulary declares no title value and refuses one it does not declare.
-    // A year is two bounds, and StashDB's scene query carries one date criterion with no inclusive
-    // modifier, so a year is not expressible on it.
-    [Fact]
-    public void EachSourceOffersTheOrderingsItsOwnVocabularyDeclares()
-    {
-        Assert.DoesNotContain(
-            ThePornDb().Sorts,
-            sort => sort.Label.Contains("Title", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(
-            StashDb().Sorts,
-            sort => sort.Label.Contains("Title", StringComparison.OrdinalIgnoreCase));
-    }
-
     // ThePornDB's scene route carries a picture beside the row Cove stores. StashDB was measured for
     // no single-scene read, so it implements no cover role and a page leaves its cards as composed.
     [Fact]

@@ -878,19 +878,9 @@ internal sealed class PassThroughFolderAddresses : IFolderAddressPort
 
 internal sealed class InertProviderCatalogue : IProviderCatalogue
 {
-    public IReadOnlyList<ProviderSortOption> Sorts { get; } = [];
-
-    public string DefaultSort => string.Empty;
-
     public string? SceneAddress(string providerSceneId) => null;
 
     public string ProviderName => "StashDB";
-
-    public Task<ProviderCatalogueAnswer> ReadPageAsync(
-        ProviderCatalogueRequest request, CancellationToken ct)
-        => Task.FromResult(
-            ProviderCatalogueAnswer.Answered(
-                new ProviderCataloguePage([], 0, SizeIsLowerBound: false, 1, 1, 0)));
 
     public Task<int?> ReadCatalogueSizeAsync(ProviderCatalogueRequest request, CancellationToken ct)
         => Task.FromResult<int?>(null);
@@ -898,12 +888,6 @@ internal sealed class InertProviderCatalogue : IProviderCatalogue
     public Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
         => Task.FromResult(ProviderIdentityLookup.Unmatched);
-
-
-
-    public Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-        WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
-        => Task.FromResult<IReadOnlyList<ProviderFacetMenu>>([]);
 
     public Task<ProviderFacetSearch> SearchFacetValuesAsync(
         WhisparrEntityKind kind,

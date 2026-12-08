@@ -35,18 +35,15 @@ public sealed class ProviderFailureAnswerTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    // No page rather than an empty one. The surface reads an empty page as a catalogue that listed
-    // nothing.
+    // No size rather than zero. The surface reads zero as a catalogue that lists nothing.
     [Theory]
     [MemberData(nameof(ShippedCatalogues))]
-    public async Task NoShippedCatalogueAnswersAPageWhereTheProviderRefused(string provider)
+    public async Task NoShippedCatalogueAnswersASizeWhereTheProviderRefused(string provider)
     {
         var catalogue = Shipped[provider](
             BodyRecordingHandler.Answering(HttpStatusCode.Unauthorized, "{}"));
 
-        var answer = await catalogue.ReadPageAsync(TagPage(), TestCt);
-
-        Assert.Null(answer.Page);
+        Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
     }
 
     // A catalogue is a type that reads over an HttpClient of its own. The selector in front of them

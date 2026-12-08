@@ -566,11 +566,9 @@ public sealed class SafetyInvariantTests
     {
         var scenes = PageOfScenes(40);
         var instance = Listing(scenes);
-        instance.Excluded.UnionWith(
-            scenes.Skip(owned).Take(excluded).Select(scene => scene.ProviderSceneId));
+        instance.Excluded.UnionWith(scenes.Skip(owned).Take(excluded));
 
-        var view = await DeriveAsync(
-            scenes, [.. scenes.Take(owned).Select(scene => scene.ProviderSceneId)], instance);
+        var view = await DeriveAsync(scenes, [.. scenes.Take(owned)], instance);
 
         Assert.Equal(expected, view.Cards.Count);
         Assert.True(view.Cards.Count <= view.PerPage);
@@ -588,7 +586,7 @@ public sealed class SafetyInvariantTests
         await DeriveAsync(scenes, [], instance);
 
         Assert.Equal(
-            scenes.Select(scene => scene.ProviderSceneId),
+            scenes,
             Assert.Single(instance.ExclusionReads));
     }
 
@@ -619,21 +617,18 @@ public sealed class SafetyInvariantTests
             .SelectMany(constructor => constructor.GetParameters())
             .Any(parameter => reached.IsAssignableFrom(parameter.ParameterType));
 
-    private static List<ProviderScene> PageOfScenes(int count)
-        => [.. Enumerable.Range(0, count)
-            .Select(index => new ProviderScene(
-                $"scene-{index}", $"Scene {index}", null, null, null, null, [], []))];
+    private static List<string> PageOfScenes(int count)
+        => [.. Enumerable.Range(0, count).Select(index => $"scene-{index}")];
 
-    private static RecordingWhisparrClient Listing(List<ProviderScene> scenes)
+    private static RecordingWhisparrClient Listing(List<string> scenes)
         => new RecordingWhisparrClient().Listing(
-            "an-entity",
-            [.. scenes.Select(scene => RecordingWhisparrClient.CatalogueScene(scene.ProviderSceneId))]);
+            "an-entity", [.. scenes.Select(id => RecordingWhisparrClient.CatalogueScene(id))]);
 
     // Driven through its real ports, so the counts a case asserts are the ones actually spent.
     private static Task<MissingPageView> DeriveAsync(
-        List<ProviderScene> scenes, string[] owned, RecordingWhisparrClient instance)
+        List<string> scenes, string[] owned, RecordingWhisparrClient instance)
     {
-        var catalogue = new StubProviderCatalogue(scenes);
+        var catalogue = new StubProviderCatalogue(scenes.Count);
         var planner = new MissingPagePlanner(
             new MissingIdentityResolver(
                 new StubEntityIdentities("an-entity"),

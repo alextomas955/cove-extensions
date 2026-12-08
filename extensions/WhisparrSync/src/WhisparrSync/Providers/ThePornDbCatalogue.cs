@@ -26,17 +26,12 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // A larger page is refused with 422 rather than clamped down to this one.
     internal const int MaxPerPage = 100;
 
-    // How many rows of any one catalogue the provider will serve at all. A size reading this figure
-    // is a floor, not a count: a page past the last is clamped and re-served with the clamped
-    // number echoed back, so paging beyond it repeats silently instead of erroring.
-    internal const int CatalogueCeiling = 10_000;
-
     // The exact-name walk is bounded by the search result, not by the library. A search is
     // relevance-ordered, so an exact match not found within these pages is not found by reading on.
     internal const int MaxLookupPages = 5;
 
-    // Past this many values a menu is offered as a type-ahead. The tag set runs to thousands, so a
-    // menu read whole would grow with the provider.
+    // One page of a tag search's values. The tag set runs to thousands, so a search answered whole
+    // would grow with the provider.
     internal const int FacetPageSize = 25;
 
     // The filter keys are the provider's own parameter spellings.
@@ -45,12 +40,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     internal const string TagFacetKey = "tags";
 
     internal const string NewestFirst = "recently_released";
-
-    internal const string OldestFirst = "former_released";
-
-    // A date before this is not a release date this provider carries, so a row spelling one is read
-    // as no year at all.
-    internal const int EarliestReleaseYear = 1970;
 
     private const string ScenesRoute = "scenes";
     private const string SitesRoute = "sites";
@@ -77,18 +66,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         _log = log;
     }
 
-    // The provider's own vocabulary, which carries the direction inside each value and declares no
-    // title ordering, so no title option is offered here.
-    public IReadOnlyList<ProviderSortOption> Sorts { get; } =
-    [
-        new(NewestFirst, "Newest first"),
-        new(OldestFirst, "Oldest first"),
-        new("duration_desc", "Longest first"),
-        new("duration_asc", "Shortest first"),
-    ];
-
-    public string DefaultSort => NewestFirst;
-
     // Explicit, so the constant above keeps the name a caller reads it by.
     string IProviderCatalogue.ProviderName => ProviderName;
 
@@ -100,58 +77,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         => string.IsNullOrWhiteSpace(providerSceneId)
             ? null
             : $"{SiteBase}/movies/{Uri.EscapeDataString(providerSceneId)}";
-
-    public async Task<ProviderCatalogueAnswer> ReadPageAsync(
-        ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
-        {
-            return ProviderCatalogueAnswer.NotReached;
-        }
-
-        var scope = await ScopeForAsync(resolved, request, ct).ConfigureAwait(false);
-        if (scope is null)
-        {
-            return ProviderCatalogueAnswer.NotReached;
-        }
-
-        var answered = (await AskAsync(resolved, ScenesRoute, scope, ct).ConfigureAwait(false)).Body;
-        if (answered is null)
-        {
-            return ProviderCatalogueAnswer.NotReached;
-        }
-
-        var scenes = new List<ProviderScene>();
-        if (answered.Value.TryGetProperty("data", out var rows)
-            && rows.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var row in rows.EnumerateArray())
-            {
-                if (ProviderSceneProjector.ProjectThePornDbScene(row) is { } scene)
-                {
-                    scenes.Add(scene);
-                }
-            }
-        }
-
-        var meta = Meta(answered.Value);
-        var size = Number(meta, "total") ?? 0;
-
-        // The last page is read from the provider, never derived from the size: past the ceiling
-        // the provider silently re-serves its last page, so a derived number would offer pages
-        // answering rows already shown.
-        return ProviderCatalogueAnswer.Answered(
-            new ProviderCataloguePage(
-                scenes,
-                size,
-                size >= CatalogueCeiling,
-                Math.Max(Number(meta, "last_page") ?? 1, 1),
-                Number(meta, "from") ?? 0,
-                Number(meta, "to") ?? 0));
-    }
 
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
@@ -254,43 +179,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return ProviderIdentityLookup.Unmatched;
     }
 
-    // Neither the performer route nor the site route exposes a filter that would scope its values
-    // to an entity, so neither of those menus is listable and both are absent.
-    public async Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-        WhisparrEntityKind kind, string providerEntityId, CancellationToken ct)
-    {
-        // A tag menu on a tag page narrows a tag to itself, and it is the only menu this provider
-        // fills, so a tag page is asked for nothing at all.
-        if (kind == WhisparrEntityKind.Tag)
-        {
-            return [];
-        }
-
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
-        {
-            return [];
-        }
-
-        var menus = new List<ProviderFacetMenu>();
-
-        if (await TagMenuAsync(resolved, ct).ConfigureAwait(false) is { } tags)
-        {
-            menus.Add(tags);
-        }
-
-        if (await YearMenuAsync(resolved, kind, providerEntityId, ct).ConfigureAwait(false)
-            is { } years)
-        {
-            menus.Add(years);
-        }
-
-        return menus;
-    }
-
-    // The tag route takes a `q`, so tags are searched at the provider. The year menu is derived
-    // from the two edges of the entity's own catalogue rather than a value list, so there is
-    // nothing to search and it answers unsearchable.
+    // The tag route takes a `q`, so tags are searched at the provider. No other facet has a value
+    // list here to search, so any other key answers unsearchable.
     public async Task<ProviderFacetSearch> SearchFacetValuesAsync(
         WhisparrEntityKind kind,
         string providerEntityId,
@@ -341,111 +231,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return ProviderFacetSearch.Matched(
             values, Number(Meta(answered.Value), "total") ?? values.Count);
     }
-
-    private async Task<ProviderFacetMenu?> TagMenuAsync(
-        ResolvedProvider resolved, CancellationToken ct)
-    {
-        var answered = (await AskAsync(
-                    resolved,
-                    TagsRoute,
-                    Query(
-                        ("per_page", FacetPageSize.ToString(CultureInfo.InvariantCulture)),
-                        ("page", "1")),
-                    ct)
-                .ConfigureAwait(false)).Body;
-
-        if (answered is null
-            || !answered.Value.TryGetProperty("data", out var rows)
-            || rows.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        var values = new List<ProviderFacetValue>();
-        foreach (var row in rows.EnumerateArray())
-        {
-            var id = Identifier(row, "id");
-            var label = Text(row, "name");
-            if (id is { Length: > 0 } && label is { Length: > 0 })
-            {
-                values.Add(new ProviderFacetValue(id, label));
-            }
-        }
-
-        var offered = Number(Meta(answered.Value), "total") ?? values.Count;
-        return new ProviderFacetMenu(TagFacetKey, "Tags", values, offered);
-    }
-
-    // Every year the entity's catalogue spans, newest first, read as its two edges under the
-    // provider's own date orderings. Null where either edge could not be read.
-    private async Task<ProviderFacetMenu?> YearMenuAsync(
-        ResolvedProvider resolved,
-        WhisparrEntityKind kind,
-        string providerEntityId,
-        CancellationToken ct)
-    {
-        var scoped = await ScopeEntryAsync(resolved, EdgeRequest(kind, providerEntityId), ct)
-            .ConfigureAwait(false);
-        if (scoped is null)
-        {
-            return null;
-        }
-
-        var newest = await EdgeYearAsync(resolved, scoped.Value, NewestFirst, ct)
-            .ConfigureAwait(false);
-        var oldest = await EdgeYearAsync(resolved, scoped.Value, OldestFirst, ct)
-            .ConfigureAwait(false);
-
-        if (newest is not { } last || oldest is not { } first || first > last)
-        {
-            return null;
-        }
-
-        var values = new List<ProviderFacetValue>();
-        for (var year = last; year >= first; year--)
-        {
-            var spelled = year.ToString(CultureInfo.InvariantCulture);
-            values.Add(new ProviderFacetValue(spelled, spelled));
-        }
-
-        return new ProviderFacetMenu(YearKey, "Year", values, values.Count);
-    }
-
-    private async Task<int?> EdgeYearAsync(
-        ResolvedProvider resolved,
-        (string Key, string Value) scope,
-        string ordering,
-        CancellationToken ct)
-    {
-        var answered = (await AskAsync(
-                    resolved,
-                    ScenesRoute,
-                    Query(scope, ("page", "1"), ("per_page", "1"), ("orderBy", ordering)),
-                    ct)
-                .ConfigureAwait(false)).Body;
-
-        return answered is not null
-            && answered.Value.TryGetProperty("data", out var rows)
-            && rows.ValueKind == JsonValueKind.Array
-            && rows.GetArrayLength() > 0
-                ? ReleaseYear(Text(rows[0], "date"))
-                : null;
-    }
-
-    // The provider spells a release date as an ISO day. A year outside what a catalogue can carry is
-    // read as no year, so one malformed row cannot stretch the menu over centuries.
-    private static int? ReleaseYear(string? date)
-        => date is { Length: >= 4 }
-            && int.TryParse(
-                date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var year)
-            && year >= EarliestReleaseYear
-            && year <= DateTime.UtcNow.Year
-                ? year
-                : null;
-
-    private static ProviderCatalogueRequest EdgeRequest(
-        WhisparrEntityKind kind, string providerEntityId)
-        => new(kind, providerEntityId, 1, 1, null, null, new Dictionary<string, string>());
 
     private static IEnumerable<string> Candidates(string name, IReadOnlyList<string> aliases)
     {

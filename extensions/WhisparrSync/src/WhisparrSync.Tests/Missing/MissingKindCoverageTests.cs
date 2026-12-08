@@ -24,7 +24,7 @@ public sealed class MissingKindCoverageTests
     [MemberData(nameof(EveryKind))]
     public async Task AnIdentifiedEntityOfEveryKindAnswersWithCards(WhisparrEntityKind kind)
     {
-        var catalogue = new StubProviderCatalogue(ScenesNamed("one", "two"));
+        var catalogue = new StubProviderCatalogue(catalogueSize: 2);
         var names = new StubEntityNames();
 
         var instance = new RecordingWhisparrClient().Listing("an-entity", "one", "two");
@@ -47,7 +47,7 @@ public sealed class MissingKindCoverageTests
     public async Task AnEntityWithNoStoredIdentifierReachesTheNameLookup(WhisparrEntityKind kind)
     {
         var catalogue = new StubProviderCatalogue(
-            ScenesNamed("one"), ProviderIdentityLookup.Matched("looked-up"));
+            catalogueSize: 1, ProviderIdentityLookup.Matched("looked-up"));
         var names = new StubEntityNames(new EntityName("Vixen", ["Vixen Media"]));
 
         var view = await PlannerOver(catalogue, identity: null, names: names)
@@ -66,14 +66,14 @@ public sealed class MissingKindCoverageTests
     [MemberData(nameof(EveryKind))]
     public async Task AnUnresolvableEntityRefusesAndReadsNoCatalogue(WhisparrEntityKind kind)
     {
-        var catalogue = new StubProviderCatalogue(ScenesNamed("one"));
+        var catalogue = new StubProviderCatalogue(catalogueSize: 1);
 
         var view = await PlannerOver(catalogue, identity: null, names: new StubEntityNames())
             .PlanAsync(Request(kind), Context(), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
         Assert.Empty(view.Cards);
-        Assert.Equal(0, catalogue.PageReads);
+        Assert.Equal(0, catalogue.SizeReads);
     }
 
     [Theory]
@@ -81,14 +81,14 @@ public sealed class MissingKindCoverageTests
     public async Task TwoExactMatchesCountAsNoIdentifier(WhisparrEntityKind kind)
     {
         var catalogue = new StubProviderCatalogue(
-            ScenesNamed("one"), ProviderIdentityLookup.Ambiguous);
+            catalogueSize: 1, ProviderIdentityLookup.Ambiguous);
         var names = new StubEntityNames(new EntityName("Vixen", []));
 
         var view = await PlannerOver(catalogue, identity: null, names: names)
             .PlanAsync(Request(kind), Context(), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
-        Assert.Equal(0, catalogue.PageReads);
+        Assert.Equal(0, catalogue.SizeReads);
     }
 
     // The instance publishes no tag entity, so a tag has nothing to probe.
@@ -120,7 +120,4 @@ public sealed class MissingKindCoverageTests
             TestProviderCatalogues.Naming(catalogue),
             new StubOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System));
-
-    private static List<ProviderScene> ScenesNamed(params string[] ids)
-        => [.. ids.Select(id => new ProviderScene(id, id, null, null, null, null, [], []))];
 }

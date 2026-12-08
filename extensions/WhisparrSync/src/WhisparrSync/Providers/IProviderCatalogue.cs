@@ -2,21 +2,6 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Providers;
 
-/// <summary>One catalogue scene, as a provider reports it.</summary>
-/// <remarks>A null member is one the provider carries no value for.</remarks>
-public sealed record ProviderScene(
-    string ProviderSceneId,
-    string Title,
-    string? ReleaseDate,
-    string? CoverUrl,
-    string? StudioName,
-    string? Description,
-    IReadOnlyList<ProviderPerformer> Performers,
-    IReadOnlyList<string> Tags);
-
-/// <summary>One performer a provider names on a scene.</summary>
-public sealed record ProviderPerformer(string ProviderPerformerId, string Name, string? ImageUrl);
-
 /// <summary>What one page of a provider's catalogue is asked for.</summary>
 /// <remarks>
 /// Page is counted from one. Sort, and every filter key and value, are opaque strings the provider
@@ -31,40 +16,10 @@ public sealed record ProviderCatalogueRequest(
     string? TitleSearch,
     IReadOnlyDictionary<string, string> Filters);
 
-/// <summary>One page of a provider's catalogue.</summary>
-/// <remarks>
-/// Scenes keep the order the provider served them. LastPage is reported by the provider, never
-/// derived from CatalogueSize: a provider clamps a page number past its own ceiling and re-serves
-/// the last page, so a derived count would offer pages that silently repeat.
-/// </remarks>
-public sealed record ProviderCataloguePage(
-    IReadOnlyList<ProviderScene> Scenes,
-    int CatalogueSize,
-    bool SizeIsLowerBound,
-    int LastPage,
-    int RangeFrom,
-    int RangeTo);
-
-/// <summary>What a provider answered when one page of its catalogue was asked for.</summary>
-/// <remarks>
-/// No page means nothing arrived and nothing is claimed about the catalogue. A page listing no
-/// scenes means the provider answered and lists nothing.
-/// </remarks>
-public sealed record ProviderCatalogueAnswer
-{
-    private ProviderCatalogueAnswer(ProviderCataloguePage? page) => Page = page;
-
-    public ProviderCataloguePage? Page { get; }
-
-    public static ProviderCatalogueAnswer NotReached { get; } = new((ProviderCataloguePage?)null);
-
-    public static ProviderCatalogueAnswer Answered(ProviderCataloguePage page) => new(page);
-}
-
 /// <summary>One value a provider's facet menu offers.</summary>
 public sealed record ProviderFacetValue(string Value, string Label);
 
-/// <summary>One facet menu a provider fills.</summary>
+/// <summary>One facet menu offered beside a catalogue page.</summary>
 /// <remarks>
 /// ReportedValueCount is how many values the provider says the menu holds, which may exceed the
 /// number carried. A count equal to the number carried is a whole menu.
@@ -149,13 +104,6 @@ public sealed record ProviderIdentityLookup
 /// </remarks>
 public interface IProviderCatalogue
 {
-    /// <summary>The orderings this provider offers, in the order they are shown.</summary>
-    IReadOnlyList<ProviderSortOption> Sorts { get; }
-
-    /// <summary>The ordering this provider reads under when a caller names none.</summary>
-    /// <remarks>One of <see cref="Sorts"/>, stated by the provider rather than assumed.</remarks>
-    string DefaultSort { get; }
-
     /// <summary>What this provider is called, for a reader being told where a page came from.</summary>
     string ProviderName { get; }
 
@@ -164,10 +112,6 @@ public interface IProviderCatalogue
     /// no public address can be composed from the identifier the provider issued.
     /// </summary>
     string? SceneAddress(string providerSceneId);
-
-    /// <summary>One page of the catalogue <paramref name="request"/> names.</summary>
-    Task<ProviderCatalogueAnswer> ReadPageAsync(
-        ProviderCatalogueRequest request, CancellationToken ct);
 
     /// <summary>
     /// How many scenes the provider lists for the catalogue <paramref name="request"/> names, or null
@@ -188,17 +132,6 @@ public interface IProviderCatalogue
     /// </remarks>
     Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct);
-
-    /// <summary>
-    /// The facet menus this provider fills for the <paramref name="kind"/> entity
-    /// <paramref name="providerEntityId"/> names.
-    /// </summary>
-    /// <remarks>
-    /// Asked of the provider, so the values cover the whole catalogue rather than the scenes one
-    /// page happened to carry.
-    /// </remarks>
-    Task<IReadOnlyList<ProviderFacetMenu>> ListFacetMenusAsync(
-        WhisparrEntityKind kind, string providerEntityId, CancellationToken ct);
 
     /// <summary>
     /// The values of the facet <paramref name="facetKey"/> names that match

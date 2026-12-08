@@ -61,7 +61,7 @@ public sealed class MissingAbstentionTests
     [Fact]
     public async Task ASourceThatNamesNoSuchEntityIsStillTheEntityRefusal()
     {
-        var catalogue = new StubProviderCatalogue([]);
+        var catalogue = new StubProviderCatalogue();
 
         var view = await new MissingPagePlanner(
             new MissingIdentityResolver(
@@ -107,9 +107,9 @@ public sealed class MissingAbstentionTests
         => new(
             new MissingIdentityResolver(
                 new StubEntityIdentities("an-entity"),
-                TestProviderCatalogues.Naming(new StubProviderCatalogue([])),
+                TestProviderCatalogues.Naming(new StubProviderCatalogue()),
                 new StubEntityNames()),
-            TestProviderCatalogues.Naming(new StubProviderCatalogue([])),
+            TestProviderCatalogues.Naming(new StubProviderCatalogue()),
             new StubOwnedScenes(),
             new InstanceCatalogueCache(TimeProvider.System));
 
