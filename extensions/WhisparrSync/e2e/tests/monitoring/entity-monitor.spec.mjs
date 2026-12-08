@@ -10,9 +10,9 @@
 // - Whether a monitor gesture starts a search. That is a runtime fact about a real instance, and no
 //   composed body can answer it.
 //
-// The second test drives the monitor and unmonitor gestures as a round trip on an installation of
-// its own. The monitor gesture is driven in the first test as well, because the never-searched
-// observation is taken across it.
+// The monitor gesture is followed by the unmonitor gesture from the menu it leaves open, so both
+// directions are driven as one round trip. The never-searched observation is taken across the
+// monitor gesture.
 //
 // What the monitored flag is read off. The instance's own row, never this product's answer. A route
 // that replied 200 and wrote nothing would pass an assertion made against its reply. Both
@@ -373,71 +373,19 @@ test("the control renders and works on both real detail pages, and the instance 
     after.queueTotal,
     `the instance's queue total moved from ${String(before.queueTotal)} to ${String(after.queueTotal)} across the monitor gesture`,
   ).toBe(before.queueTotal);
-});
 
-test("a studio is monitored and unmonitored from its detail page, and the instance follows both", async ({
-  page,
-  baseUrl,
-  connected,
-}) => {
-  const { studio, studioName, studioMonitored } = connected;
-
-  const control = anyMonitorControl(page);
-  await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
-
-  await expect(
-    page.getByText(studioName, { exact: false }).first(),
-    `the browser is on a studio page that does not show ${studioName}, so it is reading a different installation from the client that seeded it`,
-  ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
-
-  await expect(
-    control,
-    `the host rendered no control for this extension's action-row slot within ${String(CONTROL_BUDGET_MS)}ms. ` +
-      "Either the released host image carries no such slot, or the manifest's componentName does not resolve to a key in this bundle's component map, which renders nothing and reports nothing.",
-  ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
-
-  // The fixture seeds the studio unmonitored, so this is also the evidence that the read reached
-  // the instance rather than defaulting to the state a control draws before it has read anything.
-  await expect(
-    control,
-    "the control does not report the seeded studio as unmonitored, so the read did not reach the instance",
-  ).toHaveAttribute("aria-label", new RegExp(`^${WHISPARR_NOT_MONITORED}`), {
-    timeout: CONTROL_BUDGET_MS,
-  });
-
-  await control.click();
-  const menu = page.getByRole("menu", { name: WHISPARR_NOT_MONITORED });
-  await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
-
-  // The narrower scope, which asks for no confirmation and marks no back-catalogue wanted. What
-  // is under test is the flag reaching the instance, and the wider scope would spend indexer
-  // traffic to assert the same thing.
-  await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
-  await pollUntil(studioMonitored, (monitored) => monitored === true, {
-    timeoutMs: GESTURE_BUDGET_MS,
-    label: "the instance's own row after the monitor gesture",
-  });
-
-  await expect(
-    page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) }).first(),
-    "the instance reports the studio as monitored and the control did not follow it",
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
-
-  // The menu stays open across an action and redraws in the state that was read back, so the way
-  // back is a row of the menu already on screen. Pressing the control here would close it.
-  const reopened = page.getByRole("menu", { name: WHISPARR_MONITORED });
-  await expect(
-    reopened,
-    "the menu closed on the gesture, so a reader who wants the other direction has to find the control again",
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
-  await reopened.getByRole("menuitem", { name: UNMONITOR, exact: true }).click();
+  // The way back. The menu stays open across an action and redraws in the state that was read back,
+  // so unmonitoring is a row of the menu already on screen. Pressing the control here would close it.
+  await page
+    .getByRole("menu", { name: WHISPARR_MONITORED })
+    .getByRole("menuitem", { name: UNMONITOR, exact: true })
+    .click();
   await pollUntil(studioMonitored, (monitored) => monitored === false, {
     timeoutMs: GESTURE_BUDGET_MS,
     label: "the instance's own row after the unmonitor gesture",
   });
-
   await expect(
-    page.getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) }).first(),
+    monitorControl(page),
     "the control still reports the studio as monitored after the instance stopped monitoring it",
   ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
 });

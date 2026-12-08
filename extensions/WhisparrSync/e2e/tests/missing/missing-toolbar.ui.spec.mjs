@@ -241,6 +241,12 @@ test("the toolbar round-trips through the page URL, and its controls are reachab
     "the answered page's range is drawn more than once, or nowhere",
   ).toHaveCount(1);
 
+  // The sentence names the source the page carried, and names the other one nowhere.
+  await expect(
+    page.getByText(OTHER_SOURCE),
+    `a sentence named ${OTHER_SOURCE} on a page answered by ${ANSWERED_SOURCE}`,
+  ).toHaveCount(0);
+
   // 5. The host deletes its own keys on a tab change, including the change back into this tab. This
   //    tab's prefixed keys are what survive that.
   const hostTab = page.getByRole("tab").filter({ hasNotText: MISSING_TAB_LABEL }).first();
@@ -286,7 +292,7 @@ test("the toolbar round-trips through the page URL, and its controls are reachab
  * It carries a card, because a page carrying none is an empty answer and the grid states that in
  * place of the count line this reads.
  */
-function answeredPage({ facets = [], sorts = [] } = {}) {
+function answeredPage({ facets, sorts }) {
   return {
     cards: [
       {
@@ -317,49 +323,3 @@ function answeredPage({ facets = [], sorts = [] } = {}) {
     providerName: ANSWERED_SOURCE,
   };
 }
-
-test("an answered page decides the source a sentence names", async ({ page, baseUrl, api }) => {
-  const studio = await seedCoveStudio(api, {
-    name: `Studio ${randomUUID().slice(0, 8)}`,
-    remoteIds: [],
-  });
-
-  // The page read is answered here, because the count line is not drawn until one has answered and
-  // this installation has no instance connected and holds no provider credential.
-  let pageReadWasIntercepted = false;
-  await page.route(/\/missing\?/, async (route) => {
-    pageReadWasIntercepted = true;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(answeredPage()),
-    });
-  });
-
-  const studioPath = `/studio/${String(studio.id)}`;
-  await openTheTab(page, baseUrl, studioPath, "the studio detail page");
-  await expect(page.getByText(RANGE_IN_THE_BAR)).toBeVisible({ timeout: SETTLE_BUDGET_MS });
-  expect(
-    pageReadWasIntercepted,
-    "the answered page never arrived, so the assertion below would have run against a refusal",
-  ).toBe(true);
-
-  // The range is stated in the bar and nowhere else. Two copies of it disagree the moment a facet
-  // moves one of them, and the reader has no way to tell which one is the page they are on.
-  await expect(
-    page.getByText(RANGE_IN_THE_BAR),
-    "the answered page's range is drawn more than once, or nowhere",
-  ).toHaveCount(1);
-  await expect(
-    toolbar(page).getByText(RANGE_IN_THE_BAR),
-    "the range is drawn somewhere other than the bar",
-  ).toBeVisible();
-
-  // The sentence names the source the page carried, and names the other one nowhere.
-  await expect(
-    page.getByText(OTHER_SOURCE),
-    `a sentence named ${OTHER_SOURCE} on a page answered by ${ANSWERED_SOURCE}`,
-  ).toHaveCount(0);
-
-  await page.unroute(/\/missing\?/);
-});

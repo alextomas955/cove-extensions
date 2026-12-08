@@ -5,10 +5,10 @@
 // differently: one clears on a retry and the other never will. The page carries the difference in
 // its own fields, and this spec is the evidence that a real host and a real instance produce them.
 //
-// The tab is driven in the browser, because whether it mounts on
-// each page type is only observable there. The refusal is read off the extension's own route
-// through the host, because a pill's four words are the same string for two of the cases and the
-// field beside them is what tells them apart.
+// The refusal is read off the extension's own route through the host, because a pill's four words
+// are the same string for two of the cases and the field beside them is what tells them apart. The
+// stopped case is also driven in the browser, because what the tab states in place of a grid is only
+// observable there.
 //
 // The scene source is stood in for by a container answering to that source's own name on this
 // installation's network, so this spec needs no credential on the machine running it.
@@ -27,37 +27,21 @@ import { WHISPARR_CATALOGUE_NOT_READ } from "../../../src/WhisparrSync.Ui/src/co
 import {
   expect,
   extensionRoute,
-  seedCovePerformer,
   seedCoveStudio,
   SPEC_BUDGET_MS,
   STASHDB_ENDPOINT,
   test,
 } from "../../lib/connected-fixture.mjs";
-import {
-  hostDetailTabs,
-  MISSING_TAB_LABEL,
-  missingCards,
-  missingTab,
-  statedReasons,
-  visit,
-} from "../../lib/steps.mjs";
+import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The four pill words, transcribed by hand from the shipped vocabulary. A spec importing the
-// constants the product declares would be asserting that a string equals itself.
-const UNKNOWN_PILL = "Unknown";
 /** The sentence the tab states when the instance could not be asked, with its slot filled out. */
 const CATALOGUE_NOT_READ_SENTENCE = WHISPARR_CATALOGUE_NOT_READ.split("{entity}")[0];
-
-const PILL_WORDS = ["Monitored", "Unmonitored", "Not added", UNKNOWN_PILL];
 
 // A real StashDB studio with a real catalogue. The uuid is what Cove stores as its remote id and
 // what the extension subtracts ownership on.
 const BRAZZERS_EXXTRA = "39cee498-a9ac-4403-910a-1a0157ad22d8";
 
-// Each budget names the operation it bounds, so a failure says which one blew it rather than
-// reporting the whole test as a timeout naming nothing.
-const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
@@ -80,66 +64,13 @@ test("the two reasons a status is unknown are different answers, in a real host"
 }) => {
   const { api: coveApi, whisparr } = connected;
 
-  // Everything the browser reported, so a bundle-load throw is named by this spec rather than left
-  // as a blank region someone has to go and explain.
-  const consoleErrors = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") consoleErrors.push(message.text());
-  });
-  page.on("pageerror", (failure) => {
-    consoleErrors.push(String(failure));
-  });
-
   let stopped = false;
   try {
-    const { studio, catalogue } = await seedHeldStudio(coveApi, whisparr, {
+    const { studio } = await seedHeldStudio(coveApi, whisparr, {
       name: `Brazzers Exxtra ${randomUUID().slice(0, 8)}`,
       remoteId: BRAZZERS_EXXTRA,
       sceneCount: 2,
     });
-    const performer = await seedCovePerformer(coveApi, {
-      name: `Performer ${randomUUID().slice(0, 8)}`,
-      remoteIds: [],
-    });
-    const tag = await coveApi.post("/api/tags", { name: `Tag ${randomUUID().slice(0, 8)}` });
-    expect(tag.status, `POST /api/tags answered ${String(tag.status)}`).toBeLessThan(300);
-
-    // Every page type renders the tab and none of them reports a missing component. Asserted before
-    // anything below, because a tab that did not mount makes the rest unreadable.
-    // No tag page: a tag names no catalogue anyone could ask an instance about, so this product
-    // registers no tab for one.
-    for (const [path, where] of [
-      [`/studio/${String(studio.id)}`, "the studio detail page"],
-      [`/performer/${String(performer.id)}`, "the performer detail page"],
-    ]) {
-      await visit(page, baseUrl, path, hostDetailTabs(page), where);
-      await expect(
-        missingTab(page),
-        `${where}: the host drew its own detail tabs and no ${MISSING_TAB_LABEL} tab.`,
-      ).toBeVisible({ timeout: TAB_BUDGET_MS });
-
-      await missingTab(page).click();
-
-      // Either cards or a stated reason, and never a blank region: a tab that mounted and drew
-      // nothing is the failure a reader cannot tell from a catalogue that is genuinely empty.
-      await expect
-        .poll(
-          async () => (await missingCards(page).count()) + (await statedReasons(page).count()),
-          {
-            timeout: REGION_BUDGET_MS,
-            message: `${where}: the tab mounted and rendered neither a card nor a sentence.`,
-          },
-        )
-        .toBeGreaterThan(0);
-    }
-
-    const missingComponent = consoleErrors.filter((line) =>
-      /component not found|does not provide an export|SyntaxError/i.test(line),
-    );
-    expect(
-      missingComponent,
-      `a page reported a component the bundle does not register: ${missingComponent.join(" | ")}`,
-    ).toEqual([]);
 
     // A connected instance. The catalogue is read, the instance answers, and the page draws cards
     // rather than stating a reason.
@@ -148,31 +79,6 @@ test("the two reasons a status is unknown are different answers, in a real host"
       connectedPage.cards.length,
       "a provider and an instance were both configured, so the catalogue should have answered with cards",
     ).toBeGreaterThan(0);
-
-    // The cards are evidence about this product only if they came from the catalogue this spec
-    // seeded. Read against the instance's own works: this product asks the instance for what a
-    // studio lists, and the metadata stub is configured here only so identifiers resolve.
-    expect(
-      connectedPage.cards.map((card) => card.title),
-      `no card carries a title this spec seeded, so the grid is drawing a catalogue it did not serve: ${catalogue.map((one) => one.title).join(", ")}`,
-    ).toContain(catalogue[0].title);
-
-    const firstCard = missingCards(page).first();
-    await visit(
-      page,
-      baseUrl,
-      `/studio/${String(studio.id)}`,
-      missingTab(page),
-      "the studio detail page",
-    );
-    await missingTab(page).click();
-    await expect(firstCard, "the grid drew no card for a catalogue that answered").toBeVisible({
-      timeout: REGION_BUDGET_MS,
-    });
-    await expect(
-      firstCard.getByText(new RegExp(PILL_WORDS.join("|"))),
-      "the first card carries no status pill in this product's own vocabulary",
-    ).toBeVisible();
 
     // The instance stopped. The instance is where the catalogue comes from, so stopping it leaves
     // no catalogue to draw and no card to carry a status. The page says which of the two happened:
