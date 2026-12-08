@@ -229,8 +229,6 @@ internal sealed class ImportCore(
             _ => null,
         };
 
-    // Logged where the outcome is decided rather than at each return, so every refusal is reported
-    // once. The root is logged and not the offending path, which is a caller-supplied string.
     // What the library already holds at this path, or null where it holds nothing there and the
     // ingest carries on.
     private async Task<ImportOutcome?> AlreadyHeldAsync(
@@ -296,6 +294,8 @@ internal sealed class ImportCore(
             _ => null,
         };
 
+    // Logged where the outcome is decided rather than at each return, so every refusal is reported
+    // once. The root is logged and not the offending path, which is a caller-supplied string.
     private async Task<ImportOutcome> RefusedAsync(
         ImportCandidate candidate,
         PathCandidateReading reading,
@@ -337,9 +337,9 @@ internal sealed class ImportCore(
                 ImportRefusalProjector.Succeed(stored.InstanceSettings.ImportRefusals, root)),
             ct).ConfigureAwait(false);
 
-    // The instant is taken before the writing.Gate, so it records when the file was registered rather than
-    // when the lock came free. This is its only writer: the live channel imports with no pass
-    // running, so a member the pass wrote would read as never against a working webhook.
+    // The instant is taken before the gate is entered, so it records when the file was registered
+    // rather than when the lock came free. This is its only writer: the live channel imports with no
+    // pass running, so a member the pass wrote would read as never against a working webhook.
     private async Task RecordImportedAsync(string root, CancellationToken ct)
     {
         var workedAt = clock.GetUtcNow();
