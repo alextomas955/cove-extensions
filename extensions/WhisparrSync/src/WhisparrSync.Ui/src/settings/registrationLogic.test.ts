@@ -39,14 +39,6 @@ function callback(overrides: Partial<CallbackView>): CallbackView {
 }
 
 describe("the three status values", () => {
-  it("map to three distinct renderings", () => {
-    const renderings = STATUSES.map(
-      (status) => describeRegistration(callback({ status })).rendering,
-    );
-
-    expect(new Set(renderings).size).toBe(STATUSES.length);
-  });
-
   it("each read as a sentence with something in it, and no two the same", () => {
     const sentences = STATUSES.map((status) => describeRegistration(callback({ status })).sentence);
 
@@ -61,15 +53,13 @@ describe("the three status values", () => {
     const neverChecked = describeRegistration(callback({ status: "notCheckedYet" }));
     const absent = describeRegistration(callback({ status: "notRegistered" }));
 
-    expect(neverChecked.rendering).toBe("notCheckedYet");
-    expect(neverChecked.rendering).not.toBe(absent.rendering);
     expect(neverChecked.sentence).not.toBe(absent.sentence);
   });
 });
 
 describe("registered with nothing arriving", () => {
   // Registered with no events is the tell for an address mismatch. Plain success would hide it.
-  it("has its own rendering, distinct from registered and delivering", () => {
+  it("has its own sentence, distinct from registered and delivering", () => {
     const silent = describeRegistration(
       callback({ status: "registered", lastEventSecretPosition: null }),
     );
@@ -77,8 +67,6 @@ describe("registered with nothing arriving", () => {
       callback({ status: "registered", lastEventSecretPosition: "outOfBand" }),
     );
 
-    expect(silent.rendering).toBe("registeredWithNoEvents");
-    expect(delivering.rendering).toBe("registeredAndDelivering");
     expect(silent.sentence).not.toBe(delivering.sentence);
   });
 

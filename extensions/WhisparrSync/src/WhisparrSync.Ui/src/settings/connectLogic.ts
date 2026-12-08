@@ -151,11 +151,9 @@ export function describeRecorded(
     version:
       stored.recordedVersion === null || verifiedAt === null
         ? VERSION_NOT_VERIFIED_YET
-        : recordedVersionSentence(stored.recordedVersion, verifiedAt.text),
+        : recordedVersionSentence(stored.recordedVersion, verifiedAt),
     reachable:
-      reachableAt === null
-        ? INSTANCE_HAS_NOT_ANSWERED_YET
-        : lastReachableSentence(reachableAt.text),
+      reachableAt === null ? INSTANCE_HAS_NOT_ANSWERED_YET : lastReachableSentence(reachableAt),
   };
 }
 

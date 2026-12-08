@@ -20,14 +20,13 @@ import {
 type RegistrationRendering =
   "notCheckedYet" | "notRegistered" | "registeredWithNoEvents" | "registeredAndDelivering";
 
-export interface RegistrationDescription {
-  readonly rendering: RegistrationRendering;
+interface RegistrationDescription {
   readonly sentence: string;
   readonly tone: "success" | "warning" | "muted";
 }
 
 // Total by type, so a rendering added to the union fails the build instead of compiling silently.
-const DESCRIPTIONS: Record<RegistrationRendering, Omit<RegistrationDescription, "rendering">> = {
+const DESCRIPTIONS: Record<RegistrationRendering, RegistrationDescription> = {
   notCheckedYet: { sentence: CALLBACK_NOT_CHECKED_YET, tone: "muted" },
   notRegistered: { sentence: CALLBACK_NOT_REGISTERED, tone: "warning" },
   registeredWithNoEvents: { sentence: CALLBACK_REGISTERED_WITH_NO_EVENTS, tone: "warning" },
@@ -43,13 +42,13 @@ const DESCRIPTIONS: Record<RegistrationRendering, Omit<RegistrationDescription, 
 export function describeRegistration(view: CallbackView): RegistrationDescription {
   switch (view.status) {
     case "notCheckedYet":
-      return { rendering: "notCheckedYet", ...DESCRIPTIONS.notCheckedYet };
+      return DESCRIPTIONS.notCheckedYet;
     case "notRegistered":
-      return { rendering: "notRegistered", ...DESCRIPTIONS.notRegistered };
+      return DESCRIPTIONS.notRegistered;
     case "registered":
       return view.lastEventSecretPosition === null
-        ? { rendering: "registeredWithNoEvents", ...DESCRIPTIONS.registeredWithNoEvents }
-        : { rendering: "registeredAndDelivering", ...DESCRIPTIONS.registeredAndDelivering };
+        ? DESCRIPTIONS.registeredWithNoEvents
+        : DESCRIPTIONS.registeredAndDelivering;
   }
 }
 
