@@ -16,9 +16,10 @@ import { registerRootFolder } from "@cove-extensions/e2e/whisparr";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { CALLBACK_ROUTE, COVE_ROOT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { COVE_ROOT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
+  deliver,
   deliveryNaming,
   importRefusals,
   refusalLineFor,
@@ -61,18 +62,12 @@ test("a reported file at no Cove root, and one at two, are each refused and coun
   });
 
   /** Posts the captured body, naming `reportedPath`, as a real instance would. */
-  const deliver = async (reportedPath, size) => {
-    const delivered = await asWhisparr.post(
-      CALLBACK_ROUTE,
+  const deliverPath = (reportedPath, size) =>
+    deliver(
+      asWhisparr,
       deliveryNaming({ path: reportedPath, size }),
+      "the callback refused the delivery, so nothing below is about the ingest",
     );
-    // A diagnostic, not the evidence: a refused delivery surfacing as a poll timeout would name the
-    // wrong cause entirely.
-    expect(
-      delivered.status,
-      `the callback refused the delivery, so nothing below is about the ingest: ${delivered.text.slice(0, 300)}`,
-    ).toBeLessThan(400);
-  };
 
   // Nothing is stored and nothing is held, before any delivery. Without this the assertions below
   // could have been true all along.
@@ -84,7 +79,7 @@ test("a reported file at no Cove root, and one at two, are each refused and coun
 
   // ---- 1. a reported file present at no Cove root ----
   const absentTail = `${randomUUID()}.mp4`;
-  await deliver(`${WHISPARR_OTHER_ROOT}/${absentTail}`, 4096);
+  await deliverPath(`${WHISPARR_OTHER_ROOT}/${absentTail}`, 4096);
 
   const notFound = await pollUntil(
     () => importRefusals(api),
@@ -129,7 +124,7 @@ test("a reported file at no Cove root, and one at two, are each refused and coun
     "Cove already held a video before the ambiguous delivery",
   ).toEqual([]);
 
-  await deliver(`${WHISPARR_ROOT}/${tail}`, size);
+  await deliverPath(`${WHISPARR_ROOT}/${tail}`, size);
 
   const ambiguous = await pollUntil(
     () => importRefusals(api),
@@ -157,7 +152,7 @@ test("a reported file at no Cove root, and one at two, are each refused and coun
   // ---- 3. the control: one copy removed, the same delivery imports ----
   await isolatedCove.exec(["rm", inner], { user: "root" });
 
-  await deliver(`${WHISPARR_ROOT}/${tail}`, size);
+  await deliverPath(`${WHISPARR_ROOT}/${tail}`, size);
 
   const registered = await pollUntil(
     () => videosIn(api),

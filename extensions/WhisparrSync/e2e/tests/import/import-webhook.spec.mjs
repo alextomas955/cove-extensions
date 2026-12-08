@@ -12,26 +12,20 @@
 //
 // A live Whisparr is part of the fixture and not decoration: an import event names no root folder, so the extension reads the reporting instance's declared roots off the instance
 // itself. Without one running and configured there is no tail to take, and the ingest refuses.
-import { createApiClient } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import {
-  CALLBACK_ROUTE,
-  COVE_ROOT,
-  SECRET_HEADER,
-  STASHDB_ENDPOINT,
-  USER_AGENT,
-  WHISPARR_ROOT,
-} from "../../lib/contract.mjs";
+import { COVE_ROOT, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
+  deliver,
   deliveredRemoteId,
   deliveryNaming,
   sizeOnDisk,
   videosIn,
+  whisparrCaller,
 } from "../../lib/steps.mjs";
 
 const IMPORT_BUDGET_MS = 120_000;
@@ -66,21 +60,11 @@ test(
 
     // Its own client, carrying no Cove credential: Whisparr holds none, and the secret plus the
     // agent are the whole of what a real delivery presents.
-    const asWhisparr = createApiClient(() => isolatedCove.baseUrl, undefined, {
-      headers: { [SECRET_HEADER]: secret, "User-Agent": USER_AGENT },
-    });
-    const delivered = await asWhisparr.post(
-      CALLBACK_ROUTE,
+    const delivered = await deliver(
+      whisparrCaller(() => isolatedCove.baseUrl, { secret }),
       deliveryNaming({ path: `${WHISPARR_ROOT}/${tail}`, size }),
+      "the callback refused the delivery, so nothing below is about the ingest",
     );
-
-    // A diagnostic, not the evidence. This spec's subject is what Cove holds afterwards, and a 200
-    // here would say only that the request was well formed - but a refusal reported as a poll
-    // timeout would name the wrong cause, so a refusal is surfaced as one.
-    expect(
-      delivered.status,
-      `the callback refused the delivery, so nothing below is about the ingest: ${delivered.text.slice(0, 300)}`,
-    ).toBeLessThan(400);
 
     // What the answer must NOT do is name a path or say whether a file was found. The caller is
     // anonymous, and an answer that varied with what is on disk would make this route a probe of it.

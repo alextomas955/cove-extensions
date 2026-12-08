@@ -15,17 +15,18 @@
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying.
-import { createApiClient } from "@cove-extensions/e2e";
 import { registerRootFolder } from "@cove-extensions/e2e/whisparr";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { CALLBACK_ROUTE, SECRET_HEADER, SETTLE_DWELL_MS, USER_AGENT } from "../../lib/contract.mjs";
+import { SETTLE_DWELL_MS } from "../../lib/contract.mjs";
 import {
   callbackSecret,
+  deliver,
   deliveryNaming,
   runLibrary,
   sizeOnDisk,
   videosIn,
+  whisparrCaller,
 } from "../../lib/steps.mjs";
 import { namesIn, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 
@@ -65,17 +66,11 @@ test("the instance reporting back a file the run handed it leaves the library as
   const videosBefore = await videosIn(api);
   const atTheTopBefore = await namesIn(cove, COVE_ROOT);
 
-  const asWhisparr = createApiClient(() => isolatedCove.baseUrl, undefined, {
-    headers: {
-      [SECRET_HEADER]: await callbackSecret(api),
-      "User-Agent": USER_AGENT,
-    },
-  });
-  const delivered = await asWhisparr.post(CALLBACK_ROUTE, deliveryNaming({ path: linkPath, size }));
-  expect(
-    delivered.status,
-    `the callback refused the delivery, so nothing below is about the reading: ${delivered.text.slice(0, 300)}`,
-  ).toBeLessThan(400);
+  await deliver(
+    whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
+    deliveryNaming({ path: linkPath, size }),
+    "the callback refused the delivery, so nothing below is about the reading",
+  );
 
   // An absence read straight after the gesture is bounded by whatever delay the run happened to
   // have, so it is watched for a chosen window instead.
