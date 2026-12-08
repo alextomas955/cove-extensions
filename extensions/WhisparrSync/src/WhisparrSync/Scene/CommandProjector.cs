@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
@@ -23,7 +24,7 @@ internal static class CommandProjector
 
     private static int? IdentifierIn(WhisparrResponse answer)
     {
-        if (answer.StatusCode is not (>= 200 and < 300))
+        if (answer.Outcome() is not MonitorRefusalKind.None)
         {
             return null;
         }

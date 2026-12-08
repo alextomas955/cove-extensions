@@ -54,7 +54,7 @@ internal static class SceneDetailProjector
     // no file member at all.
     private static HeldValues HeldValuesIn(WhisparrResponse scene)
     {
-        if (scene.StatusCode is not (>= 200 and < 300))
+        if (scene.Outcome() is not MonitorRefusalKind.None)
         {
             return default;
         }
