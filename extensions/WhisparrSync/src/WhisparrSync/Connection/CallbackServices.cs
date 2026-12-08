@@ -11,7 +11,7 @@ namespace WhisparrSync.Connection;
 internal sealed record CallbackAddressing(
     OptionsStore Options,
     ICallbackSecretPort Secrets,
-    IHostLockdownPort Lockdown,
+    HostLockdownPort Lockdown,
     TimeProvider Clock);
 
 /// <summary>What the register route additionally needs to write the notification into an instance.</summary>
