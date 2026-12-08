@@ -14,7 +14,7 @@ import {
   UPGRADE_KEEP_ONLY_THE_NEW_FILE,
   UPGRADE_KEEPS_BOTH_FILES,
   UPGRADE_TITLE,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 
 export interface ImportBehaviorSectionProps {

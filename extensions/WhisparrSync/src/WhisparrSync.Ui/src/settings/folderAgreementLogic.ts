@@ -19,7 +19,7 @@ import {
   FOLDER_SAVE_REMOVED,
   FOLDER_SAVE_STORED,
   FOLDER_UNDER_NO_LIBRARY_ROOT,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 
 // The wire type admits null for a folder whose stated path is working.
 type FolderRefusal = NonNullable<FolderAgreementRefusal>;

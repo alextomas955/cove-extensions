@@ -8,7 +8,7 @@ import {
   UPGRADE_DROPS_THE_SUPERSEDED_FILE,
   UPGRADE_FIELD,
   UPGRADE_KEEPS_BOTH_FILES,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 
 vi.mock("@cove-extensions/ui-shared", async () => {
   const { createElement: h } = await import("react");

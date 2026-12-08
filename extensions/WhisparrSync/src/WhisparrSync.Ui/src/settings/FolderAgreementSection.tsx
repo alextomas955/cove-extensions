@@ -26,7 +26,7 @@ import {
   FOLDER_AGREEMENT_TITLE,
   FOLDER_AGREEMENT_UNREADABLE,
   FOLDER_AGREEMENT_WITHDRAW,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import {
   asksForAPath,
   reasonFor,

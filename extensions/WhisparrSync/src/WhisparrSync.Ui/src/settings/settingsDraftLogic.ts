@@ -17,7 +17,7 @@ import {
   FIELD_NAME_API_KEY,
   FIELD_NAME_UPGRADE_BEHAVIOR,
   unsavedFieldsSentence,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import { isAddressEdit } from "./connectLogic";
 
 /** Everything the page's plain settings controls hold, and everything one save writes. */

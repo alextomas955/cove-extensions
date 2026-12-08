@@ -15,6 +15,9 @@ import { DisabledToggle } from "../common/ui/DisabledToggle";
 import {
   MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
   RUN_WAS_NOT_STARTED,
+  groupThousands,
+} from "../common/ui/copy";
+import {
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALSO_MONITOR,
   SYNC_COUNTING,
@@ -26,11 +29,10 @@ import {
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
   SYNC_RUNS_IN_THE_JOB_DRAWER,
   SYNC_TITLE,
-  groupThousands,
   syncCountedSentence,
   syncSkippedLabel,
   syncSkippedReason,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { ConfirmDialog } from "@cove/runtime/components";
 import { describeInstant } from "./relativeTimeLogic";

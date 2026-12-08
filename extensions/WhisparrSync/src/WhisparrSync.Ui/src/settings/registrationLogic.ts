@@ -9,7 +9,7 @@ import {
   REGISTER_NEEDS_A_SAVED_ADDRESS,
   REGISTER_NEEDS_A_SAVED_KEY,
   REGISTRATION_IS_STILL_RUNNING,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 
 /**
  * The four ways the status reads.

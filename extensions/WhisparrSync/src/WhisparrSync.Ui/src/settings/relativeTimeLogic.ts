@@ -2,7 +2,7 @@
  * Which form a recorded instant takes: relative within a day, an absolute date beyond it. The
  * words each form reads in are the catalogue's.
  */
-import { dateSentence, hoursAgo, JUST_NOW, minutesAgo } from "../common/ui/copy";
+import { dateSentence, hoursAgo, JUST_NOW, minutesAgo } from "./settingsCopy";
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;

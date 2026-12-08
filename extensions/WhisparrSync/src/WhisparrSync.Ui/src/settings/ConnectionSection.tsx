@@ -19,6 +19,7 @@ import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { READ_IS_STALE } from "../common/ui/copy";
 import {
   CONNECT_ADDRESS,
   CONNECT_ADDRESS_HELPER,
@@ -40,8 +41,7 @@ import {
   KEY_NOT_STORED,
   KEY_WILL_BE_REMOVED_ON_SAVE,
   NEW_KEY_WILL_BE_SAVED,
-  READ_IS_STALE,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import {
   describeRecorded,
   recordedRead,

@@ -7,7 +7,7 @@ import {
   importRefusalsUnderRootSentence,
   importRefusalsWithNoReportedRootSentence,
   importsPassedOverSentence,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import { describeInstant } from "./relativeTimeLogic";
 
 /**

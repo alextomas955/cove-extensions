@@ -27,7 +27,7 @@ import {
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_SETTLED,
   FOLDER_NOTHING_RESOLVED,
-} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+} from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import {

@@ -18,10 +18,12 @@ import {
 } from "../wire";
 import {
   ACTION_REFRESH,
-  CONNECT_NOT_CONFIGURED,
-  minutesAgo,
   MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
   RUN_WAS_NOT_STARTED,
+} from "../common/ui/copy";
+import {
+  CONNECT_NOT_CONFIGURED,
+  minutesAgo,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITOR,
@@ -38,7 +40,7 @@ import {
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 
 vi.mock("@cove-extensions/ui-shared", async () => {

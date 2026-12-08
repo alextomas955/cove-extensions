@@ -13,7 +13,7 @@ import {
   IMPORT_REPORT_UNREADABLE,
   IMPORTS_UNREADABLE,
   minutesAgo,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 
 vi.mock("@cove-extensions/ui-shared", async () => {
   const { createElement: h } = await import("react");

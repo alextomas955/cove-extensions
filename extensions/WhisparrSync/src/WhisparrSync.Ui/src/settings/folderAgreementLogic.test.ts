@@ -14,7 +14,7 @@ import {
   FOLDER_SAVE_NOT_CONFIGURED,
   FOLDER_SAVE_REMOVED,
   FOLDER_SAVE_STORED,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import {
   asksForAPath,
   reasonFor,

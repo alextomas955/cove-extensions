@@ -4,10 +4,9 @@
  * Relative imports only, so this module runs with no environment.
  */
 import type { SyncPreviewView } from "../wire";
+import { ACTION_REFRESH, MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF } from "../common/ui/copy";
 import {
-  ACTION_REFRESH,
   CONNECT_NOT_CONFIGURED,
-  MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
   SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITORS_EACH,
   SYNC_COUNT,
@@ -21,7 +20,7 @@ import {
   syncOffersScenes,
   syncSkips,
   syncStillToHandOver,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 
 export interface CountControl {
   readonly name: string;

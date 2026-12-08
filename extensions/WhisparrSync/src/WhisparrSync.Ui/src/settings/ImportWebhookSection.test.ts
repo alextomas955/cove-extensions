@@ -10,7 +10,7 @@ import {
   WEBHOOK_READING_THE_STATUS,
   WEBHOOK_REGISTER,
   WEBHOOK_STATUS_NOT_READ,
-} from "../common/ui/copy";
+} from "./settingsCopy";
 import type { CallbackView } from "../wire";
 import { ImportWebhookSection } from "./ImportWebhookSection";
 
