@@ -238,7 +238,7 @@ public sealed partial class WhisparrSync
             // every root under none and the ranking collapses.
             var ranked = await RankedRootsAsync(target, services, runCt).ConfigureAwait(false);
 
-            if (await ComposeSceneAddAsync(owningKind: null, owningId: 0, services, runCt)
+            if (await ComposeSceneAddAsync(owningKind: null, owningId: 0, target, services, runCt)
                     .ConfigureAwait(false) is not { } register)
             {
                 return null;

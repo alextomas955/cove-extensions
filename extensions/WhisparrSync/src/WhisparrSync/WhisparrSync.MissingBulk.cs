@@ -161,7 +161,7 @@ public sealed partial class WhisparrSync
 
         var add = verb == MissingBulkVerb.Monitor
                 ? Offering(
-                    await ComposeSceneAddAsync(owningKind, owningId, services, runCt)
+                    await ComposeSceneAddAsync(owningKind, owningId, target, services, runCt)
                         .ConfigureAwait(false))
                 : null;
 
@@ -255,54 +255,26 @@ public sealed partial class WhisparrSync
         ComposeSceneAddAsync(
             WhisparrEntityKind? owningKind,
             int owningId,
+            MonitoringTarget target,
             IServiceProvider services,
             CancellationToken runCt)
     {
-        if (await ResolveTargetAsync(
-                services.GetRequiredService<WhisparrAccess>(),
-                runCt).ConfigureAwait(false) is not { } target)
-        {
-            return null;
-        }
-
-        var profiles = await ContainedAsync(
-            () => target.Instance.ReadQualityProfilesAsync(runCt),
-            target,
-            _log,
-            runCt).ConfigureAwait(false);
-        var roots = profiles is null
-            ? null
-            : await ContainedAsync(
-                () => target.Instance.ReadRootFoldersAsync(runCt),
-                target,
-                _log,
-                runCt).ConfigureAwait(false);
-        if (profiles is null || roots is null)
-        {
-            return null;
-        }
-
-        if (AddDefaultsProjector.From(profiles.Body, roots.Body).Defaults is not { } runWide)
-        {
-            return null;
-        }
-
         // Composed once for the run rather than once per scene. The agreement is cached per library
         // root, but a per-scene composition would still repeat the counts for every scene in a page.
         //
         // A pass naming no owning entity keeps the run-wide root: the library-wide scene pass offers
         // every scene the library holds, and there is no one entity to derive a root from.
-        var composeWith = runWide;
-        if (owningKind is { } owning)
+        var defaults = await ReadAddDefaultsAsync(
+                target,
+                _log,
+                owningKind is { } owning
+                    ? EntityRootIn(services, target, FilesOfEntity(owning, owningId))
+                    : null,
+                runCt)
+            .ConfigureAwait(false);
+        if (defaults?.Defaults is not { } composeWith)
         {
-            var composed = await EntityRootIn(services, target, FilesOfEntity(owning, owningId))(
-                runWide, runCt).ConfigureAwait(false);
-            if (composed.Defaults is not { } perEntity)
-            {
-                return null;
-            }
-
-            composeWith = perEntity;
+            return null;
         }
 
         // The root and the folder travel per call rather than being fixed for the run: a library

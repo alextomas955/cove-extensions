@@ -94,33 +94,11 @@ public sealed partial class WhisparrSync
                 return EntityMonitoringView.Refused(kind, RefusalIn(answer));
         }
 
-        var profiles = await ContainedAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        var roots = profiles is null
-            ? null
-            : await ContainedAsync(
-                () => target.Instance.ReadRootFoldersAsync(ct),
-                target,
-                log,
-                ct).ConfigureAwait(false);
-        if (profiles is null || roots is null)
+        var defaults = await ReadAddDefaultsAsync(target, log, composeAdd, ct).ConfigureAwait(false);
+        if (defaults?.Defaults is not { } composeWith)
         {
-            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
-        }
-
-        var defaults = AddDefaultsProjector.From(profiles.Body, roots.Body);
-        if (defaults.Defaults is not { } runWide)
-        {
-            return EntityMonitoringView.Refused(kind, defaults.Refusal);
-        }
-
-        var composed = await composeAdd(runWide, ct).ConfigureAwait(false);
-        if (composed.Defaults is not { } composeWith)
-        {
-            return EntityMonitoringView.Refused(kind, composed.Refusal);
+            return EntityMonitoringView.Refused(
+                kind, defaults?.Refusal ?? MonitorRefusalKind.InstanceRefused);
         }
 
         var added = await ContainedAsync(

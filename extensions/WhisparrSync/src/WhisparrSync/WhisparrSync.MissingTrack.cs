@@ -10,7 +10,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -221,22 +220,14 @@ public sealed partial class WhisparrSync
             return new MissingTrackResult(MissingTrackOutcome.NoIdentifier);
         }
 
-        // The defaults the instance itself declares, read here rather than assumed: an add naming a
-        // profile or a root the instance does not hold is refused by it.
-        var profiles = await ReadOrNullAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct), "quality profile", target, log, ct)
+        var read = await ReadAddDefaultsAsync(target, log, composeAdd: null, ct)
             .ConfigureAwait(false);
-        var roots = profiles is null
-            ? null
-            : await ReadOrNullAsync(
-                () => target.Instance.ReadRootFoldersAsync(ct), "root folder", target, log, ct)
-                .ConfigureAwait(false);
-        if (profiles is null || roots is null)
+        if (read is null)
         {
             return new MissingTrackResult(MissingTrackOutcome.NotStarted);
         }
 
-        if (AddDefaultsProjector.From(profiles.Body, roots.Body).Defaults is not { } defaults)
+        if (read.Defaults is not { } defaults)
         {
             return new MissingTrackResult(MissingTrackOutcome.NoAddDefaults);
         }
@@ -270,31 +261,5 @@ public sealed partial class WhisparrSync
         // answering that it still holds nothing.
         cache.Forget();
         return new MissingTrackResult(MissingTrackOutcome.Added);
-    }
-
-    // A read that did not arrive answers null, so the caller reports it as nothing sent rather than
-    // failing the request. The line names which read it was: one member serves both.
-    private static async Task<WhisparrResponse?> ReadOrNullAsync(
-        Func<Task<WhisparrResponse>> read,
-        string named,
-        MonitoringTarget target,
-        ILogger log,
-        CancellationToken ct)
-    {
-        try
-        {
-            return await read().ConfigureAwait(false);
-        }
-        catch (Exception failure) when (
-            failure is HttpRequestException or IOException
-            || (failure is TaskCanceledException && !ct.IsCancellationRequested))
-        {
-            WhisparrSyncLog.AddDefaultsReadContained(
-                log,
-                named,
-                WhisparrSyncLog.Classify(failure),
-                target.Binding.BaseAddress.Host);
-            return null;
-        }
     }
 }

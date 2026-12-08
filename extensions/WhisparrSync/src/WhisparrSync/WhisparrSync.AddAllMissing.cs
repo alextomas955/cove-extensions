@@ -121,35 +121,13 @@ public sealed partial class WhisparrSync
             return new AddAllMissingResolution(null, RefusalIn(answer));
         }
 
-        var profiles = await ContainedAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct),
-            target,
-            _log,
-            ct).ConfigureAwait(false);
-        var roots = profiles is null
-            ? null
-            : await ContainedAsync(
-                () => target.Instance.ReadRootFoldersAsync(ct),
-                target,
-                _log,
-                ct).ConfigureAwait(false);
-        if (profiles is null || roots is null)
-        {
-            return new AddAllMissingResolution(null, MonitorRefusalKind.InstanceRefused);
-        }
-
-        var defaults = AddDefaultsProjector.From(profiles.Body, roots.Body);
-        if (defaults.Defaults is not { } runWide)
-        {
-            return new AddAllMissingResolution(null, defaults.Refusal);
-        }
-
         // Composed once for the run rather than once per scene. The agreement is cached per library
         // root, but a per-scene composition would still repeat the counts for every scene in a page.
-        var composed = await composeAdd(runWide, ct).ConfigureAwait(false);
-        if (composed.Defaults is not { } composeWith)
+        var defaults = await ReadAddDefaultsAsync(target, _log, composeAdd, ct).ConfigureAwait(false);
+        if (defaults?.Defaults is not { } composeWith)
         {
-            return new AddAllMissingResolution(null, composed.Refusal);
+            return new AddAllMissingResolution(
+                null, defaults?.Refusal ?? MonitorRefusalKind.InstanceRefused);
         }
 
         return new AddAllMissingResolution(

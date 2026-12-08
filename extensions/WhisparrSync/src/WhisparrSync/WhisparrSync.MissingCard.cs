@@ -96,34 +96,17 @@ public sealed partial class WhisparrSync
         }
 
         // The catalogue named no row for this scene, which is what the add registers.
-        var profiles = await ContainedAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        var roots = profiles is null
-            ? null
-            : await ContainedAsync(
-                () => target.Instance.ReadRootFoldersAsync(ct),
-                target,
-                log,
-                ct).ConfigureAwait(false);
-        if (profiles is null || roots is null)
+        var defaults = await ReadAddDefaultsAsync(
+            target, log, EntityRootThrough(scopes, target, FilesOfEntity(owning, coveId)), ct)
+            .ConfigureAwait(false);
+        if (defaults is null)
         {
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
-        var defaults = AddDefaultsProjector.From(profiles.Body, roots.Body);
-        if (defaults.Defaults is not { } runWide)
+        if (defaults.Defaults is not { } composeWith)
         {
             return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal)));
-        }
-
-        var composed = await EntityRootThrough(scopes, target, FilesOfEntity(owning, coveId))(
-            runWide, ct).ConfigureAwait(false);
-        if (composed.Defaults is not { } composeWith)
-        {
-            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(composed.Refusal)));
         }
 
         var added = await ContainedAsync(
