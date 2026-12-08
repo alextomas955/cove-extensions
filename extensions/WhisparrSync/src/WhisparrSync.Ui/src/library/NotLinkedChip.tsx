@@ -10,10 +10,10 @@
  */
 import { StatusPill } from "@cove-extensions/ui-shared";
 
-import type { LibraryCardKind, MetadataSource } from "../../wire";
-import { notLinkedReason } from "./copy";
-import { StateGlyph } from "./StateGlyph";
-import { NOT_LINKED_MARKER } from "./stateVocabularyLogic";
+import { notLinkedReason } from "../common/ui/copy";
+import { StateGlyph } from "../common/ui/StateGlyph";
+import { NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
+import type { LibraryCardKind, MetadataSource } from "../wire";
 
 export function NotLinkedChip({
   kind,
