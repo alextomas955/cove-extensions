@@ -28,7 +28,7 @@ internal static class SceneRowProjector
             return Absent;
         }
 
-        if (answered.StatusCode is not (>= 200 and < 300))
+        if (answered.Outcome() is not MonitorRefusalKind.None)
         {
             return Unknown;
         }

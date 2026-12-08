@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
@@ -119,7 +120,7 @@ internal static class SceneCutoffProjector
     private static bool Parsed(WhisparrResponse answered, out JsonDocument parsed)
     {
         parsed = null!;
-        if (answered.StatusCode is not (>= 200 and < 300))
+        if (answered.Outcome() is not MonitorRefusalKind.None)
         {
             return false;
         }
