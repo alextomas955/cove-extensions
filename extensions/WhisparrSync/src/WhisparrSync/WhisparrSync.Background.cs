@@ -132,7 +132,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
 
     private static async Task PassAsync(IServiceScopeFactory scopes, CancellationToken ct)
         => await RunAsSystem.RunInSystemScopeAsync(
-                scopes, scope => scope.GetRequiredService<IBackstopPass>().RunAsync(ct))
+                scopes, scope => scope.GetRequiredService<BackstopPass>().RunAsync(ct))
             .ConfigureAwait(false);
 
     // The host treats anything but a cancellation as a fault and does not restart the worker, so

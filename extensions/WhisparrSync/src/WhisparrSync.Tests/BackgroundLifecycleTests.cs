@@ -3,10 +3,12 @@ using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
 namespace WhisparrSync.Tests;
@@ -34,7 +36,7 @@ public sealed class BackgroundLifecycleTests
     public async Task TheWorkerKeepsRunningUntilItsTokenIsCancelled()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock, blocking: false);
+        var pass = new PassInstance(clock, blocking: false);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(clock, pass, WatchedSeeded(EveryWake));
         using var stop = new CancellationTokenSource();
@@ -99,7 +101,7 @@ public sealed class BackgroundLifecycleTests
     public async Task AWakeArrivingWhileAPassRunsStartsNoSecondPass()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock);
+        var pass = new PassInstance(clock);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(clock, pass, WatchedSeeded(EveryWake));
         using var stop = new CancellationTokenSource();
@@ -144,7 +146,7 @@ public sealed class BackgroundLifecycleTests
     public async Task EachWakeRunsItsOwnPassOnceTheOneBeforeItReturned()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock, blocking: false);
+        var pass = new PassInstance(clock, blocking: false);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(clock, pass, WatchedSeeded(EveryWake));
         using var stop = new CancellationTokenSource();
@@ -171,7 +173,7 @@ public sealed class BackgroundLifecycleTests
     public async Task AnIntervalLongerThanTheWakePeriodSkipsTheWakesBetween()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock, blocking: false);
+        var pass = new PassInstance(clock, blocking: false);
         var store = WatchedSeeded(EveryThirdWake);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(clock, pass, store);
@@ -214,7 +216,7 @@ public sealed class BackgroundLifecycleTests
     public async Task APassThatFailsUnexpectedlyLeavesTheWorkerRunning()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock, blocking: false) { Throwing = true };
+        var pass = new PassInstance(clock, blocking: false) { Throwing = true };
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(clock, pass, WatchedSeeded(EveryWake));
         using var stop = new CancellationTokenSource();
@@ -241,7 +243,7 @@ public sealed class BackgroundLifecycleTests
     public async Task AFollowUpThatFailsUnexpectedlyLeavesTheWorkerRunning()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock, blocking: false);
+        var pass = new PassInstance(clock, blocking: false);
         var noted = new RecordingLibrary(reached: true, ["/data"]);
         var followUp = new FollowUpScanCoalescer(clock, NullLogger.Instance);
         var extension = WhisparrSyncFixture.Create();
@@ -277,7 +279,7 @@ public sealed class BackgroundLifecycleTests
     public async Task AnIntervalReadThatFailsFallsBackToTheDefaultRatherThanEndingTheWorker()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock, blocking: false);
+        var pass = new PassInstance(clock, blocking: false);
         var store = new WatchedStore(
             new RaisingStore(() => new InvalidOperationException("the options blob could not be read")));
         var extension = WhisparrSyncFixture.Create();
@@ -321,7 +323,7 @@ public sealed class BackgroundLifecycleTests
     public async Task ACancellationArisingInsideAContainedCallStillEndsTheWorkerAsCancelled()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock, blocking: false);
+        var pass = new PassInstance(clock, blocking: false);
         var extension = WhisparrSyncFixture.Create();
         using var stop = new CancellationTokenSource();
         await using var services = WorkerServices(
@@ -355,7 +357,7 @@ public sealed class BackgroundLifecycleTests
     public async Task ACancellationArisingWhileTheTokenIsLiveIsContainedRatherThanEndingTheWorker()
     {
         var clock = new ManualTimeProvider(Start);
-        var pass = new BlockingPass(clock, blocking: false);
+        var pass = new PassInstance(clock, blocking: false);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(
             clock,
@@ -394,7 +396,7 @@ public sealed class BackgroundLifecycleTests
         var store = WatchedSeeded(EveryThirdWake);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(
-            clock, new BlockingPass(clock, blocking: false), store, followUp, library);
+            clock, new PassInstance(clock, blocking: false), store, followUp, library);
         using var stop = new CancellationTokenSource();
 
         var worker = extension.RunAsync(services, stop.Token);
@@ -424,7 +426,7 @@ public sealed class BackgroundLifecycleTests
         var followUp = new FollowUpScanCoalescer(clock, NullLogger.Instance);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(
-            clock, new BlockingPass(clock, blocking: false), WatchedSeeded(EveryWake), followUp, library);
+            clock, new PassInstance(clock, blocking: false), WatchedSeeded(EveryWake), followUp, library);
         using var stop = new CancellationTokenSource();
 
         var worker = extension.RunAsync(services, stop.Token);
@@ -451,7 +453,7 @@ public sealed class BackgroundLifecycleTests
             .BuildServiceProvider();
 
     private static ServiceProvider WorkerServices(
-        TimeProvider clock, IBackstopPass pass, IExtensionStore store)
+        TimeProvider clock, PassInstance pass, IExtensionStore store)
         => WorkerServices(
             clock,
             pass,
@@ -463,7 +465,7 @@ public sealed class BackgroundLifecycleTests
     // follow-up meets on a host whose scan service this extension's container cannot produce.
     private static ServiceProvider WorkerServices(
         TimeProvider clock,
-        IBackstopPass pass,
+        PassInstance pass,
         IExtensionStore store,
         FollowUpScanCoalescer followUp,
         ICoveLibraryPort? library)
@@ -472,8 +474,10 @@ public sealed class BackgroundLifecycleTests
         var services = new ServiceCollection()
             .AddSingleton(clock)
             .AddSingleton(followUp)
+            .AddSingleton<OptionsWriteGate>()
             .AddScoped(_ => options)
-            .AddScoped(_ => pass);
+            .AddScoped(resolved => NewPass(
+                pass, clock, followUp, resolved.GetRequiredService<OptionsWriteGate>()));
 
         if (library is not null)
         {
@@ -481,6 +485,43 @@ public sealed class BackgroundLifecycleTests
         }
 
         return services.BuildServiceProvider();
+    }
+
+    // The real pass over a connection of its own. Its options are held apart from the store the
+    // worker reads the interval from, so a case counting that store's reads counts the worker's alone.
+    private static BackstopPass NewPass(
+        PassInstance instance, TimeProvider clock, FollowUpScanCoalescer followUp, OptionsWriteGate gate)
+    {
+        var options = new OptionsStore(new FakeStore());
+        options
+            .SaveAsync(
+                new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() },
+                TestContext.Current.CancellationToken)
+            .GetAwaiter()
+            .GetResult();
+        var library = new RecordingLibrary(reached: true, ["/data"]);
+
+        return new BackstopPass(
+            new WhisparrAccess(
+                options,
+                new RecordingCredentialPort().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey),
+                new FixedInstanceFactory(instance),
+                NullLogger.Instance)
+            {
+                Sources = new MetadataSourcePort(NullLogger.Instance),
+            },
+            gate,
+            new ImportCore(
+                new CountingInstanceRoots(["/data"]),
+                library,
+                new ImportFilesystem(new PresentPaths(), new InMemoryTreeLinks()),
+                new OptionsWriting(options, gate),
+                followUp,
+                clock,
+                NullLogger.Instance),
+            clock,
+            followUp,
+            library);
     }
 
     private static WatchedStore WatchedSeeded(int intervalSeconds)
@@ -586,10 +627,18 @@ public sealed class BackgroundLifecycleTests
             => inner.GetAllAsync(ct);
     }
 
-    // It records the highest number of passes in flight at any one instant rather than a total. A
-    // second pass that began and ended between two readings would leave a total correct and the
-    // property it stands for broken.
-    private sealed class BlockingPass(TimeProvider clock, bool blocking = true) : IBackstopPass
+    // The instance each pass reaches. A pass reads the source first and one empty page of history
+    // last, so the source read marks a pass starting and the page read marks its last request
+    // returning. It records the highest number of passes in flight at any one instant rather than a
+    // total. A second pass that began and ended between two readings would leave a total correct and
+    // the property it stands for broken.
+    private sealed class PassInstance(TimeProvider clock, bool blocking = true)
+        : DelegatingWhisparrClient(
+            new RecordingWhisparrClient()
+                .ReadingStashDb()
+                .Answering(
+                    nameof(IWhisparrClient.ReadHistoryAsync),
+                    RecordingWhisparrClient.Json(200, """{"records":[]}""")))
     {
         private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly Signals _starts = new();
@@ -597,6 +646,7 @@ public sealed class BackgroundLifecycleTests
         private readonly List<DateTimeOffset> _startedAt = [];
         private int _inFlight;
 
+        // An answer the walk classifies as neither unreachable nor cancelled, so it leaves the pass.
         public bool Throwing { get; init; }
 
         public int Started => _startedAt.Count;
@@ -605,13 +655,18 @@ public sealed class BackgroundLifecycleTests
 
         public int MostInFlightAtOnce { get; private set; }
 
-        public async Task<BackstopPassResult> RunAsync(CancellationToken ct)
+        public override Task<WhisparrResponse> ReadMetadataSourceAsync(CancellationToken ct)
         {
             _startedAt.Add(clock.GetUtcNow());
             _inFlight++;
             MostInFlightAtOnce = Math.Max(MostInFlightAtOnce, _inFlight);
             _starts.Reach();
+            return base.ReadMetadataSourceAsync(ct);
+        }
 
+        public override async Task<WhisparrResponse> ReadHistoryAsync(
+            int page, int pageSize, CancellationToken ct)
+        {
             try
             {
                 if (blocking)
@@ -624,7 +679,7 @@ public sealed class BackgroundLifecycleTests
                     throw new InvalidOperationException("the pass failed in a way it does not classify");
                 }
 
-                return new BackstopPassResult(BackstopPassOutcome.Walked, null, 0);
+                return await base.ReadHistoryAsync(page, pageSize, ct).ConfigureAwait(false);
             }
             finally
             {
