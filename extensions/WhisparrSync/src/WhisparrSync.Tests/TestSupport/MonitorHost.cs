@@ -50,7 +50,7 @@ internal sealed class MonitorHost : IAsyncDisposable
 
     // Non-zero, because a folder probe matches a candidate on its size as well as its path and a
     // zero would make every case agree with every file.
-    public const long SeededFileSize = 41;
+    private const long SeededFileSize = 41;
 
     // In the order an instance offers them, which is not id order.
     public const string UnsortedProfiles = """[{"id":4,"name":"Any"},{"id":1,"name":"HD-1080p"}]""";
@@ -60,7 +60,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     public const string AddedStudio =
         """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true}""";
 
-    public const string AddedPerformer =
+    private const string AddedPerformer =
         """{"id":2,"foreignId":"9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10","monitored":true}""";
 
     private readonly OptionsWriteGate _writeGate = new(NullLogger<OptionsWriteGate>.Instance);
