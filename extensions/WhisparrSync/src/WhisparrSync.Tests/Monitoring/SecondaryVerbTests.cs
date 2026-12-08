@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
-using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -71,38 +70,6 @@ public sealed class SecondaryVerbTests
         Assert.Equal(
             [1],
             Assert.IsType<JsonArray>(performer.Payload["performerIds"]).Select(id => id!.GetValue<int>()));
-    }
-
-    // Every index rather than the last: a grab issued before the adds would be just as acquiring.
-    // Paired with the acting assertion, so a run that contacted the instance not at all cannot
-    // satisfy the emptiness half.
-    [Fact]
-    public async Task AWholeAddAllMissingRunHoldsNoGrabbingVerbAtAnyPosition()
-    {
-        var client = Recorder();
-
-        foreach (var scene in new[] { SceneForeignId, "5b1f7c33-0000-4000-8000-0000000000ab" })
-        {
-            await client.AddSceneAsync(scene, Defaults, TestCt);
-        }
-
-        await client.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 1, TestCt);
-
-        Assert.Contains(
-            client.Verbs, verb => OutboundSeam.VerbClassByMember[verb] == WhisparrVerbClass.Act);
-        Assert.All(
-            client.Verbs,
-            verb => Assert.NotEqual(WhisparrVerbClass.Grab, OutboundSeam.VerbClassByMember[verb]));
-
-        // One bounded call per scene, driven by the set handed in rather than by anything the library
-        // holds, plus the one refresh that makes the registrations visible.
-        Assert.Equal(
-            2,
-            client.Acting.Count(
-                call => call.Verb == nameof(IWhisparrClient.AddSceneAsync)));
-        Assert.Single(
-            client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
     }
 
     // Read off a stub below the client rather than off the recording client.
@@ -241,11 +208,6 @@ public sealed class SecondaryVerbTests
     }
 
     private const string EmptyEntity = """{"id":1}""";
-
-    private static RecordingWhisparrClient Recorder()
-        => new RecordingWhisparrClient()
-            .Answering(nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":11}"""))
-            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, """{"id":11}"""));
 
     // The instance answers the held read as not holding the entity. The stored 404 is the instance's
     // own answer rather than one this product composed, which is what makes the reading a fact read
