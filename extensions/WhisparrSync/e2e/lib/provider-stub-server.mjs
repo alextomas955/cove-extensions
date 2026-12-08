@@ -1,8 +1,7 @@
 // The catalogue server the provider stub runs INSIDE its container. Started with the captured page
 // beside it; serves nothing it was not given.
 //
-// Kept as a file rather than a string passed to `node -e`: a multi-line script sent that way exits 0
-// having run nothing, and the failure then looks like the stub answering wrongly.
+// Kept as a file rather than a string passed to `node -e`, so the linter reads it.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 
