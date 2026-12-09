@@ -177,15 +177,21 @@ public sealed class OptionsPersistenceTests
         return value;
     }
 
-    // A theory with no data passes, so the count is asserted beside it.
+    // A theory with no data passes, so the walk is checked to reach a member inside each record the
+    // model nests.
     [Fact]
-    public void EveryMemberOfTheModelIsWalked()
+    public void TheWalkReachesIntoEveryNestedRecord()
     {
-        var walked = PersistedMembers().Count;
+        List<string> walked = [.. MemberPaths(typeof(WhisparrSyncOptions), prefix: "")];
 
-        Assert.True(
-            walked > 16,
-            $"{walked} members were walked, which is fewer than the model declares. The walk "
-                + "stopped short of a nested record.");
+        Assert.Contains(
+            $"{nameof(WhisparrSyncOptions.Connection)}.{nameof(WhisparrSyncConnection.CallbackRegistration)}",
+            walked);
+        Assert.Contains(
+            $"{nameof(WhisparrSyncOptions.MetadataProviderEndpoints)}.{nameof(MetadataProviderEndpoints.StashDb)}",
+            walked);
+        Assert.Contains(
+            $"{nameof(WhisparrSyncOptions.ImportHealth)}.{nameof(ImportHealthAggregate.LastContainedAtUtc)}",
+            walked);
     }
 }
