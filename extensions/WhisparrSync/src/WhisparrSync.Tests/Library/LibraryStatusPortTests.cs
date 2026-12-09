@@ -87,8 +87,8 @@ public sealed class LibraryStatusPortTests
     }
 
     // An exclusion list that did not arrive whole drops the read. Every card would otherwise carry
-    // a stated "not excluded" that no answer supported, under a response claiming nothing was
-    // dropped.
+    // a stated "not excluded" that no answer supported. The batch still answered, so the file flag
+    // stands.
     [Fact]
     public async Task AnExclusionListThatDidNotArriveDropsTheRead()
     {
@@ -98,6 +98,8 @@ public sealed class LibraryStatusPortTests
             .ReadSceneCardsAsync(instance, Bound(), SceneIdentities(1), TestCt);
 
         Assert.True(answered.AnyReadDropped);
+        Assert.Equal(
+            new LibraryCardReading(WhisparrEntityState.StatusUnknown, false), answered.Readings[1]);
     }
 
     // Exclusion and presence arrive from different reads and the badge tests exclusion first.
