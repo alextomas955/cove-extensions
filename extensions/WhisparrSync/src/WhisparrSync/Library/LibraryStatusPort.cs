@@ -112,8 +112,13 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
         var readings = new Dictionary<int, LibraryCardReading>(identities.Count);
         foreach (var identity in identities)
         {
+            // A scene the partial list names is still excluded. Any other scene's state is
+            // unestablished, because the missing part of the list may name it.
             var state = EntityStateProjector.StateOf(
-                excluded.Excluded.Contains(identity.RemoteId), HeldStateOf(held, identity.RemoteId));
+                excluded.Excluded.Contains(identity.RemoteId),
+                excluded.ReadCompleted
+                    ? HeldStateOf(held, identity.RemoteId)
+                    : MissingSceneState.StatusUnknown);
 
             // A scene the answer carries no row for is held by no entry, and by the same answer
             // carries no file either. A read that dropped establishes no file.
