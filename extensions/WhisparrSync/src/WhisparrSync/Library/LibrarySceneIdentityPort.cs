@@ -3,6 +3,7 @@ using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Library;
@@ -125,26 +126,36 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     // ordered by path, so they meet in step and the walk holds one row from each however large the
     // library is.
     public IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
-        MetadataSource source, IReadOnlyList<string> rootOrder, CancellationToken ct)
+        MetadataSource source,
+        IReadOnlyList<string> rootOrder,
+        MonitoredEntity? within,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(rootOrder);
-        return ByFolderAsync(source, rootOrder, ct);
+        return ByFolderAsync(source, rootOrder, within, ct);
     }
 
     private async IAsyncEnumerable<LibrarySceneInFolder> ByFolderAsync(
         MetadataSource source,
         IReadOnlyList<string> rootOrder,
+        MonitoredEntity? within,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
+        var videos = within is null ? null : EntityFolderPort.VideoIdsOf(db, within.Kind, within.CoveId);
 
         // Offered before any folder, so an identifier the library holds no file for is registered
-        // whatever the walk reaches afterwards. It links nothing: there is no folder to link.
-        await foreach (var row in Placed().WithCancellation(ct).ConfigureAwait(false))
+        // whatever the walk reaches afterwards. It links nothing: there is no folder to link, so
+        // a walk over one entity, which only links, skips it.
+        if (videos is null)
         {
-            if (row.Folder is null && IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
+            await foreach (var row in Placed(null).WithCancellation(ct).ConfigureAwait(false))
             {
-                yield return new LibrarySceneInFolder(null, row.RemoteId);
+                if (row.Folder is null
+                    && IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
+                {
+                    yield return new LibrarySceneInFolder(null, row.RemoteId);
+                }
             }
         }
 
@@ -154,6 +165,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
             await foreach (var placed in WalkAsync(
                 folder => PathCandidateGuard.IsAtOrBelow(folder, under),
                 namespaced,
+                videos,
                 ct).ConfigureAwait(false))
             {
                 yield return placed;
@@ -163,6 +175,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         await foreach (var placed in WalkAsync(
             folder => !rootOrder.Any(root => PathCandidateGuard.IsAtOrBelow(folder, root)),
             namespaced,
+            videos,
             ct).ConfigureAwait(false))
         {
             yield return placed;
@@ -178,12 +191,13 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     private async IAsyncEnumerable<LibrarySceneInFolder> WalkAsync(
         Func<string, bool> includes,
         string namespaced,
+        IQueryable<int>? videos,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        await using var identities = Placed().GetAsyncEnumerator(ct);
+        await using var identities = Placed(videos).GetAsyncEnumerator(ct);
         var held = await MoveToAPlacedRowAsync(identities, includes).ConfigureAwait(false);
 
-        await foreach (var folder in FolderPaths().AsAsyncEnumerable()
+        await foreach (var folder in FolderPaths(videos).AsAsyncEnumerable()
             .WithCancellation(ct).ConfigureAwait(false))
         {
             if (!includes(folder))
@@ -233,13 +247,12 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     // the two providers this runs on refuses outright. Left, so an identifier the library holds no
     // file for keeps its place and is still offered; the aggregate passes over the empty side, so an
     // identifier held on two videos, one of them without files, still takes the folder of the one
-    // that has them.
-    private IAsyncEnumerable<PlacedIdentity> Placed()
-        => db.Set<VideoRemoteId>()
-            .AsNoTracking()
+    // that has them. Narrowed to one entity's videos where a query of them is given, which stays a
+    // subquery in the database rather than a list held here.
+    private IAsyncEnumerable<PlacedIdentity> Placed(IQueryable<int>? videos)
+        => IdentitiesOf(videos)
             .GroupJoin(
-                db.Set<VideoFile>()
-                    .AsNoTracking()
+                FilesOf(videos)
                     .Where(file => !string.IsNullOrWhiteSpace(file.ParentFolder!.Path)),
                 row => row.VideoId,
                 file => file.VideoId,
@@ -265,13 +278,24 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
             .AsAsyncEnumerable()
             .Select(row => new PlacedIdentity(row.Endpoint, row.RemoteId, row.Folder));
 
-    private IQueryable<string> FolderPaths()
-        => db.Set<VideoFile>()
-            .AsNoTracking()
+    private IQueryable<string> FolderPaths(IQueryable<int>? videos)
+        => FilesOf(videos)
             .Where(file => !string.IsNullOrWhiteSpace(file.ParentFolder!.Path))
             .Select(file => file.ParentFolder!.Path)
             .Distinct()
             .OrderBy(path => path);
+
+    private IQueryable<VideoRemoteId> IdentitiesOf(IQueryable<int>? videos)
+    {
+        var rows = db.Set<VideoRemoteId>().AsNoTracking();
+        return videos is null ? rows : rows.Where(row => videos.Any(id => id == row.VideoId));
+    }
+
+    private IQueryable<VideoFile> FilesOf(IQueryable<int>? videos)
+    {
+        var files = db.Set<VideoFile>().AsNoTracking();
+        return videos is null ? files : files.Where(file => videos.Any(id => id == file.VideoId));
+    }
 
     // Derived as the library's scene count minus the videos an identity row names, because the
     // same-source rule cannot be expressed as a query. The rows arrive ordered by video, so a video

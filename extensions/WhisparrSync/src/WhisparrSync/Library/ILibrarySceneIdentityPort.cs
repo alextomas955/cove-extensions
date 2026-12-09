@@ -1,4 +1,5 @@
 using WhisparrSync.Identity;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Library;
 
@@ -82,9 +83,20 @@ public interface ILibrarySceneIdentityPort
     /// at one of them before it has been registered under the other. Its file there attaches on the
     /// next run, once the entry exists.
     /// </para>
+    /// <para>
+    /// With <paramref name="within"/> given, only that studio's or performer's videos and the
+    /// folders their files sit in are walked, and an identifier the library holds no file for is
+    /// not answered. The narrowing is a subquery in the database, so it holds nothing per video.
+    /// </para>
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="within"/> names a kind this product does not express.
+    /// </exception>
     IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
-        MetadataSource source, IReadOnlyList<string> rootOrder, CancellationToken ct);
+        MetadataSource source,
+        IReadOnlyList<string> rootOrder,
+        MonitoredEntity? within,
+        CancellationToken ct);
 
     /// <summary>
     /// How many of the library's scenes carry no identity row in <paramref name="source"/>'s

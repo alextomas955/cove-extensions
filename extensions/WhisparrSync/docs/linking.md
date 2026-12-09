@@ -12,6 +12,11 @@ files move.
 This runs when you press **Reflect owned** on a studio or a performer, when you turn monitoring on,
 and as part of a library run from the **Whisparr Sync** settings tab.
 
+**Reflect owned** and the run that starts when you turn monitoring on hand over only the scenes
+Whisparr already holds. Cove finds each of the studio's or performer's scenes by its identifier in
+the metadata source Whisparr uses, StashDB or ThePornDB, and never adds a scene to Whisparr. A
+library run also registers the scenes Whisparr does not hold yet.
+
 ## Two Whisparr settings, and what they govern
 
 Most of this hands the files to Whisparr to take in, and two of Whisparr's own settings decide
@@ -32,10 +37,8 @@ sends nothing there either and the run says: _No files were handed to Whisparr: 
 setting is off._ A setting Cove cannot read at all stops the run the same way and names which of the
 two it could not read.
 
-**The second names are made whatever these settings say.** Cove makes them itself, so nothing is
-copied and neither setting stops them. What the settings govern is handing the folder to Whisparr
-afterwards. A run with either setting against it still builds the folders and still states how many
-second names it made, and it hands none of them over.
+**Either setting against it stops the second names too.** A run that can hand nothing to Whisparr
+builds no folder and makes no second name, so your library folders stay as they were.
 
 ## What Whisparr shows you now
 
@@ -99,10 +102,22 @@ They differ on purpose. A run can make every second name and hand them all over,
 queue can still be minutes behind after it re-reads its catalogue. The figures are about what Cove
 sent; Whisparr's own screens are where you see what it has taken in.
 
-A studio Whisparr has not finished reading its catalogue for holds no entry to record a file
-against, so that studio's files are handed over on a later run instead. Registering a studio starts
-that read, and on a large studio it runs for hours, so the first run after you register one usually
-records less than it linked.
+Whisparr makes an entry for each scene of a studio or performer as it reads that one's catalogue.
+Registering a studio or performer starts that read, and on a large one it runs for hours. **Reflect
+owned** waits for the read to finish before it hands anything over, and while it waits its progress
+says _Waiting for Whisparr to finish reading this studio's catalogue._ or _Waiting for Whisparr to
+finish reading this performer's catalogue._ A library run does not wait, so the first library run
+after you register a studio usually records less than it linked.
+
+Files of a scene Whisparr holds no entry for are not handed over, and the run says: _Some files were
+not handed to Whisparr: it holds no entry for the scenes they belong to._ That is usually a scene
+the scope you chose leaves out, such as an older scene under **Future Scenes**. Cove does not add
+the scene, so your choice stands.
+
+Files whose scene Cove cannot name to Whisparr are not handed over either. Where none of a studio's
+or performer's files can be named, the run says: _Files whose scene carries no identifier in the
+metadata source Whisparr uses were not handed to Whisparr._ Give the scene a StashDB or ThePornDB
+identifier in Cove, whichever one your Whisparr uses, and run **Reflect owned** again.
 
 ## Starting the run that finishes the job
 

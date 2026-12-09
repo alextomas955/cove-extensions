@@ -2,27 +2,16 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>Where one entity's or one video's own files sit, as the library holds them.</summary>
+/// <summary>One studio or performer, as the library holds it.</summary>
+public sealed record MonitoredEntity(WhisparrEntityKind Kind, int CoveId);
+
+/// <summary>How many of one entity's or one video's own files sit under a library root.</summary>
 /// <remarks>
-/// Streamed, never answered as a collection: a library reaches millions of files, so a materialized
-/// answer would grow with the library.
+/// Answered as counts by the database, never as a collection: a library reaches millions of files,
+/// so a materialized answer would grow with the library.
 /// </remarks>
 public interface IEntityFolderPort
 {
-    /// <summary>
-    /// The distinct folders the <paramref name="kind"/> entity <paramref name="coveId"/> names holds
-    /// files in, in path order.
-    /// </summary>
-    /// <remarks>
-    /// The database de-duplicates and orders, so nothing here grows with the library. An id below one
-    /// answers nothing. A blank path is never answered: a caller hands each path straight into a
-    /// request that names a directory to read, and a blank one names none.
-    /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="kind"/> is not a kind this product expresses.
-    /// </exception>
-    IAsyncEnumerable<string> FoldersFor(WhisparrEntityKind kind, int coveId, CancellationToken ct);
-
     /// <summary>
     /// How many files the <paramref name="kind"/> entity <paramref name="coveId"/> names holds under
     /// <paramref name="coveRoot"/>.

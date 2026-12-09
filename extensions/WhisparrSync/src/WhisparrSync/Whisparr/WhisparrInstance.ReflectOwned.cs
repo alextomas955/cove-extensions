@@ -14,23 +14,6 @@ internal sealed partial class WhisparrInstance
         => GeneratedReadAsync(
             api => api.Api<WhisparrApi.INamingConfigApi>().GetConfigNamingAsync(ct));
 
-    // The instance is asked to include what it already holds, so a file the library holds and the
-    // instance has not attached is still answered for.
-    //
-    // Sent under the library budget rather than the ordinary one: the instance walks and parses
-    // every entry in the folder before it answers, so a folder holding a few hundred files takes
-    // longer than the ordinary timeout allows. Refused for time, the folder is counted as refused
-    // and its files are silently left unlinked.
-    public Task<WhisparrResponse> ListImportableFilesAsync(string folder, CancellationToken ct)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-
-        return GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IManualImportApi>().GetManualimportAsync(
-                folder: folder, filterExistingFiles: false, cancellationToken: ct),
-            WhisparrTransport.LibraryReadTimeout);
-    }
-
     // The instance's own reading of the file itself. Sent under the library budget: it opens the
     // file and reads it, which on a large one runs past the ordinary budget.
     public Task<WhisparrResponse> ReadFileAsync(OwnedFilePlacement file, CancellationToken ct)

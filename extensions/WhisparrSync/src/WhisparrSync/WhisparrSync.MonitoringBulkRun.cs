@@ -19,7 +19,7 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var acting = new BulkVerbs(this, batch, caller);
+        var acting = new BulkVerbs(this, batch, caller, progress);
         var run = await acting.RunAsync(scopes, progress, ct).ConfigureAwait(false);
 
         // The instance the run reached, which is null when nothing resolved. With no instance there
@@ -40,11 +40,15 @@ public sealed partial class WhisparrSync
 
     // One selection under one verb. Held as a type rather than as closures over the run, so the
     // target read once for the batch and the linking accumulated across it have an owner.
-    private sealed class BulkVerbs(WhisparrSync owner, MonitorBulkBatch batch, CovePrincipal? caller)
+    private sealed class BulkVerbs(
+        WhisparrSync owner,
+        MonitorBulkBatch batch,
+        CovePrincipal? caller,
+        CoreJobProgress progress)
     {
         internal BatchTarget Target { get; } = new();
 
-        internal BulkLinking Linking { get; } = new(batch.Kind, owner);
+        internal BulkLinking Linking { get; } = new(batch.Kind, owner, progress);
 
         // The search command on the instance takes an id array, so the whole selection is one call.
         // Every other verb is one call per entity.
@@ -159,13 +163,14 @@ public sealed partial class WhisparrSync
     //
     // The refusals are keyed by library root, not per entity: a per-entity list would grow with the
     // selection, and every entity under one root reaches the same reason.
-    private sealed class BulkLinking(WhisparrEntityKind kind, WhisparrSync owner)
+    //
+    // Each entity waits for the instance's catalogue read of it, as a click does. The instance reads
+    // the selection's catalogues at the same time, so the waits overlap rather than add up.
+    private sealed class BulkLinking(WhisparrEntityKind kind, WhisparrSync owner, CoreJobProgress progress)
     {
         private readonly LinkTally _tally = new();
 
-        private ReflectOwnedAiming? _through;
-        private ReflectOwnedSkipReason? _skipped;
-        private bool _aimed;
+        private EntityLinkAiming? _aimed;
 
         internal IReadOnlyList<FolderAddressRefusal> AddressRefusals
             => _tally.Total.AddressRefusals ?? [];
@@ -174,7 +179,8 @@ public sealed partial class WhisparrSync
 
         // Null where no instance was reached to aim at, which the summary states as an absence
         // rather than as a run that linked nothing.
-        internal ReflectOwnedRun? Summary => _aimed ? _tally.Total with { Skipped = _skipped } : null;
+        internal ReflectOwnedRun? Summary
+            => _aimed is null ? null : _tally.Total with { Skipped = _aimed.Link.Skipped };
 
         internal async Task LinkAsync(
             IServiceProvider services,
@@ -182,34 +188,17 @@ public sealed partial class WhisparrSync
             int coveId,
             CancellationToken ct)
         {
-            await AimAsync(services, resolved, ct).ConfigureAwait(false);
-            if (_through is not { } aimed)
+            // The hard-link setting belongs to the instance, so it is read once for the batch
+            // rather than once per entity.
+            _aimed ??= await owner.EntityLinkAimingAsync(resolved, services, ct)
+                .ConfigureAwait(false);
+            if (_aimed.Link.Through is null)
             {
                 return;
             }
 
-            _tally.Add(await ReflectOwnedJob.RunOneAsync(services, aimed, kind, coveId, ct)
+            _tally.Add(await ReflectOwnedJob.RunOneAsync(services, _aimed, kind, coveId, progress, ct)
                 .ConfigureAwait(false));
         }
-
-        // The hard-link setting belongs to the instance, so it is read once for the batch rather
-        // than once per entity.
-        private async Task AimAsync(
-            IServiceProvider services, MonitoringTarget resolved, CancellationToken ct)
-        {
-            if (_aimed)
-            {
-                return;
-            }
-
-            _aimed = true;
-            var decision = await owner.ReflectOwnedDecisionAsync(resolved, ct)
-                .ConfigureAwait(false);
-            _skipped = decision.Reason;
-            _through = decision.Act
-                ? owner.AimedAt(resolved, services)
-                : null;
-        }
-
     }
 }

@@ -80,6 +80,23 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> ReadCommandAsync(int commandId, CancellationToken ct);
 
+    /// <summary>
+    /// Whether the instance has a catalogue read queued or running for the
+    /// <paramref name="kind"/> entity it numbers <paramref name="entityId"/>.
+    /// </summary>
+    /// <remarks>
+    /// A read with no side effect: it lists the instance's commands and never posts a refresh. The
+    /// list holds one row per scene while a catalogue read runs, so it is read as it arrives and each
+    /// row is dropped before the next. A read naming every entity at once is not one for this
+    /// entity. Null where the list did not arrive or could not be read, which claims nothing about
+    /// what the instance is doing.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="kind"/> is not a kind the instance reads a catalogue for.
+    /// </exception>
+    Task<bool?> IsCatalogueReadPendingAsync(
+        WhisparrEntityKind kind, int entityId, CancellationToken ct);
+
     /// <summary>Creates one notification.</summary>
     /// <remarks>
     /// Never re-issued on a failure. The instance refuses a duplicate name, but that refusal cannot
@@ -225,20 +242,11 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct);
 
-    /// <summary>Parses <paramref name="folder"/> into one row per file the instance could take.</summary>
-    /// <remarks>
-    /// The row count grows with the folder, so a caller reads one folder at a time and hands its rows
-    /// straight into one request rather than accumulating them. <paramref name="folder"/> is a
-    /// filesystem directory and never a route segment: it reaches the instance as a query value and
-    /// cannot change which route is issued.
-    /// </remarks>
-    Task<WhisparrResponse> ListImportableFilesAsync(string folder, CancellationToken ct);
-
     /// <summary>Attaches the files <paramref name="files"/> describes to what the instance holds.</summary>
     /// <remarks>
-    /// Takes the rows a parse answered rather than composed ones: the quality and the languages a row
-    /// carries cannot be fabricated, and the instance refuses a row missing either. Sent once, like
-    /// every acting request.
+    /// Each row names the instance's own entry by id. Its quality and languages are what
+    /// <see cref="ReadFileAsync"/> answered for that file, never composed: the instance refuses a row
+    /// missing either. Sent once, like every acting request.
     /// </remarks>
     Task<WhisparrResponse> AttachOwnedFilesAsync(JsonNode files, CancellationToken ct);
 

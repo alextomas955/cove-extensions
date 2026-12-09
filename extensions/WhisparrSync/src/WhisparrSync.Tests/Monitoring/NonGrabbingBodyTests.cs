@@ -200,14 +200,14 @@ public sealed class NonGrabbingBodyTests
             await using var host = await MonitorHost.CreateAsync(
                 libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
             host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
-            host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
             host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
             host.Client
                 .Answering(
                     nameof(IWhisparrClient.ReadStudioAsync),
                     RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false}"""))
                 .AnsweringThatLinkingLinksInPlace()
-                .AnsweringThatNamesAreLeftAlone();
+                .AnsweringThatNamesAreLeftAlone()
+                .AnsweringCatalogueReads(false);
 
             var studioId = await host.SeedStudioAsync(
                 MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);

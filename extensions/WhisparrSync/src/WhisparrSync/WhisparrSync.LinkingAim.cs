@@ -12,15 +12,6 @@ public sealed partial class WhisparrSync
     private ReflectOwnedAiming AimedAt(MonitoringTarget target, IServiceProvider services)
         => new(
             AddressingThrough(target, services.GetRequiredService<FolderAddressPort>()),
-            async (folder, readCt) => (await ContainedAsync(
-                    () => target.Instance.ListImportableFilesAsync(
-                        folder, readCt),
-                    target,
-                    _log,
-                    readCt).ConfigureAwait(false))
-                is { } parsed && parsed.Outcome() == MonitorRefusalKind.None
-                    ? ImportableListing.Listed(parsed.Body)
-                    : ImportableListing.Refused,
             async (files, attachCt) => (await ContainedAsync(
                     () => target.Instance.AttachOwnedFilesAsync(
                         files, attachCt),
@@ -39,7 +30,7 @@ public sealed partial class WhisparrSync
     }
 
     // Read on the route and again when the run starts. The two are minutes apart, and the pair
-    // decides whether every matched file is linked, duplicated in full, or renamed out of the
+    // decides whether every attached file is linked, duplicated in full, or renamed out of the
     // folder it was linked into.
     private async Task<ReflectOwnedDecision> ReflectOwnedDecisionAsync(
         MonitoringTarget target, CancellationToken ct)

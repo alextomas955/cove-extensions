@@ -58,15 +58,21 @@ public sealed class ReflectOwnedSummaryTests
                     NamesNotComposedHere: 3)));
 
     // A reader whose files were all left unattached is told so. A bare zero beside no reason reads
-    // as a folder that held nothing worth linking.
+    // as an entity that held nothing worth linking.
     [Fact]
-    public void ARunThatCouldAddressNoneOfItsFilesSaysWhyRatherThanOnlyZero()
-        => Assert.Contains(
-            "Some files were not handed to Whisparr: the scenes they belong to could not be matched "
-                + "to its own catalogue rows.",
+    public void ARunWhoseScenesWhisparrHoldsNoEntryForSaysWhyRatherThanOnlyZero()
+        => Assert.Equal(
+            "Some files were not handed to Whisparr: it holds no entry for the scenes they belong to.",
             ReflectOwnedJob.SummaryOf(
-                new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 0, 0, FilesWithoutAnEntry: 4)),
-            StringComparison.Ordinal);
+                new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 0, 0, ScenesWithoutAnEntry: 4)));
+
+    [Fact]
+    public void ARunThatFoundNoIdentifiedSceneSaysSoRatherThanOnlyZero()
+        => Assert.Equal(
+            "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
+                + "handed to Whisparr.",
+            ReflectOwnedJob.SummaryOf(
+                new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 0, 0, NoIdentifiedScene: true)));
 
     [Fact]
     public void ARunStoppedByTheInstancesLinkingSettingKeepsItsOwnSentence()

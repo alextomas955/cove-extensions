@@ -77,8 +77,9 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct)
         => inner.ReadNamingSettingsAsync(ct);
 
-    public virtual Task<WhisparrResponse> ListImportableFilesAsync(string folder, CancellationToken ct)
-        => inner.ListImportableFilesAsync(folder, ct);
+    public virtual Task<bool?> IsCatalogueReadPendingAsync(
+        WhisparrEntityKind kind, int entityId, CancellationToken ct)
+        => inner.IsCatalogueReadPendingAsync(kind, entityId, ct);
 
     public virtual Task<WhisparrResponse> AttachOwnedFilesAsync(JsonNode files, CancellationToken ct)
         => inner.AttachOwnedFilesAsync(files, ct);
