@@ -52,7 +52,7 @@ name the same verbs more shortly.
 
 | Control                         | What it does                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------ |
-| **Add to Whisparr**             | Adds the scene to your Whisparr. Downloads nothing.                                  |
+| **Add to Whisparr**             | Adds the scene to your Whisparr, monitored. Downloads nothing now.                   |
 | **Monitor in Whisparr**         | Tells your Whisparr to want the scene. Downloads nothing now.                        |
 | **Stop monitoring in Whisparr** | The same control once the scene is monitored. Nothing already downloaded is removed. |
 | **Search now**                  | Asks your Whisparr to look for the scene now.                                        |
@@ -163,13 +163,13 @@ Whisparr accepts in future last.
 A row names its verb alone. The popover is already headed with the product's name, so these rows are
 shorter than the tab controls above that carry the same verbs.
 
-| Row               | What it does                                                                     |
-| ----------------- | -------------------------------------------------------------------------------- |
-| 1. **Add**        | Adds every selected scene your Whisparr does not hold yet. Downloads nothing.    |
-| 2. **Monitor**    | Tells your Whisparr to want every selected scene. Downloads nothing now.         |
-| 3. **Unmonitor**  | Tells your Whisparr to stop wanting them. Nothing already downloaded is removed. |
-| 4. **Search now** | Asks your Whisparr to look for every selected scene it is monitoring.            |
-| 5. **Exclude**    | Puts every selected scene on your Whisparr's exclusion list.                     |
+| Row               | What it does                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| 1. **Add**        | Adds every selected scene your Whisparr does not hold yet, monitored. Downloads nothing now. |
+| 2. **Monitor**    | Tells your Whisparr to want every selected scene. Downloads nothing now.                     |
+| 3. **Unmonitor**  | Tells your Whisparr to stop wanting them. Nothing already downloaded is removed.             |
+| 4. **Search now** | Asks your Whisparr to look for every selected scene it is monitoring.                        |
+| 5. **Exclude**    | Puts every selected scene on your Whisparr's exclusion list.                                 |
 
 **Row 4 is the only row that can download files.** Closing the overlay without choosing a row sends
 nothing.

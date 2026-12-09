@@ -95,7 +95,7 @@ One pill on each card says what your Whisparr holds for that scene:
 
 | Pill        | What it means                                      |
 | ----------- | -------------------------------------------------- |
-| Wanted      | Whisparr holds the scene and is monitoring it.     |
+| Monitored   | Whisparr holds the scene and is monitoring it.     |
 | Unmonitored | Whisparr holds the scene and is not monitoring it. |
 
 Every scene on this tab is one Whisparr already has an entry for, since the list is Whisparr's own,
