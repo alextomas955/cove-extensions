@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -59,7 +60,10 @@ internal sealed class StubLibraryIdentities : ILibrarySceneIdentityPort
             ct);
 
     public IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
-        MetadataSource source, IReadOnlyList<string> rootOrder, CancellationToken ct)
+        MetadataSource source,
+        IReadOnlyList<string> rootOrder,
+        MonitoredEntity? within,
+        CancellationToken ct)
         => Streamed(_byFolder, ct);
 
     public Task<int> CountUnidentifiedAsync(MetadataSource source, CancellationToken ct)

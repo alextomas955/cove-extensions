@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -24,17 +24,16 @@ public sealed class ReflectOwnedNeverTransfersTests
 
     private const string CopiesInstead = """{"copyUsingHardlinks":false}""";
 
-    // One folder's parse answer, with everything an attach is composed from.
+    private const string Scene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
+
+    // The instance's reading of one file, with everything an attach is composed from.
     private const string Attachable = """
-        [{"path":"/library/vixen/2026/scene.mp4","folderName":"2026",
-          "quality":{"quality":{"id":7}},"languages":[{"id":1}],"movie":{"id":31}}]
+        [{"path":"/library/scene.mp4","quality":{"quality":{"id":7}},"languages":[{"id":1}]}]
         """;
 
-    // A row the parse could not match omits the quality member rather than sending it null, so
+    // A file the instance read no quality for omits the member rather than sending it null, so
     // exclusion keys on absence.
-    private const string Unmatchable = """
-        [{"path":"/library/vixen/2026/scene.mp4","folderName":"2026","movie":{"id":31}}]
-        """;
+    private const string Unreadable = """[{"path":"/library/scene.mp4"}]""";
 
     private const string Earlier = "/library/vixen/2025";
     private const string Later = "/library/vixen/2026";
@@ -42,14 +41,14 @@ public sealed class ReflectOwnedNeverTransfersTests
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ARunOverTwoFoldersComposesOneLinkingImportPerFolder()
+    public async Task AScenesFilesInTwoFoldersGoOutAsOneLinkingImport()
     {
         await using var host = (await RunOverAsync(Attachable)).Host;
-        var commands = Commands(host);
+        var command = Assert.Single(Commands(host));
 
-        Assert.Equal(2, commands.Count);
-        Assert.All(commands, body => Assert.Equal(TheOnlyCommand, body["name"]!.GetValue<string>()));
-        Assert.All(commands, body => Assert.Equal(Linking, body["importMode"]!.GetValue<string>()));
+        Assert.Equal(TheOnlyCommand, command["name"]!.GetValue<string>());
+        Assert.Equal(Linking, command["importMode"]!.GetValue<string>());
+        Assert.Equal(2, command["files"]!.AsArray().Count);
     }
 
     // Asserted over every recorded body, not the command bodies alone: the mode that reaches an
@@ -84,25 +83,18 @@ public sealed class ReflectOwnedNeverTransfersTests
                 grabbing => Assert.DoesNotContain(grabbing, body, StringComparison.Ordinal)));
     }
 
-    // The refused count matters as much as the linked one: counting an unmatched folder as refused
-    // would claim the instance declined something it was never sent. The reason rides beside the
-    // counts, because two zeros alone read as a folder holding nothing worth linking.
+    // A file sent with a quality nobody stated would be recorded at that quality. Counting it as
+    // refused would claim the instance declined something it was never sent.
     [Fact]
-    public async Task AFolderWhoseRowsCannotBeMatchedSendsNothingAndIsNotCountedEitherWay()
+    public async Task AFileTheInstanceReadNoQualityForIsNotSentAndNotCountedEitherWay()
     {
-        var (driven, progress) = await RunOverAsync(Unmatchable);
+        var (driven, progress) = await RunOverAsync(Unreadable);
         await using var host = driven;
 
         Assert.Empty(Commands(host));
-        var line = Assert.Single(
-            progress.Reports.Select(report => report.SubTask)
-                .Where(reported => reported is not null)
-                .Distinct());
-
-        // A run that reached the instance for nothing leads with why rather than with its counts,
-        // so the refused count it is not claiming is absent from the line altogether.
-        Assert.Equal(ReflectOwnedJob.WithoutAnEntrySentence, line);
-        Assert.DoesNotContain("refused", line, StringComparison.Ordinal);
+        Assert.Equal(
+            (1d, "1 given a folder of their own, 2 linked, 0 recorded by Whisparr, 0 refused."),
+            progress.Reports[^1]);
     }
 
     [Fact]
@@ -146,19 +138,21 @@ public sealed class ReflectOwnedNeverTransfersTests
             {
                 nameof(IWhisparrClient.ReadQualityProfilesAsync),
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
-                nameof(IWhisparrClient.ListImportableFilesAsync),
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
                 nameof(IWhisparrClient.AttachOwnedFilesAsync),
             },
             verb => Assert.DoesNotContain(verb, host.Client.Verbs));
     }
 
     // The answers are keyed on the path each read asks for rather than on call order, so a read
-    // added to the run does not hand one call's answer to another.
+    // added to the run does not hand one call's answer to another. The instance holds the scene at
+    // the folder the run builds for it, so nothing is moved.
     private static async Task<(MonitorHost Host, RecordingJobProgress Progress)> RunOverAsync(
-        string rows)
+        string fileReading)
     {
         var mount = "{}";
-        var bytes = BodyRecordingHandler.AnsweringEach((_, path) => (
+        var heldAt = TreePathGuard.EntityFolderIn(TreePathGuard.TreeRootUnder("/library")!, Scene);
+        var bytes = BodyRecordingHandler.AnsweringEach((method, path) => (
             HttpStatusCode.OK,
             path switch
             {
@@ -169,7 +163,13 @@ public sealed class ReflectOwnedNeverTransfersTests
                 var roots when roots.EndsWith("/rootfolder", StringComparison.Ordinal)
                     => """[{"id":1,"path":"/library","accessible":true}]""",
                 var probe when probe.EndsWith("/filesystem", StringComparison.Ordinal) => mount,
-                var listing when listing.EndsWith("/manualimport", StringComparison.Ordinal) => rows,
+                var studio when studio.Contains("/studio/", StringComparison.Ordinal)
+                    => MonitorHost.AddedStudio,
+                var commands when commands.EndsWith("/command", StringComparison.Ordinal)
+                    && method == HttpMethod.Get => "[]",
+                var scene when scene.EndsWith("/movie", StringComparison.Ordinal)
+                    => $$"""[{"id":31,"monitored":true,"path":"{{heldAt}}"}]""",
+                var file when file.EndsWith("/manualimport", StringComparison.Ordinal) => fileReading,
                 _ => "{}",
             }));
 
@@ -177,8 +177,9 @@ public sealed class ReflectOwnedNeverTransfersTests
             bytes: bytes,
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioFileAsync(studioId, Later);
-        await host.SeedStudioFileAsync(studioId, Earlier);
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, Scene);
+        await host.SeedSceneFileAsync(videoId, Later);
+        await host.SeedSceneFileAsync(videoId, Earlier);
         mount = await host.SharedMountListingAsync();
 
         var answered = await host.ReflectOwnedViewAsync("studio", studioId);
@@ -193,7 +194,10 @@ public sealed class ReflectOwnedNeverTransfersTests
         => [.. host.Bytes!.Requests.Select(sent => sent.Body).Where(body => body.Length > 0)];
 
     private static List<JsonObject> Commands(MonitorHost host)
-        => [.. Bodies(host).Select(body => JsonNode.Parse(body) as JsonObject).OfType<JsonObject>()];
+        => [.. Bodies(host)
+            .Select(body => JsonNode.Parse(body) as JsonObject)
+            .OfType<JsonObject>()
+            .Where(body => body["name"] is not null)];
 
     private static List<string> CommandNames(MonitorHost host)
         => [.. Commands(host)

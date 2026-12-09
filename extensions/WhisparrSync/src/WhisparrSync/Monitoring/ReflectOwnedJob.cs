@@ -1,18 +1,23 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
+using WhisparrSync.Library;
+using WhisparrSync.Linking;
+using WhisparrSync.Missing;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
-// Resolved when the run starts, not when it was enqueued. The hard-link setting decides whether a
-// matched file is linked or copied in full, and it is the instance's to change at any time.
+// Resolved when the run starts, not when it was enqueued. The hard-link setting decides whether an
+// attached file is linked or copied in full, and it is the instance's to change at any time.
 internal sealed record ReflectOwnedAiming(
     Func<string, CancellationToken, Task<AddressedFolder>> Address,
-    Func<string, CancellationToken, Task<ImportableListing>> ReadImportable,
     Func<JsonArray, CancellationToken, Task<bool>> Attach);
 
 // A null Through with a Skipped reason means the instance's linking setting stopped the run. A null
@@ -20,7 +25,21 @@ internal sealed record ReflectOwnedAiming(
 internal sealed record ReflectOwnedAim(
     ReflectOwnedAiming? Through, ReflectOwnedSkipReason? Skipped);
 
-/// <summary>The reflect-owned job's id and the folder loop one entity's run goes through.</summary>
+// One entity's run, aimed once per run or once per selection. Source is the metadata source the
+// instance identifies scenes by. ReadHeld reads the instance's entry for one scene by its
+// identifier; Relocate moves that entry to the folder the run built for it. WaitForCatalogue holds
+// the run while the instance is still reading the entity's catalogue, which is where its entries
+// come from.
+internal sealed record EntityLinkAiming(
+    MetadataSource Source,
+    ReflectOwnedAim Link,
+    TreeAiming Tree,
+    Func<string, CancellationToken, Task<SceneOnInstance>> ReadHeld,
+    Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
+    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadFile,
+    Func<MonitoredEntity, IJobProgress?, CancellationToken, Task> WaitForCatalogue);
+
+/// <summary>The reflect-owned job's id and the scene walk one entity's run goes through.</summary>
 public static class ReflectOwnedJob
 {
     public const string JobId = "reflect-owned";
@@ -37,13 +56,18 @@ public static class ReflectOwnedJob
         "No files were handed to Whisparr: it declared no root folder, so whether an import would "
         + "copy the data could not be checked.";
 
-    // Names no file: the line is durable and must not grow with the library. Names no system
-    // either: a file reaches this where the metadata source numbered its scene and where Whisparr
-    // holds a row for it alike, and blaming one of them would send a reader to the wrong settings
-    // page half the time. The log carries which of the two it was.
+    // Names no file: the line is durable and must not grow with the library. A scene reaches this
+    // where the instance holds no entry for it, which a scope of new releases only leaves true of
+    // every older scene. The run never adds the entry itself, so that choice stands. The run's log
+    // line counts these scenes.
     internal const string WithoutAnEntrySentence =
-        "Some files were not handed to Whisparr: the scenes they belong to could not be matched "
-        + "to its own catalogue rows.";
+        "Some files were not handed to Whisparr: it holds no entry for the scenes they belong to.";
+
+    // Names no system's settings page: a file reaches this where the library identified its scene
+    // in another source, or in none.
+    internal const string NoIdentifiedSceneSentence =
+        "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
+        + "handed to Whisparr.";
 
     // Names no file and no folder: the line is durable and must not grow with the library. It says
     // what was not done rather than asking for anything, because the files are the reader's and
@@ -72,7 +96,8 @@ public static class ReflectOwnedJob
         WhisparrEntityKind kind,
         int coveId,
         IServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
+        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+        IJobProgress? progress,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scopes);
@@ -80,30 +105,48 @@ public static class ReflectOwnedJob
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            var aim = await aiming(services, ct).ConfigureAwait(false);
-            if (aim.Through is not { } aimed)
+            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
             {
-                return Untaken with { Skipped = aim.Skipped };
+                return Untaken;
             }
 
-            return await RunOneAsync(services, aimed, kind, coveId, ct).ConfigureAwait(false);
+            if (aimed.Link.Through is null)
+            {
+                return Untaken with { Skipped = aimed.Link.Skipped };
+            }
+
+            return await RunOneAsync(services, aimed, kind, coveId, progress, ct)
+                .ConfigureAwait(false);
         });
     }
 
     // Takes an open services rather than opening its own scope: a selection is already inside one
     // elevated to System.
-    // The instance's declared roots are read once for the run, never once per folder. A list that
-    // could not be established stops the run before a folder is read, because an import made without
-    // the comparison copies the bytes in full rather than linking them.
+    //
+    // The instance's declared roots are read once for the run. A list that could not be
+    // established stops the run before a scene is read, because an import made without the
+    // comparison copies the bytes in full rather than linking them.
+    //
+    // Only scenes the instance already holds are handed over: the run reads each entry and never
+    // adds one, so a scope that excluded a scene stays in force. A scene's files attach to the
+    // entry by the instance's own id for it, never by what the instance parses out of a file name.
+    // A scene whose entry could not be moved into its folder attaches nothing, because an entry
+    // recorded elsewhere would have its files copied rather than linked.
     internal static async Task<ReflectOwnedRun> RunOneAsync(
         IServiceProvider services,
-        ReflectOwnedAiming aimed,
+        EntityLinkAiming aimed,
         WhisparrEntityKind kind,
         int coveId,
+        IJobProgress? progress,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(aimed);
+
+        if (aimed.Link.Through is not { } through)
+        {
+            return Untaken with { Skipped = aimed.Link.Skipped };
+        }
 
         var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
             .ReadAsync(ct).ConfigureAwait(false);
@@ -112,13 +155,75 @@ public static class ReflectOwnedJob
             return RootsUnread;
         }
 
-        return await ReflectOwnedPlanner.RunAsync(
-            instanceRoots,
-            services.GetRequiredService<IEntityFolderPort>().FoldersFor(kind, coveId, ct),
-            aimed.Address,
-            aimed.ReadImportable,
-            aimed.Attach,
-            ct).ConfigureAwait(false);
+        var tally = new LinkTally();
+        var scenes = new SceneTreeLinking(
+            through, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+        var entity = new MonitoredEntity(kind, coveId);
+        var anyFolder = false;
+        var anyScene = false;
+
+        try
+        {
+            await aimed.WaitForCatalogue(entity, progress, ct).ConfigureAwait(false);
+
+            await foreach (var row in services.GetRequiredService<ILibrarySceneIdentityPort>()
+                .SceneIdentitiesByFolder(aimed.Source, [], entity, ct)
+                .WithCancellation(ct)
+                .ConfigureAwait(false))
+            {
+                anyFolder = true;
+                if (row is not { RemoteId: { } remoteId, Folder: { } folder })
+                {
+                    continue;
+                }
+
+                anyScene = true;
+                tally.Add(await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                    .ConfigureAwait(false));
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
+        }
+
+        return anyFolder && !anyScene ? tally.Total with { NoIdentifiedScene = true } : tally.Total;
+    }
+
+    // What one scene's hand-over adds to the run beyond what the tree linking tallies itself.
+    private static async Task<ReflectOwnedRun> HandOverAsync(
+        EntityLinkAiming aimed,
+        SceneTreeLinking scenes,
+        string folder,
+        string remoteId,
+        CancellationToken ct)
+    {
+        var held = await aimed.ReadHeld(remoteId, ct).ConfigureAwait(false);
+        if (held.State is MissingSceneState.NotAdded)
+        {
+            return Untaken with { ScenesWithoutAnEntry = 1 };
+        }
+
+        if (held.InstanceId is not { } entityId)
+        {
+            return Untaken with { FoldersRefused = 1 };
+        }
+
+        var placed = await scenes.PlaceAsync(folder, remoteId, ct).ConfigureAwait(false);
+        if (placed.Addressed is not { } addressed)
+        {
+            return Untaken;
+        }
+
+        var relocated = await aimed.Relocate(held, placed.Placement, ct).ConfigureAwait(false);
+        if (relocated.Act is not (RelocationAct.AlreadyThere or RelocationAct.Moved))
+        {
+            return Untaken with { FoldersRefused = 1 };
+        }
+
+        await scenes.AttachInTreeAsync(addressed, entityId, ct).ConfigureAwait(false);
+
+        return Untaken;
     }
 
     // Counts, never a list of folders: the line must not grow with the entity, and it would put
@@ -198,7 +303,7 @@ public static class ReflectOwnedJob
         reasons = Carrying(reasons, run.EntriesLeftUnderAnotherRoot, LeftUnderAnotherRootSentence);
         reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
         reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
-        reasons = Carrying(reasons, run.FilesWithoutAnEntry, WithoutAnEntrySentence);
+        reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
 
         return Carrying(reasons, run.NamesNotComposedHere, NamesNotComposedHereSentence);
     }
@@ -236,9 +341,8 @@ public static class ReflectOwnedJob
     }
 
     // Why nothing reached the instance at all, which is a different fact from a share of a run's
-    // files being left out, and is stated before any of those. It names the hand-over rather than
-    // the second names a run makes: those are Cove's own act and no setting of Whisparr's stops
-    // them, so a run can make every one of them and still hand over nothing.
+    // files being left out, and is stated before any of those. A setting that stops the hand-over
+    // stops the second names too: no folder is built for a run that hands nothing over.
     //
     // The linking reading answers first, so an instance failing both readings reports what it
     // reported before the naming one existed rather than a reason that changed under a reader.
@@ -249,7 +353,12 @@ public static class ReflectOwnedJob
             return SentenceFor(reason);
         }
 
-        return run.RootsCouldNotBeRead ? NoRootToCompareSentence : string.Empty;
+        if (run.RootsCouldNotBeRead)
+        {
+            return NoRootToCompareSentence;
+        }
+
+        return run.NoIdentifiedScene ? NoIdentifiedSceneSentence : string.Empty;
     }
 
     internal static string SentenceFor(ReflectOwnedSkipReason reason)
@@ -332,7 +441,7 @@ public static class ReflectOwnedJob
                 "This refusal has no sentence written down for it."),
         };
 
-    // Stands for a run that reached no folder for any reason. A reason a reader can act on rides on
+    // Stands for a run that reached no scene for any reason. A reason a reader can act on rides on
     // the record rather than on this instance.
     internal static ReflectOwnedRun Untaken { get; } =
         new(ReflectOwnedRunOutcome.Completed, 0, 0);

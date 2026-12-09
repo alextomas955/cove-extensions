@@ -125,7 +125,6 @@ public sealed class SearchGrabbingRouteTests
     public async Task NoOtherMountedGestureReachesAGrabbingVerbAtAnyPosition()
     {
         await using var host = await HoldingHost(HeldNotMonitored, HeldAndMonitored);
-        host.Client.Answering(nameof(RecordingWhisparrClient.ListImportableFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
@@ -266,7 +265,8 @@ public sealed class SearchGrabbingRouteTests
         host.Client
             .Answering(nameof(IWhisparrClient.ReadStudioAsync), answers)
             .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone();
+            .AnsweringThatNamesAreLeftAlone()
+            .AnsweringCatalogueReads(false);
         return host;
     }
 

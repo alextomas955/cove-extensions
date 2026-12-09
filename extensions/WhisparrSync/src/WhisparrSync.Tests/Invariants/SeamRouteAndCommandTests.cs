@@ -127,6 +127,8 @@ public sealed class SeamRouteAndCommandTests
         (nameof(IWhisparrClient.ReadQualityProfilesAsync), c => c.ReadQualityProfilesAsync(TestCt)),
         (nameof(IWhisparrClient.ReadHistoryAsync), c => c.ReadHistoryAsync(1, 10, TestCt)),
         (nameof(IWhisparrClient.ReadCommandAsync), c => c.ReadCommandAsync(8123, TestCt)),
+        (nameof(IWhisparrClient.IsCatalogueReadPendingAsync),
+            c => c.IsCatalogueReadPendingAsync(WhisparrEntityKind.Studio, 4, TestCt)),
         (nameof(IWhisparrClient.CreateNotificationAsync),
             c => c.CreateNotificationAsync(new JsonObject(), TestCt)),
         (nameof(IWhisparrClient.UpdateNotificationAsync),
@@ -154,8 +156,6 @@ public sealed class SeamRouteAndCommandTests
             c => c.ReadFileAsync(new OwnedFilePlacement("/config/library/a.mp4", 9), TestCt)),
         (nameof(IWhisparrClient.ReadHardlinkSettingAsync), c => c.ReadHardlinkSettingAsync(TestCt)),
         (nameof(IWhisparrClient.ReadNamingSettingsAsync), c => c.ReadNamingSettingsAsync(TestCt)),
-        (nameof(IWhisparrClient.ListImportableFilesAsync),
-            c => c.ListImportableFilesAsync("/config/library", TestCt)),
         (nameof(IWhisparrClient.AttachOwnedFilesAsync),
             c => c.AttachOwnedFilesAsync(
                 new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt)),

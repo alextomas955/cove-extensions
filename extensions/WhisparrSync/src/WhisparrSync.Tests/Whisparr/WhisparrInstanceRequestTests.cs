@@ -68,36 +68,85 @@ public sealed class WhisparrInstanceRequestTests
             });
     }
 
-    // The folder travels as a query value and never as a route segment, so a folder name cannot
-    // change which route is issued.
     [Fact]
-    public async Task TheReflectOwnedReadsAndTheAttachReachTheirOwnRoutes()
+    public async Task TheReflectOwnedReadAndTheAttachReachTheirOwnRoutes()
     {
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
         using var http = new HttpClient(handler);
         var client = TestWhisparrClient.Over(http, handler);
 
         await client.ReadHardlinkSettingAsync(TestCt);
-        await client.ListImportableFilesAsync("/config/library/Vixen & Co", TestCt);
         await client.AttachOwnedFilesAsync(new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt);
 
         Assert.Equal("/api/v5/config/mediamanagement", handler.Requests[0].Path);
         Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
 
-        // The separator, the space and the ampersand are all escaped, so a directory name carrying
-        // one names no other route and starts no second query value. The instance was measured
-        // resolving this spelling and the percent-encoded-space spelling to the same folder, so the
-        // pin is on escaping having happened rather than on which of the two forms it produced.
-        Assert.Equal("/api/v5/manualimport", handler.Requests[1].Path);
-        Assert.Contains(
-            "folder=%2fconfig%2flibrary%2fVixen+%26+Co", handler.Targets[1], StringComparison.Ordinal);
-
-        Assert.Equal("/api/v5/command", handler.Requests[2].Path);
-        Assert.Equal(HttpMethod.Post, handler.Requests[2].Method);
-        var attach = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[2].Body));
+        Assert.Equal("/api/v5/command", handler.Requests[1].Path);
+        Assert.Equal(HttpMethod.Post, handler.Requests[1].Method);
+        var attach = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[1].Body));
         Assert.Equal("ManualImport", attach["name"]!.GetValue<string>());
         Assert.Equal("copy", attach["importMode"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task TheCatalogueReadCheckOnlyReadsTheCommandList()
+    {
+        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
+        using var http = new HttpClient(handler);
+        var client = TestWhisparrClient.Over(http, handler);
+
+        Assert.False(await client.IsCatalogueReadPendingAsync(WhisparrEntityKind.Studio, 44, TestCt));
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("/api/v5/command", request.Path);
+    }
+
+    // The row is the shape a live instance answered on its command list, with the name, the status
+    // and the body's ids set by each case. The status is the instance's lowercase enum name, and the
+    // body carries the ids under the command's own member.
+    [Theory]
+    [InlineData("RefreshStudios", "started", "studioIds", 44, WhisparrEntityKind.Studio, true)]
+    [InlineData("RefreshStudios", "queued", "studioIds", 44, WhisparrEntityKind.Studio, true)]
+    [InlineData("RefreshStudios", "completed", "studioIds", 44, WhisparrEntityKind.Studio, false)]
+    [InlineData("RefreshStudios", "started", "studioIds", 45, WhisparrEntityKind.Studio, false)]
+    [InlineData("RefreshPerformers", "started", "performerIds", 44, WhisparrEntityKind.Studio, false)]
+    [InlineData("RefreshPerformers", "started", "performerIds", 44, WhisparrEntityKind.Performer, true)]
+    [InlineData("RefreshMovie", "started", "movieIds", 44, WhisparrEntityKind.Studio, false)]
+    public async Task OnlyAQueuedOrRunningReadNamingTheEntityIsPending(
+        string name, string status, string idsMember, int named, WhisparrEntityKind kind, bool pending)
+    {
+        var handler = BodyRecordingHandler.Answering(
+            HttpStatusCode.OK, "[" + CommandRow("RefreshMonitoredDownloads", "completed", "studioIds", 44)
+                + "," + CommandRow(name, status, idsMember, named) + "]");
+        using var http = new HttpClient(handler);
+        var client = TestWhisparrClient.Over(http, handler);
+
+        Assert.Equal(pending, await client.IsCatalogueReadPendingAsync(kind, 44, TestCt));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "[]")]
+    [InlineData(HttpStatusCode.OK, "not json")]
+    public async Task ACommandListThatCannotBeReadClaimsNothing(HttpStatusCode status, string answer)
+    {
+        var handler = BodyRecordingHandler.Answering(status, answer);
+        using var http = new HttpClient(handler);
+        var client = TestWhisparrClient.Over(http, handler);
+
+        Assert.Null(await client.IsCatalogueReadPendingAsync(WhisparrEntityKind.Studio, 44, TestCt));
+    }
+
+    private static string CommandRow(string name, string status, string idsMember, int id)
+        => $$"""
+            {"name":"{{name}}","commandName":"Refresh","body":{"{{idsMember}}":[{{id}}],
+             "sendUpdatesToClient":true,"updateScheduledTask":false,"requiresDiskAccess":false,
+             "isExclusive":false,"isTypeExclusive":false,"isLongRunning":false,"name":"{{name}}",
+             "trigger":"manual","suppressMessages":false},
+             "priority":"normal","status":"{{status}}","result":"unknown",
+             "queued":"2026-12-09T22:54:10Z","trigger":"manual","sendUpdatesToClient":true,
+             "updateScheduledTask":false,"id":7600}
+            """;
 
     [Fact]
     public async Task TheSearchBodyIsComposedInsideTheSeam()

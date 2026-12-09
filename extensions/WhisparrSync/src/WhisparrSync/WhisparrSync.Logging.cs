@@ -253,6 +253,25 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] a notification answer from Whisparr with status {Status} was not JSON")]
     internal static partial void NotificationAnswerUnreadable(ILogger logger, int status);
 
+    [LoggerMessage(
+        EventId = 2142, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the command list read from Whisparr at {Host} was contained ({Failure}); the run did not wait for a catalogue read")]
+    internal static partial void CommandListReadContained(
+        ILogger logger,
+        string failure,
+        string host);
+
+    [LoggerMessage(
+        EventId = 2143, Level = LogLevel.Information,
+        Message = "[WhisparrSync] Reflect owned for one {Kind} ended: {Linked} linked, {FilesAttached} recorded by Whisparr, {FilesRefused} not recorded, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
+    internal static partial void ReflectOwnedEnded(
+        ILogger logger,
+        WhisparrEntityKind kind,
+        int linked,
+        int filesAttached,
+        int filesRefused,
+        int scenesWithoutAnEntry);
+
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
     // caller or from a remote instance.

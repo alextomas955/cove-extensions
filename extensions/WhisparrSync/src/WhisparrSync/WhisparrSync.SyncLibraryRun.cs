@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
@@ -77,8 +78,7 @@ public sealed partial class WhisparrSync
                 Tally: new LinkTally(),
                 Relocate: RelocatingScenesThrough(target),
                 IdentifyFiles: IdentifyingFilesIn(services, source),
-                ReadFile: (file, readCt) => ContainedAsync(
-                    () => target.Instance.ReadFileAsync(file, readCt), target, _log, readCt));
+                ReadFile: ReadingFilesThrough(target));
         }
     }
 
@@ -109,21 +109,38 @@ public sealed partial class WhisparrSync
     // refused and says nothing about where it sits.
     private Func<string, EntityPlacement, CancellationToken, Task<TreeRelocation>>
         RelocatingScenesThrough(MonitoringTarget target)
-        => async (remoteId, intended, ct) =>
-        {
-            var held = await ContainedAsync(
+    {
+        var read = ReadingHeldScenesThrough(target);
+        var move = MovingHeldScenesThrough(target);
+
+        return async (remoteId, intended, ct)
+            => await move(await read(remoteId, ct).ConfigureAwait(false), intended, ct)
+                .ConfigureAwait(false);
+    }
+
+    // A read that raised or was refused answers a status nobody established, which is not the
+    // instance stating it holds no entry.
+    private Func<string, CancellationToken, Task<SceneOnInstance>> ReadingHeldScenesThrough(
+        MonitoringTarget target)
+        => async (remoteId, ct) => await ContainedAsync(
                 () => target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct),
                 target,
                 _log,
-                ct).ConfigureAwait(false);
+                ct).ConfigureAwait(false) is { } held
+            ? SceneRowProjector.ReadRow(held)
+            : new SceneOnInstance(MissingSceneState.StatusUnknown, null);
 
-            if (held is null || SceneRowProjector.ReadRow(held) is not { InstanceId: { } sceneId } row)
+    private Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>>
+        MovingHeldScenesThrough(MonitoringTarget target)
+        => async (held, intended, ct) =>
+        {
+            if (held.InstanceId is not { } sceneId)
             {
                 return TreeRelocation.NothingToCompare;
             }
 
             return await TreeRelocationStep.RelocateAsync(
-                row.Path,
+                held.Path,
                 intended,
                 (root, folder, moveCt) => ContainedAsync(
                     () => target.Instance.MoveEntityFolderAsync(sceneId, root, folder, moveCt),
@@ -132,6 +149,11 @@ public sealed partial class WhisparrSync
                     moveCt),
                 ct).ConfigureAwait(false);
         };
+
+    private Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadingFilesThrough(
+        MonitoringTarget target)
+        => (file, ct) => ContainedAsync(
+            () => target.Instance.ReadFileAsync(file, ct), target, _log, ct);
 
     // Reachable roots first, then the rest, one probe each: a root it cannot reach refuses every
     // folder under it, so asking per folder costs a request apiece to learn what the root already

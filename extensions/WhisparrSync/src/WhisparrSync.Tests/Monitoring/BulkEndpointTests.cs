@@ -24,14 +24,6 @@ public sealed class BulkEndpointTests
     // The bound Renamer uses, which this route copies.
     private const int Cap = 1000;
 
-    // One listing row: a file under the outer declared root, matched to a scene the instance holds
-    // under the inner one.
-    private const string InboxRowMatchedToAnotherRoot = """
-        [{"path":"/config/library/inbox/scene.mp4","folderName":"inbox","size":41,
-          "movie":{"id":7,"title":"A scene","path":"/config/library/rootB/Tushy"},
-          "movieFileId":0,"quality":{"quality":{"id":6}},"languages":[{"id":1}],"rejections":[]}]
-        """;
-
     [Fact]
     public void TheBulkActionsAreRegisteredUnderTheRawPluralTheSelectionBarPasses()
     {
@@ -224,44 +216,6 @@ public sealed class BulkEndpointTests
             Assert.Single(progress.Reports));
     }
 
-    // The instance declares a root inside another one and holds the scene under the inner one, while
-    // the file sits under the outer. An import across the two copies the whole file.
-    [Fact]
-    public async Task ASelectionWhoseFileAndSceneSitUnderDifferentRootsLinksNothingAndSaysWhy()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration
-            {
-                CovePaths = [new CovePath { Path = "/config/library" }],
-            });
-        host.Client
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
-            .Answering(
-                nameof(IWhisparrClient.ReadRootFoldersAsync),
-                RecordingWhisparrClient.Json(
-                    200,
-                    """[{"id":1,"path":"/config/library"},{"id":2,"path":"/config/library/rootB"}]"""))
-            .Answering(
-                nameof(IWhisparrClient.ListImportableFilesAsync),
-                RecordingWhisparrClient.Json(200, InboxRowMatchedToAnotherRoot));
-        var studio = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        await host.SeedStudioFileAsync(studio, "/config/library/inbox", 41);
-        await host.ShareTheLibraryMountAsync();
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, "monitor", studio);
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal(
-            (1d, "1 applied, 0 refused. Some files were not handed to Whisparr: it holds their "
-                + "scene under a different root from the files, and nothing was copied."),
-            Assert.Single(progress.Reports));
-        Assert.DoesNotContain(
-            nameof(IWhisparrClient.AttachOwnedFilesAsync), host.Client.Verbs);
-    }
-
     // The instance declares one root and holds nothing under it, which is what a container with no
     // counterpart for a Cove path answers. Adding anyway would create an entry at a root holding
     // none of the entity's files, which can never link anything and which a later run cannot tell
@@ -289,7 +243,7 @@ public sealed class BulkEndpointTests
         Assert.DoesNotContain(
             host.Client.Verbs,
             verb => verb is nameof(IWhisparrClient.AddMonitoredStudioAsync)
-                or nameof(IWhisparrClient.ListImportableFilesAsync));
+                or nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
     }
 
     [Fact]

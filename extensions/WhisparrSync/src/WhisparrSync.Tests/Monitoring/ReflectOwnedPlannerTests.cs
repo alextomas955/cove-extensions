@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
@@ -10,8 +9,7 @@ namespace WhisparrSync.Tests.Monitoring;
 public sealed class ReflectOwnedPlannerTests
 {
     // The linking import mode copies the whole file whenever the file and the entry it is written to
-    // are not on one filesystem, and reports it as a successful import. The composed path guards that
-    // the same way the folder-listing path does.
+    // are not on one filesystem, and reports it as a successful import.
     [Fact]
     public async Task AFileUnderADifferentRootFromItsEntryIsLeftRatherThanCopied()
     {
@@ -22,6 +20,25 @@ public sealed class ReflectOwnedPlannerTests
                 ["a.mp4"] = new RegisteredScene(7, "/two/scenes/a"),
             },
             ["/one", "/two"],
+            (_, _) => throw new InvalidOperationException("A file it does not send is never read."),
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(planned.Entries);
+        Assert.Equal(1, planned.LeftUnderAnotherRoot);
+    }
+
+    // The roots nest, so the most specific one has to answer for each path. Taking the first
+    // declared root would answer the parent for both and see one root where there are two.
+    [Fact]
+    public async Task UnderNestedRootsTheMostSpecificRootDecidesWhereAFileSits()
+    {
+        var planned = await Composed(
+            "/library/inbox",
+            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
+            {
+                ["a.mp4"] = new RegisteredScene(2, "/library/rootA/Tushy"),
+            },
+            ["/library", "/library/rootA", "/library/rootB"],
             (_, _) => throw new InvalidOperationException("A file it does not send is never read."),
             TestContext.Current.CancellationToken);
 
@@ -71,27 +88,6 @@ public sealed class ReflectOwnedPlannerTests
         Assert.Equal(0, planned.LeftUnderAnotherRoot);
     }
 
-    // A folder of links carries names the instance parses nothing out of, so a run that supplied no
-    // address for them attaches none of them. Reported as nothing found, that reads as a folder
-    // holding nothing importable rather than as files nobody could address.
-    [Fact]
-    public void ARowNoEntryCouldBeAddressedToIsCountedRatherThanDropped()
-    {
-        const string unmatched = """
-            [{"path":"/data/one/deadbeef-1234.mp4","folderName":"one",
-              "quality":{"quality":{"id":7}},"languages":[{"id":1}],
-              "rejections":[{"reason":"Unknown Movie"}]},
-             {"path":"/data/one/deadbeef-5678.mp4","folderName":"one",
-              "quality":{"quality":{"id":7}},"languages":[{"id":1}],
-              "rejections":[{"reason":"Unknown Movie"}]}]
-            """;
-
-        var planned = ReflectOwnedPlanner.Files(unmatched, ["/data"]);
-
-        Assert.Null(planned.Entries);
-        Assert.Equal(2, planned.WithoutAnEntry);
-    }
-
     private const string MediaManagementFixture = "whisparr-v5-5.0.0.320-media-management.json";
 
     private const string NamingFixture = "whisparr-v5-5.0.0.320-naming.json";
@@ -100,58 +96,6 @@ public sealed class ReflectOwnedPlannerTests
     // rather than read off the reader under test, which would agree with the reader whatever it
     // named.
     private static readonly string[] RenameMembers = ["renameMovies", "renameScenes"];
-
-    private const string MatchedRow = """
-        {"id":1,"path":"/config/library/Vixen/scene.mp4","relativePath":"Vixen/scene.mp4",
-         "folderName":"Vixen","name":"scene","size":10,
-         "movie":{"id":7,"title":"A scene","foreignId":"3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9"},
-         "movieFileId":0,"releaseGroup":"","quality":{"quality":{"id":6,"name":"Bluray-1080p"},"revision":{"version":1,"real":0}},
-         "languages":[{"id":1,"name":"English"}],"qualityWeight":0,"downloadId":null,
-         "customFormats":[],"customFormatScore":0,"indexerFlags":0,"rejections":[]}
-        """;
-
-    // A row the parse could not match, as measured: a permanent rejection, and no matched member
-    // at all rather than a null one.
-    private const string UnmatchedRow = """
-        {"id":2,"path":"/config/library/Vixen/unknown.mp4","relativePath":"Vixen/unknown.mp4",
-         "folderName":"Vixen","name":"unknown","size":10,"movieFileId":0,"releaseGroup":"",
-         "quality":{"quality":{"id":1,"name":"Unknown"},"revision":{"version":1,"real":0}},
-         "languages":[{"id":0,"name":"Unknown"}],"qualityWeight":0,"downloadId":null,
-         "customFormats":[],"customFormatScore":0,"indexerFlags":0,
-         "rejections":[{"reason":"Unknown Movie","type":"permanent"}]}
-        """;
-
-    // A file in the inbox matched to a scene registered under another declared root. This is the
-    // arrangement measured to copy the bytes in full.
-    private const string InboxRowMatchedToRootA = """
-        {"path":"/library/inbox/Tushy - 2015-05-04 - Big Butt 1080p WEBDL.mp4",
-         "relativePath":"Tushy - 2015-05-04 - Big Butt 1080p WEBDL.mp4","folderName":"inbox","size":72246,
-         "movie":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
-         "movieFileId":0,"releaseGroup":"",
-         "quality":{"quality":{"id":6,"name":"Bluray-1080p"},"revision":{"version":1,"real":0}},
-         "languages":[{"id":1,"name":"English"}],"indexerFlags":0,"downloadId":null,"rejections":[]}
-        """;
-
-    private const string SecondInboxRowMatchedToRootA = """
-        {"path":"/library/inbox/Tushy - 2015-05-11 - Second 1080p WEBDL.mp4",
-         "relativePath":"Tushy - 2015-05-11 - Second 1080p WEBDL.mp4","folderName":"inbox","size":72246,
-         "movie":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
-         "movieFileId":0,"releaseGroup":"",
-         "quality":{"quality":{"id":6,"name":"Bluray-1080p"},"revision":{"version":1,"real":0}},
-         "languages":[{"id":1,"name":"English"}],"indexerFlags":0,"downloadId":null,"rejections":[]}
-        """;
-
-    private const string RootARowMatchedToRootA = """
-        {"path":"/library/rootA/Tushy/scene.mp4","relativePath":"scene.mp4","folderName":"Tushy","size":72246,
-         "movie":{"id":2,"title":"Tushy","path":"/library/rootA/Tushy"},
-         "movieFileId":0,"releaseGroup":"",
-         "quality":{"quality":{"id":6,"name":"Bluray-1080p"},"revision":{"version":1,"real":0}},
-         "languages":[{"id":1,"name":"English"}],"indexerFlags":0,"downloadId":null,"rejections":[]}
-        """;
-
-    // The roots the measured instance declares. They nest, so the most specific one has to answer
-    // for a path; taking the first would see one root where there are three.
-    private static readonly string[] DeclaredRoots = ["/library", "/library/rootA", "/library/rootB"];
 
     // The instance's own naming body with every renaming member set as asked, so a case states the
     // one fact it is about and carries the rest of the resource as the build sent it.
@@ -263,273 +207,6 @@ public sealed class ReflectOwnedPlannerTests
         Assert.Equal(ReflectOwnedSkipReason.HardLinksOff, decision.Reason);
     }
 
-    // The exclusion keys on member absence. The unmatched rows are asserted to carry no matched
-    // member at all, because a null check would read a row with a null member the same way and that
-    // is not the shape the parse route answers.
-    [Fact]
-    public void ARowWithAPermanentRejectionAndNoMatchedMemberIsExcluded()
-    {
-        Assert.False(((JsonObject)JsonNode.Parse(UnmatchedRow)!).ContainsKey("movie"));
-
-        var entries = Entries($"[{MatchedRow},{UnmatchedRow}]");
-
-        Assert.NotNull(entries);
-        Assert.Equal(7, Assert.IsType<JsonObject>(Assert.Single(entries))["movieId"]!.GetValue<int>());
-        Assert.DoesNotContain("unknown.mp4", entries.ToJsonString(), StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("[]")]
-    [InlineData(null)]
-    [InlineData("{}")]
-    [InlineData("not json")]
-    public void AFolderAnsweringNoRowsComposesNoCommand(string? rows)
-        => Assert.Null(Entries(rows));
-
-    [Fact]
-    public void AFolderWhoseEveryRowIsUnmatchedComposesNoCommand()
-        => Assert.Null(Entries($"[{UnmatchedRow}]"));
-
-    [Fact]
-    public void QualityAndLanguagesComeFromTheRowsAndAreNeverFabricated()
-    {
-        var row = (JsonObject)JsonNode.Parse(MatchedRow)!;
-        var entry = Assert.IsType<JsonObject>(Assert.Single(
-            Entries($"[{MatchedRow}]")!));
-
-        Assert.Equal(row["quality"]!.ToJsonString(), entry["quality"]!.ToJsonString());
-        Assert.Equal(row["languages"]!.ToJsonString(), entry["languages"]!.ToJsonString());
-
-        var withoutQuality = (JsonObject)row.DeepClone();
-        withoutQuality.Remove("quality");
-        var withoutLanguages = (JsonObject)row.DeepClone();
-        withoutLanguages.Remove("languages");
-
-        Assert.Null(Entries($"[{withoutQuality.ToJsonString()}]"));
-        Assert.Null(Entries($"[{withoutLanguages.ToJsonString()}]"));
-    }
-
-    [Fact]
-    public void TheFileEntryIsSpelledAsTheInterfaceSpellsIt()
-    {
-        var entry = Assert.IsType<JsonObject>(Assert.Single(Entries($"[{MatchedRow}]")!));
-
-        Assert.Equal(
-            [
-                "downloadId", "folderName", "indexerFlags", "languages", "movieFileId", "movieId",
-                "path", "quality", "releaseGroup",
-            ],
-            entry.Select(member => member.Key).Order());
-        Assert.Equal("/config/library/Vixen/scene.mp4", entry["path"]!.GetValue<string>());
-        Assert.Equal("Vixen", entry["folderName"]!.GetValue<string>());
-    }
-
-    // The import mode that links copies the whole file when the two are not on one filesystem, with
-    // no error and no distinct outcome.
-    [Fact]
-    public void AFileWhoseSceneSitsUnderAnotherDeclaredRootReachesNoCommand()
-    {
-        var planned = ReflectOwnedPlanner.Files(
-            $"[{InboxRowMatchedToRootA}]", DeclaredRoots);
-
-        Assert.Null(planned.Entries);
-        Assert.Equal(1, planned.LeftUnderAnotherRoot);
-    }
-
-    [Fact]
-    public void AFolderMixingBothKindsSendsOnlyTheEntriesWhoseSceneSharesTheirRoot()
-    {
-        var planned = ReflectOwnedPlanner.Files(
-            $"[{InboxRowMatchedToRootA},{RootARowMatchedToRootA}]",
-            DeclaredRoots);
-
-        var command = WhisparrBodyProjector.AttachFiles(planned.Entries!).Payload.ToJsonString();
-
-        Assert.Equal(1, planned.LeftUnderAnotherRoot);
-        Assert.Contains("/library/rootA/Tushy/scene.mp4", command, StringComparison.Ordinal);
-        Assert.DoesNotContain("/library/inbox", command, StringComparison.Ordinal);
-    }
-
-    // Refusing on an unknown root would stop every import on an instance whose roots could not be
-    // read.
-    [Fact]
-    public void AnInstanceDeclaringNoRootSendsEveryEntry()
-    {
-        var planned = ReflectOwnedPlanner.Files(
-            $"[{InboxRowMatchedToRootA}]", []);
-
-        Assert.Single(planned.Entries!);
-        Assert.Equal(0, planned.LeftUnderAnotherRoot);
-    }
-
-    // A scene with no path of its own leaves the destination unknown, not known to be elsewhere.
-    [Fact]
-    public void ARowWhoseSceneCarriesNoPathIsSent()
-    {
-        var row = (JsonObject)JsonNode.Parse(InboxRowMatchedToRootA)!;
-        ((JsonObject)row["movie"]!).Remove("path");
-
-        var planned = ReflectOwnedPlanner.Files(
-            $"[{row.ToJsonString()}]", DeclaredRoots);
-
-        Assert.Single(planned.Entries!);
-        Assert.Equal(0, planned.LeftUnderAnotherRoot);
-    }
-
-    [Fact]
-    public void ARowNamingNoFileIsExcludedAndIsNotCountedAsLeftUnderAnotherRoot()
-    {
-        var row = (JsonObject)JsonNode.Parse(InboxRowMatchedToRootA)!;
-        row.Remove("path");
-
-        var planned = ReflectOwnedPlanner.Files(
-            $"[{row.ToJsonString()}]", DeclaredRoots);
-
-        Assert.Null(planned.Entries);
-        Assert.Equal(0, planned.LeftUnderAnotherRoot);
-    }
-
-    // The instance declined nothing and was never asked, so counting the folder as refused would
-    // say it answered.
-    [Fact]
-    public async Task ARunLeavingEveryRowUnderAnotherRootCountsThemAndAttachesNothing()
-    {
-        var attaches = 0;
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            DeclaredRoots,
-            Folders("/library/inbox", "/library/inbox/second"),
-            OnTheInstance,
-            (_, _) => Task.FromResult(ImportableListing.Listed($"[{InboxRowMatchedToRootA},{SecondInboxRowMatchedToRootA}]")),
-            (_, _) => { attaches++; return Task.FromResult(true); },
-            TestCt);
-
-        Assert.Equal(0, attaches);
-        Assert.Equal(4, run.EntriesLeftUnderAnotherRoot);
-        Assert.Equal(0, run.FoldersAttached);
-        Assert.Equal(0, run.FoldersRefused);
-    }
-
-    [Fact]
-    public async Task APreCancelledTokenClassifiesTheRunAsCancelledAndNotFailed()
-    {
-        using var cancelled = new CancellationTokenSource();
-        await cancelled.CancelAsync();
-        var reads = 0;
-        var attaches = 0;
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            [],
-            Folders("Vixen", "Tushy"),
-            OnTheInstance,
-            (_, _) => { reads++; return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
-            (_, _) => { attaches++; return Task.FromResult(true); },
-            cancelled.Token);
-
-        Assert.Equal(ReflectOwnedRunOutcome.Cancelled, run.Outcome);
-        Assert.Equal(0, run.FoldersAttached);
-        Assert.Equal(0, reads);
-        Assert.Equal(0, attaches);
-    }
-
-    [Fact]
-    public async Task ARunCancelledPartWayKeepsWhatWasAlreadyAttached()
-    {
-        using var cancellation = new CancellationTokenSource();
-        var attached = new List<JsonArray>();
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            [],
-            Folders("Vixen", "Tushy", "Blacked"),
-            OnTheInstance,
-            (_, _) => Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")),
-            (files, _) => { attached.Add(files); cancellation.Cancel(); return Task.FromResult(true); },
-            cancellation.Token);
-
-        Assert.Equal(ReflectOwnedRunOutcome.Cancelled, run.Outcome);
-        Assert.Equal(1, run.FoldersAttached);
-        Assert.Single(attached);
-    }
-
-    [Fact]
-    public async Task EachFolderIsReadOnceAndHandedIntoOneCommandAndNothingCarriesAcross()
-    {
-        var read = new List<string>();
-        var attached = new List<JsonArray>();
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            [],
-            Folders("/config/library/Vixen", "/config/library/Tushy", "/config/library/Empty"),
-            OnTheInstance,
-            (folder, _) => Task.FromResult(ImportableListing.Listed(folder.EndsWith("Empty", StringComparison.Ordinal) ? "[]" : $"[{MatchedRow.Replace("/config/library/Vixen", folder, StringComparison.Ordinal)}]")),
-            (files, _) => { attached.Add(files); return Task.FromResult(attached.Count == 1); },
-            TestContext.Current.CancellationToken);
-
-        // The read is per folder, so reads are counted from the attach delegate's inputs.
-        read.AddRange(attached.Select(files => ((JsonObject)files[0]!)["path"]!.GetValue<string>()));
-
-        Assert.Equal(ReflectOwnedRunOutcome.Completed, run.Outcome);
-        Assert.Equal(2, attached.Count);
-        Assert.Equal(1, run.FoldersAttached);
-        Assert.Equal(1, run.FoldersRefused);
-        Assert.Equal(
-            ["/config/library/Tushy/scene.mp4", "/config/library/Vixen/scene.mp4"],
-            read.Order());
-        Assert.All(attached, files => Assert.Single(files));
-    }
-
-    [Fact]
-    public async Task AFolderThatCannotBeAddressedIsNeverReadAndIsCountedOnItsOwn()
-    {
-        var read = new List<string>();
-
-        var run = await ReflectOwnedPlanner.RunAsync(
-            [],
-            Folders("G:/Downloads/P/Vixen", "G:/Downloads/P/Tushy"),
-            (_, _) => Task.FromResult(Unaddressable),
-            (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
-            (_, _) => Task.FromResult(true),
-            TestCt);
-
-        Assert.Empty(read);
-        Assert.Equal(2, run.FoldersNotAddressed);
-        Assert.Equal(0, run.FoldersRefused);
-        Assert.Equal(0, run.FoldersAttached);
-    }
-
-    [Fact]
-    public async Task ARunReportsOneRefusalPerLibraryRootRatherThanPerFolder()
-    {
-        var run = await ReflectOwnedPlanner.RunAsync(
-            [],
-            Folders("G:/Downloads/P/Vixen", "G:/Downloads/P/Tushy"),
-            (_, _) => Task.FromResult(Unaddressable),
-            (_, _) => Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")),
-            (_, _) => Task.FromResult(true),
-            TestCt);
-
-        var only = Assert.Single(run.AddressRefusals!);
-        Assert.Equal("G:/Downloads/P", only.CoveRoot);
-        Assert.Equal(FolderAgreementRefusal.NothingResolved, only.Refusal);
-        Assert.Equal(["/data/Vixen"], only.Tried);
-    }
-
-    [Fact]
-    public async Task TheListingIsAskedForThePathTheAddressAnswered()
-    {
-        var read = new List<string>();
-
-        await ReflectOwnedPlanner.RunAsync(
-            [],
-            Folders("G:/Downloads/P/Vixen"),
-            (folder, _) => Task.FromResult(new AddressedFolder(folder.Replace("G:/Downloads/P", "/data", StringComparison.Ordinal), null, "G:/Downloads/P", [])),
-            (folder, _) => { read.Add(folder); return Task.FromResult(ImportableListing.Listed($"[{MatchedRow}]")); },
-            (_, _) => Task.FromResult(true),
-            TestCt);
-
-        Assert.Equal(["/data/Vixen"], read);
-    }
-
     // A folder of a few thousand files reads for about a second a file. Held back until the last one
     // was read it would show nothing for half an hour and lose all of it on a stop, so each batch is
     // handed over while the rest of the folder is still being read.
@@ -621,7 +298,7 @@ public sealed class ReflectOwnedPlannerTests
             FoldersNotAddressed: 3,
             EntriesLeftUnderAnotherRoot: 4,
             FilesAttached: 5,
-            FilesWithoutAnEntry: 6,
+            ScenesWithoutAnEntry: 6,
             NamesNotComposedHere: 7,
             LinksRemoved: 8,
             LinksWaiting: 9,
@@ -643,7 +320,7 @@ public sealed class ReflectOwnedPlannerTests
                 total.FoldersNotAddressed,
                 total.EntriesLeftUnderAnotherRoot,
                 total.FilesAttached,
-                total.FilesWithoutAnEntry,
+                total.ScenesWithoutAnEntry,
                 total.NamesNotComposedHere,
                 total.LinksRemoved,
                 total.LinksWaiting,
@@ -654,6 +331,7 @@ public sealed class ReflectOwnedPlannerTests
                 total.LinksRefused,
                 total.FilesRefused,
             });
+        Assert.True(first.Plus(first with { NoIdentifiedScene = true }).NoIdentifiedScene);
     }
 
     // What was registered before the stop stays registered, so the total says so and reads as
@@ -683,28 +361,5 @@ public sealed class ReflectOwnedPlannerTests
                 ReflectOwnedRunOutcome.Completed, 0, 0, RootsWithNoTree: ["/data2"]));
 
         Assert.Equal(["/data", "/data2"], total.RootsWithNoTree!.Order(StringComparer.Ordinal));
-    }
-
-    // The cases using this are about the loop rather than the addressing, so the instance spells a
-    // folder the way the library does.
-    private static Task<AddressedFolder> OnTheInstance(string folder, CancellationToken _)
-        => Task.FromResult(new AddressedFolder(folder, null, "/config/library", []));
-
-    private static AddressedFolder Unaddressable { get; } = new(
-        null, FolderAgreementRefusal.NothingResolved, "G:/Downloads/P", ["/data/Vixen"]);
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    private static JsonArray? Entries(string? rows)
-        => ReflectOwnedPlanner.Files(rows, []).Entries;
-
-    private static async IAsyncEnumerable<string> Folders(params string[] folders)
-    {
-        foreach (var folder in folders)
-        {
-            yield return folder;
-        }
-
-        await Task.CompletedTask;
     }
 }

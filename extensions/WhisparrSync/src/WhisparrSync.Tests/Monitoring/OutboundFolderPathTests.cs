@@ -1,4 +1,5 @@
 using Cove.Core.Interfaces;
+using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -18,31 +19,38 @@ public sealed class OutboundFolderPathTests
 
     private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
 
+    private const string Scene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
+
+    // The scene's own folder in the tree, as the instance spells it. The instance holds the scene
+    // there already, so the run sends no move.
+    private static readonly string InstanceFolder = TreePathGuard.EntityFolderIn(
+        TreePathGuard.TreeRootUnder(CoveRoot)!, Scene)!.Replace(CoveRoot, InstanceRoot, StringComparison.Ordinal);
+
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task TheImportableRequestCarriesTheInstancesOwnPath()
+    public async Task TheFileReadCarriesTheInstancesOwnPath()
     {
         var (host, _) = await RunAsync();
         await using var driven = host;
 
-        var importable = Assert.Single(
-            host.Bytes!.Targets,
-            sent => sent.Contains("manualimport", StringComparison.Ordinal));
+        var read = Assert.Single(
+            host.Bytes!.Requests,
+            sent => sent.Path.EndsWith("/manualimport", StringComparison.Ordinal));
 
-        Assert.Contains("folder=%2fdata%2fBlue+Harbor", importable, StringComparison.Ordinal);
-        Assert.DoesNotContain("Downloads", importable, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"path\":\"" + InstanceFolder + "/", read.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Downloads", read.Body, StringComparison.OrdinalIgnoreCase);
 
-        var probe = host.Bytes.Targets.FindIndex(
-            sent => sent.Contains("filesystem", StringComparison.Ordinal));
+        var probe = host.Bytes.Requests.FindIndex(
+            sent => sent.Path.EndsWith("/filesystem", StringComparison.Ordinal));
         Assert.True(probe >= 0);
-        Assert.True(host.Bytes.Targets.IndexOf(importable) > probe);
+        Assert.True(host.Bytes.Requests.IndexOf(read) > probe);
     }
 
     // The instance answers an empty directory, which is what a real container answers for a path it
     // has no counterpart for.
     [Fact]
-    public async Task AFolderWhoseRootAgreesOnNothingNeverReachesTheListing()
+    public async Task AFolderWhoseRootAgreesOnNothingNeverReachesTheFileRead()
     {
         var (host, _) = await RunAsync(probeHoldsTheSample: false);
         await using var driven = host;
@@ -68,6 +76,10 @@ public sealed class OutboundFolderPathTests
             var route when route.EndsWith("/rootfolder", StringComparison.Ordinal)
                 => $$"""[{"id":1,"path":"{{InstanceRoot}}","accessible":true}]""",
             var route when route.EndsWith("/filesystem", StringComparison.Ordinal) => listing[0],
+            var route when route.Contains("/studio/", StringComparison.Ordinal) => MonitorHost.AddedStudio,
+            var route when route.EndsWith("/command", StringComparison.Ordinal) => "[]",
+            var route when route.EndsWith("/movie", StringComparison.Ordinal)
+                => $$"""[{"id":31,"monitored":true,"path":"{{InstanceFolder}}"}]""",
             var route when route.EndsWith("/manualimport", StringComparison.Ordinal) => "[]",
             _ => "{}",
         });
@@ -78,7 +90,8 @@ public sealed class OutboundFolderPathTests
 
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        var seeded = await host.SeedStudioFileAsync(studioId, Folder, SampleSize);
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, Scene);
+        var seeded = await host.SeedSceneFileAsync(videoId, Folder);
 
         if (probeHoldsTheSample)
         {

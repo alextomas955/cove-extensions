@@ -135,6 +135,32 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         return this;
     }
 
+    // What each catalogue-read check answers, in order, the last one repeating. A check no case
+    // stated an answer for is refused like any other unanswered call.
+    private Queue<bool?>? _catalogueReads;
+
+    public RecordingWhisparrClient AnsweringCatalogueReads(params bool?[] pending)
+    {
+        _catalogueReads = new Queue<bool?>(pending);
+        return this;
+    }
+
+    public Task<bool?> IsCatalogueReadPendingAsync(
+        WhisparrEntityKind kind, int entityId, CancellationToken ct)
+    {
+        Acting.Add(Call(nameof(IsCatalogueReadPendingAsync)) with { Kind = kind, EntityId = entityId });
+        Verbs.Add(nameof(IsCatalogueReadPendingAsync));
+
+        if (_catalogueReads is not { Count: > 0 } queued)
+        {
+            UnexpectedCalls.Add(nameof(IsCatalogueReadPendingAsync));
+            throw new InvalidOperationException(
+                "Unexpected Whisparr call: IsCatalogueReadPendingAsync. Configure its response explicitly.");
+        }
+
+        return Task.FromResult(queued.Count == 1 ? queued.Peek() : queued.Dequeue());
+    }
+
     // A library run reads the hard-link setting before it links anything, so a case whose subject
     // is the registration pass answers it once and leaves the linking skipped.
     public RecordingWhisparrClient AnsweringThatLinkingWouldCopy()
@@ -151,6 +177,16 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     // leaves a name alone.
     public RecordingWhisparrClient AnsweringThatNamesAreLeftAlone()
         => Answering(nameof(IWhisparrClient.ReadNamingSettingsAsync), Json(200, LeavesNamesAlone));
+
+    // An instance that holds every scene as one entry, recorded outside the folder a run builds for
+    // it, and takes the move into that folder and the attach after it.
+    public RecordingWhisparrClient AnsweringThatScenesAreHeldElsewhere()
+        => Answering(
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+                Json(200, """[{"id":31,"monitored":true,"path":"/config/library/elsewhere"}]"""))
+            .Answering(nameof(IWhisparrClient.MoveEntityFolderAsync), Json(202, """{"id":31}"""))
+            .Answering(nameof(AttachOwnedFilesAsync), Json(200, "{}"))
+            .AnsweringCatalogueReads(false);
 
     public RecordingWhisparrClient ReadingStashDb()
         => Answering(nameof(IWhisparrClient.ReadMetadataSourceAsync), Json(200, ReadsStashDbLocked));
@@ -310,9 +346,6 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct)
         => RecordActing(Call(nameof(ReadNamingSettingsAsync)));
-
-    public Task<WhisparrResponse> ListImportableFilesAsync(string folder, CancellationToken ct)
-        => RecordActing(Call(nameof(ListImportableFilesAsync)) with { Folder = folder });
 
     // The instance answers a reading with the row it was asked about, carrying the path it was
     // asked with. A canned body cannot carry a path a case never spells, so the row is composed

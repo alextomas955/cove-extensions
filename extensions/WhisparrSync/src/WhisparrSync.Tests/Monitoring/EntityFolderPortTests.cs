@@ -8,9 +8,6 @@ namespace WhisparrSync.Tests.Monitoring;
 // row cap. A capped read would drop folders and answer with no error.
 public sealed class EntityFolderPortTests
 {
-    private const string Earlier = "/library/vixen/2025";
-    private const string Later = "/library/vixen/2026";
-
     // A library root spelled the way the host stores one.
     private const string FirstRoot = "G:/Downloads/P";
 
@@ -20,104 +17,6 @@ public sealed class EntityFolderPortTests
     private const int FolderCount = 64;
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task AStudioWithTwoFilesInOneFolderAndOneInAnotherAnswersEachFolderOnce()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, Later);
-        await host.SeedStudioFileAsync(studioId, Later);
-        await host.SeedStudioFileAsync(studioId, Earlier);
-
-        Assert.Equal([Earlier, Later], await FoldersOf(host, WhisparrEntityKind.Studio, studioId));
-    }
-
-    // A performer's files reach it through the join row, a different table from the column a
-    // studio's files carry.
-    [Fact]
-    public async Task APerformerLinkedToAVideoAnswersThatVideosFolder()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var performerId = await host.SeedPerformerAsync(null, null);
-        await host.SeedPerformerFileAsync(performerId, Later);
-
-        Assert.Equal([Later], await FoldersOf(host, WhisparrEntityKind.Performer, performerId));
-    }
-
-    // Both kinds are seeded in one library, so an arm reading the other kind's table finds rows
-    // rather than nothing.
-    [Fact]
-    public async Task NeitherKindAnswersTheOthersFolders()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        var performerId = await host.SeedPerformerAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, Later);
-        await host.SeedPerformerFileAsync(performerId, Earlier);
-
-        Assert.Equal([Later], await FoldersOf(host, WhisparrEntityKind.Studio, studioId));
-        Assert.Equal([Earlier], await FoldersOf(host, WhisparrEntityKind.Performer, performerId));
-    }
-
-    // The request that reads a folder throws on a blank path rather than answering nothing. A real
-    // folder is seeded beside the blank one, so excluding the blank is told apart from answering
-    // nothing at all. The whitespace case uses spaces rather than a tab: the two engines this runs
-    // against trim different sets, and a space is in both.
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task AFileWhoseParentFolderPathIsBlankYieldsNoFolder(string blank)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(studioId, blank);
-        await host.SeedStudioFileAsync(studioId, Later);
-
-        Assert.Equal([Later], await FoldersOf(host, WhisparrEntityKind.Studio, studioId));
-    }
-
-    [Fact]
-    public async Task AnEntityHoldingNoFilesAnswersNothing()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-
-        Assert.Empty(await FoldersOf(host, WhisparrEntityKind.Studio, studioId));
-    }
-
-    [Fact]
-    public async Task AnIdBelowOneAnswersNothing()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        await host.SeedStudioFileAsync(await host.SeedStudioAsync(null, null), Later);
-
-        Assert.Empty(await FoldersOf(host, WhisparrEntityKind.Studio, 0));
-        Assert.Empty(await FoldersOf(host, WhisparrEntityKind.Performer, -1));
-    }
-
-    [Fact]
-    public async Task AKindThisProductDoesNotExpressIsAFaultRatherThanAnEmptyAnswer()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => FoldersOf(host, (WhisparrEntityKind)(-1), 1));
-    }
-
-    // A cap on the read would truncate the answer with no error, so the studio holds more folders
-    // than a cap would plausibly be written at. Two files sit in each folder, so a read answering a
-    // file rather than a folder would answer each folder twice.
-    [Fact]
-    public async Task AStudioSpreadOverManyFoldersAnswersEveryFolderExactlyOnce()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(null, null);
-        var expected = YearFolders("/library/vixen").ToList();
-        await host.SeedStudioFilesAsync(studioId, expected, perFolder: 2);
-
-        Assert.Equal(expected, await FoldersOf(host, WhisparrEntityKind.Studio, studioId));
-    }
 
     [Fact]
     public async Task AStudioSplitAcrossTwoRootsAnswersEachRootsOwnCount()
@@ -289,17 +188,4 @@ public sealed class EntityFolderPortTests
 
     private static Task<int> CountVideoUnder(MonitorHost host, int videoId, string coveRoot)
         => host.Folders.VideoFilesUnderAsync(videoId, coveRoot, TestCt);
-
-    private static async Task<List<string>> FoldersOf(
-        MonitorHost host, WhisparrEntityKind kind, int coveId)
-    {
-        var folders = new List<string>();
-        await foreach (var folder in host.Folders.FoldersFor(kind, coveId, TestCt))
-        {
-            folders.Add(folder);
-        }
-
-        return folders;
-    }
-
 }

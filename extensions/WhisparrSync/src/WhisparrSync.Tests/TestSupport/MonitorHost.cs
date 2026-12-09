@@ -145,7 +145,8 @@ internal sealed class MonitorHost : IAsyncDisposable
         MonitorScope defaultScope = MonitorScope.FutureScenes,
         IProviderCatalogue? catalogue = null,
         CoveConfiguration? metadataConfig = null,
-        CoveConfiguration? libraryConfig = null)
+        CoveConfiguration? libraryConfig = null,
+        TimeProvider? clock = null)
     {
         var host = new MonitorHost();
         (host._db, host._connection) = await CoveContextFactory.CreateSqliteContextAsync();
@@ -287,7 +288,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         // Its probe reaches nothing, so a case that got past the gate fails rather than answering.
         builder.Services.AddSingleton(StatusRecordingHandler.ReachingNothing().Tester());
         builder.Services.AddSingleton<ConnectionTestRunner>();
-        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton(clock ?? TimeProvider.System);
         builder.Services.AddScoped(_ => new CallbackSecretPort(
             host._tables.NewContext(), NullLogger<CallbackSecretPort>.Instance));
         // A host that would lock nothing down, so a callback route a case drives for its gate alone
@@ -857,10 +858,6 @@ internal sealed class MonitorHost : IAsyncDisposable
     private sealed class CountRecordingFolders(IEntityFolderPort held, List<string> counts)
         : IEntityFolderPort
     {
-        public IAsyncEnumerable<string> FoldersFor(
-            WhisparrEntityKind kind, int coveId, CancellationToken ct)
-            => held.FoldersFor(kind, coveId, ct);
-
         public Task<int> FilesUnderAsync(
             WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
         {

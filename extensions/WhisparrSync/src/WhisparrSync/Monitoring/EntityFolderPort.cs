@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
@@ -11,29 +10,6 @@ namespace WhisparrSync.Monitoring;
 // the base type.
 internal sealed class EntityFolderPort(DbContext db) : IEntityFolderPort
 {
-    public async IAsyncEnumerable<string> FoldersFor(
-        WhisparrEntityKind kind, int coveId, [EnumeratorCancellation] CancellationToken ct)
-    {
-        var files = FilesOf(kind, coveId);
-        if (coveId < 1)
-        {
-            yield break;
-        }
-
-        var folders = files
-            .AsNoTracking()
-            .Where(file => !string.IsNullOrWhiteSpace(file.ParentFolder!.Path))
-            .Select(file => file.ParentFolder!.Path)
-            .Distinct()
-            .OrderBy(path => path)
-            .AsAsyncEnumerable();
-
-        await foreach (var folder in folders.WithCancellation(ct).ConfigureAwait(false))
-        {
-            yield return folder;
-        }
-    }
-
     public async Task<int> FilesUnderAsync(
         WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
     {

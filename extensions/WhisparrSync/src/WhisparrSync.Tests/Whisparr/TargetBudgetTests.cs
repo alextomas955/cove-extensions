@@ -41,23 +41,8 @@ public sealed class TargetBudgetTests
 
     // Driving the real timeout would mean waiting out the per-item budget. A registration is held
     // per budget, so a target naming the budget the call was sent under reuses the call's
-    // registration and asks for no handler of its own. The instance parses every entry in the
-    // folder before it answers.
-    [Fact]
-    public async Task ListingAFoldersImportableFilesIsBudgetedForAReadOfEverythingInIt()
-    {
-        using var budgets = new BudgetProbe();
-
-        await budgets.Client.ListImportableFilesAsync("/data/Tushy", TestCt);
-
-        Assert.False(
-            budgets.AsksForAHandler<WhisparrApi.IManualImportApi>(WhisparrTransport.LibraryReadTimeout));
-        Assert.True(
-            budgets.AsksForAHandler<WhisparrApi.IManualImportApi>(WhisparrTransport.RequestTimeout));
-    }
-
-    // Budgeted for a read of everything held it would wait minutes on an instance that had already
-    // stopped answering.
+    // registration and asks for no handler of its own. Budgeted for a read of everything held it
+    // would wait minutes on an instance that had already stopped answering.
     [Fact]
     public async Task ReadingOneStudioIsBudgetedAsAPerItemCall()
     {

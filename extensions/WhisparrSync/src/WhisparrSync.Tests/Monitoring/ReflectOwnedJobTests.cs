@@ -1,15 +1,14 @@
-using System.Runtime.CompilerServices;
-using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
+using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
-using MonitorIdentity = WhisparrSync.Monitoring.IdentityResolution;
 
 namespace WhisparrSync.Tests.Monitoring;
 
@@ -18,11 +17,6 @@ namespace WhisparrSync.Tests.Monitoring;
 // agree with a sentence that changed underneath it.
 public sealed class ReflectOwnedJobTests
 {
-    private const string Attachable = """
-        [{"path":"/library/one/scene.mp4","folderName":"one",
-          "quality":{"quality":{"id":7}},"languages":[{"id":1}],"movie":{"id":31}}]
-        """;
-
     private const string SettingIsOff = "No files were handed to Whisparr: its hard-link setting is off.";
 
     private const string SettingUnreadable =
@@ -55,26 +49,15 @@ public sealed class ReflectOwnedJobTests
 
     // The root list is what the cross-root guard compares against, and an import that crosses two
     // roots copies the bytes in full. A run that linked with the guard unapplied would read the
-    // same as one that linked safely, so it stops instead and says why.
+    // same as one that linked safely, so it stops instead and says why. No library is registered,
+    // so a run that went on to walk the entity's scenes would throw.
     [Fact]
     public async Task ARunWhoseInstanceRootsCouldNotBeReadLinksNothingAndSaysSo()
     {
-        var attaches = 0;
-
         var run = await RunAsync(
-            Acting(
-                (_, _) => Task.FromResult(ImportableListing.Listed(Attachable)),
-                (_, _) =>
-                {
-                    attaches++;
-                    return Task.FromResult(true);
-                }),
-            UnreadableRoots(),
-            TestContext.Current.CancellationToken,
-            "/library/one");
+            Acting(), UnreadableRoots(), TestContext.Current.CancellationToken);
 
         Assert.Equal(NoRootToCompare, ReflectOwnedJob.SummaryOf(run));
-        Assert.Equal(0, attaches);
     }
 
     // An aim that failed for any other reason says nothing about the hard-link setting. Naming the
@@ -82,118 +65,61 @@ public sealed class ReflectOwnedJobTests
     [Fact]
     public async Task ARunThatCouldNotBeAimedForAnyOtherReasonReportsAsARunThatAttachedNothing()
     {
-        var run = await RunAsync((_, _) => Task.FromResult(new ReflectOwnedAim(null, null)));
+        var run = await RunAsync((_, _) => Task.FromResult<EntityLinkAiming?>(null));
 
         var line = ReflectOwnedJob.SummaryOf(run);
         Assert.Equal(AttachedNothing, line);
     }
 
-    [Fact]
-    public async Task ARunThatLinkedSomethingStillReportsItsCounts()
-    {
-        var run = await RunAsync(
-            Acting(
-                (_, _) => Task.FromResult(ImportableListing.Listed(Attachable)),
-                (_, _) => Task.FromResult(true)),
-            "/library/one");
-
-        var line = ReflectOwnedJob.SummaryOf(run);
-        Assert.Equal("1 recorded by Whisparr, 0 refused.", line);
-    }
-
-    // Files linked before the stop are on the instance and there is nothing to undo.
-    [Fact]
-    public async Task ACancelledRunKeepsItsEnding()
-    {
-        using var stopping = new CancellationTokenSource();
-
-        var run = await RunAsync(
-            Acting(
-                (_, _) => Task.FromResult(ImportableListing.Listed(Attachable)),
-                (_, _) =>
-                {
-                    stopping.Cancel();
-                    return Task.FromResult(true);
-                }),
-            stopping.Token,
-            "/library/one",
-            "/library/two");
-
-        Assert.Null(run.Skipped);
-        Assert.Equal("1 recorded by Whisparr, 0 refused, then stopped.", ReflectOwnedJob.SummaryOf(run));
-    }
-
-    private static Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> Stopped(
+    private static Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> Stopped(
         ReflectOwnedSkipReason reason)
-        => (_, _) => Task.FromResult(new ReflectOwnedAim(null, reason));
+        => Aimed(new ReflectOwnedAim(null, reason));
 
-    private static Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> Acting(
-        Func<string, CancellationToken, Task<ImportableListing>> read,
-        Func<JsonArray, CancellationToken, Task<bool>> attach)
-        => (_, _) => Task.FromResult(
+    private static Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> Acting()
+        => Aimed(
             new ReflectOwnedAim(
                 new ReflectOwnedAiming(
                     (folder, _) => Task.FromResult(
                         new AddressedFolder(folder, null, "/config/library", [])),
-                    read,
-                    attach),
+                    (_, _) => Task.FromResult(true)),
                 null));
 
-    private static Task<ReflectOwnedRun> RunAsync(
-        Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
-        params string[] folders)
-        => RunAsync(aiming, TestContext.Current.CancellationToken, folders);
+    private static Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> Aimed(
+        ReflectOwnedAim link)
+    {
+        var links = new InMemoryTreeLinks();
+
+        return (_, _) => Task.FromResult<EntityLinkAiming?>(new EntityLinkAiming(
+            MetadataSource.StashDb,
+            link,
+            new TreeAiming([], new TreeReconcileStep(links), links, (_, _, _) => AsyncEnumerable.Empty<string>()),
+            (_, _) => Task.FromResult(new SceneOnInstance(MissingSceneState.NotAdded, null)),
+            (_, _, _) => Task.FromResult(TreeRelocation.NothingToCompare),
+            (_, _) => Task.FromResult<WhisparrResponse?>(null),
+            (_, _, _) => Task.CompletedTask));
+    }
 
     private static Task<ReflectOwnedRun> RunAsync(
-        Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
-        CancellationToken ct,
-        params string[] folders)
-        => RunAsync(aiming, InstanceRoots.Of(), ct, folders);
+        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming)
+        => RunAsync(aiming, InstanceRoots.Of(), TestContext.Current.CancellationToken);
 
     private static async Task<ReflectOwnedRun> RunAsync(
-        Func<IServiceProvider, CancellationToken, Task<ReflectOwnedAim>> aiming,
+        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
         ReportedRootPort roots,
-        CancellationToken ct,
-        params string[] folders)
+        CancellationToken ct)
     {
         var services = new ServiceCollection();
         services.AddScoped<ICurrentPrincipalAccessor>(_ => FakePrincipalAccessor.WithPermissions());
-        services.AddScoped<IEntityFolderPort>(_ => new FixedFolders(folders));
         services.AddScoped(_ => roots);
-
-        // No library root is configured and nothing was linked, so these cases walk the library
-        // folders the case named rather than an entity's own folder.
-        services.AddScoped<ITreeLinkPort>(_ => new InMemoryTreeLinks());
-        services.AddScoped<IEntityIdentityPort>(_ => new StubEntityIdentities(MonitorIdentity.Unmatched));
-        services.AddScoped<ICoveLibraryPort>(_ => new RecordingLibrary(reached: true, []));
         await using var provider = services.BuildServiceProvider();
 
         return await ReflectOwnedJob.RunAsync(
-            WhisparrEntityKind.Studio, 7, provider.GetRequiredService<IServiceScopeFactory>(), aiming, ct);
-    }
-
-    private sealed class FixedFolders(string[] folders) : IEntityFolderPort
-    {
-        public async IAsyncEnumerable<string> FoldersFor(
-            WhisparrEntityKind kind,
-            int coveId,
-            [EnumeratorCancellation] CancellationToken ct)
-        {
-            foreach (var folder in folders)
-            {
-                ct.ThrowIfCancellationRequested();
-                yield return folder;
-            }
-
-            await Task.CompletedTask;
-        }
-
-        public Task<int> FilesUnderAsync(
-            WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
-            => throw new NotSupportedException("This case is about the folder loop.");
-
-        public Task<int> VideoFilesUnderAsync(int videoId, string coveRoot, CancellationToken ct)
-            => throw new NotSupportedException("This case is about the folder loop.");
+            WhisparrEntityKind.Studio,
+            7,
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            aiming,
+            null,
+            ct);
     }
 
     // An instance that answers nothing at all, so the roots it declares cannot be established.

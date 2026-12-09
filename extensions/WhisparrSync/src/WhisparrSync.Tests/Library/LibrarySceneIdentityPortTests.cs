@@ -1,4 +1,6 @@
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
@@ -67,7 +69,7 @@ public sealed class LibrarySceneIdentityPortTests
 
         var carried = new List<string>();
         await foreach (var row in host.LibraryScenes.SceneIdentitiesByFolder(
-            MetadataSource.StashDb, ["/library"], TestCt))
+            MetadataSource.StashDb, ["/library"], null, TestCt))
         {
             if (row.RemoteId is { } remoteId)
             {
@@ -95,7 +97,7 @@ public sealed class LibrarySceneIdentityPortTests
 
         var walked = new List<(string? Folder, string? RemoteId)>();
         await foreach (var row in host.LibraryScenes.SceneIdentitiesByFolder(
-            MetadataSource.StashDb, ["/m"], TestCt))
+            MetadataSource.StashDb, ["/m"], null, TestCt))
         {
             walked.Add((row.Folder, row.RemoteId));
         }
@@ -103,12 +105,64 @@ public sealed class LibrarySceneIdentityPortTests
         Assert.Equal([("/m/blacked", null), ("/m/Brazzers", FirstScene)], walked);
     }
 
+    // One entity's walk reaches its own scenes and folders and nothing of another entity sharing
+    // them. A scene with no file is not answered: there is no folder to link it from.
+    [Fact]
+    public async Task AStudiosWalkHoldsOnlyItsOwnScenesEachAtItsFirstFolder()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedStudioAsync(null, null);
+        var otherId = await host.SeedStudioAsync(null, null);
+        var owned = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(owned, "/library/b");
+        await host.SeedSceneFileAsync(owned, "/library/a");
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, ThirdScene);
+        await host.SeedStudioFileAsync(studioId, "/library/c");
+        var others = await host.SeedStudioSceneAsync(otherId, MonitorHost.StoredEndpoint, SecondScene);
+        await host.SeedSceneFileAsync(others, "/library/a");
+        await host.SeedSceneFileAsync(others, "/library/d");
+
+        Assert.Equal(
+            [("/library/a", FirstScene), ("/library/b", null), ("/library/c", null)],
+            await WalkedAsync(host, new MonitoredEntity(WhisparrEntityKind.Studio, studioId)));
+    }
+
+    [Fact]
+    public async Task APerformersWalkHoldsOnlyTheScenesTheyAppearIn()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var performerId = await host.SeedPerformerAsync(null, null);
+        var theirs = await host.SeedPerformerSceneAsync(
+            performerId, MonitorHost.StoredEndpoint, SecondScene);
+        await host.SeedSceneFileAsync(theirs, "/library/a");
+        var studios = await host.SeedStudioSceneAsync(
+            await host.SeedStudioAsync(null, null), MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(studios, "/library/a");
+
+        Assert.Equal(
+            [("/library/a", SecondScene)],
+            await WalkedAsync(host, new MonitoredEntity(WhisparrEntityKind.Performer, performerId)));
+    }
+
+    private static async Task<List<(string? Folder, string? RemoteId)>> WalkedAsync(
+        MonitorHost host, MonitoredEntity within)
+    {
+        var walked = new List<(string? Folder, string? RemoteId)>();
+        await foreach (var row in host.LibraryScenes.SceneIdentitiesByFolder(
+            MetadataSource.StashDb, [], within, TestCt))
+        {
+            walked.Add((row.Folder, row.RemoteId));
+        }
+
+        return walked;
+    }
+
     private static async Task<IReadOnlyList<string>> FoldersAsync(
         MonitorHost host, IReadOnlyList<string> rootOrder)
     {
         var folders = new List<string>();
         await foreach (var row in host.LibraryScenes.SceneIdentitiesByFolder(
-            MetadataSource.StashDb, rootOrder, TestCt))
+            MetadataSource.StashDb, rootOrder, null, TestCt))
         {
             if (row.Folder is { } folder && !folders.Contains(folder, StringComparer.Ordinal))
             {

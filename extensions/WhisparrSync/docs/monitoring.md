@@ -148,6 +148,13 @@ own library folders, and tells Whisparr the entry lives there. Nothing is copied
 is renamed, and none of your files move. [Link the files you already own](./linking.md) has what
 appears in those folders and what Whisparr's own file list shows afterwards.
 
+It hands over only the scenes Whisparr already holds, and never adds one, so the scope you chose
+stays in force. Cove finds each scene by its identifier in the metadata source Whisparr uses, moves
+Whisparr's entry into that scene's folder, and records the files there against that entry. While
+Whisparr is still reading the entity's catalogue, the run waits for that read to finish first.
+[What a run tells you](./linking.md#what-a-run-tells-you) has the lines a run states when it waits
+or leaves files out.
+
 **It runs by itself when you turn monitoring on**, so turning monitoring on is one press and no
 dialog. Press the item to run it again at any time. Monitoring a whole selection runs it too, once
 per entity, on the same two conditions and inside the selection's own background job. When the run
@@ -161,8 +168,8 @@ Before anything is sent, Cove reads two Whisparr settings: its hard-link setting
 renames what it takes in. Both live under Whisparr's **Settings → Media Management**, and a fresh
 Whisparr has hard links on and renaming off.
 
-- With hard links **on** and renaming **off**, Whisparr is asked to take the files in, one of the
-  entity's folders at a time.
+- With hard links **on** and renaming **off**, Whisparr is asked to take the files in, one scene
+  at a time.
 - With the hard-link setting **off**, nothing is sent. Every matched file would otherwise be copied
   in full and use disk twice, and Whisparr offers no mode that only links.
 - With renaming **on**, nothing is sent either. Whisparr moves what it takes in out of the folder it
@@ -297,7 +304,8 @@ An accepted request that left the entity unmonitored counts as failed.
 
 **Monitoring a selection also links the files Cove already holds**, for every entity in it, on the
 same two conditions [Reflect owned](#reflect-owned) states: Cove reads both settings once for the
-whole run, and links nothing while either of them refuses.
+whole run, and links nothing while either of them refuses. Each entity waits, as Reflect owned does,
+while Whisparr is still reading its catalogue.
 
 **The job list does not tell you whether anything was linked.** Cove computes a run's closing line
 from the per-entity counts alone, so the line Whisparr Sync composes about the linking step never

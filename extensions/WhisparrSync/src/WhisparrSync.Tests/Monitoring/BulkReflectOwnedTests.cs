@@ -9,29 +9,25 @@ public sealed class BulkReflectOwnedTests
 {
     private const string Studios = "studios";
 
-    private const string Attachable = """
-        [{"path":"/library/one/scene.mp4","folderName":"one",
-          "quality":{"quality":{"id":7}},"languages":[{"id":1}],"movie":{"id":31}}]
-        """;
-
     // The hard-link setting belongs to the Whisparr instance, not to an entity, so the selection
     // reads it once.
     [Fact]
-    public async Task AThreeStudioSelectionLinksEachStudiosOwnFoldersReadsTheSettingOnceAndReportsTheLinkWorkApart()
+    public async Task AThreeStudioSelectionLinksEachStudiosOwnScenesReadsTheSettingOnceAndReportsTheLinkWorkApart()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Equal(seeded.Folders, FoldersRead(host));
+        Assert.Equal(seeded.Scenes, host.Client.SceneStatuses);
         Assert.Single(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.ReadHardlinkSettingAsync));
-        Assert.Equal((1d, "3 applied, 0 refused. 3 recorded by Whisparr, 0 refused."), Assert.Single(progress.Reports));
+        Assert.Equal(
+            (1d, "3 applied, 0 refused. 3 given a folder of their own, 3 linked, 3 recorded by Whisparr, 0 refused."),
+            Assert.Single(progress.Reports));
     }
 
     // A skipped link step is a condition of a step the caller did not ask for, so the monitor the
@@ -48,7 +44,7 @@ public sealed class BulkReflectOwnedTests
         await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Empty(FoldersRead(host));
+        Assert.Empty(host.Client.SceneStatuses);
         Assert.DoesNotContain(
             host.Client.Verbs, verb => verb == nameof(IWhisparrClient.AttachOwnedFilesAsync));
         Assert.Equal(
@@ -63,15 +59,14 @@ public sealed class BulkReflectOwnedTests
     public async Task AnEntityWhoseMonitorWasRefusedHasNoLinkStepRunForIt()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
         var seeded = await SeedAsync(host, 1);
         var unidentified = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(unidentified, "/library/unidentified");
+        await host.SeedStudioFileAsync(unidentified, "/config/library/unidentified");
 
         await host.PostBulkAsync(Studios, "monitor", [.. seeded.Ids, unidentified]);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
-        Assert.Equal(seeded.Folders, FoldersRead(host));
+        Assert.Equal(seeded.Scenes, host.Client.SceneStatuses);
     }
 
     [Fact]
@@ -89,7 +84,7 @@ public sealed class BulkReflectOwnedTests
             host.Client.Verbs,
             verb => verb
                 is nameof(IWhisparrClient.ReadHardlinkSettingAsync)
-                or nameof(IWhisparrClient.ListImportableFilesAsync)
+                or nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)
                 or nameof(IWhisparrClient.AttachOwnedFilesAsync));
         Assert.Equal((1d, "2 applied, 0 refused."), Assert.Single(progress.Reports));
     }
@@ -99,7 +94,6 @@ public sealed class BulkReflectOwnedTests
     public async Task AStoppedSelectionKeepsWhatItLinkedAndReachesNoLaterEntity()
     {
         await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"));
         var seeded = await SeedAsync(host, 3);
         var kept = new RecordingJobProgress();
         using var stopping = new CancellationTokenSource();
@@ -112,49 +106,44 @@ public sealed class BulkReflectOwnedTests
             () => host.Jobs.RunLastAsync(
                 new StoppingWhenUnitStarts(kept, Unit(seeded.Ids[1]), stopping), stopping.Token));
 
-        var read = FoldersRead(host);
-        Assert.Contains(seeded.Folders[0], read);
-        Assert.DoesNotContain(seeded.Folders[2], read);
+        Assert.Contains(seeded.Scenes[0], host.Client.SceneStatuses);
+        Assert.DoesNotContain(seeded.Scenes[2], host.Client.SceneStatuses);
         Assert.Contains(", then stopped", Assert.Single(kept.Reports).SubTask);
     }
 
     private static async Task<MonitorHost> LinkingHost()
     {
         var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/config/library" }] });
         host.Client
             .AnsweringThatLinkingLinksInPlace()
             .AnsweringThatNamesAreLeftAlone()
-            .Answering(
-                nameof(IWhisparrClient.ListImportableFilesAsync),
-                RecordingWhisparrClient.Json(200, Attachable));
+            .AnsweringThatScenesAreHeldElsewhere();
         return host;
     }
 
-    private static async Task<(int[] Ids, string[] Folders)> SeedAsync(MonitorHost host, int count)
+    // Each studio with one identified scene of its own, in a folder of its own.
+    private static async Task<(int[] Ids, string[] Scenes)> SeedAsync(MonitorHost host, int count)
     {
         var ids = new List<int>(count);
-        var folders = new List<string>(count);
+        var scenes = new List<string>(count);
 
         for (var seeded = 0; seeded < count; seeded++)
         {
             var studio = await host.SeedStudioAsync(
                 MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-            var folder = string.Create(CultureInfo.InvariantCulture, $"/library/studio-{seeded}");
-            await host.SeedStudioFileAsync(studio, folder);
+            var scene = string.Create(
+                CultureInfo.InvariantCulture, $"00000000-0000-4000-8000-{seeded:D12}");
+            var videoId = await host.SeedStudioSceneAsync(studio, MonitorHost.StoredEndpoint, scene);
+            await host.SeedSceneFileAsync(
+                videoId, string.Create(CultureInfo.InvariantCulture, $"/config/library/studio-{seeded}"));
             ids.Add(studio);
-            folders.Add(folder);
+            scenes.Add(scene);
         }
 
         await host.ShareTheLibraryMountAsync();
-        return ([.. ids], [.. folders]);
+        return ([.. ids], [.. scenes]);
     }
-
-    private static string[] FoldersRead(MonitorHost host)
-        => [.. host.Client.Acting
-            .Where(call => call.Verb == nameof(IWhisparrClient.ListImportableFilesAsync))
-            .Select(call => call.Folder)
-            .OfType<string>()];
 
     private static string Unit(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
 
