@@ -1,12 +1,5 @@
-// The catalogue toolbar driven in a real containerized host.
-//
-// The unit tests for this toolbar run in a node environment and render no
-// `.tsx`, so every claim about typing, focus, keyboard and the address bar is unproven until a real
-// browser makes it. This spec is where those claims are settled.
-//
-// The `.ui` suffix is what this file earns by driving every control below is driven against responses this file serves itself, so
-// against responses it serves itself. Without it the filename claims coverage the file does not
-// hold, and only opening it says otherwise.
+// The catalogue toolbar in a real browser against a containerized host: typing, focus, keyboard and
+// the address bar. Every control is driven against responses this spec serves itself.
 //
 // What it needs: one Cove installation and an installed extension, and nothing else: the search
 // field and Refresh are drawn before any page has answered, so no Whisparr instance and no provider
