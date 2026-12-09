@@ -10,8 +10,9 @@ public sealed class SceneExclusionReadingTests
     private const string FixtureName = "whisparr-v5-5.0.0.320-exclusions.json";
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    // The instance narrows this route by no parameter. A filter key and a bare foreign id each
-    // answer the whole list under a success, and a foreign id as a further segment is a not-found.
+    // The route narrows by one stash id at most, so a batch has no filter to send. A foreign id key,
+    // a type key and the paged filter each answer the whole list, and a foreign id as a further
+    // segment is a not-found.
     [Fact]
     public async Task TheComposedRequestCarriesNoQueryStringAtAll()
     {

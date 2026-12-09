@@ -304,7 +304,8 @@ internal sealed class MissingPagePlanner(
             return SceneExclusionReading.Naming(new HashSet<string>(StringComparer.Ordinal));
         }
 
-        // The instance narrows its exclusion list by no parameter, so the read is the whole list.
+        // The instance narrows its exclusion list by one identifier at most, so a page reads the
+        // whole list.
         // It is consumed as it arrives and each row is reduced to whether it names one of this
         // page's own identifiers, so nothing kept here grows with what the instance holds.
         return await context.Instance
