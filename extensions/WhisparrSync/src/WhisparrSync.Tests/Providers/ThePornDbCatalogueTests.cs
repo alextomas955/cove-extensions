@@ -109,7 +109,8 @@ public sealed class ThePornDbCatalogueTests
         Assert.Single(handler.Requests);
     }
 
-    // A rate limit and a gateway failure are passing, so each takes a second attempt.
+    // A rate limit and a gateway failure are passing, so each takes a second attempt. The body is
+    // the one ThePornDB serves with its rate limit, and it carries a message member.
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests)]
     [InlineData(HttpStatusCode.RequestTimeout)]
@@ -117,7 +118,7 @@ public sealed class ThePornDbCatalogueTests
     [InlineData(HttpStatusCode.ServiceUnavailable)]
     public async Task ASizeReadOverAPassingFailureIsSentTwice(HttpStatusCode status)
     {
-        var (catalogue, handler) = CatalogueOver(status, "{}");
+        var (catalogue, handler) = CatalogueOver(status, """{"message":"Too Many Attempts."}""");
 
         Assert.Null(await catalogue.ReadCatalogueSizeAsync(TagPage(), TestCt));
         Assert.Equal(2, handler.Requests.Count);
