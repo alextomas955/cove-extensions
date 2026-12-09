@@ -384,9 +384,13 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
     private ProviderSend Parse(string answered, bool wasSuccess, HttpStatusCode status)
     {
-        // A status the provider stated is its own answer whatever the body says, so an unreadable
-        // body under one is still not worth another attempt.
-        var undecided = wasSuccess ? ProviderSend.Nothing : ProviderSend.From(status);
+        // A failure status is the provider's own answer whatever the body says. ThePornDB puts a
+        // message member under its rate limit too, so reading the body first refuses a passing
+        // failure.
+        if (!wasSuccess)
+        {
+            return ProviderSend.From(status);
+        }
 
         JsonDocument parsed;
         try
@@ -396,7 +400,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         catch (JsonException)
         {
             WhisparrSyncLog.ProviderAnswerNotJson(_log, ProviderName);
-            return undecided;
+            return ProviderSend.Nothing;
         }
 
         using (parsed)
@@ -404,7 +408,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             var root = parsed.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return undecided;
+                return ProviderSend.Nothing;
             }
 
             if (root.TryGetProperty("errors", out _) || root.TryGetProperty("message", out _))
@@ -413,9 +417,9 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
                 return ProviderSend.Refused;
             }
 
-            return wasSuccess && root.TryGetProperty("data", out _)
+            return root.TryGetProperty("data", out _)
                 ? ProviderSend.Carrying(root.Clone())
-                : undecided;
+                : ProviderSend.Nothing;
         }
     }
 }
