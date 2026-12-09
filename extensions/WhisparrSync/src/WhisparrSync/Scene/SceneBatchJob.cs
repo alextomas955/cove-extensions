@@ -2,7 +2,6 @@ using System.Globalization;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Scene;
 
@@ -35,7 +34,7 @@ public static class SceneBatchJob
     internal static async Task<SceneBatchRun> RunAsync(
         IReadOnlyList<int> coveIds,
         IServiceScopeFactory scopes,
-        MonitoringBulkJob.AllowedSelection reach,
+        SelectionRun.AllowedSelection reach,
         Func<IServiceProvider, int, CancellationToken, Task<SceneRefusalKind>> act,
         IJobProgress progress,
         CancellationToken ct)
@@ -56,7 +55,7 @@ public static class SceneBatchJob
         var alreadyInThatState = 0;
         var refused = 0;
 
-        var completed = await MonitoringBulkJob.RunSelectionAsync(
+        var completed = await SelectionRun.RunAsync(
                 selected,
                 scopes,
                 reach,

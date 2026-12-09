@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
@@ -17,16 +16,6 @@ public static class MonitoringBulkJob
 {
     public const string JobId = "monitoring-bulk";
 
-    /// <summary>The subset of a deduplicated selection the account that asked may read.</summary>
-    /// <remarks>
-    /// The per-entity work runs as System, because Cove's per-principal filters answer an anonymous
-    /// reader with zero rows and no error, which on this path reports every entity as carrying no
-    /// identity. So the caller's own reach is decided here, before the elevation buys anything, and
-    /// against the principal the request carried rather than the ambient one.
-    /// </remarks>
-    internal delegate Task<IReadOnlyList<int>> AllowedSelection(
-        IServiceProvider services, IReadOnlyList<int> coveIds, CancellationToken ct);
-
     // Deduplicated before any per-id work: a selection can carry one entity twice, and acting twice
     // issues two adds.
     // A stop classifies as cancelled, not failed. The host stops a job by cancelling its token, so a
@@ -34,7 +23,7 @@ public static class MonitoringBulkJob
     internal static async Task<MonitorBulkRun> RunAsync(
         IReadOnlyList<int> entityIds,
         IServiceScopeFactory scopes,
-        AllowedSelection reach,
+        SelectionRun.AllowedSelection reach,
         Func<IServiceProvider, int, CancellationToken, Task<MonitorRefusalKind>> act,
         IJobProgress progress,
         CancellationToken ct)
@@ -53,7 +42,7 @@ public static class MonitoringBulkJob
 
         var outcomes = new List<MonitorBulkOutcome>(selected.Count);
 
-        var completed = await RunSelectionAsync(
+        var completed = await SelectionRun.RunAsync(
                 selected,
                 scopes,
                 reach,
@@ -71,50 +60,6 @@ public static class MonitoringBulkJob
         return completed ? MonitorBulkRun.Completed(outcomes) : MonitorBulkRun.Cancelled(outcomes);
     }
 
-    // The per-id loop a deduplicated selection runs through, under System. An id outside the
-    // caller's reach is answered with unreached and never acted on. Settle takes each answer and
-    // says how its unit closes. Each refusal enum declares None first, as its zero, and None is the
-    // one answer that carries no message onto its unit. Answers false where a stop ended the run
-    // part way.
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-        Justification = "Each parameter is a part the two selection runs differ in or hand through.")]
-    internal static Task<bool> RunSelectionAsync<TRefusal>(
-        IReadOnlyList<int> selected,
-        IServiceScopeFactory scopes,
-        AllowedSelection reach,
-        Func<IServiceProvider, int, CancellationToken, Task<TRefusal>> act,
-        TRefusal unreached,
-        Func<int, TRefusal, JobUnitOutcome> settle,
-        IJobProgress progress,
-        CancellationToken ct)
-        where TRefusal : struct, Enum
-        => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
-        {
-            try
-            {
-                var allowed = await AllowedAsync(reach, services, selected, ct).ConfigureAwait(false);
-
-                foreach (var coveId in selected)
-                {
-                    ct.ThrowIfCancellationRequested();
-
-                    using var unit = progress.StartUnit(UnitOf(coveId));
-                    var refusal = allowed.Contains(coveId)
-                        ? await act(services, coveId, ct).ConfigureAwait(false)
-                        : unreached;
-                    unit.Complete(
-                        settle(coveId, refusal),
-                        refusal.Equals(default(TRefusal)) ? null : refusal.ToString());
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return false;
-            }
-
-            return true;
-        });
-
     // A null EntityId means the entity cannot be named on the instance at all.
     internal sealed record MonitorBulkAim(int? EntityId, MonitorRefusalKind Refusal);
 
@@ -126,7 +71,7 @@ public static class MonitoringBulkJob
     internal static async Task<MonitorBulkRun> RunOneCallAsync(
         IReadOnlyList<int> entityIds,
         IServiceScopeFactory scopes,
-        AllowedSelection reach,
+        SelectionRun.AllowedSelection reach,
         Func<IServiceProvider, int, CancellationToken, Task<MonitorBulkAim>> aim,
         Func<IServiceProvider, IReadOnlyList<int>, CancellationToken, Task<MonitorRefusalKind>> act,
         IJobProgress progress,
@@ -153,13 +98,13 @@ public static class MonitoringBulkJob
 
             try
             {
-                var allowed = await AllowedAsync(reach, services, selected, ct).ConfigureAwait(false);
+                var allowed = await SelectionRun.AllowedAsync(reach, services, selected, ct).ConfigureAwait(false);
 
                 foreach (var coveId in selected)
                 {
                     ct.ThrowIfCancellationRequested();
 
-                    var unit = progress.StartUnit(UnitOf(coveId));
+                    var unit = progress.StartUnit(SelectionRun.UnitOf(coveId));
                     if (!allowed.Contains(coveId))
                     {
                         outcomes.Add(new MonitorBulkOutcome(
@@ -206,13 +151,6 @@ public static class MonitoringBulkJob
             }
         }).ConfigureAwait(false);
     }
-
-    private static async Task<HashSet<int>> AllowedAsync(
-        AllowedSelection reach,
-        IServiceProvider services,
-        IReadOnlyList<int> selected,
-        CancellationToken ct)
-        => [.. await reach(services, selected, ct).ConfigureAwait(false)];
 
     private static void Close(IJobUnit unit, MonitorRefusalKind refusal)
     {
@@ -282,5 +220,4 @@ public static class MonitoringBulkJob
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
         };
 
-    private static string UnitOf(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
 }
