@@ -91,7 +91,8 @@ internal static class SceneRowProjector
     internal static string? TextIn(JsonElement holder, string member)
         => holder.TryGetProperty(member, out var named)
             && named.ValueKind == JsonValueKind.String
-            && named.GetString() is { Length: > 0 } held
+            && named.GetString() is { } held
+            && !string.IsNullOrWhiteSpace(held)
                 ? held
                 : null;
 
