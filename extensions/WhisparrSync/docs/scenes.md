@@ -142,8 +142,9 @@ Cove does not explain why. Your Whisparr's own screens do.
 
 ## What one tab open costs
 
-**Three requests to your Whisparr, each time you open the tab.** One for the scene, one for your
-Whisparr's exclusion list, and one for the quality profile the scene names. Nothing is cached, so the
+**Three requests to your Whisparr, each time you open the tab.** One for the scene, one that asks
+whether the scene is on your Whisparr's exclusion list, and one for the quality profile the scene
+names. Nothing is cached, so the
 facts are always the ones your instance holds now and leaving the tab and coming back asks again.
 
 The cutoff is the reason for the profile request: your Whisparr states the cutoff on the profile

@@ -271,8 +271,8 @@ public interface IWhisparrClient
     /// The removing route addresses an exclusion by the exclusion row's own identifier, while the
     /// reduce above answers scene identifiers.
     /// <para>
-    /// One request, read as it arrives, stopping at the first row naming the scene. Nothing is
-    /// retained between rows, so this holds one identifier whatever the instance's list holds.
+    /// One request, filtered by the instance to the rows naming the scene, so its cost does not grow
+    /// with the list. The instance matches the identifier exactly, as its own exclusion check does.
     /// </para>
     /// <para>
     /// A read that did not complete is held apart from a list naming no exclusion: one claims nothing

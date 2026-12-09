@@ -1,10 +1,11 @@
 using System.Text.Json;
+using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// The scenes this instance has been told never to acquire. Every read here is the whole list,
-// consumed row by row and dropped.
+// The scenes this instance has been told never to acquire. A batch reads the whole list, consumed
+// row by row and dropped. One scene is asked for by its identifier.
 internal sealed partial class WhisparrInstance
 {
     private static readonly JsonSerializerOptions ExclusionRowShape = new(JsonSerializerDefaults.Web);
@@ -54,53 +55,57 @@ internal sealed partial class WhisparrInstance
                 {
                     excluded.Add(asAsked);
                 }
-
-                return true;
             },
             ct).ConfigureAwait(false);
 
         return read ? SceneExclusionReading.Naming(excluded) : SceneExclusionReading.DidNotComplete;
     }
 
+    // The instance filters this route on the stash id key, matched exactly against each row's
+    // foreign id in whichever source it reads, and answers a one-row array or an empty one. Its own
+    // exclusion check matches exactly too, so no other spelling would stop an add.
     public async Task<SceneExclusionLookup> FindSceneExclusionAsync(
         string foreignId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
 
-        int? named = null;
-        var read = await OverExclusionRowsAsync(
-            row =>
-            {
-                // Compared without regard to case, as the reduce above keys. A non-positive
-                // identifier is no address the removing route could take, so such a row is skipped.
-                if (row.Id >= 1
-                    && string.Equals(row.ForeignId, foreignId, StringComparison.OrdinalIgnoreCase))
-                {
-                    named = row.Id;
-                    return false;
-                }
+        var answered = await GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IImportListExclusionApi>().GetExclusionsAsync(
+                    stashId: Named(foreignId), cancellationToken: ct))
+            .ConfigureAwait(false);
 
-                return true;
-            },
-            ct).ConfigureAwait(false);
-
-        if (!read)
+        if (answered.Outcome() is not MonitorRefusalKind.None)
         {
+            WhisparrSyncLog.ExclusionsReadContained(
+                log, $"answered {answered.StatusCode}", binding.BaseAddress.Host);
             return SceneExclusionLookup.DidNotComplete;
         }
 
-        return named is { } exclusionId
-            ? SceneExclusionLookup.At(exclusionId)
+        List<ExclusionRow?>? rows;
+        try
+        {
+            rows = JsonSerializer.Deserialize<List<ExclusionRow?>>(answered.Body, ExclusionRowShape);
+        }
+        catch (JsonException failure)
+        {
+            WhisparrSyncLog.ExclusionsReadContained(
+                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
+            return SceneExclusionLookup.DidNotComplete;
+        }
+
+        // A non-positive identifier is no address the removing route could take.
+        return rows?.FirstOrDefault(row => row is { Id: >= 1 }) is { } row
+            ? SceneExclusionLookup.At(row.Id)
             : SceneExclusionLookup.NamesNoExclusion;
     }
 
-    // Reads the exclusion list row by row until visit answers false, and answers whether a whole
-    // answer arrived and could be read.
+    // Reads the whole exclusion list row by row, and answers whether a whole answer arrived and
+    // could be read.
     //
     // The whole list is read: the reduce asks about a batch of identifiers at once, which no single
     // filter value on the route expresses. The answer is read as it arrives and each row is dropped
     // before the next, so nothing here grows with what the instance holds.
-    private async Task<bool> OverExclusionRowsAsync(Func<ExclusionRow, bool> visit, CancellationToken ct)
+    private async Task<bool> OverExclusionRowsAsync(Action<ExclusionRow> visit, CancellationToken ct)
     {
         try
         {
@@ -123,7 +128,7 @@ internal sealed partial class WhisparrInstance
     }
 
     private async Task<bool> VisitRowsAsync(
-        HttpResponseMessage response, Func<ExclusionRow, bool> visit, CancellationToken ct)
+        HttpResponseMessage response, Action<ExclusionRow> visit, CancellationToken ct)
     {
         if (!response.IsSuccessStatusCode)
         {
@@ -142,9 +147,9 @@ internal sealed partial class WhisparrInstance
 
             await foreach (var row in rows.ConfigureAwait(false))
             {
-                if (row is not null && !visit(row))
+                if (row is not null)
                 {
-                    break;
+                    visit(row);
                 }
             }
         }
