@@ -48,16 +48,21 @@ public sealed class CallbackOutboundPairTests : IDisposable
     }
 
     // The row is the only source of the address. The stored blob names one here, so a registration
-    // that still consulted it would present this row's secret to that instance.
-    [Fact]
-    public async Task ARowCarryingNoAddressRegistersNothing()
+    // that still consulted it would present this row's secret to that instance. The answer names
+    // the setting the row lacked.
+    [Theory]
+    [InlineData("", MovedKey, ConnectionSetting.Address)]
+    [InlineData(MovedAddress, "", ConnectionSetting.ApiKey)]
+    public async Task ARowMissingASettingRegistersNothingAndNamesTheSetting(
+        string address, string apiKey, ConnectionSetting missing)
     {
         var instance = new Instance();
-        _tables.Holding("", MovedKey);
+        _tables.Holding(address, apiKey);
 
-        await RegisterCallbackAsync(instance);
+        var answered = await RegisterCallbackAsync(instance);
 
         Assert.Empty(instance.Client.Verbs);
+        Assert.Equal(missing, answered.MissingSetting);
     }
 
     [Fact]
