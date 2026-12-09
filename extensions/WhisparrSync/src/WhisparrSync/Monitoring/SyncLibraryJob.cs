@@ -295,7 +295,7 @@ public static class SyncLibraryJob
         }
 
         private bool UnderAnUnreachableRoot(string folder)
-            => library.OutOfReach.Any(root => PathCandidateGuard.TailBelow(folder, root) is not null);
+            => library.OutOfReach.Any(root => PathCandidateGuard.IsAtOrBelow(folder, root));
 
         // One folder, as the walk leaves it. The declared roots were read once for the whole walk rather
         // than once per folder. The files are the ones
