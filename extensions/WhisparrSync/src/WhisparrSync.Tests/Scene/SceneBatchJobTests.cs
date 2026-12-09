@@ -202,7 +202,7 @@ public sealed class SceneBatchJobTests
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Excluded.Add(SceneId);
+        host.Client.Excluded[SceneId] = 1;
         var coveId = await SeedSceneAsync(host, row);
 
         await EnqueueAsync(host, verb, coveId);

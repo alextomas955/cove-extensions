@@ -533,7 +533,7 @@ public sealed class MissingPagePlannerTests
     {
         var instance = InstanceListing(ScenesNamed("a", "b", "c"));
         var planner = PlannerOver();
-        instance.Excluded.Add("b");
+        instance.Excluded["b"] = 1;
         var context = Context(instance);
 
         var view = await planner.PlanAsync(Request(), context, NullLogger.Instance, TestCt);

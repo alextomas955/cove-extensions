@@ -108,7 +108,7 @@ public sealed class LibraryStatusPortTests
     public async Task AnExcludedSceneCarriesTheExclusionBesideAnAbsence()
     {
         var instance = new RecordingWhisparrClient();
-        instance.Excluded.Add(SceneIdentifier(1));
+        instance.Excluded[SceneIdentifier(1)] = 1;
 
         var readings = await ReadScenesAsync(instance, SceneIdentities(1));
 
@@ -121,7 +121,7 @@ public sealed class LibraryStatusPortTests
     public async Task ADroppedSceneBatchLeavesEveryCardUnestablished()
     {
         var instance = new RecordingWhisparrClient();
-        instance.Excluded.Add(SceneIdentifier(2));
+        instance.Excluded[SceneIdentifier(2)] = 1;
         instance.Unreachable.Add(nameof(IWhisparrClient.ReadHeldSceneCardsAsync));
 
         var answered = await new LibraryStatusPort(Nothing, NullLogger<LibraryStatusPort>.Instance)

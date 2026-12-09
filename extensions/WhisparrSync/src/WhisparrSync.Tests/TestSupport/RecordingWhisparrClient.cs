@@ -63,7 +63,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public List<IReadOnlyCollection<string>> ExclusionReads { get; } = [];
 
-    public HashSet<string> Excluded { get; } = new(StringComparer.Ordinal);
+    // The scenes on the instance's exclusion list, each with its exclusion row's own id. Both the
+    // batch read and the single lookup answer from this one list.
+    public Dictionary<string, int> Excluded { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The exclusion list answers as one that did not arrive whole.</summary>
     public bool ExclusionListDoesNotArrive { get; set; }
@@ -84,8 +86,6 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         = new(StringComparer.OrdinalIgnoreCase);
 
     public List<string> ExclusionLookups { get; } = [];
-
-    public Dictionary<string, int> ExclusionIdByScene { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The exclusion lookup answers as one that did not arrive whole.</summary>
     public bool ExclusionLookupDoesNotArrive { get; set; }
@@ -376,7 +376,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
             ExclusionListDoesNotArrive
                 ? SceneExclusionReading.DidNotComplete
                 : SceneExclusionReading.Naming(
-                    providerSceneIds.Where(Excluded.Contains).ToHashSet(StringComparer.Ordinal)));
+                    providerSceneIds.Where(Excluded.ContainsKey).ToHashSet(StringComparer.Ordinal)));
     }
 
     public Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
@@ -439,7 +439,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         }
 
         return Task.FromResult(
-            ExclusionIdByScene.TryGetValue(foreignId, out var exclusionId)
+            Excluded.TryGetValue(foreignId, out var exclusionId)
                 ? SceneExclusionLookup.At(exclusionId)
                 : SceneExclusionLookup.NamesNoExclusion);
     }

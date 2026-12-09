@@ -148,7 +148,7 @@ public sealed class LibraryStatusRouteTests
     public async Task AnExcludedSceneIsNotReportedAsAnAbsence()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Excluded.Add(FirstScene);
+        host.Client.Excluded[FirstScene] = 1;
         host.Client.Answering(
             nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(404, ""));
         var videoId = await host.SeedStudioSceneAsync(
