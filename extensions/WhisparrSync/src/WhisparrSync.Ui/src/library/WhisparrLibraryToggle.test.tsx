@@ -2,7 +2,7 @@
 // The control carries no visible label, so its `aria-label` and hover text are the only name it
 // has.
 //
-// The host's authenticated request is mocked because it resolves only inside a consuming bundle.
+// The host module is replaced by the scripted stand-in, because only a running host serves it.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
