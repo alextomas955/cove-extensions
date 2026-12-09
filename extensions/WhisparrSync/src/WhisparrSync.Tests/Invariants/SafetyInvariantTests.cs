@@ -364,7 +364,10 @@ public sealed class SafetyInvariantTests
     {
         var scenes = PageOfScenes(40);
         var instance = Listing(scenes);
-        instance.Excluded.UnionWith(scenes.Skip(owned).Take(excluded));
+        foreach (var scene in scenes.Skip(owned).Take(excluded))
+        {
+            instance.Excluded[scene] = 1;
+        }
 
         var view = await DeriveAsync(scenes, [.. scenes.Take(owned)], instance);
 
