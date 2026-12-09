@@ -203,7 +203,7 @@ Cove decides the reason in this order and shows one reason, not several.
 | Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.         | Your Whisparr looks entities up by one metadata source, StashDB or ThePornDB, and the message names it. Cove holds no link from that source for this entity. A link from the other source does not count. |
 | This studio has more than one StashDB link, naming different studios. Keep the right one and remove the others, on its page in Cove. | Cove holds two links from the source your Whisparr uses naming different entities, so neither can be chosen. The message names the source.                                                                |
 | Your account can't see this studio, so Cove left it alone.                                                                           | Your Cove account has no access to this entity, so nothing was sent to Whisparr for it.                                                                                                                   |
-| Cove could not read what Whisparr monitors for this.                                                                                 | The read failed. The button says so rather than falling back to its unmonitored appearance, because not knowing is a different fact from Whisparr monitoring nothing.                                     |
+| Couldn't read this from Whisparr.                                                                                                    | The read failed. The button says so rather than falling back to its unmonitored appearance, because not knowing is a different fact from Whisparr monitoring nothing.                                     |
 | Waiting for Whisparr to answer the last thing you asked for.                                                                         | A gesture is still on its way. Every item is disabled until it settles.                                                                                                                                   |
 
 ### What a refused press states
@@ -216,19 +216,20 @@ control.
 The five reasons above are the first kind. They are read when the page opens, so the control is
 already disabled and already carrying its reason before you press anything.
 
-Six more reasons are the second kind. Each of them is one attempt not finishing rather than the
+Seven more reasons are the second kind. Each of them is one attempt not finishing rather than the
 entity being unmonitorable, so the control stays pressable and fixing the instance and pressing
-again is the whole remedy. Five of the six change nothing: nothing is sent, and no background job
+again is the whole remedy. Six of the seven change nothing: nothing is sent, and no background job
 starts. The sixth is the one exception, and it says so.
 
-| What was refused                                         | What you see                                                                                                                             |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Whisparr offers no quality profile                       | Whisparr offers no quality profile, so nothing was sent. Add one in Whisparr and try again.                                              |
-| Whisparr offers no root folder                           | Whisparr offers no root folder, so nothing was sent. Add one in Whisparr and try again.                                                  |
-| Whisparr answered and declined, or could not be reached  | Whisparr would not do this. Nothing here was changed.                                                                                    |
-| Whisparr no longer holds the entry                       | Whisparr no longer holds this entry, so there was nothing to act on. Reload the page for its current state.                              |
-| Whisparr's answer was larger than the extension can read | Whisparr's answer was larger than this extension reads at once. Your Whisparr answered correctly. Reload the page for its current state. |
-| Whisparr took the change and does not report it          | Whisparr accepted the change but does not report it. Reload the page for its current state.                                              |
+| What was refused                                          | What you see                                                                        |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Whisparr offers no quality profile                        | Whisparr has no quality profile. Add one there and try again.                       |
+| Whisparr offers no root folder                            | Whisparr has no root folder. Add one there and try again.                           |
+| Whisparr answered and declined, or could not be reached   | Whisparr would not do this. Nothing here was changed.                               |
+| Whisparr no longer holds the entry                        | Whisparr no longer holds this. Reload for its current state.                        |
+| Whisparr's answer was larger than the extension can read  | Whisparr's answer was too large to read. Reload for its current state.              |
+| Whisparr took the change and does not report it           | Whisparr took the change but doesn't report it. Reload for its current state.       |
+| Cove has no agreed Whisparr folder for the entity's files | Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page. |
 
 Cove reads the quality profile before the root folder, so an instance offering neither names the
 quality profile.
@@ -251,6 +252,10 @@ does not show the change: the request was sent and accepted, so what Whisparr no
 rather than unchanged. Reload the page to see the state Whisparr reports now. In a selection's
 background run the same entity counts as failed, for the same reason: nothing establishes that it is
 monitored.
+
+The seventh arrives on a press that adds. The entity's files sit in a Cove library folder that is
+not matched to one of your Whisparr's root folders, so Cove cannot say where Whisparr should keep
+them. Match the folder on the settings page and press again.
 
 This applies to monitoring, unmonitoring and changing a scope as much as to the three items above.
 

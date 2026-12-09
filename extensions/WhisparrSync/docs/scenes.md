@@ -110,24 +110,24 @@ reader, and the reason is the second half of the control's name. Cove gives one 
 
 | What you read                                                                                                   | When                                                  |
 | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Whisparr already holds this scene, so there is nothing to add.                                                  | On Add, once your Whisparr holds the scene.           |
-| Whisparr has no entry for this scene, so there is nothing to monitor. Add it first.                             | On Monitor, while your Whisparr has no entry.         |
-| Whisparr has no entry for this scene, so there is nothing to search for. Add it first.                          | On Search now, while your Whisparr has no entry.      |
+| Whisparr already holds this scene.                                                                              | On Add, once your Whisparr holds the scene.           |
+| Add this to Whisparr before monitoring it.                                                                      | On Monitor, while your Whisparr has no entry.         |
+| Add this to Whisparr before searching for it.                                                                   | On Search now, while your Whisparr has no entry.      |
 | This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene. |
-| Cove could not read what Whisparr monitors for this. That is not the same as Whisparr monitoring nothing.       | On all four, while the state is unknown.              |
+| Couldn't read this from Whisparr.                                                                               | On all four, while the state is unknown.              |
 | Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.       |
 
 A press that fails states its reason beneath the controls. The controls return to pressable, so you
 can fix the instance and press again. After a refused Add, Add stays unavailable with the same reason
 until you press another control or open the scene again.
 
-| What you read                                                                               | What it means                                                                                                                |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Whisparr would not do this. Nothing here was changed.                                       | Your Whisparr answered and declined.                                                                                         |
-| Cove could not carry that out. Nothing here was changed; try again shortly.                 | The request did not reach your Whisparr.                                                                                     |
-| Whisparr offers no quality profile, so nothing was sent. Add one in Whisparr and try again. | On Add. Your Whisparr offers no profile to add the scene under.                                                              |
-| Whisparr offers no root folder, so nothing was sent. Add one in Whisparr and try again.     | On Add. Your Whisparr offers no library root.                                                                                |
-| Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page.         | On Add. The scene's file is in a Cove library folder that is not matched to one of your Whisparr's root folders in settings. |
+| What you read                                                                       | What it means                                                                                                                |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Whisparr would not do this. Nothing here was changed.                               | Your Whisparr answered and declined.                                                                                         |
+| Cove could not carry that out. Nothing here was changed; try again shortly.         | The request did not reach your Whisparr.                                                                                     |
+| Whisparr has no quality profile. Add one there and try again.                       | On Add. Your Whisparr offers no profile to add the scene under.                                                              |
+| Whisparr has no root folder. Add one there and try again.                           | On Add. Your Whisparr offers no library root.                                                                                |
+| Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page. | On Add. The scene's file is in a Cove library folder that is not matched to one of your Whisparr's root folders in settings. |
 
 Three reasons cover the whole tab rather than one control, and appear above the controls: no
 Whisparr instance is connected, Cove has no link for the scene from the metadata source your
