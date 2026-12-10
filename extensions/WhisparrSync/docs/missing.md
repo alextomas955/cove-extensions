@@ -169,11 +169,12 @@ Those are Cove's own list gestures, so a key sequence you rebound elsewhere in C
 The keys work without clicking in the grid first.
 
 The bar carries **Monitor** and **Unmonitor**. **Monitor** marks every ticked scene wanted and
-**Unmonitor** stops Whisparr wanting them, each in one background job. Nothing is downloaded. The job's progress and its result appear in Cove's job area, and it ends with how many
-it monitored, how many were already monitored and how many Whisparr refused. A scene Whisparr
-already monitored counts as already monitored and is not written again. **Unmonitor** reads the same
-way, with "unmonitored". While it runs, each ticked card shows **Working** in place of its pill.
-When the job ends, the cards show what Whisparr now holds.
+**Unmonitor** stops Whisparr wanting them, each in one background job. Nothing is downloaded. The
+job's progress and its result appear in Cove's job area, and it ends with how many it monitored, how
+many were already monitored and how many Whisparr refused. A scene Whisparr already monitored counts
+as already monitored and is not written again. **Unmonitor** reads the same way, with "unmonitored".
+While it runs, each ticked card shows **Working** in place of its pill. When the job ends, the cards
+show what Whisparr now holds.
 
 A started run clears the ticks. A run refused before it started keeps them and says why above the
 grid, so you can fix the cause and press again.

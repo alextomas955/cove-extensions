@@ -54,7 +54,7 @@ public sealed class WhisparrSyncOptionsTests
     }
 
     // The two instants measure different things: when the version was read, and when the instance
-    // last answered anything at all.
+    // last answered a connection test of the stored address.
     [Fact]
     public async Task TheTwoRecordedInstantsSurviveIndependently()
     {
