@@ -91,9 +91,10 @@ of the same catalogue.
 Select **Refresh** to see the list grow. The line goes once Whisparr lists as many scenes as your
 source counts, and the tab is then listing the whole catalogue.
 
-A studio monitored for **New releases only** never catches up. Whisparr excludes every scene the
-studio released before you chose that scope, so the tab lists only what came out since, and shows
-no progress line.
+A studio added for **New releases only** never catches up. As Whisparr reads the catalogue, it
+excludes every scene the studio released before that date, so the tab lists only what came out
+since, and shows no progress line. Choosing **New releases only** for a studio Whisparr already lists
+removes none of the scenes it holds. See [A studio](./monitoring.md#a-studio).
 
 ## What each card says
 
@@ -164,11 +165,12 @@ selected and three gestures:
 Those are Cove's own list gestures, so a key sequence you rebound elsewhere in Cove works here too.
 The keys work without clicking in the grid first.
 
-**Monitor** in that bar marks every ticked scene wanted, in one background job. Nothing is
-downloaded. The job's progress and its result appear in Cove's job area, and it ends with how many
+The bar carries **Monitor** and **Unmonitor**. **Monitor** marks every ticked scene wanted and
+**Unmonitor** stops Whisparr wanting them, each in one background job. Nothing is downloaded. The job's progress and its result appear in Cove's job area, and it ends with how many
 it monitored, how many were already monitored and how many Whisparr refused. A scene Whisparr
 already monitored counts as already monitored and is not written again. **Unmonitor** reads the same
-way, with "unmonitored". Nothing on the page changes while it runs.
+way, with "unmonitored". While it runs, each ticked card shows **Working** in place of its pill.
+When the job ends, the cards show what Whisparr now holds.
 
 A started run clears the ticks. A run refused before it started keeps them and says why above the
 grid, so you can fix the cause and press again.
@@ -196,8 +198,9 @@ The run works from the search and the facet values in force, not from the page y
 covers every page of the narrowed list. Your browser sends no list of scenes: Cove works out the same
 set on the server that it drew for you.
 
-It runs in the background, one job, and reports the same three counts a selection's run reports. The
-page does not change while it runs. It needs permission to configure extensions, as each card's own
+It runs in the background, one job, and reports the same three counts a selection's run reports. While
+it runs, every card on screen shows **Working** in place of its pill. When the job ends, the cards
+show what Whisparr now holds. It needs permission to configure extensions, as each card's own
 **Monitor** does.
 
 The run reads the list once, when it starts. If the list cannot be read, the run marks nothing. This
@@ -246,23 +249,22 @@ toggle does not change this tab.
 
 ## What the tab says when it cannot answer
 
-The tab always says which of these it is in. Only the first three clear on a **Refresh**; the rest
-need something changed.
+The tab always says which of these it is in. Only the first four clear on a **Refresh**; the rest
+need something changed. The sentences below are as a studio page that uses StashDB shows them. The
+tab names the source your Whisparr uses, and a performer page says "this performer".
 
-| What you see                                                                           | What to do                                                                   |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| The source could not be reached. This is not the same as owning everything.            | Press **Refresh**.                                                           |
-| Cove could not reach Whisparr, so it read no status. The list below is still complete. | Press **Refresh**. The cards stay on screen.                                 |
-| The last check failed, so these are the last values Cove read.                         | Press **Refresh**. The cards stay on screen.                                 |
-| No Whisparr instance is connected.                                                     | Connect one on the Whisparr Sync settings tab.                               |
-| No metadata source is set up.                                                          | Add one under Settings → Scraping → Metadata servers.                        |
-| The source has no id for this entity.                                                  | Check the entity's link chips in Cove. An exact name match is tried as well. |
-| No titles match that search.                                                           | Clear the search.                                                            |
-| No scenes match these filters.                                                         | Clear the filters.                                                           |
-| You own every scene the source lists for this entity.                                  | Nothing.                                                                     |
-
-A status Cove could not read never blanks the list. The cards stay and every pill reads **Status
-unknown**, because a catalogue that was read is still a true answer.
+| What you see                                                                                                     | What to do                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Couldn't reach StashDB to check what's missing. Try again shortly.                                               | Press **Refresh**.                                                                                                   |
+| Couldn't read what Whisparr lists for this studio. Try again shortly.                                            | Press **Refresh**.                                                                                                   |
+| Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. Try again shortly. | Press **Refresh**. The cards stay on screen.                                                                         |
+| Cove couldn't check this just now. These are the last values it read.                                            | Press **Refresh**. The cards stay on screen.                                                                         |
+| No Whisparr instance is connected. Connect one on the Whisparr Sync settings page.                               | Connect one. See the [Settings reference](./settings.md).                                                            |
+| Set up a StashDB source under Settings → Scraping → Metadata servers.                                            | Add the source there.                                                                                                |
+| No StashDB id for this studio. Identify it in Cove first.                                                        | Give the studio an id from the source your Whisparr uses, on its page in Cove. An exact name match is tried as well. |
+| No titles match that search.                                                                                     | Clear the search.                                                                                                    |
+| No scenes match these filters. Clear them to see the whole catalogue.                                            | Clear the filters.                                                                                                   |
+| You own every scene StashDB lists for this studio.                                                               | Nothing.                                                                                                             |
 
 ## Hide a scene for good
 

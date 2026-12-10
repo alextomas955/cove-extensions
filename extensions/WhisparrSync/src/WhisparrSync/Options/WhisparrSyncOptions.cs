@@ -43,8 +43,9 @@ public enum UpgradeBehavior
 /// address clears them.
 /// <para>
 /// <see cref="VersionVerifiedAtUtc"/> is as old as the test that produced the version reading, while
-/// <see cref="LastReachableAtUtc"/> is as recent as the last answer of any kind. Neither is derived
-/// from the other.
+/// <see cref="LastReachableAtUtc"/> is as recent as the last connection test of the stored address
+/// that the instance answered, including one that turned the key down. No other request writes it.
+/// Neither is derived from the other.
 /// </para>
 /// </remarks>
 public sealed record WhisparrSyncConnection

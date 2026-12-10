@@ -109,7 +109,7 @@ export function recordedRead(
 export interface RecordedLines {
   /** The version read, and when it was verified. */
   readonly version: string;
-  /** When the instance last answered anything at all. */
+  /** When the instance last answered a connection test of the stored address. */
   readonly reachable: string;
 }
 

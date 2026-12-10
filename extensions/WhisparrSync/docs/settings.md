@@ -8,6 +8,24 @@ Every Whisparr Sync setting, grouped by the section it appears in on the **Whisp
 tab (Settings → Extensions → Whisparr Sync), in the order the page shows them. Defaults are what a
 fresh install uses.
 
+## Where Whisparr holds your folders
+
+This section appears only when there is a folder to list. Whisparr reaches your files at its own
+paths, and the section lists each Cove library folder whose Whisparr path Cove could not work out,
+plus each one you set yourself. Each row pairs the library folder with the path Whisparr reaches it
+at, or _no path yet_.
+
+| Control                          | What it does                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Where Whisparr holds this folder | The path your Whisparr reaches this library folder at. Leave it blank and save to let Cove work the path out again. |
+| Save                             | Checks the path with Whisparr and stores it. It is stored at once, not by **Save changes**.                         |
+| Change                           | Opens the path field on a row that is already settled.                                                              |
+| Withdraw this path               | Removes the path in force, on a row where no new path can be typed.                                                 |
+
+Until a folder has a path, adding a studio, performer or scene whose files are in it is refused
+with _Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page._ See
+[Link the files you already own](./linking.md) for what Cove builds inside those folders.
+
 ## Connection
 
 The Whisparr instance Cove keeps in step with. Whisparr Sync works with Whisparr v5 only. Whisparr
@@ -30,25 +48,30 @@ Two lines above the fields, which measure different things and are never merged:
 - **Whisparr reported \<version\> · verified \<when\>** - the version string that instance sent, and
   when a test against the stored address last read it. It reads _Whisparr version not verified yet_
   until a test succeeds.
-- **Whisparr last reachable \<when\>** - when the instance last answered anything at all. It reads
-  _Whisparr has not answered yet_ until one does.
+- **Whisparr last reachable \<when\>** - when the instance last answered a **Test connection** at
+  the stored address, even an answer that turned the key down. It reads _Whisparr has not answered
+  yet_ until one does.
 
-A version verified last week beside an instance reached a minute ago is honest, not contradictory.
+Only **Test connection** moves either line. Monitoring, searching and every other request to
+Whisparr leave them as they were, so an old time does not mean Whisparr stopped answering. A test
+that reaches Whisparr and fails moves the reachable line and leaves the version line as it was.
 
 Beside the API key, one of four states: _Key is set_, _Key not stored_, _New key will be saved_, or
 _Key will be removed when you save_.
 
 ### Controls
 
-| Control          | What it does                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test connection  | Asks the instance who it is and reports the answer. When a key is already stored and you have changed nothing, it tests the **stored** connection, and that is the only test allowed to update the two recorded lines. When you have edited the address or typed a key, it tests that pair and records nothing, because the instance it reaches may not be the stored one. |
-| Save changes     | In the bar at the foot of the page, present only while something is unsaved. Stores the address, the key if you typed one or cleared it, and the replacement-file behaviour. **Discard** beside it returns every field to what is stored.                                                                                                                                  |
-| Clear stored key | Marks the stored key for removal. It is removed when you save, not when you press this.                                                                                                                                                                                                                                                                                    |
-| Keep stored key  | Undoes **Clear stored key** before you save.                                                                                                                                                                                                                                                                                                                               |
+| Control          | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test connection  | Asks the instance who it is and reports the answer. When a key is already stored and you have changed nothing, it tests the **stored** connection, and that is the only test that updates the version line. When you have edited the address or typed a key, it tests that pair and records no version, because the instance it reaches may not be the stored one. Any test of the stored address that gets an answer updates the reachable line. |
+| Save changes     | In the bar at the foot of the page, present only while something is unsaved. Stores the address, the key if you typed one or cleared it, and the replacement-file behaviour. **Discard** beside it returns every field to what is stored.                                                                                                                                                                                                         |
+| Clear stored key | Marks the stored key for removal. It is removed when you save, not when you press this.                                                                                                                                                                                                                                                                                                                                                           |
+| Keep stored key  | Undoes **Clear stored key** before you save.                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 Editing the address clears a test result, because the result described the address that was in the
-field when it ran. Trailing slashes and letter case do not count as an edit.
+field when it ran. Trailing slashes and letter case do not count as an edit. With the address edited
+and the key field blank, **Test connection** is unavailable and says _Enter the Whisparr API key to
+test this address._
 
 ### What a failed test says
 
@@ -112,6 +135,35 @@ it was left where Whisparr put it._ The file itself is left untouched where Whis
 A standing note appears while deliveries carry the secret in the address, where proxies and load
 balancers record it. Registering again from the page moves it out of the address, and the note clears
 itself once a delivery arrives that way. There is no dismiss control: it goes when the fact goes.
+
+## When Whisparr replaces a file
+
+What happens to the scene Cove already holds when Whisparr delivers a better file for it.
+
+| Setting           | What it does                                                     | Default         | Valid values                                    |
+| ----------------- | ---------------------------------------------------------------- | --------------- | ----------------------------------------------- |
+| Replacement files | Decides whether the scene keeps its old file beside the new one. | Keep both files | **Keep both files**, **Keep only the new file** |
+
+- **Keep both files**: both files stay, until Cove's next scan notices the old one is gone. Nothing
+  is removed from disk.
+- **Keep only the new file**: the new file replaces the old one in the scene. The old file stays on
+  disk for Whisparr to remove.
+
+**Save changes** stores the choice.
+
+## Sync your library to Whisparr
+
+Tells Whisparr about the scenes you already own, and links your files to what it holds. Nothing here
+is stored as a setting.
+
+| Control                    | What it does                                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Count what would sync      | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr**, **Of those, with no file recorded** and **Skipped, no StashDB link** (or ThePornDB). Once a count exists it reads **Refresh**. |
+| Also monitor what it syncs | Off each time the page loads. When on, the run also monitors each scene it registers. Monitoring a scene downloads nothing by itself.                                                                  |
+| Sync library to Whisparr   | Unavailable until a count exists. Asks you to confirm, then runs in the background. Its progress appears in Cove's job list. Nothing is downloaded.                                                    |
+
+[Link the files you already own](./linking.md#starting-the-run-that-finishes-the-job) says when to
+run it again.
 
 ## Options with no control in the page
 

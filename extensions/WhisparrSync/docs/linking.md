@@ -111,7 +111,7 @@ after you register a studio usually records less than it linked.
 
 Files of a scene Whisparr holds no entry for are not handed over, and the run says: _Some files were
 not handed to Whisparr: it holds no entry for the scenes they belong to._ That is usually a scene
-the scope you chose leaves out, such as an older scene under **Future Scenes**. Cove does not add
+the scope you chose leaves out, such as an older scene under **New releases only**. Cove does not add
 the scene, so your choice stands.
 
 Files whose scene Cove cannot name to Whisparr are not handed over either. Where none of a studio's
@@ -121,7 +121,8 @@ identifier in Cove, whichever one your Whisparr uses, and run **Reflect owned** 
 
 ## Starting the run that finishes the job
 
-Press **Count what would sync** again once the catalogues have loaded, and the **Of those, with no
+On the settings tab, press **Refresh** in **Sync your library to Whisparr** once the catalogues have
+loaded, and the **Of those, with no
 file recorded** row says how many entries Whisparr holds no file for. While that row is above zero
 the **Sync library to Whisparr** button stays available, even when there is nothing left to
 register, and its confirmation names the figure. Press it, and the run hands those files over.

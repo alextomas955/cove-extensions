@@ -30,6 +30,11 @@ artwork.
 | ○ Unmonitored | Whisparr holds it and is not monitoring it.                       |
 | – Not added   | Whisparr has no entry for it.                                     |
 | ⊘ Excluded    | The scene is on your Whisparr's exclusion list. Scene cards only. |
+| Working       | A run you started from this browser is still working through it.  |
+
+A card reads **Working** while a run you started from the selection bar covers it. When the run
+ends, the badges and the count row are read again and show the new state. With the badges off,
+nothing on the page changes.
 
 These are the same words the Whisparr button and the Missing tab use. **Not added** and
 **Unmonitored** are different answers: the first means your Whisparr has never heard of the entity,
@@ -82,11 +87,11 @@ than reading as a status your instance gave, and the count row above the cards c
 **The whole page could not be read.** No card claims anything, and the reason is on the button
 rather than on every card. Which reason the button gives says what happened:
 
-| On the button                                                                                                   | What happened                                                                          |
-| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| No Whisparr is connected, so no card can show a status. Nothing was asked of Whisparr.                          | No connection is configured. See the [Settings reference](./settings.md).              |
-| Cove could not reach Whisparr, so no card can show a status. That is not the same as Whisparr holding nothing.  | Cove asked your instance and no answer came back.                                      |
-| Cove could not complete the status read, so no card can show a status. Whisparr may not have been asked at all. | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
+| On the button                                                 | What happened                                                                          |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| No Whisparr is connected, so no card can show a status.       | No connection is configured. See the [Settings reference](./settings.md).              |
+| Couldn't reach Whisparr, so no card can show a status.        | Cove asked your instance and no answer came back.                                      |
+| The status check didn't finish, so no card can show a status. | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
 
 The button still works in every case, and pressing it again asks again.
 
@@ -120,9 +125,10 @@ on screen and says so on hover. A tally that summed to the whole library would m
 matching entity from Cove and asking Whisparr about all of them on every press, at a cost that grows
 with your library.
 
-**There is no marker for owning the file.** A scene card says whether Whisparr holds and monitors
-the scene, not whether Whisparr has the file. No Whisparr read reports that, and Cove's own answer
-is about your library rather than about Whisparr's.
+**A card does not say whether Whisparr has the file.** A scene card says whether Whisparr holds
+and monitors the scene. On a videos page the count row adds an **In library** figure beside the
+states: how many of the cards on the page Whisparr holds a file for. Studio and performer pages have
+no such figure.
 
 ## Permissions
 
