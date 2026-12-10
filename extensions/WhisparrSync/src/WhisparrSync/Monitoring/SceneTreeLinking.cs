@@ -1,4 +1,5 @@
 using WhisparrSync.Addressing;
+using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Whisparr;
 
@@ -46,8 +47,8 @@ internal sealed class SceneTreeLinking(
     // Null where the folder sits under no library root, where the build produced no folder, or
     // where the instance cannot be told which path that folder is. Each leaves the caller
     // registering under the root that reaches the library folder, rather than at a path one of
-    // the two systems does not hold. A folder built and then not addressed is tallied here: an
-    // entity's own run has no folder pass after it to say so.
+    // the two systems does not hold. A folder under no library root, and a folder built and then
+    // not addressed, are tallied here: an entity's own run has no folder pass after it to say so.
     private async Task<SceneInTree?> InTreeAsync(
         string folder, string remoteId, CancellationToken ct)
     {
@@ -55,6 +56,15 @@ internal sealed class SceneTreeLinking(
         // files are not on, where no link can reach them.
         if (PathCandidateGuard.MostSpecificRoot(folder, tree.CoveRoots) is not { } coveRoot)
         {
+            tally.Add(ReflectOwnedJob.Untaken with
+            {
+                FoldersNotAddressed = 1,
+                AddressRefusals =
+                [
+                    new FolderAddressRefusal(
+                        string.Empty, FolderAgreementRefusal.FolderUnderNoLibraryRoot, []),
+                ],
+            });
             return null;
         }
 

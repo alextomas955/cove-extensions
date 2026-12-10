@@ -119,6 +119,12 @@ or performer's files can be named, the run says: _Files whose scene carries no i
 metadata source Whisparr uses were not handed to Whisparr._ Give the scene a StashDB or ThePornDB
 identifier in Cove, whichever one your Whisparr uses, and run **Reflect owned** again.
 
+Files Cove holds outside every one of its library paths are not handed over either. The run says:
+_Nothing could be handed to Whisparr: Cove holds these folders under none of its library paths._
+Where it handed other files over, the sentence starts _Some folders were not handed to Whisparr_
+instead. Add the folder that holds those files as a library path in Cove, and run **Reflect owned**
+again.
+
 ## Starting the run that finishes the job
 
 On the settings tab, press **Refresh** in **Sync your library to Whisparr** once the catalogues have

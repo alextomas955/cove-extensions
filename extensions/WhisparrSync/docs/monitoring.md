@@ -323,8 +323,11 @@ a studio at another scope, counts as failed.
 
 **Monitoring a selection also links the files Cove already holds**, for every entity in it, on the
 same two conditions [Reflect owned](#reflect-owned) states: Cove reads both settings once for the
-whole run, and links nothing while either of them refuses. Each entity waits, as Reflect owned does,
-while Whisparr is still reading its catalogue.
+whole run, and links nothing while either of them refuses. Cove monitors every entity in the
+selection first, then links them one at a time. Linking an entity waits, as Reflect owned does,
+while Whisparr is still reading its catalogue. Every entity is already in Whisparr by then, so
+Whisparr reads the later catalogues while Cove waits on the earlier ones. A selection of studios or
+performers new to Whisparr can still keep the job running for hours.
 
 **The job list does not tell you whether anything was linked.** Cove computes a run's closing line
 from the per-entity counts alone, so the line Whisparr Sync composes about the linking step never
