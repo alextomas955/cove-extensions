@@ -127,12 +127,18 @@ public sealed partial class WhisparrSync
     }
 
     // A caller with one root for the whole run offers every scene against it.
+    //
+    // An add Whisparr turns down because it already holds the scene neither reads nor sets that
+    // scene's monitored flag, so the run counts it as refused rather than as already monitored.
     private static Func<string, CancellationToken, Task<SceneRegistration>>? Offering(
         Func<string, EntityPlacement, CancellationToken, Task<WhisparrResponse?>>? add)
         => add is null
             ? null
             : async (providerSceneId, ct) => AddAllMissingPlanner.Classify(
-                await add(providerSceneId, EntityPlacement.Nowhere, ct).ConfigureAwait(false));
+                    await add(providerSceneId, EntityPlacement.Nowhere, ct).ConfigureAwait(false))
+                is SceneRegistration.Registered
+                    ? SceneRegistration.Registered
+                    : SceneRegistration.Refused;
 
     private async Task<Func<string, EntityPlacement, CancellationToken, Task<WhisparrResponse?>>?>
         ComposeSceneAddAsync(

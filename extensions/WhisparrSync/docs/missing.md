@@ -112,8 +112,9 @@ One pill on each card says what your Whisparr holds for that scene:
 | Unmonitored | Whisparr holds the scene and is not monitoring it. |
 
 Every scene on this tab is one Whisparr already has an entry for, since the list is Whisparr's own,
-so none reads an unknown status. A scene removed from Whisparr while the tab is open is the one
-exception. See **Search** under [What each card's two buttons do](#what-each-cards-two-buttons-do).
+so each card reads **Monitored** or **Unmonitored**. A scene removed from Whisparr while the tab is
+open reads **Not added** after a **Search**, until the tab reads the list again. See **Search**
+under [What each card's two buttons do](#what-each-cards-two-buttons-do).
 
 A scene you excluded in Whisparr is not on the list at all, so there is no pill for it.
 
@@ -193,8 +194,10 @@ Press it and Cove asks you to confirm first. The confirmation names how many sce
 which is the number of scenes in the list. The scenes you already have and the ones you excluded in
 Whisparr are not in it, and the search and filters in force narrow it. Cancel and nothing is sent.
 
-**Monitor all** is unavailable while the list is empty, such as when a search matches nothing or the
-tab could not read the list.
+**Monitor all** is unavailable while the list is empty: when a search or the filters match nothing,
+or when the tab states a reason in place of the cards. See
+[What the tab says when it cannot answer](#what-the-tab-says-when-it-cannot-answer). Where the cards
+stay on screen under a reason, **Monitor all** stays available.
 
 The run works from the search and the facet values in force, not from the page you are on, so it
 covers every page of the narrowed list. Your browser sends no list of scenes: Cove works out the same
