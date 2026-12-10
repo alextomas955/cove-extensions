@@ -292,13 +292,21 @@ internal static class WhisparrBodyProjector
             });
     }
 
+    // Turning monitoring on also sets the member that makes the instance want what its catalogue
+    // sync brings in. Without it, an entity added by Track only stays one that wants nothing.
     // Every other field of the editor resource is nullable and an omitted one is not applied, so
     // the profile, root folder, tags and date gate the instance holds are left alone.
     internal static StudioEditorResource SetStudioMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
-        return new StudioEditorResource(studioIds: new List<int> { entityId }, monitored: monitored);
+        return new StudioEditorResource(
+            studioIds: new List<int> { entityId },
+            monitored: monitored,
+            whisparrMonitorNewItems: WantsNewItems(monitored));
     }
+
+    private static Option<bool?> WantsNewItems(bool monitored)
+        => monitored ? new Option<bool?>(true) : default;
 
     // The patch resource declares the flag and no other member, so everything else the instance
     // holds for that scene is left alone. The scene is named by the route's own segment.
@@ -322,7 +330,10 @@ internal static class WhisparrBodyProjector
     internal static PerformerEditorResource SetPerformerMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
-        return new PerformerEditorResource(performerIds: new List<int> { entityId }, monitored: monitored);
+        return new PerformerEditorResource(
+            performerIds: new List<int> { entityId },
+            monitored: monitored,
+            whisparrMonitorNewItems: WantsNewItems(monitored));
     }
 
     // The whole resource, not the editor one: widening the scope is the date gate's removal, and the

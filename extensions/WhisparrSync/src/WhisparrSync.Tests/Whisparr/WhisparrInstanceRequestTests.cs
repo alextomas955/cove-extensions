@@ -68,6 +68,27 @@ public sealed class WhisparrInstanceRequestTests
             });
     }
 
+    // A tracked studio's card agrees with its monitor button. A row without the member is the
+    // instance's default, which wants what arrives.
+    [Fact]
+    public async Task ATrackedStudioRowIsAHeldCardThatIsNotMonitored()
+    {
+        const string Tracked = "44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e";
+        const string Monitored = "9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10";
+        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, $$"""
+            [{"foreignId":"{{Tracked}}","monitored":true,"whisparrMonitorNewItems":false},
+             {"foreignId":"{{Monitored}}","monitored":true}]
+            """);
+        using var http = new HttpClient(handler);
+        var client = TestWhisparrClient.Over(http, handler);
+
+        var cards = await client.ReadHeldEntitiesAsync(
+            WhisparrEntityKind.Studio, [Tracked, Monitored], TestCt);
+
+        Assert.False(cards[Tracked].Monitored);
+        Assert.True(cards[Monitored].Monitored);
+    }
+
     [Fact]
     public async Task TheReflectOwnedReadAndTheAttachReachTheirOwnRoutes()
     {

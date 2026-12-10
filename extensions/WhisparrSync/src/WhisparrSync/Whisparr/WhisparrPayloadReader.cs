@@ -55,6 +55,15 @@ internal static class WhisparrPayloadReader
     internal static bool? Flag(JsonObject row, string field)
         => row[field] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
 
+    // The monitored flag alone only makes the instance sync an entity's catalogue. A studio or
+    // performer whose whisparrMonitorNewItems is false wants nothing that arrives, which is what a
+    // Track only add holds, so it is not monitored. A scene row carries no such member, and an absent
+    // member is the instance's default, true. Null where the row carries no monitored flag.
+    internal static bool? Monitored(JsonObject row)
+        => Flag(row, "monitored") is { } monitored
+            ? monitored && Flag(row, "whisparrMonitorNewItems") != false
+            : null;
+
     // Keyed without regard to case: an identifier is a hexadecimal uuid and each side stored its own
     // spelling. Each key maps to the caller's spelling, which is what is answered back.
     internal static Dictionary<string, string> CallerSpellings(IEnumerable<string> ids)
