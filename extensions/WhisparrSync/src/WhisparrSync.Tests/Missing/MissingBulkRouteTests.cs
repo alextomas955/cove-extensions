@@ -288,6 +288,31 @@ public sealed class MissingBulkRouteTests
         Assert.Equal([FirstScene, SecondScene], AddedIn(host));
     }
 
+    // The add that stands in for a failed catalogue read meets every scene Whisparr already holds,
+    // and its refusal says nothing about whether that scene is monitored.
+    [Fact]
+    public async Task AnAddWhisparrRefusesAsAlreadyHeldCountsAsRefusedNotAlreadyMonitored()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Unreachable.Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AddSceneAsync),
+            RecordingWhisparrClient.Json(200, "{}"),
+            RecordingWhisparrClient.Json(
+                400,
+                """[{"errorCode":"MovieExistsValidator","errorMessage":"This item has already been added"}]"""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            "1 monitored, 0 already monitored, 1 refused.",
+            Assert.Single(progress.Reports).SubTask);
+    }
+
     [Fact]
     public async Task AnUnmonitoringRunFlipsRowsAndRegistersNothing()
     {
