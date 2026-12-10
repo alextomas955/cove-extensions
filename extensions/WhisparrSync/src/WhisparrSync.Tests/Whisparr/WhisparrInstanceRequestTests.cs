@@ -68,8 +68,7 @@ public sealed class WhisparrInstanceRequestTests
             });
     }
 
-    // A tracked studio's card agrees with its monitor button. A row without the member is the
-    // instance's default, which wants what arrives.
+    // A tracked studio's card agrees with its monitor button.
     [Fact]
     public async Task ATrackedStudioRowIsAHeldCardThatIsNotMonitored()
     {
@@ -77,7 +76,7 @@ public sealed class WhisparrInstanceRequestTests
         const string Monitored = "9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10";
         var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, $$"""
             [{"foreignId":"{{Tracked}}","monitored":true,"whisparrMonitorNewItems":false},
-             {"foreignId":"{{Monitored}}","monitored":true}]
+             {"foreignId":"{{Monitored}}","monitored":true,"whisparrMonitorNewItems":true}]
             """);
         using var http = new HttpClient(handler);
         var client = TestWhisparrClient.Over(http, handler);

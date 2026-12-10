@@ -66,7 +66,9 @@ monitor rows do the same thing as the Whisparr button beside the entity's name; 
 
 After **Track only**, that Whisparr button reads not monitored, because Whisparr wants none of the
 entity's scenes. Monitoring the entity from the button makes Whisparr want the scenes its catalogue
-brings in from then on.
+brings in from then on. Without monitoring it, the button's menu still offers **Reflect owned**, to
+link the files you already own, and **Search all monitored**, to search for the scenes you
+monitored.
 
 If Cove holds no id for the entity from the metadata source your Whisparr uses, the tab says that
 instead: Whisparr cannot be told which entity it is, so there is nothing to add.

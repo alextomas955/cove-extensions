@@ -60,11 +60,12 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
 
 const MONITOR_REFUSAL_KINDS = membersOf(EXPECTED_NOTICE);
 
+// An entity Whisparr monitors is one it holds, so a monitored view is held unless a test says not.
 function view(
   over: Partial<EntityMonitoringView> & { kind: SelectableKind },
 ): EntityMonitoringView & { kind: SelectableKind } {
   return {
-    present: false,
+    present: over.monitored === true,
     monitored: false,
     refusal: "none",
     scope: null,
@@ -86,10 +87,24 @@ function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
 }
 
 describe("the item set is written down for every combination the wire enums allow", () => {
-  it("offers no secondary action at all until the entity is monitored", () => {
+  it("offers no secondary action while Whisparr does not hold the entity, or its answer did not say", () => {
     for (const kind of ENTITY_KINDS) {
-      const menu = monitorMenu(view({ kind, monitored: false }), false);
-      expect(secondaries(menu.items), kind).toEqual([]);
+      for (const present of [false, null]) {
+        const menu = monitorMenu(view({ kind, present, monitored: false }), false);
+        expect(secondaries(menu.items), `${kind} ${String(present)}`).toEqual([]);
+      }
+    }
+  });
+
+  // A Track only add: Whisparr holds the catalogue and wants none of it.
+  it("offers reflect owned and search all monitored, and no unmonitor, on a held entity it does not monitor", () => {
+    for (const kind of ENTITY_KINDS) {
+      const menu = monitorMenu(view({ kind, present: true, monitored: false }), false);
+      expect(secondaries(menu.items), kind).toEqual(["reflectOwned", "searchAllMonitored"]);
+      expect(
+        menu.items.some((item) => item.item === "unmonitor"),
+        kind,
+      ).toBe(false);
     }
   });
 
