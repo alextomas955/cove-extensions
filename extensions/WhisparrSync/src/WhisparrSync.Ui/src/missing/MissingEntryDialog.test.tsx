@@ -64,7 +64,7 @@ test.each([
     expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
     const confirmation = screen.getByRole("dialog", { name: "All scenes" });
     expect(confirmation.textContent).toContain(
-      "Whisparr then adds older scenes as well as new ones",
+      "Whisparr then adds older scenes it has not excluded as well as new ones",
     );
     expect(
       confirmation.textContent.includes(

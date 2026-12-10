@@ -64,15 +64,16 @@ Each row draws a glyph and its own name and nothing else. Three things to know b
 - **The scope governs what Whisparr adds, not what it already lists.** A scene Whisparr already
   lists keeps its own monitored state.
 - **All Scenes adds the back catalogue.** When Whisparr next reads the studio it adds older scenes
-  too, and with its **Monitor New Items** setting on it wants each one, which spends indexer traffic
-  and disk.
+  it has not excluded, and with its **Monitor New Items** setting on it wants each one, which spends
+  indexer traffic and disk. A scene excluded while the studio was at Future Scenes stays out (see
+  [Change the scope of a studio](#change-the-scope-of-a-studio)).
 - **All Scenes is a one-way door.** Changing the scope back to Future Scenes does not undo it: a
   scene that is already wanted stays wanted.
 
 **All Scenes asks you to confirm.** Choosing it opens a confirmation that states how many entities
-the choice covers and what it costs: that Whisparr then adds older scenes as well as new ones and
-wants each one it adds while **Monitor New Items** is on, and that changing the scope back does not
-undo it. Nothing is sent until you confirm, and cancelling changes nothing.
+the choice covers and what it costs: that Whisparr then adds older scenes it has not excluded as
+well as new ones and wants each one it adds while **Monitor New Items** is on, and that changing the
+scope back does not undo it. Nothing is sent until you confirm, and cancelling changes nothing.
 
 Neither scope starts a search. Whisparr acquires what it wants on its own schedule, which is why
 what you mark wanted is the cost to think about.

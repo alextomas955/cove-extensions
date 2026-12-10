@@ -85,7 +85,7 @@ export const SCOPE_ALL_SCENES = "All scenes";
  * removes the date gate, so what changes is what Whisparr adds, not the state of a scene it lists.
  */
 export const ALL_SCENES_ADDS_THE_BACK_CATALOGUE =
-  "Whisparr then adds older scenes as well as new ones, and wants each one it adds while its Monitor New Items setting is on. A scene it already lists keeps its own state. That spends indexer traffic and disk.";
+  "Whisparr then adds older scenes it has not excluded as well as new ones, and wants each one it adds while its Monitor New Items setting is on. A scene it already lists keeps its own state. That spends indexer traffic and disk.";
 
 /** That the wider scope is a one-way door, stated where the scope is chosen. */
 export const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =

@@ -57,8 +57,8 @@ It also adds a button to the videos, studios and performers list toolbars:
   out.
 
 Read [Monitor a studio or a performer](./monitoring.md) before the first time you press it: the
-wider scope marks a whole back catalogue wanted, and that choice is not undone by narrowing the
-scope again.
+wider scope makes Whisparr add and want the back catalogue, and narrowing the scope again does not
+undo it.
 
 For every setting on the tab, see the [Settings reference](./settings.md).
 

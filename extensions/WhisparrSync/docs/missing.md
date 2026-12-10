@@ -55,8 +55,8 @@ A row your Whisparr cannot carry out for this entity is left out of the panel. A
 three. A performer gets **Track only** and **All scenes**, because Whisparr expresses no
 future-only option for a performer.
 
-**All scenes asks you to confirm.** The confirmation says that Whisparr then adds older scenes as
-well as new ones and wants each one it adds while its **Monitor New Items** setting is on, which
+**All scenes asks you to confirm.** The confirmation says that Whisparr then adds older scenes it
+has not excluded as well as new ones and wants each one it adds while its **Monitor New Items** setting is on, which
 spends indexer traffic and disk. For a studio it also says that narrowing the scope back later does
 not undo it. Cancel and nothing is sent.
 
