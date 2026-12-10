@@ -35,6 +35,7 @@ import {
   setHardLinks,
 } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine, visit } from "../../lib/steps.mjs";
+import { treeNameOf } from "../../lib/tree-steps.mjs";
 import { ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // What the prompt states, transcribed by hand from the shipped copy, because the wording is what is
@@ -115,6 +116,7 @@ test("a path stated at the settings page is refused until it resolves, the run t
   page,
   baseUrl,
   connected,
+  isolatedCove,
 }) => {
   const { api, instance, owned, run, studio, studioMonitored } = connected;
 
@@ -196,9 +198,10 @@ test("a path stated at the settings page is refused until it resolves, the run t
     `the run after the stated path reported "${String(reportedLine(second))}" and the instance holds no file for the entry the library named; its file rows last read ${note}`,
   ).toBe(true);
   const paths = rows.map((row) => String(row.relativePath ?? row.path));
+  const treeName = await treeNameOf(isolatedCove.container, isolatedCove.sharedPath, run);
   expect(
-    paths.filter((path) => path.includes(run)).length,
-    `the instance holds ${String(paths.length)} file(s) for the entry, which are not the one file the library named: ${paths.join(", ")}`,
+    paths.filter((path) => path.split("/").pop() === treeName).length,
+    `the instance holds ${String(paths.length)} file(s) for the entry, none of them ${treeName}, the tree's name for the one file the library named: ${paths.join(", ")}`,
   ).toBe(1);
 
   // The gesture the field's own helper describes: leave it blank and Cove works the path out

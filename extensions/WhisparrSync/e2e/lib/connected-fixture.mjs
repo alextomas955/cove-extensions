@@ -17,6 +17,7 @@ import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr"
 import { configureProviderStub, startProviderStub, STASHDB_STUB_SERVER } from "./provider-stub.mjs";
 import { SCENE_RELEASE_DATE } from "./seed-scene.mjs";
 import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "./contract.mjs";
+import { sharedBetweenBothProducts } from "./tree-steps.mjs";
 import {
   connectWhisparr,
   seedCoveStudio,
@@ -114,7 +115,8 @@ function layoutFileName(layout, index, file, named) {
  * leaves it with no folder to offer and it hands over nothing while reporting no failure.
  *
  * The chown is the instance's own: it reads and links as its user, and a file Cove placed arrives
- * owned by root.
+ * owned by root. The chown alone leaves the volume root writable by the instance only, and Cove
+ * builds its tree there, so both products are given write access after it.
  *
  * `destDir` is the INSTANCE's spelling, because it comes out of the instance's own catalogue. Where
  * the two containers mount the volume at different paths, the file has to be written and registered
@@ -150,6 +152,7 @@ async function ownFile({
   await instanceContainer.exec(["chown", "-R", WHISPARR_APP_USER, onInstance], {
     user: "root",
   });
+  await sharedBetweenBothProducts(isolatedCove.container, isolatedCove.sharedPath);
   return video;
 }
 

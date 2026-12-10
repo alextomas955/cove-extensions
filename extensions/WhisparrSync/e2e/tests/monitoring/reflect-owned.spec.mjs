@@ -38,6 +38,7 @@ import {
   setHardLinks,
 } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, monitoredMenu, reportedLine } from "../../lib/steps.mjs";
+import { treeNameOf } from "../../lib/tree-steps.mjs";
 import {
   ownedEntryHoldsFile,
   ownedFileRows,
@@ -162,6 +163,7 @@ test("the menu hands the instance a file the library holds, and says so when the
   page,
   baseUrl,
   connected,
+  isolatedCove,
 }) => {
   const { api, instance, owned, run, studio, studioMonitored } = connected;
 
@@ -200,9 +202,10 @@ test("the menu hands the instance a file the library holds, and says so when the
     `the run reported "${String(reportedLine(reflectRun, /\d+ recorded by Whisparr, \d+ refused/))}" and the instance holds no file for the entry the library named; its file rows last read ${linkedNote}`,
   ).toBe(true);
   const paths = linkedFiles.map((row) => String(row.relativePath ?? row.path));
+  const treeName = await treeNameOf(isolatedCove.container, isolatedCove.sharedPath, run);
   expect(
-    paths.filter((path) => path.includes(run)).length,
-    `the instance holds ${String(paths.length)} file(s) for the entry, which are not the one file the library named: ${paths.join(", ")}`,
+    paths.filter((path) => path.split("/").pop() === treeName).length,
+    `the instance holds ${String(paths.length)} file(s) for the entry, none of them ${treeName}, the tree's name for the one file the library named: ${paths.join(", ")}`,
   ).toBe(1);
 
   // The entry's own state and its file rows are separate facts: a file can be registered and

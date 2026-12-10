@@ -54,8 +54,6 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  await sharedBetweenBothProducts(cove, COVE_SHARED);
-  await sharedBetweenBothProducts(cove, owned.folder);
   // The mount comes back root-owned after the restart the install performs, so the host cannot
   // write here until it is handed over.
   await sharedBetweenBothProducts(cove, OTHER_DRIVE);

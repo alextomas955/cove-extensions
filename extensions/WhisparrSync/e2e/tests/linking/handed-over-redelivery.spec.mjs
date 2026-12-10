@@ -28,7 +28,7 @@ import {
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
-import { namesIn, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
+import { namesIn, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 
 /** The volume both containers reach, which the installation already declares as a library root. */
 const COVE_SHARED = "/shared";
@@ -46,7 +46,6 @@ test("the instance reporting back a file the run handed it leaves the library as
   const cove = isolatedCove.container;
 
   await registerRootFolder(connected.whisparr.container, connected.instance, COVE_SHARED);
-  await sharedBetweenBothProducts(cove, COVE_SHARED);
 
   const entityFolder = `${COVE_SHARED}/${TREE_FOLDER}/${owned.registeredAs}`;
 
