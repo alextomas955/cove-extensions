@@ -5,7 +5,6 @@
  */
 import {
   ENTITY_NOT_IN_WHISPARR,
-  EVERY_SCENE_ON_THIS_PAGE_IS_OWNED,
   NOTHING_MISSING,
   NO_INSTANCE_CONNECTED,
   NO_METADATA_PROVIDER_CONFIGURED,
@@ -27,7 +26,6 @@ export type MissingGridStateKind =
   | "nothingMissing"
   | "scenesStillArriving"
   | "onlyNewReleasesFollowed"
-  | "everySceneOnThisPageIsOwned"
   | "noScenesMatchTheseFilters"
   | "noTitlesMatch"
   | "providerUnreachable"
@@ -82,15 +80,6 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   },
   onlyNewReleasesFollowed: {
     sentence: ONLY_NEW_RELEASES_FOLLOWED,
-    refreshIsOffered: false,
-    replacesTheGrid: true,
-    noAnswerIsPossible: false,
-    ...NEITHER_ESCAPE,
-  },
-  // A page emptied by the owned subtraction, not a catalogue with nothing in it. The count beside
-  // the grid still states a size, so claiming the catalogue is empty would contradict it.
-  everySceneOnThisPageIsOwned: {
-    sentence: EVERY_SCENE_ON_THIS_PAGE_IS_OWNED,
     refreshIsOffered: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
@@ -229,11 +218,11 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
   if (view.cards.length > 0) {
     return null;
   }
-  // Owned scenes are removed after a page arrives and a page is never topped back up, so a page
-  // can empty while the catalogue still holds scenes. Every reason below claims the catalogue is
-  // empty, which the stated size would contradict.
+  // Owned and excluded scenes are subtracted before paging, so an empty page in a list that still
+  // holds scenes is a page past the end, and the tab moves to the last page. Every empty-list
+  // reason below would contradict the stated size.
   if (view.catalogueSize > 0) {
-    return "everySceneOnThisPageIsOwned";
+    return null;
   }
   if (situation.filtersActive) {
     return "noScenesMatchTheseFilters";

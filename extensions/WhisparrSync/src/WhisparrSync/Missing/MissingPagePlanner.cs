@@ -29,10 +29,8 @@ internal sealed record MissingPageContext(
     ResolvedProvider? Provider,
     IWhisparrClient Instance);
 
-// A page is never topped back up: the provider's scenes arrive, the owned ones leave, and what
-// remains is what renders. Fetching more to fill the gap is unbounded where a reader owns most of
-// an entity, so the range the count line states stays the provider's own rather than the card
-// count.
+// The owned scenes and the exclusions are subtracted over the instance's whole catalogue before it
+// is paged, so a page inside the range is full and nothing is fetched to fill one.
 internal sealed class MissingPagePlanner(
     MissingIdentityResolver identities,
     ProviderCatalogueSource catalogues,

@@ -3,7 +3,6 @@ using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
@@ -44,13 +43,12 @@ internal sealed class MissingBulkTally
 
     internal async Task OfferAsync(
         string providerSceneId,
-        Func<string, CancellationToken, Task<WhisparrResponse?>> mark,
+        Func<string, CancellationToken, Task<SceneRegistration>> mark,
         CancellationToken ct)
     {
         _offered++;
 
-        _counts.Record(
-            AddAllMissingPlanner.Classify(await mark(providerSceneId, ct).ConfigureAwait(false)));
+        _counts.Record(await mark(providerSceneId, ct).ConfigureAwait(false));
     }
 
     internal MissingBulkRun StoppedAs(MissingBulkRunOutcome outcome)
@@ -83,7 +81,7 @@ public static class MissingBulkJob
         MissingBulkBatch batch,
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken,
-            Task<Func<string, CancellationToken, Task<WhisparrResponse?>>?>> aiming,
+            Task<Func<string, CancellationToken, Task<SceneRegistration>>?>> aiming,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(batch);
@@ -136,7 +134,7 @@ public static class MissingBulkJob
     // and offering it twice issues two adds.
     internal static async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
-        Func<string, CancellationToken, Task<WhisparrResponse?>> mark,
+        Func<string, CancellationToken, Task<SceneRegistration>> mark,
         CancellationToken ct)
     {
         var tally = new MissingBulkTally();

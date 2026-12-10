@@ -23,11 +23,12 @@ import {
   MISSING_SEARCH_PLACEHOLDER,
   MISSING_SORT_MENU,
   MISSING_TAB_HEADING,
-  THE_METADATA_SOURCE,
+  MONITOR_ALL_HAS_NOTHING_TO_MARK,
   countLine,
   facetCoversEverything,
   monitorAllConfirmation,
 } from "../common/ui/copy";
+import { OFF_SCREEN } from "../common/ui/offScreen";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 
 const RefreshGlyph = VERB_GLYPH.refresh;
@@ -65,7 +66,7 @@ const SELECT_CLASS =
 // button, so its fixed minimum width, centring and square padding give way here. Its colours,
 // border, hover and focus ring are Cove's own.
 const ACTION_CLASS =
-  "inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent px-2.5 py-2 text-sm text-secondary hover:bg-card/80 hover:text-foreground focus:outline-none focus:border-accent sm:min-h-0 sm:px-2 sm:py-1.5 sm:text-xs";
+  "inline-flex min-h-10 items-center gap-1.5 rounded-md border border-transparent px-2.5 py-2 text-sm text-secondary hover:bg-card/80 hover:text-foreground focus:outline-none focus:border-accent disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0 sm:px-2 sm:py-1.5 sm:text-xs";
 
 // Capped at Cove's own width, so a long source value cannot stretch the bar. The ring is added
 // because the host redeclares a border colour outside any pseudo-class, so the focused border
@@ -138,6 +139,9 @@ export function MissingToolbar({
   // A catalogue with nothing in it has no range, and the grid states why in place of a page of
   // cards, so the bar states no range either.
   const range = catalogue === undefined ? null : countLineParts(catalogue.view);
+
+  // A refused read answers size 0 as well, so it leaves nothing to mark either.
+  const nothingToMark = catalogue?.view.catalogueSize === 0;
 
   return (
     <div role="toolbar" aria-labelledby={headingId} className={BAR_CLASS}>
@@ -217,10 +221,17 @@ export function MissingToolbar({
             onClick={() => {
               setConfirming(true);
             }}
+            disabled={nothingToMark}
+            title={nothingToMark ? MONITOR_ALL_HAS_NOTHING_TO_MARK : undefined}
             className={ACTION_CLASS}
           >
             <MonitorGlyph className="h-3.5 w-3.5" />
             {MISSING_MONITOR_ALL}
+            {/* DisabledControl's host Button cannot draw the glyph, so the reason is composed the
+                same way here. */}
+            {nothingToMark ? (
+              <span style={OFF_SCREEN}>{MONITOR_ALL_HAS_NOTHING_TO_MARK}</span>
+            ) : null}
           </button>
         )}
       </div>
@@ -238,10 +249,7 @@ export function MissingToolbar({
               destructive={false}
               title={MISSING_MONITOR_ALL}
               confirmLabel={MISSING_MONITOR_ALL}
-              message={monitorAllConfirmation(
-                catalogue.view.catalogueSize,
-                catalogue.view.providerName ?? THE_METADATA_SOURCE,
-              )}
+              message={monitorAllConfirmation(catalogue.view.catalogueSize)}
               onConfirm={() => {
                 onMonitorAll();
                 setConfirming(false);

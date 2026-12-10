@@ -80,7 +80,7 @@ internal static class InstanceCatalogueLogic
             size,
             lastPage,
             taken.Length == 0 ? 0 : skipped + 1,
-            skipped + taken.Length);
+            taken.Length == 0 ? 0 : skipped + taken.Length);
     }
 
     /// <summary>

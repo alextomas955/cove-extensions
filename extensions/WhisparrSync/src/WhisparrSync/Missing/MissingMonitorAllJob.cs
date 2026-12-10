@@ -1,7 +1,7 @@
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Whisparr;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Missing;
 
@@ -30,7 +30,7 @@ public static class MissingMonitorAllJob
         MissingMonitorAllBatch batch,
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken,
-            Task<Func<string, CancellationToken, Task<WhisparrResponse?>>?>> aiming,
+            Task<Func<string, CancellationToken, Task<SceneRegistration>>?>> aiming,
         Func<IServiceProvider, MissingMonitorAllBatch, CancellationToken,
             Task<IReadOnlyList<string>?>> readScenes,
         CancellationToken ct)

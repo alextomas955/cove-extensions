@@ -49,7 +49,10 @@ export interface MissingStore {
   /** A read of the page landed. What the presses claimed about the cards gives way to it. */
   landed: (entity: MissingEntity, page: MissingPageView) => void;
   beginCardAction: (entity: MissingEntity, providerSceneId: string, verb: CardVerb) => void;
-  /** The instance answered. A refusal puts the card back as it was before the press. */
+  /**
+   * The instance answered. A refusal puts the card back as it was before the press, except one
+   * that names the scene's state: a search that found no entry draws the scene as not added.
+   */
   cardActionSettled: (
     entity: MissingEntity,
     providerSceneId: string,
@@ -120,15 +123,22 @@ export function createMissingStore(): MissingStore {
         optimistic: verb === "monitor" ? "monitored" : null,
         refusal: null,
         failed: false,
+        searchSent: false,
       }));
     },
 
     cardActionSettled(entity, providerSceneId, answer) {
-      settleCard(entity, providerSceneId, () => ({
+      settleCard(entity, providerSceneId, (current) => ({
         inFlight: null,
-        optimistic: answer.refusal === "none" ? answer.state : null,
+
+        // Every other refusal answers no state of the scene.
+        optimistic:
+          answer.refusal === "none" || answer.refusal === "whisparrHasNoEntryForScene"
+            ? answer.state
+            : null,
         refusal: answer.refusal === "none" ? null : answer.refusal,
         failed: false,
+        searchSent: answer.refusal === "none" && current.inFlight === "search",
       }));
     },
 
@@ -138,6 +148,7 @@ export function createMissingStore(): MissingStore {
         optimistic: null,
         refusal: null,
         failed: true,
+        searchSent: false,
       }));
     },
 

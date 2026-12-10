@@ -334,6 +334,23 @@ public sealed class MissingPagePlannerTests
         Assert.Empty(past.Cards);
     }
 
+    // The tab moves a reader on a page past the end to the last page, so the answer keeps the size
+    // and the last page and names no range it does not hold.
+    [Fact]
+    public async Task APagePastTheEndNamesNoRangeAndKeepsTheSize()
+    {
+        var instance = InstanceListing(ScenesNamed("a", "b", "c", "d", "e"));
+
+        var past = await PlannerOver().PlanAsync(
+            Request() with { Page = 9, PerPage = 2 }, Context(instance), NullLogger.Instance, TestCt);
+
+        Assert.Empty(past.Cards);
+        Assert.Equal(5, past.CatalogueSize);
+        Assert.Equal(3, past.LastPage);
+        Assert.Equal(0, past.RangeFrom);
+        Assert.Equal(0, past.RangeTo);
+    }
+
     [Fact]
     public async Task ARefusedPageNamesNoOrdering()
     {

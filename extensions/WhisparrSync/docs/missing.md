@@ -109,7 +109,8 @@ One pill on each card says what your Whisparr holds for that scene:
 | Unmonitored | Whisparr holds the scene and is not monitoring it. |
 
 Every scene on this tab is one Whisparr already has an entry for, since the list is Whisparr's own,
-so no card reads "not added" and none reads an unknown status.
+so none reads an unknown status. A scene removed from Whisparr while the tab is open is the one
+exception. See **Search** under [What each card's two buttons do](#what-each-cards-two-buttons-do).
 
 A scene you excluded in Whisparr is not on the list at all, so there is no pill for it.
 
@@ -136,10 +137,14 @@ only action on the tab that downloads.** It acts on that scene alone and on noth
 monitors.
 
 A button whose request is still on its way is dimmed and says so. A press that did not take puts the
-card back as it was and states the reason beneath the buttons. Nothing else on the page changes.
+card back as it was and states the reason beneath the buttons.
+
+A search Whisparr took is confirmed beneath the buttons: "Whisparr has the search. What it finds
+arrives the same way every other import does." The line goes at your next press on that card.
 
 Press **Search** on a scene Whisparr has no entry for and it says so rather than reporting a
-failure: mark the scene wanted first, then search.
+failure. The card reads **Not added**, and the scene leaves the list once the tab has read Whisparr
+again.
 
 Both buttons need permission to configure extensions. Reading the tab needs Cove's **Videos** view
 permission (`videos.read`). Nothing on this tab marks or unmarks a scene under a studio or performer
@@ -160,9 +165,10 @@ Those are Cove's own list gestures, so a key sequence you rebound elsewhere in C
 The keys work without clicking in the grid first.
 
 **Monitor** in that bar marks every ticked scene wanted, in one background job. Nothing is
-downloaded. The job's progress and its result appear in Cove's job area, and it ends with a count of
-how many were registered, how many Whisparr already held and how many it refused. Nothing on the
-page changes while it runs.
+downloaded. The job's progress and its result appear in Cove's job area, and it ends with how many
+it monitored, how many were already monitored and how many Whisparr refused. A scene Whisparr
+already monitored counts as already monitored and is not written again. **Unmonitor** reads the same
+way, with "unmonitored". Nothing on the page changes while it runs.
 
 A started run clears the ticks. A run refused before it started keeps them and says why above the
 grid, so you can fix the cause and press again.
@@ -179,9 +185,12 @@ Whisparr button beside the entity's name. See
 **Monitor all**, at the right of the toolbar, marks every scene the list currently shows as wanted.
 It downloads nothing, the same way each card's **Monitor** downloads nothing.
 
-Press it and Cove asks you to confirm first. The confirmation names how many scenes the source lists
-for that entity and says that the ones you already own are not part of the run. Cancel and nothing is
-sent.
+Press it and Cove asks you to confirm first. The confirmation names how many scenes the run covers,
+which is the number of scenes in the list. The scenes you already have and the ones you excluded in
+Whisparr are not in it, and the search and filters in force narrow it. Cancel and nothing is sent.
+
+**Monitor all** is unavailable while the list is empty, such as when a search matches nothing or the
+tab could not read the list.
 
 The run works from the search and the facet values in force, not from the page you are on, so it
 covers every page of the narrowed list. Your browser sends no list of scenes: Cove works out the same
@@ -214,6 +223,9 @@ One bar above the grid carries the tab's name, the range you are looking at and 
 
 Every one of these travels in the page address, so the link you copy shows the reader what you were
 looking at. Changing any of them takes you back to the first page.
+
+A page past the end of the list opens the last page instead. This happens when the last page's only
+scene leaves the list, or a link names a page the list no longer has.
 
 ## Why a control you expected is not there
 

@@ -20,7 +20,7 @@ public sealed partial class WhisparrSync
     // one. The add carries the scenes it names none of, and only a monitoring run carries it: a
     // scene the instance holds no row for was never asked for, so an unmonitoring run leaves it
     // alone.
-    private async Task<Func<string, CancellationToken, Task<WhisparrResponse?>>?>
+    private async Task<Func<string, CancellationToken, Task<SceneRegistration>>?>
         ComposeSceneMarkAsync(
             WhisparrEntityKind? owningKind,
             int owningId,
@@ -50,19 +50,20 @@ public sealed partial class WhisparrSync
     // The marker for a run that flips flags on rows the instance already holds. The rows come from
     // the entity's own catalogue as the instance holds it when the run starts, not from the copy the
     // page was drawn from. It is read once for the whole run and kept by provider id, so the run
-    // costs one catalogue read plus one write per scene rather than a read per scene.
+    // costs one catalogue read plus one write per scene whose flag differs rather than a read per
+    // scene.
     //
     // A scene the rows name none for goes to whereNoRow, and is passed over where the caller has
     // nothing to hand it. Null answers that no flip could be composed at all, which leaves the
     // caller's own marker as the run's.
-    private async Task<Func<string, CancellationToken, Task<WhisparrResponse?>>?>
+    private async Task<Func<string, CancellationToken, Task<SceneRegistration>>?>
         ComposeSceneFlipAsync(
             WhisparrEntityKind? owningKind,
             int owningId,
             MissingBulkVerb verb,
             MonitoringTarget target,
             IServiceProvider services,
-            Func<string, CancellationToken, Task<WhisparrResponse?>>? whereNoRow,
+            Func<string, CancellationToken, Task<SceneRegistration>>? whereNoRow,
             CancellationToken runCt)
     {
         // A run over no one entity has no catalogue to read the instance's own row ids from.
@@ -86,36 +87,52 @@ public sealed partial class WhisparrSync
             return null;
         }
 
-        var rows = new Dictionary<string, int>(StringComparer.Ordinal);
+        var rows = new Dictionary<string, WhisparrCatalogueScene>(StringComparer.Ordinal);
         foreach (var scene in scenes)
         {
             if (scene.InstanceSceneId > 0)
             {
-                rows[scene.ProviderSceneId] = scene.InstanceSceneId;
+                rows[scene.ProviderSceneId] = scene;
             }
         }
 
         var monitored = verb == MissingBulkVerb.Monitor;
-        return (providerSceneId, markCt) => rows.TryGetValue(providerSceneId, out var rowId)
-            ? ContainedAsync(
-                () => target.Instance.SetSceneMonitoredAsync(
-                    rowId, monitored, markCt),
-                target,
-                _log,
-                markCt)
-
+        return async (providerSceneId, markCt) =>
+        {
             // A scene the catalogue named no row for is one the instance holds nothing to flip, and
             // the rest of the selection is still worth marking.
-            : whereNoRow?.Invoke(providerSceneId, markCt)
-                ?? Task.FromResult<WhisparrResponse?>(null);
+            if (!rows.TryGetValue(providerSceneId, out var row))
+            {
+                return whereNoRow is null
+                    ? SceneRegistration.Refused
+                    : await whereNoRow(providerSceneId, markCt).ConfigureAwait(false);
+            }
+
+            // Whisparr answers a write that changes nothing with success, so the write would count
+            // the scene as newly marked.
+            if (row.Monitored == monitored)
+            {
+                return SceneRegistration.AlreadyHeld;
+            }
+
+            return AddAllMissingPlanner.Classify(
+                await ContainedAsync(
+                        () => target.Instance.SetSceneMonitoredAsync(
+                            row.InstanceSceneId, monitored, markCt),
+                        target,
+                        _log,
+                        markCt)
+                    .ConfigureAwait(false));
+        };
     }
 
     // A caller with one root for the whole run offers every scene against it.
-    private static Func<string, CancellationToken, Task<WhisparrResponse?>>? Offering(
+    private static Func<string, CancellationToken, Task<SceneRegistration>>? Offering(
         Func<string, EntityPlacement, CancellationToken, Task<WhisparrResponse?>>? add)
         => add is null
             ? null
-            : (providerSceneId, ct) => add(providerSceneId, EntityPlacement.Nowhere, ct);
+            : async (providerSceneId, ct) => AddAllMissingPlanner.Classify(
+                await add(providerSceneId, EntityPlacement.Nowhere, ct).ConfigureAwait(false));
 
     private async Task<Func<string, EntityPlacement, CancellationToken, Task<WhisparrResponse?>>?>
         ComposeSceneAddAsync(

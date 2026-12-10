@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -50,7 +51,7 @@ public sealed partial class WhisparrSync
 
         // The scenes come from the entity's own catalogue on the instance, so this run's are
         // normally ones it already holds a row for and marking one is a flip of that row.
-        Task<Func<string, CancellationToken, Task<WhisparrResponse?>>?> AimAsync(
+        Task<Func<string, CancellationToken, Task<SceneRegistration>>?> AimAsync(
             IServiceProvider services, CancellationToken runCt)
             => ComposeSceneMarkAsync(
                 batch.Kind, batch.CoveId, MissingBulkVerb.Monitor, services, runCt);

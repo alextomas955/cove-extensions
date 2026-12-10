@@ -311,10 +311,6 @@ export const SCENES_STILL_ARRIVING =
 export const ONLY_NEW_RELEASES_FOLLOWED =
   "Whisparr follows only new releases for {entity}, so it excludes the older scenes {provider} lists.";
 
-/** A page whose scenes were all owned, in a catalogue that still holds others. */
-export const EVERY_SCENE_ON_THIS_PAGE_IS_OWNED =
-  "You own every scene on this page. Later pages hold the ones you do not.";
-
 /** Cove names no metadata source, so there is nothing to read a catalogue from. */
 export const NO_METADATA_PROVIDER_CONFIGURED =
   "Set up a {provider} source under Settings → Scraping → Metadata servers.";
@@ -585,17 +581,20 @@ export const MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF =
 /**
  * What the confirmation in front of the whole catalogue states.
  *
- * @param count how many scenes the source lists for the entity
- * @param provider the metadata source the catalogue was read from, as a sentence names it
+ * @param count how many scenes the list holds, across every page, without the owned and excluded
+ *   ones, narrowed by the search and the filters in force
  */
-export function monitorAllConfirmation(count: number, provider: string): string {
-  const catalogue =
+export function monitorAllConfirmation(count: number): string {
+  const covered =
     count === 1
-      ? `the 1 scene ${provider} lists here`
-      : `all ${String(count)} scenes ${provider} lists here`;
+      ? "This monitors the 1 scene in this list."
+      : `This monitors all ${String(count)} scenes in this list, across every page.`;
 
-  return `This covers ${catalogue}, minus the ones you already have. ${MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF}`;
+  return `${covered} The scenes you already have and the ones you excluded in Whisparr are not in the list. ${MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF}`;
 }
+
+/** Why the whole-catalogue control is unavailable: the list it would mark is empty. */
+export const MONITOR_ALL_HAS_NOTHING_TO_MARK = "This list has no scenes to mark.";
 
 /**
  * What the confirmation in front of the search states.

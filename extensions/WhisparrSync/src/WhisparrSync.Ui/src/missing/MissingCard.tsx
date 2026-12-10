@@ -31,7 +31,7 @@ import {
 import type { MissingCard as MissingCardView, MissingPerformerChip } from "../wire";
 import {
   CARD_ACTION_AT_REST,
-  cardFailureLine,
+  cardActionLine,
   deriveCardRows,
   displayedState,
   overflowChipCount,
@@ -100,7 +100,7 @@ export function MissingCard({
 }>) {
   const rows = deriveCardRows(card);
   const pillState = displayedState(card.state, action);
-  const failure = cardFailureLine(action);
+  const line = cardActionLine(action);
 
   return (
     <article className={selected ? CARD_SELECTED_CLASS : CARD_CLASS}>
@@ -146,9 +146,9 @@ export function MissingCard({
             />
           </div>
         </div>
-        {failure === null ? null : (
+        {line === null ? null : (
           <p className="mt-1">
-            <StatusText kind={failure.kind}>{failure.sentence}</StatusText>
+            <StatusText kind={line.kind}>{line.sentence}</StatusText>
           </p>
         )}
       </div>

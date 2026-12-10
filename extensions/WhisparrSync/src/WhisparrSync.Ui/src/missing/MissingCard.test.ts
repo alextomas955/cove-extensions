@@ -35,6 +35,7 @@ const AT_REST: CardActionState = {
   optimistic: null,
   refusal: null,
   failed: false,
+  searchSent: false,
 };
 
 afterEach(cleanup);
@@ -176,6 +177,15 @@ test("a refused press states the reason beneath the verbs, in the tone the reaso
 
   const stated = within(container).getByText(
     "Add this to Whisparr and monitor it before searching.",
+  );
+  expect(stated.className).toContain("text-secondary");
+});
+
+test("a search Whisparr took is confirmed beneath the verbs", () => {
+  const container = mountCard({}, { action: { ...AT_REST, searchSent: true } });
+
+  const stated = within(container).getByText(
+    "Whisparr has the search. What it finds arrives the same way every other import does.",
   );
   expect(stated.className).toContain("text-secondary");
 });

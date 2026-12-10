@@ -122,6 +122,50 @@ describe("what the selection's own verb leaves behind", () => {
     expect(store.getSnapshot().cardActions[scene].inFlight).toBe("monitor");
   });
 
+  // The pill would otherwise go back to a state that says Whisparr holds the scene, beside a line
+  // saying it holds no entry for it.
+  it("draws a search that found no entry as not added", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.beginCardAction(STUDIO, scene, "search");
+    store.cardActionSettled(STUDIO, scene, {
+      refusal: "whisparrHasNoEntryForScene",
+      state: "notAdded",
+    });
+
+    expect(store.getSnapshot().cardActions[scene].optimistic).toBe("notAdded");
+  });
+
+  it("confirms a search Whisparr took until the next press on that card", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.beginCardAction(STUDIO, scene, "search");
+    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
+    store.landed(STUDIO, answerFor(1));
+    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(true);
+
+    store.beginCardAction(STUDIO, scene, "monitor");
+    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(false);
+  });
+
+  it("confirms no search for a Monitor that took", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.beginCardAction(STUDIO, scene, "monitor");
+    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
+
+    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(false);
+  });
+
   it("ignores an answer for an entity the reader has already left", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
