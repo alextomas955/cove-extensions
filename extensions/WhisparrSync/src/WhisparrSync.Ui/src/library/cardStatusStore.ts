@@ -186,10 +186,20 @@ export function cardStatusSettled(kind: LibraryCardKind, coveId: number): boolea
 }
 
 /**
- * Why the page could not be answered for, or that it could.
+ * Why the cards of `kind` could not be answered for, or that they could.
  *
- * Read across every kind, because the control that states it reads no slot context and so has no
- * kind of its own to ask about. One page mounts cards of one kind.
+ * A kind's reason outlives its page, so a surface that reads another kind's reason would take a
+ * refused page it left behind for the one on screen.
+ */
+export function cardStatusRefusalFor(kind: LibraryCardKind): LibraryPageRefusal {
+  return refusals.get(kind) ?? "none";
+}
+
+/**
+ * Why the page could not be answered for, or that it could, read across every kind.
+ *
+ * For the toolbar control only, which does not read which list page it is on. Every other surface
+ * has a kind and reads `cardStatusRefusalFor`.
  */
 export function cardStatusRefusal(): LibraryPageRefusal {
   for (const refusal of refusals.values()) {

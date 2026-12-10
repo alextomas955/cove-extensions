@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 
 import type { LibraryCardKind, MetadataSource } from "../wire";
 import {
-  cardStatusRefusal,
+  cardStatusRefusalFor,
   cardStatusSource,
   cardStatusVersion,
   readAnsweredCardStatuses,
@@ -57,6 +57,6 @@ export function useLibraryTally(kind: LibraryCardKind, enabled: boolean): Librar
     registered: registeredCardCountFor(kind),
     answered: answers.length,
     source: cardStatusSource(kind),
-    refusal: cardStatusRefusal(),
+    refusal: cardStatusRefusalFor(kind),
   };
 }
