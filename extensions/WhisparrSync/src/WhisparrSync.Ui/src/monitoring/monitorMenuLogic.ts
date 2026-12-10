@@ -265,12 +265,12 @@ function describeMonitorRefusal(
 }
 
 /**
- * Whether pressing `item` marks every scene the instance already lists as wanted.
+ * Whether pressing `item` asks Whisparr for the whole back catalogue.
  *
  * True of the wider scope row, and of the standalone monitor row, which is what a kind expressing no
  * scope pair is offered and covers the back catalogue with no scope to name.
  */
-export function marksTheBackCatalogue(item: MenuRow): boolean {
+export function addsTheBackCatalogue(item: MenuRow): boolean {
   return item.item === "monitor" || (item.item === "scope" && item.scope === "allScenes");
 }
 
@@ -439,8 +439,8 @@ export interface BulkMonitorAction {
   readonly verb: BulkVerb;
   /** The scope the request carries, or null where the verb expresses none. */
   readonly scope: MonitorScopeChoice | null;
-  /** Whether pressing it marks every scene the instance already lists as wanted. */
-  readonly marksTheBackCatalogue: boolean;
+  /** Whether pressing it asks Whisparr for the whole back catalogue. */
+  readonly addsTheBackCatalogue: boolean;
 }
 
 /** What a selection of one entity kind can be offered against one connection. */
@@ -465,7 +465,7 @@ const SECONDARY_BULK_VERB: Record<SecondaryAction, BulkVerb | null> = {
  *
  * Only what is true of the connection decides the offer. A selection can hold entities in every
  * state, so no one entity's monitored state or refusal is read. The scope rows are the monitor
- * verb: the bulk route carries no scope change.
+ * verb carrying that scope, and a studio already monitored is moved to it.
  *
  * @param kind the entity kind of the selection
  * @param configured whether an instance is connected
@@ -486,7 +486,7 @@ export function bulkMonitorActions(kind: SelectableKind, configured: boolean): B
     label,
     verb,
     scope,
-    marksTheBackCatalogue: marksTheBackCatalogue(row),
+    addsTheBackCatalogue: addsTheBackCatalogue(row),
   });
 
   const monitor = OFFERS_A_SCOPE_PAIR[kind]

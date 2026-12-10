@@ -56,7 +56,7 @@ export async function monitorSelected(
     return { cancelled: true };
   }
 
-  const confirmation = confirmationFor(chosen, payload.entityIds.length);
+  const confirmation = confirmationFor(chosen, payload.entityIds.length, kind);
   if (confirmation !== null && !(await confirmed(chosen, confirmation))) {
     return { cancelled: true };
   }
@@ -91,10 +91,14 @@ export async function monitorSelected(
 }
 
 // Only the two rows that spend something the reader cannot take back are confirmed: the wider
-// scope marks a whole back catalogue wanted, and the search downloads.
-function confirmationFor(action: BulkMonitorAction, selected: number): string | null {
-  if (action.marksTheBackCatalogue) {
-    return allScenesConfirmation(selected);
+// scope asks for a whole back catalogue, and the search downloads.
+function confirmationFor(
+  action: BulkMonitorAction,
+  selected: number,
+  kind: SelectableKind,
+): string | null {
+  if (action.addsTheBackCatalogue) {
+    return allScenesConfirmation(selected, kind);
   }
 
   return action.verb === "searchAllMonitored" ? searchAllMonitoredConfirmation(selected) : null;

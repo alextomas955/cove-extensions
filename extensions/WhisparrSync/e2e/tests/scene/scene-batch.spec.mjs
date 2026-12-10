@@ -323,7 +323,7 @@ test.describe("scene batch", () => {
     expect(
       entry.reported.description,
       "the run's description is not the fixed sentence this extension composes, so what a reader is shown is derived from the selection itself",
-    ).toBe(`[Whisparr Sync] Scenes, ${String(SEEDED_SCENES)} selected`);
+    ).toBe(`[Whisparr Sync] Monitor, ${String(SEEDED_SCENES)} selected`);
     for (const video of videos) {
       const naming = READER_FACING_STRINGS.filter((key) =>
         String(entry.reported[key] ?? "").includes(video.title),

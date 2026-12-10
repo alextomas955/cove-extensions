@@ -57,7 +57,11 @@ internal sealed class MonitorHost : IAsyncDisposable
 
     public const string OneRootFolder = """[{"id":1,"path":"/config/library","accessible":true}]""";
 
+    // At Future Scenes, the stored default scope, so it carries a date gate.
     public const string AddedStudio =
+        """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true,"afterDate":"2026-09-03"}""";
+
+    public const string AddedStudioAtAllScenes =
         """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true}""";
 
     private const string AddedPerformer =

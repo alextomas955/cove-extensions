@@ -120,13 +120,14 @@ public sealed class ReflectOwnedNeverTransfersTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
         host.Client
             .AnsweringThatLinkingLinksInPlace()
             .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),
-                RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false}"""),
-                RecordingWhisparrClient.Json(200, """{"id":9,"monitored":true}"""));
+                RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false,"afterDate":"2026-09-03"}"""),
+                RecordingWhisparrClient.Json(200, """{"id":9,"monitored":true,"afterDate":"2026-09-03"}"""));
         var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, Later);
 

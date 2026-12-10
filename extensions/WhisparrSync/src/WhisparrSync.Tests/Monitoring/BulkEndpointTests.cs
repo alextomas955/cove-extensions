@@ -196,6 +196,20 @@ public sealed class BulkEndpointTests
         Assert.Equal("ext:" + host.ExtensionId + ":monitoring-bulk", enqueued.Type);
     }
 
+    // The job list shows only the description, so it names the row the reader chose.
+    [Theory]
+    [InlineData("monitor", "[Whisparr Sync] Monitor, 2 selected")]
+    [InlineData("unmonitor", "[Whisparr Sync] Unmonitor, 2 selected")]
+    [InlineData("searchAllMonitored", "[Whisparr Sync] Search all monitored, 2 selected")]
+    public async Task TheJobDescriptionNamesTheVerbAndTheSelectionSize(string verb, string description)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+
+        await host.PostBulkAsync("studios", verb, 1, 2);
+
+        Assert.Equal(description, Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
     [Fact]
     public async Task ASelectionCarryingOneEntityTwiceActsOnItOnce()
     {

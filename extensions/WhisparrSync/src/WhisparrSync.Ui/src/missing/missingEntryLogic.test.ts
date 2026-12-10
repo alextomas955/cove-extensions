@@ -47,9 +47,9 @@ describe("the ways one entity can be added", () => {
     expect(choice.rows.map((row) => row.label)).toEqual(["Track only", "All scenes"]);
   });
 
-  it("marks the back catalogue on one row and on no other", () => {
+  it("asks for the back catalogue on one row and on no other", () => {
     const marking = missingEntryChoice(CONNECTED)
-      .rows.filter((row) => row.marksTheBackCatalogue)
+      .rows.filter((row) => row.addsTheBackCatalogue)
       .map((row) => row.mode);
 
     expect(marking).toEqual(["monitorAllScenes"]);

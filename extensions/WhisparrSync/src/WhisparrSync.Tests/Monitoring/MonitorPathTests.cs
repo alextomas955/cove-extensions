@@ -233,6 +233,167 @@ public sealed class MonitorPathTests
             host.Client.Verbs);
     }
 
+    // A studio the instance holds keeps the date gate it was created with, so monitoring it writes
+    // the requested scope before the flag. Each read-back carries the scope the write set: the view
+    // reports what that read says, and the read alone is what tells the write took.
+    [Theory]
+    [InlineData(
+        """{"id":1,"monitored":false}""",
+        "futureScenes",
+        """{"id":1,"monitored":true,"afterDate":"2026-09-03"}""",
+        MonitorScope.FutureScenes)]
+    [InlineData(
+        """{"id":1,"monitored":false,"afterDate":"2026-09-03"}""",
+        "allScenes",
+        """{"id":1,"monitored":true}""",
+        MonitorScope.AllScenes)]
+    public async Task AHeldUnmonitoredStudioIsSetToTheRequestedScopeThenMonitoredThenRead(
+        string held, string requested, string readBack, MonitorScope scope)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, held),
+                RecordingWhisparrClient.Json(200, readBack))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.MonitorRawAsync(studioId, $$"""{"scope":"{{requested}}"}""");
+
+        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
+        Assert.True(view.Monitored);
+        Assert.Equal(scope, view.Scope);
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.SetStudioScopeAsync),
+                nameof(IWhisparrClient.SetStudioMonitoredAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
+            ],
+            host.Client.Verbs);
+        var write = Assert.Single(
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.SetStudioScopeAsync));
+        Assert.Equal((1, scope), (write.EntityId, write.Scope));
+        var refresh = Assert.Single(
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
+        Assert.Equal((WhisparrEntityKind.Studio, 1), (refresh.Kind, refresh.EntityId));
+    }
+
+    // A gate already at the requested scope is kept rather than moved to the moment of the press.
+    [Fact]
+    public async Task AHeldUnmonitoredStudioAlreadyAtTheRequestedScopeKeepsItsGate()
+    {
+        const string Gated = """{"id":1,"monitored":false,"afterDate":"2026-09-03"}""";
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, Gated),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio))
+            .Answering(nameof(IWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.MonitorAsync(studioId);
+
+        Assert.Equal(MonitorScope.FutureScenes, view.Scope);
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.SetStudioMonitoredAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
+            ],
+            host.Client.Verbs);
+    }
+
+    // A performer the instance created itself, when one of its scenes was added, is held and not
+    // monitored. Its catalogue is read only once something asks.
+    [Fact]
+    public async Task AHeldUnmonitoredPerformerIsMonitoredAndItsCatalogueIsAskedFor()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadPerformerAsync),
+                RecordingWhisparrClient.Json(200, """{"id":2,"monitored":false}"""),
+                RecordingWhisparrClient.Json(200, """{"id":2,"monitored":true}"""))
+            .Answering(nameof(IWhisparrClient.SetPerformerMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
+        var performerId = await host.SeedPerformerAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
+
+        var view = await host.MonitorAsync("performer", performerId);
+
+        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
+        Assert.True(view.Monitored);
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                nameof(IWhisparrClient.ReadPerformerAsync),
+                nameof(IWhisparrClient.SetPerformerMonitoredAsync),
+                nameof(IWhisparrClient.ReadPerformerAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
+            ],
+            host.Client.Verbs);
+        var refresh = Assert.Single(
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
+        Assert.Equal((WhisparrEntityKind.Performer, 2), (refresh.Kind, refresh.EntityId));
+    }
+
+    // The scope is written first, so a refused scope write leaves the studio unmonitored rather than
+    // monitored at a scope nobody asked for.
+    [Fact]
+    public async Task ARefusedScopeWriteIsReportedAndTheFlagIsNotSent()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, """{"id":1,"monitored":false}"""))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(500, "{}"));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.MonitorAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.SetStudioScopeAsync),
+            ],
+            host.Client.Verbs);
+    }
+
+    // The monitor is what was asked, and the instance reads the catalogue on its daily refresh anyway,
+    // so a refresh whose answer did not arrive does not undo the reported state.
+    [Fact]
+    public async Task AnUnreachableRefreshStillReportsTheEntityMonitored()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, """{"id":1,"monitored":false,"afterDate":"2026-09-03"}"""),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio))
+            .Answering(nameof(IWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"));
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.RefreshCatalogueAsync));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.MonitorAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
+        Assert.True(view.Monitored);
+        Assert.Contains(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
+    }
+
     [Fact]
     public async Task TheMountReadAnswersTheLiveState()
     {

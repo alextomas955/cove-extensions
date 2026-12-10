@@ -64,9 +64,21 @@ public sealed partial class WhisparrSync
 
         var caller = EntityAuthorization.Snapshot(principal.Current);
 
+        // Named as the selection bar names the row, so the job list tells the runs apart.
+        var verbLabel = verb switch
+        {
+            SceneBatchVerb.Add => "Add",
+            SceneBatchVerb.Monitor => "Monitor",
+            SceneBatchVerb.Unmonitor => "Unmonitor",
+            SceneBatchVerb.Search => "Search now",
+            SceneBatchVerb.Exclude => "Exclude",
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(request), verb, "This verb has no label written down for it."),
+        };
+
         var jobId = jobs.Enqueue(
             OwnJobTypePrefix + SceneBatchJob.JobId,
-            $"[{Name}] Scenes, {coveIds.Length} selected",
+            $"[{Name}] {verbLabel}, {coveIds.Length} selected",
             (progress, ct) => RunSceneBatchAsync(verb, coveIds, caller, scopes, progress, ct),
             exclusive: true);
 

@@ -25,6 +25,10 @@ public sealed class SearchGrabbingRouteTests
     private const string HeldNotMonitored =
         """{"id":9,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":false}""";
 
+    // What the instance answers once the monitor gesture has set the scope it asks for.
+    private const string HeldAndMonitoredAtFutureScenes =
+        """{"id":9,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true,"afterDate":"2026-09-03"}""";
+
     private const string SecondHeldAndMonitored =
         """{"id":11,"foreignId":"9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10","monitored":true}""";
 
@@ -124,9 +128,10 @@ public sealed class SearchGrabbingRouteTests
     [Fact]
     public async Task NoOtherMountedGestureReachesAGrabbingVerbAtAnyPosition()
     {
-        await using var host = await HoldingHost(HeldNotMonitored, HeldAndMonitored);
+        await using var host = await HoldingHost(HeldNotMonitored, HeldAndMonitoredAtFutureScenes);
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
         await host.SeedStudioFileAsync(studioId, "/library/vixen/2026");
         await host.ShareTheLibraryMountAsync();

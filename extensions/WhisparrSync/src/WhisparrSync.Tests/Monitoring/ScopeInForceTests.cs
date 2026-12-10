@@ -92,21 +92,20 @@ public sealed class ScopeInForceTests
     }
 
     // Driven through the mounted route, because every other case here calls the projection. The
-    // read-back body names a different scope from the request: a case where the two agree would pass
-    // against a substitution as well. The host answers the entity read twice, as not held and then
-    // as held and monitored, and the held answer carries no date gate.
+    // read-back names a different scope from the request: the host's added studio carries the date
+    // gate, and the request asks for none. A view answered from the request would report the scope
+    // asked for, so the scope is checked against the read and a disagreement is reported as such.
     [Fact]
-    public async Task AnActingRoutesAnswerCarriesTheScopeItsOwnReadReports()
+    public async Task AnActingRouteReadingBackAnotherScopeReportsThatTheChangeWasNotSeen()
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
-        var view = await host.MonitorRawAsync(studioId, """{"scope":"futureScenes"}""");
+        var view = await host.MonitorRawAsync(studioId, """{"scope":"allScenes"}""");
 
-        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
-        Assert.True(view.Monitored);
-        Assert.Equal(MonitorScope.AllScenes, view.Scope);
+        Assert.Equal(MonitorRefusalKind.InstanceDidNotReportTheChange, view.Refusal);
+        Assert.Null(view.Scope);
     }
 
 }

@@ -13,7 +13,11 @@ const EVERY_MODE: MissingEntryMode[] = ["trackOnly", "monitorNewReleases", "moni
 
 function open(chosen: (mode: MissingEntryMode | null) => void) {
   render(
-    <MissingEntryDialog choice={missingEntryChoice({ modes: EVERY_MODE })} onChoose={chosen} />,
+    <MissingEntryDialog
+      kind="studio"
+      choice={missingEntryChoice({ modes: EVERY_MODE })}
+      onChoose={chosen}
+    />,
   );
 }
 
@@ -30,7 +34,7 @@ test("offers one row per mode the instance named, and a way out", () => {
   ]);
 });
 
-test("answers a row that marks nothing straight away", async () => {
+test("answers a row that asks for no back catalogue straight away", async () => {
   const user = userEvent.setup();
   const answers: (MissingEntryMode | null)[] = [];
   open((mode) => answers.push(mode));

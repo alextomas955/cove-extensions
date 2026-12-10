@@ -28,7 +28,7 @@ const { monitorSelected } = await import("./bulkMonitor");
 const {
   ACTION_SEARCH_ALL_MONITORED,
   ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
-  ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
+  ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
   BULK_ACTIONS_COULD_NOT_BE_OFFERED,
   BULK_CANCEL,
   BULK_CLOSE,
@@ -294,7 +294,7 @@ test("choosing All Scenes posts nothing until the confirmation is answered", asy
   await choose(SCOPE_ALL_SCENES);
 
   expect((await screen.findByRole("dialog")).textContent).toContain(
-    ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
+    ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
   );
   expect(document.body.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   expect(document.body.textContent).toContain("This covers 2 entities.");

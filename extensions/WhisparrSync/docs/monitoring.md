@@ -31,15 +31,18 @@ Hover the button to read the same text.
 
 Click the button to open its menu. Arrow keys move between items and Escape closes it.
 
+Turning monitoring on for an entity your Whisparr already holds asks Whisparr to read its catalogue
+straight away, as adding one does.
+
 ### A studio
 
 The menu offers Whisparr's own two scopes. Each row is named for what it does to you rather than for
 the setting it carries.
 
-| Row                                         | Whisparr's scope | What the request carries                    |
-| ------------------------------------------- | ---------------- | ------------------------------------------- |
-| Monitor - new releases only                 | Future Scenes    | A date gate set to the moment you press it. |
-| Monitor - all scenes (queue back-catalogue) | All Scenes       | No date gate.                               |
+| Row                   | Whisparr's scope | What the request carries                    |
+| --------------------- | ---------------- | ------------------------------------------- |
+| **New releases only** | Future Scenes    | A date gate set to the moment you press it. |
+| **All scenes**        | All Scenes       | No date gate.                               |
 
 **New releases only excludes the back catalogue for good.** Whisparr adds an exclusion for every
 scene released before the date gate instead of adding the scene, and switching to all scenes later
@@ -50,19 +53,23 @@ Whisparr's own two names are what the **Default monitor scope** setting is spell
 **Future Scenes is the default.** It is the option the menu marks, and it is what a request naming
 no scope is treated as.
 
+On a studio your Whisparr already holds, the row you choose sets its scope before monitoring is
+turned on. A date gate the studio already has is kept when you choose **New releases only**.
+
 Each row draws a glyph and its own name and nothing else. Three things to know before you press one:
 
-- **The scope is not a limit.** Whisparr monitors every scene it lists for the studio whichever
-  scope you choose. What the date gate governs is what a later catalogue read adds.
-- **All Scenes marks the back catalogue wanted.** Every scene Whisparr already lists for the studio
-  becomes wanted, which spends indexer traffic and disk.
+- **The scope governs what Whisparr adds, not what it already lists.** A scene Whisparr already
+  lists keeps its own monitored state.
+- **All Scenes adds the back catalogue.** When Whisparr next reads the studio it adds older scenes
+  too, and with its **Monitor New Items** setting on it wants each one, which spends indexer traffic
+  and disk.
 - **All Scenes is a one-way door.** Changing the scope back to Future Scenes does not undo it: a
   scene that is already wanted stays wanted.
 
 **All Scenes asks you to confirm.** Choosing it opens a confirmation that states how many entities
-the choice covers and what it costs: that it marks every scene Whisparr already lists as wanted,
-and that changing the scope back does not undo it. Nothing is sent until you
-confirm, and cancelling changes nothing.
+the choice covers and what it costs: that Whisparr then adds older scenes as well as new ones and
+wants each one it adds while **Monitor New Items** is on, and that changing the scope back does not
+undo it. Nothing is sent until you confirm, and cancelling changes nothing.
 
 Neither scope starts a search. Whisparr acquires what it wants on its own schedule, which is why
 what you mark wanted is the cost to think about.
@@ -76,16 +83,16 @@ They carry out the same gesture as the rows here, confirmation included. See
 
 The menu offers one item, **Monitor**, and no scope. Whisparr expresses no future-only
 option for a performer, so monitoring a performer covers every scene Whisparr
-lists for it. That item asks you to confirm for the same reason All Scenes does, and states the same
-cost.
+lists for it. That item asks you to confirm, because Whisparr then adds the performer's whole
+catalogue.
 
 ## Turn monitoring off
 
 **Unmonitor**, in the same menu.
 
-It stops Whisparr wanting new scenes. **It does not retract what All Scenes already made wanted**: a
-scene that is already wanted stays wanted, and Whisparr will still acquire it. Unmonitoring deletes
-nothing, in Cove or in Whisparr.
+It stops Whisparr wanting new scenes. **It does not retract a scene that is already wanted**: that
+scene stays wanted, and Whisparr will still acquire it. Unmonitoring deletes nothing, in Cove or in
+Whisparr.
 
 To stop acquisition of a back catalogue you already marked wanted, unmark those scenes in Whisparr
 itself. Whisparr Sync has no control that does it.
@@ -280,8 +287,8 @@ selection bar.
 A small popover opens, headed by the Whisparr mark, the product's name and how many entities you
 selected. Each row draws a glyph and its own name:
 
-- A studio selection is offered **Monitor - new releases only**, **Monitor - all scenes (queue
-  back-catalogue)**, **Unmonitor** and **Search all monitored**.
+- A studio selection is offered **New releases only**, **All scenes**, **Unmonitor** and **Search
+  all monitored**.
 - A performer selection is offered **Monitor**, **Unmonitor** and **Search all monitored**.
 
 **Add all missing** and **Reflect owned** are not offered for a selection. Add all missing is left
@@ -290,17 +297,22 @@ every scene you do not hold, one call per scene, so a selection multiplies a who
 Reflect owned needs no row, because monitoring a selection runs it for every entity anyway. Both
 remain available one entity at a time. Closing the overlay without choosing sends nothing.
 
-What you choose runs as one background job. Its progress and its result for each entity appear in
-Cove's job list, and it ends with Cove's own count of those results. An entity Whisparr now monitors
-counts as succeeded. An entity Whisparr declined counts as failed, and so does one whose answer was
-larger than the extension reads at once, and so does one whose change Whisparr accepted and does not
-report. An entity passed over for a stated reason counts as skipped: no Whisparr instance connected,
-no usable link, several conflicting links, Whisparr offering no quality profile or no library root,
-or Whisparr no longer holding the entry. Nothing on the page you are looking at changes when it
-finishes.
+A scope row sets that scope on every studio in the selection, including studios your Whisparr
+already monitors.
 
-An entity counts as succeeded only when Whisparr, read again after the change, says it monitors it.
-An accepted request that left the entity unmonitored counts as failed.
+What you choose runs as one background job. Its progress and its result for each entity appear in
+Cove's job list, and it ends with Cove's own count of those results. The job list names the row you
+chose and how many entities you selected, such as **[Whisparr Sync] Unmonitor, 12 selected**. An
+entity Whisparr now monitors counts as succeeded. An entity Whisparr declined counts as failed, and
+so does one whose answer was larger than the extension reads at once, and so does one whose change
+Whisparr accepted and does not report. An entity passed over for a stated reason counts as skipped:
+no Whisparr instance connected, no usable link, several conflicting links, Whisparr offering no
+quality profile or no library root, or Whisparr no longer holding the entry. Nothing on the page you
+are looking at changes when it finishes.
+
+An entity counts as succeeded only when Whisparr, read again after the change, says it monitors it,
+and for a studio, at the scope you chose. An accepted request that left the entity unmonitored, or
+a studio at another scope, counts as failed.
 
 **Monitoring a selection also links the files Cove already holds**, for every entity in it, on the
 same two conditions [Reflect owned](#reflect-owned) states: Cove reads both settings once for the
@@ -313,7 +325,7 @@ reaches it. The counts are the honest count of the monitoring: an entity Whispar
 counts as succeeded whether or not its files were linked. To see whether linking is happening, run
 **Reflect owned** on one entity from its own menu, where its result does appear.
 
-**Unmonitor** over a selection leaves behind exactly what it leaves behind for one entity: it does not retract what All Scenes already made wanted.
+**Unmonitor** over a selection leaves behind exactly what it leaves behind for one entity: it does not retract a scene that is already wanted.
 
 **All Scenes over a selection asks you to confirm**, the same way it does for one entity, and the
 confirmation names how many entities you selected. Cancelling it sends nothing.

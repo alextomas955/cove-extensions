@@ -1,5 +1,5 @@
 /** The product's specified sentences. */
-import type { LibraryCardKind, MetadataSource } from "../../wire";
+import type { LibraryCardKind, MetadataSource, WhisparrEntityKind } from "../../wire";
 
 /** The library toolbar control's own name while the card badges are hidden. */
 export const SHOW_WHISPARR_STATUS = "Show Whisparr status";
@@ -80,9 +80,12 @@ export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
 /** The wider monitor scope, named for what it does with what Whisparr already lists. */
 export const SCOPE_ALL_SCENES = "All scenes";
 
-/** What the wider scope costs, stated where the scope is chosen rather than after it is taken. */
-export const ALL_SCENES_MARKS_THE_BACK_CATALOGUE =
-  "This monitors every scene Whisparr already lists, which spends indexer traffic and disk.";
+/**
+ * What the wider scope costs, stated where the scope is chosen rather than after it is taken. It
+ * removes the date gate, so what changes is what Whisparr adds, not the state of a scene it lists.
+ */
+export const ALL_SCENES_ADDS_THE_BACK_CATALOGUE =
+  "Whisparr then adds older scenes as well as new ones, and wants each one it adds while its Monitor New Items setting is on. A scene it already lists keeps its own state. That spends indexer traffic and disk.";
 
 /** That the wider scope is a one-way door, stated where the scope is chosen. */
 export const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =
@@ -561,13 +564,17 @@ export function entitiesCovered(n: number): string {
 /**
  * What the confirmation in front of the wider scope states.
  *
+ * Only a studio has a narrower scope to go back to, so only a studio's confirmation says that going
+ * back does not undo it.
+ *
  * @param count how many entities the choice covers
+ * @param kind the kind of entity the choice covers
  */
-export function allScenesConfirmation(count: number): string {
+export function allScenesConfirmation(count: number, kind: WhisparrEntityKind): string {
   return [
     entitiesCovered(count),
-    ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
-    ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
+    ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
+    ...(kind === "studio" ? [ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE] : []),
   ].join(" ");
 }
 

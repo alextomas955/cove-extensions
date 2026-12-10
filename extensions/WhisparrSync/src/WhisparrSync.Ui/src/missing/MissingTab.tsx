@@ -183,6 +183,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           did not arrive opens it on the reason instead of leaving the press with no result. */}
       {!choosing || entryOffer.kind === "unread" || entryOffer.kind === "reading" ? null : (
         <MissingEntryDialog
+          kind={kind}
           choice={
             entryOffer.kind === "read" ? missingEntryChoice(entryOffer.offer) : OFFER_NOT_READ
           }

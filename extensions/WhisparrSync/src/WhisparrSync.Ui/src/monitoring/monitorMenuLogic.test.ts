@@ -23,7 +23,7 @@ import {
   bulkMonitorActions,
   controlNotice,
   controlUnavailability,
-  marksTheBackCatalogue,
+  addsTheBackCatalogue,
   monitorMenu,
   routeFor,
   type MonitorMenu,
@@ -464,13 +464,13 @@ describe("the verbs this build carries out", () => {
 });
 
 describe("the choices that mark the back catalogue", () => {
-  it("marks the back catalogue at the wider scope and at the performer's one plain item", () => {
+  it("asks for the back catalogue at the wider scope and at the performer's one plain item", () => {
     const studio = monitorMenu(view({ kind: "studio" }), false);
-    const marking = studio.items.filter(marksTheBackCatalogue);
+    const marking = studio.items.filter(addsTheBackCatalogue);
     expect(marking.map((item) => item.label)).toEqual([SCOPE_ALL_SCENES]);
 
     const performer = monitorMenu(view({ kind: "performer" }), false);
-    expect(performer.items.filter(marksTheBackCatalogue).map((item) => item.item)).toEqual([
+    expect(performer.items.filter(addsTheBackCatalogue).map((item) => item.item)).toEqual([
       "monitor",
     ]);
   });
@@ -479,7 +479,7 @@ describe("the choices that mark the back catalogue", () => {
     const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
     const marking = menu.items
       .filter((item) => item.item !== "scope" || item.scope !== "allScenes")
-      .filter(marksTheBackCatalogue);
+      .filter(addsTheBackCatalogue);
 
     expect(marking).toEqual([]);
   });
@@ -488,7 +488,7 @@ describe("the choices that mark the back catalogue", () => {
     const offer = bulkMonitorActions("studio", true);
 
     expect(
-      offer.actions.map((action) => `${action.key}:${String(action.marksTheBackCatalogue)}`),
+      offer.actions.map((action) => `${action.key}:${String(action.addsTheBackCatalogue)}`),
     ).toEqual([
       "scope:futureScenes:false",
       "scope:allScenes:true",
@@ -499,7 +499,7 @@ describe("the choices that mark the back catalogue", () => {
     const performer = bulkMonitorActions("performer", true);
 
     expect(
-      performer.actions.map((action) => `${action.key}:${String(action.marksTheBackCatalogue)}`),
+      performer.actions.map((action) => `${action.key}:${String(action.addsTheBackCatalogue)}`),
     ).toEqual(["monitor:true", "unmonitor:false", "secondary:searchAllMonitored:false"]);
   });
 });
