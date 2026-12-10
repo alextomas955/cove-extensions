@@ -128,10 +128,10 @@ again.
 ## Starting the run that finishes the job
 
 On the settings tab, press **Refresh** in **Sync your library to Whisparr** once the catalogues have
-loaded, and the **Of those, with no
-file recorded** row says how many entries Whisparr holds no file for. While that row is above zero
-the **Sync library to Whisparr** button stays available, even when there is nothing left to
-register, and its confirmation names the figure. Press it, and the run hands those files over.
+loaded, and the **Of those, with no file recorded** row says how many entries Whisparr holds no file
+for. While that row is above zero the **Sync library to Whisparr** button stays available, even when
+there is nothing left to register, and its confirmation names the figure. Press it, and the run
+hands those files over.
 
 Whisparr's catalogue read takes as long as it takes, so a second run may still find some
 outstanding. Count again later and run again.

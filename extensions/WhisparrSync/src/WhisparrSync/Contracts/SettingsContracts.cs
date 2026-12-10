@@ -8,9 +8,9 @@ namespace WhisparrSync.Contracts;
 /// <remarks>
 /// <c>VersionVerifiedAtUtc</c> is separate from <c>LastReachableAtUtc</c> because the two readings
 /// measure different things: a version is as old as the test that read it, while reachability is as
-/// recent as the last answer of any kind. Null <c>VersionVerifiedAtUtc</c> is the never-verified
-/// state, which is a different state from a version that was verified and whose instance has since
-/// stopped answering.
+/// recent as the last connection test of the stored address that the instance answered. Null
+/// <c>VersionVerifiedAtUtc</c> is the never-verified state, which is a different state from a
+/// version that was verified and whose instance has since stopped answering.
 /// <para>
 /// <c>RecordedVersion</c> is the version string a successful test read, character for character.
 /// </para>

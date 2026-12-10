@@ -15,12 +15,17 @@ paths, and the section lists each Cove library folder whose Whisparr path Cove c
 plus each one you set yourself. Each row pairs the library folder with the path Whisparr reaches it
 at, or _no path yet_.
 
-| Control                          | What it does                                                                                                        |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Where Whisparr holds this folder | The path your Whisparr reaches this library folder at. Leave it blank and save to let Cove work the path out again. |
-| Save                             | Checks the path with Whisparr and stores it. It is stored at once, not by **Save changes**.                         |
-| Change                           | Opens the path field on a row that is already settled.                                                              |
-| Withdraw this path               | Removes the path in force, on a row where no new path can be typed.                                                 |
+Each row starts with one of three labels. **Settled** means the path works and there is nothing to
+do. **Needs a path** means Cove could not work the path out and a path you type would settle it.
+**Nothing to settle** means the folder holds no file Cove can check a path with, so no path would
+change anything.
+
+| Control            | What it does                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Path field         | The path your Whisparr reaches this library folder at. The empty field reads _Leave it blank to let Cove work the path out again._ Saving it blank does that. |
+| Save               | Checks the path with Whisparr and stores it. It is stored at once, not by **Save changes**.                                                                   |
+| Change             | Opens the path field on a row that is already settled.                                                                                                        |
+| Withdraw this path | Removes the path in force, on a row where no new path can be typed.                                                                                           |
 
 Until a folder has a path, adding a studio, performer or scene whose files are in it is refused
 with _Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page._ See

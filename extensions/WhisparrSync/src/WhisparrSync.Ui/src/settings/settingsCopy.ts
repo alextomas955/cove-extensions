@@ -427,7 +427,7 @@ export function recordedVersionSentence(version: string, verifiedAt: string): st
   return `Whisparr reported ${version} · verified ${verifiedAt}`;
 }
 
-/** The last-reachable line before the instance has answered anything at all. */
+/** The last-reachable line before a connection test of the stored address has had an answer. */
 export const INSTANCE_HAS_NOT_ANSWERED_YET = "Whisparr has not answered yet";
 
 /**

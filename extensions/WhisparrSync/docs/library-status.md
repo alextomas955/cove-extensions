@@ -24,17 +24,17 @@ stored in your browser. One press covers every list page you visit until you rel
 One badge per card, drawn in the small box Cove keeps below the card body. It never covers the
 artwork.
 
-| Badge         | What it means                                                     |
-| ------------- | ----------------------------------------------------------------- |
-| ● Monitored   | Whisparr holds it and is monitoring it.                           |
-| ○ Unmonitored | Whisparr holds it and is not monitoring it.                       |
-| – Not added   | Whisparr has no entry for it.                                     |
-| ⊘ Excluded    | The scene is on your Whisparr's exclusion list. Scene cards only. |
-| Working       | A run you started from this browser is still working through it.  |
+| Badge         | What it means                                                      |
+| ------------- | ------------------------------------------------------------------ |
+| ● Monitored   | Whisparr holds it and is monitoring it.                            |
+| ○ Unmonitored | Whisparr holds it and is not monitoring it.                        |
+| – Not added   | Whisparr has no entry for it.                                      |
+| ⊘ Excluded    | The scene is on your Whisparr's exclusion list. Scene cards only.  |
+| Working       | A run you started in this browser tab is still working through it. |
 
-A card reads **Working** while a run you started from the selection bar covers it. When the run
-ends, the badges and the count row are read again and show the new state. With the badges off,
-nothing on the page changes.
+A card reads **Working** while a run you started from the selection bar in this tab covers it. When
+the run ends, the badges and the count row are read again and show the new state. With the badges
+off, nothing on the page changes.
 
 These are the same words the Whisparr button and the Missing tab use. **Not added** and
 **Unmonitored** are different answers: the first means your Whisparr has never heard of the entity,
