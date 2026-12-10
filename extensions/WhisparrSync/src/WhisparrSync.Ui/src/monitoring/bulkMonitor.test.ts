@@ -34,6 +34,7 @@ const {
   BULK_CLOSE,
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
+  MENU_MONITOR,
   MENU_UNMONITOR,
   NO_INSTANCE_CONNECTED,
   SCOPE_ALL_SCENES,
@@ -287,23 +288,31 @@ test("a selection the route accepts returns the success result and opens no seco
   expect(document.body.textContent).toBe("");
 });
 
-test("choosing All Scenes posts nothing until the confirmation is answered", async () => {
-  answering(offerOf());
+// Only a studio has a narrower scope to go back to, so only its confirmation names one.
+test.each([
+  { entityType: "studios", row: SCOPE_ALL_SCENES, namesTheScope: true },
+  { entityType: "performers", row: MENU_MONITOR, namesTheScope: false },
+])(
+  "choosing $row over $entityType posts nothing until the confirmation is answered",
+  async ({ entityType, row, namesTheScope }) => {
+    answering(offerOf());
 
-  const { running } = await open("studios", [7, 8]);
-  await choose(SCOPE_ALL_SCENES);
+    const { running } = await open(entityType, [7, 8]);
+    await choose(row);
 
-  expect((await screen.findByRole("dialog")).textContent).toContain(
-    ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
-  );
-  expect(document.body.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
-  expect(document.body.textContent).toContain("This covers 2 entities.");
-  expect(posts()).toEqual([]);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
+    expect(dialog.textContent).toContain("This covers 2 entities.");
+    expect(dialog.textContent.includes(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE)).toBe(
+      namesTheScope,
+    );
+    expect(posts()).toEqual([]);
 
-  await answerDialog(SCOPE_ALL_SCENES);
-  await running;
-  expect(posts()).toHaveLength(1);
-});
+    await answerDialog(row);
+    await running;
+    expect(posts()).toHaveLength(1);
+  },
+);
 
 test("cancelling the All-Scenes confirmation posts nothing at all", async () => {
   answering(offerOf());

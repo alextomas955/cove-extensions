@@ -11,13 +11,16 @@ afterEach(cleanup);
 
 const EVERY_MODE: MissingEntryMode[] = ["trackOnly", "monitorNewReleases", "monitorAllScenes"];
 
-function open(chosen: (mode: MissingEntryMode | null) => void) {
+// What the server offers a performer: Whisparr expresses no future-only option for one.
+const PERFORMER_MODES: MissingEntryMode[] = ["trackOnly", "monitorAllScenes"];
+
+function open(
+  chosen: (mode: MissingEntryMode | null) => void,
+  kind: "studio" | "performer" = "studio",
+  modes: MissingEntryMode[] = EVERY_MODE,
+) {
   render(
-    <MissingEntryDialog
-      kind="studio"
-      choice={missingEntryChoice({ modes: EVERY_MODE })}
-      onChoose={chosen}
-    />,
+    <MissingEntryDialog kind={kind} choice={missingEntryChoice({ modes })} onChoose={chosen} />,
   );
 }
 
@@ -44,20 +47,33 @@ test("answers a row that asks for no back catalogue straight away", async () => 
   expect(answers).toEqual(["monitorNewReleases"]);
 });
 
-test("answers the back-catalogue row only once the confirmation is accepted", async () => {
-  const user = userEvent.setup();
-  const answers: (MissingEntryMode | null)[] = [];
-  open((mode) => answers.push(mode));
+// Only a studio is offered a narrower scope, so only its confirmation says going back to it does
+// not undo this one.
+test.each([
+  { kind: "studio" as const, modes: EVERY_MODE, namesTheScope: true },
+  { kind: "performer" as const, modes: PERFORMER_MODES, namesTheScope: false },
+])(
+  "answers a $kind's back-catalogue row only once the confirmation is accepted",
+  async ({ kind, modes, namesTheScope }) => {
+    const user = userEvent.setup();
+    const answers: (MissingEntryMode | null)[] = [];
+    open((mode) => answers.push(mode), kind, modes);
 
-  await user.click(screen.getByRole("menuitem", { name: "All scenes" }));
+    await user.click(screen.getByRole("menuitem", { name: "All scenes" }));
 
-  expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
-  const confirmation = screen.getByRole("dialog", { name: "All scenes" });
-  expect(confirmation.textContent).toContain(
-    "Narrowing the scope back to new releases only does not undo this",
-  );
+    expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
+    const confirmation = screen.getByRole("dialog", { name: "All scenes" });
+    expect(confirmation.textContent).toContain(
+      "Whisparr then adds older scenes as well as new ones",
+    );
+    expect(
+      confirmation.textContent.includes(
+        "Narrowing the scope back to new releases only does not undo this",
+      ),
+    ).toBe(namesTheScope);
 
-  await user.click(within(confirmation).getByRole("button", { name: "All scenes" }));
+    await user.click(within(confirmation).getByRole("button", { name: "All scenes" }));
 
-  expect(answers).toEqual(["monitorAllScenes"]);
-});
+    expect(answers).toEqual(["monitorAllScenes"]);
+  },
+);

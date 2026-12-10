@@ -16,7 +16,12 @@ import {
   STATE_UNMONITORED,
   STILL_COUNTING,
 } from "../common/ui/copy";
-import type { LibraryCardKind, LibraryCardReading, LibraryStatusView } from "../wire";
+import type {
+  LibraryCardKind,
+  LibraryCardReading,
+  LibraryStatusRefusalKind,
+  LibraryStatusView,
+} from "../wire";
 
 import { WhisparrStudioCardBadge, WhisparrVideoCardBadge } from "./CardStatusBadge";
 import { cardStatusSettled, requestCardStatus } from "./cardStatusStore";
@@ -42,12 +47,15 @@ function showBadges(): void {
   if (!libraryStatusOn()) toggleLibraryStatus();
 }
 
-function answering(readings: (LibraryCardReading | null)[]): void {
+function answering(
+  readings: (LibraryCardReading | null)[],
+  refusal: LibraryStatusRefusalKind = "none",
+): void {
   onRoute("POST", "library/video/status", (call) =>
     jsonResponse({
       kind: "video",
       rows: idsIn(call).map((coveId, index) => ({ coveId, reading: readings[index] ?? null })),
-      refusal: "none",
+      refusal,
       moreNotAnswered: false,
       source: "stashDb",
     } satisfies LibraryStatusView),
@@ -61,8 +69,11 @@ async function answered(kind: LibraryCardKind, coveIds: number[]): Promise<void>
 }
 
 // The row and the cards are mounted together, as the host mounts them.
-async function pageOf(readings: (LibraryCardReading | null)[]): Promise<void> {
-  answering(readings);
+async function pageOf(
+  readings: (LibraryCardReading | null)[],
+  refusal: LibraryStatusRefusalKind = "none",
+): Promise<void> {
+  answering(readings, refusal);
   const ids = readings.map((_reading, index) => index + 1);
   render(
     <div>
@@ -133,9 +144,19 @@ test("the row is absent until a reader asks for the status", async () => {
 test("a page the extension cannot speak for draws no row of zeroes", async () => {
   showBadges();
 
-  await pageOf([null, null]);
+  await pageOf([null, null], "instanceUnreachable");
 
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+// Nothing refused the page, so the toolbar control states no reason. Without the row the reader is
+// left with blank cards and nothing that says why.
+test("a page where every card is Not linked still draws the row and its Not linked figure", async () => {
+  showBadges();
+
+  await pageOf([null, null]);
+
+  expect(rowText()).toContain(`2${NOT_LINKED_MARKER.label}`);
 });
 
 test("cards the instance answered nothing usable for are counted as unknown, not as absent", async () => {
@@ -188,9 +209,9 @@ test("a display mode that mounts no card mounts no row either", () => {
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-// Holding a file is a fact about one scene. No answer on the studio path carries one, so a figure
-// there would read as none held when nothing was ever asked.
-test("the studio row draws no file figure, because no studio answer carries one", async () => {
+// Holding a file is a fact about one scene, and the exclusion list is read for scenes only. No answer
+// on the studio path carries either, so a figure there would claim something never asked.
+test("the studio row draws no file and no Excluded figure, because no studio answer carries either", async () => {
   onRoute("POST", "library/studio/status", (call) =>
     jsonResponse({
       kind: "studio",
@@ -214,6 +235,7 @@ test("the studio row draws no file figure, because no studio answer carries one"
 
   expect(rowText()).toContain(`1${STATE_UNMONITORED}`);
   expect(rowText()).not.toContain(FILE_MARKER.label);
+  expect(rowText()).not.toContain(STATE_EXCLUDED);
 });
 
 // A card carrying no id Whisparr could name is answered with nothing. Left out of every figure, the

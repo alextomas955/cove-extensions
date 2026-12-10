@@ -195,7 +195,7 @@ function EntityMonitorControl({
           createPortal(
             <ConfirmDialog
               open
-              // Red, because narrowing the scope afterwards does not take the wider one back.
+              // Red, because no later choice takes back the scenes it marks wanted.
               destructive
               title={confirming.item.label}
               confirmLabel={confirming.item.label}

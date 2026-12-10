@@ -17,6 +17,9 @@ const { libraryStatusOn, toggleLibraryStatus } = await import("./libraryToggleSt
 const { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS, WHISPARR_STATUS_COULD_NOT_BE_READ } =
   await import("../common/ui/copy");
 
+const NO_PLACE_FOR_A_BADGE =
+  "Hide Whisparr status. This display mode has no place for a per-card status. Switch to the Grid display mode to see it.";
+
 const REFUSED = `${HIDE_WHISPARR_STATUS}. ${WHISPARR_STATUS_COULD_NOT_BE_READ}`;
 
 const teardowns: (() => void)[] = [];
@@ -33,8 +36,8 @@ afterEach(() => {
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 
-// A card registers straight through the store: the control reads no slot context, so it is the
-// store it shares with the cards, not a card component, that carries the reason to it.
+// A card registers straight through the store: it is the store the control shares with the cards,
+// not a card component, that carries the reason to it.
 async function anOnControlBesideABlankStudioCard(): Promise<HTMLElement> {
   onRoute("POST", "library/studio/status", {
     kind: "studio",
@@ -46,7 +49,7 @@ async function anOnControlBesideABlankStudioCard(): Promise<HTMLElement> {
     teardowns.push(requestCardStatus("studio", 1));
     toggleLibraryStatus();
   });
-  render(<WhisparrLibraryToggle />);
+  render(<WhisparrLibraryToggle totalCount={1} isLoading={false} />);
 
   return screen.findByRole("button", { name: REFUSED });
 }
@@ -87,4 +90,22 @@ test("the reason comes back with a second press, while the blank card is still o
     button.getAttribute("aria-label"),
     "pressing the control off and on again lost the reason its own page established",
   ).toBe(REFUSED);
+});
+
+// The host reports cards on the page while none registered: a display mode with no card slot. A
+// filter that matched nothing registers no card either, and there Grid is already showing.
+test("a page with no cards gets no display-mode sentence", async () => {
+  act(() => {
+    toggleLibraryStatus();
+  });
+  const { rerender } = render(<WhisparrLibraryToggle totalCount={4} isLoading={false} />);
+  // Found by the display-mode sentence first, so the case cannot pass before the control settled.
+  const button = await screen.findByRole("button", { name: NO_PLACE_FOR_A_BADGE });
+
+  rerender(<WhisparrLibraryToggle totalCount={0} isLoading={false} />);
+
+  expect(
+    button.getAttribute("aria-label"),
+    "the control told the reader to switch to Grid on a page with no cards",
+  ).toBe(HIDE_WHISPARR_STATUS);
 });
