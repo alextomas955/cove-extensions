@@ -198,14 +198,18 @@ public sealed class BulkEndpointTests
 
     // The job list shows only the description, so it names the row the reader chose.
     [Theory]
-    [InlineData("monitor", "[Whisparr Sync] Monitor, 2 selected")]
-    [InlineData("unmonitor", "[Whisparr Sync] Unmonitor, 2 selected")]
-    [InlineData("searchAllMonitored", "[Whisparr Sync] Search all monitored, 2 selected")]
-    public async Task TheJobDescriptionNamesTheVerbAndTheSelectionSize(string verb, string description)
+    [InlineData("studios", "monitor", "\"futureScenes\"", "[Whisparr Sync] New releases only, 2 selected")]
+    [InlineData("studios", "monitor", "\"allScenes\"", "[Whisparr Sync] All scenes, 2 selected")]
+    [InlineData("performers", "monitor", "null", "[Whisparr Sync] Monitor, 2 selected")]
+    [InlineData("studios", "unmonitor", "null", "[Whisparr Sync] Unmonitor, 2 selected")]
+    [InlineData("studios", "searchAllMonitored", "null", "[Whisparr Sync] Search all monitored, 2 selected")]
+    public async Task TheJobDescriptionNamesTheRowAndTheSelectionSize(
+        string entityType, string verb, string scope, string description)
     {
         await using var host = await MonitorHost.CreateAsync();
 
-        await host.PostBulkAsync("studios", verb, 1, 2);
+        await host.PostBulkAsync(
+            $$"""{"entityType":"{{entityType}}","verb":"{{verb}}","scope":{{scope}},"entityIds":[1,2]}""");
 
         Assert.Equal(description, Assert.Single(host.Jobs.Enqueued).Description);
     }

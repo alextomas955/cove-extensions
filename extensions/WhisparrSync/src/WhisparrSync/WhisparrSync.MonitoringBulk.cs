@@ -64,12 +64,15 @@ public sealed partial class WhisparrSync
 
         var caller = EntityAuthorization.Snapshot(principal.Current);
 
-        // Named as the selection bar names the row, so the job list tells the runs apart.
-        var verbLabel = verb switch
+        // Named as the selection bar names the row, so the job list tells the runs apart. A studio's
+        // monitor rows are its two scopes, and a performer's one monitor row carries no scope.
+        var rowLabel = (verb, request.Scope) switch
         {
-            MonitorBulkVerb.Monitor => "Monitor",
-            MonitorBulkVerb.Unmonitor => "Unmonitor",
-            MonitorBulkVerb.SearchAllMonitored => "Search all monitored",
+            (MonitorBulkVerb.Monitor, MonitorScope.FutureScenes) => "New releases only",
+            (MonitorBulkVerb.Monitor, MonitorScope.AllScenes) => "All scenes",
+            (MonitorBulkVerb.Monitor, _) => "Monitor",
+            (MonitorBulkVerb.Unmonitor, _) => "Unmonitor",
+            (MonitorBulkVerb.SearchAllMonitored, _) => "Search all monitored",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(request), verb, "This verb has no label written down for it."),
         };
@@ -77,7 +80,7 @@ public sealed partial class WhisparrSync
         // Exclusive so two batches over overlapping selections do not issue overlapping adds.
         var jobId = jobs.Enqueue(
             OwnJobTypePrefix + MonitoringBulkJob.JobId,
-            $"[{Name}] {verbLabel}, {entityIds.Length} selected",
+            $"[{Name}] {rowLabel}, {entityIds.Length} selected",
             (progress, ct) => RunBulkMonitorAsync(batch, caller, scopes, progress, ct),
             exclusive: true);
 
