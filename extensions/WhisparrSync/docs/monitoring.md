@@ -120,7 +120,8 @@ Future Scenes is pre-selected as the cheaper of the two.
 ## The three items that appear once the entity is monitored
 
 Once Whisparr monitors the entity, three more items appear in the menu, in the order below. One of
-the three is the only thing in Whisparr Sync that downloads, and it says so on its own row.
+the three, **Search all monitored**, is the only thing in Whisparr Sync that downloads. Its row shows
+only its name.
 
 **A refused press states its reason beneath the control.** Nothing is sent, nothing is changed and
 no background job starts. A press of **Reflect owned** that skips because of one of the two Whisparr
@@ -138,8 +139,10 @@ and retracts nothing.
 Only the scenes Cove can name are offered. A scene carrying no link in the namespace the connected
 Whisparr identifies by is left out, because there is nothing to name it by.
 
-Each registration carries the first quality profile and the first library root Whisparr offers. Cove
-reads both when you press the item, and reads them again when the work starts, because they are
+Each registration carries the first quality profile Whisparr offers. It goes in the Whisparr root
+folder matched to the Cove library folder that holds most of the studio's or performer's files. An
+entity with no files goes in the first root folder Whisparr offers. Cove reads both when you press
+the item, and reads them again when the work starts, because they are
 Whisparr's to change in between. An instance offering neither is refused before anything is sent,
 and the control states which one is absent. See
 [What a refused press states](#what-a-refused-press-states).
@@ -310,8 +313,9 @@ entity Whisparr now monitors counts as succeeded. An entity Whisparr declined co
 so does one whose answer was larger than the extension reads at once, and so does one whose change
 Whisparr accepted and does not report. An entity passed over for a stated reason counts as skipped:
 no Whisparr instance connected, no usable link, several conflicting links, Whisparr offering no
-quality profile or no library root, or Whisparr no longer holding the entry. Nothing on the page you
-are looking at changes when it finishes.
+quality profile or no library root, or Whisparr no longer holding the entry. With **Show Whisparr status** on,
+the selected cards read **Working** while the job runs. When it ends, the badges and the count row
+above the cards are read again. With the badges off, nothing on the page changes.
 
 An entity counts as succeeded only when Whisparr, read again after the change, says it monitors it,
 and for a studio, at the scope you chose. An accepted request that left the entity unmonitored, or

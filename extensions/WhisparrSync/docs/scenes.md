@@ -22,7 +22,9 @@ and it reads again each time you open it.
 ## What the tab says
 
 The tab leads with a header carrying the Whisparr mark, the word Whisparr, and the scene's state on
-the right. The state is one of Monitored, Unmonitored, Not added, Excluded or Unknown.
+the right. The state is one of Monitored, Unmonitored, Not added, Excluded or Unknown. When the tab
+cannot read the scene at all, it shows only the reason instead. See
+[Why a control is unavailable](#why-a-control-is-unavailable).
 
 Beneath the header the tab states up to three facts, all of them your Whisparr's own. It repeats no
 title, performer, studio, date or runtime, because Cove's own page already carries those above the
@@ -36,7 +38,7 @@ tab.
 
 **A fact your Whisparr names nothing for is left out.** A scene it holds no file for draws no
 Quality row, and a scene it has no entry for at all draws no fact card. The state in the header is
-where you read that, and it reads for every scene.
+where you read that, on every scene the tab can read.
 
 **A read that did not finish says so on its own**, above the facts, and never in a value's place. So
 an absent row is your Whisparr having nothing to name, and never a failed read.
@@ -129,9 +131,10 @@ until you press another control or open the scene again.
 | Whisparr has no root folder. Add one there and try again.                           | On Add. Your Whisparr offers no library root.                                                                                |
 | Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page. | On Add. The scene's file is in a Cove library folder that is not matched to one of your Whisparr's root folders in settings. |
 
-Three reasons cover the whole tab rather than one control, and appear above the controls: no
-Whisparr instance is connected, Cove has no link for the scene from the metadata source your
-Whisparr uses, and Cove holds more than one link from that source naming different scenes. Both
+Some reasons cover the whole tab rather than one control. The tab then shows only the reason, with
+no header, no state, no facts and no controls: no Whisparr instance is connected, Cove has no link
+for the scene from the metadata source your Whisparr uses, Cove holds more than one link from that
+source naming different scenes, or your Whisparr could not be reached or declined the read. Both
 link reasons name the source, StashDB or ThePornDB, so you know which link to look at. They are
 stated apart because they ask different things of you: the first needs a link added, the second
 needs the links that do not belong on the scene's page in Cove removed.
@@ -180,7 +183,8 @@ Whisparr tab.
 ### What the selection run reports
 
 What you choose runs as one background job. Its progress and its result appear in Cove's own job
-list, and nothing on the page you are looking at changes while it runs. The job list names the row
+list. With **Show Whisparr status** on, each selected card's badge reads **Working** until the job
+ends, then shows the scene's new state. The job list names the row
 you chose and how many scenes you selected, such as **[Whisparr Sync] Search now, 3 selected**.
 
 The entry counts every scene in the selection, and Cove computes the entry's own line from those
