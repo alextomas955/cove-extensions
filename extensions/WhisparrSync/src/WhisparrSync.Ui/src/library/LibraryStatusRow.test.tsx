@@ -159,6 +159,40 @@ test("a page where every card is Not linked still draws the row and its Not link
   expect(rowText()).toContain(`2${NOT_LINKED_MARKER.label}`);
 });
 
+// A kind's reason outlives its page. Read on another kind's page, it hid that page's row and blanked
+// its cards while the toolbar control's reason no longer applied.
+test("a refused page left behind does not hide another kind's Not linked page", async () => {
+  showBadges();
+  await pageOf([null], "noInstanceConnected");
+  cleanup();
+
+  onRoute("POST", "library/studio/status", (call) =>
+    jsonResponse({
+      kind: "studio",
+      rows: idsIn(call).map((coveId) => ({ coveId, reading: null })),
+      refusal: "none",
+      moreNotAnswered: false,
+      source: "stashDb",
+    } satisfies LibraryStatusView),
+  );
+  render(
+    <div>
+      <WhisparrStudioLibraryRow />
+      <WhisparrStudioCardBadge studio={{ id: 1 }} />
+      <WhisparrStudioCardBadge studio={{ id: 2 }} />
+    </div>,
+  );
+  await answered("studio", [1, 2]);
+
+  expect(rowText()).toContain(`2${NOT_LINKED_MARKER.label}`);
+  // The row's figure and the two cards' chips.
+  expect(
+    screen.getAllByTitle(
+      "No usable StashDB link in Cove: none, or several that disagree. Your Whisparr finds studios only by StashDB, so it was never asked. Fix the link in Cove first.",
+    ),
+  ).toHaveLength(3);
+});
+
 test("cards the instance answered nothing usable for are counted as unknown, not as absent", async () => {
   showBadges();
 

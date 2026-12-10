@@ -9,7 +9,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { LibraryCardKind, LibraryCardReading, MetadataSource } from "../wire";
 import {
   cardIsRunning,
-  cardStatusRefusal,
+  cardStatusRefusalFor,
   cardStatusSettled,
   cardStatusSource,
   readCardStatus,
@@ -54,7 +54,7 @@ export function useCardStatus(kind: LibraryCardKind, coveId: number, enabled: bo
   );
 
   const pageRefused = useSyncExternalStore(subscribe, () =>
-    enabled ? cardStatusRefusal() !== "none" : false,
+    enabled ? cardStatusRefusalFor(kind) !== "none" : false,
   );
 
   const source = useSyncExternalStore(subscribe, () => (enabled ? cardStatusSource(kind) : null));
