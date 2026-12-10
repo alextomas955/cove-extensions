@@ -21,6 +21,11 @@ public sealed partial class WhisparrSync
     {
         var acting = new BulkVerbs(this, batch, caller, progress);
         var run = await acting.RunAsync(scopes, progress, ct).ConfigureAwait(false);
+        if (run.Outcome == MonitorBulkOutcomeKind.Completed)
+        {
+            await acting.Linking.LinkMonitoredAsync(scopes, acting.Target.Resolved, ct)
+                .ConfigureAwait(false);
+        }
 
         // The instance the run reached, which is null when nothing resolved. With no instance there
         // are no readings to file.
@@ -120,12 +125,10 @@ public sealed partial class WhisparrSync
             var view = await ActOnResolvedAsync(services, coveId, resolved, entityCt)
                 .ConfigureAwait(false);
 
-            // Inline rather than enqueued: this is already inside a run, and enqueuing per entity
-            // would turn one gesture into a run per entity.
             if (batch.Verb == MonitorBulkVerb.Monitor
                 && view is { Refusal: MonitorRefusalKind.None, Monitored: true })
             {
-                await Linking.LinkAsync(services, resolved, coveId, entityCt).ConfigureAwait(false);
+                Linking.Monitored(coveId);
             }
 
             return view.Refusal;
@@ -159,16 +162,19 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // The linking half of a bulk run: aimed once for the batch, then accumulated per entity.
+    // The linking half of a bulk run, run in the same job rather than enqueued per entity, so one
+    // gesture stays one run. It starts once every entity in the selection is monitored: each entity
+    // waits for the instance's catalogue read of it, as a click does, and linking an entity before
+    // monitoring the next would hold every later entity off the instance until that read ended.
     //
     // The refusals are keyed by library root, not per entity: a per-entity list would grow with the
-    // selection, and every entity under one root reaches the same reason.
-    //
-    // Each entity waits for the instance's catalogue read of it, as a click does. The instance reads
-    // the selection's catalogues at the same time, so the waits overlap rather than add up.
+    // selection, and every entity under one root reaches the same reason. The monitored ids are
+    // bounded by the selection.
     private sealed class BulkLinking(WhisparrEntityKind kind, WhisparrSync owner, CoreJobProgress progress)
     {
         private readonly LinkTally _tally = new();
+
+        private readonly List<int> _monitored = [];
 
         private EntityLinkAiming? _aimed;
 
@@ -182,23 +188,45 @@ public sealed partial class WhisparrSync
         internal ReflectOwnedRun? Summary
             => _aimed is null ? null : _tally.Total with { Skipped = _aimed.Link.Skipped };
 
-        internal async Task LinkAsync(
-            IServiceProvider services,
-            MonitoringTarget resolved,
-            int coveId,
-            CancellationToken ct)
+        internal void Monitored(int coveId) => _monitored.Add(coveId);
+
+        // Runs as System, as the monitoring did: the job carries no principal, and the caller's
+        // reach was already decided per entity before it was monitored. The target was read in the
+        // monitoring's scope and holds nothing that scope disposes, so it is used in this one.
+        internal Task LinkMonitoredAsync(
+            IServiceScopeFactory scopes, MonitoringTarget? resolved, CancellationToken ct)
         {
-            // The hard-link setting belongs to the instance, so it is read once for the batch
-            // rather than once per entity.
-            _aimed ??= await owner.EntityLinkAimingAsync(resolved, services, ct)
-                .ConfigureAwait(false);
-            if (_aimed.Link.Through is null)
+            if (resolved is null || _monitored.Count == 0)
             {
-                return;
+                return Task.CompletedTask;
             }
 
-            _tally.Add(await ReflectOwnedJob.RunOneAsync(services, _aimed, kind, coveId, progress, ct)
-                .ConfigureAwait(false));
+            return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+            {
+                try
+                {
+                    // The hard-link setting belongs to the instance, so it is read once for the
+                    // batch rather than once per entity.
+                    _aimed = await owner.EntityLinkAimingAsync(resolved, services, ct)
+                        .ConfigureAwait(false);
+                    if (_aimed.Link.Through is null)
+                    {
+                        return;
+                    }
+
+                    foreach (var coveId in _monitored)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        _tally.Add(await ReflectOwnedJob
+                            .RunOneAsync(services, _aimed, kind, coveId, progress, ct)
+                            .ConfigureAwait(false));
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    _tally.Add(ReflectOwnedJob.Untaken with { Outcome = ReflectOwnedRunOutcome.Cancelled });
+                }
+            });
         }
     }
 }

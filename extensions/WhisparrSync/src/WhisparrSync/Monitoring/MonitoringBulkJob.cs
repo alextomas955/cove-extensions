@@ -174,7 +174,8 @@ public static class MonitoringBulkJob
     // Counts, never a list: a sentence naming every entity would grow with the selection. The
     // per-entity answers are the run's own units.
     // The linking work is reported apart from the monitor outcomes, because a monitor that took
-    // while linking was passed over is not a refused monitor.
+    // while linking was passed over is not a refused monitor. Linking runs after every monitor, so
+    // a stop while linking is stated on the linking line rather than on the monitor counts.
     internal static string SummaryOf(MonitorBulkRun run, ReflectOwnedRun? linking = null)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -191,7 +192,7 @@ public static class MonitoringBulkJob
         return string.Create(
                 CultureInfo.InvariantCulture, $"{applied} applied, {refused} refused{ending}.")
             + (linking is { } linked
-                ? " " + ReflectOwnedJob.LineFor(linked, cancelled: false)
+                ? " " + ReflectOwnedJob.SummaryOf(linked)
                 : string.Empty);
     }
 

@@ -89,11 +89,14 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal((1d, "2 applied, 0 refused."), Assert.Single(progress.Reports));
     }
 
-    // Files already linked are on the instance and there is nothing to undo.
+    // Linking starts once every entity is monitored, so an entity waiting on its catalogue read
+    // holds no later entity off the instance. Files already linked are on the instance and there
+    // is nothing to undo.
     [Fact]
-    public async Task AStoppedSelectionKeepsWhatItLinkedAndReachesNoLaterEntity()
+    public async Task AStopWhileLinkingKeepsEveryMonitorAndWhatItLinkedAndLinksNoLaterEntity()
     {
         await using var host = await LinkingHost();
+        host.Client.AnsweringCatalogueReads(false, true);
         var seeded = await SeedAsync(host, 3);
         var kept = new RecordingJobProgress();
         using var stopping = new CancellationTokenSource();
@@ -103,12 +106,36 @@ public sealed class BulkReflectOwnedTests
         // The run rethrows after writing its summary, so the host classifies it as cancelled rather
         // than completed while the reader is still told what it managed to do.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(new StoppingWhileWaiting(kept, stopping), stopping.Token));
+
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
+            kept.Units.Select(unit => unit.Outcome));
+        Assert.Equal([seeded.Scenes[0]], host.Client.SceneStatuses);
+        Assert.Equal(
+            "3 applied, 0 refused. 1 given a folder of their own, 1 linked, 1 recorded by Whisparr, "
+                + "0 refused, then stopped.",
+            kept.Reports[^1].SubTask);
+    }
+
+    [Fact]
+    public async Task AStopWhileMonitoringLinksNothingAndReachesNoLaterEntity()
+    {
+        await using var host = await LinkingHost();
+        var seeded = await SeedAsync(host, 3);
+        var kept = new RecordingJobProgress();
+        using var stopping = new CancellationTokenSource();
+
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => host.Jobs.RunLastAsync(
                 new StoppingWhenUnitStarts(kept, Unit(seeded.Ids[1]), stopping), stopping.Token));
 
-        Assert.Contains(seeded.Scenes[0], host.Client.SceneStatuses);
-        Assert.DoesNotContain(seeded.Scenes[2], host.Client.SceneStatuses);
-        Assert.Contains(", then stopped", Assert.Single(kept.Reports).SubTask);
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, null], kept.Units.Select(unit => unit.Outcome));
+        Assert.Empty(host.Client.SceneStatuses);
+        Assert.Equal((1d, "1 applied, 0 refused, then stopped."), Assert.Single(kept.Reports));
     }
 
     private static async Task<MonitorHost> LinkingHost()
@@ -146,6 +173,21 @@ public sealed class BulkReflectOwnedTests
     }
 
     private static string Unit(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
+
+    // Stops the run at its first report before the summary, which is the report of a catalogue
+    // wait.
+    private sealed class StoppingWhileWaiting(
+        RecordingJobProgress kept, CancellationTokenSource stopping) : IJobProgress
+    {
+        public void Report(double progress, string? subTask = null)
+        {
+            kept.Report(progress, subTask);
+            stopping.Cancel();
+        }
+
+        public IJobUnit StartUnit(string unitId, string? label = null)
+            => kept.StartUnit(unitId, label);
+    }
 
     private sealed class StoppingWhenUnitStarts(
         RecordingJobProgress kept, string stopAt, CancellationTokenSource stopping) : IJobProgress

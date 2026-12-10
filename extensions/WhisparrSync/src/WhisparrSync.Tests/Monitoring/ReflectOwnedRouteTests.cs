@@ -312,6 +312,29 @@ public sealed class ReflectOwnedRouteTests
                 or nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
+    // An entity's own run has no folder pass after it, so the run says why rather than reading as
+    // a clean pass with nothing to hand over.
+    [Fact]
+    public async Task AFileUnderNoLibraryRootAttachesNothingAndSaysWhy()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, Scene);
+        await host.SeedSceneFileAsync(videoId, "/elsewhere/vixen");
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(
+            "Nothing could be handed to Whisparr: Cove holds these folders under none of its "
+                + "library paths.",
+            line);
+        Assert.Empty(host.TreeLinks.Links);
+        Assert.DoesNotContain(
+            host.Client.Verbs,
+            verb => verb is nameof(IWhisparrClient.MoveEntityFolderAsync)
+                or nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
+    }
+
     [Fact]
     public async Task AnEntityWhoseFilesCarryNoSceneIdentifierSaysSoAndReadsNoScene()
     {
