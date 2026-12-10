@@ -29,6 +29,8 @@ import { useLibraryTally } from "./useLibraryTally";
 
 // The states that partition the answered cards, drawn together so the reader can add them up against
 // the page's own total. `statusUnknown` is absent because it is drawn only where a card is in it.
+// `excluded` is drawn on scene rows only: the exclusion list is read for scenes alone, so a figure on
+// a studio or performer row would claim something the instance was never asked.
 const PILL_ORDER: readonly WhisparrEntityState[] = [
   "monitored",
   "unmonitored",
@@ -62,12 +64,13 @@ function CountPill({
 
 function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
   const on = useLibraryStatusOn();
-  const { tally, registered, answered, source } = useLibraryTally(kind, on);
+  const { tally, registered, answered, source, refusal } = useLibraryTally(kind, on);
 
-  // Nothing with the control off, on a display mode that mounts no card, or on a page the extension
-  // cannot speak for. In the last case the toolbar control carries the reason, and a row of zeroes
-  // beside it would contradict it.
-  if (!on || registered === 0 || (answered > 0 && tally.counted === 0)) {
+  // Nothing with the control off, on a display mode that mounts no card, or on a page that was
+  // refused. In the last case the toolbar control carries the reason, and a row of zeroes beside it
+  // would contradict it. A page where every card is Not linked was not refused, so it still draws its
+  // Not linked figure.
+  if (!on || registered === 0 || (answered > 0 && tally.counted === 0 && refusal !== "none")) {
     return null;
   }
 
@@ -91,7 +94,7 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
         <span
           className={`flex flex-wrap items-center gap-2 transition-opacity ${counting ? "opacity-60" : ""}`}
         >
-          {PILL_ORDER.map((state) => (
+          {PILL_ORDER.filter((state) => kind === "video" || state !== "excluded").map((state) => (
             <CountPill
               key={state}
               description={STATE_VOCABULARY[state]}

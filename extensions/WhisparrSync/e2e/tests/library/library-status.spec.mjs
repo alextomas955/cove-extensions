@@ -492,6 +492,25 @@ test.describe("library status", () => {
     // Back in a mode that draws them, the disclosure is gone: it is a fact about the display mode
     // and not a state the control latches.
     await expect(statusToggle(page)).toHaveAttribute("aria-label", HIDE_STATUS);
+
+    // A grid that matched nothing registers no card either. There the reader is already in Grid,
+    // so telling them to switch to it would be false. The host's total is what tells the two apart.
+    await visit(
+      page,
+      baseUrl,
+      `/studios?q=${randomUUID()}`,
+      page.getByText("No studios found"),
+      "the studios page filtered to nothing",
+    );
+    await expect(studioCards(page), "the filter matched a studio").toHaveCount(0);
+    await expect(statusToggle(page)).toBeVisible({ timeout: GRID_BUDGET_MS });
+    await statusToggle(page).click();
+    // The sentence is decided a tick after the press, so an assertion made at once passes either way.
+    await page.waitForTimeout(SETTLE_DWELL_MS);
+    await expect(
+      statusToggle(page),
+      "the control told the reader to switch to Grid on a grid that matched nothing",
+    ).toHaveAttribute("aria-label", HIDE_STATUS);
   });
 
   test("scene status behind the pill", async ({ page, baseUrl, connected }) => {

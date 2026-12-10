@@ -10,11 +10,13 @@ import { useSyncExternalStore } from "react";
 
 import type { LibraryCardKind, MetadataSource } from "../wire";
 import {
+  cardStatusRefusal,
   cardStatusSource,
   cardStatusVersion,
   readAnsweredCardStatuses,
   registeredCardCountFor,
   subscribeCardStatus,
+  type LibraryPageRefusal,
 } from "./cardStatusStore";
 import { tallyReadings, type LibraryTally } from "./libraryTallyLogic";
 
@@ -26,6 +28,8 @@ export interface LibraryTallyState {
   readonly answered: number;
   /** The source the cards were looked up in, or null before an answer named one. */
   readonly source: MetadataSource | null;
+  /** Why the page could not be answered for, or "none" where it was. */
+  readonly refusal: LibraryPageRefusal;
 }
 
 const NOTHING: LibraryTallyState = {
@@ -33,6 +37,7 @@ const NOTHING: LibraryTallyState = {
   registered: 0,
   answered: 0,
   source: null,
+  refusal: "none",
 };
 
 export function useLibraryTally(kind: LibraryCardKind, enabled: boolean): LibraryTallyState {
@@ -52,5 +57,6 @@ export function useLibraryTally(kind: LibraryCardKind, enabled: boolean): Librar
     registered: registeredCardCountFor(kind),
     answered: answers.length,
     source: cardStatusSource(kind),
+    refusal: cardStatusRefusal(),
   };
 }

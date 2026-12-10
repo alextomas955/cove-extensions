@@ -40,7 +40,8 @@ scenes and wants none of them.
 
 A studio or performer card never reads **Excluded**. Whisparr Sync reads your Whisparr's exclusion
 list for scenes only, so a badge on either of those cards would be claiming something your instance
-was never asked.
+was never asked. For the same reason, the count row on a studio or performer page has no
+**Excluded** figure.
 
 **A card shows the state alone. There is no count beside it**, such as how many of a studio's scenes
 you hold. See [What this does not show](#what-this-does-not-show).
@@ -51,16 +52,19 @@ Cove mounts the in-card box this badge draws in only in its **Grid** display mod
 the page offers, such as List, Wall or Tagger, there is nowhere on a card to put it.
 
 The button is in the toolbar of every display mode, so you can press it where no badge can appear.
-Where that happens it says so on hover: switch to Grid and the badges are there, with no second
-press.
+On a page that has cards, in a mode with no place for a badge, the button says on hover: "This
+display mode has no place for a per-card status. Switch to the Grid display mode to see it." Switch
+to Grid and the badges are there, with no second press. On a page with no cards, for example when a
+filter matches nothing, the button gives no reason.
 
 ## When a card shows Not linked
 
 Whisparr Sync asks your Whisparr about an entity by the identifier your library already stores for
 it, from the metadata source your Whisparr uses: StashDB or ThePornDB. A card with no such link, or
 with two links naming different entities, shows **Not linked** instead of a status. Hover it to see
-which source the link must come from. The count row above the cards counts these cards too, and its
-**Not linked** figure gives the same reason on hover.
+which source the link must come from. The count row above the cards counts these cards too, even
+when every card on the page is **Not linked**, and its **Not linked** figure gives the same reason
+on hover.
 
 Nothing is sent for such a card, and no state is guessed: a badge reading **Not added** would claim
 your Whisparr has no entry, which is a different fact from Cove not knowing what to ask about. Add
