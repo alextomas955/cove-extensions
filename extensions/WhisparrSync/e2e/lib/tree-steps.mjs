@@ -66,9 +66,9 @@ async function shell(container, line) {
  * Lets both products write the library root they share, and the files under it.
  *
  * The instance owns what it imports and the host builds the tree, so both write the same volume. An
- * installation arranges that with a shared group or a matching user; the fixture hands the volume to
- * the instance's user alone, which leaves the host unable to create anything at the root and the
- * tree unbuildable for a reason that has nothing to do with the product.
+ * installation arranges that with a shared group or a matching user. A volume handed to the
+ * instance's user alone leaves the host unable to create anything at the root and the tree
+ * unbuildable for a reason that has nothing to do with the product.
  *
  * The files need it as much as the root does. `fs.protected_hardlinks` refuses a second name for a
  * file to anyone who neither owns it nor can write it, so a library the host can only read is one
@@ -181,4 +181,21 @@ export async function mediaUnder(container, root) {
     .split("\n")
     .map((path) => path.trim())
     .filter((path) => path.length > 0);
+}
+
+/**
+ * The name the tree gives the library file under `root` whose path carries `marker`.
+ *
+ * The run hands the instance that name rather than the library's own, so it is the name the
+ * instance's file row carries.
+ */
+export async function treeNameOf(container, root, marker) {
+  const libraryFile = (await mediaUnder(container, root)).find(
+    (path) => path.includes(marker) && !path.includes(`/${TREE_FOLDER}/`),
+  );
+  const identity = libraryFile === undefined ? null : await identityOf(container, libraryFile);
+  if (identity === null) {
+    throw new Error(`tree-steps: no library file under ${root} carries ${marker}`);
+  }
+  return linkNameOf(identity, ".mp4");
 }

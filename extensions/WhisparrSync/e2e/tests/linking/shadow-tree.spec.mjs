@@ -25,7 +25,6 @@ import {
   identityOf,
   ignoreFileIn,
   namesIn,
-  sharedBetweenBothProducts,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
 import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -97,8 +96,6 @@ test("the entity gets a folder of its own holding a second name for its file, an
 }) => {
   const { owned } = connected;
   const cove = isolatedCove.container;
-
-  await sharedBetweenBothProducts(cove, COVE_SHARED);
 
   const treeRoot = `${COVE_SHARED}/${TREE_FOLDER}`;
   const entityFolder = `${treeRoot}/${owned.registeredAs}`;

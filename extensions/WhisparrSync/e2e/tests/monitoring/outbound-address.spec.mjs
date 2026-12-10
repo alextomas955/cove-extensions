@@ -31,6 +31,7 @@ import {
   setHardLinks,
 } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine } from "../../lib/steps.mjs";
+import { treeNameOf } from "../../lib/tree-steps.mjs";
 
 /** The volume as Cove reaches it, and the library path naming the instance's own catalogue root. */
 const COVE_SHARED = "/shared";
@@ -51,6 +52,7 @@ test("an instance mounting the library's volume elsewhere still ends up holding 
   page,
   baseUrl,
   connected,
+  isolatedCove,
 }) => {
   const { api, instance, owned, run, studio, studioMonitored } = connected;
 
@@ -78,9 +80,10 @@ test("an instance mounting the library's volume elsewhere still ends up holding 
     `the run reported "${String(reportedLine(settled))}" and the instance holds no file for the entry the library named; its file rows last read ${note}`,
   ).toBe(true);
   const paths = linkedFiles.map((row) => String(row.relativePath ?? row.path));
+  const treeName = await treeNameOf(isolatedCove.container, isolatedCove.sharedPath, run);
   expect(
-    paths.filter((path) => path.includes(run)).length,
-    `the instance holds ${String(paths.length)} file(s) for the entry, which are not the one file the library named: ${paths.join(", ")}`,
+    paths.filter((path) => path.split("/").pop() === treeName).length,
+    `the instance holds ${String(paths.length)} file(s) for the entry, none of them ${treeName}, the tree's name for the one file the library named: ${paths.join(", ")}`,
   ).toBe(1);
 
   // The entry's own state and its file rows are separate facts: a file can be registered and

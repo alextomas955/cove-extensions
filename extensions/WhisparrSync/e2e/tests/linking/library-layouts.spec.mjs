@@ -38,7 +38,6 @@ import {
   LIBRARY_LAYOUTS,
   mediaUnder,
   namesIn,
-  sharedBetweenBothProducts,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
 import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -66,8 +65,6 @@ for (const [arrangement, layout] of Object.entries(LIBRARY_LAYOUTS)) {
     }) => {
       const { instance, layout: seeded } = connected;
       const cove = isolatedCove.container;
-
-      await sharedBetweenBothProducts(cove, COVE_SHARED);
 
       // The premise, read rather than assumed. Every entity's files in ONE folder is what the
       // instance refuses to register, and a fixture that put each entity's files somewhere of

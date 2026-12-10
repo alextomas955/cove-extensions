@@ -36,7 +36,6 @@ import {
   namesIn,
   removeOnDisk,
   renameOnDisk,
-  sharedBetweenBothProducts,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
 
@@ -58,8 +57,6 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  await sharedBetweenBothProducts(cove, COVE_SHARED);
-
   // Two files, because a deletion below takes one of them away and an entity that owns none is
   // no longer an entity the library pass walks.
   const second = await owned.ownAnother();
@@ -70,12 +67,6 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   for (const path of library) {
     await changedLongAgo(cove, path);
   }
-
-  // The folder the library keeps them in, as well as the root. Unlinking a name needs write
-  // access to the directory holding it, and the fixture hands each entity's folder to the
-  // instance's user; without this the move below is refused for a reason that has nothing to do
-  // with the product.
-  await sharedBetweenBothProducts(cove, library[0].slice(0, library[0].lastIndexOf("/")));
 
   await runLibrary(api, "the first pass");
 
