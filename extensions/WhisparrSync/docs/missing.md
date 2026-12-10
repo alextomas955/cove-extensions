@@ -44,15 +44,16 @@ until you select a row, and leaving the panel sends nothing.
 | --------------------- | --------------------------------------------------------------------------- |
 | **Track only**        | Lists its scenes and wants none of them. Nothing is searched or downloaded. |
 | **New releases only** | Monitors it, and excludes every scene released before now, for good.        |
-| **All scenes**        | Monitors it and marks every scene Whisparr already lists as wanted.         |
+| **All scenes**        | Monitors it, and adds and wants older scenes as well as new ones.           |
 
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
 three. A performer gets **Track only** and **All scenes**, because Whisparr expresses no
 future-only option for a performer.
 
-**All scenes asks you to confirm.** The confirmation says that it marks every scene Whisparr
-already lists as wanted, which spends indexer traffic and disk, and that narrowing the
-scope back later does not undo it. Cancel and nothing is sent.
+**All scenes asks you to confirm.** The confirmation says that Whisparr then adds older scenes as
+well as new ones and wants each one it adds while its **Monitor New Items** setting is on, which
+spends indexer traffic and disk. For a studio it also says that narrowing the scope back later does
+not undo it. Cancel and nothing is sent.
 
 After **Track only** you monitor what you choose, one scene at a time or as a selection. The two
 monitor rows do the same thing as the Whisparr button beside the entity's name; see
@@ -71,11 +72,11 @@ same set, so the cards on screen and the figure beside them always agree.
 
 A page holds at most forty scenes.
 
-## An entity you have just added
+## An entity you have just added or monitored
 
-Whisparr reads a studio's or a performer's scenes in over the minutes after you add it, so the list
-is short to begin with. While that runs, a line under the bar says how far it has got, such as
-**Whisparr has 340 of about 1,205 so far.** The second figure is your metadata source's own count
+Whisparr reads a studio's or a performer's scenes in over the minutes after you add or monitor it,
+so the list is short to begin with. While that runs, a line under the bar says how far it has got,
+such as **Whisparr has 340 of about 1,205 so far.** The second figure is your metadata source's own count
 of the same catalogue.
 
 Select **Refresh** to see the list grow. The line goes once Whisparr lists as many scenes as your

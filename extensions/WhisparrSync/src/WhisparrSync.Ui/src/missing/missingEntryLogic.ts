@@ -1,6 +1,6 @@
 /**
  * Pure rules for the panel that adds an entity: which rows exist, what each one is called and
- * says, and which of them marks the back catalogue.
+ * says, and which of them asks for the back catalogue.
  *
  * The offer carries the modes the connected instance can carry out for the entity, so a mode it
  * cannot is absent rather than drawn and refused on press.
@@ -31,12 +31,12 @@ const ENTRY_DETAIL: Record<MissingEntryMode, string | null> = {
 };
 
 /**
- * Which modes mark every scene the instance already lists as wanted.
+ * Which modes ask Whisparr for the whole back catalogue.
  *
  * Total by type, so a mode added to the wire enum fails this build rather than reaching the server
  * with no confirmation in front of it.
  */
-const MARKS_THE_BACK_CATALOGUE: Record<MissingEntryMode, boolean> = {
+const ADDS_THE_BACK_CATALOGUE: Record<MissingEntryMode, boolean> = {
   trackOnly: false,
   monitorNewReleases: false,
   monitorAllScenes: true,
@@ -51,8 +51,8 @@ export interface MissingEntryRow {
   readonly mode: MissingEntryMode;
   readonly label: string;
   readonly detail: string | null;
-  /** Whether choosing it marks every scene Whisparr already lists as wanted. */
-  readonly marksTheBackCatalogue: boolean;
+  /** Whether choosing it asks Whisparr for the whole back catalogue. */
+  readonly addsTheBackCatalogue: boolean;
 }
 
 /** What the panel offers for one entity against one connection. */
@@ -76,7 +76,7 @@ export function missingEntryChoice(offer: MissingEntryOffer): MissingEntryChoice
     mode,
     label: ENTRY_LABEL[mode],
     detail: ENTRY_DETAIL[mode],
-    marksTheBackCatalogue: MARKS_THE_BACK_CATALOGUE[mode],
+    addsTheBackCatalogue: ADDS_THE_BACK_CATALOGUE[mode],
   }));
 
   return { rows, reason: rows.length > 0 ? null : NO_INSTANCE_CONNECTED };

@@ -12,11 +12,16 @@ public sealed class BulkReadBackTests
 {
     private const string Studios = "studios";
 
+    // Each carries the date gate of Future Scenes, the scope every selection here asks for, so a
+    // scope write is sent only where a case asks for the other one.
     private const string HeldMonitored =
-        """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true}""";
+        """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true,"afterDate":"2026-09-03"}""";
 
     private const string HeldUnmonitored =
-        """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":false}""";
+        """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":false,"afterDate":"2026-09-03"}""";
+
+    private const string HeldMonitoredAtAllScenes =
+        """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true}""";
 
     // The add answer drops the monitored field.
     private const string AcceptedWithTheFieldDropped =
@@ -110,12 +115,15 @@ public sealed class BulkReadBackTests
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
+    // The instance reads a catalogue unprompted only on an add and on its daily refresh, so a
+    // selection asks for the read of each entity it turns monitoring on for.
     [Fact]
-    public async Task AFlipTheInstanceThenReportsMonitoredIsSucceeded()
+    public async Task AFlipTheInstanceThenReportsMonitoredIsSucceededAndAsksForTheCatalogue()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(200, HeldUnmonitored),
@@ -127,6 +135,39 @@ public sealed class BulkReadBackTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
+        var refresh = Assert.Single(
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
+        Assert.Equal((WhisparrEntityKind.Studio, 1), (refresh.Kind, refresh.EntityId));
+    }
+
+    // A scope row moves a studio the instance already monitors to that scope, and the unit counts
+    // as succeeded only when the instance, read again, reports the scope asked for.
+    [Theory]
+    [InlineData(HeldMonitoredAtAllScenes, JobUnitOutcome.Succeeded)]
+    [InlineData(HeldMonitored, JobUnitOutcome.Failed)]
+    public async Task AScopeRowSetsItsScopeOnAMonitoredStudioAndCountsFromTheReadBack(
+        string readBack, JobUnitOutcome outcome)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"));
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync),
+            RecordingWhisparrClient.Json(200, HeldMonitored),
+            RecordingWhisparrClient.Json(200, readBack));
+        var studio = await host.SeedIdentifiedStudioAsync();
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(
+            $$"""{"entityType":"{{Studios}}","verb":"monitor","scope":"allScenes","entityIds":[{{studio}}]}""");
+        await host.RunEnqueuedBatchAsync(progress);
+
+        var write = Assert.Single(
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.SetStudioScopeAsync));
+        Assert.Equal((1, MonitorScope.AllScenes), (write.EntityId, write.Scope));
+        Assert.DoesNotContain(nameof(IWhisparrClient.SetStudioMonitoredAsync), host.Client.Verbs);
+        Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
+        Assert.Equal(outcome, Assert.Single(progress.Units).Outcome);
     }
 
     // The whole ordered call log is asserted rather than a count of one verb, so a request added

@@ -23,7 +23,7 @@ import { ConfirmDialog } from "@cove/runtime/components";
 import {
   controlNotice,
   controlUnavailability,
-  marksTheBackCatalogue,
+  addsTheBackCatalogue,
   monitorMenu,
   routeFor,
   type MonitorActionRoute,
@@ -176,7 +176,7 @@ function EntityMonitorControl({
           // been read back, so what the reader sees next is what the instance answered.
           onSelect={(item) => {
             const route = routeFor(item, monitored);
-            if (marksTheBackCatalogue(item)) {
+            if (addsTheBackCatalogue(item)) {
               setConfirming({ item, route });
               return;
             }
@@ -199,7 +199,7 @@ function EntityMonitorControl({
               destructive
               title={confirming.item.label}
               confirmLabel={confirming.item.label}
-              message={allScenesConfirmation(1)}
+              message={allScenesConfirmation(1, kind)}
               onConfirm={() => {
                 monitoring.act(confirming.route, bodyFor(confirming.item));
                 setConfirming(null);

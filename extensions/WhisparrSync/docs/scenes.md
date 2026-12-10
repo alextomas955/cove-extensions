@@ -180,7 +180,8 @@ Whisparr tab.
 ### What the selection run reports
 
 What you choose runs as one background job. Its progress and its result appear in Cove's own job
-list, and nothing on the page you are looking at changes while it runs.
+list, and nothing on the page you are looking at changes while it runs. The job list names the row
+you chose and how many scenes you selected, such as **[Whisparr Sync] Search now, 3 selected**.
 
 The entry counts every scene in the selection, and Cove computes the entry's own line from those
 counts:

@@ -103,6 +103,7 @@ public sealed class MissingEntryTests
         host.Client.Answering(
             nameof(IWhisparrClient.TrackStudioCatalogueAsync),
             RecordingWhisparrClient.Json(201, MonitorHost.AddedStudio));
+        AnsweringTheAddAt(host, mode);
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -124,6 +125,7 @@ public sealed class MissingEntryTests
     public async Task AMonitorModeEnqueuesOneReflectOwnedRun(MissingEntryMode mode)
     {
         await using var host = await MonitorHost.CreateAsync();
+        AnsweringTheAddAt(host, mode);
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -165,6 +167,18 @@ public sealed class MissingEntryTests
             host.Client.Acting,
             acting => acting.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
     }
+
+    // The instance first holds no entry, then reads back the studio at the scope the mode added it
+    // at, which for All Scenes is one carrying no date gate.
+    private static void AnsweringTheAddAt(MonitorHost host, MissingEntryMode mode)
+        => host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync),
+            RecordingWhisparrClient.Json(404, ""),
+            RecordingWhisparrClient.Json(
+                200,
+                mode == MissingEntryMode.MonitorAllScenes
+                    ? MonitorHost.AddedStudioAtAllScenes
+                    : MonitorHost.AddedStudio));
 
     private static async Task<MissingEntryOffer> OfferAsync(
         MonitorHost host, string kind, int coveId)

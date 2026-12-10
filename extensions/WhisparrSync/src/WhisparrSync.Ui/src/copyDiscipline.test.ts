@@ -162,15 +162,23 @@ describe("the selection count reads at zero, one and many", () => {
 
 describe("the confirmation names what the choice covers and what it costs", () => {
   it("names one entity at one, what the choice costs, and that it cannot be taken back", () => {
-    const message = copy.allScenesConfirmation(1);
+    const message = copy.allScenesConfirmation(1, "studio");
 
     expect(message).toContain("1 entity.");
-    expect(message).toContain(copy.ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
+    expect(message).toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
     expect(message).toContain(copy.ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   });
 
+  // A performer has no narrower scope to go back to.
+  it("says nothing about narrowing the scope to a performer", () => {
+    const message = copy.allScenesConfirmation(1, "performer");
+
+    expect(message).toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
+    expect(message).not.toContain(copy.ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
+  });
+
   it("names the count at many", () => {
-    const message = copy.allScenesConfirmation(12);
+    const message = copy.allScenesConfirmation(12, "studio");
 
     expect(message).toContain("12 entities.");
   });
@@ -184,6 +192,6 @@ describe("the confirmation names what the choice covers and what it costs", () =
     expect(message).toContain(copy.SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK);
 
     // The search writes no flag, so the scope's consequences must not appear.
-    expect(message).not.toContain(copy.ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
+    expect(message).not.toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
   });
 });

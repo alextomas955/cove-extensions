@@ -214,10 +214,11 @@ public sealed class AddDefaultsProjectorTests
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
-            RecordingWhisparrClient.Json(200, """{"id":1,"foreignId":"x","monitored":false}"""),
-            RecordingWhisparrClient.Json(200, """{"id":1,"foreignId":"x","monitored":true}"""));
+            RecordingWhisparrClient.Json(200, """{"id":1,"foreignId":"x","monitored":false,"afterDate":"2026-09-03"}"""),
+            RecordingWhisparrClient.Json(200, """{"id":1,"foreignId":"x","monitored":true,"afterDate":"2026-09-03"}"""));
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 

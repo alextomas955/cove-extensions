@@ -10,9 +10,10 @@ import {
   ACTION_DID_NOT_REACH_WHISPARR,
   ACTION_REFLECT_OWNED,
   ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
-  ALL_SCENES_MARKS_THE_BACK_CATALOGUE,
+  ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_REFUSED,
+  MENU_MONITOR,
   MENU_UNMONITOR,
   MONITORING_COULD_NOT_BE_READ,
   REFLECT_OWNED_SKIPPED,
@@ -282,7 +283,7 @@ test("each verb posts its own route rather than the monitor one", async () => {
   await openMenu(user);
 
   // A scope change on a monitored entity must not share the monitor route: posting that route here
-  // would re-add an entity the instance already holds. All Scenes marks the back catalogue, so it
+  // would re-add an entity the instance already holds. All Scenes asks for the back catalogue, so it
   // asks before it sends.
   await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
   await user.click(
@@ -524,6 +525,21 @@ test("an action that was carried out has the Missing tab of that entity alone re
   expect(client.getQueryState(otherPage)?.isInvalidated).toBe(false);
 });
 
+// A performer has no narrower scope, so its confirmation names no way back to one.
+test("a performer's Monitor asks before it sends and says nothing about narrowing a scope", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ kind: "performer" }));
+  render(withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: MENU_MONITOR }));
+
+  const dialog = screen.getByRole("dialog", { name: MENU_MONITOR });
+  expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
+  expect(dialog.textContent).not.toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
+  expect(posted()).toEqual([]);
+});
+
 test("All Scenes asks before it sends, and a cancel sends nothing", async () => {
   const user = userEvent.setup();
   render(studio(42));
@@ -532,7 +548,7 @@ test("All Scenes asks before it sends, and a cancel sends nothing", async () => 
   await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
 
   const dialog = screen.getByRole("dialog", { name: SCOPE_ALL_SCENES });
-  expect(dialog.textContent).toContain(ALL_SCENES_MARKS_THE_BACK_CATALOGUE);
+  expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
   expect(dialog.textContent).toContain("1 entity.");
   expect(dialog.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   expect(posted()).toEqual([]);

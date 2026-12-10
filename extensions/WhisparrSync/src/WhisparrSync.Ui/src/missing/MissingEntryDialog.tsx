@@ -2,7 +2,7 @@
  * The panel the catalogue tab's add control opens: one row per way the connected instance can be
  * asked to add the entity, and a way out that sends nothing.
  *
- * Nothing leaves the browser from here. The chosen mode is handed back, and the row that marks the
+ * Nothing leaves the browser from here. The chosen mode is handed back, and the row that asks for the
  * back catalogue is handed back only once the confirmation in front of it has been accepted.
  */
 import { useState } from "react";
@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { ADD_TO_WHISPARR, BULK_CANCEL, BULK_CLOSE, allScenesConfirmation } from "../common/ui/copy";
 import { ChoiceOverlay, type RowIcon } from "../common/ui/ChoiceOverlay";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import type { MissingEntryMode } from "../wire";
+import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
 import { ConfirmDialog } from "@cove/runtime/components";
 import type { MissingEntryChoice, MissingEntryRow } from "./missingEntryLogic";
 
@@ -31,9 +31,11 @@ type EntryChoiceRow = MissingEntryRow & {
 };
 
 export function MissingEntryDialog({
+  kind,
   choice,
   onChoose,
 }: Readonly<{
+  kind: WhisparrEntityKind;
   choice: MissingEntryChoice;
   /** Called with the chosen mode, or with null when the reader leaves without choosing. */
   onChoose: (mode: MissingEntryMode | null) => void;
@@ -62,7 +64,7 @@ export function MissingEntryDialog({
             return;
           }
 
-          if (row.marksTheBackCatalogue) {
+          if (row.addsTheBackCatalogue) {
             setConfirming(row);
             return;
           }
@@ -77,7 +79,7 @@ export function MissingEntryDialog({
         destructive
         title={confirming.label}
         confirmLabel={confirming.label}
-        message={allScenesConfirmation(ONE_ENTITY)}
+        message={allScenesConfirmation(ONE_ENTITY, kind)}
         onConfirm={() => {
           onChoose(confirming.mode);
         }}

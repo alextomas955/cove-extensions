@@ -165,6 +165,23 @@ public sealed class SceneBatchBoundTests
         Assert.Empty(host.Jobs.Enqueued);
     }
 
+    // The job list shows only the description, so it names the row the reader chose.
+    [Theory]
+    [InlineData("add", "[Whisparr Sync] Add, 3 selected")]
+    [InlineData("monitor", "[Whisparr Sync] Monitor, 3 selected")]
+    [InlineData("unmonitor", "[Whisparr Sync] Unmonitor, 3 selected")]
+    [InlineData("search", "[Whisparr Sync] Search now, 3 selected")]
+    [InlineData("exclude", "[Whisparr Sync] Exclude, 3 selected")]
+    public async Task TheJobDescriptionNamesTheVerbAndTheSelectionSize(string verb, string description)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+
+        var answered = await host.PostSceneBatchAsync(BodyFor(verb, 3));
+
+        Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
+        Assert.Equal(description, Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
     private static string BodyFor(string verb, int ids)
         => string.Create(
             CultureInfo.InvariantCulture,
