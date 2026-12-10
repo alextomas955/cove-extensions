@@ -9,9 +9,9 @@ internal sealed partial class WhisparrInstance
 {
     // One read, one update, then the re-read of the new folder. The update's body is the resource
     // the read answered and names no transfer parameter, which is what leaves the files where they
-    // are. The re-read is not optional: the update rewrites the scene's file record to the old file
-    // name under the new folder, which is a path nothing holds, and only the re-read replaces it
-    // with what is there.
+    // are. For an entry that holds a file the re-read is not optional: the update rewrites the
+    // scene's file record to the old file name under the new folder, which is a path nothing holds,
+    // and only the re-read replaces it with what is there.
     //
     // Composed here rather than by the generated client, for the reason the scope change is: the
     // replacement is the answer itself with two members changed, and the generated resource's fixed
@@ -47,6 +47,14 @@ internal sealed partial class WhisparrInstance
         var path = string.Create(CultureInfo.InvariantCulture, $"{ScenePath}/{entityId}");
         var moved = await ActAsync(HttpMethod.Put, path, body, ct).ConfigureAwait(false);
         if (moved.Outcome() is not MonitorRefusalKind.None)
+        {
+            return moved;
+        }
+
+        // An entry with no file has no record for the update to rewrite. A re-read would import the
+        // second name already in the new folder, and the attach that follows every move would
+        // import it again, leaving two file records for one file.
+        if (WhisparrPayloadReader.Flag(scene, "hasFile") is false)
         {
             return moved;
         }

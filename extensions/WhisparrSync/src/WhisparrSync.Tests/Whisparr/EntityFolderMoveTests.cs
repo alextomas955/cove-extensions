@@ -21,10 +21,10 @@ public sealed class EntityFolderMoveTests
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    private static string HeldAt(string path, string root)
+    private static string HeldAt(string path, string root, bool hasFile = true)
         => $$"""
             {"id":{{EntityId}},"title":"{{Folder}}","foreignId":"tushy-9",
-             "path":"{{path}}","rootFolderPath":"{{root}}",
+             "path":"{{path}}","rootFolderPath":"{{root}}","hasFile":{{(hasFile ? "true" : "false")}},
              "qualityProfileId":6,"monitored":true,"tags":[4,9],"itemType":"scene"}
             """;
 
@@ -45,6 +45,17 @@ public sealed class EntityFolderMoveTests
         Assert.EndsWith(
             "/api/v5/movie/" + EntityId, sent.Requests[1].Path, StringComparison.Ordinal);
         Assert.EndsWith("/command", sent.Requests[2].Path, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnEntryHoldingNoFileIsNotReReadSoTheAttachIsItsOnlyImport()
+    {
+        var (answered, sent) = await MoveAsync(
+            readAnswer: HeldAt(OldRoot + "/" + Folder, OldRoot, hasFile: false));
+
+        Assert.True(answered.StatusCode is >= 200 and < 300);
+        Assert.Equal(
+            [HttpMethod.Get, HttpMethod.Put], sent.Requests.Select(request => request.Method));
     }
 
     // The path is what relocates an entity. The root folder alone is accepted and relocates
