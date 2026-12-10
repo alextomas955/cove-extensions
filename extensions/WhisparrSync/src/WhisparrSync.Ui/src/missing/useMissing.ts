@@ -137,7 +137,9 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const filters = encodeFilters(view.filters);
 
   // The server holds the instance's catalogue between page reads. Refresh is the one read that asks
-  // it to read the instance again, so the flag rides the refetch Refresh starts and no other.
+  // it to read the instance again. Its request for a fresh read stands until a read answers, so the
+  // host client's retry of a failed Refresh asks Whisparr again instead of answering from the held
+  // copy.
   const freshNext = useRef(false);
   const pageOptions = whisparrSyncGetMissingPageOptions({
     path: { kind, coveId },
@@ -148,7 +150,6 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     ...pageOptions,
     queryFn: async ({ queryKey, signal }) => {
       const fresh = freshNext.current;
-      freshNext.current = false;
       const [asked] = queryKey;
       const { data } = await whisparrSyncGetMissingPage({
         ...asked,
@@ -156,6 +157,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
         signal,
         throwOnError: true,
       });
+      freshNext.current = false;
       return data;
     },
     // The previous page stays on screen while the next one is read, but never another entity's.
@@ -215,8 +217,11 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       store.cardActionSettled(entity, providerSceneId, answered);
 
       // The pill holds what the press answered until this read lands, and then follows the read:
-      // what the instance holds is its own to state, not the press's to claim.
-      if (answered.refusal === "none") void invalidateEntity(entity);
+      // what the instance holds is its own to state, not the press's to claim. A search that found
+      // no entry means the list is out of date, and the server has dropped its held copy.
+      if (answered.refusal === "none" || answered.refusal === "whisparrHasNoEntryForScene") {
+        void invalidateEntity(entity);
+      }
     },
     onError: (_error, { entity, providerSceneId }) => {
       store.cardActionFailed(entity, providerSceneId);

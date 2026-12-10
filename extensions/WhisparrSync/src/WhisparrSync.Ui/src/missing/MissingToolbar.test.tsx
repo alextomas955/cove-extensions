@@ -7,7 +7,12 @@ import { missingPage, PERFORMER, YEAR } from "../common/lib/testMissing";
 import { MissingToolbar } from "./MissingToolbar";
 import { searchSettleDelayMs } from "./missingToolbarLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
-import { ACTION_REFRESH, MISSING_MONITOR_ALL, MISSING_SORT_MENU } from "../common/ui/copy";
+import {
+  ACTION_REFRESH,
+  MISSING_MONITOR_ALL,
+  MISSING_SORT_MENU,
+  MONITOR_ALL_HAS_NOTHING_TO_MARK,
+} from "../common/ui/copy";
 import type { MissingFacetMenu, MissingPageView, MissingSortOption } from "../wire";
 
 type ToolbarProps = Parameters<typeof MissingToolbar>[0];
@@ -75,7 +80,7 @@ test("the whole-catalogue control confirms with the catalogue's own figure befor
   await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
 
   const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
-  expect(dialog.textContent).toContain("all 665 scenes a source lists here");
+  expect(dialog.textContent).toContain("all 665 scenes in this list");
   expect(dialog.textContent).toContain("downloads nothing by itself");
   expect(started).toEqual([]);
 
@@ -178,11 +183,21 @@ test("no year control is offered when the source provides no year facet", () => 
 });
 
 test("a performer page offers an enabled whole-catalogue control", () => {
-  mountToolbar([PERFORMER], { kind: "performer" });
+  mountToolbar([PERFORMER], { kind: "performer", catalogueSize: 12 });
 
   expect(
     screen.getByRole<HTMLButtonElement>("button", { name: MISSING_MONITOR_ALL }).disabled,
   ).toBe(false);
+});
+
+// A search that matches nothing, an empty catalogue and a refused read all answer size 0.
+test("an empty list disables the whole-catalogue control and says why", () => {
+  mountToolbar([YEAR], { catalogueSize: 0 });
+
+  const control = screen.getByRole<HTMLButtonElement>("button", {
+    name: `${MISSING_MONITOR_ALL} ${MONITOR_ALL_HAS_NOTHING_TO_MARK}`,
+  });
+  expect(control.disabled).toBe(true);
 });
 
 // Fake timers, so the settle delay costs no wall-clock time. Only the two the settle delay uses:

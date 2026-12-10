@@ -34,15 +34,11 @@ describe("every situation the grid cannot show cards in says which one it is", (
     expect(kind).toBe("nothingMissing");
   });
 
-  it("says this page was owned, not that the catalogue is empty, when a size is still stated", () => {
-    // Owned scenes are removed after a page arrives and a page is never topped back up, so a
-    // page can empty while later pages still hold scenes. Every other empty reason claims the
-    // catalogue itself is empty, which the size beside the grid contradicts.
-    const emptyPageOfALargeCatalogue = { ...pageOf([], "none"), catalogueSize: 665, lastPage: 17 };
+  it("claims nothing for an empty page in a list that still holds scenes", () => {
+    // A page past the end: every empty-list reason would contradict the size beside the grid.
+    const pastTheEnd = { ...pageOf([], "none"), catalogueSize: 665, lastPage: 17 };
 
-    const kind = deriveGridState(situation({ view: emptyPageOfALargeCatalogue }));
-
-    expect(kind).toBe("everySceneOnThisPageIsOwned");
+    expect(deriveGridState(situation({ view: pastTheEnd }))).toBeNull();
   });
 
   it("says Whisparr is still adding scenes, not that the reader owns them all, while it lists fewer than the source", () => {

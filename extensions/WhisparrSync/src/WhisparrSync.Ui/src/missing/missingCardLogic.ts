@@ -6,6 +6,7 @@ import {
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  SCENE_SEARCH_IS_WITH_WHISPARR,
   SEARCH_WITH_NO_ENTRY,
 } from "../common/ui/copy";
 import type {
@@ -44,13 +45,15 @@ export type CardVerb = "monitor" | "search";
 export interface CardActionState {
   readonly inFlight: CardVerb | null;
   /**
-   * The state the pill draws while a press is unsettled, or null to draw the answered one. Every
-   * settle clears it, which puts a refused card back as it was.
+   * The state the pill draws until the next read lands, or null to draw the read one: either what
+   * an unsettled press claims or what the instance answered it.
    */
   readonly optimistic: MissingSceneState | null;
   readonly refusal: MissingSceneActionRefusal | null;
   /** The last press produced no answer at all. */
   readonly failed: boolean;
+  /** The last press was a search Whisparr took. */
+  readonly searchSent: boolean;
 }
 
 export const CARD_ACTION_AT_REST: CardActionState = {
@@ -58,9 +61,10 @@ export const CARD_ACTION_AT_REST: CardActionState = {
   optimistic: null,
   refusal: null,
   failed: false,
+  searchSent: false,
 };
 
-export interface CardFailureLine {
+export interface CardLine {
   readonly sentence: string;
   /** Muted for a legitimate answer, error for everything else. */
   readonly kind: "error" | "muted";
@@ -68,7 +72,7 @@ export interface CardFailureLine {
 
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
 // through to no line. The muted answer reports an absence, not the instance declining.
-const LINE_FOR: Record<MissingSceneActionRefusal, CardFailureLine | null> = {
+const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   none: null,
   didNotReachWhisparr: { sentence: ACTION_DID_NOT_REACH_WHISPARR, kind: "error" },
   instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
@@ -85,11 +89,14 @@ const LINE_FOR: Record<MissingSceneActionRefusal, CardFailureLine | null> = {
  * What is stated beneath one card's action row, or null when nothing is. A request that produced
  * no answer reads the same as one the server classified as having reached nothing.
  */
-export function cardFailureLine(action: CardActionState): CardFailureLine | null {
+export function cardActionLine(action: CardActionState): CardLine | null {
   if (action.failed) {
     return LINE_FOR.didNotReachWhisparr;
   }
-  return action.refusal === null ? null : LINE_FOR[action.refusal];
+  if (action.refusal !== null) {
+    return LINE_FOR[action.refusal];
+  }
+  return action.searchSent ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "muted" } : null;
 }
 
 /** The optimistic value while a press is unsettled, and the answered state otherwise. */

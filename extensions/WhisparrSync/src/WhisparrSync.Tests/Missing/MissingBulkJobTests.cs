@@ -2,7 +2,7 @@ using Cove.Core.Auth;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
-using WhisparrSync.Whisparr;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Tests.Missing;
 
@@ -30,7 +30,7 @@ public sealed class MissingBulkJobTests
             (IServiceProvider scoped, CancellationToken _) =>
             {
                 seen = scoped.GetRequiredService<ICurrentPrincipalAccessor>().Current?.Kind;
-                return Task.FromResult<Func<string, CancellationToken, Task<WhisparrResponse?>>?>(
+                return Task.FromResult<Func<string, CancellationToken, Task<SceneRegistration>>?>(
                     null);
             },
             TestCt);

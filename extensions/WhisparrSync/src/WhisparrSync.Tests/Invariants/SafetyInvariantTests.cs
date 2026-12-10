@@ -351,8 +351,8 @@ public sealed class SafetyInvariantTests
                 NullLogger.Instance);
     }
 
-    // The page is never topped back up. Fetching more to fill a gap is unbounded where a reader
-    // owns most of an entity, which is the shape this asserts the derivation does not have.
+    // The owned scenes and the exclusions are subtracted over the instance's whole catalogue before
+    // it is paged, so a page never needs more fetched to fill it.
     [Theory]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
     [InlineData(0, 0, 40)]

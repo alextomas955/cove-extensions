@@ -102,6 +102,15 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // idea what the run was working through.
   const stillArriving = page === null ? null : scenesStillArriving(page, state.scope);
 
+  // The last page's only scene left the list, or the address named a page the list no longer has.
+  const lastPageInstead =
+    page !== null && page.cards.length === 0 && page.catalogueSize > 0 && view.page > page.lastPage
+      ? page.lastPage
+      : null;
+  useEffect(() => {
+    if (lastPageInstead !== null) setView({ ...view, page: lastPageInstead });
+  }, [lastPageInstead, view, setView]);
+
   const runUnderWay = state.running !== null;
   const runFinished = !runUnderWay && state.bulk.kind === "atRest";
   useEffect(() => {

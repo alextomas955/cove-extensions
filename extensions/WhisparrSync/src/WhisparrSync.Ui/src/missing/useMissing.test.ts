@@ -213,6 +213,65 @@ test("a card press that took reads the page again and gives way to it", async ()
       optimistic: null,
       refusal: null,
       failed: false,
+      searchSent: false,
     });
   });
+});
+
+// The server has dropped its held copy, so the read shows the list as Whisparr now holds it.
+test("a search that found no entry reads the page again", async () => {
+  onRoute("GET", MISSING, pageAnswer(1, [FIRST_SCENE]));
+  onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, {
+    state: "notAdded",
+    refusal: "whisparrHasNoEntryForScene",
+  });
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.pressCard("search", FIRST_SCENE);
+  });
+
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(2);
+  });
+});
+
+test("a Refresh whose fresh read fails asks Whisparr again on the retry", async () => {
+  let reads = 0;
+  onRoute("GET", MISSING, () => {
+    reads += 1;
+    return reads === 2 ? jsonResponse(null, 503) : jsonResponse(pageAnswer(1));
+  });
+  // The host's client retries a failed query once.
+  const client = createTestQueryClient();
+  client.setDefaultOptions({ queries: { retry: 1, retryDelay: 0, staleTime: 30_000 } });
+  const hook = renderHook(
+    (props: { page: number }) =>
+      useMissing("studio", 42, { q: "", page: props.page, sort: null, filters: {} }),
+    {
+      initialProps: { page: 1 },
+      wrapper: ({ children }) => withQueryClient(children, client),
+    },
+  );
+  await waitFor(() => {
+    expect(hook.result.current.state.view).not.toBeNull();
+  });
+
+  act(() => {
+    hook.result.current.refresh();
+  });
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(3);
+  });
+  expect(callsTo("GET", MISSING).map((call) => call.query.get("fresh"))).toEqual([
+    null,
+    "true",
+    "true",
+  ]);
+
+  hook.rerender({ page: 2 });
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(4);
+  });
+  expect(callsTo("GET", MISSING)[3].query.get("fresh")).toBeNull();
 });

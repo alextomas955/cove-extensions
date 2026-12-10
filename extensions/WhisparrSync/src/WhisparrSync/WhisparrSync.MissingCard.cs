@@ -31,8 +31,9 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MissingSceneSearchRoute,
             ([AsParameters] MissingSceneRoute addressed, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, CancellationToken ct)
-                => SearchMissingSceneAsync(addressed, principal, whisparr, ct))
+             WhisparrAccess whisparr, [FromServices] InstanceCatalogueCache cache,
+             CancellationToken ct)
+                => SearchMissingSceneAsync(addressed, principal, whisparr, cache, ct))
             .WithName("WhisparrSyncSearchMissingScene")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -203,6 +204,7 @@ public sealed partial class WhisparrSync
             MissingSceneRoute addressed,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
+            InstanceCatalogueCache cache,
             CancellationToken ct)
     {
         var (kind, coveId, providerSceneId) = addressed;
@@ -232,10 +234,18 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
+        var outcome = await SearchRowAsync(scene, target, log, ct).ConfigureAwait(false);
+        if (outcome == SceneSearchOutcome.NoEntry)
+        {
+            // The held copy names a scene Whisparr no longer holds, so the next read reaches the
+            // instance.
+            cache.Forget();
+        }
+
         // The state read off the scene's own row. A search changes what the instance is looking for
         // and not what it holds.
         return TypedResults.Ok(
-            await SearchRowAsync(scene, target, log, ct).ConfigureAwait(false) switch
+            outcome switch
             {
                 SceneSearchOutcome.Confirmed
                     => new MissingSceneActionResult(scene.State, MissingSceneActionRefusal.None),

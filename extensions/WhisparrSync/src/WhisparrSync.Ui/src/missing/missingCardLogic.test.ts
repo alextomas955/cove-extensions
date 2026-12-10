@@ -7,12 +7,13 @@ import {
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  SCENE_SEARCH_IS_WITH_WHISPARR,
   SEARCH_WITH_NO_ENTRY,
 } from "../common/ui/copy";
 import type { MissingCard, MissingPerformerChip, MissingSceneActionRefusal } from "../wire";
 import {
   CARD_ACTION_AT_REST,
-  cardFailureLine,
+  cardActionLine,
   deriveCardRows,
   displayedState,
   overflowChipCount,
@@ -106,7 +107,7 @@ describe("what is stated beneath the action row", () => {
   it("reads every outcome as the sentence copy declares for it", () => {
     for (const [refusal, expected] of Object.entries(EXPECTED)) {
       expect(
-        cardFailureLine({
+        cardActionLine({
           ...CARD_ACTION_AT_REST,
           refusal: refusal as MissingSceneActionRefusal,
         }),
@@ -116,11 +117,24 @@ describe("what is stated beneath the action row", () => {
   });
 
   it("states nothing at rest", () => {
-    expect(cardFailureLine(CARD_ACTION_AT_REST)).toBeNull();
+    expect(cardActionLine(CARD_ACTION_AT_REST)).toBeNull();
   });
 
   it("reads a request that produced no answer the same as one that reached nothing", () => {
-    expect(cardFailureLine({ ...CARD_ACTION_AT_REST, failed: true })).toEqual({
+    expect(cardActionLine({ ...CARD_ACTION_AT_REST, failed: true })).toEqual({
+      sentence: ACTION_DID_NOT_REACH_WHISPARR,
+      kind: "error",
+    });
+  });
+
+  it("confirms a search Whisparr took, and a press that produced no answer outranks it", () => {
+    const sent = { ...CARD_ACTION_AT_REST, searchSent: true };
+
+    expect(cardActionLine(sent)).toEqual({
+      sentence: SCENE_SEARCH_IS_WITH_WHISPARR,
+      kind: "muted",
+    });
+    expect(cardActionLine({ ...sent, failed: true })).toEqual({
       sentence: ACTION_DID_NOT_REACH_WHISPARR,
       kind: "error",
     });

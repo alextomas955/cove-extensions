@@ -103,22 +103,23 @@ describe("the sentence for a catalogue still arriving names both figures", () =>
 });
 
 describe("the whole-catalogue confirmation names the figure and what it is not", () => {
-  it("names the catalogue's size, the source, and that the held scenes are not in the run", () => {
-    expect(copy.monitorAllConfirmation(665, "a source")).toBe(
-      "This covers all 665 scenes a source lists here, minus the ones you already have. " +
+  it("names how many scenes the list holds, and that the held and excluded scenes are not in it", () => {
+    expect(copy.monitorAllConfirmation(665)).toBe(
+      "This monitors all 665 scenes in this list, across every page. " +
+        "The scenes you already have and the ones you excluded in Whisparr are not in the list. " +
         "Monitoring a scene downloads nothing by itself.",
     );
   });
 
   it("reads as one scene at one, so the wording assumes no plural", () => {
-    expect(copy.monitorAllConfirmation(1, "a source")).toContain("the 1 scene a source lists here");
+    expect(copy.monitorAllConfirmation(1)).toContain("the 1 scene in this list");
   });
 
   // A gesture reaching a whole catalogue reads as a download of that size, and this sentence is
   // the only thing that says it is not.
   it("says the marking downloads nothing, at every size", () => {
     for (const count of [0, 1, 665]) {
-      expect(copy.monitorAllConfirmation(count, "a source")).toContain(
+      expect(copy.monitorAllConfirmation(count)).toContain(
         copy.MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
       );
     }

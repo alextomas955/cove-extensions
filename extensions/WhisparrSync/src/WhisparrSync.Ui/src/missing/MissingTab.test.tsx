@@ -169,6 +169,21 @@ test("a search that matches nothing offers Clear search, which reads the list wi
   expect(await screen.findByText(CARD.title)).toBeDefined();
 });
 
+test("an address past the end of the list opens the last page", async () => {
+  tabOver(missingPage(), "allScenes", "/studios/7?wsmPage=7");
+  onRoute("GET", "entity/studio/7/missing", (call) =>
+    jsonResponse(
+      call.query.get("page") === "7"
+        ? missingPage({ catalogueSize: 6, lastPage: 1 })
+        : missingPage({ cards: [CARD], catalogueSize: 6, lastPage: 1, rangeTo: 1 }),
+    ),
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  // The first page is the address with no page in it.
+  expect(new URLSearchParams(window.location.search).get("wsmPage")).toBeNull();
+});
+
 // The range above the grid is the other sentence the tab states, and it renders either way, so a
 // tab that states it alone is one carrying no notice.
 test("states nothing where the source answered no figure", async () => {

@@ -415,6 +415,46 @@ public sealed class MissingSceneActionTests
         Assert.DoesNotContain(handler.Requests, sent => sent.Method == HttpMethod.Post);
     }
 
+    // The held copy still names the scene Whisparr no longer holds, so a page answered from it would
+    // draw the stale card again.
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task ASearchThatFoundNoEntrySendsTheNextPageReadToTheInstance(
+        bool searched, int catalogueReads)
+    {
+        var config = new CoveConfiguration();
+        config.Scraping.MetadataServers.Add(
+            new MetadataServerInstance
+            {
+                Endpoint = "https://stashdb.org/graphql",
+                ApiKey = "a-key",
+                Name = "stashdb",
+                MaxRequestsPerMinute = 0,
+            });
+        await using var host = await MonitorHost.CreateAsync(
+            catalogue: new StubProviderCatalogue(catalogueSize: 1), metadataConfig: config);
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(SceneId, instanceSceneId: SceneOnTheInstance)];
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var page = host.RouteFor("studio", studioId, "missing");
+
+        (await host.Http.GetAsync(page, TestCt)).EnsureSuccessStatusCode();
+        if (searched)
+        {
+            await ReadResultAsync(
+                await host.PostRawAsync("studio", studioId, SearchVerb(SceneId), "{}"));
+        }
+
+        (await host.Http.GetAsync(page, TestCt)).EnsureSuccessStatusCode();
+
+        Assert.Equal(
+            catalogueReads,
+            host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadEntityCatalogueAsync)));
+    }
+
     [Theory]
     [InlineData(true, MissingSceneState.Monitored)]
     [InlineData(false, MissingSceneState.Unmonitored)]
