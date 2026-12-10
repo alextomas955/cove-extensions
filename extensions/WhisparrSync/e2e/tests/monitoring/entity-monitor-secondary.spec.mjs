@@ -5,9 +5,11 @@
 //
 // What is left here that no other tier reaches:
 //
-// - Whether the three rows exist at all on a monitored entity, and whether they are ABSENT rather
-//   than disabled on one nothing monitors. Three routes were mounted for them, and mounting a route
-//   is exactly the change that could make a row appear where the product says none should.
+// - Which of the three rows exist on each kind of entity. All three are ABSENT rather than disabled
+//   on one the instance does not hold. On a held entity nothing monitors, Reflect owned and Search
+//   all monitored are offered and Add all missing is absent. A monitored entity offers all three.
+//   Three routes were mounted for them, and mounting a route is exactly the change that could make a
+//   row appear where the product says none should.
 // - Whether each of those routes reached the shipped wire document, which is where a row's
 //   reachability is a fact about what shipped rather than about what one page rendered.
 // - What the registering verb does to the instance: it registers, and registering is not acquiring.
@@ -40,6 +42,7 @@ import {
 import {
   expect,
   searching,
+  seedCoveStudio,
   seedCoveVideo,
   SPEC_BUDGET_MS,
   test,
@@ -52,7 +55,7 @@ import { followJob, hostEditButton, monitoredMenu, reportedLine, visit } from ".
 /** The emitted wire document, which is where a mounted route is reachable from without a request. */
 const WIRE_DOCUMENT = join(import.meta.dirname, "..", "..", "..", "wire", "openapi.json");
 
-// The three rows a monitored entity offers, and the routes behind them.
+// The three rows a monitored entity offers, and the routes behind them. The order is the menu's.
 const SECONDARY_ROWS = [ACTION_ADD_ALL_MISSING, ACTION_REFLECT_OWNED, ACTION_SEARCH_ALL_MONITORED];
 const SECONDARY_ROUTES = ["reflect-owned", "add-all-missing", "search-all-monitored"];
 
@@ -66,6 +69,27 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const monitoredControl = (page) =>
   page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) }).first();
+
+/** Visits a studio nothing monitors, opens its menu and waits out the settle window. */
+async function openQuietMenu(page, baseUrl, studioId, what) {
+  await visit(page, baseUrl, `/studio/${String(studioId)}`, hostEditButton(page), `${what}'s page`);
+  const control = page.getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) });
+  await expect(
+    control,
+    `${what}'s control never became pressable within ${String(CONTROL_BUDGET_MS)}ms`,
+  ).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
+  await control.click();
+  const menu = page.getByRole("menu", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) });
+  await expect(menu, `${what}'s control opened no menu`).toBeVisible();
+  // A row the menu has not rendered yet is indistinguishable from one it never will.
+  await page.waitForTimeout(SETTLE_DWELL_MS);
+  return menu;
+}
+
+async function closeMenu(page, menu, what) {
+  await page.keyboard.press("Escape");
+  await expect(menu, `Escape did not close ${what}'s menu`).toBeHidden();
+}
 
 /**
  * How many scenes the instance holds in its own catalogue.
@@ -85,7 +109,7 @@ async function catalogueCount(instance) {
   return listed.json.length;
 }
 
-test("the rows a monitored studio offers, and the verb that registers what the library holds and the instance does not", async ({
+test("the rows an unheld, a held and a monitored studio offer, and the verb that registers what the library holds and the instance does not", async ({
   page,
   baseUrl,
   connected,
@@ -110,33 +134,43 @@ test("the rows a monitored studio offers, and the verb that registers what the l
     ],
   });
 
-  // ---- Nothing monitors the studio, so none of the three rows exists. ----
-  await visit(
-    page,
-    baseUrl,
-    `/studio/${String(studio.id)}`,
-    hostEditButton(page),
-    "the unmonitored studio's page",
-  );
-  const quietControl = page.getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) });
-  await expect(
-    quietControl,
-    `the unmonitored studio's control never became pressable within ${String(CONTROL_BUDGET_MS)}ms`,
-  ).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
-  await quietControl.click();
-  const quietMenu = page.getByRole("menu", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) });
-  await expect(quietMenu, "the unmonitored control opened no menu").toBeVisible();
-  // Bounded by the named window for the reason every absence here is: a row the menu has not
-  // rendered yet is indistinguishable from one it never will.
-  await page.waitForTimeout(SETTLE_DWELL_MS);
+  // ---- The instance does not hold the studio, so none of the three rows exists. ----
+  // Its identifier is one the instance's metadata source cannot resolve, so nothing is written to
+  // the instance and nothing needs restoring.
+  const unheld = await seedCoveStudio(api, {
+    name: `Cove E2E Unheld Studio ${run}`,
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: `cove-e2e-unheld-studio-${randomUUID()}` }],
+  });
+  const unheldMenu = await openQuietMenu(page, baseUrl, unheld.id, "the unheld studio");
   for (const label of SECONDARY_ROWS) {
     await expect(
-      quietMenu.getByRole("menuitem", { name: label, exact: true }),
-      `the unmonitored studio's menu carries a "${label}" row. The three secondary verbs must be ABSENT on an entity nothing monitors, not present and disabled: a disabled row advertises a verb that is not the reader's to ask for yet.`,
+      unheldMenu.getByRole("menuitem", { name: label, exact: true }),
+      `the unheld studio's menu carries a "${label}" row. The three secondary verbs must be ABSENT on an entity the instance does not hold, not present and disabled: a disabled row advertises a verb that is not the reader's to ask for yet.`,
     ).toHaveCount(0);
   }
-  await page.keyboard.press("Escape");
-  await expect(quietMenu, "Escape did not close the unmonitored studio's menu").toBeHidden();
+  await closeMenu(page, unheldMenu, "the unheld studio");
+
+  // ---- The instance holds the studio and nothing monitors it. ----
+  expect(
+    await connected.studioMonitored(),
+    "the fixture's studio is monitored on the instance, so its menu cannot show what a held, unmonitored entity offers",
+  ).toBe(false);
+  const heldMenu = await openQuietMenu(page, baseUrl, studio.id, "the held, unmonitored studio");
+  await expect(
+    heldMenu.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING, exact: true }),
+    `the held, unmonitored studio's menu carries an "${ACTION_ADD_ALL_MISSING}" row. It marks what it adds as wanted, so it must be ABSENT until the studio is monitored.`,
+  ).toHaveCount(0);
+  // Not pressed here: each changes the instance, and reflect-owned.spec.mjs and
+  // search-monitored.spec.mjs drive them.
+  for (const label of [ACTION_REFLECT_OWNED, ACTION_SEARCH_ALL_MONITORED]) {
+    const row = heldMenu.getByRole("menuitem", { name: label, exact: true });
+    await expect(
+      row,
+      `the held, unmonitored studio's menu carries no "${label}" row. The instance lists a held entity's scenes whether or not it is monitored, so the row is offered on any entity it holds.`,
+    ).toBeVisible();
+    await expect(row, `the "${label}" row is disabled on a held, unmonitored studio`).toBeEnabled();
+  }
+  await closeMenu(page, heldMenu, "the held, unmonitored studio");
 
   // Arranged over the API rather than by the gesture its sibling specs already drive: what this spec
   // is about starts at the menu a monitored entity opens.
