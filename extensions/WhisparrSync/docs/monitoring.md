@@ -24,7 +24,8 @@ the button is an empty outline and cannot be pressed. Once Whisparr answers:
   bottom corner.
 
 A studio or performer added with **Track only** on the Missing tab reads as not monitored, because
-Whisparr wants none of its scenes. Its menu offers to monitor it and does not offer **Unmonitor**.
+Whisparr wants none of its scenes. Its menu offers to monitor it, **Reflect owned** and **Search all
+monitored**. It does not offer **Unmonitor** or **Add all missing**.
 
 The button has no visible label, so its accessible name is the only name it has. That name says
 whether Whisparr monitors the entity, and it carries the reason when the button cannot be pressed.
@@ -118,9 +119,11 @@ the studio there.
 While the studio is not monitored yet, the rows are the monitor gesture rather than a report, and
 Future Scenes is pre-selected as the cheaper of the two.
 
-## The three items that appear once the entity is monitored
+## The three items that appear once Whisparr holds the entity
 
-Once Whisparr monitors the entity, three more items appear in the menu, in the order below. One of
+Once Whisparr holds the entity, **Reflect owned** and **Search all monitored** appear in the menu,
+whether or not it monitors the entity. **Add all missing** appears only once Whisparr monitors it,
+because it marks every scene it registers wanted. The three appear in the order below. One of
 the three, **Search all monitored**, is the only thing in Whisparr Sync that downloads. Its row shows
 only its name.
 
@@ -203,7 +206,8 @@ flags in Whisparr and tells Whisparr where files you already own are.
 
 Press it and Whisparr is asked to look for every scene it wants for this studio or performer, and to
 download what it finds. It acts only on what the entity is already monitoring, so the scope you chose
-when you turned monitoring on is what decides how much it covers. It changes no flag: an entity is
+when you turned monitoring on is what decides how much it covers. On an entity added with **Track
+only**, it covers the scenes you monitored yourself. It changes no flag: an entity is
 monitoring exactly what it was monitoring before you pressed it.
 
 From one studio's or one performer's own menu it runs as soon as you press it. It is also offered

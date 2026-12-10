@@ -241,6 +241,21 @@ const DEFAULT_SCOPE: MonitorScopeChoice = "futureScenes";
 const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
 
 /**
+ * Whether each secondary action waits for the entity to be monitored, rather than only held. Total
+ * by type.
+ *
+ * Reflect owned and Search all monitored act on the scenes Whisparr lists for the entity, which a
+ * held entity has whether or not its own flag is set: a Track only add holds its catalogue and is
+ * not monitored. Add all missing marks every scene it registers wanted, which an entity held
+ * unmonitored is meant not to do.
+ */
+const SECONDARY_NEEDS_MONITORED: Record<SecondaryAction, boolean> = {
+  addAllMissing: true,
+  reflectOwned: false,
+  searchAllMonitored: false,
+};
+
+/**
  * How `kind` reads, and whether it leaves anything to offer.
  *
  * @param about the entity the refusal is about, and the source its answer named
@@ -368,22 +383,27 @@ export function monitorMenu(
         ]
       : [];
 
-  if (!view.monitored) {
-    return { available, reason, items: [...scopes, ...monitorItem] };
-  }
+  const unmonitor: MonitorMenuItem[] = view.monitored
+    ? [
+        {
+          ...face(MENU_UNMONITOR),
+          item: "unmonitor" as const,
+        },
+      ]
+    : [];
 
-  const unmonitor: MonitorMenuItem = {
-    ...face(MENU_UNMONITOR),
-    item: "unmonitor",
-  };
+  const secondary: MonitorMenuItem[] =
+    view.present === true
+      ? SECONDARY_ACTIONS.filter(
+          (action) => view.monitored || !SECONDARY_NEEDS_MONITORED[action],
+        ).map((action) => ({
+          ...face(SECONDARY_LABEL[action]),
+          item: "secondary" as const,
+          action,
+        }))
+      : [];
 
-  const secondary: MonitorMenuItem[] = SECONDARY_ACTIONS.map((action) => ({
-    ...face(SECONDARY_LABEL[action]),
-    item: "secondary" as const,
-    action,
-  }));
-
-  return { available, reason, items: [...scopes, unmonitor, ...secondary] };
+  return { available, reason, items: [...scopes, ...monitorItem, ...unmonitor, ...secondary] };
 }
 
 /**
