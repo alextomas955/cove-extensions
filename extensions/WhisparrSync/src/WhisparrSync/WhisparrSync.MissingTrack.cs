@@ -199,7 +199,8 @@ public sealed partial class WhisparrSync
                 nameof(refusal), refusal, "This refusal has no outcome written down for it."),
         };
 
-    // Adds the entity so the instance tracks its catalogue, wanting none of it.
+    // Adds the entity so the instance tracks its catalogue, wanting none of it. It is registered at
+    // the root that holds most of its files, as every other add is.
     private static async Task<MissingTrackResult>
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
@@ -210,7 +211,8 @@ public sealed partial class WhisparrSync
             ILogger log,
             CancellationToken ct)
     {
-        var (identities, cache, _) = entry;
+        var (identities, cache, work) = entry;
+        var (_, scopes) = work;
 
         var identity = await identities
             .ResolveAsync(entityKind, coveId, source, ct)
@@ -220,7 +222,8 @@ public sealed partial class WhisparrSync
             return new MissingTrackResult(MissingTrackOutcome.NoIdentifier);
         }
 
-        var read = await ReadAddDefaultsAsync(target, log, composeAdd: null, ct)
+        var read = await ReadAddDefaultsAsync(
+                target, log, EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)), ct)
             .ConfigureAwait(false);
         if (read is null)
         {
@@ -229,7 +232,7 @@ public sealed partial class WhisparrSync
 
         if (read.Defaults is not { } defaults)
         {
-            return new MissingTrackResult(MissingTrackOutcome.NoAddDefaults);
+            return new MissingTrackResult(OutcomeOf(read.Refusal));
         }
 
         WhisparrResponse answered;

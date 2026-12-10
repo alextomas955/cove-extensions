@@ -50,12 +50,11 @@ internal static class MonitoringProjector
     }
 
     // Absent or unreadable reads as not monitored: this paints a state in a browser, so an
-    // unreadable answer claims less rather than more.
+    // unreadable answer claims less rather than more. A tracked entity, with the flag set and new
+    // items unwanted, reads as not monitored too.
     internal static bool MonitoredIn(string? body)
         => WhisparrPayloadReader.ObjectIn(body) is { } entity
-            && entity["monitored"] is JsonValue flag
-            && flag.TryGetValue<bool>(out var monitored)
-            && monitored;
+            && WhisparrPayloadReader.Monitored(entity) == true;
 
     // The instance-side row id, the only identifier the editor resource takes. It exists only for
     // an entity the instance holds, so a caller refuses on an absent one rather than substituting.

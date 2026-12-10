@@ -46,6 +46,11 @@ until you select a row, and leaving the panel sends nothing.
 | **New releases only** | Monitors it, and excludes every scene released before now, for good.        |
 | **All scenes**        | Monitors it, and adds and wants older scenes as well as new ones.           |
 
+Every row registers the entity on the Whisparr root folder for the library folder that holds most of
+its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
+agreed Whisparr folder for that library folder, the panel says _Cove doesn't know where Whisparr
+keeps this folder. Settle it on the settings page._ and nothing is sent.
+
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
 three. A performer gets **Track only** and **All scenes**, because Whisparr expresses no
 future-only option for a performer.
@@ -58,6 +63,10 @@ not undo it. Cancel and nothing is sent.
 After **Track only** you monitor what you choose, one scene at a time or as a selection. The two
 monitor rows do the same thing as the Whisparr button beside the entity's name; see
 [Monitor a studio or a performer](./monitoring.md).
+
+After **Track only**, that Whisparr button reads not monitored, because Whisparr wants none of the
+entity's scenes. Monitoring the entity from the button makes Whisparr want the scenes its catalogue
+brings in from then on.
 
 If Cove holds no id for the entity from the metadata source your Whisparr uses, the tab says that
 instead: Whisparr cannot be told which entity it is, so there is nothing to add.

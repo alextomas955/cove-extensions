@@ -65,6 +65,29 @@ public sealed class WhisparrBodyProjectorTests
         Assert.False(body["monitored"]!.GetValue<bool>());
     }
 
+    // An entity added by Track only holds whisparrMonitorNewItems false, so a flip that left it out
+    // would monitor an entity that still wants nothing its catalogue sync brings in.
+    [Fact]
+    public void TheMonitorFlipAlsoWantsWhatTheCatalogueSyncBringsIn()
+    {
+        var studio = ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: true));
+        var performer = ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: true));
+
+        Assert.Equal(
+            ["monitored", "studioIds", "whisparrMonitorNewItems"],
+            studio.Select(member => member.Key).Order());
+        Assert.Equal(
+            ["monitored", "performerIds", "whisparrMonitorNewItems"],
+            performer.Select(member => member.Key).Order());
+        Assert.All(
+            [studio, performer],
+            body =>
+            {
+                Assert.True(body["monitored"]!.GetValue<bool>());
+                Assert.True(body["whisparrMonitorNewItems"]!.GetValue<bool>());
+            });
+    }
+
     // The instance ignores an empty add-time gate, so omission is the only way to express the wider
     // scope.
     [Fact]

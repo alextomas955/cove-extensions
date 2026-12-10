@@ -440,6 +440,74 @@ public sealed class MonitorPathTests
         Assert.Equal(scope, view.Scope);
     }
 
+    // A Track only add holds the monitored flag with new items unwanted: the instance syncs the
+    // catalogue and wants none of it.
+    private const string TrackedStudio = """{"id":1,"monitored":true,"whisparrMonitorNewItems":false}""";
+
+    [Fact]
+    public async Task ATrackedStudioReadsAsHeldAndNotMonitored()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, TrackedStudio));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.ReadMonitoringAsync(studioId);
+
+        Assert.True(view.Present);
+        Assert.False(view.Monitored);
+        Assert.Null(view.Scope);
+    }
+
+    [Fact]
+    public async Task MonitoringATrackedStudioFlipsItAndReadsItBackMonitored()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, TrackedStudio),
+                RecordingWhisparrClient.Json(
+                    200, """{"id":1,"monitored":true,"whisparrMonitorNewItems":true}"""))
+            .Answering(nameof(IWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.MonitorRawAsync(studioId, """{"scope":"allScenes"}""");
+
+        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
+        Assert.True(view.Monitored);
+        Assert.Equal(MonitorScope.AllScenes, view.Scope);
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.SetStudioMonitoredAsync),
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
+            ],
+            host.Client.Verbs);
+    }
+
+    // A selection's Unmonitor reaches a tracked studio too. Sending the flag false would stop the
+    // catalogue sync Track only started.
+    [Fact]
+    public async Task UnmonitoringATrackedStudioSendsNothing()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, TrackedStudio));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.UnmonitorAsync("studio", studioId);
+
+        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
+        Assert.False(view.Monitored);
+        Assert.Equal(
+            [nameof(IWhisparrClient.ReadMetadataSourceAsync), nameof(IWhisparrClient.ReadStudioAsync)],
+            host.Client.Verbs);
+    }
+
     [Fact]
     public async Task AnUnmonitoredStudioReadCarriesNoScope()
     {

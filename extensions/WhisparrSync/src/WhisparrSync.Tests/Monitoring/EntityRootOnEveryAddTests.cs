@@ -82,6 +82,27 @@ public sealed class EntityRootOnEveryAddTests
         Assert.NotNull(listed.Refusal);
     }
 
+    [Fact]
+    public async Task TheTrackAddCarriesTheRootTheStudiosOwnFilesSitUnder()
+    {
+        await using var fixture = await StudioFixture.CreateAsync();
+
+        await TrackAsync(fixture);
+
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.StudioPath)));
+    }
+
+    [Fact]
+    public async Task AStudioWhoseRootAgreedOnNothingIsNotTracked()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(instanceHoldsTheSample: false);
+
+        var result = await TrackAsync(fixture);
+
+        Assert.Equal(MissingTrackOutcome.NoAgreedRootForThisEntity, result.Outcome);
+        Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
+    }
+
     // A studio with no file has nothing to derive a root from, which is a different fact from a
     // root the instance would not agree to, so it is added rather than refused.
     [Fact]
@@ -229,6 +250,16 @@ public sealed class EntityRootOnEveryAddTests
 
         Assert.Equal(MissingSceneActionRefusal.NoAgreedRootForThisEntity, result.Refusal);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
+    }
+
+    private static async Task<MissingTrackResult> TrackAsync(StudioFixture fixture)
+    {
+        var answered = await fixture.Host.Http.PostAsync(
+            fixture.Host.RouteFor("studio", fixture.StudioId, "missing/track"),
+            JsonContent.Create(new MissingEntryRequest(MissingEntryMode.TrackOnly)),
+            TestCt);
+        answered.EnsureSuccessStatusCode();
+        return (await answered.Content.ReadFromJsonAsync<MissingTrackResult>(TestCt))!;
     }
 
     private static string RootOn(string body)

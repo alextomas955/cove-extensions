@@ -46,7 +46,7 @@ internal static class HeldCardProjector
             var named = Text(entry, "foreignId");
             if (named is { Length: > 0 } spelled && wanted.TryGetValue(spelled, out var asAsked))
             {
-                found[asAsked] = new WhisparrHeldCard(Flag(entry, "monitored"), Flag(entry, "hasFile"));
+                found[asAsked] = new WhisparrHeldCard(Monitored(entry), Flag(entry, "hasFile"));
             }
         }
 
