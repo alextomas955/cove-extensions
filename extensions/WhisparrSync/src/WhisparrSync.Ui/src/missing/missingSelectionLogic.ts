@@ -1,0 +1,88 @@
+/**
+ * What the selection bar offers over a page of cards, and what it says when a run is refused
+ * before it starts.
+ *
+ * Every action answers a set drawn from the loaded page alone, so no gesture here reaches the
+ * whole result set and no selection grows with the library.
+ */
+import type { MissingBulkEnqueued } from "../wire";
+import { DESELECT_ALL, INVERT_SELECTION, RUN_WAS_NOT_STARTED, SELECT_ALL } from "../common/ui/copy";
+
+type SelectionActionKey = "selectAll" | "selectNone" | "invert";
+
+export interface SelectionAction {
+  readonly key: SelectionActionKey;
+  readonly label: string;
+  /**
+   * The binding id Cove's own list page registers this gesture under. The same id resolves
+   * through the active preset, so a gesture rebound elsewhere in Cove is rebound here too.
+   */
+  readonly shortcutId: string;
+  readonly keys: string;
+  /** Exactly what would be ticked afterwards, drawn from the loaded page alone. */
+  readonly resulting: readonly string[];
+}
+
+/**
+ * The three gestures, each carrying the selection it would produce.
+ *
+ * @param loadedPageIds the scenes currently on screen, in the order they are drawn
+ */
+export function selectionActionsFor(
+  loadedPageIds: readonly string[],
+  selected: ReadonlySet<string>,
+): readonly SelectionAction[] {
+  return [
+    {
+      key: "selectAll",
+      label: SELECT_ALL,
+      shortcutId: "list.select.all",
+      keys: "s a",
+      resulting: [...loadedPageIds],
+    },
+    {
+      key: "invert",
+      label: INVERT_SELECTION,
+      shortcutId: "list.select.invert",
+      keys: "s i",
+      resulting: loadedPageIds.filter((id) => !selected.has(id)),
+    },
+    {
+      key: "selectNone",
+      label: DESELECT_ALL,
+      shortcutId: "list.select.none",
+      keys: "s n",
+      resulting: [],
+    },
+  ];
+}
+
+type SelectionRefusalKind = "notStarted";
+
+/** Carries an outcome and no scene identifiers, so nothing here grows with the page. */
+export type SelectionOutcome =
+  | { readonly kind: "atRest" }
+  | { readonly kind: "inFlight" }
+  | { readonly kind: "started"; readonly jobId: string }
+  | { readonly kind: "refused"; readonly refusal: SelectionRefusalKind };
+
+export const SELECTION_AT_REST: SelectionOutcome = { kind: "atRest" };
+
+const REFUSAL_LINES: Record<SelectionRefusalKind, string> = {
+  notStarted: RUN_WAS_NOT_STARTED,
+};
+
+export function selectionOutcomeLine(outcome: SelectionOutcome): string | null {
+  return outcome.kind === "refused" ? REFUSAL_LINES[outcome.refusal] : null;
+}
+
+/**
+ * What the enqueue answered, as one outcome. The route answers a job id with no refusal, or a
+ * refusal with no job id. Any refusal reads as not started.
+ */
+export function selectionOutcomeIn(answer: MissingBulkEnqueued): SelectionOutcome {
+  if (answer.refusal === "none" && answer.jobId !== null) {
+    return { kind: "started", jobId: answer.jobId };
+  }
+  return { kind: "refused", refusal: "notStarted" };
+}

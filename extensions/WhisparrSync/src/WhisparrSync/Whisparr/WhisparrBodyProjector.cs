@@ -1,0 +1,389 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Whisparr5.Net.Client;
+using Whisparr5.Net.Model;
+using WhisparrSync.Contracts;
+
+namespace WhisparrSync.Whisparr;
+
+// Every acquisition-suppressing flag is set here from one constant, so an edit cannot set one and
+// miss another. Each add resource declares exactly one and they differ: studio and performer a
+// top-level flag, the scene resource one inside add-options and none at the top. A flag a resource
+// does not declare is discarded, so sending it reports a suppression never applied.
+//
+// The two library columns the add writes are NOT NULL with no rule in front of them: a missing
+// value answers a raw database message, not a validation failure. Both are always present.
+internal static class WhisparrBodyProjector
+{
+    internal const bool NoAcquisition = false;
+
+    // The spelling the instance was measured accepting an add-time date gate in. It reads the same
+    // value back in a date-only spelling, so a later comparison compares dates, not strings.
+    internal const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+
+    // The three search commands are the verbs that download.
+    internal const string StudiosSearchCommand = "StudiosSearch";
+
+    internal const string PerformersSearchCommand = "PerformersSearch";
+
+    // The spelling the instance was measured accepting, together with the id-array member below
+    // that it honours. A name the instance does not register is refused outright, and an id
+    // member it does not declare is dropped, leaving the command to run over nothing.
+    internal const string ScenesSearchCommand = "MoviesSearch";
+
+    internal const string SceneIdsProperty = "movieIds";
+
+    internal const string RefreshStudiosCommand = "RefreshStudios";
+
+    // The quality and the language the instance answers a reading with, and the only two values it
+    // treats as asking rather than stating.
+    internal const int UnknownQualityId = 0;
+
+    internal const int UnknownLanguageId = 0;
+
+    internal const string RefreshPerformersCommand = "RefreshPerformers";
+
+    // Asks the instance to read one file, by handing it the quality and the languages unstated. The
+    // instance fills a member that is present and unknown and keeps one that is stated, so sending
+    // the unknown members is what makes it read rather than accept. The route takes a list and is
+    // handed one entry.
+    internal static List<ManualImportReprocessResource> ReadOwnedFile(OwnedFilePlacement file)
+        => [
+            new ManualImportReprocessResource(
+                id: 0,
+                path: file.Path,
+                movieId: file.EntityId,
+                quality: new QualityModel(
+                    quality: new Quality(id: UnknownQualityId),
+                    revision: new Revision(varVersion: 1, real: 0, isRepack: false)),
+                languages: new List<Language> { new(id: UnknownLanguageId) },
+                releaseGroup: string.Empty,
+                downloadId: string.Empty,
+                indexerFlags: 0),
+        ];
+
+    // Throws on an unexpressed scope, which must never resolve to the one that marks a whole back
+    // catalogue wanted.
+    internal static StudioResource AddStudio(
+        string foreignId, MonitorScope scope, AddDefaults defaults, DateTimeOffset now)
+    {
+        Require(foreignId, defaults);
+
+        return new StudioResource(
+            foreignId: foreignId,
+            rootFolderPath: defaults.RootFolderPath,
+            qualityProfileId: defaults.QualityProfileId,
+            tags: new List<int>(),
+            monitored: true,
+            searchOnAdd: NoAcquisition,
+
+            // A studio-only flag for movie-type items, needing a metadata link this product never
+            // adds. Scenes are governed by the monitored flag alone.
+            moviesMonitored: false,
+            afterDate: AfterDateFor(scope, now) is { } afterDate
+                ? new Option<string?>(afterDate)
+                : default);
+    }
+
+    // The gate's absence is the whole catalogue. Its help text says an empty value is ignored, so
+    // omission is the only expression of it, and null here means the member is left out.
+    private static string? AfterDateFor(MonitorScope scope, DateTimeOffset now)
+        => scope switch
+        {
+            MonitorScope.FutureScenes => now.ToString(AfterDateFormat, CultureInfo.InvariantCulture),
+            MonitorScope.AllScenes => null,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(scope), scope, "This is not a monitor scope this product expresses."),
+        };
+
+    // Takes no scope: this product sets no date gate on a performer, so a monitored performer with
+    // no gate is the whole catalogue.
+    internal static PerformerResource AddPerformer(string foreignId, AddDefaults defaults)
+    {
+        Require(foreignId, defaults);
+
+        return new PerformerResource(
+            foreignId: foreignId,
+            rootFolderPath: defaults.RootFolderPath,
+            qualityProfileId: defaults.QualityProfileId,
+            tags: new List<int>(),
+            monitored: true,
+            searchOnAdd: NoAcquisition);
+    }
+
+    // Tracks an entity's catalogue and wants none of it. The member that governs whether a catalogue
+    // arrival is wanted defaults to true on the instance, so a body without it adds the entity and
+    // marks every scene of it wanted, which is the opposite of what this add is for.
+    //
+    // No after date, because the whole catalogue is the point: the instance does not add a scene
+    // older than that date at all, so a date here would hide most of what a reader is missing.
+    //
+    // The instance syncs a catalogue only for an entity whose monitored flag is set, so that flag is
+    // what makes the entity's scenes listable at all. Movie-type items need a metadata link this
+    // product never adds.
+    internal static StudioResource TrackStudio(string foreignId, AddDefaults defaults)
+    {
+        Require(foreignId, defaults);
+
+        return new StudioResource(
+            foreignId: foreignId,
+            rootFolderPath: defaults.RootFolderPath,
+            qualityProfileId: defaults.QualityProfileId,
+            tags: new List<int>(),
+            monitored: true,
+            whisparrMonitorNewItems: false,
+            searchOnAdd: NoAcquisition,
+            moviesMonitored: false);
+    }
+
+    internal static PerformerResource TrackPerformer(string foreignId, AddDefaults defaults)
+    {
+        Require(foreignId, defaults);
+
+        return new PerformerResource(
+            foreignId: foreignId,
+            rootFolderPath: defaults.RootFolderPath,
+            qualityProfileId: defaults.QualityProfileId,
+            tags: new List<int>(),
+            monitored: true,
+            whisparrMonitorNewItems: false,
+            searchOnAdd: NoAcquisition,
+            moviesMonitored: false);
+    }
+
+    // The monitor type covers the scene alone; the other types the instance declares widen what is
+    // monitored beyond the item being registered. No profile is read off the parent entity: a scene the instance's own catalogue
+    // refresh creates inherits its parent's profile from the instance.
+    //
+    // The title member carries the identifier because a scene add with no title is refused
+    // outright. The instance validates it for emptiness and then replaces it with what its metadata
+    // provider answers, so no value sent here survives. Both halves are pinned.
+    //
+    // The path is set only where the caller composed one, so a body without a folder carries the
+    // member no more than it did before this product built folders, and the instance derives the
+    // path from the root as it always has.
+    internal static MovieResource AddScene(string foreignId, AddDefaults defaults)
+    {
+        Require(foreignId, defaults);
+
+        var body = new MovieResource(
+            foreignId: foreignId,
+            title: foreignId,
+            rootFolderPath: defaults.RootFolderPath,
+            qualityProfileId: defaults.QualityProfileId,
+            tags: new List<int>(),
+            monitored: true,
+            addOptions: new AddMovieOptions(
+                monitor: MonitorTypes.SceneOnly,
+                addMethod: AddMovieMethod.Manual,
+                searchForMovie: NoAcquisition));
+
+        if (defaults.EntityFolderPath is { } folder)
+        {
+            body.Path = folder;
+        }
+
+        return body;
+    }
+
+    // Reads what is on disk under the path the instance already holds for the scene. Nothing is
+    // written and no file is moved, and it is what replaces the file record a relocation rewrites
+    // without reading: straight after a move the instance reports a file at the old name under the
+    // new folder, which is a path nothing holds, and this is the call that corrects it.
+    internal const string RescanSceneCommand = "RescanMovie";
+
+    // A scalar id. The command declares no id array: one sent is dropped, and the command then
+    // rescans every scene in the library.
+    internal const string RescanSceneIdProperty = "movieId";
+
+    internal static (string Name, JsonObject Payload) RescanScene(int sceneId)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(sceneId, 1);
+        return (RescanSceneCommand, new JsonObject { [RescanSceneIdProperty] = sceneId });
+    }
+
+    // The resource the instance answered, changed in place. Rebuilding through the generated model
+    // would name a fixed member set and drop the tags, the flags and whatever a later instance
+    // build adds. Nothing here instructs a transfer: whether files move is a parameter of the
+    // request, not of this body.
+    //
+    // Null where the answer carries no path to move from, which leaves the caller sending nothing.
+    internal static JsonObject? MovedSceneFolder(
+        JsonObject held, string instanceRoot, string? entityFolderPath)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+
+        if (held["path"]?.GetValue<string>() is not { Length: > 0 } heldPath)
+        {
+            return null;
+        }
+
+        var (path, root) = MovedEntityFolder.Composed(heldPath, instanceRoot, entityFolderPath);
+        var body = (JsonObject)held.DeepClone();
+        body["path"] = path;
+        body["rootFolderPath"] = root;
+        return body;
+    }
+
+    // An id array, which the refresh commands bind.
+    internal static (string Name, JsonObject Payload) RefreshCatalogue(
+        WhisparrEntityKind kind, int entityId)
+        => kind switch
+        {
+            WhisparrEntityKind.Studio => Command(RefreshStudiosCommand, "studioIds", entityId),
+            WhisparrEntityKind.Performer
+                => Command(RefreshPerformersCommand, "performerIds", entityId),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind), kind, "This is not an entity kind this product expresses."),
+        };
+
+    // This body makes an instance acquire, and only SearchMonitoredAsync composes it. One command
+    // naming every entity: the id member is an array and the instance iterates all of
+    // it. An id the instance does not hold fails the whole command and the answer names only the
+    // first such id, so a caller composes this over entities it knows the instance holds.
+    internal static (string Name, JsonObject Payload) SearchAllMonitored(
+        WhisparrEntityKind kind, IReadOnlyList<int> entityIds)
+        => kind switch
+        {
+            WhisparrEntityKind.Studio => Command(StudiosSearchCommand, "studioIds", entityIds),
+            WhisparrEntityKind.Performer
+                => Command(PerformersSearchCommand, "performerIds", entityIds),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind), kind, "This is not an entity kind this product expresses."),
+        };
+
+    // This body makes an instance acquire, and only SearchSceneAsync composes it.
+    internal static (string Name, JsonObject Payload) SearchScene(int sceneId)
+        => Command(ScenesSearchCommand, SceneIdsProperty, sceneId);
+
+    // The import mode is the one that links when it can, which the instance labels a copy. The only
+    // other mode moves the file out of the library, and is never composed. Whether a link is
+    // possible is the reflect-owned planner's decision, made before it composes this.
+    internal static (string Name, JsonObject Payload) AttachFiles(JsonNode files)
+        => ("ManualImport", new JsonObject { ["files"] = files, ["importMode"] = "copy" });
+
+    internal static (string Name, JsonObject Payload) Command(
+        string name, string idsProperty, int entityId)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+        return Command(name, idsProperty, (IReadOnlyList<int>)[entityId]);
+    }
+
+    // An empty array is refused rather than composed. The instance accepts a command whose id
+    // array is empty and runs it over nothing, which a reader cannot tell from a search that found
+    // nothing.
+    internal static (string Name, JsonObject Payload) Command(
+        string name, string idsProperty, IReadOnlyList<int> entityIds)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(idsProperty);
+        ArgumentNullException.ThrowIfNull(entityIds);
+        ArgumentOutOfRangeException.ThrowIfZero(entityIds.Count);
+        foreach (var entityId in entityIds)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+        }
+
+        return (
+            name,
+            new JsonObject
+            {
+                [idsProperty] = new JsonArray([.. entityIds.Select(entityId => (JsonNode)entityId)]),
+            });
+    }
+
+    // Turning monitoring on also sets the member that makes the instance want what its catalogue
+    // sync brings in. Without it, an entity added by Track only stays one that wants nothing.
+    // Every other field of the editor resource is nullable and an omitted one is not applied, so
+    // the profile, root folder, tags and date gate the instance holds are left alone.
+    internal static StudioEditorResource SetStudioMonitored(int entityId, bool monitored)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+        return new StudioEditorResource(
+            studioIds: new List<int> { entityId },
+            monitored: monitored,
+            whisparrMonitorNewItems: WantsNewItems(monitored));
+    }
+
+    private static Option<bool?> WantsNewItems(bool monitored)
+        => monitored ? new Option<bool?>(true) : default;
+
+    // The patch resource declares the flag and no other member, so everything else the instance
+    // holds for that scene is left alone. The scene is named by the route's own segment.
+    internal static MoviePatchResource SceneMonitorPatch(bool monitored)
+        => new(monitored: monitored);
+
+    // The instance validates the display title as non-empty and binds it as movieTitle, so a body
+    // carrying the identifier alone, or a plain title, is refused before anything is written. The
+    // title is composed from the identifier because the exclusion is offered for a scene the
+    // instance holds no row to take a name from, and the instance keeps what is sent. The type is
+    // stated rather than left to the instance's default, which is the instance's to change.
+    internal static ImportListExclusionResource SceneExclusion(string foreignId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
+        return new ImportListExclusionResource(
+            foreignId: foreignId,
+            movieTitle: $"Scene {foreignId}",
+            type: ImportExclusionType.Scene);
+    }
+
+    internal static PerformerEditorResource SetPerformerMonitored(int entityId, bool monitored)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+        return new PerformerEditorResource(
+            performerIds: new List<int> { entityId },
+            monitored: monitored,
+            whisparrMonitorNewItems: WantsNewItems(monitored));
+    }
+
+    // The whole resource, not the editor one: widening the scope is the date gate's removal, and the
+    // editor resource reads an omitted member as one to leave alone.
+    //
+    // The only body cloned from a whole instance response, so it carries members nothing here wrote.
+    // The suppression flag is overwritten, not removed: the read echoes it, an entity added through
+    // the instance's own interface with search-on-add ticked holds it true, and omitting it would
+    // rely on a default nobody measured. Add-options is overwritten only where the clone already
+    // carries one, this schema declaring none.
+    internal static JsonObject WithScope(JsonObject held, MonitorScope scope, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+
+        var body = (JsonObject)held.DeepClone();
+        body["searchOnAdd"] = NoAcquisition;
+        if (body["addOptions"] is JsonObject addOptions)
+        {
+            addOptions["searchForMovie"] = NoAcquisition;
+        }
+
+        if (AfterDateFor(scope, now) is { } afterDate)
+        {
+            body["afterDate"] = afterDate;
+        }
+        else
+        {
+            body.Remove("afterDate");
+        }
+
+        return body;
+    }
+
+    // A zero quality profile id is refused here: an entity added with one monitors and can never
+    // acquire anything.
+    private static void Require(string foreignId, AddDefaults defaults)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
+        ArgumentNullException.ThrowIfNull(defaults);
+        ArgumentException.ThrowIfNullOrWhiteSpace(defaults.RootFolderPath);
+        ArgumentOutOfRangeException.ThrowIfLessThan(defaults.QualityProfileId, 1);
+    }
+
+    // Whether the quality the instance answered for a file it was asked to read is a reading of that
+    // file. The submit that attaches the file requires a quality, and the instance is handed the
+    // unknown quality when it is asked to read one. It answers that one back unchanged where it read
+    // none, so the value it was given is the one answer that states nothing.
+    internal static bool StatesAQuality(JsonObject quality)
+        => quality["quality"] is JsonObject named
+            && named["id"] is JsonValue id
+            && id.TryGetValue<int>(out var value)
+            && value != UnknownQualityId;
+}

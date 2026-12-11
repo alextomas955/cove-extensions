@@ -1,0 +1,451 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using Cove.Core.Entities;
+using Cove.Core.Interfaces;
+using WhisparrSync.Contracts;
+using WhisparrSync.Missing;
+using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Tests.Missing;
+
+public sealed class MissingMonitorAllTests
+{
+    private const string MonitorAll = "missing/monitor-all";
+
+    private const string StashDb = "https://stashdb.org/graphql";
+
+    // Two pages and a bit at the page size the surface reads in.
+    private const int Catalogue = 85;
+
+    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    // The instance's own list is what a run walks now, so the host is given the same scenes the
+    // paged source stands for.
+    private static async Task<MonitorHost> HostOverAsync(StubProviderCatalogue catalogue)
+    {
+        var host = await HostWithProviderAsync(catalogue);
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+        [
+            .. CatalogueSceneIds().Select(
+                id => new WhisparrCatalogueScene(
+                    id, id, null, null, null, null, [], [], Monitored: false, HasFile: false, 0)),
+        ];
+        return host;
+    }
+
+    private static IEnumerable<string> CatalogueSceneIds()
+        => Enumerable.Range(0, Catalogue).Select(at => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{(at % 3 == 0 ? "pool" : "room")}-scene-{at}"));
+
+    private static Task<MonitorHost> HostWithProviderAsync(StubProviderCatalogue catalogue)
+    {
+        var config = new CoveConfiguration();
+        config.Scraping.MetadataServers.Add(
+            new MetadataServerInstance
+            {
+                Endpoint = StashDb,
+                ApiKey = "a-key",
+                Name = "stashdb",
+                MaxRequestsPerMinute = 0,
+            });
+
+        return MonitorHost.CreateAsync(catalogue: catalogue, metadataConfig: config);
+    }
+
+    private static StubProviderCatalogue PagedCatalogue() => new(catalogueSize: Catalogue);
+
+    private static async Task<MissingBulkEnqueued> MonitorAllAsync(
+        MonitorHost host, string kind, int coveId, string? query = null)
+    {
+        var answered = await host.Http.PostAsync(
+            host.RouteFor(kind, coveId, MonitorAll) + (query is null ? string.Empty : "?" + query),
+            content: null,
+            TestCt);
+
+        answered.EnsureSuccessStatusCode();
+        return (await answered.Content.ReadFromJsonAsync<MissingBulkEnqueued>(TestCt))!;
+    }
+
+    private static async Task<List<string>> GridScenesAsync(
+        MonitorHost host, string kind, int coveId, string? query)
+    {
+        var drawn = new List<string>();
+        var page = 1;
+        while (true)
+        {
+            var route = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{host.RouteFor(kind, coveId, "missing")}?page={page}");
+            var answered = await host.Http.GetAsync(
+                query is null ? route : route + "&" + query, TestCt);
+            answered.EnsureSuccessStatusCode();
+            var view = (await answered.Content.ReadFromJsonAsync<MissingPageView>(TestCt))!;
+
+            drawn.AddRange(view.Cards.Select(card => card.ProviderSceneId));
+            if (page >= view.LastPage)
+            {
+                return drawn;
+            }
+
+            page++;
+        }
+    }
+
+    // The tab's scenes as rows the instance itself holds, which is the set a reader presses Monitor
+    // all over. A scene the id falls to zero for is one the catalogue names no row for.
+    private static void HoldingRows(MonitorHost host, Func<int, int> rowIdAt)
+        => host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+        [
+            .. CatalogueSceneIds().Select(
+                (id, at) => new WhisparrCatalogueScene(
+                    id, id, null, null, null, null, [], [], Monitored: false, HasFile: false,
+                    rowIdAt(at))),
+        ];
+
+    private static List<ActingCall> FlipsIn(MonitorHost host)
+        => [.. host.Client.Acting
+            .Where(call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync))];
+
+    private static void AnsweringThePageReads(MonitorHost host)
+    {
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
+    }
+
+    private static async Task<List<string>> RunAndReadOfferedAsync(MonitorHost host)
+    {
+        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+
+        return [.. host.Client.Acting
+            .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
+            .Select(call => call.ForeignId!)];
+    }
+
+    [Fact]
+    public async Task TheRouteAnswersAJobIdWithoutWaitingForTheRun()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var enqueued = await MonitorAllAsync(host, "studio", studioId);
+
+        Assert.NotNull(enqueued.JobId);
+        Assert.Equal(MissingRefusalKind.None, enqueued.Refusal);
+        Assert.Empty(host.Client.Acting);
+    }
+
+    [Fact]
+    public async Task TheEnqueuedTypeCarriesTheExtensionsOwnPrefixAndIsExclusive()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+
+        var job = Assert.Single(host.Jobs.Enqueued);
+        Assert.StartsWith("ext:" + host.ExtensionId + ":", job.Type, StringComparison.Ordinal);
+        Assert.EndsWith(MissingMonitorAllJob.JobId, job.Type, StringComparison.Ordinal);
+        Assert.True(job.Exclusive);
+    }
+
+    [Fact]
+    public async Task APerformerIsOfferedTheRunAsWell()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        var performerId = await host.SeedPerformerAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
+
+        var enqueued = await MonitorAllAsync(host, "performer", performerId);
+
+        Assert.NotNull(enqueued.JobId);
+        Assert.Single(host.Jobs.Enqueued);
+    }
+
+    // The run reads the studio as System, so the route is the last place the caller's reach is known.
+    [Fact]
+    public async Task AStudioTheCallerCannotReadIsRefusedAndNothingIsEnqueued()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        host.Authz.Denying(EntityKinds.Studio, studioId);
+
+        var answered = await host.Http.PostAsync(
+            host.RouteFor("studio", studioId, MonitorAll), content: null, TestCt);
+
+        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
+        Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    [Fact]
+    public async Task ATagIsRefusedAndNothingIsEnqueued()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        var tagId = await host.SeedTagAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var answered = await host.Http.PostAsync(
+            host.RouteFor("tag", tagId, MonitorAll), content: null, TestCt);
+
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        Assert.Empty(host.Jobs.Enqueued);
+        Assert.Empty(host.Client.Acting);
+    }
+
+    [Fact]
+    public async Task TheRunOffersTheScenesTheGridDrawsForTheSameNarrowing()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var drawn = await GridScenesAsync(host, "studio", studioId, "q=pool");
+        await MonitorAllAsync(host, "studio", studioId, "q=pool");
+        var offered = await RunAndReadOfferedAsync(host);
+
+        Assert.Equal(drawn, offered);
+
+        // The narrowing has to leave a strict subset, or a run over everything would pass this.
+        Assert.NotEmpty(drawn);
+        Assert.True(drawn.Count < Catalogue, "the search narrowed nothing");
+    }
+
+    // A blank narrowing is no narrowing: a run carrying it would mark only the scenes whose title
+    // holds the blank.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("q=%20%20&filters=%20")]
+    public async Task AnUnnarrowedRunReachesEveryPage(string? query)
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId, query);
+        var offered = await RunAndReadOfferedAsync(host);
+
+        Assert.Equal(Catalogue, offered.Count);
+        Assert.Equal(Catalogue, offered.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    // The source's catalogue size qualifies a page a reader looks at. A run draws no page, so it
+    // spends none of the source's request allowance on one.
+    [Fact]
+    public async Task TheRunAsksTheSourceForNoCatalogueSize()
+    {
+        var catalogue = PagedCatalogue();
+        await using var host = await HostOverAsync(catalogue);
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+        var offered = await RunAndReadOfferedAsync(host);
+
+        Assert.Equal(Catalogue, offered.Count);
+        Assert.Equal(0, catalogue.SizeReads);
+    }
+
+    [Fact]
+    public async Task TheRunIssuesTheSceneAddAndNoOtherVerb()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+        host.Client.Verbs.Clear();
+        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+
+        // The catalogue read is the run's own source of scenes, the source read names the identifier
+        // it is read by, the exclusion reduction keeps a scene the instance excludes out of the offer,
+        // and the two defaults reads compose the add. Nothing else reaches the instance, and in
+        // particular no search.
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.AddSceneAsync),
+                nameof(IWhisparrClient.ReadEntityCatalogueAsync),
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                nameof(IWhisparrClient.ReadQualityProfilesAsync),
+                nameof(IWhisparrClient.ReadRootFoldersAsync),
+                nameof(IWhisparrClient.ReduceExclusionsAsync),
+            ],
+            host.Client.Verbs.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task TheRunFlipsTheRowTheInstanceHoldsAndRegistersNothing()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+        var offered = await RunAndReadOfferedAsync(host);
+
+        Assert.Equal(Catalogue, FlipsIn(host).Count);
+        Assert.All(FlipsIn(host), call => Assert.True(call.Monitored));
+        Assert.Empty(offered);
+    }
+
+    [Fact]
+    public async Task TheRunRegistersOnlyTheScenesTheCatalogueNamesNoRowFor()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => at % 2 == 0 ? 900 + at : 0);
+        AnsweringThePageReads(host);
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+        var offered = await RunAndReadOfferedAsync(host);
+
+        // Ordered for the comparison alone. A page's order is the grid's, which the case above
+        // covers, and this one is about which scene each marker carried.
+        Assert.Equal(
+            CatalogueSceneIds().Where((_, at) => at % 2 != 0).Order(StringComparer.Ordinal),
+            offered.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            CatalogueSceneIds().Where((_, at) => at % 2 == 0).Count(),
+            FlipsIn(host).Count);
+    }
+
+    // The reader draws the tab, then Whisparr gains a row for every scene before the held copy
+    // expires. An add for a scene Whisparr already holds is turned down, so a run that marked from
+    // the held copy would leave every one of them unmonitored.
+    [Fact]
+    public async Task TheRunFlipsRowsWhisparrGainedSinceTheTabWasDrawn()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, _ => 0);
+        AnsweringThePageReads(host);
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await GridScenesAsync(host, "studio", studioId, query: null);
+        HoldingRows(host, at => 900 + at);
+        await MonitorAllAsync(host, "studio", studioId);
+        var offered = await RunAndReadOfferedAsync(host);
+
+        Assert.Equal(Catalogue, FlipsIn(host).Count);
+        Assert.Empty(offered);
+    }
+
+    // A run the instance turned down everywhere is not a completion: reported as one, a reader is
+    // told their gesture landed.
+    [Fact]
+    public async Task ARunTheInstanceRefusedOutrightReportsTheRefusalsAndIsRecordedAsFailed()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(409, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Equal(
+            "Nothing was monitored: Whisparr refused all 85.",
+            Assert.Single(progress.Reports).SubTask);
+    }
+
+    // A catalogue the instance's own list could not be read for is not one with nothing missing.
+    [Fact]
+    public async Task ARunWhoseCatalogueCouldNotBeReadStopsAndIsRecordedAsFailed()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await HostOverAsync(PagedCatalogue());
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Equal(
+            "Nothing was monitored, because the list of missing scenes could not be read.",
+            Assert.Single(progress.Reports).SubTask);
+    }
+
+    // Without the exclusion list the set carries the scenes the reader excluded in Whisparr, so
+    // marking it would want them again.
+    [Fact]
+    public async Task ARunWhosePageCouldNotSubtractTheExclusionsMarksNothing()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client.ExclusionListDoesNotArrive = true;
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Empty(FlipsIn(host));
+        Assert.Equal(
+            "Nothing was monitored, because the list of missing scenes could not be read.",
+            Assert.Single(progress.Reports).SubTask);
+    }
+
+    // The discriminating control: one marked scene keeps the same run a completion, so the answer
+    // above is about the refusals rather than about the driver.
+    [Fact]
+    public async Task ARunThatMarkedOneSceneIsNotRecordedAsFailed()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync),
+            RecordingWhisparrClient.Json(200, "{}"),
+            RecordingWhisparrClient.Json(409, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            "1 monitored, 0 already monitored, 84 refused.",
+            Assert.Single(progress.Reports).SubTask);
+    }
+}

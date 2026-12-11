@@ -1,0 +1,83 @@
+/**
+ * Pure rules for the panel that adds an entity: which rows exist, what each one is called and
+ * says, and which of them asks for the back catalogue.
+ *
+ * The offer carries the modes the connected instance can carry out for the entity, so a mode it
+ * cannot is absent rather than drawn and refused on press.
+ */
+import {
+  ADD_TO_WHISPARR_TRACK_ONLY,
+  ADD_TO_WHISPARR_TRACKS_ONLY,
+  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  NO_INSTANCE_CONNECTED,
+  SCOPE_ALL_SCENES,
+  SCOPE_FUTURE_SCENES,
+} from "../common/ui/copy";
+import { membersOf } from "../common/lib/totalTableLogic";
+import type { MissingEntryMode, MissingEntryOffer } from "../wire";
+
+/** What each mode is called, in the order the rows render. */
+const ENTRY_LABEL: Record<MissingEntryMode, string> = {
+  trackOnly: ADD_TO_WHISPARR_TRACK_ONLY,
+  monitorNewReleases: SCOPE_FUTURE_SCENES,
+  monitorAllScenes: SCOPE_ALL_SCENES,
+};
+
+/** What a row does that its name does not say. The wider scope asks for confirmation instead. */
+const ENTRY_DETAIL: Record<MissingEntryMode, string | null> = {
+  trackOnly: ADD_TO_WHISPARR_TRACKS_ONLY,
+  monitorNewReleases: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  monitorAllScenes: null,
+};
+
+/**
+ * Which modes ask Whisparr for the whole back catalogue.
+ *
+ * Total by type, so a mode added to the wire enum fails this build rather than reaching the server
+ * with no confirmation in front of it.
+ */
+const ADDS_THE_BACK_CATALOGUE: Record<MissingEntryMode, boolean> = {
+  trackOnly: false,
+  monitorNewReleases: false,
+  monitorAllScenes: true,
+};
+
+// The order the rows render in, which is the label table's own rather than the offer's, so the
+// cheap option does not move under the cursor when the server names the modes in another order.
+const ENTRY_MODE_ORDER: readonly MissingEntryMode[] = membersOf(ENTRY_LABEL);
+
+/** One row the panel offers. */
+export interface MissingEntryRow {
+  readonly mode: MissingEntryMode;
+  readonly label: string;
+  readonly detail: string | null;
+  /** Whether choosing it asks Whisparr for the whole back catalogue. */
+  readonly addsTheBackCatalogue: boolean;
+}
+
+/** What the panel offers for one entity against one connection. */
+export interface MissingEntryChoice {
+  readonly rows: readonly MissingEntryRow[];
+  /** The one sentence saying why nothing is offered, or null when something is. */
+  readonly reason: string | null;
+}
+
+/**
+ * The rows `offer` leaves to choose from.
+ *
+ * An offer naming no mode is nothing connected. The other empty offer is a tag's, and no tag page
+ * mounts this panel.
+ *
+ * @param offer what the entity's own offer read answered
+ */
+export function missingEntryChoice(offer: MissingEntryOffer): MissingEntryChoice {
+  const named = new Set(offer.modes);
+  const rows = ENTRY_MODE_ORDER.filter((mode) => named.has(mode)).map((mode) => ({
+    mode,
+    label: ENTRY_LABEL[mode],
+    detail: ENTRY_DETAIL[mode],
+    addsTheBackCatalogue: ADDS_THE_BACK_CATALOGUE[mode],
+  }));
+
+  return { rows, reason: rows.length > 0 ? null : NO_INSTANCE_CONNECTED };
+}

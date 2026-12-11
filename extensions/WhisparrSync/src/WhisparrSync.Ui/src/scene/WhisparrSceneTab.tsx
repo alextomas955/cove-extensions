@@ -1,0 +1,163 @@
+/**
+ * The scene tab, mounted on the video detail page.
+ *
+ * No outer padding and no max-width wrapper: the host already pads the tab panel. Every visual is
+ * a host-emitted utility class, because an extension CSS bundle is page-global and would leak
+ * onto every host page.
+ */
+import { StatusText } from "@cove-extensions/ui-shared";
+
+import type { SceneDetailView } from "../wire";
+import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { AsyncRegion } from "../common/ui/AsyncRegion";
+import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { DisabledControl } from "../common/ui/DisabledControl";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
+import { StateChip } from "../common/ui/StateChip";
+import { WhisparrLogo } from "../common/ui/WhisparrLogo";
+import {
+  SCENE_FACT_CUTOFF,
+  SCENE_FACT_PROFILE,
+  SCENE_FACT_QUALITY,
+  SCENE_HEADER_WHISPARR,
+  THE_STATUS_READ_DID_NOT_COMPLETE,
+  WHISPARR_STATUS_COULD_NOT_BE_READ,
+} from "../common/ui/copy";
+import { deriveSceneControls, sceneReadRefusal } from "./sceneControlLogic";
+import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
+
+export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
+  const scene = useSceneDetail(entityId);
+  const setupReason = useSetupReadiness();
+  const couldNotBeRead = <StatusText kind="error">{WHISPARR_STATUS_COULD_NOT_BE_READ}</StatusText>;
+
+  return (
+    <div className="space-y-4">
+      <AsyncRegion
+        state={deriveAsyncRegionState(scene.read)}
+        outageNotice={<StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>}
+        content={
+          scene.view === null ? null : (
+            <SceneSurface scene={scene} view={scene.view} setupReason={setupReason} />
+          )
+        }
+        // Unreachable: every successful read carries a view and sets `hasContent`. It is given
+        // the failed node so that reaching it states something.
+        empty={couldNotBeRead}
+        failed={couldNotBeRead}
+      />
+    </div>
+  );
+}
+
+function SceneSurface({
+  scene,
+  view,
+  setupReason,
+}: Readonly<{
+  scene: SceneDetail;
+  view: SceneDetailView;
+  setupReason: string | null;
+}>) {
+  const refusedRead = sceneReadRefusal(view.refusal, view.source);
+  if (refusedRead.sentence !== null) {
+    return (
+      <RefusalNotice
+        reason={refusedRead.sentence}
+        affectedControls={refusedRead.affectedControls}
+      />
+    );
+  }
+
+  const panel = deriveSceneControls({
+    view,
+    acting: scene.acting,
+    actionFailed: scene.actionFailed,
+    actionRefusal: scene.actionRefusal,
+    searchIsWithWhisparr: scene.searchIsWithWhisparr,
+    setupReason,
+  });
+
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          {/* The logo declares the same accessible name as the word beside it, so the pair would
+              otherwise announce twice. */}
+          <span aria-hidden="true" className="flex">
+            <WhisparrLogo className="h-4 w-4" />
+          </span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-secondary">
+            {SCENE_HEADER_WHISPARR}
+          </span>
+        </div>
+        <StateChip state={panel.state} />
+      </div>
+      {view.profileReadDidNotComplete ? (
+        <StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>
+      ) : null}
+      <SceneFacts view={view} />
+      {panel.sharedReason === null ? null : (
+        <RefusalNotice reason={panel.sharedReason} affectedControls={panel.affectedControls} />
+      )}
+      <div className="space-y-2">
+        <div className="rounded-lg border border-border">
+          {panel.controls.map((control, index) => (
+            <div
+              key={control.key}
+              className={index === 0 ? "px-3 py-2" : "border-t border-border px-3 py-2"}
+            >
+              <DisabledControl
+                name={control.label}
+                onClick={() => {
+                  scene.act(control.verb);
+                }}
+                variant={control.variant}
+                fill
+                reason={control.reason}
+              />
+            </div>
+          ))}
+        </div>
+        {panel.statusLine === null ? null : (
+          <StatusText kind={panel.statusLine.failed ? "error" : "success"}>
+            {panel.statusLine.sentence}
+          </StatusText>
+        )}
+      </div>
+    </>
+  );
+}
+
+function SceneFacts({ view }: Readonly<{ view: SceneDetailView }>) {
+  const facts = (
+    [
+      [SCENE_FACT_QUALITY, view.qualityName],
+      [SCENE_FACT_PROFILE, view.qualityProfileName],
+      [SCENE_FACT_CUTOFF, view.cutoffName],
+    ] as const
+  ).flatMap(([label, named]) => (named === null ? [] : [{ label, named }]));
+
+  if (facts.length === 0) return null;
+
+  return (
+    <dl className="space-y-2 rounded-lg border border-border bg-card px-3 py-2">
+      {facts.map((fact) => (
+        <FactRow key={fact.label} label={fact.label} named={fact.named} />
+      ))}
+    </dl>
+  );
+}
+
+function FactRow({ label, named }: Readonly<{ label: string; named: string }>) {
+  return (
+    <div className="flex items-center gap-3">
+      <dt className="text-xs text-secondary">{label}</dt>
+      {/* An instance-supplied name has no length bound, so it truncates and carries the whole of
+          itself in the title. */}
+      <dd className="min-w-0 flex-1 truncate text-right text-sm text-foreground" title={named}>
+        {named}
+      </dd>
+    </div>
+  );
+}

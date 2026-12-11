@@ -1,0 +1,67 @@
+using Cove.Core.Auth;
+using Cove.Extensions.Shared;
+using Cove.Sdk;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Contracts;
+using WhisparrSync.Setup;
+
+namespace WhisparrSync;
+
+public sealed partial class WhisparrSync
+{
+    private void MapSetupEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        // The read tier: every page whose controls change Whisparr reads it to say why they are off.
+        endpoints.MapGet(SetupRoute,
+            (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
+             IServiceScopeFactory scopes, CancellationToken ct)
+                => ReadSetupAsync(principal, hold, scopes, ct))
+            .WithName("WhisparrSyncGetSetupCheck")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
+
+        endpoints.MapPost(SetupCheckRoute,
+            (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
+             IServiceScopeFactory scopes, CancellationToken ct)
+                => CheckSetupAsync(principal, hold, scopes, ct))
+            .WithName("WhisparrSyncRunSetupCheck")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+    }
+
+    internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAsync(
+        ICurrentPrincipalAccessor principal,
+        SetupReadingHold hold,
+        IServiceScopeFactory scopes,
+        CancellationToken ct)
+        => HasReadPermission(principal)
+            ? TypedResults.Ok(await hold.ReadAsync(scopes, ct).ConfigureAwait(false))
+            : new ForbiddenProblem();
+
+    internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> CheckSetupAsync(
+        ICurrentPrincipalAccessor principal,
+        SetupReadingHold hold,
+        IServiceScopeFactory scopes,
+        CancellationToken ct)
+        => HasConfigurePermission(principal)
+            ? TypedResults.Ok(await hold.FreshAsync(scopes, ct).ConfigureAwait(false))
+            : new ForbiddenProblem();
+
+    // A fresh reading rather than the held one. A linking run starts minutes after the request
+    // that queued it, and with the hard-link setting turned off in between every attached file is
+    // copied in full and the run reports success.
+    private static async Task<string?> SetupRefusalAsync(
+        IServiceScopeFactory scopes, CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var view = await scope.ServiceProvider.GetRequiredService<SetupReadingHold>()
+            .FreshAsync(scopes, ct)
+            .ConfigureAwait(false);
+
+        return view.Ready ? null : SetupGate.IncompleteSentence(view);
+    }
+}

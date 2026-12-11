@@ -1,0 +1,64 @@
+using System.Runtime.CompilerServices;
+using Cove.Core.Entities;
+using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Options;
+
+namespace WhisparrSync.Monitoring;
+
+// Binds the base DbContext because this extension compiles against the host's entity assembly but
+// not against the assembly its context lives in, and the host registers that context resolvable as
+// the base type.
+//
+// The endpoint rule is the host's and no provider can translate it into a query, so it is applied
+// in memory over the streamed rows. Two spellings of one source therefore yield the same identifier
+// twice, and the second offer costs one request and no change; a seen-set would grow with the
+// entity.
+//
+// Streamed, never answered as a collection: a library reaches millions of files, so a materialized
+// answer would grow with the library. A video carrying a link only in the other source's namespace
+// is not an identified scene here, so it is not answered.
+internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options)
+{
+    // Every match is answered, not one: several identifiers under one entity are its catalogue
+    // rather than an ambiguity. An id below one answers nothing. Throws ArgumentOutOfRangeException
+    // for a kind this product does not express.
+    public async IAsyncEnumerable<string> SceneIdentitiesFor(
+        WhisparrEntityKind kind,
+        int coveId,
+        MetadataSource source,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        var rows = CarriedBy(kind, coveId);
+        if (coveId < 1)
+        {
+            yield break;
+        }
+
+        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct)
+            .ConfigureAwait(false);
+
+        var carried = rows
+            .AsNoTracking()
+            .Select(row => new { row.Endpoint, row.RemoteId })
+            .Distinct()
+            .OrderBy(row => row.Endpoint)
+            .ThenBy(row => row.RemoteId)
+            .AsAsyncEnumerable();
+
+        await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
+        {
+            if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
+            {
+                yield return row.RemoteId;
+            }
+        }
+    }
+
+    private IQueryable<VideoRemoteId> CarriedBy(WhisparrEntityKind kind, int coveId)
+    {
+        var videos = EntityFolderPort.VideoIdsOf(db, kind, coveId);
+        return db.Set<VideoRemoteId>().Where(row => videos.Any(id => id == row.VideoId));
+    }
+}

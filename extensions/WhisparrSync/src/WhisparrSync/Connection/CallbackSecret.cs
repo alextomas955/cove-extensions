@@ -1,0 +1,132 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
+
+namespace WhisparrSync.Connection;
+
+/// <summary>A secret one inbound request presented, and where it carried it.</summary>
+public sealed record PresentedCallbackSecret(string Value, CallbackSecretPosition Position);
+
+/// <summary>
+/// Mints this product's own callback secret and compares a presented one against it.
+/// </summary>
+/// <remarks>
+/// The random source is the cryptographic one. A general-purpose generator is seeded from the clock
+/// and its whole sequence is recoverable from any one output.
+/// </remarks>
+public static class CallbackSecret
+{
+    private const int EntropyBytes = 32;
+
+    /// <summary>A fresh secret, drawn from the cryptographic random source.</summary>
+    /// <remarks>
+    /// Base64url, so the value needs no escaping in a query string, a header value or a copy-paste.
+    /// </remarks>
+    public static string Mint()
+    {
+        Span<byte> entropy = stackalloc byte[EntropyBytes];
+        RandomNumberGenerator.Fill(entropy);
+        return Base64Url.EncodeToString(entropy);
+    }
+
+    /// <summary>Whether <paramref name="presented"/> is <paramref name="stored"/>.</summary>
+    /// <remarks>
+    /// Compared over fixed-width digests, so neither the comparison time nor a length check tells a
+    /// caller how much of a guess was right.
+    /// </remarks>
+    public static bool Matches(string? stored, string? presented)
+    {
+        if (string.IsNullOrEmpty(stored) || string.IsNullOrEmpty(presented))
+        {
+            return false;
+        }
+
+        Span<byte> storedDigest = stackalloc byte[SHA256.HashSizeInBytes];
+        Span<byte> presentedDigest = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(Encoding.UTF8.GetBytes(stored), storedDigest);
+        SHA256.HashData(Encoding.UTF8.GetBytes(presented), presentedDigest);
+        return CryptographicOperations.FixedTimeEquals(storedDigest, presentedDigest);
+    }
+
+    /// <summary>
+    /// The secret an inbound request presented, or null when it presented none.
+    /// </summary>
+    /// <remarks>
+    /// The custom header and the address are both accepted, because a hand-pasted address has nowhere
+    /// but the query string to carry a secret. The header wins when a request carries both, so a
+    /// delivery is never classified by a query string an intermediary appended.
+    /// </remarks>
+    public static PresentedCallbackSecret? PresentedIn(
+        string? customHeader, string? inAddress)
+    {
+        if (!string.IsNullOrWhiteSpace(customHeader))
+        {
+            return new PresentedCallbackSecret(customHeader, CallbackSecretPosition.OutOfBand);
+        }
+
+        return string.IsNullOrWhiteSpace(inAddress)
+            ? null
+            : new PresentedCallbackSecret(inAddress, CallbackSecretPosition.Address);
+    }
+}
+
+/// <summary>Reads and mints the one callback secret this extension holds.</summary>
+/// <remarks>
+/// The secret lives beside the API key, in a table this extension owns, rather than in the options
+/// blob: Cove's bulk extension-data route returns an extension's stored values whole.
+/// </remarks>
+internal sealed class CallbackSecretPort(DbContext db, ILogger<CallbackSecretPort> log)
+{
+    /// <summary>The stored secret, or null when none has been minted.</summary>
+    public async Task<string?> ReadAsync(CancellationToken ct)
+    {
+        var row = await db.Set<WhisparrSecretEntity>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(secret => secret.Name == WhisparrSecretSchema.CallbackSecretName, ct)
+            .ConfigureAwait(false);
+
+        return row?.Secret;
+    }
+
+    /// <summary>The stored secret, minting and storing one when none is held.</summary>
+    /// <remarks>
+    /// Returns the secret stored after the call, which is the one already there when a concurrent
+    /// caller won the insert.
+    /// </remarks>
+    public async Task<string> EnsureAsync(DateTimeOffset nowUtc, CancellationToken ct)
+    {
+        if (await ReadAsync(ct).ConfigureAwait(false) is { } held)
+        {
+            return held;
+        }
+
+        var minted = CallbackSecret.Mint();
+        db.Set<WhisparrSecretEntity>().Add(new WhisparrSecretEntity
+        {
+            Name = WhisparrSecretSchema.CallbackSecretName,
+            Secret = minted,
+            UpdatedAtUtcTicks = nowUtc.UtcTicks,
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            // The name is the primary key, so a concurrent mint loses this insert rather than
+            // producing a second secret. The row that is there is the one later requests are
+            // authenticated against.
+            WhisparrSyncLog.ConcurrentMintLostToAnExistingRow(log);
+            db.ChangeTracker.Clear();
+            return await ReadAsync(ct).ConfigureAwait(false)
+                ?? throw new InvalidOperationException(
+                    "The callback secret insert was refused and no stored secret was found afterwards.");
+        }
+
+        return minted;
+    }
+}

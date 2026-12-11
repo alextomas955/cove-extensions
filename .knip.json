@@ -15,28 +15,55 @@
       ],
       "project": ["src/**/*.{ts,tsx}"]
     },
+    "extensions/WhisparrSync/src/WhisparrSync.Ui": {
+      "vite": false,
+      "entry": [
+        "src/index.ts",
+        "src/common/lib/wireClient.ts",
+        "src/common/ui/copy.ts",
+        "src/common/ui/AsyncRegion.tsx",
+        "src/common/ui/StateChip.tsx",
+        "vite.config.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
     "shared/ui-shared": {
       "entry": [
         "vite/createExtensionViteConfig.ts",
         "scripts/*.{mjs,cjs}",
-        "src/coveRuntime*Stub.{ts,tsx}"
+        "src/coveRuntime*Stub.{ts,tsx}",
+        "src/**/*.test.tsx"
       ],
       "includeEntryExports": true,
       "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts", "scripts/**/*.{mjs,cjs}"],
       "ignoreDependencies": [
         "react",
         "react-dom",
+        "jsdom",
         "@cove/runtime",
         "lucide-react",
         "vite",
-        "vitest"
+        "vitest",
+        "@testing-library/react",
+        "@testing-library/user-event"
       ]
     },
     "tests/e2e": {
-      "entry": ["**/*.spec.mjs", "lib/**/*.mjs"],
+      "entry": [
+        "**/*.spec.mjs",
+        "lib/**/*.mjs",
+        "probes/rows/*.mjs",
+        "probes/support/*.mjs",
+        "probes/lib/*.unit.test.mjs",
+        "probes/lib/check-record-bounds.mjs"
+      ],
       "project": ["**/*.mjs"]
     },
     "extensions/Renamer/e2e": {
+      "entry": ["tests/**/*.spec.mjs", "lib/**/*.mjs"],
+      "project": ["**/*.mjs"]
+    },
+    "extensions/WhisparrSync/e2e": {
       "entry": ["tests/**/*.spec.mjs", "lib/**/*.mjs"],
       "project": ["**/*.mjs"]
     }

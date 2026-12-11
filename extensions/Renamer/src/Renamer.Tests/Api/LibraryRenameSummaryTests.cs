@@ -9,6 +9,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -49,7 +50,7 @@ public sealed class LibraryRenameSummaryTests
         var store = new FakeStore();
         // Without the filename fallback an untitled item is missing its required title, so the planner
         // skips it.
-        await new OptionsStore(store).SaveAsync(
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions { FilenameTemplate = "$title", FilenameAsTitle = false });
         ((IStatefulExtension)ext).SetStore(wrap is null ? store : wrap(store));
         await ext.InitializeAsync(services.BuildServiceProvider());

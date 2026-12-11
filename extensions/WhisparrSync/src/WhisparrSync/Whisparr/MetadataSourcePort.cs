@@ -1,0 +1,98 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+
+namespace WhisparrSync.Whisparr;
+
+/// <summary>Which metadata source a connected instance identifies scenes by.</summary>
+/// <remarks>
+/// Every identity read and every provider catalogue follows this answer: a scene's foreign id is the
+/// identifier that one source issued, and an identifier from the other source matches nothing.
+/// <para>
+/// An answer the instance states as locked is held for the address and never asked again, because
+/// the instance refuses to change a locked source. An unlocked answer is used for the request that
+/// read it and asked again on the next one.
+/// </para>
+/// </remarks>
+internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
+{
+    // Keyed by address. A binding is built only from the stored connection, so the set holds the
+    // addresses that connection has named.
+    private readonly ConcurrentDictionary<string, MetadataSource> _locked =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The source the instance at <paramref name="binding"/> reads, or null where none was read.</summary>
+    /// <remarks>
+    /// Null covers an instance that did not answer, an answer that could not be read, and a source
+    /// this product does not read. A caller refuses on it rather than guessing a source, because a
+    /// guess would read every scene in the library as missing.
+    /// </remarks>
+    public async Task<MetadataSource?> ReadAsync(
+        WhisparrClientSource instances, WhisparrBinding binding, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(instances);
+        ArgumentNullException.ThrowIfNull(binding);
+
+        if (_locked.TryGetValue(binding.Instance, out var held))
+        {
+            return held;
+        }
+
+        WhisparrResponse answered;
+        try
+        {
+            answered = await instances(binding).ReadMetadataSourceAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
+        {
+            WhisparrSyncLog.MetadataSourceReadContained(
+                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
+            return null;
+        }
+
+        if (MetadataSourceIn(answered) is not { } reading)
+        {
+            return null;
+        }
+
+        if (reading.Locked)
+        {
+            _locked[binding.Instance] = reading.Source;
+        }
+
+        return reading.Source;
+    }
+
+    // The scene source a metadata source answer names, and whether the instance has locked it.
+    // Null where the answer is not one, or names a source this product does not read.
+    private static (MetadataSource Source, bool Locked)? MetadataSourceIn(WhisparrResponse answered)
+    {
+        if (answered.Outcome() is not MonitorRefusalKind.None
+            || WhisparrPayloadReader.ObjectIn(answered.Body) is not { } body)
+        {
+            return null;
+        }
+
+        var locked = WhisparrPayloadReader.Flag(body, "locked") == true;
+        return SourceNamed(body["sceneMetadataSource"]) is { } source ? (source, locked) : null;
+    }
+
+    private static MetadataSource? SourceNamed(JsonNode? member)
+    {
+        if (member is not JsonValue value || !value.TryGetValue<string>(out var named))
+        {
+            return null;
+        }
+
+        if (string.Equals(named, "stashDb", StringComparison.OrdinalIgnoreCase))
+        {
+            return MetadataSource.StashDb;
+        }
+
+        return string.Equals(named, "tpdb", StringComparison.OrdinalIgnoreCase)
+            ? MetadataSource.ThePornDb
+            : null;
+    }
+}

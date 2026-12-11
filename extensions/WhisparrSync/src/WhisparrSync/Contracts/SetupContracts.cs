@@ -1,0 +1,129 @@
+using System.Text.Json.Serialization;
+using Cove.Extensions.Shared;
+
+namespace WhisparrSync.Contracts;
+
+/// <summary>One part of the setup every Whisparr-changing action needs.</summary>
+/// <remarks>The members are in the order the checks run and the checklist lists them.</remarks>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum SetupCheckKind
+{
+    /// <summary>An address and key are stored, and a Whisparr v5 instance accepts the key.</summary>
+    Connection,
+
+    /// <summary>The instance's scene metadata source reads as StashDB or ThePornDB.</summary>
+    MetadataSource,
+
+    /// <summary>Every root folder the instance declares is one of Cove's library paths.</summary>
+    RootFolders,
+
+    /// <summary>The instance leaves the names of the files it takes in alone.</summary>
+    Renaming,
+
+    /// <summary>The instance links imported files rather than copying them.</summary>
+    HardLinks,
+
+    /// <summary>Cove can make a folder, write a file and give it a second name in a library path.</summary>
+    LibraryWritable,
+
+    /// <summary>The instance holds this extension's import callback.</summary>
+    Callback,
+}
+
+/// <summary>What one check came to.</summary>
+/// <remarks>
+/// <see cref="NotRun"/> is a check that depends on an earlier one that failed, so nothing it would
+/// read could be asked.
+/// </remarks>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum SetupCheckState
+{
+    Passed,
+    Failed,
+    NotRun,
+}
+
+/// <summary>Why one check failed.</summary>
+/// <remarks>
+/// Each member belongs to one <see cref="SetupCheckKind"/>. A setting the instance did not answer
+/// for fails its check: acting on a setting nobody read is how a silent full copy happens.
+/// </remarks>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum SetupFailureReason
+{
+    /// <summary>No address, or no key, is stored.</summary>
+    NotConfigured,
+
+    /// <summary>Nothing answered at the stored address.</summary>
+    Unreachable,
+
+    /// <summary>The instance turned the stored key down.</summary>
+    KeyRejected,
+
+    /// <summary>Something answered that is not the Whisparr API.</summary>
+    NotWhisparr,
+
+    /// <summary>The instance is not Whisparr v5, or is another application.</summary>
+    VersionNotManaged,
+
+    /// <summary>The metadata source could not be read, or is neither StashDB nor ThePornDB.</summary>
+    SourceUnread,
+
+    /// <summary>The instance's root folder list could not be read.</summary>
+    RootsUnreadable,
+
+    /// <summary>The instance declares no root folder.</summary>
+    NoRootFolders,
+
+    /// <summary>No Cove library path agrees with this root folder.</summary>
+    RootNotInCoveLibrary,
+
+    /// <summary>The instance renames the files it takes in.</summary>
+    RenamingOn,
+
+    /// <summary>The instance's naming settings could not be read.</summary>
+    RenamingUnreadable,
+
+    /// <summary>The instance copies imported files rather than linking them.</summary>
+    HardLinksOff,
+
+    /// <summary>The instance's hard-link setting could not be read.</summary>
+    HardLinksUnreadable,
+
+    /// <summary>Cove could not make its folder, or write the file in it, under this library path.</summary>
+    NotWritable,
+
+    /// <summary>The filesystem gave Cove no second name for a file under this library path.</summary>
+    LinkRefused,
+
+    /// <summary>The instance holds no import callback for this extension.</summary>
+    NotRegistered,
+
+    /// <summary>The instance's connection list could not be read.</summary>
+    RegistrationUnreadable,
+}
+
+/// <summary>One line of the setup checklist.</summary>
+/// <remarks>
+/// <c>Subject</c> names the root folder or library path the line is about, and is null for a check
+/// about the instance as a whole. <c>Reason</c> is null unless <c>State</c> is failed.
+/// <c>Agreement</c> carries why a root folder agreed with no library path, where a library path's
+/// probe established it, and is null otherwise.
+/// </remarks>
+public sealed record SetupCheckItem(
+    SetupCheckKind Kind,
+    SetupCheckState State,
+    string? Subject,
+    SetupFailureReason? Reason,
+    FolderAgreementRefusal? Agreement);
+
+/// <summary>Whether Whisparr Sync is set up well enough to change Whisparr, and every check behind it.</summary>
+/// <remarks>
+/// <c>Ready</c> is true only where every item passed. The items hold one line per root folder the
+/// instance declares and one per Cove library path, both created by hand, so the list does not grow
+/// with the library.
+/// </remarks>
+public sealed record SetupCheckView(
+    bool Ready,
+    DateTimeOffset CheckedAtUtc,
+    IReadOnlyList<SetupCheckItem> Items);

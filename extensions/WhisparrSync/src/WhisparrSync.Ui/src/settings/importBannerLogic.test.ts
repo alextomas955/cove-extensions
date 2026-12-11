@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+
+import { lineFor, viewOf } from "../common/lib/testImportBanner";
+import { minutesAgo } from "./settingsCopy";
+import type { ImportBannerView } from "../wire";
+import {
+  bannerLines,
+  hasAnythingToSay,
+  headingFor,
+  NO_REPORTED_ROOT,
+  passedOverLine,
+} from "./importBannerLogic";
+
+function passedOver(count: number, at: string | null): ImportBannerView {
+  return { roots: [], recordsContained: count, lastContainedAtUtc: at };
+}
+
+const NOW_MS = Date.parse("2026-08-31T09:00:00Z");
+
+describe("whether there is anything to say", () => {
+  it("says nothing before the read answers", () => {
+    expect(hasAnythingToSay(null)).toBe(false);
+    expect(bannerLines(null)).toEqual([]);
+  });
+
+  it("says nothing for an answer with no roots", () => {
+    expect(hasAnythingToSay(viewOf())).toBe(false);
+  });
+
+  it("says something for one root with one refusal", () => {
+    expect(hasAnythingToSay(viewOf(lineFor("/whisparr-media", 1, 1)))).toBe(true);
+  });
+
+  it("says something for a containment with no root refused at all", () => {
+    expect(hasAnythingToSay(passedOver(1, null))).toBe(true);
+  });
+});
+
+describe("the files the catch-up passed over", () => {
+  it("says nothing while it has passed over none", () => {
+    expect(passedOverLine(viewOf(lineFor("/whisparr-media", 4, 1)), NOW_MS)).toBeNull();
+    expect(passedOverLine(null, NOW_MS)).toBeNull();
+  });
+
+  it("names the count and how long ago the last one was", () => {
+    const line = passedOverLine(passedOver(3, "2026-08-31T08:30:00Z"), NOW_MS);
+
+    expect(line).not.toBeNull();
+    expect(line).toContain("3 files");
+    expect(line).toContain(minutesAgo(30));
+  });
+
+  it("agrees with the count for one file", () => {
+    const line = passedOverLine(passedOver(1, null), NOW_MS) ?? "";
+
+    expect(line).toContain("1 file ");
+    expect(line).not.toContain("1 files");
+  });
+
+  it("says the catch-up will not return to them, because the mark never does", () => {
+    expect(passedOverLine(passedOver(2, null), NOW_MS)).toContain("will not try them again");
+  });
+
+  it("leaves out the age when none was recorded", () => {
+    expect(passedOverLine(passedOver(2, null), NOW_MS)).not.toContain("Most recently");
+  });
+});
+
+describe("the order the roots read in", () => {
+  it("puts named roots in their own order", () => {
+    const lines = bannerLines(
+      viewOf(lineFor("/z-root", 1, 1), lineFor("/a-root", 1, 1), lineFor("/m-root", 1, 1)),
+    );
+
+    expect(lines.map((line) => line.root)).toEqual(["/a-root", "/m-root", "/z-root"]);
+  });
+
+  it("puts the line no root was reported for last, and keeps it", () => {
+    const lines = bannerLines(
+      viewOf(lineFor(NO_REPORTED_ROOT, 2, 1), lineFor("/z-root", 1, 1), lineFor("/a-root", 1, 1)),
+    );
+
+    expect(lines.map((line) => line.root)).toEqual(["/a-root", "/z-root", NO_REPORTED_ROOT]);
+  });
+});
+
+describe("how a root's line is headed", () => {
+  it("names the root and the stored count", () => {
+    const heading = headingFor(lineFor("/whisparr-media", 12, 3));
+
+    expect(heading).toContain("/whisparr-media");
+    expect(heading).toContain("12");
+  });
+
+  it("reads as a sentence for the line no root was reported for", () => {
+    const heading = headingFor(lineFor(NO_REPORTED_ROOT, 4, 1));
+
+    expect(heading.trim(), "the blank key reached the reader as itself").not.toBe("");
+    expect(heading).toContain("4");
+    // A blank key rendered as itself would leave a double space in the heading.
+    expect(heading).not.toContain("  ");
+  });
+
+  it("agrees with the count for one file", () => {
+    expect(headingFor(lineFor("/whisparr-media", 1, 1))).toContain("1 file ");
+    expect(headingFor(lineFor(NO_REPORTED_ROOT, 1, 1))).toContain("1 file ");
+  });
+});

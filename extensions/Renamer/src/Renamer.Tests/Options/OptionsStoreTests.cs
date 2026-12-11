@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 
 namespace Renamer.Tests.Options;
@@ -31,7 +32,7 @@ public sealed class OptionsStoreTests
         var fake = new FakeStore();
         await fake.SetAsync(OptionsStore.Key, $$"""{"{{member}}":null}""");
 
-        var loaded = await new OptionsStore(fake).LoadAsync();
+        var loaded = await new OptionsStore(fake, NullLogger.Instance).LoadAsync();
 
         var property = typeof(RenamerOptions).GetProperty(member)!;
         Assert.Equal(
@@ -45,7 +46,7 @@ public sealed class OptionsStoreTests
         var fake = new FakeStore();
         await fake.SetAsync(OptionsStore.Key, """{"FilenameMax":-5,"FullPathMax":0}""");
 
-        var loaded = await new OptionsStore(fake).LoadAsync();
+        var loaded = await new OptionsStore(fake, NullLogger.Instance).LoadAsync();
 
         Assert.Equal(new RenamerOptions().FilenameMax, loaded.FilenameMax);
         Assert.Equal(new RenamerOptions().FullPathMax, loaded.FullPathMax);
@@ -59,7 +60,7 @@ public sealed class OptionsStoreTests
         var fake = new FakeStore();
         await fake.SetAsync(OptionsStore.Key, """{"FilenameMax":14,"FullPathMax":40}""");
 
-        var loaded = await new OptionsStore(fake).LoadAsync();
+        var loaded = await new OptionsStore(fake, NullLogger.Instance).LoadAsync();
 
         Assert.Equal(14, loaded.FilenameMax);
         Assert.Equal(40, loaded.FullPathMax);

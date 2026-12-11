@@ -1,0 +1,4254 @@
+{
+  "recordedOn": "2026-12-06",
+  "recordedAgainst": "Whisparr 5.0.0.320",
+  "request": "GET /api/v5/exclusions",
+  "wholeSet": {
+    "rows": 4048,
+    "bytes": 711643,
+    "paged": false,
+    "note": "The whole set is not committed. The rows below are its leading slice, recorded at the size that exercises a streamed read rather than one buffer."
+  },
+  "narrowing": {
+    "probeForeignId": "6e98a08b-c904-4f71-b45c-598d522d0ed9",
+    "stashId": {
+      "request": "GET /api/v5/exclusions?stashId={foreignId}",
+      "status": 200,
+      "rows": 1
+    },
+    "stashIdUpperCase": {
+      "request": "GET /api/v5/exclusions?stashId={FOREIGNID}",
+      "status": 200,
+      "rows": 0
+    },
+    "bareForeignId": {
+      "request": "GET /api/v5/exclusions?foreignId={foreignId}",
+      "status": 200,
+      "rows": 4048
+    },
+    "type": {
+      "request": "GET /api/v5/exclusions?type=scene",
+      "status": 200,
+      "rows": 4048
+    },
+    "pagedFilterKey": {
+      "request": "GET /api/v5/exclusions/paged?page=1&pageSize=20&filterKey=foreignId&filterValue={foreignId}",
+      "status": 200,
+      "totalRecords": 4048
+    },
+    "foreignIdAsSegment": {
+      "request": "GET /api/v5/exclusions/{foreignId}",
+      "status": 404
+    }
+  },
+  "response": [
+    {
+      "foreignId": "6e98a08b-c904-4f71-b45c-598d522d0ed9",
+      "movieTitle": "Adult Time x Vixen - 2020-06-10 - Angela White Fucks A HUGE Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 1
+    },
+    {
+      "foreignId": "5b29143e-17df-4ff6-8e8a-8a9090f1427d",
+      "movieTitle": "Brazzers Exxtra - 2010-03-11 - Cock Block Gets Cock Rocked",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 2
+    },
+    {
+      "foreignId": "f34eaf4c-35fb-44d2-b35d-ac530bb4ca99",
+      "movieTitle": "Brazzers Exxtra - 2011-01-20 - Tits for Tickets",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 3
+    },
+    {
+      "foreignId": "06014ea2-4f8c-47aa-94c8-0a85e82100ac",
+      "movieTitle": "Brazzers Exxtra - 2011-07-13 - Fuck The Tape",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 4
+    },
+    {
+      "foreignId": "ec1ee852-6643-46eb-a134-937962dc02a9",
+      "movieTitle": "Brazzers Exxtra - 2011-08-25 - Calling All Cars For Anal",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 5
+    },
+    {
+      "foreignId": "d0715e44-4499-4396-921b-1cf95171aadb",
+      "movieTitle": "Brazzers Exxtra - 2011-12-01 - Anal Therapy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 6
+    },
+    {
+      "foreignId": "74d13a7f-6f91-4b77-b92b-c504b461ea38",
+      "movieTitle": "Brazzers Exxtra - 2013-05-29 - The Facts of Fucking",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 7
+    },
+    {
+      "foreignId": "d8719b35-1013-42aa-a2f2-8c8a3a725207",
+      "movieTitle": "Brazzers Exxtra - 2013-05-29 - A Neighborly Lay",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 8
+    },
+    {
+      "foreignId": "f0bb206f-1df7-41f9-98d3-4ae5b9864fcc",
+      "movieTitle": "Brazzers Exxtra - 2013-05-29 - Teaching the Temp",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 9
+    },
+    {
+      "foreignId": "e7bbfffd-1a3e-413a-884c-0e0c447575a2",
+      "movieTitle": "Brazzers Exxtra - 2013-08-04 - Public Fuck Stunt On The Street",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 10
+    },
+    {
+      "foreignId": "516a5cd2-4ccb-47bc-8c0c-532e69353053",
+      "movieTitle": "Brazzers Exxtra - 2013-08-28 - Public Fucking in the Stretch Limo",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 11
+    },
+    {
+      "foreignId": "4afb20d8-4cd3-4318-aaf2-6cd9f383ede9",
+      "movieTitle": "Brazzers Exxtra - 2014-03-06 - Riding the Stable-Boy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 12
+    },
+    {
+      "foreignId": "f53bbe5f-6454-46d6-9909-a098094c0fa8",
+      "movieTitle": "Brazzers Exxtra - 2014-04-09 - Sex Cab",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 13
+    },
+    {
+      "foreignId": "ac5e7bbd-591a-40ed-baa5-2f0f277ab619",
+      "movieTitle": "Brazzers Exxtra - 2014-04-30 - Golf Lesson",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 14
+    },
+    {
+      "foreignId": "08a0007e-5b02-439e-8844-9be177cfc5e6",
+      "movieTitle": "Brazzers Exxtra - 2014-05-07 - Yoga Lesson",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 15
+    },
+    {
+      "foreignId": "87b73dda-9f18-4e6f-961e-425e4b2d83e0",
+      "movieTitle": "Brazzers Exxtra - 2014-05-30 - Ivy's Anal Addiction",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 16
+    },
+    {
+      "foreignId": "cc96bd05-76b4-40f0-b596-8394b5cdba8e",
+      "movieTitle": "Brazzers Exxtra - 2014-06-09 - A Stepmother's Touch",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 17
+    },
+    {
+      "foreignId": "ad8d0ff7-4458-4a5f-bc38-585069c2895b",
+      "movieTitle": "Brazzers Exxtra - 2014-06-18 - Sensual, Sexual Jane",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 18
+    },
+    {
+      "foreignId": "fee11d86-7014-444c-b64d-816756591f03",
+      "movieTitle": "Brazzers Exxtra - 2014-06-19 - BZ 10th Anniversary BTS Interview",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 19
+    },
+    {
+      "foreignId": "1cb20a0b-f231-415e-93e8-f2663e49d6d4",
+      "movieTitle": "Brazzers Exxtra - 2014-06-25 - Banging the Boss's Bratty Daughter",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 20
+    },
+    {
+      "foreignId": "15b578be-aeab-4adc-9666-dd90998939f8",
+      "movieTitle": "Brazzers Exxtra - 2014-07-06 - Come On, You Want This",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 21
+    },
+    {
+      "foreignId": "3e303205-ae14-4c9e-89e2-2119bb4343ac",
+      "movieTitle": "Brazzers Exxtra - 2014-07-09 - Mom's House, Mom's Rules",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 22
+    },
+    {
+      "foreignId": "24c001a5-876b-4ff2-9cf7-8841f3414c9f",
+      "movieTitle": "Brazzers Exxtra - 2014-07-16 - Lesbians Learn to Love Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 23
+    },
+    {
+      "foreignId": "15f6e6fd-bad2-48b4-af4c-2095cf8a6b78",
+      "movieTitle": "Brazzers Exxtra - 2014-07-22 - You Wreck My Car, I Wreck Your Ass",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 24
+    },
+    {
+      "foreignId": "5b5a2f3f-d95b-41a6-b41e-64c6b1ced759",
+      "movieTitle": "Brazzers Exxtra - 2014-07-23 - A little Discipline for Phoenix",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 25
+    },
+    {
+      "foreignId": "26fa51ad-6126-4776-bb61-31343f0201b5",
+      "movieTitle": "Brazzers Exxtra - 2014-07-30 - Stretching Them Out",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 26
+    },
+    {
+      "foreignId": "0bf62e64-1269-4a2b-aeb2-25ed2b75aed1",
+      "movieTitle": "Brazzers Exxtra - 2014-08-06 - Gymnasstics",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 27
+    },
+    {
+      "foreignId": "7314fc01-0578-4b38-bfa4-2e31a1c41f47",
+      "movieTitle": "Brazzers Exxtra - 2014-08-12 - Sexy Silhouette",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 28
+    },
+    {
+      "foreignId": "15d9cf06-a439-4020-bbdd-f0ae8cc87f80",
+      "movieTitle": "Brazzers Exxtra - 2014-08-13 - Incognito Boss",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 29
+    },
+    {
+      "foreignId": "cb6edd17-d078-4764-b8be-8b83a61d1b15",
+      "movieTitle": "Brazzers Exxtra - 2014-08-19 - Sex On Wheels",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 30
+    },
+    {
+      "foreignId": "2c0499c2-8cdb-4923-94aa-9f89170b561f",
+      "movieTitle": "Brazzers Exxtra - 2014-08-20 - Summertime Crush",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 31
+    },
+    {
+      "foreignId": "e870187c-d182-41bc-8b76-304db6ebaa0c",
+      "movieTitle": "Brazzers Exxtra - 2014-08-27 - Whats Under The Hood",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 32
+    },
+    {
+      "foreignId": "94f4d13f-2892-4471-bbb7-69b493d62936",
+      "movieTitle": "Brazzers Exxtra - 2014-09-03 - Fucking on the Open Water: Part One",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 33
+    },
+    {
+      "foreignId": "a88c0083-e85a-4b46-a885-8cc1f413fdb2",
+      "movieTitle": "Brazzers Exxtra - 2014-09-10 - Fucking on the Open Water: Part Two",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 34
+    },
+    {
+      "foreignId": "28725203-a8df-4e46-835d-99f896fcb833",
+      "movieTitle": "Brazzers Exxtra - 2014-09-17 - Fucking on the Open Water: Part Three",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 35
+    },
+    {
+      "foreignId": "4c00452c-70de-4d45-a930-b1f6c4b97c35",
+      "movieTitle": "Brazzers Exxtra - 2014-09-23 - Spanking Some Sense Into Her",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 36
+    },
+    {
+      "foreignId": "04259a90-8dd7-462d-b50a-a314564f7cbd",
+      "movieTitle": "Brazzers Exxtra - 2014-10-28 - Sexual Activity",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 37
+    },
+    {
+      "foreignId": "246f1f1e-ae92-4b71-9616-51046721b4a4",
+      "movieTitle": "Brazzers Exxtra - 2014-11-05 - The Professional Touch",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 38
+    },
+    {
+      "foreignId": "bb06e6e1-8dc3-4aba-bbff-b267c9a2fea3",
+      "movieTitle": "Brazzers Exxtra - 2014-11-12 - Big News On The Boob Tube",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 39
+    },
+    {
+      "foreignId": "cabbf8bb-5a5e-4f5d-b46d-0c82e1f905e8",
+      "movieTitle": "Brazzers Exxtra - 2014-11-16 - Backyard Butt Sex",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 40
+    },
+    {
+      "foreignId": "0861dcdc-d19a-4da8-92f7-be2d2aef6d15",
+      "movieTitle": "Brazzers Exxtra - 2014-11-30 - Isabella's All-Anal Fuck-Date",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 41
+    },
+    {
+      "foreignId": "a01b12ca-9975-476f-bc4d-917007b80d01",
+      "movieTitle": "Brazzers Exxtra - 2014-12-02 - Tour Of London Part One",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 42
+    },
+    {
+      "foreignId": "2a217105-f95a-4aeb-a245-896772f40c7e",
+      "movieTitle": "Brazzers Exxtra - 2014-12-10 - Whenever, Wherever, However",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 43
+    },
+    {
+      "foreignId": "eb492b63-3777-4daa-90a8-fbe732a294ff",
+      "movieTitle": "Brazzers Exxtra - 2014-12-15 - Last Stop , Titfuck Road",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 44
+    },
+    {
+      "foreignId": "70677abe-cdfc-4aee-9ed4-9f1943e5f5f4",
+      "movieTitle": "Brazzers Exxtra - 2014-12-16 - Comply With This Guy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 45
+    },
+    {
+      "foreignId": "865b19c3-7fab-4472-9367-bd8d7ac29ad5",
+      "movieTitle": "Brazzers Exxtra - 2014-12-16 - I Hope You Brought Enough for Everyone!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 46
+    },
+    {
+      "foreignId": "a1bc52ab-6735-4f56-a800-1fc0ec46f8b5",
+      "movieTitle": "Brazzers Exxtra - 2014-12-23 - Cumming Home For Christmas! Part One",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 47
+    },
+    {
+      "foreignId": "9448cc75-d277-4841-852f-8eee065300fe",
+      "movieTitle": "Brazzers Exxtra - 2014-12-24 - Cumming Home For Christmas! Part Two",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 48
+    },
+    {
+      "foreignId": "52a97c03-1d63-4166-b0d1-e094d4e969cd",
+      "movieTitle": "Brazzers Exxtra - 2014-12-25 - Operation Ho Ho Ho",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 49
+    },
+    {
+      "foreignId": "a7b0731a-2400-43c1-ae01-22e844a464f1",
+      "movieTitle": "Brazzers Exxtra - 2014-12-27 - Fast Times Fantasy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 50
+    },
+    {
+      "foreignId": "75746291-aaf5-47c4-a6b9-353c3b60c69a",
+      "movieTitle": "Brazzers Exxtra - 2014-12-30 - Feet Fanatics",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 51
+    },
+    {
+      "foreignId": "73d43206-9876-4671-88ca-d9ab9ca0bf22",
+      "movieTitle": "Brazzers Exxtra - 2014-12-31 - Monique's Cumshot Countdown",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 52
+    },
+    {
+      "foreignId": "837cd39f-16b2-4677-86c7-24b57da950fb",
+      "movieTitle": "Brazzers Exxtra - 2015-01-06 - A Warm Place to Stay Tonight",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 53
+    },
+    {
+      "foreignId": "d18fa897-72d0-44b6-aeec-08ac617368f1",
+      "movieTitle": "Brazzers Exxtra - 2015-01-06 - Daughter Swap",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 54
+    },
+    {
+      "foreignId": "8845cc5b-49b7-4286-9ef3-df0a9e5464d2",
+      "movieTitle": "Brazzers Exxtra - 2015-01-14 - The Perfect Maid",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 55
+    },
+    {
+      "foreignId": "fc7f7b55-4bd4-477d-b1ed-b07d7159658c",
+      "movieTitle": "Brazzers Exxtra - 2015-02-10 - Sperminate-Her",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 56
+    },
+    {
+      "foreignId": "cd975828-45bb-4ad3-a47b-6e812597cbb8",
+      "movieTitle": "Brazzers Exxtra - 2015-02-13 - Two Bangz vs Nancy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 57
+    },
+    {
+      "foreignId": "3f916491-1ace-4d5e-ab6d-5b79a6a009bd",
+      "movieTitle": "Brazzers Exxtra - 2015-02-17 - The Butt Next Door",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 58
+    },
+    {
+      "foreignId": "d5661f5c-bf08-4080-a0aa-53450ef3ef05",
+      "movieTitle": "Brazzers Exxtra - 2015-02-20 - Brazzers Awards",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 59
+    },
+    {
+      "foreignId": "38610489-0d99-4331-b199-4ef00a45e605",
+      "movieTitle": "Brazzers Exxtra - 2015-02-24 - A Love Hate Fuck Relationship",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 60
+    },
+    {
+      "foreignId": "a7c17baf-8c7c-4a5e-b2d7-7d939d5254b2",
+      "movieTitle": "Brazzers Exxtra - 2015-03-03 - Candy’s Cam Fun",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 61
+    },
+    {
+      "foreignId": "de3dfa61-7ce1-480c-812b-d3f74fe19100",
+      "movieTitle": "Brazzers Exxtra - 2015-03-03 - Modern Museum of Fine Ass",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 62
+    },
+    {
+      "foreignId": "c2d6294b-8033-4e20-a5d9-ff4e21c917c5",
+      "movieTitle": "Brazzers Exxtra - 2015-03-04 - How Rough Does She Want It?",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 63
+    },
+    {
+      "foreignId": "bb5d71ee-c8c5-40b7-b191-13fd594f4d77",
+      "movieTitle": "Brazzers Exxtra - 2015-03-21 - Taught To Talk Dirty",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 64
+    },
+    {
+      "foreignId": "33f71098-3b21-44f8-a097-5a1d1ffbf872",
+      "movieTitle": "Brazzers Exxtra - 2015-03-30 - Taste Marsha's Treats",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 65
+    },
+    {
+      "foreignId": "a4b86130-aabb-4d42-b591-513f676d02f1",
+      "movieTitle": "Brazzers Exxtra - 2015-03-30 - The Blowjob Business",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 66
+    },
+    {
+      "foreignId": "2e29e4e0-6cdb-42d0-a22d-ca4d4f03541e",
+      "movieTitle": "Brazzers Exxtra - 2015-04-22 - A Rough Pro Bono",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 67
+    },
+    {
+      "foreignId": "fce5ae26-78fc-4b65-a12a-93d932304598",
+      "movieTitle": "Brazzers Exxtra - 2015-04-28 - The Cocksucking Cop Sucker",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 68
+    },
+    {
+      "foreignId": "22242fc1-ea63-4d19-909b-9202f5c133ed",
+      "movieTitle": "Brazzers Exxtra - 2015-04-29 - The BIGGER, The Wetter",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 69
+    },
+    {
+      "foreignId": "29eeaab6-9c3e-48ca-8a92-f0451c9dad14",
+      "movieTitle": "Brazzers Exxtra - 2015-04-29 - Honey, Would You Mind Milking My Nuts?",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 70
+    },
+    {
+      "foreignId": "0ab75d58-77c3-4fe4-8680-ba0b6183d319",
+      "movieTitle": "Brazzers Exxtra - 2015-05-02 - ZZ vs DP: THE FINAL FUCK OFF",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 71
+    },
+    {
+      "foreignId": "39b4a22f-6497-42fc-9024-8c072224485b",
+      "movieTitle": "Brazzers Exxtra - 2015-05-05 - Grinding Your Muse",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 72
+    },
+    {
+      "foreignId": "7c3aa164-6277-4ed4-be9f-3b6c85238f11",
+      "movieTitle": "Brazzers Exxtra - 2015-05-05 - She's On The Prowl",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 73
+    },
+    {
+      "foreignId": "755b711d-34ba-4c60-9777-82c5f7b04f80",
+      "movieTitle": "Brazzers Exxtra - 2015-05-12 - Kim K Fucks The Paparazzi",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 74
+    },
+    {
+      "foreignId": "45e45200-742b-4fa4-b368-38583f94cd1a",
+      "movieTitle": "Brazzers Exxtra - 2015-05-13 - Peta Pays Your Cock a Visit",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 75
+    },
+    {
+      "foreignId": "a92f35bf-d57b-432c-902f-a17fc1d517a0",
+      "movieTitle": "Brazzers Exxtra - 2015-05-19 - ZZ Recruits: Agent Katrina",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 76
+    },
+    {
+      "foreignId": "19a4bd6f-698f-4a68-aad8-d749d4a481ae",
+      "movieTitle": "Brazzers Exxtra - 2015-05-20 - Time To Prove Yourself",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 77
+    },
+    {
+      "foreignId": "6acb21b5-20f3-4f71-a919-3c10d40e8e29",
+      "movieTitle": "Brazzers Exxtra - 2015-05-27 - Fuck Me Earthling",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 78
+    },
+    {
+      "foreignId": "94119dcf-8a45-4622-b942-823da0cd4ff0",
+      "movieTitle": "Brazzers Exxtra - 2015-06-02 - Pool's Rules",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 79
+    },
+    {
+      "foreignId": "c264003b-3141-44d2-90b0-90e265edf383",
+      "movieTitle": "Brazzers Exxtra - 2015-06-09 - Monique is a Sweet Creampie Dream",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 80
+    },
+    {
+      "foreignId": "da192ba9-bd22-43ac-9f1a-e4ba4aa0c16b",
+      "movieTitle": "Brazzers Exxtra - 2015-06-23 - Tiny Chicks Take Big Hard Dick",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 81
+    },
+    {
+      "foreignId": "b83b5018-06be-473d-b0ba-cb5caf713c3b",
+      "movieTitle": "Brazzers Exxtra - 2015-06-30 - When East Blows West",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 82
+    },
+    {
+      "foreignId": "d051597c-a06a-4d89-af01-d446dd0c0715",
+      "movieTitle": "Brazzers Exxtra - 2015-07-07 - The Rough Shagging Shrink",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 83
+    },
+    {
+      "foreignId": "a75d831b-a129-4474-a944-5d3d5c04b5c3",
+      "movieTitle": "Brazzers Exxtra - 2015-07-15 - Keiran Lee's 1000th: This Is Your ZZ Life",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 84
+    },
+    {
+      "foreignId": "89ed5e11-3168-4873-999d-8fc41bb9e241",
+      "movieTitle": "Brazzers Exxtra - 2015-07-21 - Banging The Ballerina",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 85
+    },
+    {
+      "foreignId": "fedeb6c6-400e-44aa-809d-63dea08df592",
+      "movieTitle": "Brazzers Exxtra - 2015-07-22 - Goldfucker",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 86
+    },
+    {
+      "foreignId": "6200f69b-439c-43aa-a45e-e5e4ddd4f031",
+      "movieTitle": "Brazzers Exxtra - 2015-07-28 - Marsha Raises the Bar",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 87
+    },
+    {
+      "foreignId": "2baa060a-3e91-4833-ab42-b089995a8a8d",
+      "movieTitle": "Brazzers Exxtra - 2015-08-04 - The Slut In The Cupboard",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 88
+    },
+    {
+      "foreignId": "0562fc48-5d4f-41d5-bbd3-147935198315",
+      "movieTitle": "Brazzers Exxtra - 2015-08-10 - Lost In London",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 89
+    },
+    {
+      "foreignId": "1493b464-43b8-41e0-b0f2-ba71bef08b16",
+      "movieTitle": "Brazzers Exxtra - 2015-08-13 - Serving the Landlord's Daughter",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 90
+    },
+    {
+      "foreignId": "2a981bcb-afe3-4ab7-a52d-e836084bfe49",
+      "movieTitle": "Brazzers Exxtra - 2015-08-18 - I'm Not Leaving!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 91
+    },
+    {
+      "foreignId": "44a89e57-efd0-4916-bb74-84ed4c7f9ef3",
+      "movieTitle": "Brazzers Exxtra - 2015-08-20 - The Pussy In My Pool",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 92
+    },
+    {
+      "foreignId": "28dbe55b-734b-415e-a252-7fb60acdaa18",
+      "movieTitle": "Brazzers Exxtra - 2015-08-24 - Riding Lessons",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 93
+    },
+    {
+      "foreignId": "80b05011-5bb5-405e-bc68-0508a5996498",
+      "movieTitle": "Brazzers Exxtra - 2015-09-05 - Pole Skills and Holes Filled",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 94
+    },
+    {
+      "foreignId": "723eaaca-ea8a-4e8b-b653-95d7649a413b",
+      "movieTitle": "Brazzers Exxtra - 2015-09-07 - A Photogenic Fucking",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 95
+    },
+    {
+      "foreignId": "0253440d-5099-4695-abec-7a7a32e48fd2",
+      "movieTitle": "Brazzers Exxtra - 2015-09-11 - A Piece of Jasmine Jae's Ass",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 96
+    },
+    {
+      "foreignId": "464b3543-d033-4ff7-a248-d3270c2831d0",
+      "movieTitle": "Brazzers Exxtra - 2015-09-16 - Smoothie Slut",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 97
+    },
+    {
+      "foreignId": "29e3fba3-7abc-4944-8802-1fc63975c1b6",
+      "movieTitle": "Brazzers Exxtra - 2015-09-17 - Brazzers Heavenly Bodies",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 98
+    },
+    {
+      "foreignId": "e1b6064b-da83-4df4-9003-0567c6dd9cbe",
+      "movieTitle": "Brazzers Exxtra - 2015-09-19 - A Reporter In The Rough",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 99
+    },
+    {
+      "foreignId": "d186bb08-1d82-47ea-afa6-c46611dbb695",
+      "movieTitle": "Brazzers Exxtra - 2015-09-24 - Return of the Stalker",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 100
+    },
+    {
+      "foreignId": "0de96f6d-c934-4409-9582-35ac0d68aa12",
+      "movieTitle": "Brazzers Exxtra - 2015-09-27 - Vegetable Cock Tale",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 101
+    },
+    {
+      "foreignId": "4b3e303f-8e69-4fe8-836e-d75fd8c2f720",
+      "movieTitle": "Brazzers Exxtra - 2015-10-01 - The Newbie",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 102
+    },
+    {
+      "foreignId": "35155ad7-df5c-4538-839f-d4a81dc33f01",
+      "movieTitle": "Brazzers Exxtra - 2015-10-03 - Rough Time For A Tiny Tease",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 103
+    },
+    {
+      "foreignId": "f73d2074-8bf6-4d93-9690-7bca6a5f2d72",
+      "movieTitle": "Brazzers Exxtra - 2015-10-05 - Spanking The Secretary",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 104
+    },
+    {
+      "foreignId": "6910bd3f-c3b5-43d5-b832-c4c87c9f5c66",
+      "movieTitle": "Brazzers Exxtra - 2015-10-09 - Cocks For The Copper",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 105
+    },
+    {
+      "foreignId": "280c38c8-d1dc-4f47-bcd6-45312565f11c",
+      "movieTitle": "Brazzers Exxtra - 2015-10-11 - Just Go For It",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 106
+    },
+    {
+      "foreignId": "c082f359-8719-4e0f-aa7f-4f4fd04a9f8c",
+      "movieTitle": "Brazzers Exxtra - 2015-10-23 - Your Father Fucks Me Harder",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 107
+    },
+    {
+      "foreignId": "08d3c492-aebf-40f2-9402-0aa6304e6e35",
+      "movieTitle": "Brazzers Exxtra - 2015-11-01 - Stepmom Likes It Rough",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 108
+    },
+    {
+      "foreignId": "8a1fb799-7870-4a64-8c23-8ab5b4241f73",
+      "movieTitle": "Brazzers Exxtra - 2015-11-04 - Almost Sisters",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 109
+    },
+    {
+      "foreignId": "5aef2de0-aad0-44c6-bfe8-36f90022106a",
+      "movieTitle": "Brazzers Exxtra - 2015-11-12 - Rowdy Armbar Goes Too Far",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 110
+    },
+    {
+      "foreignId": "fccc00d3-1547-425c-ae9e-5b7550761155",
+      "movieTitle": "Brazzers Exxtra - 2015-11-14 - Kalina Loves It Rough",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 111
+    },
+    {
+      "foreignId": "19d36602-6b17-4725-b0c0-b251f9cc2fa6",
+      "movieTitle": "Brazzers Exxtra - 2015-11-19 - Rachel Starr Surprise",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 112
+    },
+    {
+      "foreignId": "78777a1c-61b3-455c-9ef9-92a08ea76974",
+      "movieTitle": "Brazzers Exxtra - 2015-11-22 - Penetrating Sofia",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 113
+    },
+    {
+      "foreignId": "d73872c9-a113-4e40-97bd-fef31563b936",
+      "movieTitle": "Brazzers Exxtra - 2015-11-23 - Stepsister Shares The Shower",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 114
+    },
+    {
+      "foreignId": "15ce045c-5929-48ae-ae96-7fadda01373b",
+      "movieTitle": "Brazzers Exxtra - 2015-11-29 - A Long Rough Night",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 115
+    },
+    {
+      "foreignId": "18cdd7c5-0eb0-40b7-ba43-d208aa398313",
+      "movieTitle": "Brazzers Exxtra - 2015-12-03 - Netdicks and Chill",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 116
+    },
+    {
+      "foreignId": "141c04d2-04a6-4e14-962a-1c33252e1deb",
+      "movieTitle": "Brazzers Exxtra - 2015-12-06 - Why Don't You Pick On Someone Your Own Size",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 117
+    },
+    {
+      "foreignId": "42f4ddbf-ac4b-4c05-81dc-6896cb243535",
+      "movieTitle": "Brazzers Exxtra - 2015-12-08 - Arrest This Whore",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 118
+    },
+    {
+      "foreignId": "5452c6d6-43d6-487f-a212-326497a91376",
+      "movieTitle": "Brazzers Exxtra - 2015-12-11 - Double Penetrate Date",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 119
+    },
+    {
+      "foreignId": "c2d50bdb-952f-43e3-b3ee-5fed8abe1ed7",
+      "movieTitle": "Brazzers Exxtra - 2015-12-20 - Ohhhhh La La!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 120
+    },
+    {
+      "foreignId": "798f0d26-7aa5-4eba-8474-10dedc4875aa",
+      "movieTitle": "Brazzers Exxtra - 2015-12-22 - ZZ Sex Doll",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 121
+    },
+    {
+      "foreignId": "43e2fee8-4d33-4576-b506-de47bca735de",
+      "movieTitle": "Brazzers Exxtra - 2016-01-18 - A Hitchhiker's Guide To My Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 122
+    },
+    {
+      "foreignId": "109f6b99-0723-45b9-b1a0-e8a414203020",
+      "movieTitle": "Brazzers Exxtra - 2016-01-28 - Sibling Rivalry 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 123
+    },
+    {
+      "foreignId": "c7c897f4-5f79-4543-a1a4-13ce41987b5e",
+      "movieTitle": "Brazzers Exxtra - 2016-02-02 - Living With a Girl Is Rough",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 124
+    },
+    {
+      "foreignId": "9b2f94ed-efc5-469d-bb62-4756ae28c447",
+      "movieTitle": "Brazzers Exxtra - 2016-02-08 - Let's Get Facials!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 125
+    },
+    {
+      "foreignId": "9067d1b6-7aea-4b9a-9d63-798fc8b1da5a",
+      "movieTitle": "Brazzers Exxtra - 2016-02-26 - A Horny Devil",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 126
+    },
+    {
+      "foreignId": "240b3fe9-8390-4c7a-b6c7-07712444514d",
+      "movieTitle": "Brazzers Exxtra - 2016-03-02 - Belly Dancing 4 Big Dicks",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 127
+    },
+    {
+      "foreignId": "abcb60b9-4f4f-4d6c-a6f5-3603aa4238dd",
+      "movieTitle": "Brazzers Exxtra - 2016-03-06 - A Strange Case of Bubble Butt",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 128
+    },
+    {
+      "foreignId": "9b4588bb-6133-465e-89cd-4fcc754522e3",
+      "movieTitle": "Brazzers Exxtra - 2016-03-11 - The Great Public Cock Hunt",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 129
+    },
+    {
+      "foreignId": "6cb9253c-b8e6-4832-91e2-1b99f4aaa953",
+      "movieTitle": "Brazzers Exxtra - 2016-03-14 - Big Surprise From Her Brother In Law",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 130
+    },
+    {
+      "foreignId": "46e628ef-6f66-477d-9320-e9664b6e88fe",
+      "movieTitle": "Brazzers Exxtra - 2016-03-25 - Sharing My Stepsister",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 131
+    },
+    {
+      "foreignId": "254d01ea-76ff-46ff-ab88-fc094578ee9d",
+      "movieTitle": "Brazzers Exxtra - 2016-03-27 - Dollars For Inches",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 132
+    },
+    {
+      "foreignId": "cb25dd44-9e87-41f6-9254-b0931556e53b",
+      "movieTitle": "Brazzers Exxtra - 2016-03-31 - My Honey Wants It Rough",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 133
+    },
+    {
+      "foreignId": "8d1648c8-b772-480e-811c-d86e54c8c021",
+      "movieTitle": "Brazzers Exxtra - 2016-04-18 - Brandi Love's The Realtor",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 134
+    },
+    {
+      "foreignId": "fcd77d60-6bf2-425e-9eb2-52f09898ab3f",
+      "movieTitle": "Brazzers Exxtra - 2016-04-29 - Brandi Love's The Contractors",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 135
+    },
+    {
+      "foreignId": "ddff423a-ede0-4295-bdfb-639b71a0f266",
+      "movieTitle": "Brazzers Exxtra - 2016-05-04 - Star Whores: Princess Lay (XXX Parody)",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 136
+    },
+    {
+      "foreignId": "94d87d26-afbd-4e82-acdb-a707e409804b",
+      "movieTitle": "Brazzers Exxtra - 2016-05-07 - Pedal To The Anal",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 137
+    },
+    {
+      "foreignId": "ac06b493-0f19-4b20-ac73-3a957431fa84",
+      "movieTitle": "Brazzers Exxtra - 2016-05-08 - Unexpected Dinner Guest",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 138
+    },
+    {
+      "foreignId": "8f2926af-ebf0-4ccd-bd32-463f3e1c47aa",
+      "movieTitle": "Brazzers Exxtra - 2016-05-11 - The Stowaway",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 139
+    },
+    {
+      "foreignId": "38497f4a-63de-44f1-8df6-1b872af4abb2",
+      "movieTitle": "Brazzers Exxtra - 2016-05-20 - Storm of Kings XXX Parody: Behind the Scenes",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 140
+    },
+    {
+      "foreignId": "8ee30633-5b75-4194-9b45-9ceaa266b700",
+      "movieTitle": "Brazzers Exxtra - 2016-05-23 - The Cat's Meow (XXX Parody)",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 141
+    },
+    {
+      "foreignId": "c1e190a5-3cd0-435a-9d3c-d19152742eb4",
+      "movieTitle": "Brazzers Exxtra - 2016-05-23 - Yoga Freaks: Episode Four",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 142
+    },
+    {
+      "foreignId": "6592f40a-ad97-4558-bc45-2860aa351d81",
+      "movieTitle": "Brazzers Exxtra - 2016-05-29 - Don't Trust Your Friends",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 143
+    },
+    {
+      "foreignId": "ec4be9d8-94ec-4777-8ece-77fc998281b1",
+      "movieTitle": "Brazzers Exxtra - 2016-06-04 - Meme Lover 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 144
+    },
+    {
+      "foreignId": "6a3c698d-44a2-42d2-985b-eae2adbca9ce",
+      "movieTitle": "Brazzers Exxtra - 2016-06-15 - ZZ Lemonade: Dani Daniels",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 145
+    },
+    {
+      "foreignId": "840a9b99-797a-4f32-8148-8eb1bf83f75d",
+      "movieTitle": "Brazzers Exxtra - 2016-06-22 - Yoga For Perverts",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 146
+    },
+    {
+      "foreignId": "1b2c1938-b820-48b2-96ec-7e19c325531d",
+      "movieTitle": "Brazzers Exxtra - 2016-07-03 - Your Princi-Pal",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 147
+    },
+    {
+      "foreignId": "9422c464-2c82-4784-9c93-6cc6f0f53248",
+      "movieTitle": "Brazzers Exxtra - 2016-07-13 - The Wet Look",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 148
+    },
+    {
+      "foreignId": "78ea2eba-3645-4f57-bbe1-e246bf731a92",
+      "movieTitle": "Brazzers Exxtra - 2016-07-16 - Sex And The Sponge Bath",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 149
+    },
+    {
+      "foreignId": "d998ffa3-02c4-45a5-84f7-75b9b1705b44",
+      "movieTitle": "Brazzers Exxtra - 2016-07-20 - Star Trexxx: The Captain's Seed (XXX Parody)",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 150
+    },
+    {
+      "foreignId": "abb73d01-88e1-49d2-a419-c64a07414cfe",
+      "movieTitle": "Brazzers Exxtra - 2016-07-23 - ZZ Lemonade: Aidra Fox",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 151
+    },
+    {
+      "foreignId": "b9f12b25-5cb9-4202-888e-32899959eed0",
+      "movieTitle": "Brazzers Exxtra - 2016-07-26 - If I Was Your Boss",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 152
+    },
+    {
+      "foreignId": "5f098e9a-0c5e-40a2-add9-3856a6b467ff",
+      "movieTitle": "Brazzers Exxtra - 2016-07-31 - Sneaky Sharing",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 153
+    },
+    {
+      "foreignId": "75b302a5-556f-4f78-adbd-6d60258d0ddb",
+      "movieTitle": "Brazzers Exxtra - 2016-08-01 - Harley In The Nuthouse (XXX Parody)",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 154
+    },
+    {
+      "foreignId": "439b3527-1ffb-4af1-99f8-731ea0d64f42",
+      "movieTitle": "Brazzers Exxtra - 2016-08-05 - Wham, Bam, Thank You Paper Jam!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 155
+    },
+    {
+      "foreignId": "2b7a1077-b9b6-40eb-938e-4485db34d778",
+      "movieTitle": "Brazzers Exxtra - 2016-08-09 - Honey, Would You Mind Milking My Nuts 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 156
+    },
+    {
+      "foreignId": "8f3f81ae-9520-4060-b179-30610a5ba85c",
+      "movieTitle": "Brazzers Exxtra - 2016-08-12 - Sybian Gamer Girl",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 157
+    },
+    {
+      "foreignId": "c230d998-2078-47c1-9bf3-19c8797f839d",
+      "movieTitle": "Brazzers Exxtra - 2016-08-13 - Sex Fighter: Vega Gets Vagina (XXX Parody)",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 158
+    },
+    {
+      "foreignId": "c7f85754-b0be-4d3a-becd-3d075065f600",
+      "movieTitle": "Brazzers Exxtra - 2016-08-15 - Let's Get Facials 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 159
+    },
+    {
+      "foreignId": "b33d6c4b-aae0-4b0f-acf1-766180c257cd",
+      "movieTitle": "Brazzers Exxtra - 2016-08-18 - Road Head",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 160
+    },
+    {
+      "foreignId": "231effd4-bb00-4753-b432-4686ea0ba4ef",
+      "movieTitle": "Brazzers Exxtra - 2016-08-22 - Office 4-Play: Intern Edition",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 161
+    },
+    {
+      "foreignId": "59fdd7a5-5710-45d5-bcbd-9f0c3070f5fa",
+      "movieTitle": "Brazzers Exxtra - 2016-08-27 - Wonder Woman: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 162
+    },
+    {
+      "foreignId": "420d37ab-075a-4fde-ba8f-d37a01c3b276",
+      "movieTitle": "Brazzers Exxtra - 2016-08-30 - Our Babysitter's Butt: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 163
+    },
+    {
+      "foreignId": "a06c993a-b41d-4feb-bae8-d9579434ea08",
+      "movieTitle": "Brazzers Exxtra - 2016-08-31 - Here Kitty Kitty!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 164
+    },
+    {
+      "foreignId": "f8cb9e76-c028-4bea-8ba9-036f96c4c8f3",
+      "movieTitle": "Brazzers Exxtra - 2016-09-07 - S Is For Squirt",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 165
+    },
+    {
+      "foreignId": "a139afbb-be53-4480-8535-7d194513d1d1",
+      "movieTitle": "Brazzers Exxtra - 2016-09-09 - Licking Locked Up",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 166
+    },
+    {
+      "foreignId": "50464a78-2573-40ab-8500-a7cd9913b98d",
+      "movieTitle": "Brazzers Exxtra - 2016-09-11 - Nikki's Blind Taste Test",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 167
+    },
+    {
+      "foreignId": "73fdb691-40a2-491f-8830-3636ff2d68e6",
+      "movieTitle": "Brazzers Exxtra - 2016-09-15 - Extra Amenities",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 168
+    },
+    {
+      "foreignId": "deb0d89f-bdf8-4f5b-a69d-b41192a16869",
+      "movieTitle": "Brazzers Exxtra - 2016-09-18 - Cock for Cox",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 169
+    },
+    {
+      "foreignId": "b2161368-b9f5-4f36-aa48-26d0e704df42",
+      "movieTitle": "Brazzers Exxtra - 2016-09-23 - Mantequilla Bay Bay!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 170
+    },
+    {
+      "foreignId": "6469d8a1-7404-4f95-a075-0320d219f4bc",
+      "movieTitle": "Brazzers Exxtra - 2016-09-25 - ZZ Lemonade: Charlotte Cross",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 171
+    },
+    {
+      "foreignId": "0093c521-c0ee-40af-a076-11c831fbab4d",
+      "movieTitle": "Brazzers Exxtra - 2016-09-29 - My Stepsister The Gamer",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 172
+    },
+    {
+      "foreignId": "49fd4ec1-3446-44a8-9fa7-73fe147859ee",
+      "movieTitle": "Brazzers Exxtra - 2016-10-01 - Maid To Nurture",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 173
+    },
+    {
+      "foreignId": "f3399cea-d9fc-4449-9f88-715ad1a724b2",
+      "movieTitle": "Brazzers Exxtra - 2016-10-02 - ZZ Lemonade: Kristina Rose",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 174
+    },
+    {
+      "foreignId": "d0b91598-1bb6-40e2-9ae4-d997e19ab356",
+      "movieTitle": "Brazzers Exxtra - 2016-10-03 - She Wants My Dragon Balls! (XXX Parody)",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 175
+    },
+    {
+      "foreignId": "de53ca86-802b-44be-8dd5-ed4823f79a3c",
+      "movieTitle": "Brazzers Exxtra - 2016-10-07 - The Joys of DJing",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 176
+    },
+    {
+      "foreignId": "3a7f25f4-e92e-4c1c-b696-9ae6fd35ea55",
+      "movieTitle": "Brazzers Exxtra - 2016-10-11 - Trapped And Fucked",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 177
+    },
+    {
+      "foreignId": "f8f909c6-21ba-4d63-83cd-d8b8b58aa448",
+      "movieTitle": "Brazzers Exxtra - 2016-10-16 - Cuffed And Fucked",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 178
+    },
+    {
+      "foreignId": "2ea76d34-a1a6-4ff8-a2d2-d00e97c2f6ac",
+      "movieTitle": "Brazzers Exxtra - 2016-10-27 - Open For Business",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 179
+    },
+    {
+      "foreignId": "8276295a-c349-48d3-b044-0b5b9d55df87",
+      "movieTitle": "Brazzers Exxtra - 2016-10-29 - Trick And Treat",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 180
+    },
+    {
+      "foreignId": "0ea512fc-9a4a-4c9c-b427-4f19f2e3e266",
+      "movieTitle": "Brazzers Exxtra - 2016-10-31 - Vampirella: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 181
+    },
+    {
+      "foreignId": "683d2fab-edcf-43b3-8556-4f41ef35d9c3",
+      "movieTitle": "Brazzers Exxtra - 2016-11-08 - The Easiest Test",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 182
+    },
+    {
+      "foreignId": "e8befcbc-e470-41a5-b9ee-b2bda5932454",
+      "movieTitle": "Brazzers Exxtra - 2016-11-13 - Danny D: Life On The Road (XXX Parody)",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 183
+    },
+    {
+      "foreignId": "226c7905-a95b-4691-8d11-85e666e65d77",
+      "movieTitle": "Brazzers Exxtra - 2016-11-27 - Pumpkin Spice Slut",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 184
+    },
+    {
+      "foreignId": "66f54804-72fc-4c76-b405-2095aa634131",
+      "movieTitle": "Brazzers Exxtra - 2016-11-28 - Chasing That Big D",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 185
+    },
+    {
+      "foreignId": "0440df77-b3f4-4dc6-93f0-a278713a9b8c",
+      "movieTitle": "Brazzers Exxtra - 2016-11-29 - Dirty Bride",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 186
+    },
+    {
+      "foreignId": "044b7527-18bb-444e-99bf-c7fd4a2b3256",
+      "movieTitle": "Brazzers Exxtra - 2016-12-06 - Full Service Station: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 187
+    },
+    {
+      "foreignId": "c05341e4-3d42-4105-9f60-f23d4d0387c7",
+      "movieTitle": "Brazzers Exxtra - 2016-12-08 - The Mechanic",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 188
+    },
+    {
+      "foreignId": "a06312f3-6b1f-49a4-a330-7aa7296d20d0",
+      "movieTitle": "Brazzers Exxtra - 2016-12-12 - Personal Trainers: Session 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 189
+    },
+    {
+      "foreignId": "0b663fa1-81d8-48dc-9f40-7b728d9124b2",
+      "movieTitle": "Brazzers Exxtra - 2016-12-14 - Hardcore High Notes",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 190
+    },
+    {
+      "foreignId": "7fef8104-16f3-4f5a-8265-427887eca588",
+      "movieTitle": "Brazzers Exxtra - 2016-12-16 - Personal Trainers: Session 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 191
+    },
+    {
+      "foreignId": "cb9c7d1d-a603-4b64-8318-25aa7a27cd38",
+      "movieTitle": "Brazzers Exxtra - 2016-12-16 - Life Assistant Doll",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 192
+    },
+    {
+      "foreignId": "9bb91b4a-c792-4df2-9924-a2d6bca4ca73",
+      "movieTitle": "Brazzers Exxtra - 2016-12-27 - You Can Cream On Me",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 193
+    },
+    {
+      "foreignId": "100504a9-958a-4f8a-a87d-00fb3d010f72",
+      "movieTitle": "Brazzers Exxtra - 2016-12-31 - New Years Sleaze",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 194
+    },
+    {
+      "foreignId": "9fb1e113-4915-4db4-a829-d89dc35872ff",
+      "movieTitle": "Brazzers Exxtra - 2017-01-01 - Power Rack: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 195
+    },
+    {
+      "foreignId": "544aeae6-233f-4c02-948d-6b795dbfe27b",
+      "movieTitle": "Brazzers Exxtra - 2017-01-03 - Personal Trainers: Session 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 196
+    },
+    {
+      "foreignId": "f4eff52e-f635-427e-96e7-3e9b7840d2c6",
+      "movieTitle": "Brazzers Exxtra - 2017-01-14 - Yoga Freaks: Episode Seven",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 197
+    },
+    {
+      "foreignId": "bb9a7dab-6c6b-4a5d-a4ff-56fb21ee36b9",
+      "movieTitle": "Brazzers Exxtra - 2017-01-31 - When The Food Truck Is A Rockin'...",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 198
+    },
+    {
+      "foreignId": "af289949-47b4-44ae-8b01-d286f806c88c",
+      "movieTitle": "Brazzers Exxtra - 2017-02-05 - Superbang My Ass!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 199
+    },
+    {
+      "foreignId": "e642a298-32ac-46a6-8063-5c0e12830d92",
+      "movieTitle": "Brazzers Exxtra - 2017-02-06 - Don't Touch Her 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 200
+    },
+    {
+      "foreignId": "153dfd4f-694c-4693-85b7-83aa4a0e23a6",
+      "movieTitle": "Brazzers Exxtra - 2017-02-07 - Slut Hotel: Part 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 201
+    },
+    {
+      "foreignId": "6e197bf3-414f-4f04-bc05-5b7fd7808e53",
+      "movieTitle": "Brazzers Exxtra - 2017-02-08 - Metal Rear Solid: The Phantom Peen (A XXX Parody)",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 202
+    },
+    {
+      "foreignId": "86dcc506-9889-45f2-88a7-42f46b0301be",
+      "movieTitle": "Brazzers Exxtra - 2017-02-18 - Good Things Cum in Small and Big Packages",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 203
+    },
+    {
+      "foreignId": "c282975a-e8e5-4f48-99aa-24056c0ae4e9",
+      "movieTitle": "Brazzers Exxtra - 2017-02-21 - Blowing On Some Other Guy's Dice",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 204
+    },
+    {
+      "foreignId": "1544f975-30ca-4ddc-99e4-07a9227b6ea8",
+      "movieTitle": "Brazzers Exxtra - 2017-02-22 - Otaku Orgasm",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 205
+    },
+    {
+      "foreignId": "0777921d-b9a4-4f24-bb78-130ff2b5093c",
+      "movieTitle": "Brazzers Exxtra - 2017-02-26 - The Lumbersexual",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 206
+    },
+    {
+      "foreignId": "6293ff8b-f848-444b-9868-c30d09e29dec",
+      "movieTitle": "Brazzers Exxtra - 2017-03-01 - Stream Creaming",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 207
+    },
+    {
+      "foreignId": "e8635460-cb5c-4878-b09c-c80eadf89215",
+      "movieTitle": "Brazzers Exxtra - 2017-03-04 - The Ass On Adriana",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 208
+    },
+    {
+      "foreignId": "0aa82c92-e2cf-4aed-8c18-bf312bd6f3bf",
+      "movieTitle": "Brazzers Exxtra - 2017-03-07 - Don't Touch Her 4",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 209
+    },
+    {
+      "foreignId": "7e94b44c-8e5c-485b-ab7a-4cee5a2a7d19",
+      "movieTitle": "Brazzers Exxtra - 2017-03-19 - If The Dick Fits: Part 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 210
+    },
+    {
+      "foreignId": "fa2e33e7-56b6-42c6-b658-98d28ad083da",
+      "movieTitle": "Brazzers Exxtra - 2017-03-23 - If The Dick Fits: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 211
+    },
+    {
+      "foreignId": "3225ff96-5083-47b1-abeb-b7e3b5002d75",
+      "movieTitle": "Brazzers Exxtra - 2017-03-24 - Girth In Her Shell: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 212
+    },
+    {
+      "foreignId": "b048f28d-3083-4782-902a-e491ae1608f2",
+      "movieTitle": "Brazzers Exxtra - 2017-03-25 - Valentina's Ass Is A Work Of Art",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 213
+    },
+    {
+      "foreignId": "09223116-2c22-4e3f-a24b-7b1957c3d2bf",
+      "movieTitle": "Brazzers Exxtra - 2017-04-05 - Don't Bring Your Sister Around Me",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 214
+    },
+    {
+      "foreignId": "a1cdfbc9-e409-449c-b22e-d503943aed1b",
+      "movieTitle": "Brazzers Exxtra - 2017-04-09 - Jade Screams for Ice Cream",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 215
+    },
+    {
+      "foreignId": "895044ff-e8fe-4049-adc5-0c48afa42b05",
+      "movieTitle": "Brazzers Exxtra - 2017-05-03 - Ride Service",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 216
+    },
+    {
+      "foreignId": "a64e013b-b6f6-4921-9e3c-15d299e21a83",
+      "movieTitle": "Brazzers Exxtra - 2017-05-08 - Gamer Heaven",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 217
+    },
+    {
+      "foreignId": "29a5af34-ff3a-4a45-bedc-0a866f453fad",
+      "movieTitle": "Brazzers Exxtra - 2017-05-10 - Fuck Romance",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 218
+    },
+    {
+      "foreignId": "a13666d6-2a00-42f5-8e46-eb69a671c492",
+      "movieTitle": "Brazzers Exxtra - 2017-05-10 - Morricunt vs. Dr. Poon - A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 219
+    },
+    {
+      "foreignId": "f6d1db84-b341-416c-be5d-0e97234992ee",
+      "movieTitle": "Brazzers Exxtra - 2017-05-12 - The Kitchen Helper",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 220
+    },
+    {
+      "foreignId": "f0d5df71-c132-4c68-b575-09b945ea1bbf",
+      "movieTitle": "Brazzers Exxtra - 2017-05-15 - Pool Club Newcummer",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 221
+    },
+    {
+      "foreignId": "5a29ba02-281c-435f-92a2-865b39a2a60c",
+      "movieTitle": "Brazzers Exxtra - 2017-05-20 - Affair On The Air",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 222
+    },
+    {
+      "foreignId": "5ed145b5-3cb2-4386-856d-e379df9c83db",
+      "movieTitle": "Brazzers Exxtra - 2017-05-22 - The Slutty Chef",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 223
+    },
+    {
+      "foreignId": "3263c2ba-c401-4fda-a07e-92743674047e",
+      "movieTitle": "Brazzers Exxtra - 2017-05-23 - The Perfect Maid 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 224
+    },
+    {
+      "foreignId": "1d92aeb2-28e0-4aa2-aa44-4e68bb1f6c9e",
+      "movieTitle": "Brazzers Exxtra - 2017-05-26 - The Blind Date",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 225
+    },
+    {
+      "foreignId": "6c2ad64c-8147-4fc7-b6d2-8e612bf7006c",
+      "movieTitle": "Brazzers Exxtra - 2017-05-29 - When Lana's Home Alone...",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 226
+    },
+    {
+      "foreignId": "39a5bef5-5136-4484-a2da-b0b931d970a3",
+      "movieTitle": "Brazzers Exxtra - 2017-06-03 - BabeZZ Watch: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 227
+    },
+    {
+      "foreignId": "5ebb60a9-32a0-4a15-82af-785eadcc37b8",
+      "movieTitle": "Brazzers Exxtra - 2017-06-04 - The House Christening",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 228
+    },
+    {
+      "foreignId": "65d82bbb-2f7d-43f9-a991-52f2f98f2939",
+      "movieTitle": "Brazzers Exxtra - 2017-06-06 - Cum Competition",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 229
+    },
+    {
+      "foreignId": "152bf512-6bcd-4c16-9c37-32adb68cc959",
+      "movieTitle": "Brazzers Exxtra - 2017-06-07 - Doggy Door",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 230
+    },
+    {
+      "foreignId": "568c5c19-76a9-418a-9241-4e9f1f6c783f",
+      "movieTitle": "Brazzers Exxtra - 2017-06-21 - Eating Her Peach",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 231
+    },
+    {
+      "foreignId": "81290dd6-dd64-43e8-8c88-de4cf43a9b73",
+      "movieTitle": "Brazzers Exxtra - 2017-06-22 - Bloodthirsty Biker Babes: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 232
+    },
+    {
+      "foreignId": "2604b006-e6d7-43b9-aece-e7f342dfe34d",
+      "movieTitle": "Brazzers Exxtra - 2017-06-24 - I Can Do Anal Though...",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 233
+    },
+    {
+      "foreignId": "5117649c-4f50-4b0c-b28c-68c747ccfb49",
+      "movieTitle": "Brazzers Exxtra - 2017-07-04 - Squirt Fight",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 234
+    },
+    {
+      "foreignId": "560d7bc8-ddc5-4a83-b4f0-eff2c8473886",
+      "movieTitle": "Brazzers Exxtra - 2017-07-06 - A Daring First Date",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 235
+    },
+    {
+      "foreignId": "45d5abbe-72cf-480f-a4b5-838f8199a79d",
+      "movieTitle": "Brazzers Exxtra - 2017-07-11 - Teasing The Teaser",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 236
+    },
+    {
+      "foreignId": "9a2ce810-06d0-4b56-b836-6cf4c753f6f9",
+      "movieTitle": "Brazzers Exxtra - 2017-07-11 - Spin This!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 237
+    },
+    {
+      "foreignId": "8ecbb321-b40a-47e0-98fa-618c9a0bc55a",
+      "movieTitle": "Brazzers Exxtra - 2017-07-12 - A Big Load",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 238
+    },
+    {
+      "foreignId": "b6dc3b2d-bf09-4c04-8e4c-12c5a774fe62",
+      "movieTitle": "Brazzers Exxtra - 2017-07-23 - Return Of Ivy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 239
+    },
+    {
+      "foreignId": "84052d30-b46c-4eef-8067-7762aab14fc0",
+      "movieTitle": "Brazzers Exxtra - 2017-08-01 - In The Lap Of Luxury",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 240
+    },
+    {
+      "foreignId": "e611d089-9e1f-4227-841f-323fa4954822",
+      "movieTitle": "Brazzers Exxtra - 2017-08-09 - The Allure of Azure",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 241
+    },
+    {
+      "foreignId": "4610f6a6-11ad-4cf4-9580-9d2266b11663",
+      "movieTitle": "Brazzers Exxtra - 2017-08-14 - 1 800 Phone Sex: Line 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 242
+    },
+    {
+      "foreignId": "fd98a71c-065d-4de4-ab9e-bd5859bc18aa",
+      "movieTitle": "Brazzers Exxtra - 2017-08-15 - 1 800 Phone Sex: Line 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 243
+    },
+    {
+      "foreignId": "6b119308-1b5c-4f0a-bfd4-dde09894fa80",
+      "movieTitle": "Brazzers Exxtra - 2017-08-16 - 1 800 Phone Sex: Line 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 244
+    },
+    {
+      "foreignId": "4cb8a14a-5590-4593-8832-51927c5e962f",
+      "movieTitle": "Brazzers Exxtra - 2017-08-17 - 1 800 Phone Sex: Line 4",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 245
+    },
+    {
+      "foreignId": "9b1307c9-bb18-4e5c-b85e-4e6b4f99269e",
+      "movieTitle": "Brazzers Exxtra - 2017-08-17 - Cops and Knobbers",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 246
+    },
+    {
+      "foreignId": "992d802a-9026-4aa2-9d1f-5c4fab22651b",
+      "movieTitle": "Brazzers Exxtra - 2017-08-19 - Ice Cream, You Cream",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 247
+    },
+    {
+      "foreignId": "769a542a-e57f-4975-a36d-c5c6fcf6ea39",
+      "movieTitle": "Brazzers Exxtra - 2017-08-20 - The Daily Special",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 248
+    },
+    {
+      "foreignId": "8fd03bf1-2bb1-46b9-b1f8-f26ef84c6355",
+      "movieTitle": "Brazzers Exxtra - 2017-08-22 - Swipe the Slate Clean: Part One",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 249
+    },
+    {
+      "foreignId": "04903305-3a61-448f-98dd-9dc9607ad34a",
+      "movieTitle": "Brazzers Exxtra - 2017-08-23 - Deeper In The Housekeeper",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 250
+    },
+    {
+      "foreignId": "e188bf74-7db0-48b1-8853-3a13e15f32b9",
+      "movieTitle": "Brazzers Exxtra - 2017-08-25 - Swipe the Slate Clean: Part Two",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 251
+    },
+    {
+      "foreignId": "3245f976-d30f-45f7-a695-72063aae5273",
+      "movieTitle": "Brazzers Exxtra - 2017-08-29 - Off The Rack",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 252
+    },
+    {
+      "foreignId": "c53cbd2f-298e-4d74-bac8-2ff6df1124dc",
+      "movieTitle": "Brazzers Exxtra - 2017-08-31 - Mystery Tape: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 253
+    },
+    {
+      "foreignId": "d5ab56be-9b35-4ce9-99e8-62db685d034c",
+      "movieTitle": "Brazzers Exxtra - 2017-09-01 - Swipe the Slate Clean: Part Three",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 254
+    },
+    {
+      "foreignId": "8933fad9-bc26-4426-ada5-a0c8a121d226",
+      "movieTitle": "Brazzers Exxtra - 2017-09-03 - Fucking The Busker",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 255
+    },
+    {
+      "foreignId": "b46aa374-89a3-43c9-b2de-34a4fcd67e7e",
+      "movieTitle": "Brazzers Exxtra - 2017-09-15 - School Slut",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 256
+    },
+    {
+      "foreignId": "a30817d2-55e1-41e3-a34f-c83d598d537b",
+      "movieTitle": "Brazzers Exxtra - 2017-09-17 - Paint Job",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 257
+    },
+    {
+      "foreignId": "9ad63864-9faa-48c4-b25f-5f3e07174a48",
+      "movieTitle": "Brazzers Exxtra - 2017-09-19 - The Bang Ring: Part 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 258
+    },
+    {
+      "foreignId": "6285aa7f-885c-471c-9e0b-0031fd485716",
+      "movieTitle": "Brazzers Exxtra - 2017-09-20 - Tasting The Chef",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 259
+    },
+    {
+      "foreignId": "b4a71722-b85a-4ee3-8e08-c1baa187d833",
+      "movieTitle": "Brazzers Exxtra - 2017-09-21 - A Goo Fucking",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 260
+    },
+    {
+      "foreignId": "92707aa5-b308-4116-a0be-a691d28cc4d9",
+      "movieTitle": "Brazzers Exxtra - 2017-09-22 - The Roaring, Whoring 20s",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 261
+    },
+    {
+      "foreignId": "953552a3-f7a7-4bb1-9ebd-7acf18a5a207",
+      "movieTitle": "Brazzers Exxtra - 2017-09-24 - What's Your Fantasy?",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 262
+    },
+    {
+      "foreignId": "4454d4c7-3556-49f7-9d92-079d9cbe6570",
+      "movieTitle": "Brazzers Exxtra - 2017-09-30 - Private Dick",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 263
+    },
+    {
+      "foreignId": "e3753997-0f68-4e1b-8fa8-7be3908e3ce6",
+      "movieTitle": "Brazzers Exxtra - 2017-10-02 - Cocktoberfest",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 264
+    },
+    {
+      "foreignId": "ce62c654-f58f-4e85-9a1d-3578fda6d864",
+      "movieTitle": "Brazzers Exxtra - 2017-10-03 - In Tents Fucking: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 265
+    },
+    {
+      "foreignId": "f10e9f11-9478-4126-bbb2-24a7a441c8c1",
+      "movieTitle": "Brazzers Exxtra - 2017-10-04 - Brazzers House 2: Unseen Moments",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 266
+    },
+    {
+      "foreignId": "a2bcefb6-3477-4a39-b54e-2bdd1bb7c172",
+      "movieTitle": "Brazzers Exxtra - 2017-10-07 - Pussy Tax",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 267
+    },
+    {
+      "foreignId": "f8e44173-f13e-46eb-8f65-3d49d6828ff6",
+      "movieTitle": "Brazzers Exxtra - 2017-10-08 - The Mischievous Maid",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 268
+    },
+    {
+      "foreignId": "078fd58a-ce2e-47f9-b2a2-6f314a28109e",
+      "movieTitle": "Brazzers Exxtra - 2017-10-12 - Wife Coach",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 269
+    },
+    {
+      "foreignId": "a5c5481f-4fdd-4e65-b663-86a9931d6583",
+      "movieTitle": "Brazzers Exxtra - 2017-10-12 - The Siren's Cry",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 270
+    },
+    {
+      "foreignId": "e51abac1-4ed4-4f56-bfcb-9ec8086b52c7",
+      "movieTitle": "Brazzers Exxtra - 2017-10-14 - Pussy Call",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 271
+    },
+    {
+      "foreignId": "06a9b916-2079-4443-b608-27196f111a0e",
+      "movieTitle": "Brazzers Exxtra - 2017-10-19 - Put Her To The Test",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 272
+    },
+    {
+      "foreignId": "9d7d4d2c-641e-4afd-bfd4-115962d51702",
+      "movieTitle": "Brazzers Exxtra - 2017-10-25 - Pick and Choose",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 273
+    },
+    {
+      "foreignId": "bda6a234-76cc-403e-b003-0cda678777b0",
+      "movieTitle": "Brazzers Exxtra - 2017-10-29 - Tasting The Trophy Wife",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 274
+    },
+    {
+      "foreignId": "24b809e0-13d6-4eea-ba83-0b4d5139b3bb",
+      "movieTitle": "Brazzers Exxtra - 2017-10-31 - The Fuckening",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 275
+    },
+    {
+      "foreignId": "275e4da6-69fb-40fb-beaf-cbaa5c98fd59",
+      "movieTitle": "Brazzers Exxtra - 2017-11-02 - It Puts the Lotion on the Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 276
+    },
+    {
+      "foreignId": "7ad614f2-febf-4d7b-9957-ad4e6eefd014",
+      "movieTitle": "Brazzers Exxtra - 2017-11-06 - Pick and Choose 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 277
+    },
+    {
+      "foreignId": "2d8ad796-1a7c-4feb-8f69-aaade3a6c83a",
+      "movieTitle": "Brazzers Exxtra - 2017-11-10 - Playing With Fire",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 278
+    },
+    {
+      "foreignId": "6d9998b7-6264-46ec-a939-850b4baba352",
+      "movieTitle": "Brazzers Exxtra - 2017-11-20 - Whore-O-Scoping",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 279
+    },
+    {
+      "foreignId": "0255bf8c-5ebe-4cd0-8d72-27c1c4e88cbc",
+      "movieTitle": "Brazzers Exxtra - 2017-11-22 - Follow Me",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 280
+    },
+    {
+      "foreignId": "4b4b3e3b-646b-4dda-8838-ff23cddc51b8",
+      "movieTitle": "Brazzers Exxtra - 2017-11-22 - Stocks and Bonds-age",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 281
+    },
+    {
+      "foreignId": "8bbac4af-9933-4d9d-9431-91f8936db7eb",
+      "movieTitle": "Brazzers Exxtra - 2017-11-24 - The Trophy Husband",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 282
+    },
+    {
+      "foreignId": "ba738e51-8ab2-4d86-bac0-e8b21468ce7f",
+      "movieTitle": "Brazzers Exxtra - 2017-11-24 - My Wife's Trainer",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 283
+    },
+    {
+      "foreignId": "80e1ae42-0147-47a1-b395-abfa396a1624",
+      "movieTitle": "Brazzers Exxtra - 2017-12-09 - Fixing For A Fuck",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 284
+    },
+    {
+      "foreignId": "17d23a1a-171f-40b3-9211-69c1ef51abaf",
+      "movieTitle": "Brazzers Exxtra - 2017-12-11 - Virtual Ramming",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 285
+    },
+    {
+      "foreignId": "da467313-ecb1-4c3f-b0df-578955dfa394",
+      "movieTitle": "Brazzers Exxtra - 2017-12-15 - Disco Dicking",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 286
+    },
+    {
+      "foreignId": "6b16ea27-ab4d-4d46-ac29-c2a192cea86a",
+      "movieTitle": "Brazzers Exxtra - 2017-12-19 - Slipping Between Sisters",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 287
+    },
+    {
+      "foreignId": "5e188d7a-643a-46d5-a79a-429c0ca09c23",
+      "movieTitle": "Brazzers Exxtra - 2017-12-22 - Hot Mic",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 288
+    },
+    {
+      "foreignId": "1a469e53-f07f-429a-ae94-1a34c845f53c",
+      "movieTitle": "Brazzers Exxtra - 2017-12-23 - Strip Club Surprise",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 289
+    },
+    {
+      "foreignId": "391503c2-d11f-4570-b3e6-a86e32d40e6d",
+      "movieTitle": "Brazzers Exxtra - 2017-12-26 - Roommate Wrestling",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 290
+    },
+    {
+      "foreignId": "92c9a7a8-c498-4c62-8823-a10133a75450",
+      "movieTitle": "Brazzers Exxtra - 2017-12-28 - Smoke Em Out",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 291
+    },
+    {
+      "foreignId": "290e013b-b4a0-4079-9bf3-9399b013cb2b",
+      "movieTitle": "Brazzers Exxtra - 2017-12-31 - 2017: A Look Back",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 292
+    },
+    {
+      "foreignId": "64f9442d-6404-4083-a457-4416c7a9b44f",
+      "movieTitle": "Brazzers Exxtra - 2017-12-31 - On The Sidelines, On Her Knees",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 293
+    },
+    {
+      "foreignId": "97839a93-e591-4ce3-907a-fbcef5e7d4f0",
+      "movieTitle": "Brazzers Exxtra - 2017-12-31 - I Spy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 294
+    },
+    {
+      "foreignId": "2b2ec158-ccc0-41b3-91dd-0cabb01f0a67",
+      "movieTitle": "Brazzers Exxtra - 2018-01-03 - Radiant Booty",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 295
+    },
+    {
+      "foreignId": "0e9e45a6-68b4-42ae-a067-862e887183bc",
+      "movieTitle": "Brazzers Exxtra - 2018-01-06 - Pussy Pat-Down",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 296
+    },
+    {
+      "foreignId": "73337399-5e9f-44c9-8a25-c858ff097b52",
+      "movieTitle": "Brazzers Exxtra - 2018-01-08 - Cock Hungry Cowgirl",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 297
+    },
+    {
+      "foreignId": "d123a6f1-6229-4866-ad95-8ca52d7406a4",
+      "movieTitle": "Brazzers Exxtra - 2018-01-10 - Drone Bone",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 298
+    },
+    {
+      "foreignId": "e6234eb6-2d75-4b5b-8cf5-40b16dade426",
+      "movieTitle": "Brazzers Exxtra - 2018-01-12 - Home Sweet Hoe",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 299
+    },
+    {
+      "foreignId": "dae93688-9a29-401d-8b81-f35da98c09e5",
+      "movieTitle": "Brazzers Exxtra - 2018-01-14 - What Wifey Wants",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 300
+    },
+    {
+      "foreignId": "1ba2e583-55cc-42a7-9995-52fbf9f2fd20",
+      "movieTitle": "Brazzers Exxtra - 2018-01-25 - 1 800 Phone Sex: Line 5",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 301
+    },
+    {
+      "foreignId": "b7481b66-c9f2-4104-8508-d2801e3c66d1",
+      "movieTitle": "Brazzers Exxtra - 2018-01-26 - 1 800 Phone Sex: Line 6",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 302
+    },
+    {
+      "foreignId": "386da32a-ec18-4086-8640-8af1ad618227",
+      "movieTitle": "Brazzers Exxtra - 2018-01-27 - 1 800 Phone Sex: Line 7",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 303
+    },
+    {
+      "foreignId": "af417c1e-8035-4605-bc8c-77943fea2d9e",
+      "movieTitle": "Brazzers Exxtra - 2018-01-28 - 1 800 Phone Sex: Line 8",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 304
+    },
+    {
+      "foreignId": "434e471b-2825-4361-98e1-2f3fe00e23f4",
+      "movieTitle": "Brazzers Exxtra - 2018-01-30 - Chock-Full Of Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 305
+    },
+    {
+      "foreignId": "87124b19-7bc9-402d-83b0-5888bd494e35",
+      "movieTitle": "Brazzers Exxtra - 2018-02-01 - Sensory Deprivation",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 306
+    },
+    {
+      "foreignId": "0839336d-3442-46bf-98a1-d086f933b654",
+      "movieTitle": "Brazzers Exxtra - 2018-02-02 - Hard Day At Work",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 307
+    },
+    {
+      "foreignId": "3f5169d4-2bd5-451e-822c-94aa26a83255",
+      "movieTitle": "Brazzers Exxtra - 2018-02-03 - How To Bake A Creampie",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 308
+    },
+    {
+      "foreignId": "ffb4226a-c2cd-486a-b02a-5634164983fa",
+      "movieTitle": "Brazzers Exxtra - 2018-02-05 - A-Mature Magic",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 309
+    },
+    {
+      "foreignId": "7070641e-ab80-4944-8ad4-d2e3a7990965",
+      "movieTitle": "Brazzers Exxtra - 2018-02-10 - Catch Of The Day",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 310
+    },
+    {
+      "foreignId": "814a335e-22a3-4e3c-a9a2-ccbe0242eee9",
+      "movieTitle": "Brazzers Exxtra - 2018-02-13 - My Slutty Valentine: Part 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 311
+    },
+    {
+      "foreignId": "16babcf6-7397-4a9b-84ae-b90e7821f793",
+      "movieTitle": "Brazzers Exxtra - 2018-02-14 - My Slutty Valentine: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 312
+    },
+    {
+      "foreignId": "931934b8-81cc-4b46-a1f2-0ff5f25a17af",
+      "movieTitle": "Brazzers Exxtra - 2018-02-15 - Teasing Toes",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 313
+    },
+    {
+      "foreignId": "e361c7a5-eab8-48bf-a1c5-6b953d5e5509",
+      "movieTitle": "Brazzers Exxtra - 2018-03-03 - Happy Hour",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 314
+    },
+    {
+      "foreignId": "32636cae-57f1-47a3-bb64-1737f338b91e",
+      "movieTitle": "Brazzers Exxtra - 2018-03-09 - Escándalo!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 315
+    },
+    {
+      "foreignId": "9383a845-be3d-42e0-9dbc-a6a6c1e3c366",
+      "movieTitle": "Brazzers Exxtra - 2018-03-13 - Milfs Grab Back",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 316
+    },
+    {
+      "foreignId": "39c859c5-9b3b-4b81-9d8e-9944843db956",
+      "movieTitle": "Brazzers Exxtra - 2018-03-14 - The Foreman Is A Whore, Man",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 317
+    },
+    {
+      "foreignId": "965b94bd-8d1d-4eb8-8712-04f3500e1ed5",
+      "movieTitle": "Brazzers Exxtra - 2018-03-19 - Stripper Lessons",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 318
+    },
+    {
+      "foreignId": "8fd970fa-f05f-4eb3-84d8-82ce79f51ca6",
+      "movieTitle": "Brazzers Exxtra - 2018-03-21 - Plump As A Peach",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 319
+    },
+    {
+      "foreignId": "055a9436-996d-473d-b049-478b5640d614",
+      "movieTitle": "Brazzers Exxtra - 2018-03-30 - League of Pornstars: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 320
+    },
+    {
+      "foreignId": "943262ea-3e60-4e3d-aa12-98e781b222c7",
+      "movieTitle": "Brazzers Exxtra - 2018-04-02 - Ramming The Reporter",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 321
+    },
+    {
+      "foreignId": "68a06974-3494-4c2d-8235-159e6fa2fc0d",
+      "movieTitle": "Brazzers Exxtra - 2018-04-05 - That Warm And Fuzzy Feeling",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 322
+    },
+    {
+      "foreignId": "c3adcb97-5d95-4935-82a0-6fcf406353ad",
+      "movieTitle": "Brazzers Exxtra - 2018-04-06 - The Size Queen",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 323
+    },
+    {
+      "foreignId": "27aef693-6844-4492-aced-de25262b1ac4",
+      "movieTitle": "Brazzers Exxtra - 2018-04-09 - Lela Commissions A Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 324
+    },
+    {
+      "foreignId": "7e3b80b9-704e-4fd7-9b6a-36fab9fb7fba",
+      "movieTitle": "Brazzers Exxtra - 2018-04-12 - Strictly Hardcore",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 325
+    },
+    {
+      "foreignId": "13d59390-0f9c-43ff-b5cd-bab8fa42ff3a",
+      "movieTitle": "Brazzers Exxtra - 2018-04-13 - Monique's Wicked Web",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 326
+    },
+    {
+      "foreignId": "f17f145f-598b-491d-9ff4-80badcd7a81a",
+      "movieTitle": "Brazzers Exxtra - 2018-04-16 - I Dream Of Gina",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 327
+    },
+    {
+      "foreignId": "1c9a9e7b-4abc-4c41-a0f4-578b5b9289b1",
+      "movieTitle": "Brazzers Exxtra - 2018-04-20 - Baby Batter Cakes",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 328
+    },
+    {
+      "foreignId": "c28b9d41-4bf1-4397-98dd-d1c5e2ec9289",
+      "movieTitle": "Brazzers Exxtra - 2018-04-22 - Stormy's Secret",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 329
+    },
+    {
+      "foreignId": "9bfb2c9a-4b0d-4957-8dd3-1e4b5b429e52",
+      "movieTitle": "Brazzers Exxtra - 2018-04-23 - Brand New Bimbo",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 330
+    },
+    {
+      "foreignId": "9ec1e2dd-0c32-4e0a-a246-07abb42bf7e6",
+      "movieTitle": "Brazzers Exxtra - 2018-04-28 - Going In Blind",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 331
+    },
+    {
+      "foreignId": "b9f6aecf-7d9b-47f5-bb16-78c76bc358c9",
+      "movieTitle": "Brazzers Exxtra - 2018-05-03 - Tight As Tape",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 332
+    },
+    {
+      "foreignId": "bfd81e09-9aa9-4f2f-938d-cd9280d0d1d1",
+      "movieTitle": "Brazzers Exxtra - 2018-05-04 - I Like To Be Natural",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 333
+    },
+    {
+      "foreignId": "e20b31c4-4338-4941-b67f-8cfb50bf4e1d",
+      "movieTitle": "Brazzers Exxtra - 2018-05-05 - Gold Standard",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 334
+    },
+    {
+      "foreignId": "0111453c-ed99-48d1-afd9-b6e979658ee7",
+      "movieTitle": "Brazzers Exxtra - 2018-05-06 - Something Borrowed Something Blew",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 335
+    },
+    {
+      "foreignId": "691b2dee-9b2c-4972-a8cb-55fc84592e84",
+      "movieTitle": "Brazzers Exxtra - 2018-05-07 - Sacrifice My Ass",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 336
+    },
+    {
+      "foreignId": "3d55a9e6-423a-494c-8e38-ede50366eb01",
+      "movieTitle": "Brazzers Exxtra - 2018-05-08 - String Me Along",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 337
+    },
+    {
+      "foreignId": "eb116ad3-abcd-457d-b545-0a573dbbe23a",
+      "movieTitle": "Brazzers Exxtra - 2018-05-11 - You've Changed Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 338
+    },
+    {
+      "foreignId": "57b32f0c-d8f1-4cfa-8fa0-9bf68fd22ec9",
+      "movieTitle": "Brazzers Exxtra - 2018-05-14 - Fuck the Bourgeois",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 339
+    },
+    {
+      "foreignId": "45429ed6-ef22-421b-b6c3-e5b2d8847bcd",
+      "movieTitle": "Brazzers Exxtra - 2018-05-15 - Lined Up And Laid Out",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 340
+    },
+    {
+      "foreignId": "770c79db-074a-4cda-9f42-b5b9306f9f2b",
+      "movieTitle": "Brazzers Exxtra - 2018-05-17 - Mermaid Vibes",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 341
+    },
+    {
+      "foreignId": "39cc02ad-1f88-4435-868e-f7c033724b2b",
+      "movieTitle": "Brazzers Exxtra - 2018-05-18 - Cucked For Historical Accuracy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 342
+    },
+    {
+      "foreignId": "5ac7dc95-240f-497c-bd84-cc830e661ba8",
+      "movieTitle": "Brazzers Exxtra - 2018-05-21 - 1 800 Phone Sex: Line 9",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 343
+    },
+    {
+      "foreignId": "f5c93378-5e65-4d0f-a4c7-cd4149048a8c",
+      "movieTitle": "Brazzers Exxtra - 2018-05-21 - Bloodthirsty Biker Babes: Part 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 344
+    },
+    {
+      "foreignId": "73db5133-05cd-463b-ba5f-c395139fc383",
+      "movieTitle": "Brazzers Exxtra - 2018-05-22 - 1 800 Phone Sex: Line 10",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 345
+    },
+    {
+      "foreignId": "37de8141-0657-48a8-9663-e86291c586e9",
+      "movieTitle": "Brazzers Exxtra - 2018-05-23 - Noise Cumplaint",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 346
+    },
+    {
+      "foreignId": "fb71aa02-f254-48e1-bb2c-637aad2e8c3d",
+      "movieTitle": "Brazzers Exxtra - 2018-05-23 - 1 800 Phone Sex: Line 11",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 347
+    },
+    {
+      "foreignId": "27fdeafa-e4c8-4be6-bdda-cce39a4586a5",
+      "movieTitle": "Brazzers Exxtra - 2018-05-24 - 1 800 Phone Sex: Line 12",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 348
+    },
+    {
+      "foreignId": "b84fba5c-1e55-48b6-a2e1-64498466e75b",
+      "movieTitle": "Brazzers Exxtra - 2018-05-27 - Up and Cummer",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 349
+    },
+    {
+      "foreignId": "35ff680b-ded0-49b1-b1e5-20608bcb25f3",
+      "movieTitle": "Brazzers Exxtra - 2018-05-30 - Squeegee This",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 350
+    },
+    {
+      "foreignId": "be046c49-d17f-4058-8b2a-90abaeacc29e",
+      "movieTitle": "Brazzers Exxtra - 2018-05-31 - Cabin Fever",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 351
+    },
+    {
+      "foreignId": "28533680-96bc-425f-83de-bb4fd87742f9",
+      "movieTitle": "Brazzers Exxtra - 2018-06-01 - Tell Me When It's Over!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 352
+    },
+    {
+      "foreignId": "44c48197-e74c-4801-aa03-db96218bad20",
+      "movieTitle": "Brazzers Exxtra - 2018-06-01 - Nailing Like It's On Sale",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 353
+    },
+    {
+      "foreignId": "7fd527fe-6ce9-4495-97ff-f52c47bf63b9",
+      "movieTitle": "Brazzers Exxtra - 2018-06-02 - Mrs. Shea's Room Service",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 354
+    },
+    {
+      "foreignId": "54da34c9-9f4d-49dc-a04a-2365c22525c1",
+      "movieTitle": "Brazzers Exxtra - 2018-06-07 - Wedding Planning Pt. 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 355
+    },
+    {
+      "foreignId": "a034c831-49e0-46ec-94fb-ce58395d12fd",
+      "movieTitle": "Brazzers Exxtra - 2018-06-08 - Fucking Her Uncanny Valley",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 356
+    },
+    {
+      "foreignId": "5c131d96-cc9a-4065-947a-d2503ee7b77d",
+      "movieTitle": "Brazzers Exxtra - 2018-06-12 - Wedding Planning Pt. 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 357
+    },
+    {
+      "foreignId": "644952ab-2441-4a29-aaf5-6e13d101810d",
+      "movieTitle": "Brazzers Exxtra - 2018-06-13 - Pop Up Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 358
+    },
+    {
+      "foreignId": "e93fadb9-2ebd-4d31-b112-5b3e3affd428",
+      "movieTitle": "Brazzers Exxtra - 2018-06-14 - The Pageant Queen",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 359
+    },
+    {
+      "foreignId": "b474a0a2-748f-4fc1-aeff-5bf79f9155ef",
+      "movieTitle": "Brazzers Exxtra - 2018-06-15 - Brandi's Boot Camp",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 360
+    },
+    {
+      "foreignId": "41e5cfb2-0438-4ecd-9f58-eaf3869ffed6",
+      "movieTitle": "Brazzers Exxtra - 2018-06-18 - Getting Smashed",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 361
+    },
+    {
+      "foreignId": "e6401082-3658-45d7-a420-ee4aeaf8efdf",
+      "movieTitle": "Brazzers Exxtra - 2018-06-19 - ZZ Motel: Dicking The Drifter",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 362
+    },
+    {
+      "foreignId": "0f61b688-0a95-4447-bd6b-7405c258bed7",
+      "movieTitle": "Brazzers Exxtra - 2018-06-25 - Fix Your Fucking Marriage",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 363
+    },
+    {
+      "foreignId": "71e4d3c8-987d-45d3-8c7c-e36faa5a4c22",
+      "movieTitle": "Brazzers Exxtra - 2018-06-27 - Lela Pays Her Dues",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 364
+    },
+    {
+      "foreignId": "f55e7578-c962-4c5e-85eb-95558521f65c",
+      "movieTitle": "Brazzers Exxtra - 2018-06-27 - Making A Mess On The Maid",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 365
+    },
+    {
+      "foreignId": "f64b8304-365e-4446-aa68-223b0a756e41",
+      "movieTitle": "Brazzers Exxtra - 2018-06-30 - Making A Good First Impression",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 366
+    },
+    {
+      "foreignId": "41b8cf89-865f-4931-9840-2a9482c094f0",
+      "movieTitle": "Brazzers Exxtra - 2018-07-02 - The Fuckerfly Effect",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 367
+    },
+    {
+      "foreignId": "81ac931f-2688-4f57-989c-bd2a8c44a1ce",
+      "movieTitle": "Brazzers Exxtra - 2018-07-04 - Good Ol' Fashioned American Fucking",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 368
+    },
+    {
+      "foreignId": "e25bec90-6638-4aef-86fb-d7e604ddc8c5",
+      "movieTitle": "Brazzers Exxtra - 2018-07-08 - Dripping The Ball",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 369
+    },
+    {
+      "foreignId": "df9366ea-adf2-46db-98f9-fa59169eab74",
+      "movieTitle": "Brazzers Exxtra - 2018-07-09 - Sauna Seduction",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 370
+    },
+    {
+      "foreignId": "ff3a430f-67da-474e-9264-d4ec81f3412e",
+      "movieTitle": "Brazzers Exxtra - 2018-07-11 - The Mad Dr. Deville",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 371
+    },
+    {
+      "foreignId": "f2b29a7b-59c6-44eb-b169-985fa0e5655d",
+      "movieTitle": "Brazzers Exxtra - 2018-07-13 - Melt In Her Mouth",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 372
+    },
+    {
+      "foreignId": "adbff739-60c9-427c-97ba-0e5cd983e9fa",
+      "movieTitle": "Brazzers Exxtra - 2018-07-17 - Learning Breaststroke",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 373
+    },
+    {
+      "foreignId": "6f58c4e9-cc50-4824-9caa-31ed8d3828df",
+      "movieTitle": "Brazzers Exxtra - 2018-07-21 - Sexpionage",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 374
+    },
+    {
+      "foreignId": "df719c6d-2dee-4552-9c02-b505bcb56e5c",
+      "movieTitle": "Brazzers Exxtra - 2018-07-22 - Kira Finds Her Motivation",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 375
+    },
+    {
+      "foreignId": "58a35fce-4f75-4644-93f0-a8a769cbc8fd",
+      "movieTitle": "Brazzers Exxtra - 2018-07-25 - Avoiding Dicktection",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 376
+    },
+    {
+      "foreignId": "16610033-2e85-420e-b093-d5232fc28c1a",
+      "movieTitle": "Brazzers Exxtra - 2018-07-27 - Pussy Pong",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 377
+    },
+    {
+      "foreignId": "4a869169-925a-4299-a131-5194346c97cf",
+      "movieTitle": "Brazzers Exxtra - 2018-07-29 - Fucking Like Frenemies: Part 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 378
+    },
+    {
+      "foreignId": "8f89abce-4b0d-4301-8aab-e5299e4b0fab",
+      "movieTitle": "Brazzers Exxtra - 2018-07-30 - Fucking Like Frenemies: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 379
+    },
+    {
+      "foreignId": "7d2a82e4-7065-445f-a25a-036201a9108a",
+      "movieTitle": "Brazzers Exxtra - 2018-08-03 - Riley's Private Show",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 380
+    },
+    {
+      "foreignId": "5afa70f6-f788-4101-8fd5-c230e543f9ce",
+      "movieTitle": "Brazzers Exxtra - 2018-08-05 - Doing Life and Doing Your Wife",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 381
+    },
+    {
+      "foreignId": "baa57d9e-21fc-4816-b62b-3821ac4adc8c",
+      "movieTitle": "Brazzers Exxtra - 2018-08-10 - Lapping Up My Cumcicle",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 382
+    },
+    {
+      "foreignId": "e8c408e0-9d70-4984-800f-d6b35b60dcb8",
+      "movieTitle": "Brazzers Exxtra - 2018-08-11 - Organic Orgasms",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 383
+    },
+    {
+      "foreignId": "097f8ba5-9edb-40aa-aac6-1a796c965c8c",
+      "movieTitle": "Brazzers Exxtra - 2018-08-12 - Homo Sexians",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 384
+    },
+    {
+      "foreignId": "e7265ddf-586b-4f3b-b171-40efa2ce244a",
+      "movieTitle": "Brazzers Exxtra - 2018-08-13 - Resistance Band Boning",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 385
+    },
+    {
+      "foreignId": "d429b89e-ede5-4d37-9bd3-592e6f2348ce",
+      "movieTitle": "Brazzers Exxtra - 2018-08-18 - One Hour Phot-ho",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 386
+    },
+    {
+      "foreignId": "be66046e-f879-4863-979b-d2e09598106e",
+      "movieTitle": "Brazzers Exxtra - 2018-08-19 - The Dick Pic Trick",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 387
+    },
+    {
+      "foreignId": "c125a53b-56ae-4a37-a3df-cebd1041f1b0",
+      "movieTitle": "Brazzers Exxtra - 2018-08-21 - Soaking Wet Revenge",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 388
+    },
+    {
+      "foreignId": "a7a59132-492c-4ea3-b162-0aa156ae4f64",
+      "movieTitle": "Brazzers Exxtra - 2018-08-26 - Dreamy Lab Dancer",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 389
+    },
+    {
+      "foreignId": "7b71b8a6-9460-441d-ae94-99e6660828dd",
+      "movieTitle": "Brazzers Exxtra - 2018-08-28 - Cock-Calling On The Job Site",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 390
+    },
+    {
+      "foreignId": "f37ef75a-7548-4c83-a0e7-817f0d85d767",
+      "movieTitle": "Brazzers Exxtra - 2018-08-31 - Getting Her Rocks Off",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 391
+    },
+    {
+      "foreignId": "345b9cbd-351f-448e-963e-0a016f48b21c",
+      "movieTitle": "Brazzers Exxtra - 2018-09-01 - Smart Ho-me",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 392
+    },
+    {
+      "foreignId": "a4cde757-3a2f-4027-af60-7ddfdc67403f",
+      "movieTitle": "Brazzers Exxtra - 2018-09-02 - Abstract Sexpressionism",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 393
+    },
+    {
+      "foreignId": "c203a985-4a25-4e04-869d-1f496ed5a6c5",
+      "movieTitle": "Brazzers Exxtra - 2018-09-04 - Pure Indulgence",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 394
+    },
+    {
+      "foreignId": "408d1b91-3815-4734-80b3-6907031cad06",
+      "movieTitle": "Brazzers Exxtra - 2018-09-07 - Slutty Study Time",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 395
+    },
+    {
+      "foreignId": "ae1c05f1-a9e8-40e0-b727-ab08280837f4",
+      "movieTitle": "Brazzers Exxtra - 2018-09-10 - Creampie Diaries: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 396
+    },
+    {
+      "foreignId": "06ed35be-f4fd-47cc-b92b-ecd006f9bee2",
+      "movieTitle": "Brazzers Exxtra - 2018-09-11 - Creampie Diaries: Part 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 397
+    },
+    {
+      "foreignId": "3411aedc-5592-41e2-92db-bdc2d8b6d582",
+      "movieTitle": "Brazzers Exxtra - 2018-09-20 - Feel The Burn",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 398
+    },
+    {
+      "foreignId": "ea6d4083-a51a-4207-9c2d-22201500001d",
+      "movieTitle": "Brazzers Exxtra - 2018-09-24 - Oktoberfucked",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 399
+    },
+    {
+      "foreignId": "65bde607-c5e8-4c9e-ba9b-833adca02784",
+      "movieTitle": "Brazzers Exxtra - 2018-09-27 - ZZ Marathon Of Hump",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 400
+    },
+    {
+      "foreignId": "6db13de8-11c9-431c-8b82-2796535548b2",
+      "movieTitle": "Brazzers Exxtra - 2018-10-03 - Tire My Ass Out",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 401
+    },
+    {
+      "foreignId": "5599400e-e588-4ae5-8bb3-3da585de754c",
+      "movieTitle": "Brazzers Exxtra - 2018-10-05 - Fix Me A Snack",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 402
+    },
+    {
+      "foreignId": "afc2f0b2-970b-4016-b07a-7ac454024cbb",
+      "movieTitle": "Brazzers Exxtra - 2018-10-06 - Randy Roommates",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 403
+    },
+    {
+      "foreignId": "f11feb8a-1c1d-4b7a-9fd6-a9b772b3c1bc",
+      "movieTitle": "Brazzers Exxtra - 2018-10-08 - Hula Humping",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 404
+    },
+    {
+      "foreignId": "8139ccca-db21-47bd-bfb3-52cc96c36b59",
+      "movieTitle": "Brazzers Exxtra - 2018-10-10 - Lap Dance Fap",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 405
+    },
+    {
+      "foreignId": "0aa97d85-d5c1-4ea8-9e27-658cd037a164",
+      "movieTitle": "Brazzers Exxtra - 2018-10-11 - Cleaning His Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 406
+    },
+    {
+      "foreignId": "0014173d-d96b-4216-85fb-78e0dd2205bd",
+      "movieTitle": "Brazzers Exxtra - 2018-10-12 - The Shower Spy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 407
+    },
+    {
+      "foreignId": "37028701-e809-4667-8f4c-fa718d5ec6cc",
+      "movieTitle": "Brazzers Exxtra - 2018-10-16 - Dirty Double Cross",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 408
+    },
+    {
+      "foreignId": "886f072d-e59e-461d-a02f-cec421f4d355",
+      "movieTitle": "Brazzers Exxtra - 2018-10-19 - Serve and Protect That Pussy!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 409
+    },
+    {
+      "foreignId": "1c46c89f-c23c-4dd6-a544-620d4529b426",
+      "movieTitle": "Brazzers Exxtra - 2018-10-21 - Dystopian Dicking",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 410
+    },
+    {
+      "foreignId": "1e2a7efd-56f9-4f37-98be-e002c70e5fd3",
+      "movieTitle": "Brazzers Exxtra - 2018-10-22 - He Came At Night: Part 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 411
+    },
+    {
+      "foreignId": "826ec3c4-6560-4970-8ffa-6b2f8796d9f9",
+      "movieTitle": "Brazzers Exxtra - 2018-10-27 - Breaking And Entering This Pussy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 412
+    },
+    {
+      "foreignId": "f9027951-4f10-477a-8df6-7245688fbca6",
+      "movieTitle": "Brazzers Exxtra - 2018-10-27 - He Came At Night: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 413
+    },
+    {
+      "foreignId": "8fb9f824-10f4-425e-bce3-137eac38c5c9",
+      "movieTitle": "Brazzers Exxtra - 2018-10-30 - Visiting Hour Plower",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 414
+    },
+    {
+      "foreignId": "73c4d5b8-5532-4b3e-a8c8-bb2d051a6c94",
+      "movieTitle": "Brazzers Exxtra - 2018-10-31 - He Came at Night: Part 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 415
+    },
+    {
+      "foreignId": "d774c19d-c21f-44c9-9ddb-3a3ecc1f6c09",
+      "movieTitle": "Brazzers Exxtra - 2018-11-03 - Fuck Your Art",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 416
+    },
+    {
+      "foreignId": "eba3eb23-58db-4694-a282-826028824644",
+      "movieTitle": "Brazzers Exxtra - 2018-11-05 - Sex With The Scarecrow",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 417
+    },
+    {
+      "foreignId": "1bd186ca-0f20-48b3-ada4-ce5c4bb639c9",
+      "movieTitle": "Brazzers Exxtra - 2018-11-08 - Dildos In The Drain Pipe",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 418
+    },
+    {
+      "foreignId": "512e4dc8-10e9-44dd-9097-8c0dfd2329e1",
+      "movieTitle": "Brazzers Exxtra - 2018-11-10 - Bench Press My Biddy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 419
+    },
+    {
+      "foreignId": "cfc4621c-0dbe-4e26-a0de-53025598545f",
+      "movieTitle": "Brazzers Exxtra - 2018-11-12 - News Ancwhores",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 420
+    },
+    {
+      "foreignId": "52f0afe0-8248-4c0a-b7c8-0c3dd7920894",
+      "movieTitle": "Brazzers Exxtra - 2018-11-13 - Backstage Bang",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 421
+    },
+    {
+      "foreignId": "ce23912b-a2ef-4aeb-b723-1f793d53f9dc",
+      "movieTitle": "Brazzers Exxtra - 2018-11-13 - What A Maid Wants",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 422
+    },
+    {
+      "foreignId": "66761fc8-44d7-4a77-9496-d5cfdbdec69e",
+      "movieTitle": "Brazzers Exxtra - 2018-11-17 - Sandy Siren Of The Skies",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 423
+    },
+    {
+      "foreignId": "fc84a608-76b0-4663-97ba-89938150ccb6",
+      "movieTitle": "Brazzers Exxtra - 2018-11-20 - Black Friday Fuckfest",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 424
+    },
+    {
+      "foreignId": "bd9d8e37-8727-486d-b7d6-779456e2b44d",
+      "movieTitle": "Brazzers Exxtra - 2018-11-23 - Say Hello to Her Little Friend",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 425
+    },
+    {
+      "foreignId": "8bd9cc72-ae85-4a80-ab50-9e7c78798fb3",
+      "movieTitle": "Brazzers Exxtra - 2018-11-25 - Leather Lust",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 426
+    },
+    {
+      "foreignId": "d1a28786-0868-4157-b7e3-59322eb9c157",
+      "movieTitle": "Brazzers Exxtra - 2018-11-26 - Lexi Gets Drenched",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 427
+    },
+    {
+      "foreignId": "5dab88f9-ed1f-492b-bbd2-7c57800a3712",
+      "movieTitle": "Brazzers Exxtra - 2018-11-28 - The Ass On Canela",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 428
+    },
+    {
+      "foreignId": "22e79adf-2f57-4baf-82e4-ed092acecf62",
+      "movieTitle": "Brazzers Exxtra - 2018-11-29 - Fuck Me By The Fire",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 429
+    },
+    {
+      "foreignId": "620d1c6c-32db-4ce3-adc9-11cd8f805bf7",
+      "movieTitle": "Brazzers Exxtra - 2018-11-30 - Caught Talking Dirty",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 430
+    },
+    {
+      "foreignId": "e380f44c-29a0-4fdd-bae9-793391febea7",
+      "movieTitle": "Brazzers Exxtra - 2018-12-02 - The Mystique Of Madison",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 431
+    },
+    {
+      "foreignId": "e0ebcd21-b17c-40e7-9ba5-1a99b322e6ee",
+      "movieTitle": "Brazzers Exxtra - 2018-12-06 - A Little Something Extra",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 432
+    },
+    {
+      "foreignId": "e9752cdd-bb54-4031-a5e7-4e7e07ab8285",
+      "movieTitle": "Brazzers Exxtra - 2018-12-08 - Make Yourself Free-Useful",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 433
+    },
+    {
+      "foreignId": "c3467c0a-81b3-41a1-a04e-c685be2aee54",
+      "movieTitle": "Brazzers Exxtra - 2018-12-09 - I Fucking Love Art",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 434
+    },
+    {
+      "foreignId": "4580c225-83a2-4bf5-ac42-9fa671456175",
+      "movieTitle": "Brazzers Exxtra - 2018-12-11 - Head To Toe Perfection",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 435
+    },
+    {
+      "foreignId": "823e7aff-a6e0-4079-83e0-b758a82ec8af",
+      "movieTitle": "Brazzers Exxtra - 2018-12-12 - I See Sex In Your Future",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 436
+    },
+    {
+      "foreignId": "b2d60d74-0802-40c0-98ed-6568693ca3f1",
+      "movieTitle": "Brazzers Exxtra - 2018-12-13 - Wanted Fucked Or Alive: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 437
+    },
+    {
+      "foreignId": "e2c0192c-d44b-4acf-8043-a913eb13e27b",
+      "movieTitle": "Brazzers Exxtra - 2018-12-14 - Neighborly Love: Motorbunny Edition",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 438
+    },
+    {
+      "foreignId": "ea047895-a54a-4e93-9628-b8d6a421ee48",
+      "movieTitle": "Brazzers Exxtra - 2018-12-21 - Glow In The Dark Dicking",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 439
+    },
+    {
+      "foreignId": "0890a991-a92c-4711-ae81-5c7828a9e952",
+      "movieTitle": "Brazzers Exxtra - 2018-12-22 - Fuck Christmas Part 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 440
+    },
+    {
+      "foreignId": "3650e831-0db8-4d81-81e8-a87967262b55",
+      "movieTitle": "Brazzers Exxtra - 2018-12-23 - Fuck Christmas Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 441
+    },
+    {
+      "foreignId": "582c1cfb-f596-4cda-a09f-710ac7a58149",
+      "movieTitle": "Brazzers Exxtra - 2018-12-24 - Fuck Christmas Part 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 442
+    },
+    {
+      "foreignId": "aed3defd-9fc6-428e-ab87-95a81f8c55b3",
+      "movieTitle": "Brazzers Exxtra - 2018-12-24 - The Mannequin & the Security Guard",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 443
+    },
+    {
+      "foreignId": "81757d01-e14c-4d57-a965-07719bb3bde1",
+      "movieTitle": "Brazzers Exxtra - 2018-12-25 - Fuck Christmas Part 4",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 444
+    },
+    {
+      "foreignId": "0a5af9a0-3f3b-4eb0-a6f3-1636f7827bb5",
+      "movieTitle": "Brazzers Exxtra - 2018-12-28 - Shower Her With Stockings",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 445
+    },
+    {
+      "foreignId": "f20488db-87e0-4015-a1a3-6473ce39f115",
+      "movieTitle": "Brazzers Exxtra - 2018-12-31 - Squirting In The New Year",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 446
+    },
+    {
+      "foreignId": "a133409a-2caa-4e9c-a412-27d1e5e5620b",
+      "movieTitle": "Brazzers Exxtra - 2019-01-01 - The Greatest Gift Of All",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 447
+    },
+    {
+      "foreignId": "b44f98d8-f382-4356-ab18-5070c29caaa6",
+      "movieTitle": "Brazzers Exxtra - 2019-01-01 - My Not So Prude Best Friend Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 448
+    },
+    {
+      "foreignId": "8708d0be-5cf7-4cac-8fae-9de898d21c37",
+      "movieTitle": "Brazzers Exxtra - 2019-01-02 - Can You Help My Mom?",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 449
+    },
+    {
+      "foreignId": "aaa3d080-9b7a-4c1b-b5eb-3de6f82bb3ed",
+      "movieTitle": "Brazzers Exxtra - 2019-01-04 - Mall Cop Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 450
+    },
+    {
+      "foreignId": "dee71fd1-709a-4071-b177-510e57dd7cc7",
+      "movieTitle": "Brazzers Exxtra - 2019-01-05 - Renaissance Fair Fuck",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 451
+    },
+    {
+      "foreignId": "3ccdbbfb-5ae0-48b6-9e41-315c02b116da",
+      "movieTitle": "Brazzers Exxtra - 2019-01-13 - Get Bent",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 452
+    },
+    {
+      "foreignId": "1a5a3013-cdc9-47dd-8629-d051de3bad43",
+      "movieTitle": "Brazzers Exxtra - 2019-01-16 - Anonymous Attraction",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 453
+    },
+    {
+      "foreignId": "7f355c4c-4966-4c5f-a1ed-bac6ec36c813",
+      "movieTitle": "Brazzers Exxtra - 2019-01-21 - Sensual Seduction",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 454
+    },
+    {
+      "foreignId": "83f66c0b-f8f6-4335-a68b-729c4ae26b14",
+      "movieTitle": "Brazzers Exxtra - 2019-01-27 - Drywall, Wet Pussy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 455
+    },
+    {
+      "foreignId": "615d25bc-c848-48d2-927a-7beb4a512b14",
+      "movieTitle": "Brazzers Exxtra - 2019-01-29 - Presto! This Wand Is Magic",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 456
+    },
+    {
+      "foreignId": "87b1c22d-4437-447b-ae2e-88f7cdb5fad9",
+      "movieTitle": "Brazzers Exxtra - 2019-02-04 - Sneaking In The Back Door",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 457
+    },
+    {
+      "foreignId": "c47b61ae-21f4-44d7-b680-eacd4cf5d976",
+      "movieTitle": "Brazzers Exxtra - 2019-02-05 - Tarot Dick",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 458
+    },
+    {
+      "foreignId": "cf17d411-1ec3-4f89-862e-a35041a3b89d",
+      "movieTitle": "Brazzers Exxtra - 2019-02-06 - Cock Blocked By Mom",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 459
+    },
+    {
+      "foreignId": "fd4ed68b-a229-47b8-816d-145556af970c",
+      "movieTitle": "Brazzers Exxtra - 2019-02-07 - ZZ Improv: Sex, And...",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 460
+    },
+    {
+      "foreignId": "2d2e8f16-1d33-47ed-bcc3-753f1ddcf1bc",
+      "movieTitle": "Brazzers Exxtra - 2019-02-09 - From The Streets To The Sheets",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 461
+    },
+    {
+      "foreignId": "7519d7a3-7769-4f5c-915f-e2aca37a1bd9",
+      "movieTitle": "Brazzers Exxtra - 2019-02-13 - Cum Angel",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 462
+    },
+    {
+      "foreignId": "46d850ba-3370-45f2-a56d-fdf9e00b8a7d",
+      "movieTitle": "Brazzers Exxtra - 2019-02-16 - All That Glitters Is Lela",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 463
+    },
+    {
+      "foreignId": "9ed1df46-0f06-48d7-ae9d-e0996d70cf42",
+      "movieTitle": "Brazzers Exxtra - 2019-02-17 - Titillating Treachery",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 464
+    },
+    {
+      "foreignId": "d1bb5c98-2c1c-4a0c-9dc2-ab1aa3e83160",
+      "movieTitle": "Brazzers Exxtra - 2019-02-23 - Shower Head",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 465
+    },
+    {
+      "foreignId": "fc9234c8-4970-4c84-96a0-29161f770712",
+      "movieTitle": "Brazzers Exxtra - 2019-02-25 - Dream Cheater",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 466
+    },
+    {
+      "foreignId": "ee9cb543-a454-4777-891b-b187c9a4b98e",
+      "movieTitle": "Brazzers Exxtra - 2019-02-27 - Wish Upon A Dildo",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 467
+    },
+    {
+      "foreignId": "35ef3ffb-e15d-4e1b-818b-1e43868f4617",
+      "movieTitle": "Brazzers Exxtra - 2019-03-15 - Lounging For Sex",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 468
+    },
+    {
+      "foreignId": "45114724-90e2-43b1-9c9b-bc3aa54dccd6",
+      "movieTitle": "Brazzers Exxtra - 2019-03-16 - Baby's Gone Buck!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 469
+    },
+    {
+      "foreignId": "8ffd7473-ddeb-4b8f-816d-71990a06662c",
+      "movieTitle": "Brazzers Exxtra - 2019-03-18 - The Boy Toy Deluxe",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 470
+    },
+    {
+      "foreignId": "386efa52-5dd3-4e80-a082-9e026e0d6a10",
+      "movieTitle": "Brazzers Exxtra - 2019-03-23 - She's So Scandalous!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 471
+    },
+    {
+      "foreignId": "727fb9e1-03ac-4156-bc77-92efe70620a5",
+      "movieTitle": "Brazzers Exxtra - 2019-03-26 - The Package",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 472
+    },
+    {
+      "foreignId": "27c8b919-db60-46f4-9469-00e38eda2c23",
+      "movieTitle": "Brazzers Exxtra - 2019-03-28 - The Dildo Prince",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 473
+    },
+    {
+      "foreignId": "23afc4a4-02a2-4b0e-908b-7f8935cdb0f2",
+      "movieTitle": "Brazzers Exxtra - 2019-03-29 - Virile Voyeur",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 474
+    },
+    {
+      "foreignId": "0465e75e-0def-44ba-b5be-29c9a97cad92",
+      "movieTitle": "Brazzers Exxtra - 2019-03-30 - Laying A Hand On Lela",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 475
+    },
+    {
+      "foreignId": "ac2e9372-d308-44c2-ad49-6e2b8b9a9c46",
+      "movieTitle": "Brazzers Exxtra - 2019-04-02 - Meeting His Horny Monster: A XXX Parody",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 476
+    },
+    {
+      "foreignId": "81721e19-f38f-45f8-ba9a-062895b02f1b",
+      "movieTitle": "Brazzers Exxtra - 2019-04-05 - Extreme Anal-ytics",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 477
+    },
+    {
+      "foreignId": "cf5fe743-4c36-4e3a-a3f8-d26f4cba36ec",
+      "movieTitle": "Brazzers Exxtra - 2019-04-11 - Blonde And Bubbly",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 478
+    },
+    {
+      "foreignId": "8d8837e9-43d1-4bee-95de-c98b0fe60a3f",
+      "movieTitle": "Brazzers Exxtra - 2019-04-12 - Carmen's Footjob Fetish",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 479
+    },
+    {
+      "foreignId": "a42b399d-50b6-4dc4-9fb6-754578bed160",
+      "movieTitle": "Brazzers Exxtra - 2019-04-13 - Is He Gonna Cheat Again?",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 480
+    },
+    {
+      "foreignId": "4d74c81f-60b6-4392-bbd9-41e409d3c480",
+      "movieTitle": "Brazzers Exxtra - 2019-04-19 - Cuff Me And Fuck Me",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 481
+    },
+    {
+      "foreignId": "773fcd28-7fd4-4508-b670-150903d8536c",
+      "movieTitle": "Brazzers Exxtra - 2019-04-21 - Bad Bunny",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 482
+    },
+    {
+      "foreignId": "5f8603a5-37ed-44ff-b3d3-aabc1765471e",
+      "movieTitle": "Brazzers Exxtra - 2019-04-24 - Sun's Out, Tits Out",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 483
+    },
+    {
+      "foreignId": "87b458c7-0c8e-4bea-94db-314319afe53d",
+      "movieTitle": "Brazzers Exxtra - 2019-04-26 - Yoga Freaks: Episode Eleven",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 484
+    },
+    {
+      "foreignId": "179c7687-1451-4549-a6ee-d470be3d2336",
+      "movieTitle": "Brazzers Exxtra - 2019-05-03 - Sluts Scared Straight",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 485
+    },
+    {
+      "foreignId": "790f6fec-b82c-4bc3-981c-c0317eb37a52",
+      "movieTitle": "Brazzers Exxtra - 2019-05-04 - Hot Day For A Tan",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 486
+    },
+    {
+      "foreignId": "92dd7ac4-7174-4f11-9d0a-12b09d920337",
+      "movieTitle": "Brazzers Exxtra - 2019-05-04 - Let's See If It Fits",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 487
+    },
+    {
+      "foreignId": "9b49d7cf-949b-4a17-8228-42f868502387",
+      "movieTitle": "Brazzers Exxtra - 2019-05-06 - This Could Be The End",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 488
+    },
+    {
+      "foreignId": "e18ce1f5-e12e-4ac4-af6e-48e8fc549113",
+      "movieTitle": "Brazzers Exxtra - 2019-05-09 - The Getaway: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 489
+    },
+    {
+      "foreignId": "7795e658-2025-4708-a1f6-c1f558ce0682",
+      "movieTitle": "Brazzers Exxtra - 2019-05-10 - I Don't Know Her",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 490
+    },
+    {
+      "foreignId": "a7cf35ec-7db1-4e4d-93bd-3904afbbd929",
+      "movieTitle": "Brazzers Exxtra - 2019-05-14 - Happy Masturbation Month!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 491
+    },
+    {
+      "foreignId": "9a910aad-8bba-46fa-849d-c465b85bda9c",
+      "movieTitle": "Brazzers Exxtra - 2019-05-16 - Penetrate My Pantyhose",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 492
+    },
+    {
+      "foreignId": "0ed693c8-9dbd-402d-9c59-63c6d6ee882e",
+      "movieTitle": "Brazzers Exxtra - 2019-05-17 - Necronomicock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 493
+    },
+    {
+      "foreignId": "08840af7-b286-48db-adc1-182a6139b4dc",
+      "movieTitle": "Brazzers Exxtra - 2019-05-20 - Hooked On Her Booty",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 494
+    },
+    {
+      "foreignId": "5bf84635-ebe0-426f-a9f0-a52fdb15689c",
+      "movieTitle": "Brazzers Exxtra - 2019-05-20 - Cum Thru",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 495
+    },
+    {
+      "foreignId": "e48f695e-96d1-4eff-a2c2-4b79fd7ecbba",
+      "movieTitle": "Brazzers Exxtra - 2019-05-21 - A Family Affair: The Reunion Part 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 496
+    },
+    {
+      "foreignId": "34b5284d-3958-4b97-a03a-3bb8b49ffed7",
+      "movieTitle": "Brazzers Exxtra - 2019-05-22 - She'll Steele Your Heart",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 497
+    },
+    {
+      "foreignId": "11e2afe4-e5d7-478b-a219-8bc6dac36005",
+      "movieTitle": "Brazzers Exxtra - 2019-05-23 - Lisa Ann's Lover",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 498
+    },
+    {
+      "foreignId": "66cdb0af-7258-49dd-97b9-58a79537d1d5",
+      "movieTitle": "Brazzers Exxtra - 2019-05-24 - Creative Juices",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 499
+    },
+    {
+      "foreignId": "3a0d0ce0-e53c-4b94-8c8e-7f8c7c075312",
+      "movieTitle": "Brazzers Exxtra - 2019-05-25 - A Family Affair: The Reunion Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 500
+    },
+    {
+      "foreignId": "849cefbf-d2fd-4e89-9604-fb96f675d699",
+      "movieTitle": "Brazzers Exxtra - 2019-05-26 - I Thought I Was The Criminal",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 501
+    },
+    {
+      "foreignId": "0c08cfa0-a05e-476a-8819-9fffe349c15b",
+      "movieTitle": "Brazzers Exxtra - 2019-05-28 - Tits Out And Toned",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 502
+    },
+    {
+      "foreignId": "5418e787-7894-4c5d-a9f3-e62eca7e58d6",
+      "movieTitle": "Brazzers Exxtra - 2019-05-29 - A Family Affair: The Reunion Part 3",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 503
+    },
+    {
+      "foreignId": "9cdf5d43-1b9f-4b8d-a1c0-61ffb255a64a",
+      "movieTitle": "Brazzers Exxtra - 2019-05-31 - Hosed Up, Ho's Down",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 504
+    },
+    {
+      "foreignId": "b78e1e75-2fe7-40d8-bdfe-135a23dcc759",
+      "movieTitle": "Brazzers Exxtra - 2019-06-01 - Deep Stretching",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 505
+    },
+    {
+      "foreignId": "d5a8b9f3-9c7f-46ae-8cda-b40ac9e90c9a",
+      "movieTitle": "Brazzers Exxtra - 2019-06-03 - V Is For Vigilante",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 506
+    },
+    {
+      "foreignId": "49d854ef-7b46-4b80-980c-8459e4192214",
+      "movieTitle": "Brazzers Exxtra - 2019-06-05 - Katana Works It",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 507
+    },
+    {
+      "foreignId": "c2dd34d8-bf4d-447e-81a6-29ba474aa3f1",
+      "movieTitle": "Brazzers Exxtra - 2019-06-09 - Jumping Jumbos",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 508
+    },
+    {
+      "foreignId": "ad122302-b96f-4cb6-9a18-cec09492f6e9",
+      "movieTitle": "Brazzers Exxtra - 2019-06-10 - She's Not What She Seems: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 509
+    },
+    {
+      "foreignId": "34110708-a127-41ca-9b7d-8fdacba33611",
+      "movieTitle": "Brazzers Exxtra - 2019-06-14 - Caught Up In Abella",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 510
+    },
+    {
+      "foreignId": "5f3a7ea4-c831-474d-91df-1ac07f245772",
+      "movieTitle": "Brazzers Exxtra - 2019-06-15 - Hardcore Nanny",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 511
+    },
+    {
+      "foreignId": "78ce7a39-b3c1-4310-922b-c24a4a34eac6",
+      "movieTitle": "Brazzers Exxtra - 2019-06-17 - Bad To The Granny Bone",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 512
+    },
+    {
+      "foreignId": "7c6dbaca-11a0-4f9c-bf7a-8c69e768d293",
+      "movieTitle": "Brazzers Exxtra - 2019-06-18 - Private Pool Party",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 513
+    },
+    {
+      "foreignId": "e7ba0c58-2607-496e-921d-7b506f91441e",
+      "movieTitle": "Brazzers Exxtra - 2019-06-21 - Poolside Affair",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 514
+    },
+    {
+      "foreignId": "e47110ad-e91a-4129-94ff-9b9d90497f0f",
+      "movieTitle": "Brazzers Exxtra - 2019-06-27 - The Perfect Host",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 515
+    },
+    {
+      "foreignId": "7a31705d-d37c-4876-9bb8-027db780b249",
+      "movieTitle": "Brazzers Exxtra - 2019-06-29 - Bubble Beauty",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 516
+    },
+    {
+      "foreignId": "588e9408-fe14-4ba8-9c22-434bdaba415d",
+      "movieTitle": "Brazzers Exxtra - 2019-06-30 - Hot & Horny Homewreckers",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 517
+    },
+    {
+      "foreignId": "3d2beb2d-74de-41e3-a3de-3eb3a9e52c30",
+      "movieTitle": "Brazzers Exxtra - 2019-07-02 - Pounded By The Pool",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 518
+    },
+    {
+      "foreignId": "5eb9d1c2-9b40-43e7-b358-060eef263dc1",
+      "movieTitle": "Brazzers Exxtra - 2019-07-04 - Independance Lay",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 519
+    },
+    {
+      "foreignId": "77d1c328-644b-4161-b404-53939d397d7b",
+      "movieTitle": "Brazzers Exxtra - 2019-07-04 - Kinky Convention",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 520
+    },
+    {
+      "foreignId": "8aa31f56-d03f-4ea9-8036-976e317d1bfe",
+      "movieTitle": "Brazzers Exxtra - 2019-07-05 - My Dirty Little Secret",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 521
+    },
+    {
+      "foreignId": "1264f08e-fd55-4688-ba53-18886f6922fc",
+      "movieTitle": "Brazzers Exxtra - 2019-07-07 - Bridgette By The Pool",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 522
+    },
+    {
+      "foreignId": "753cc053-b9ee-42ff-98b0-5956837f0f9c",
+      "movieTitle": "Brazzers Exxtra - 2019-07-09 - The Bangin' Bridesmaid",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 523
+    },
+    {
+      "foreignId": "33f263fc-c178-459f-a692-2764df0b9b9d",
+      "movieTitle": "Brazzers Exxtra - 2019-07-13 - If It's Going To Be That Kind Of Party...",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 524
+    },
+    {
+      "foreignId": "13207ada-b798-4e4e-9bf7-dc2aa9a8822d",
+      "movieTitle": "Brazzers Exxtra - 2019-07-16 - X Marks The Spot",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 525
+    },
+    {
+      "foreignId": "6d8e68e4-6b23-405e-b25a-14b5fbcf5727",
+      "movieTitle": "Brazzers Exxtra - 2019-07-16 - Tap Her Tactically",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 526
+    },
+    {
+      "foreignId": "5d5c1e32-6ff4-4029-9ce9-343560f74859",
+      "movieTitle": "Brazzers Exxtra - 2019-07-19 - Build A Babe",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 527
+    },
+    {
+      "foreignId": "b5cf25e8-76c9-4d1a-880e-1f7cb44d78d3",
+      "movieTitle": "Brazzers Exxtra - 2019-07-19 - Red Hot Yoga",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 528
+    },
+    {
+      "foreignId": "c20ec33a-81cf-43f3-9e3c-9c53be80da58",
+      "movieTitle": "Brazzers Exxtra - 2019-07-21 - All Eyes On Kendra",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 529
+    },
+    {
+      "foreignId": "05ac129b-4d9a-4b09-a9fe-85dd3f6ab8ab",
+      "movieTitle": "Brazzers Exxtra - 2019-07-22 - Fucking Season In The Backcountry",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 530
+    },
+    {
+      "foreignId": "fce7b3b8-924b-490b-8b9b-12049c089dd1",
+      "movieTitle": "Brazzers Exxtra - 2019-07-24 - The Dommes Next Door: Part 1",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 531
+    },
+    {
+      "foreignId": "c91cce8f-bbba-4f3d-8665-7933270cc5a0",
+      "movieTitle": "Brazzers Exxtra - 2019-07-28 - Making Megan Moan",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 532
+    },
+    {
+      "foreignId": "f83c5e2a-af52-49e2-aca0-ec0ae6a2f927",
+      "movieTitle": "Brazzers Exxtra - 2019-07-28 - The Dommes Next Door: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 533
+    },
+    {
+      "foreignId": "187ea807-b20c-49c6-9226-dc95917d6b30",
+      "movieTitle": "Brazzers Exxtra - 2019-07-30 - The Lusting Librarian",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 534
+    },
+    {
+      "foreignId": "f6b7837a-7331-40e6-84f6-5dae8bfa5c8f",
+      "movieTitle": "Brazzers Exxtra - 2019-07-31 - For Your Pleasure",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 535
+    },
+    {
+      "foreignId": "92921f19-6a4d-4d1e-bdbb-ed1a22c34447",
+      "movieTitle": "Brazzers Exxtra - 2019-08-02 - Push It To The Limit",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 536
+    },
+    {
+      "foreignId": "9aac4a73-7a7c-4b56-99cb-5bf786abfa7b",
+      "movieTitle": "Brazzers Exxtra - 2019-08-03 - Overcum",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 537
+    },
+    {
+      "foreignId": "d86491eb-16b9-4979-bb4f-4df48496c8e3",
+      "movieTitle": "Brazzers Exxtra - 2019-08-06 - Spoiled Rotten",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 538
+    },
+    {
+      "foreignId": "ddfec509-b2d7-4c29-874d-e2786ed1cc99",
+      "movieTitle": "Brazzers Exxtra - 2019-08-06 - Pixel Whip Strip",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 539
+    },
+    {
+      "foreignId": "e6d87e4b-e23a-49bb-a133-6adb11805323",
+      "movieTitle": "Brazzers Exxtra - 2019-08-07 - Blown Through The Roof",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 540
+    },
+    {
+      "foreignId": "486aff60-9290-4a99-9558-52e085448260",
+      "movieTitle": "Brazzers Exxtra - 2019-08-10 - Done With Duty Sex",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 541
+    },
+    {
+      "foreignId": "2276cba8-4cc0-432c-9cd1-698138ca0b46",
+      "movieTitle": "Brazzers Exxtra - 2019-08-11 - Dancing Dirty",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 542
+    },
+    {
+      "foreignId": "6107824d-4839-456c-855c-f0bd134654a8",
+      "movieTitle": "Brazzers Exxtra - 2019-08-12 - Bowling For The Bachelor",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 543
+    },
+    {
+      "foreignId": "6055eee1-5c2b-4a2e-ab3d-940ee9150e6b",
+      "movieTitle": "Brazzers Exxtra - 2019-08-13 - Putting The D In Divorce",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 544
+    },
+    {
+      "foreignId": "9b2a3a58-dc0c-4db2-b220-f3cb534631a4",
+      "movieTitle": "Brazzers Exxtra - 2019-08-14 - Seeing Double",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 545
+    },
+    {
+      "foreignId": "ac69d2f3-5923-40b7-8093-565bd8d3ced0",
+      "movieTitle": "Brazzers Exxtra - 2019-08-16 - Getting Ahead",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 546
+    },
+    {
+      "foreignId": "66a14f1f-ec29-4ac9-a7a2-51c74a2b38da",
+      "movieTitle": "Brazzers Exxtra - 2019-08-17 - Cum Thru 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 547
+    },
+    {
+      "foreignId": "c9c2e87c-ee10-4018-a951-18d8a7c5ef78",
+      "movieTitle": "Brazzers Exxtra - 2019-08-17 - Let's Make A Deal",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 548
+    },
+    {
+      "foreignId": "b7fadeb7-4e11-4ec6-b931-d3065b3f5020",
+      "movieTitle": "Brazzers Exxtra - 2019-08-18 - Fucking His Way Into The U.S.A",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 549
+    },
+    {
+      "foreignId": "364c7216-e7bc-45e1-a723-a3106dc95c7d",
+      "movieTitle": "Brazzers Exxtra - 2019-08-19 - Wet And Wild",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 550
+    },
+    {
+      "foreignId": "bc93e5a8-fa68-4ba8-8d47-843223c28c14",
+      "movieTitle": "Brazzers Exxtra - 2019-08-20 - Spa Day At Home",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 551
+    },
+    {
+      "foreignId": "cf7afb92-27f6-47f6-a158-49a7ef6a821a",
+      "movieTitle": "Brazzers Exxtra - 2019-08-21 - Desert Desires",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 552
+    },
+    {
+      "foreignId": "fff6e73c-7861-4deb-87e0-1f5cf6d3129a",
+      "movieTitle": "Brazzers Exxtra - 2019-08-22 - Julie's Seductive Yoga",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 553
+    },
+    {
+      "foreignId": "4539385d-dd7e-46b0-9b7a-78a5889dd437",
+      "movieTitle": "Brazzers Exxtra - 2019-08-25 - If You Grow It, They Will Cum",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 554
+    },
+    {
+      "foreignId": "394394bf-d54f-4e3f-bc93-07cd17718562",
+      "movieTitle": "Brazzers Exxtra - 2019-08-26 - Fucked Out Of House & Home: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 555
+    },
+    {
+      "foreignId": "4ec67c9b-95cb-4423-b1f8-616ab893ce11",
+      "movieTitle": "Brazzers Exxtra - 2019-08-27 - Tasting Her First Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 556
+    },
+    {
+      "foreignId": "f6b09c4e-9cad-44dd-b5ad-9a05a7134872",
+      "movieTitle": "Brazzers Exxtra - 2019-08-27 - Cecilia's Sensual Encounter",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 557
+    },
+    {
+      "foreignId": "94da66f2-4751-4070-b51e-79024143a05c",
+      "movieTitle": "Brazzers Exxtra - 2019-08-28 - Praise The DJ",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 558
+    },
+    {
+      "foreignId": "c81d49f7-33d3-45e2-83c7-b5508a7e27d5",
+      "movieTitle": "Brazzers Exxtra - 2019-08-29 - You Agreed To This",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 559
+    },
+    {
+      "foreignId": "13cd8da9-e2f1-4e7c-b6bb-d286d226b0d9",
+      "movieTitle": "Brazzers Exxtra - 2019-09-01 - Disciplined Dicking",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 560
+    },
+    {
+      "foreignId": "d7081eef-aa10-4350-bef8-a1821fa0f0a8",
+      "movieTitle": "Brazzers Exxtra - 2019-09-04 - Stuffing Her Ballot Box",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 561
+    },
+    {
+      "foreignId": "536b86ef-02bd-4261-91fa-79368d720b39",
+      "movieTitle": "Brazzers Exxtra - 2019-09-07 - Bed And Fuckfest",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 562
+    },
+    {
+      "foreignId": "e8595221-0ef6-4609-b6bf-6924cc24de92",
+      "movieTitle": "Brazzers Exxtra - 2019-09-09 - What's Your Fantasy?",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 563
+    },
+    {
+      "foreignId": "0d4fad8c-5835-4e80-817d-63c1be202f8c",
+      "movieTitle": "Brazzers Exxtra - 2019-09-10 - Make Every Sloppy Second Count",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 564
+    },
+    {
+      "foreignId": "598aae2d-a219-4fed-8990-0137a92a9877",
+      "movieTitle": "Brazzers Exxtra - 2019-09-12 - Healthy Cumpetition",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 565
+    },
+    {
+      "foreignId": "8b3bcab8-9552-44d8-8b4a-03debe0de4bf",
+      "movieTitle": "Brazzers Exxtra - 2019-09-12 - Nude To The Neighborhood",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 566
+    },
+    {
+      "foreignId": "0d17809d-0b7b-4e5e-8d00-5a987c2d3fa4",
+      "movieTitle": "Brazzers Exxtra - 2019-09-16 - This One Is Just Right",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 567
+    },
+    {
+      "foreignId": "bbe45533-67bc-43d9-b99c-37b5ea705fc1",
+      "movieTitle": "Brazzers Exxtra - 2019-09-18 - Lights, CockCam, Action!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 568
+    },
+    {
+      "foreignId": "82ff4e6d-ea7a-4a57-8560-6decf66f7a96",
+      "movieTitle": "Brazzers Exxtra - 2019-09-19 - Crime Scene Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 569
+    },
+    {
+      "foreignId": "b1de49e4-be9f-451b-8ab5-6225c3c9e0a1",
+      "movieTitle": "Brazzers Exxtra - 2019-09-23 - Sucking Off My Sister's Man",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 570
+    },
+    {
+      "foreignId": "daa013c6-5237-4d63-aa54-19c3f52bd787",
+      "movieTitle": "Brazzers Exxtra - 2019-09-25 - It's A Sausage Fest",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 571
+    },
+    {
+      "foreignId": "adb22523-083f-46bc-ab0d-0e642e26a8fd",
+      "movieTitle": "Brazzers Exxtra - 2019-09-26 - What Goes Around Cums Around",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 572
+    },
+    {
+      "foreignId": "f861ecad-afb2-4333-ae8d-8f9e88b06b21",
+      "movieTitle": "Brazzers Exxtra - 2019-09-27 - Twice The Fun",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 573
+    },
+    {
+      "foreignId": "87038607-1d68-4f65-8e45-d7217e03f793",
+      "movieTitle": "Brazzers Exxtra - 2019-09-28 - Pornstar Of My Dreams",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 574
+    },
+    {
+      "foreignId": "a2244fd6-fa79-48cf-8416-b6cce85ef77f",
+      "movieTitle": "Brazzers Exxtra - 2019-09-29 - Free For All Fuck",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 575
+    },
+    {
+      "foreignId": "923b9dda-c5d3-48dd-b285-b002a78f4e84",
+      "movieTitle": "Brazzers Exxtra - 2019-10-02 - Blowing The Landlord's Load",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 576
+    },
+    {
+      "foreignId": "417ca663-8a10-43fe-b1cc-9dbb8c6acff4",
+      "movieTitle": "Brazzers Exxtra - 2019-10-05 - Secret Roommate",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 577
+    },
+    {
+      "foreignId": "8b1aae25-7aa3-4b99-951a-c28037372074",
+      "movieTitle": "Brazzers Exxtra - 2019-10-06 - Demi Works Out A Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 578
+    },
+    {
+      "foreignId": "05c200ab-46ae-41fa-845f-a11bcf5bac5d",
+      "movieTitle": "Brazzers Exxtra - 2019-10-07 - Let's All Fuck In The Lobby",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 579
+    },
+    {
+      "foreignId": "8636b359-2bd4-47ff-b2e6-6d5dd029ee66",
+      "movieTitle": "Brazzers Exxtra - 2019-10-08 - Party For One",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 580
+    },
+    {
+      "foreignId": "c7d4ba33-2018-4fcb-8701-8c783bd6da32",
+      "movieTitle": "Brazzers Exxtra - 2019-10-09 - Prime Suspect Pounding",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 581
+    },
+    {
+      "foreignId": "0728dace-41b3-4dda-87c9-c7eacfdf4572",
+      "movieTitle": "Brazzers Exxtra - 2019-10-11 - Dirty Double Dare",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 582
+    },
+    {
+      "foreignId": "825b5dc3-cdc7-40f9-bf67-429a9a15b816",
+      "movieTitle": "Brazzers Exxtra - 2019-10-12 - Stroking The Guard's Post",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 583
+    },
+    {
+      "foreignId": "8e1b3111-455e-47de-a31b-1d2b9bddd90b",
+      "movieTitle": "Brazzers Exxtra - 2019-10-15 - Strike A Pose",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 584
+    },
+    {
+      "foreignId": "3ccdc80d-82de-4cac-802b-02ef7c6b11da",
+      "movieTitle": "Brazzers Exxtra - 2019-10-16 - I'll Fuck Who I Want!",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 585
+    },
+    {
+      "foreignId": "709ded17-36fe-4740-8401-40fe95291c95",
+      "movieTitle": "Brazzers Exxtra - 2019-10-21 - Indecent Promotion",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 586
+    },
+    {
+      "foreignId": "d430284f-8f1d-4e10-a80a-8efc3c89ba09",
+      "movieTitle": "Brazzers Exxtra - 2019-10-23 - Mary Jean's Balloons",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 587
+    },
+    {
+      "foreignId": "1aa7ef03-c425-471b-8eb6-c591d14cf1e5",
+      "movieTitle": "Brazzers Exxtra - 2019-10-24 - Disciplining Their Sugar Daddy",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 588
+    },
+    {
+      "foreignId": "606fb0d7-7c64-47ad-b2a0-f22b69b97f41",
+      "movieTitle": "Brazzers Exxtra - 2019-10-25 - Phone Bone",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 589
+    },
+    {
+      "foreignId": "bff522d0-8a85-4b56-b677-3198768eeba6",
+      "movieTitle": "Brazzers Exxtra - 2019-10-27 - MILF Witches: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 590
+    },
+    {
+      "foreignId": "a52d9209-040c-49a1-8447-0c59ece605ff",
+      "movieTitle": "Brazzers Exxtra - 2019-10-28 - Feels Good To Be Bad",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 591
+    },
+    {
+      "foreignId": "ab84023f-b668-4513-9057-a2580a549332",
+      "movieTitle": "Brazzers Exxtra - 2019-10-28 - Cross-Training For Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 592
+    },
+    {
+      "foreignId": "ff20ad3c-906a-4d2c-b1a1-f81f231a51ec",
+      "movieTitle": "Brazzers Exxtra - 2019-10-30 - Creeping In Her Crypt",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 593
+    },
+    {
+      "foreignId": "abbe3d05-cb77-454b-a4ba-cb8563ee03de",
+      "movieTitle": "Brazzers Exxtra - 2019-10-31 - The Devil Inside",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 594
+    },
+    {
+      "foreignId": "9942adfa-1bdf-486c-8371-93a5fa5301e3",
+      "movieTitle": "Brazzers Exxtra - 2019-11-01 - The Maid's Dirty Secret",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 595
+    },
+    {
+      "foreignId": "df96e513-de20-45c9-b6bf-1f20c16f1db4",
+      "movieTitle": "Brazzers Exxtra - 2019-11-01 - You Don't Need A Cock: Part 2",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 596
+    },
+    {
+      "foreignId": "476f816a-1a3e-423c-8acb-7e5ffc274a1d",
+      "movieTitle": "Brazzers Exxtra - 2019-11-02 - Gabriela is Your Girlfriend",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 597
+    },
+    {
+      "foreignId": "1c4fd9ef-56ab-442b-99d9-280dc68af4cf",
+      "movieTitle": "Brazzers Exxtra - 2019-11-03 - Getting Her Fill",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 598
+    },
+    {
+      "foreignId": "24c88dc5-5d05-4de5-a3bc-d34c44c3e71a",
+      "movieTitle": "Brazzers Exxtra - 2019-11-04 - The Fuck Off",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 599
+    },
+    {
+      "foreignId": "04d044cf-d6a4-45b6-a49a-08d9c0040e8e",
+      "movieTitle": "Brazzers Exxtra - 2019-11-05 - The Assistant's Affair",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 600
+    }
+  ],
+  "stashIdResponse": [
+    {
+      "foreignId": "6e98a08b-c904-4f71-b45c-598d522d0ed9",
+      "movieTitle": "Adult Time x Vixen - 2020-06-10 - Angela White Fucks A HUGE Cock",
+      "type": "scene",
+      "reason": "studioAfterDate",
+      "id": 1
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+import { describe, expect, it } from "vitest";
+
+import { runCovers, runOver } from "./missingRunLogic";
+import { createMissingStore } from "./missingStore";
+
+const STUDIO = { kind: "studio", coveId: 7 } as const;
+const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
+
+// One card, named after its page so one landing can be told apart from another.
+const answerFor = (page: number) =>
+  ({
+    cards: [{ providerSceneId: `scene-on-page-${String(page)}` }],
+    page,
+  }) as never;
+
+describe("createMissingStore", () => {
+  it("resets what the presses claimed when a different entity mounts", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+    store.beginCardAction(STUDIO, "scene-on-page-1", "monitor");
+
+    store.mounted(OTHER_STUDIO);
+
+    expect(store.getSnapshot()).toEqual({
+      cardActions: {},
+      bulk: { kind: "atRest" },
+      running: null,
+    });
+  });
+
+  it("paints no press on a card the landed page does not carry", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    store.beginCardAction(STUDIO, "scene-on-page-2", "monitor");
+
+    expect(store.getSnapshot().cardActions).toEqual({});
+  });
+
+  it("notifies every subscriber and stops on unsubscribe", () => {
+    const store = createMissingStore();
+    let seen = 0;
+    const stop = store.subscribe(() => {
+      seen++;
+    });
+
+    store.mounted(STUDIO);
+    expect(seen).toBe(1);
+
+    stop();
+    store.landed(STUDIO, answerFor(1));
+    expect(seen).toBe(1);
+  });
+});
+
+describe("what the selection's own verb leaves behind", () => {
+  it("holds an outcome and no collection of identifiers", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+
+    store.beginBulk(STUDIO, runOver([]));
+    store.bulkSettled(STUDIO, { kind: "started", jobId: "a-job" });
+
+    const { bulk } = store.getSnapshot();
+    expect(bulk).toEqual({ kind: "started", jobId: "a-job" });
+  });
+
+  it("states the refusal a press was answered with", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+
+    store.bulkSettled(STUDIO, { kind: "refused", refusal: "notStarted" });
+
+    expect(store.getSnapshot().bulk).toEqual({ kind: "refused", refusal: "notStarted" });
+  });
+
+  it("drops what the last press produced when the page under it changes", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+    store.bulkSettled(STUDIO, { kind: "refused", refusal: "notStarted" });
+
+    store.landed(STUDIO, answerFor(2));
+
+    expect(store.getSnapshot().bulk).toEqual({ kind: "atRest" });
+  });
+
+  // The press's own answer is what the pill holds until a read lands. After that the read is the
+  // instance's own statement and the press's claim must not go on overriding it.
+  it("lets a page that has landed replace the state the last press claimed", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" } as never);
+    expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
+
+    store.landed(STUDIO, answerFor(1));
+
+    expect(store.getSnapshot().cardActions[scene].optimistic).toBeNull();
+  });
+
+  // A press still in flight has no read of its own yet, so the state it claimed is all the pill
+  // has. A page landing underneath it must not blank the card mid-press.
+  it("keeps what an unsettled press claimed when a page lands under it", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.beginCardAction(STUDIO, scene, "monitor");
+
+    store.landed(STUDIO, answerFor(1));
+
+    expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
+    expect(store.getSnapshot().cardActions[scene].inFlight).toBe("monitor");
+  });
+
+  // The pill would otherwise go back to a state that says Whisparr holds the scene, beside a line
+  // saying it holds no entry for it.
+  it("draws a search that found no entry as not added", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.beginCardAction(STUDIO, scene, "search");
+    store.cardActionSettled(STUDIO, scene, {
+      refusal: "whisparrHasNoEntryForScene",
+      state: "notAdded",
+    });
+
+    expect(store.getSnapshot().cardActions[scene].optimistic).toBe("notAdded");
+  });
+
+  it("confirms a search Whisparr took until the next press on that card", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.beginCardAction(STUDIO, scene, "search");
+    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
+    store.landed(STUDIO, answerFor(1));
+    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(true);
+
+    store.beginCardAction(STUDIO, scene, "monitor");
+    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(false);
+  });
+
+  it("confirms no search for a Monitor that took", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.beginCardAction(STUDIO, scene, "monitor");
+    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
+
+    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(false);
+  });
+
+  it("ignores an answer for an entity the reader has already left", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.mounted(OTHER_STUDIO);
+
+    store.bulkSettled(STUDIO, { kind: "started", jobId: "a-job" });
+
+    expect(store.getSnapshot().bulk).toEqual({ kind: "atRest" });
+  });
+});
+
+// Two presses in a row is the ordinary way to reach this: the first run goes on marking while the
+// reader ticks a second selection and presses again.
+describe("a completion while a second run is still going", () => {
+  const startRun = (store: ReturnType<typeof createMissingStore>, jobId: string) => {
+    store.beginBulk(STUDIO, runOver([`scene-for-${jobId}`]));
+    store.bulkSettled(STUDIO, { kind: "started", jobId });
+  };
+
+  it("leaves the second run under way when the first one ends", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    startRun(store, "job-1");
+    startRun(store, "job-2");
+
+    store.runEnded(STUDIO, "job-1");
+
+    expect(store.getSnapshot().running).not.toBeNull();
+    expect(runCovers(store.getSnapshot().running, "scene-for-job-2")).toBe(true);
+  });
+
+  it("puts the selection back at rest when the run being held ends", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    startRun(store, "job-1");
+    startRun(store, "job-2");
+
+    store.runEnded(STUDIO, "job-1");
+    store.runEnded(STUDIO, "job-2");
+
+    expect(store.getSnapshot().running).toBeNull();
+    expect(store.getSnapshot().bulk).toEqual({ kind: "atRest" });
+  });
+
+  it("changes nothing on a completion naming a job it is not holding", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    startRun(store, "job-1");
+    const before = store.getSnapshot();
+
+    store.runEnded(STUDIO, "a-job-this-browser-never-started");
+
+    expect(store.getSnapshot()).toBe(before);
+  });
+});

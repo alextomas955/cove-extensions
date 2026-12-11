@@ -47,8 +47,9 @@
       the ASP.NET Core integration is compiled against 2.x.
     -->
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.1" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
     <PackageVersion Include="Npgsql" Version="10.0.3" />
+    <PackageVersion Include="Whisparr5.Net" Version="0.1.0" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,283 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test } from "vitest";
+import { createElement } from "react";
+import { cleanup, render, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { missingCard } from "../common/lib/testMissing";
+import type { MissingCard as MissingCardView, MissingSceneState } from "../wire";
+import {
+  MISSING_DESELECT_SCENE,
+  MISSING_SELECT_SCENE,
+  STATE_MONITORED,
+  STATE_NOT_ADDED,
+  STATE_STATUS_UNKNOWN,
+  STATE_UNMONITORED,
+} from "../common/ui/copy";
+import { MissingCard } from "./MissingCard";
+import type { CardActionState } from "./missingCardLogic";
+
+const TITLE = "A Scene The Library Does Not Hold";
+const SCENE_ID = "3ac7838f-0e3f-4f19-9d2b-7c1a5b9e2f10";
+
+const SCENE = missingCard({
+  providerSceneId: SCENE_ID,
+  title: TITLE,
+  releaseDate: "2024-03-01",
+  coverUrl: "https://example.invalid/cover.jpg",
+  sceneUrl: "https://a.source.invalid/scenes/3ac7838f",
+  studioName: "A Studio",
+  description: "What the source says about it.",
+});
+
+const AT_REST: CardActionState = {
+  inFlight: null,
+  optimistic: null,
+  refusal: null,
+  failed: false,
+  searchSent: false,
+};
+
+afterEach(cleanup);
+
+function mountCard(
+  over: Partial<MissingCardView> = {},
+  props: {
+    action?: CardActionState;
+    onMonitor?: (providerSceneId: string) => void;
+    onSearch?: (providerSceneId: string) => void;
+    selected?: boolean;
+    setupReason?: string | null;
+  } = {},
+) {
+  const { container } = render(
+    createElement(MissingCard, {
+      card: { ...SCENE, ...over },
+      selected: props.selected ?? false,
+      selecting: false,
+      onToggleSelect: () => undefined,
+      action: props.action ?? AT_REST,
+      inARun: false,
+      onMonitor: props.onMonitor ?? (() => undefined),
+      onSearch: props.onSearch ?? (() => undefined),
+      setupReason: props.setupReason ?? null,
+    }),
+  );
+  return container;
+}
+
+function named(container: HTMLElement, name: string): HTMLButtonElement | null {
+  return within(container).queryByRole<HTMLButtonElement>("button", { name });
+}
+
+test("each verb names itself and the scene it acts on", () => {
+  const container = mountCard();
+
+  expect(named(container, `Monitor ${TITLE} in Whisparr`)).not.toBeNull();
+  expect(named(container, `Search Whisparr for ${TITLE}`)).not.toBeNull();
+});
+
+test("pressing a verb names this card's scene to it, and leaves the other unpressed", async () => {
+  const monitored: string[] = [];
+  const searched: string[] = [];
+  const container = mountCard(
+    {},
+    { onMonitor: (id) => monitored.push(id), onSearch: (id) => searched.push(id) },
+  );
+
+  const user = userEvent.setup();
+  await user.click(within(container).getByRole("button", { name: `Monitor ${TITLE} in Whisparr` }));
+  expect(monitored).toEqual([SCENE_ID]);
+  expect(searched).toEqual([]);
+
+  await user.click(within(container).getByRole("button", { name: `Search Whisparr for ${TITLE}` }));
+  expect(searched).toEqual([SCENE_ID]);
+  expect(monitored).toEqual([SCENE_ID]);
+});
+
+test("a verb whose request is in the air cannot be pressed again, and says why", async () => {
+  const monitored: string[] = [];
+  const container = mountCard(
+    {},
+    {
+      action: { ...AT_REST, inFlight: "monitor" },
+      onMonitor: (id) => monitored.push(id),
+    },
+  );
+
+  const waiting = within(container).getByRole<HTMLButtonElement>("button", {
+    name: `Monitor ${TITLE} in Whisparr. Waiting for Whisparr to answer the last thing you asked for.`,
+  });
+  expect(waiting.disabled).toBe(true);
+
+  await userEvent.click(waiting);
+  expect(monitored).toEqual([]);
+});
+
+test("both verbs are unavailable while a setup check fails, and say why", async () => {
+  const pressed: string[] = [];
+  const reason =
+    "Whisparr Sync is not set up. This check failed: Hard links. The Whisparr Sync settings say what to change.";
+  const container = mountCard(
+    {},
+    {
+      setupReason: reason,
+      onMonitor: (id) => pressed.push(id),
+      onSearch: (id) => pressed.push(id),
+    },
+  );
+
+  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search Whisparr for ${TITLE}`]) {
+    const control = within(container).getByRole<HTMLButtonElement>("button", {
+      name: `${name}. ${reason}`,
+    });
+    expect(control.disabled, name).toBe(true);
+    expect(control.title, name).toBe(reason);
+    await userEvent.click(control);
+  }
+  expect(pressed).toEqual([]);
+});
+
+test("the other verb is unaffected while one is in the air", async () => {
+  const searched: string[] = [];
+  const container = mountCard(
+    {},
+    { action: { ...AT_REST, inFlight: "monitor" }, onSearch: (id) => searched.push(id) },
+  );
+
+  const search = within(container).getByRole<HTMLButtonElement>("button", {
+    name: `Search Whisparr for ${TITLE}`,
+  });
+  expect(search.disabled).toBe(false);
+
+  await userEvent.click(search);
+  expect(searched).toEqual([SCENE_ID]);
+});
+
+test("nothing on a settled card is dimmed", () => {
+  const container = mountCard();
+
+  expect(
+    within(container)
+      .getAllByRole<HTMLButtonElement>("button")
+      .filter((control) => control.disabled),
+  ).toEqual([]);
+});
+
+// The chip's tint, mark and label as one string. The tint is the pill's text colour class, and the
+// mark is read off the rendered shape: two states that share a tint would pass a text-only check
+// while drawing the same shape.
+function chip(container: HTMLElement) {
+  const drawn = container.querySelector("span.rounded-full.px-2");
+  const tint = [...(drawn?.classList ?? [])].find((name) => /^text-(?!xs$)/.test(name)) ?? "none";
+  const mark = drawn?.querySelector("svg")?.getAttribute("class")?.split(" ")[1] ?? "no mark";
+  return `${tint}:${mark}:${drawn?.textContent ?? ""}`;
+}
+
+test("the status reads in the shared vocabulary, mark and tint and all", () => {
+  const drawn: string[] = [];
+  for (const state of ["notAdded", "unmonitored", "statusUnknown"] satisfies MissingSceneState[]) {
+    drawn.push(chip(mountCard({ state })));
+  }
+
+  expect(drawn).toEqual([
+    `text-cyan-400:lucide-circle-dashed:${STATE_NOT_ADDED}`,
+    `text-muted:lucide-bookmark-minus:${STATE_UNMONITORED}`,
+    `text-amber-400:lucide-circle-question-mark:${STATE_STATUS_UNKNOWN}`,
+  ]);
+});
+
+// The state's own word, not a word of this tab's own: "Wanted" is the name of a list the
+// instance keeps rather than a state a scene is in.
+test("a monitored scene is called Monitored, under the vocabulary's own mark and tint", () => {
+  expect(chip(mountCard({ state: "monitored" }))).toBe(
+    `text-green-400:lucide-bookmark:${STATE_MONITORED}`,
+  );
+});
+
+test("a refused press states the reason beneath the verbs, in the tone the reason carries", () => {
+  const container = mountCard(
+    {},
+    { action: { ...AT_REST, refusal: "whisparrHasNoEntryForScene" } },
+  );
+
+  const stated = within(container).getByText(
+    "Add this to Whisparr and monitor it before searching.",
+  );
+  expect(stated.className).toContain("text-secondary");
+});
+
+test("a search Whisparr took is confirmed beneath the verbs", () => {
+  const container = mountCard({}, { action: { ...AT_REST, searchSent: true } });
+
+  const stated = within(container).getByText(
+    "Whisparr has the search. What it finds arrives the same way every other import does.",
+  );
+  expect(stated.className).toContain("text-secondary");
+});
+
+test("a description from the source is drawn as text, never as markup", () => {
+  const container = mountCard({ description: "<b>bold</b> and <script>run()</script>" });
+
+  expect(container.querySelector("b")).toBeNull();
+  expect(container.querySelector("script")).toBeNull();
+  expect(container.textContent).toContain("<b>bold</b> and <script>run()</script>");
+});
+
+test("the selection control names the gesture it offers", () => {
+  const offered = mountCard();
+  expect(named(offered, MISSING_SELECT_SCENE)).not.toBeNull();
+
+  const ticked = mountCard({}, { selected: true });
+  const control = named(ticked, MISSING_DESELECT_SCENE);
+  expect(control?.getAttribute("aria-pressed")).toBe("true");
+});
+
+test("the cover and the title lead to the address the source named, in a new tab", () => {
+  const container = mountCard();
+
+  const links = within(container).getAllByRole("link");
+  expect(links.length).toBe(2);
+  for (const link of links) {
+    expect(link.getAttribute("href")).toBe("https://a.source.invalid/scenes/3ac7838f");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
+    expect(link.getAttribute("aria-label")).toBe(`Open ${TITLE} at your metadata source`);
+  }
+
+  expect(links[0]?.querySelector("img")?.getAttribute("alt")).toBe(TITLE);
+  expect(links[1]?.textContent).toBe(TITLE);
+});
+
+test("a card whose source named no address is not a link", () => {
+  const container = mountCard({ sceneUrl: null });
+
+  expect(within(container).queryAllByRole("link")).toEqual([]);
+  expect(container.textContent).toContain(TITLE);
+});
+
+// A control inside the link would follow the link on every press.
+test("no control the card offers sits inside the link", () => {
+  const container = mountCard();
+
+  const inside = within(container)
+    .getAllByRole("button")
+    .filter((control) => control.closest("a") !== null);
+
+  expect(inside).toEqual([]);
+});
+
+// jsdom applies no host stylesheet, so what a control carries is read from its class list. The
+// host emits `focus:ring-*` and not `focus-visible:ring-*`.
+test("every control takes the focus ring the host stylesheet emits", () => {
+  const container = mountCard();
+
+  const controls = [...container.querySelectorAll("button, a")];
+  expect(controls.length).toBe(5);
+  for (const control of controls) {
+    expect(control.className, control.getAttribute("aria-label") ?? "").toContain(
+      "focus:ring-2 focus:ring-accent",
+    );
+    expect(control.className).not.toContain("focus-visible:ring");
+  }
+});

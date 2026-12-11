@@ -117,7 +117,8 @@ section its own folder only when it holds more than one file.
 
 "Shared" is reserved for **repo-level, cross-extension** code - the frontend package
 `shared/ui-shared` and the backend package `shared/Cove.Extensions.Shared`. A module earns a
-place there only by being business-agnostic and reusable by _every_ extension unchanged.
+place there when multiple extensions use it unchanged. Keep code local until there are concrete
+callers that benefit from sharing it.
 
 Before adding to one of them, check whether the host already provides it. Cove exposes shared runtime
 modules and a component library to extensions, and reimplementing those is the most common way this
@@ -202,10 +203,12 @@ Query helpers over them. A hook calls `useQuery(renamerGetOptionsOptions())` or
 of its own - all six come from the document.
 
 The generated client takes its fetch from `src/common/lib/wireClient.ts`, which is hand-written and
-is where the host's authenticated `extensionFetch` is bound in. The generator refuses an extension
-that has no such module, because a client left on the global `fetch` carries no credential and
-every request answers 401. `src/common/lib/wireErrors.ts` registers the interceptor that turns a
-refused request into an `ApiError` carrying its status, which is what an error branch reads.
+lays `HOST_CLIENT_CONFIG` from `@cove-extensions/ui-shared/extensionRequest` over the generated
+defaults. That is where the host's authenticated `extensionFetch` is bound in. The generator refuses
+an extension that has no such module, because a client left on the global `fetch` carries no
+credential and every request answers 401. `src/common/lib/wireErrors.ts` registers the shared
+`hostErrorInterceptor`. It turns a refused request into an `ApiError` carrying its status, which is
+what an error branch reads.
 
 Every route carries a `.WithName()`, which is both its ASP.NET endpoint name and its `operationId`
 in that document. Endpoint names must be unique across the host process, which every installed
@@ -244,8 +247,8 @@ byte-for-byte - leave a short comment.
 
 - Background database reads run as the System principal through one shared seam - under an anonymous
   principal Cove's authorization filters return zero rows with no error.
-- A best-effort `catch` that swallows an error still emits exactly one structured log line; nothing
-  fails silently.
+- Unexpected suppressed failures retain useful structured diagnostics. Avoid duplicate logs across
+  layers; expected cancellation needs no error log.
 - On shutdown, work classifies as cancelled, never as failed.
 - When a backend can't honor a role or a version, it simply doesn't implement that role interface -
   there is no capability probe and no version-mismatch throw to trip over.

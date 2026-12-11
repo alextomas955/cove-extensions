@@ -3,6 +3,7 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -252,7 +253,7 @@ public sealed class DetachedElevationTests
         LibraryDatabase library, RenamerOptions options, params string[] libraryRoots)
     {
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(options);
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);
         await ext.InitializeAsync(library.BuildProvider(libraryRoots));
@@ -278,7 +279,7 @@ public sealed class DetachedElevationTests
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
 
         var ext = RenamerFixture.Create();

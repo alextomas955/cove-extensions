@@ -1,5 +1,4 @@
 using Cove.Data;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
 using Renamer.Planner;
@@ -14,7 +13,7 @@ public sealed class CoveRenamerDataPortReadCountTests
     {
         // More ids than one chunk, so a per-id load and a per-chunk load give different reader counts.
         var interceptor = new CommandCountingInterceptor();
-        var connection = new SqliteConnection("Data Source=:memory:");
+        var connection = CoveContextFactory.CreateConnection();
         await connection.OpenAsync();
         try
         {

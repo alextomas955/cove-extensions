@@ -1,0 +1,277 @@
+// @vitest-environment jsdom
+// A DOM is needed because what is under test is what a mounted hook sends, not what a helper
+// returns.
+import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+
+import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { missingCard, missingPage } from "../common/lib/testMissing";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import type { MissingPageView } from "../wire";
+
+vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+
+const { useMissing } = await import("./useMissing");
+
+const FIRST_SCENE = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
+const SECOND_SCENE = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+
+const MISSING = "entity/studio/42/missing";
+const STARTED = { jobId: "job-1", refusal: "none" };
+
+function pageAnswer(page: number, cards: string[] = []): MissingPageView {
+  return missingPage({
+    cards: cards.map((providerSceneId) => missingCard({ providerSceneId })),
+    page,
+    lastPage: 3,
+  });
+}
+
+beforeEach(() => {
+  resetHost();
+  onRoute("GET", MISSING, pageAnswer(1));
+  onRoute("POST", `${MISSING}/bulk-monitor`, STARTED);
+  onRoute("POST", `${MISSING}/monitor-all`, STARTED);
+  onRoute("POST", `${MISSING}/${FIRST_SCENE}/monitor`, { state: "monitored", refusal: "none" });
+  onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, { state: "monitored", refusal: "none" });
+});
+
+afterEach(cleanup);
+
+function mount(coveId = 42, page = 1) {
+  const client = createTestQueryClient();
+  return renderHook(
+    (props: { coveId: number; page: number }) =>
+      useMissing("studio", props.coveId, { q: "", page: props.page, sort: null, filters: {} }),
+    {
+      initialProps: { coveId, page },
+      wrapper: ({ children }) => withQueryClient(children, client),
+    },
+  );
+}
+
+async function mounted(coveId = 42) {
+  const hook = mount(coveId);
+  await waitFor(() => {
+    expect(hook.result.current.state.view).not.toBeNull();
+  });
+  return hook;
+}
+
+const posted = () => hostCalls.filter((call) => call.method === "POST");
+
+test("the selection asks for the bulk route with exactly the ticked scenes, and reads nothing first", async () => {
+  const { result } = await mounted();
+  const before = hostCalls.length;
+
+  act(() => {
+    result.current.pressSelection("monitor", [FIRST_SCENE, SECOND_SCENE]);
+  });
+
+  await waitFor(() => {
+    expect(posted()).toHaveLength(1);
+  });
+  expect(hostCalls.slice(before), "a read ran between the press and the enqueue").toHaveLength(1);
+  expect(posted()[0].route).toBe("entity/studio/42/missing/bulk-monitor");
+  expect(posted()[0].body).toEqual({
+    providerSceneIds: [FIRST_SCENE, SECOND_SCENE],
+    verb: "monitor",
+  });
+});
+
+// The same route and the same selection, differing only in the verb, so a reader who ticked a page
+// and changed their mind is not sent to another surface to undo it.
+test("unmonitoring the selection asks the same route with the other verb", async () => {
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.pressSelection("unmonitor", [FIRST_SCENE, SECOND_SCENE]);
+  });
+
+  await waitFor(() => {
+    expect(posted()).toHaveLength(1);
+  });
+  expect(posted()[0].route).toBe("entity/studio/42/missing/bulk-monitor");
+  expect(posted()[0].body).toEqual({
+    providerSceneIds: [FIRST_SCENE, SECOND_SCENE],
+    verb: "unmonitor",
+  });
+});
+
+// The entity route registers the scenes the library holds, and every scene on this tab is one it
+// does not, so a call from here would act on the opposite set.
+test("nothing the tab sends reaches the whole-entity route", async () => {
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.pressSelection("monitor", [FIRST_SCENE, SECOND_SCENE]);
+    result.current.pressCard("monitor", FIRST_SCENE);
+    result.current.pressCard("search", FIRST_SCENE);
+    result.current.refresh();
+  });
+
+  await waitFor(() => {
+    expect(posted()).toHaveLength(3);
+  });
+  expect(hostCalls.filter((call) => call.route.endsWith("add-all-missing"))).toEqual([]);
+});
+
+// A refusal names no job, and a wait for an absent job ends on the next microtask. Taking that
+// path puts the toolbar back at rest and wipes the reason the press just produced, before the
+// reader who pressed it can read it.
+test("a refused monitor-all keeps its reason instead of going back to rest", async () => {
+  onRoute("POST", `${MISSING}/monitor-all`, { jobId: null, refusal: "noInstanceConnected" });
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.monitorAll();
+  });
+
+  await waitFor(() => {
+    expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "notStarted" });
+  });
+});
+
+// The control on the case above: a press that named a job is still waiting, so a state left at
+// rest there would not tell a wiped refusal from an unstarted run.
+test("a monitor-all that named a job is waiting rather than refused", async () => {
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.monitorAll();
+  });
+
+  await waitFor(() => {
+    expect(result.current.state.bulk).toEqual({ kind: "started", jobId: "job-1" });
+  });
+});
+
+// A read in flight over content keeps the content, so the grid never blanks between pages.
+test("keeps the previous page on screen while the next one is read", async () => {
+  let releaseSecond: () => void = () => undefined;
+  onRoute("GET", MISSING, (call) =>
+    call.query.get("page") === "2"
+      ? new Promise<Response>((resolve) => {
+          releaseSecond = () => void jsonResponse(pageAnswer(2)).then(resolve);
+        })
+      : jsonResponse(pageAnswer(1)),
+  );
+  const hook = await mounted();
+
+  hook.rerender({ coveId: 42, page: 2 });
+
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING).map((call) => call.query.get("page"))).toEqual(["1", "2"]);
+  });
+  expect(hook.result.current.state.view?.page).toBe(1);
+  expect(hook.result.current.state.read).toEqual({
+    reading: true,
+    failed: false,
+    hasContent: true,
+  });
+
+  act(() => {
+    releaseSecond();
+  });
+  await waitFor(() => {
+    expect(hook.result.current.state.view?.page).toBe(2);
+  });
+});
+
+test("does not keep another entity's page on screen while this one is read", async () => {
+  onRoute("GET", "entity/studio/43/missing", () => new Promise<Response>(() => undefined));
+  const hook = await mounted();
+
+  hook.rerender({ coveId: 43, page: 1 });
+
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/43/missing")).toHaveLength(1);
+  });
+  expect(hook.result.current.state.view).toBeNull();
+  expect(hook.result.current.state.read).toEqual({
+    reading: true,
+    failed: false,
+    hasContent: false,
+  });
+});
+
+// The pill holds what the press answered until the read it set off lands, then follows that read.
+test("a card press that took reads the page again and gives way to it", async () => {
+  onRoute("GET", MISSING, pageAnswer(1, [FIRST_SCENE]));
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.pressCard("monitor", FIRST_SCENE);
+  });
+
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(2);
+  });
+  await waitFor(() => {
+    expect(result.current.state.cardActions[FIRST_SCENE]).toEqual({
+      inFlight: null,
+      optimistic: null,
+      refusal: null,
+      failed: false,
+      searchSent: false,
+    });
+  });
+});
+
+// The server has dropped its held copy, so the read shows the list as Whisparr now holds it.
+test("a search that found no entry reads the page again", async () => {
+  onRoute("GET", MISSING, pageAnswer(1, [FIRST_SCENE]));
+  onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, {
+    state: "notAdded",
+    refusal: "whisparrHasNoEntryForScene",
+  });
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.pressCard("search", FIRST_SCENE);
+  });
+
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(2);
+  });
+});
+
+test("a Refresh whose fresh read fails asks Whisparr again on the retry", async () => {
+  let reads = 0;
+  onRoute("GET", MISSING, () => {
+    reads += 1;
+    return reads === 2 ? jsonResponse(null, 503) : jsonResponse(pageAnswer(1));
+  });
+  // The host's client retries a failed query once.
+  const client = createTestQueryClient();
+  client.setDefaultOptions({ queries: { retry: 1, retryDelay: 0, staleTime: 30_000 } });
+  const hook = renderHook(
+    (props: { page: number }) =>
+      useMissing("studio", 42, { q: "", page: props.page, sort: null, filters: {} }),
+    {
+      initialProps: { page: 1 },
+      wrapper: ({ children }) => withQueryClient(children, client),
+    },
+  );
+  await waitFor(() => {
+    expect(hook.result.current.state.view).not.toBeNull();
+  });
+
+  act(() => {
+    hook.result.current.refresh();
+  });
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(3);
+  });
+  expect(callsTo("GET", MISSING).map((call) => call.query.get("fresh"))).toEqual([
+    null,
+    "true",
+    "true",
+  ]);
+
+  hook.rerender({ page: 2 });
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(4);
+  });
+  expect(callsTo("GET", MISSING)[3].query.get("fresh")).toBeNull();
+});

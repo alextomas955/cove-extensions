@@ -1,0 +1,218 @@
+/**
+ * What this browser's presses on one entity's catalogue are doing. The page itself is a query in
+ * `useMissing.ts`; this holds only what no read can answer.
+ *
+ * Every settle names the entity it was started for, so a press answering after the reader has moved
+ * to another entity paints nothing.
+ */
+import type { MissingPageView, MissingSceneActionResult, WhisparrEntityKind } from "../wire";
+import type { MissingRun } from "./missingRunLogic";
+import { CARD_ACTION_AT_REST, type CardActionState, type CardVerb } from "./missingCardLogic";
+import { SELECTION_AT_REST, type SelectionOutcome } from "./missingSelectionLogic";
+
+export interface MissingEntity {
+  readonly kind: WhisparrEntityKind;
+  readonly coveId: number;
+}
+
+export interface MissingPresses {
+  /**
+   * Keyed as the provider issued the scene identifier, so two cards mid-flight do not overwrite
+   * each other. A scene with no entry here has had no press.
+   */
+  readonly cardActions: Readonly<Record<string, CardActionState>>;
+  /**
+   * What the last press of the selection's own verb produced. One value, because there is one
+   * selection per page. It names no scene, so nothing here grows with the page.
+   */
+  readonly bulk: SelectionOutcome;
+  /**
+   * The run this browser started and is still waiting on, or null where none is.
+   *
+   * Held apart from `bulk`, which is what the press itself answered: the press settles in
+   * milliseconds and the run it enqueued goes on for as long as it takes.
+   */
+  readonly running: MissingRun | null;
+}
+
+const NO_PRESSES: MissingPresses = {
+  cardActions: {},
+  bulk: SELECTION_AT_REST,
+  running: null,
+};
+
+export interface MissingStore {
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => MissingPresses;
+  /** Declares which entity is on screen. A different one resets the state. */
+  mounted: (entity: MissingEntity) => void;
+  /** A read of the page landed. What the presses claimed about the cards gives way to it. */
+  landed: (entity: MissingEntity, page: MissingPageView) => void;
+  beginCardAction: (entity: MissingEntity, providerSceneId: string, verb: CardVerb) => void;
+  /**
+   * The instance answered. A refusal puts the card back as it was before the press, except one
+   * that names the scene's state: a search that found no entry draws the scene as not added.
+   */
+  cardActionSettled: (
+    entity: MissingEntity,
+    providerSceneId: string,
+    answer: MissingSceneActionResult,
+  ) => void;
+  /** The press produced no answer at all, so nothing is claimed about the instance. */
+  cardActionFailed: (entity: MissingEntity, providerSceneId: string) => void;
+  beginBulk: (entity: MissingEntity, run: MissingRun) => void;
+  /**
+   * The run `jobId` names has stopped, however it ended. A completion naming any other job is
+   * ignored: with overlapping presses the first run's end would otherwise clear a second that is
+   * still going.
+   */
+  runEnded: (entity: MissingEntity, jobId: string) => void;
+  /** The route answered. A refusal keeps whatever is ticked, so the reader can press again. */
+  bulkSettled: (entity: MissingEntity, outcome: SelectionOutcome) => void;
+}
+
+function sameEntity(a: MissingEntity | null, b: MissingEntity): boolean {
+  return a !== null && a.kind === b.kind && a.coveId === b.coveId;
+}
+
+export function createMissingStore(): MissingStore {
+  let state = NO_PRESSES;
+  let onScreen: MissingEntity | null = null;
+  let page: MissingPageView | null = null;
+  const listeners = new Set<() => void>();
+
+  const emit = (next: MissingPresses) => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
+
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    getSnapshot() {
+      return state;
+    },
+
+    mounted(entity) {
+      if (sameEntity(onScreen, entity)) return;
+      onScreen = entity;
+      page = null;
+      emit(NO_PRESSES);
+    },
+
+    landed(entity, landedPage) {
+      if (!sameEntity(onScreen, entity)) return;
+      page = landedPage;
+      emit({
+        ...state,
+        cardActions: onlyOnScreen(state.cardActions, landedPage),
+
+        // Pruned with the per-scene state: a selection does not survive the page it was made on.
+        bulk: SELECTION_AT_REST,
+      });
+    },
+
+    beginCardAction(entity, providerSceneId, verb) {
+      settleCard(entity, providerSceneId, () => ({
+        inFlight: verb,
+
+        // The one state this tab's Monitor can establish. A press that does not take clears it.
+        optimistic: verb === "monitor" ? "monitored" : null,
+        refusal: null,
+        failed: false,
+        searchSent: false,
+      }));
+    },
+
+    cardActionSettled(entity, providerSceneId, answer) {
+      settleCard(entity, providerSceneId, (current) => ({
+        inFlight: null,
+
+        // Every other refusal answers no state of the scene.
+        optimistic:
+          answer.refusal === "none" || answer.refusal === "whisparrHasNoEntryForScene"
+            ? answer.state
+            : null,
+        refusal: answer.refusal === "none" ? null : answer.refusal,
+        failed: false,
+        searchSent: answer.refusal === "none" && current.inFlight === "search",
+      }));
+    },
+
+    cardActionFailed(entity, providerSceneId) {
+      settleCard(entity, providerSceneId, () => ({
+        inFlight: null,
+        optimistic: null,
+        refusal: null,
+        failed: true,
+        searchSent: false,
+      }));
+    },
+
+    beginBulk(entity, run) {
+      if (!sameEntity(onScreen, entity)) return;
+      emit({ ...state, bulk: { kind: "inFlight" }, running: run });
+    },
+
+    // A press that started nothing leaves no run to wait on, so the cards stop saying they are
+    // being worked through and the reason takes their place.
+    bulkSettled(entity, outcome) {
+      if (!sameEntity(onScreen, entity)) return;
+      emit({
+        ...state,
+        bulk: outcome,
+        running:
+          outcome.kind === "started" && state.running !== null
+            ? { ...state.running, jobId: outcome.jobId }
+            : null,
+      });
+    },
+
+    runEnded(entity, jobId) {
+      if (!sameEntity(onScreen, entity)) return;
+      if (state.running?.jobId !== jobId) return;
+      emit({ ...state, bulk: SELECTION_AT_REST, running: null });
+    },
+  };
+
+  // Applies `next` to one card, and only while that card is still on screen.
+  function settleCard(
+    entity: MissingEntity,
+    providerSceneId: string,
+    next: (current: CardActionState) => CardActionState,
+  ) {
+    if (!sameEntity(onScreen, entity) || !carries(page, providerSceneId)) return;
+    emit({
+      ...state,
+      cardActions: {
+        ...state.cardActions,
+        [providerSceneId]: next(state.cardActions[providerSceneId] ?? CARD_ACTION_AT_REST),
+      },
+    });
+  }
+}
+
+function carries(page: MissingPageView | null, providerSceneId: string): boolean {
+  return page?.cards.some((card) => card.providerSceneId === providerSceneId) ?? false;
+}
+
+// Drops every entry for a scene the page no longer carries.
+// The press's own reporting is kept and its state is not: a reader who pressed and was refused
+// still needs the reason, while the state a page carries was read from the instance and outranks
+// the one the press's own answer claimed.
+function onlyOnScreen(
+  actions: Readonly<Record<string, CardActionState>>,
+  page: MissingPageView,
+): Readonly<Record<string, CardActionState>> {
+  const kept: Record<string, CardActionState> = {};
+  for (const card of page.cards) {
+    if (Object.hasOwn(actions, card.providerSceneId)) {
+      const held = actions[card.providerSceneId];
+      kept[card.providerSceneId] = held.inFlight === null ? { ...held, optimistic: null } : held;
+    }
+  }
+  return kept;
+}

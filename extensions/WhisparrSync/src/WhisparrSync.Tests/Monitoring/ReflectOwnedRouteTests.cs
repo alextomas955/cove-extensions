@@ -1,0 +1,497 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Cove.Core.Auth;
+using Cove.Core.Interfaces;
+using WhisparrSync.Contracts;
+using WhisparrSync.Linking;
+using WhisparrSync.Monitoring;
+using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Tests.Monitoring;
+
+// Driven through the shipped registration rather than by calling the handler. A handler called
+// directly agrees with a route mounted at the wrong pattern, bound to a body the browser cannot
+// send, or reachable by a caller the declaration excludes.
+//
+// The library root is spelled the same in Cove and on the instance, so where a scene is placed is
+// the tree's own doing rather than the addressing chain's.
+public sealed class ReflectOwnedRouteTests
+{
+    private const string CoveRoot = "/config/library";
+
+    private const string Scene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
+
+    private const string OtherScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+
+    private const string HeldPerformer =
+        """{"id":2,"foreignId":"9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10","monitored":true}""";
+
+    private const string LinkedAndRecorded =
+        "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.";
+
+    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task AnInstanceThatLinksIntoPlaceAnswersAcceptedWithAJobId()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var answered = await host.ReflectOwnedAsync("studio", studioId);
+        var enqueued = (await answered.Content.ReadFromJsonAsync<ReflectOwnedEnqueued>(TestCt))!;
+
+        Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
+        Assert.NotNull(enqueued.JobId);
+        Assert.Equal(MonitorRefusalKind.None, enqueued.Refusal);
+    }
+
+    [Fact]
+    public async Task AnEntityCarryingNoIdentityIsRefusedHavingReadOnlyTheSource()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedStudioAsync(null, null);
+
+        var enqueued = await host.ReflectOwnedViewAsync("studio", studioId);
+
+        Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, enqueued.Refusal);
+        Assert.Null(enqueued.JobId);
+        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
+        Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    // Setup can stop passing between the route and the run, so the run reads it again before it
+    // sends anything.
+    [Fact]
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        Assert.Equal(HttpStatusCode.Accepted, (await host.ReflectOwnedAsync("studio", studioId)).StatusCode);
+        var sentByTheRoute = host.Client.Verbs.Count;
+
+        host.Setup = MonitorHost.NotReady;
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(sentByTheRoute, host.Client.Verbs.Count);
+        Assert.Equal(
+            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
+            + "The Whisparr Sync settings list each check and what to change.",
+            progress.Reports[^1].SubTask);
+    }
+
+    // The route aims this extension's stored credential at a third party, so a caller who cannot
+    // configure the extension is out of reach of it.
+    [Fact]
+    public async Task ACallerHoldingOnlyReadIsRefused()
+    {
+        await using var host = await MonitorHost.CreateAsync(
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
+
+        var answered = await host.ReflectOwnedAsync("studio", 1);
+
+        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
+        Assert.Empty(host.Client.Verbs);
+    }
+
+    [Fact]
+    public async Task MonitoringAnEntityEnqueuesExactlyOneReflectOwnedRunAndReadsNoSceneInTheRequest()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+        await host.ShareTheLibraryMountAsync();
+
+        Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
+
+        var enqueued = Assert.Single(host.Jobs.Enqueued);
+        Assert.StartsWith("ext:" + host.ExtensionId + ":", enqueued.Type, StringComparison.Ordinal);
+        Assert.EndsWith(ReflectOwnedJob.JobId, enqueued.Type, StringComparison.Ordinal);
+        Assert.Empty(host.Client.SceneStatuses);
+
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal([Scene], host.Client.SceneStatuses);
+    }
+
+    [Fact]
+    public async Task AMonitorTheInstanceRefusesEnqueuesNoRun()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.AddMonitoredStudioAsync), RecordingWhisparrClient.Json(400, ""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, (await host.MonitorAsync(studioId)).Refusal);
+        Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    [Fact]
+    public async Task ABulkMonitorEnqueuesItsOwnBatchAndNoRunPerEntity()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var answered = await host.PostBulkAsync(
+            $$"""{"entityType":"studios","verb":"monitor","entityIds":[{{studioId}}]}""");
+        answered.EnsureSuccessStatusCode();
+        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+
+        Assert.Single(host.Jobs.Enqueued);
+        Assert.DoesNotContain(
+            host.Jobs.Enqueued,
+            job => job.Type.EndsWith(ReflectOwnedJob.JobId, StringComparison.Ordinal));
+    }
+
+    // The entry is moved into the scene's own folder before anything is attached, and every file
+    // goes to the entry the instance already holds, by its id.
+    [Theory]
+    [InlineData("studio")]
+    [InlineData("performer")]
+    public async Task AHeldSceneIsMovedIntoItsOwnFolderAndItsFilesAttachedToThatEntry(string kind)
+    {
+        await using var host = await HeldHost();
+        var (entityId, file) = kind == "studio"
+            ? await SeedStudioSceneAsync(host, Scene)
+            : await SeedPerformerSceneAsync(host, Scene);
+
+        var line = await RunAsync(host, kind, entityId);
+
+        Assert.Equal(LinkedAndRecorded, line);
+        var moved = Assert.Single(Calls(host, nameof(IWhisparrClient.MoveEntityFolderAsync)));
+        Assert.Equal(31, moved.EntityId);
+        Assert.Equal(FolderOf(Scene), moved.EntityFolder);
+        Assert.Single(host.TreeLinks.NamesIn(FolderOf(Scene)));
+        Assert.Equal([file], host.TreeLinks.Links.Values);
+        var attached = Assert.Single(AttachedRows(host));
+        Assert.Equal(31, attached["movieId"]!.GetValue<int>());
+        Assert.StartsWith(FolderOf(Scene) + "/", attached["path"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TwoStudiosSharingOneFolderEachHandOverOnlyTheirOwnScene()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+        await SeedSceneAsync(host, await host.SeedStudioAsync(null, null), OtherScene);
+
+        await RunAsync(host, "studio", studioId);
+
+        Assert.Equal([Scene], host.Client.SceneStatuses);
+        Assert.Empty(host.TreeLinks.NamesIn(FolderOf(OtherScene)));
+    }
+
+    [Fact]
+    public async Task AnEntryAlreadyAtTheScenesFolderIsAttachedWithoutAMove()
+    {
+        await using var host = await HeldHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+            RecordingWhisparrClient.Json(
+                200, $$"""[{"id":31,"monitored":true,"path":"{{FolderOf(Scene)}}"}]"""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(LinkedAndRecorded, line);
+        Assert.Empty(Calls(host, nameof(IWhisparrClient.MoveEntityFolderAsync)));
+    }
+
+    // The run never adds an entry, so a scope that left the scene out stays in force.
+    [Fact]
+    public async Task ASceneTheInstanceHoldsNoEntryForGetsNoFolderNoEntryAndNoAttach()
+    {
+        await using var host = await HeldHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(
+            "Some files were not handed to Whisparr: it holds no entry for the scenes they belong to.",
+            line);
+        Assert.Equal([Scene], host.Client.SceneStatuses);
+        Assert.Empty(host.TreeLinks.Links);
+        Assert.DoesNotContain(
+            host.Client.Verbs,
+            verb => verb is nameof(IWhisparrClient.AddSceneAsync)
+                or nameof(IWhisparrClient.MoveEntityFolderAsync)
+                or nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
+    }
+
+    // An entry left where it was would have its files copied rather than linked.
+    [Fact]
+    public async Task AnEntryTheInstanceWouldNotMoveHasNothingAttachedAndIsCountedAsRefused()
+    {
+        await using var host = await HeldHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.MoveEntityFolderAsync), RecordingWhisparrClient.Json(400, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(
+            "1 given a folder of their own, 1 linked, 0 recorded by Whisparr, 1 refused.", line);
+        Assert.Empty(AttachedRows(host));
+    }
+
+    // More scenes than one page of the library's walk, so a walk that read one page and stopped
+    // reads fewer.
+    [Fact]
+    public async Task EveryIdentifiedSceneOfTheEntityIsReadOnce()
+    {
+        const int scenes = 101;
+        await using var host = await HeldHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var seeded = new List<string>(scenes);
+        for (var number = 0; number < scenes; number++)
+        {
+            var remoteId = string.Create(
+                CultureInfo.InvariantCulture, $"00000000-0000-4000-8000-{number:D12}");
+            await SeedSceneAsync(host, studioId, remoteId);
+            seeded.Add(remoteId);
+        }
+
+        await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(
+            seeded.Order(StringComparer.Ordinal),
+            host.Client.SceneStatuses.Order(StringComparer.Ordinal));
+    }
+
+    // The library root is one the instance cannot list, so the folder built under it has no path
+    // the instance can be told.
+    [Fact]
+    public async Task AFolderTheInstanceCannotBeToldTheWayToAttachesNothingAndSaysWhy()
+    {
+        await using var host = await HeldHost(libraryRoot: "/library");
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadInstanceFolderAsync),
+            RecordingWhisparrClient.Json(200, """{"parent":"/config/library/","directories":[],"files":[]}"""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, Scene);
+        await host.SeedSceneFileAsync(videoId, "/library/vixen");
+
+        var line = await RunAsync(host, "studio", studioId, shareTheMount: false);
+
+        Assert.StartsWith(
+            "1 given a folder of their own, 1 linked, 0 recorded by Whisparr, 0 refused. "
+                + "Nothing under /library could be handed to Whisparr: Whisparr holds nothing at ",
+            line,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            host.Client.Verbs,
+            verb => verb is nameof(IWhisparrClient.MoveEntityFolderAsync)
+                or nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
+    }
+
+    // An entity's own run has no folder pass after it, so the run says why rather than reading as
+    // a clean pass with nothing to hand over.
+    [Fact]
+    public async Task AFileUnderNoLibraryRootAttachesNothingAndSaysWhy()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, Scene);
+        await host.SeedSceneFileAsync(videoId, "/elsewhere/vixen");
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(
+            "Nothing could be handed to Whisparr: Cove holds these folders under none of its "
+                + "library paths.",
+            line);
+        Assert.Empty(host.TreeLinks.Links);
+        Assert.DoesNotContain(
+            host.Client.Verbs,
+            verb => verb is nameof(IWhisparrClient.MoveEntityFolderAsync)
+                or nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
+    }
+
+    [Fact]
+    public async Task AnEntityWhoseFilesCarryNoSceneIdentifierSaysSoAndReadsNoScene()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, null);
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(
+            "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
+                + "handed to Whisparr.",
+            line);
+        Assert.Empty(host.Client.SceneStatuses);
+    }
+
+    [Fact]
+    public async Task AnEntityWithNoFilesRunsToCompletionAndAttachesNothing()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal("0 recorded by Whisparr, 0 refused.", line);
+        Assert.Empty(host.Client.SceneStatuses);
+    }
+
+    // The instance makes the entity's scene entries while it reads the catalogue, so a scene read
+    // before that read ends finds no entry. A list that cannot be read ends the wait.
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(null, 1)]
+    public async Task NoSceneIsReadWhileTheEntitysCatalogueReadIsPending(bool? firstAnswer, int reads)
+    {
+        await using var host = await HeldHost(clock: new ImmediateClock());
+        host.Client.AnsweringCatalogueReads(firstAnswer, false);
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+
+        await RunAsync(host, "studio", studioId);
+
+        var verbs = host.Client.Verbs;
+        var pendingReads = verbs
+            .Select((verb, at) => (verb, at))
+            .Where(call => call.verb == nameof(IWhisparrClient.IsCatalogueReadPendingAsync))
+            .Select(call => call.at)
+            .ToList();
+        Assert.Equal(reads, pendingReads.Count);
+        Assert.True(
+            pendingReads[^1] < verbs.IndexOf(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)),
+            "a scene was read before the catalogue read ended");
+    }
+
+    [Fact]
+    public async Task TheWaitIsReportedWhileItLasts()
+    {
+        await using var host = await HeldHost(clock: new ImmediateClock());
+        host.Client.AnsweringCatalogueReads(true, false);
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await host.ShareTheLibraryMountAsync();
+
+        var progress = new RecordingJobProgress();
+        await host.ReflectOwnedViewAsync("studio", studioId);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            (0d, "Waiting for Whisparr to finish reading this studio's catalogue."),
+            progress.Reports[0]);
+    }
+
+    [Fact]
+    public async Task AnEntityTheInstanceDoesNotHoldReadsNoCommandList()
+    {
+        await using var host = await HeldHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(404, ""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+
+        await RunAsync(host, "studio", studioId);
+
+        Assert.DoesNotContain(nameof(IWhisparrClient.IsCatalogueReadPendingAsync), host.Client.Verbs);
+        Assert.Equal([Scene], host.Client.SceneStatuses);
+    }
+
+    // The run's own line, which rides the final report.
+    private static async Task<string> RunAsync(
+        MonitorHost host, string kind, int coveId, bool shareTheMount = true)
+    {
+        if (shareTheMount)
+        {
+            await host.ShareTheLibraryMountAsync();
+        }
+
+        var enqueued = await host.ReflectOwnedViewAsync(kind, coveId);
+        Assert.NotNull(enqueued.JobId);
+
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+        Assert.Empty(host.Client.UnexpectedCalls);
+
+        var (fraction, line) = progress.Reports[^1];
+        Assert.Equal(1d, fraction);
+        return line!;
+    }
+
+    private static IEnumerable<ActingCall> Calls(MonitorHost host, string verb)
+        => host.Client.Acting.Where(call => call.Verb == verb);
+
+    private static List<JsonObject> AttachedRows(MonitorHost host)
+        => [.. Calls(host, nameof(RecordingWhisparrClient.AttachOwnedFilesAsync))
+            .SelectMany(call => call.Body!.AsArray())
+            .OfType<JsonObject>()];
+
+    private static string FolderOf(string remoteId)
+        => TreePathGuard.EntityFolderIn(TreePathGuard.TreeRootUnder(CoveRoot)!, remoteId)!;
+
+    private static async Task<string> SeedSceneAsync(MonitorHost host, int studioId, string? remoteId)
+    {
+        var videoId = await host.SeedStudioSceneAsync(
+            studioId, remoteId is null ? null : MonitorHost.StoredEndpoint, remoteId);
+        return await host.SeedSceneFileAsync(videoId, CoveRoot + "/vixen");
+    }
+
+    private static async Task<(int StudioId, string File)> SeedStudioSceneAsync(
+        MonitorHost host, string remoteId)
+    {
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        return (studioId, await SeedSceneAsync(host, studioId, remoteId));
+    }
+
+    private static async Task<(int PerformerId, string File)> SeedPerformerSceneAsync(
+        MonitorHost host, string remoteId)
+    {
+        var performerId = await host.SeedPerformerAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
+        var videoId = await host.SeedPerformerSceneAsync(
+            performerId, MonitorHost.StoredEndpoint, remoteId);
+        return (performerId, await host.SeedSceneFileAsync(videoId, CoveRoot + "/vixen"));
+    }
+
+    private static async Task<MonitorHost> LinkingHost()
+    {
+        var host = await MonitorHost.CreateAsync(
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
+        host.Client
+            .AnsweringThatScenesAreHeldElsewhere();
+        return host;
+    }
+
+    // The entity is one the instance holds, so the run reads its command list before any scene.
+    private static async Task<MonitorHost> HeldHost(
+        string libraryRoot = CoveRoot, TimeProvider? clock = null)
+    {
+        var host = await MonitorHost.CreateAsync(
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = libraryRoot }] },
+            clock: clock);
+        host.Client
+            .AnsweringThatScenesAreHeldElsewhere()
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio))
+            .Answering(
+                nameof(IWhisparrClient.ReadPerformerAsync), RecordingWhisparrClient.Json(200, HeldPerformer));
+        return host;
+    }
+
+    // Every wait ends at once, so a run that polls reaches its next read without real time passing.
+    private sealed class ImmediateClock : TimeProvider
+    {
+        public override ITimer CreateTimer(
+            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => base.CreateTimer(callback, state, TimeSpan.Zero, period);
+    }
+}

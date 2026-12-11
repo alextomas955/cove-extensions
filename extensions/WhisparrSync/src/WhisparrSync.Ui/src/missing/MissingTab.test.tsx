@@ -1,0 +1,235 @@
+// @vitest-environment jsdom
+// A DOM is needed because what is under test is whether the notice reaches the screen, which the
+// pure module cannot show.
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { missingCard, missingPage } from "../common/lib/testMissing";
+import { withQueryClient } from "../common/lib/testQueryClient";
+import { createSetupQueryClient, SETUP_READY, setupFailing } from "../common/lib/testSetup";
+import type { MissingPageView, MonitorScope, SetupCheckView } from "../wire";
+
+vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+
+vi.mock("@cove/runtime/components", () => ({
+  ConfirmDialog: () => null,
+  DetailListPagination: () => null,
+  useKeySequence: () => undefined,
+  useMultiSelect: () => ({
+    selectedIds: new Set<string>(),
+    toggle: () => undefined,
+    selectIds: () => undefined,
+    selectNone: () => undefined,
+  }),
+}));
+
+const { WhisparrMissingTab } = await import("./MissingTab");
+const copy = await import("../common/ui/copy");
+
+beforeEach(() => {
+  resetHost();
+});
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState({}, "", "/");
+});
+
+function tabOver(
+  view: MissingPageView,
+  scope: MonitorScope = "allScenes",
+  address = "/studios/7",
+  setup: SetupCheckView = SETUP_READY,
+) {
+  onRoute("GET", "entity/studio/7/missing", view);
+  onRoute("GET", "entity/studio/7/monitoring", {
+    kind: "studio",
+    present: true,
+    monitored: true,
+    refusal: "none",
+    scope,
+  });
+  window.history.replaceState({}, "", address);
+  render(withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(setup)));
+}
+
+// The selection bar keeps an empty live region for the refusal it may have to announce, so only
+// the regions carrying words are sentences the reader is being told.
+function sentences(): string[] {
+  return screen
+    .getAllByRole("status")
+    .map((one) => one.textContent)
+    .filter((one) => one !== "");
+}
+
+test("states both figures while Whisparr lists fewer than the source counts", async () => {
+  tabOver(
+    missingPage({
+      instanceCatalogueCount: 340,
+      providerCatalogueCount: 1205,
+      catalogueSize: 12,
+      rangeFrom: 1,
+      rangeTo: 12,
+    }),
+  );
+
+  expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+});
+
+// The server holds the instance's list between page reads. Refresh is the read that asks for it
+// again, so the server answers it with the list as it has grown since.
+test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
+  const arriving = { catalogueSize: 12, rangeFrom: 1, rangeTo: 12, providerCatalogueCount: 1205 };
+  tabOver(missingPage({ ...arriving, instanceCatalogueCount: 340 }));
+  onRoute("GET", "entity/studio/7/missing", (call) =>
+    jsonResponse(
+      missingPage({
+        ...arriving,
+        instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
+      }),
+    ),
+  );
+
+  expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  expect(await screen.findByText(copy.catalogueStillArriving(600, 1205))).toBeDefined();
+});
+
+// Whisparr excludes every scene a new-releases-only studio released before its date, so its list
+// stays short of the source's count for good.
+test("says only new releases are followed, and claims no catch-up, under New releases only", async () => {
+  tabOver(missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 3806 }), "futureScenes");
+
+  expect(
+    await screen.findByText(
+      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(copy.catalogueStillArriving(0, 3806))).toBeNull();
+});
+
+// Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
+// owning all of them and no setting would add more.
+test("says every scene is owned when a studio has nothing missing", async () => {
+  tabOver(missingPage({ instanceCatalogueCount: 12, providerCatalogueCount: 12 }));
+
+  expect(
+    await screen.findByText("You own every scene a source lists for this studio."),
+  ).toBeDefined();
+});
+
+const CARD = missingCard();
+
+test("a Refresh that fails keeps the cards on screen and says they are the last ones read", async () => {
+  const onePage = missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 });
+  tabOver(onePage);
+  onRoute("GET", "entity/studio/7/missing", (call) =>
+    call.query.get("fresh") === "true" ? jsonResponse(null, 500) : jsonResponse(onePage),
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  expect(
+    await screen.findByText(
+      "Cove couldn't check this just now. These are the last values it read.",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(CARD.title)).toBeDefined();
+});
+
+test("a page read without the exclusions shows its cards and warns they may include excluded scenes", async () => {
+  tabOver(
+    missingPage({
+      cards: [CARD],
+      catalogueSize: 1,
+      rangeFrom: 1,
+      rangeTo: 1,
+      refusal: "whisparrExclusionsNotRead",
+    }),
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  expect(
+    screen.getByText(
+      "Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. Try again shortly.",
+    ),
+  ).toBeDefined();
+});
+
+test("a search that matches nothing offers Clear search, which reads the list without it", async () => {
+  tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=nothing");
+  onRoute("GET", "entity/studio/7/missing", (call) =>
+    jsonResponse(
+      call.query.has("q")
+        ? missingPage()
+        : missingPage({ cards: [CARD], catalogueSize: 1, rangeTo: 1 }),
+    ),
+  );
+
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Clear search" }));
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+});
+
+test("an address past the end of the list opens the last page", async () => {
+  tabOver(missingPage(), "allScenes", "/studios/7?wsmPage=7");
+  onRoute("GET", "entity/studio/7/missing", (call) =>
+    jsonResponse(
+      call.query.get("page") === "7"
+        ? missingPage({ catalogueSize: 6, lastPage: 1 })
+        : missingPage({ cards: [CARD], catalogueSize: 6, lastPage: 1, rangeTo: 1 }),
+    ),
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  // The first page is the address with no page in it.
+  expect(new URLSearchParams(window.location.search).get("wsmPage")).toBeNull();
+});
+
+// The range above the grid is the other sentence the tab states, and it renders either way, so a
+// tab that states it alone is one carrying no notice.
+test("states nothing where the source answered no figure", async () => {
+  tabOver(
+    missingPage({
+      instanceCatalogueCount: 340,
+      providerCatalogueCount: null,
+      catalogueSize: 12,
+      rangeFrom: 1,
+      rangeTo: 12,
+    }),
+  );
+
+  await screen.findByText(copy.countLine(1, 12, 12, false));
+  expect(sentences()).toEqual([copy.countLine(1, 12, 12, false)]);
+});
+
+test("a failed setup check is stated once on the tab, and every card verb carries it", async () => {
+  const failing = setupFailing({
+    kind: "rootFolders",
+    subject: "/data/media",
+    reason: "rootNotInCoveLibrary",
+    agreement: "nothingResolved",
+  });
+  tabOver(
+    missingPage({ cards: [missingCard()], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }),
+    "allScenes",
+    "/studios/7",
+    failing,
+  );
+
+  const reason =
+    "Whisparr Sync is not set up. This check failed: Root folder. The Whisparr Sync settings say what to change.";
+  expect((await screen.findByRole("note")).textContent).toBe(reason);
+  const monitor = await screen.findByRole<HTMLButtonElement>("button", {
+    name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,
+  });
+  expect(monitor.disabled).toBe(true);
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: `${copy.MISSING_MONITOR_ALL} ${reason}` })
+      .disabled,
+  ).toBe(true);
+});

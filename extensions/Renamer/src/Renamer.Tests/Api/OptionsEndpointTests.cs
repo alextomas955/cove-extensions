@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -109,7 +110,7 @@ public sealed class OptionsEndpointTests
     public async Task Get_SpellsThePerKindMapKeyForTheWire_AndPutStoresItBack()
     {
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(new RenamerOptions
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(new RenamerOptions
         {
             Kinds = new Dictionary<RenamerFileKind, KindOptions?> { [RenamerFileKind.Video] = new() { Enabled = false } },
         });

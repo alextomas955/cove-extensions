@@ -1,0 +1,431 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Import;
+using WhisparrSync.Library;
+using WhisparrSync.Monitoring;
+using WhisparrSync.Options;
+using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Tests.Invariants;
+
+// The invariant each case carries as a trait, so a run can be filtered to one of them.
+internal static class SafetyInvariant
+{
+    public const string Trait = "Invariant";
+
+    public const string NothingMovedOrDeleted = "nothing moved or deleted in a Whisparr root";
+
+    public const string NoAutoRetriedGrab = "a grab verb is never auto-retried";
+
+    public const string OnlyAnExplicitSearchGrabs = "only an explicit search grabs";
+
+    public const string EveryMutationIsOriginTagged = "every mutation is origin-tagged and idempotent";
+
+    public const string NothingGrowsWithTheLibrary = "nothing stored or returned grows with the library";
+}
+
+// The safety invariants reachable by driving this product, over doubles that record every
+// request's arguments. The routes and commands the seam can send are pinned in
+// SeamRouteAndCommandTests.
+public sealed class SafetyInvariantTests
+{
+    // Driven over a connection that reaches nothing, which is the one failure a read is re-issued
+    // after. Each grabbing member leaves one attempt behind: a second would be a second download of
+    // the same entity.
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.NoAutoRetriedGrab)]
+    public async Task AnEntitySearchThatReachedNothingIsNotIssuedASecondTime()
+    {
+        var handler = BodyRecordingHandler.ReachingNothing();
+        var grabbing = TestWhisparrClient.Over(handler);
+
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => grabbing.SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], TestCt));
+
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.NoAutoRetriedGrab)]
+    public async Task ASceneSearchThatReachedNothingIsNotIssuedASecondTime()
+    {
+        var handler = BodyRecordingHandler.ReachingNothing();
+        var grabbing = TestWhisparrClient.Over(handler);
+
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => grabbing.SearchSceneAsync(41, TestCt));
+
+        Assert.Single(handler.Requests);
+    }
+
+    // The backstop's own reading is asserted first: a pass that walked nowhere would leave an empty
+    // log, and an empty log satisfies every emptiness assertion below it.
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
+    public async Task AWholeIngestAndABackstopPassLeaveOnlyReadClassCallsBehind()
+    {
+        using var ingest = new Ingest();
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(Ingest.ReportedPath));
+        Assert.Equal(
+            ImportOutcome.RefusedPathOutsideEveryReportedRoot,
+            await ingest.DeliverAsync(Ingest.PathUnderNoReportedRoot));
+        Assert.Equal(ImportOutcome.RefusedNotFound, await ingest.DeliverAsync(Ingest.PathOnNoDisk));
+        Assert.Equal(
+            ImportOutcome.RefusedAmbiguous, await ingest.DeliverAsync(Ingest.PathUnderTwoLibraryRoots));
+
+        var pass = await ingest.BackstopAsync();
+        Assert.Equal(BackstopPassOutcome.Walked, pass.Outcome);
+        Assert.Contains("/data/backstop.mp4", ingest.Library.Imported.Select(one => one.Path));
+
+        Assert.NotEmpty(ingest.Client.Verbs);
+        Assert.All(
+            ingest.Client.Verbs,
+            verb => Assert.Equal(WhisparrVerbClass.Read, OutboundSeam.VerbClassByMember[verb]));
+
+        // The arguments rather than the count. A request that acts on the instance carries a body and
+        // names what it acts on, and neither is present on anything this path sent.
+        Assert.All(
+            ingest.Client.IdAndBodyCalls,
+            call =>
+            {
+                Assert.Equal(Ingest.BaseAddress, call.BaseAddress);
+                Assert.Null(call.Id);
+                Assert.Null(call.Body);
+            });
+        Assert.All(
+            ingest.Client.Histories,
+            call =>
+            {
+                Assert.Equal(Ingest.BaseAddress, call.BaseAddress);
+                Assert.Equal(Ingest.ApiKey, call.ApiKey);
+                Assert.Equal(BackstopPass.PageSize, call.PageSize);
+            });
+    }
+
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
+    public async Task ReplayingOneDeliveryMutatesNoPathAndCreatesNothingTheSecondTime()
+    {
+        using var ingest = new Ingest();
+
+        Assert.Equal(
+            ImportOutcome.Imported, await ingest.DeliverAsync(Ingest.ReportedPath, Ingest.RemoteId));
+        var probesAfterTheFirst = ingest.Paths.Probes;
+
+        // The state the second delivery meets: the host registered the file, which is what the live
+        // dedupe reads back.
+        ingest.Library.Held[Ingest.VerifiedPath] = new HeldFile(Ingest.HeldVideoId);
+
+        Assert.Equal(
+            ImportOutcome.AlreadyHeld, await ingest.DeliverAsync(Ingest.ReportedPath, Ingest.RemoteId));
+
+        Assert.Equal((Ingest.VerifiedPath, (int?)null), Assert.Single(ingest.Library.Imported));
+        Assert.Single(ingest.Library.Stamped);
+        Assert.Empty(ingest.Library.Detached);
+
+        // The second delivery derived its answer rather than remembering the first's.
+        Assert.True(ingest.Paths.Probes > probesAfterTheFirst);
+    }
+
+    // The composition is compared as text, so a re-run is proved to send what the first run sent.
+    // The already-held count is the load-bearing one: a second offer counted as registered would be
+    // a duplicate this product created and then reported as work.
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.EveryMutationIsOriginTagged)]
+    public async Task OfferingTheSameLibraryTwiceComposesTheSameRequestAndRegistersNothingAgain()
+    {
+        Assert.Equal(
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SyncScene, SyncDefaults)).ToJsonString(),
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SyncScene, SyncDefaults)).ToJsonString());
+
+        var held = new HashSet<string>(StringComparer.Ordinal);
+        var offered = new List<string>();
+
+        async Task<SyncLibraryRun> RunOnceAsync()
+            => await SyncLibraryPlanner.RunAsync(
+                new SyncLibrarySource(
+                    Streamed,
+                    row => row.RemoteId!,
+                    (row, _) => { offered.Add(row.RemoteId!); return Task.FromResult(SyncRegistration.Offered(held.Add(row.RemoteId!) ? SceneAccepted : SceneAlreadyHeld)); }),
+                new SyncLibraryWalk(),
+                new RecordingJobProgress(),
+                TestCt);
+
+        var first = await RunOnceAsync();
+        var second = await RunOnceAsync();
+
+        Assert.Equal(OfferedLibrary.Length, first.Registered);
+        Assert.Equal(0, first.AlreadyHeld);
+
+        Assert.Equal(0, second.Registered);
+        Assert.Equal(OfferedLibrary.Length, second.AlreadyHeld);
+        Assert.Equal(0, second.Refused);
+        Assert.Equal(0, second.Monitored);
+
+        Assert.Equal([.. OfferedLibrary, .. OfferedLibrary], offered);
+    }
+
+    private const string SyncScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
+
+    private const string SecondSyncScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+
+    private const string ThirdSyncScene = "7b1e4d90-2c3a-4f81-95d6-0a8b7c6e5f43";
+
+    // The library both runs walk, in the order the stream yields it.
+    private static readonly string[] OfferedLibrary = [SyncScene, SecondSyncScene, ThirdSyncScene];
+
+    // Streamed the way the run's own identifier port hands it over.
+    private static async IAsyncEnumerable<LibrarySceneInFolder> Streamed(
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        foreach (var identity in OfferedLibrary)
+        {
+            ct.ThrowIfCancellationRequested();
+            yield return new LibrarySceneInFolder(null, identity);
+            await Task.Yield();
+        }
+    }
+
+    private static AddDefaults SyncDefaults => new(4, "/config/library");
+
+    // What one instance answered a scene it took, and one it already held.
+    private static WhisparrResponse SceneAccepted
+        => RecordingWhisparrClient.Json(
+            201, ProbeFixtures.Read("whisparr-v5-5.0.0.320-scene-add-accepted.json"));
+
+    private static WhisparrResponse SceneAlreadyHeld
+        => RecordingWhisparrClient.Json(
+            400, ProbeFixtures.Read("whisparr-v5-5.0.0.320-scene-add-already-held.json"));
+
+    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    // The whole ingest path over doubles, with one recorder at the outbound seam. The reported-root
+    // read, the ingest core and the backstop pass are the shipped types, so every request they make
+    // leaves through the one recorded client.
+    private sealed class Ingest : IDisposable
+    {
+        public const string ApiKey = "5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f";
+        public const string RemoteId = "e1a5c0d2-0000-4000-8000-000000000008";
+        public const int HeldVideoId = 1;
+
+        // A reported file present under exactly one host library root.
+        public const string ReportedPath = WhisparrRoot + "/scene.mp4";
+
+        // Where the guard resolves ReportedPath to.
+        public const string VerifiedPath = FirstLibraryRoot + "/scene.mp4";
+
+        // A reported file the instance declares no root for.
+        public const string PathUnderNoReportedRoot = "/elsewhere/scene.mp4";
+
+        // A reported file no candidate for which is on disk.
+        public const string PathOnNoDisk = WhisparrRoot + "/absent.mp4";
+
+        // A reported file present under both host library roots.
+        public const string PathUnderTwoLibraryRoots = WhisparrRoot + "/twice.mp4";
+
+        public static readonly Uri BaseAddress = new(Address + "/");
+
+        private const string Address = "http://whisparr:6969";
+        private const string WhisparrRoot = "/whisparr-media";
+        private const string FirstLibraryRoot = "/data";
+        private const string SecondLibraryRoot = "/data2";
+        private const string BackstopTail = "/backstop.mp4";
+        private const long FileSize = 10;
+
+        private static readonly DateTimeOffset Now = new(2026, 8, 31, 9, 0, 0, TimeSpan.Zero);
+
+        private readonly OptionsStore _options;
+        private readonly FollowUpScanCoalescer _followUp;
+        private readonly ReportedRootPort _reportedRoots;
+        private readonly ExtensionTables _tables = new ExtensionTables().Holding(Address, ApiKey);
+
+        public Ingest()
+        {
+            Client = new RecordingWhisparrClient(new WhisparrBinding(Ingest.BaseAddress, ApiKey))
+                .ReadingStashDb();
+            Client.Answering(
+                nameof(IWhisparrClient.ReadRootFoldersAsync),
+                RecordingWhisparrClient.Json(
+                    200, new JsonArray(new JsonObject { ["path"] = WhisparrRoot }).ToJsonString()));
+            Client.Answering(
+                nameof(IWhisparrClient.ReadHistoryAsync),
+                HistoryNaming(BackstopTail),
+                RecordingWhisparrClient.Json(200, """{"records":[]}"""));
+
+            _options = new OptionsStore(Store, NullLogger.Instance);
+            _options
+                .SaveAsync(
+                    new WhisparrSyncOptions
+                    {
+                        Connection = new WhisparrSyncConnection
+                        {
+                            BackstopWatermarkUtc = Now.AddHours(-1),
+                        },
+                    },
+                    TestCt)
+                .GetAwaiter()
+                .GetResult();
+
+            var clock = new FixedClock(Now);
+            _followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
+            _reportedRoots = new ReportedRootPort(
+                TestWhisparrClient.SourceOf(Client),
+                _tables.Credentials,
+                new ReportedRootCache(clock),
+                NullLogger<ReportedRootPort>.Instance);
+        }
+
+        public FakeStore Store { get; } = new();
+
+        public RecordingWhisparrClient Client { get; }
+
+        public RecordingLibrary Library { get; } =
+            new(reached: true, [FirstLibraryRoot, SecondLibraryRoot]);
+
+        public StubPaths Paths { get; } =
+            new()
+            {
+                Present =
+                {
+                    [VerifiedPath] = FileSize,
+                    [FirstLibraryRoot + BackstopTail] = FileSize,
+                    [FirstLibraryRoot + "/twice.mp4"] = FileSize,
+                    [SecondLibraryRoot + "/twice.mp4"] = FileSize,
+                },
+            };
+
+        public Task<ImportOutcome> DeliverAsync(string reportedPath, string? remoteId = null)
+            => Core().IngestAsync(
+                new ImportCandidate(
+                    MetadataSource.StashDb, reportedPath, FileSize, remoteId),
+                TestCt);
+
+        // The one gate every write in a case goes through, as the container has it.
+        public OptionsWriteGate Gate { get; } = new(NullLogger<OptionsWriteGate>.Instance);
+
+        public void Dispose() => _tables.Dispose();
+
+        public Task<BackstopPassResult> BackstopAsync()
+            => new BackstopPass(
+                    new WhisparrAccess(
+                        _options,
+                        _tables.NewCredentials(),
+                        TestWhisparrClient.SourceOf(Client),
+                        new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                        NullLogger.Instance),
+                    Gate,
+                    Core(),
+                    new FixedClock(Now),
+                    _followUp,
+                    Library)
+                .RunAsync(TestCt);
+
+        // One page holding one import record, naming a file below the reporting root.
+        private static WhisparrResponse HistoryNaming(string tail)
+            => RecordingWhisparrClient.Json(
+                200,
+                new JsonObject
+                {
+                    ["records"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["eventType"] = HistoryProjector.ImportedEventType,
+                            ["date"] = Now.ToString("O"),
+                            ["data"] = new JsonObject { ["importedPath"] = WhisparrRoot + tail },
+                        }),
+                }.ToJsonString());
+
+        private ImportCore Core()
+            => new ImportCore(
+                _reportedRoots,
+                Library,
+                new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
+                new OptionsWriting(_options, Gate),
+                _followUp,
+                NullLogger.Instance);
+    }
+
+    // The owned scenes and the exclusions are subtracted over the instance's whole catalogue before
+    // it is paged, so a page never needs more fetched to fill it.
+    [Theory]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
+    [InlineData(0, 0, 40)]
+    [InlineData(10, 0, 30)]
+    [InlineData(0, 7, 33)]
+    [InlineData(10, 7, 23)]
+    public async Task APageCarriesAtMostThePerPageItAskedForAndFewerOnceRowsWereRemoved(
+        int owned, int excluded, int expected)
+    {
+        var scenes = PageOfScenes(40);
+        var instance = Listing(scenes);
+        foreach (var scene in scenes.Skip(owned).Take(excluded))
+        {
+            instance.Excluded[scene] = 1;
+        }
+
+        var view = await DeriveAsync(scenes, [.. scenes.Take(owned)], instance);
+
+        Assert.Equal(expected, view.Cards.Count);
+        Assert.True(view.Cards.Count <= view.PerPage);
+    }
+
+    // The instance narrows that route by no parameter, so a read per card would transfer the whole
+    // list once per card to answer questions one read already answered.
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
+    public async Task TheExclusionListIsReadOncePerDerivationAndNeverOncePerCard()
+    {
+        var scenes = PageOfScenes(40);
+        var instance = Listing(scenes);
+
+        await DeriveAsync(scenes, [], instance);
+
+        Assert.Equal(
+            scenes,
+            Assert.Single(instance.ExclusionReads));
+    }
+
+    // A page of cards costs one read of the entity's own list and one of the exclusion list, and no
+    // per-scene read: each card's state is the flag on the row it came from.
+    [Fact]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
+    public async Task APageCostsOneReadAndNeverOnePerCard()
+    {
+        var scenes = PageOfScenes(40);
+        var instance = Listing(scenes);
+
+        var view = await DeriveAsync(scenes, [], instance);
+
+        Assert.Equal(40, view.Cards.Count);
+        Assert.Equal(
+            [nameof(IWhisparrClient.ReadEntityCatalogueAsync), nameof(IWhisparrClient.ReduceExclusionsAsync)],
+            instance.Verbs.Order());
+    }
+
+    private static List<string> PageOfScenes(int count)
+        => [.. Enumerable.Range(0, count).Select(index => $"scene-{index}")];
+
+    private static RecordingWhisparrClient Listing(List<string> scenes)
+        => new RecordingWhisparrClient().Listing(
+            "an-entity", [.. scenes.Select(id => RecordingWhisparrClient.CatalogueScene(id))]);
+
+    // Driven through its real ports, so the counts a case asserts are the ones actually spent.
+    private static Task<MissingPageView> DeriveAsync(
+        List<string> scenes, string[] owned, RecordingWhisparrClient instance)
+    {
+        var planner = MissingPlanning.PlannerOver(
+            new StubProviderCatalogue(scenes.Count), new RecordingOwnedScenes(owned), identity: "an-entity");
+
+        return planner.PlanAsync(
+            MissingPlanning.Request(menusAlreadyHeld: true),
+            MissingPlanning.Context(instance),
+            NullLogger.Instance,
+            TestContext.Current.CancellationToken);
+    }
+}

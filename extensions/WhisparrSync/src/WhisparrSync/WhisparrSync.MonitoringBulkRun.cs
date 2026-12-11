@@ -1,0 +1,237 @@
+using Cove.Core.Auth;
+using Cove.Extensions.Shared;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Addressing;
+using WhisparrSync.Contracts;
+using WhisparrSync.Monitoring;
+// The SDK declares a job-progress interface of its own, and the one the host's job service hands a
+// work delegate is the core's. An unqualified reference compiles and means the other one.
+using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+
+namespace WhisparrSync;
+
+public sealed partial class WhisparrSync
+{
+    private async Task RunBulkMonitorAsync(
+        MonitorBulkBatch batch,
+        CovePrincipal? caller,
+        IServiceScopeFactory scopes,
+        CoreJobProgress progress,
+        CancellationToken ct)
+    {
+        var acting = new BulkVerbs(this, batch, caller, progress);
+        var run = await acting.RunAsync(scopes, progress, ct).ConfigureAwait(false);
+        if (run.Outcome == MonitorBulkOutcomeKind.Completed)
+        {
+            await acting.Linking.LinkMonitoredAsync(scopes, acting.Target.Resolved, ct)
+                .ConfigureAwait(false);
+        }
+
+        // The instance the run reached, which is null when nothing resolved. With no instance there
+        // are no readings to file.
+        if (acting.Target.Resolved is not null)
+        {
+            await RecordRootReadingsAsync(scopes, acting.Linking.AddressRefusals)
+                .ConfigureAwait(false);
+        }
+
+        // The host's progress carries no summary field, so the run's one line rides the final
+        // report's sub-task. Cancellation is rethrown after that write, so the host classifies the
+        // run as cancelled and the reader still sees what it managed to do.
+        progress.Report(
+            1d,
+            acting.Linking.SetupRefusal is { } refused
+                ? MonitoringBulkJob.SummaryOf(run) + " No files were handed to Whisparr. " + refused
+                : MonitoringBulkJob.SummaryOf(run, acting.Linking.Summary));
+        ct.ThrowIfCancellationRequested();
+    }
+
+    // One selection under one verb. Held as a type rather than as closures over the run, so the
+    // target read once for the batch and the linking accumulated across it have an owner.
+    private sealed class BulkVerbs(
+        WhisparrSync owner,
+        MonitorBulkBatch batch,
+        CovePrincipal? caller,
+        CoreJobProgress progress)
+    {
+        internal BatchTarget Target { get; } = new();
+
+        internal BulkLinking Linking { get; } = new(batch.Kind, owner, progress);
+
+        // The search command on the instance takes an id array, so the whole selection is one call.
+        // Every other verb is one call per entity.
+        internal Task<MonitorBulkRun> RunAsync(
+            IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
+            => batch.Verb == MonitorBulkVerb.SearchAllMonitored
+                ? MonitoringBulkJob.RunOneCallAsync(
+                    batch.EntityIds, scopes, ReachAsync, AimOneAsync, SearchNamedAsync, progress, ct)
+                : MonitoringBulkJob.RunAsync(
+                    batch.EntityIds, scopes, ReachAsync, ActOnOneAsync, progress, ct);
+
+        private Task<IReadOnlyList<int>> ReachAsync(
+            IServiceProvider services, IReadOnlyList<int> coveIds, CancellationToken ct)
+            => EntityAuthorization.AllowedOnlyAsync(
+                services.GetRequiredService<IAuthorizationService>(),
+                caller,
+                CoveKindOf(batch.Kind),
+                ReadPermissionOf(batch.Kind),
+                coveIds,
+                ct);
+
+        private async Task<MonitoringBulkJob.MonitorBulkAim> AimOneAsync(
+            IServiceProvider services, int coveId, CancellationToken entityCt)
+        {
+            if (await Target.OfAsync(services, entityCt).ConfigureAwait(false) is not { } resolved)
+            {
+                return new MonitoringBulkJob.MonitorBulkAim(null, MonitorRefusalKind.NotConfigured);
+            }
+
+            var reading = await ReadHeldEntityAsync(
+                batch.Kind,
+                coveId,
+                resolved,
+                services.GetRequiredService<IEntityIdentityPort>(),
+                owner._log,
+                entityCt).ConfigureAwait(false);
+            return new MonitoringBulkJob.MonitorBulkAim(reading.Held?.EntityId, reading.Refusal);
+        }
+
+        // The instance answers the command, not the ids inside it, so its one answer is every named
+        // entity's outcome.
+        private async Task<MonitorRefusalKind> SearchNamedAsync(
+            IServiceProvider services, IReadOnlyList<int> entityIds, CancellationToken runCt)
+        {
+            if (await Target.OfAsync(services, runCt).ConfigureAwait(false) is not { } resolved)
+            {
+                return MonitorRefusalKind.NotConfigured;
+            }
+
+            var searched = await ContainedAsync(
+                () => resolved.Instance.SearchMonitoredAsync(batch.Kind, entityIds, runCt),
+                resolved,
+                owner._log,
+                runCt).ConfigureAwait(false);
+
+            return searched is null
+                ? MonitorRefusalKind.InstanceRefused
+                : searched.Outcome();
+        }
+
+        private async Task<MonitorRefusalKind> ActOnOneAsync(
+            IServiceProvider services, int coveId, CancellationToken entityCt)
+        {
+            if (await Target.OfAsync(services, entityCt).ConfigureAwait(false) is not { } resolved)
+            {
+                return MonitorRefusalKind.NotConfigured;
+            }
+
+            var view = await ActOnResolvedAsync(services, coveId, resolved, entityCt)
+                .ConfigureAwait(false);
+
+            if (batch.Verb == MonitorBulkVerb.Monitor
+                && view is { Refusal: MonitorRefusalKind.None, Monitored: true })
+            {
+                Linking.Monitored(coveId);
+            }
+
+            return view.Refusal;
+        }
+
+        // The same path the single-entity route takes, so a selection cannot behave differently from
+        // a click. A refusal is answered per entity there rather than failing the batch.
+        private async Task<EntityMonitoringView> ActOnResolvedAsync(
+            IServiceProvider services,
+            int coveId,
+            MonitoringTarget resolved,
+            CancellationToken entityCt)
+        {
+            var identities = services.GetRequiredService<IEntityIdentityPort>();
+
+            return batch.Verb switch
+            {
+                MonitorBulkVerb.Monitor => await MonitorResolvedAsync(
+                    new MonitoredEntity(batch.Kind, coveId),
+                    resolved,
+                    identities,
+                    owner._log,
+                    batch.Scope ?? resolved.DefaultMonitorScope,
+                    EntityRootIn(services, resolved, FilesOfEntity(batch.Kind, coveId)),
+                    entityCt).ConfigureAwait(false),
+                MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(
+                    batch.Kind, coveId, resolved, identities, owner._log, entityCt).ConfigureAwait(false),
+                _ => throw new InvalidOperationException(
+                    $"{batch.Verb} is not a verb the bulk surface carries."),
+            };
+        }
+    }
+
+    // The linking half of a bulk run, run in the same job rather than enqueued per entity, so one
+    // gesture stays one run. It starts once every entity in the selection is monitored: each entity
+    // waits for the instance's catalogue read of it, as a click does, and linking an entity before
+    // monitoring the next would hold every later entity off the instance until that read ended.
+    //
+    // The refusals are keyed by library root, not per entity: a per-entity list would grow with the
+    // selection, and every entity under one root reaches the same reason. The monitored ids are
+    // bounded by the selection.
+    private sealed class BulkLinking(WhisparrEntityKind kind, WhisparrSync owner, CoreJobProgress progress)
+    {
+        private readonly LinkTally _tally = new();
+
+        private readonly List<int> _monitored = [];
+
+        private bool _aimed;
+
+        internal IReadOnlyList<FolderAddressRefusal> AddressRefusals
+            => _tally.Total.AddressRefusals ?? [];
+
+        // Null where no instance was reached to aim at, which the summary states as an absence
+        // rather than as a run that linked nothing.
+        internal ReflectOwnedRun? Summary => _aimed ? _tally.Total : null;
+
+        // The sentence a linking step that found setup incomplete ends on, having linked nothing.
+        internal string? SetupRefusal { get; private set; }
+
+        internal void Monitored(int coveId) => _monitored.Add(coveId);
+
+        // Runs as System, as the monitoring did: the job carries no principal, and the caller's
+        // reach was already decided per entity before it was monitored. The target was read in the
+        // monitoring's scope and holds nothing that scope disposes, so it is used in this one.
+        internal async Task LinkMonitoredAsync(
+            IServiceScopeFactory scopes, MonitoringTarget? resolved, CancellationToken ct)
+        {
+            if (resolved is null || _monitored.Count == 0)
+            {
+                return;
+            }
+
+            await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+            {
+                try
+                {
+                    // The instance's settings are read again here, once for the batch: monitoring
+                    // every entity can take long enough for one of them to change.
+                    SetupRefusal = await SetupRefusalAsync(scopes, ct).ConfigureAwait(false);
+                    if (SetupRefusal is not null)
+                    {
+                        return;
+                    }
+
+                    var aimed = owner.LinkAimingFor(resolved, services);
+                    _aimed = true;
+
+                    foreach (var coveId in _monitored)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        _tally.Add(await ReflectOwnedJob
+                            .RunOneAsync(services, aimed, kind, coveId, progress, ct)
+                            .ConfigureAwait(false));
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    _tally.Add(ReflectOwnedJob.Untaken with { Outcome = ReflectOwnedRunOutcome.Cancelled });
+                }
+            });
+        }
+    }
+}

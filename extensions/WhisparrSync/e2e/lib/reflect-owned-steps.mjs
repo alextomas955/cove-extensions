@@ -1,0 +1,137 @@
+// The steps a spec takes to get a reflect-owned run started, and to read what it left behind.
+//
+// None of these asserts anything about the folder this product hands an instance. They set the
+// instance's hard-link setting, monitor the seeded studio, press the row and read the instance's
+// file rows afterwards: the arrangement a spec needs around its own assertions. A copy in every
+// spec that drives a run drifts, and a drifted copy is a spec doing something slightly different
+// from the one beside it for no reason anybody chose.
+import { expect } from "@cove-extensions/e2e";
+import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+
+import {
+  ACTION_REFLECT_OWNED,
+  SCOPE_FUTURE_SCENES,
+  WHISPARR_NOT_MONITORED,
+} from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { monitoredMenu, visit } from "./steps.mjs";
+import { changeMediaManagement, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
+
+const HARD_LINK_SETTING = "copyUsingHardlinks";
+const NAMING_PATH = "/api/v5/config/naming";
+
+// The naming members the instance states its renaming of a movie row under, one per kind of row the
+// extension can meet. The JAV member is left alone: the extension handles scene items only.
+const RENAMING_MEMBERS = ["renameMovies", "renameScenes"];
+
+const CONTROL_BUDGET_MS = 60_000;
+const GESTURE_BUDGET_MS = 60_000;
+const JOB_BUDGET_MS = 120_000;
+
+/**
+ * Turns the instance's hard-link setting on or off. The connected fixture turns it on, so a spec
+ * turning it off is one about the setup check that reads it.
+ */
+export async function setHardLinks(instance, on) {
+  const reported = await changeMediaManagement(instance, {
+    [HARD_LINK_SETTING]: on,
+    enableMediaInfo: false,
+  });
+  if (reported[HARD_LINK_SETTING] !== on) {
+    throw new Error(
+      `setHardLinks: the instance reports ${HARD_LINK_SETTING}=${JSON.stringify(reported[HARD_LINK_SETTING])} after being asked for ${String(on)}, so the run below is not the one the spec names`,
+    );
+  }
+}
+
+/**
+ * Sets whether the instance renames what it takes in, and answers what it then reports.
+ *
+ * The extension only ever reads this resource; a spec is what writes one. The whole resource is read
+ * and written back with the renaming members changed, because these config routes REPLACE what they
+ * are sent.
+ */
+export async function renameOnImport(instance, on) {
+  const current = await instance.get(NAMING_PATH);
+  if (current.status !== 200) {
+    throw new Error(
+      `renameOnImport: GET ${NAMING_PATH} answered ${String(current.status)}, so the setting under test could not be arranged`,
+    );
+  }
+  const asked = Object.fromEntries(RENAMING_MEMBERS.map((member) => [member, on]));
+  await instance.put(NAMING_PATH, { ...current.json, ...asked });
+
+  const read = await instance.get(NAMING_PATH);
+  const reported = RENAMING_MEMBERS.map((member) => read.json?.[member]);
+  if (reported.some((value) => value !== on)) {
+    throw new Error(
+      `renameOnImport: asked for ${JSON.stringify(asked)} and the instance reports ${JSON.stringify(reported)}, so the run below is not about what this spec set`,
+    );
+  }
+  return reported;
+}
+
+/** Monitors the seeded studio from its own page, and waits for the instance's row to say so. */
+export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
+  const control = page
+    .getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) })
+    .first();
+  await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
+  await expect(
+    control,
+    `the control does not report the seeded studio as unmonitored within ${String(CONTROL_BUDGET_MS)}ms, so the read did not reach the instance`,
+  ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
+  await control.click();
+
+  const menu = page.getByRole("menu", { name: WHISPARR_NOT_MONITORED });
+  await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
+  await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  await pollUntil(studioMonitored, (monitored) => monitored === true, {
+    timeoutMs: GESTURE_BUDGET_MS,
+    label: "the instance's own row after the monitor gesture",
+  });
+  await expect(
+    monitoredMenu(page),
+    "the menu closed on the monitor gesture, so the rows a monitored entity offers are out of reach",
+  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+}
+
+/** Presses the reflect-owned row and answers what the browser itself received. */
+export async function pressReflectOwned(page) {
+  const answered = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith("/reflect-owned"),
+    { timeout: GESTURE_BUDGET_MS },
+  );
+  const row = monitoredMenu(page).getByRole("menuitem", {
+    name: ACTION_REFLECT_OWNED,
+    exact: true,
+  });
+  await expect(row, `the menu offers no "${ACTION_REFLECT_OWNED}" row`).toBeVisible();
+  await row.click();
+
+  const response = await answered;
+  const body = await response.json().catch(() => null);
+  expect(
+    body?.jobId,
+    `the route answered ${JSON.stringify(body)} with no job id, so nothing could follow the run it started`,
+  ).toBeTruthy();
+  return body;
+}
+
+/**
+ * The instance's own file rows for the seeded entry, polled until it holds one: its queue runs
+ * behind a finished run. Answers with whether a row arrived, the rows, and the last read.
+ */
+export async function fileRowsAfter(instance, entryId) {
+  return await attemptUntil(
+    async (_signal, record) => {
+      const rows = await ownedFileRows(instance, entryId);
+      record(`${String(rows.length)} file row(s)`);
+      return rows.length > 0 ? { value: rows } : null;
+    },
+    {
+      timeoutMs: JOB_BUDGET_MS,
+      intervalMs: 1_000,
+      label: "the instance's own file rows for the seeded entry",
+    },
+  );
+}
