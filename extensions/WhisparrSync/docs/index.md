@@ -11,6 +11,9 @@ library holds.
 
 Installing this release adds a **Whisparr Sync** tab under Settings → Extensions. From it you can:
 
+- **Check the setup.** A checklist at the top of the tab says which checks pass and how to fix each
+  one that fails. Every action that changes Whisparr stays unavailable until every check passes.
+  See [Setup check](./settings.md#setup-check).
 - **Connect to your Whisparr instance.** Enter its address and API key, then test the connection.
   The result names the version the instance reported. The test refuses an instance that is not
   Whisparr v5.
@@ -32,7 +35,7 @@ It also adds a Whisparr button to studio and performer pages, and one to those l
   by itself when you turn monitoring on. Cove gives each file a second name in a folder it keeps
   for that entry inside your own library folders, so nothing is copied and none of your files move.
   Read [Link the files you already own](./linking.md) for what appears in those folders, what
-  Whisparr's file list shows afterwards, and the two Whisparr settings it depends on.
+  Whisparr's file list shows afterwards, and the setup it depends on.
 - **Ask Whisparr to search for what it monitors**, from that same menu. This is the one action in
   Whisparr Sync that downloads, it is named on its own row, and nothing else here reaches it.
 - **Unmonitor from the same menu.** It stops Whisparr wanting new scenes and retracts nothing that
@@ -101,7 +104,7 @@ below, so on an older Cove this extension is not offered to you in the first pla
 - [Monitor a studio or a performer](./monitoring.md) - the button, the two scopes and what each
   costs, and the same actions in bulk.
 - [Link the files you already own](./linking.md) - what Cove creates in your library folders, what
-  Whisparr's file list shows afterwards, and the two Whisparr settings it depends on.
+  Whisparr's file list shows afterwards, and the setup it depends on.
 - [Browse what you do not own](./missing.md) - the Missing tab, what its number counts, and why a
   control you expected may be absent.
 - [Show Whisparr status on library cards](./library-status.md) - the toolbar button, the badge on
