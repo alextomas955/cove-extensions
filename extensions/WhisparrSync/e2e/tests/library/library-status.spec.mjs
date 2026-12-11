@@ -269,6 +269,10 @@ async function excludeOnInstance(whisparr, remoteId, title) {
   ).toBeLessThan(300);
 }
 
+// Reading a status sends Whisparr nothing the setup check gates, and the grid's counts have to
+// cover only the cards this spec seeded.
+test.use({ setupReady: false });
+
 test.describe("library status", () => {
   test("studio status behind the pill", async ({ page, baseUrl, connected }) => {
     const { api: coveApi } = connected;

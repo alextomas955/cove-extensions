@@ -45,7 +45,8 @@ const SELECT_ALL = "Select all";
 const SELECT_NONE = "Deselect all";
 const INVERT_SELECTION = "Invert";
 const MONITOR = "Monitor";
-const NO_INSTANCE_CONNECTED = "No Whisparr instance is connected";
+const RUN_WAS_NOT_STARTED =
+  "Cove could not start this run. Nothing was changed; try again shortly.";
 
 /** How many scenes the recorded page carries. One page's worth, which is what the route accepts. */
 const SCENES_ON_THE_PAGE = 12;
@@ -221,8 +222,8 @@ test("missing selection: ticking a page, its shortcuts, and the run a press star
     expect(shadow, `${name} paints no focus ring at all`).not.toBe("none");
   }
 
-  // Case 6. A run refused before it starts states the reason in a live region, keeps the ticks, and
-  // leaves focus where it was, so the reader can fix the named cause and press again.
+  // Case 6. A run refused before it starts says so in a live region, keeps the ticks, and leaves
+  // focus where it was, so the reader can press again.
   //
   // The ticks are the premise of this case. Read before the press, because a bar that is not on
   // screen makes the refusal below unobservable and the failure then names the notice rather than
@@ -247,7 +248,7 @@ test("missing selection: ticking a page, its shortcuts, and the run a press star
   await monitorSelection.focus();
   await monitorSelection.click();
 
-  const status = page.getByRole("status").filter({ hasText: NO_INSTANCE_CONNECTED });
+  const status = page.getByRole("status").filter({ hasText: RUN_WAS_NOT_STARTED });
   await expect(status, "a refused run said nothing at all").toBeVisible({
     timeout: REGION_BUDGET_MS,
   });

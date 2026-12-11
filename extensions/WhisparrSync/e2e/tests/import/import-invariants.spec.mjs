@@ -51,6 +51,10 @@ async function callbackStatus(api) {
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
+// A delivery is inbound, so the setup check gates nothing this spec sends, and the library has to
+// hold no file this spec did not seed.
+test.use({ setupReady: false });
+
 test("the shared secret is the whole of the inbound authentication, in each position it is accepted", async ({
   isolatedCove,
   connected,

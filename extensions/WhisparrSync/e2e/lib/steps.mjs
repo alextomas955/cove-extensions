@@ -12,7 +12,10 @@ import { createApiClient, expect } from "@cove-extensions/e2e";
 import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
-import { WHISPARR_MONITORED } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
+  SETUP_CHECK_AGAIN,
+  WHISPARR_MONITORED,
+} from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   BACKSTOP_INTERVAL_FLOOR_SECONDS,
   CALLBACK_ROUTE,
@@ -26,6 +29,7 @@ import {
   OPTIONS_KEY,
   SECRET_HEADER,
   SECRET_QUERY_PARAMETER,
+  SETTINGS_PAGE_PATH,
   SETTINGS_ROUTE,
   USER_AGENT,
   WHISPARR_ROOT,
@@ -111,6 +115,31 @@ export async function visit(
   throw new Error(
     `${label}: nothing rendered at ${baseUrl}${path} across ${String(attempts)} navigation(s) of ${String(budgetMs)}ms each; the page is now at ${page.url()}. The last attempt failed with: ${String(lastFailure?.message ?? lastFailure)}`,
   );
+}
+
+const SETUP_BUDGET_MS = 60_000;
+
+/**
+ * Presses Check again on the settings page and answers the fresh setup reading the browser
+ * received. The page is left open on the checklist, which shows that reading.
+ */
+export async function checkSetupAgain(page, baseUrl) {
+  const control = page.getByRole("button", { name: SETUP_CHECK_AGAIN, exact: true });
+  await visit(page, baseUrl, SETTINGS_PAGE_PATH, control, "the settings page");
+  await expect(control, "the setup checklist offers no Check again control").toBeEnabled({
+    timeout: SETUP_BUDGET_MS,
+  });
+
+  const answered = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname.endsWith("/setup/check") &&
+      response.request().method() === "POST",
+    { timeout: SETUP_BUDGET_MS },
+  );
+  await control.click();
+  const response = await answered;
+  expect(response.status(), "the fresh setup check did not answer 200").toBe(200);
+  return await response.json();
 }
 
 /** Cove's own primary action on either detail page. */

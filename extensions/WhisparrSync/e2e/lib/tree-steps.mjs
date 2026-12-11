@@ -18,6 +18,12 @@
 export const TREE_FOLDER = ".wsync";
 
 /**
+ * The file at a tree root that keeps the host's scan out of the tree. The setup check writes it
+ * before any run, so a tree root no run has built holds this file alone.
+ */
+export const IGNORE_FILE = ".coveignore";
+
+/**
  * The library arrangements a spec can have seeded for it, by the name it names one under.
  *
  * A layout decides two things and nothing else: which folder every entity's files go in, and what
@@ -148,7 +154,7 @@ export function linkNameOf(identity, extension) {
 export async function ignoreFileIn(container, treeRoot) {
   const read = await shell(
     container,
-    `cat '${treeRoot}/.coveignore' 2>/dev/null || echo __absent__`,
+    `cat '${treeRoot}/${IGNORE_FILE}' 2>/dev/null || echo __absent__`,
   );
   const text = read.trim();
   return text === "__absent__" ? null : text;

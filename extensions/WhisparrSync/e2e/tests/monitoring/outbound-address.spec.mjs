@@ -6,14 +6,15 @@
 // a container deployment really looks like and what hides the defect: a path the instance cannot
 // open lists nothing importable, and the run completes reporting no failure.
 //
-// What the evidence is. The instance's own file rows for the seeded entry. Not this product's answer, and not the line the run reports about itself. The
-// reported line is asserted separately, and only as the reason a run linked nothing.
+// What the evidence is. The instance's own file rows for the seeded entry. Not this product's
+// answer, and not the line the run reports about itself.
 //
 // THE LIBRARY PATH THAT MAKES THE TWO ROOTS AGREE. Cove reaches the volume at /shared and the
 // instance roots its catalogue at its own mount. /shared/media names the same directory as that
 // root, so it is added as a Cove library path: the tail is taken below the library root the folder
 // sits under, and a root a directory above produces a tail carrying a segment the instance's own
-// root already holds.
+// root already holds. Until it is added no Cove library path agrees with the instance's root, so
+// the setup check fails and the fixture is told not to wait for it.
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying rather than
@@ -22,14 +23,9 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
-import {
-  fileRowsAfter,
-  monitorStudio,
-  pressReflectOwned,
-  setHardLinks,
-} from "../../lib/reflect-owned-steps.mjs";
+import { fileRowsAfter, monitorStudio, pressReflectOwned } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, reportedLine } from "../../lib/steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
 
@@ -46,7 +42,7 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // The library's own volume, mounted in the instance at a path of the instance's own and the
 // instance's catalogue rooted under it. Cove reaches the same volume at its own path.
-test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT });
+test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
 test("an instance mounting the library's volume elsewhere still ends up holding the file", async ({
   page,
@@ -57,7 +53,7 @@ test("an instance mounting the library's volume elsewhere still ends up holding 
   const { api, instance, owned, run, studio, studioMonitored } = connected;
 
   await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, COVE_ROOTS);
-  await setHardLinks(instance, true);
+  await setUpForSync(api, isolatedCove);
 
   // The bound on the claim below, read off the instance. An entry already carrying a file would
   // make its rows after the run indistinguishable from its rows before it.
@@ -97,45 +93,4 @@ test("an instance mounting the library's volume elsewhere still ends up holding 
       label: "the instance's own catalogue entry reads as holding a file",
     },
   );
-});
-
-// What this establishes, and what it does not. With no Cove library path naming the instance's
-// own catalogue root, every path the product forms is one the instance cannot see: its mount is
-// its own and it holds no /shared at all. So this establishes that a folder the instance cannot
-// see is reported as that, and it establishes nothing about a mapping - no case here supplies
-// one. The sentence is transcribed rather than imported because the run composes it in the
-// backend, which a spec has no module to import.
-test("an instance that cannot reach the library's volume leaves a run naming the path it could not see", async ({
-  page,
-  baseUrl,
-  connected,
-}) => {
-  const { api, instance, owned, run, studio, studioMonitored } = connected;
-
-  await setHardLinks(instance, true);
-
-  await monitorStudio(page, baseUrl, studio, studioMonitored);
-  const enqueued = await pressReflectOwned(page);
-  const settled = await followJob(api, enqueued.jobId, "the reflect-owned run");
-
-  const line = reportedLine(settled);
-  expect(
-    line,
-    `the run completed and reported no line at all. Its line is the only place the run is reported: the gesture that started it was answered before it read anything. The whole status was ${JSON.stringify(settled)}`,
-  ).toBeTruthy();
-  expect(
-    line,
-    `the run reported "${String(line)}", which does not say that it could address no folder. A count of zero reads as a clean pass over every folder the entity holds`,
-  ).toMatch(/could be handed to Whisparr: /);
-  // The seeded file carries this execution's own id, so a line naming it is a line naming the
-  // path the instance was really asked about rather than any path at all.
-  expect(
-    line,
-    `the run reported "${String(line)}" without naming a path it tried, so a reader is told nothing they can act on`,
-  ).toContain(run);
-
-  expect(
-    await ownedFileRows(instance, owned.entryId),
-    `the run reported "${String(line)}" and the instance holds a file for the entry anyway, so the folder reached it after all. The run is ${run}`,
-  ).toEqual([]);
 });

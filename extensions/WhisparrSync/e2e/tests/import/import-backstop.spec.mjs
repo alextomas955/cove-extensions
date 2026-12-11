@@ -57,6 +57,10 @@ const IMPORT_BUDGET_MS = 240_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
+// A delivery is inbound, so the setup check gates nothing this spec sends, and the library has to
+// hold no file this spec did not seed.
+test.use({ setupReady: false });
+
 test("the first pass records where history ends and imports nothing, and a later record imports the file it names", async ({
   isolatedCove,
   connected,

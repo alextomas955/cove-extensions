@@ -35,6 +35,7 @@ import { runLibrary } from "../../lib/steps.mjs";
 import {
   distinctMediaUnder,
   identityOf,
+  IGNORE_FILE,
   LIBRARY_LAYOUTS,
   mediaUnder,
   namesIn,
@@ -84,8 +85,8 @@ for (const [arrangement, layout] of Object.entries(LIBRARY_LAYOUTS)) {
       const treeRoot = `${COVE_SHARED}/${TREE_FOLDER}`;
       expect(
         await namesIn(cove, treeRoot),
-        "a tree is already there before the run, so anything found after it would prove nothing",
-      ).toEqual([]);
+        "the tree root holds more than the ignore file the setup check writes, so anything found after the run would prove nothing",
+      ).toEqual([IGNORE_FILE]);
 
       const run = await runLibrary(api, "the library run");
 

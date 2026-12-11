@@ -15,8 +15,14 @@ import { seedVideo } from "@cove-extensions/e2e/seed-media";
 import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
 import { configureProviderStub, startProviderStub, STASHDB_STUB_SERVER } from "./provider-stub.mjs";
+import { renameOnImport, setHardLinks } from "./reflect-owned-steps.mjs";
 import { SCENE_RELEASE_DATE } from "./seed-scene.mjs";
-import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "./contract.mjs";
+import {
+  CALLBACK_REGISTER_ROUTE,
+  SETUP_CHECK_ROUTE,
+  STASHDB_ENDPOINT,
+  WHISPARR_ROOT,
+} from "./contract.mjs";
 import { sharedBetweenBothProducts } from "./tree-steps.mjs";
 import {
   connectWhisparr,
@@ -307,13 +313,15 @@ async function standInForProviders(names, { api, isolatedCove, cleanup }) {
 }
 
 /**
- * Where the instance's catalogue is rooted, and whether the library's own volume is under it.
+ * Where the instance's catalogue is rooted, and where the library's own volume is mounted in it.
  *
- * A spec that only reads the instance's rows needs no volume, and mounting one would cost every
- * such spec a bind mount it never touches. A spec driving a verb that hands the instance a file the
- * library owns needs ONE filesystem reachable at ONE path from both containers: an instance mounting
- * Cove's volume anywhere else is handed a path it cannot read, links nothing, and the run still
- * completes reporting no failure.
+ * Every arrangement mounts the volume, because Cove sends nothing to an instance whose root folders
+ * no Cove library path agrees with. With no option named, the volume is the instance's catalogue
+ * root itself.
+ *
+ * A spec driving a verb that hands the instance a file the library owns needs ONE filesystem
+ * reachable at ONE path from both containers: an instance mounting Cove's volume anywhere else is
+ * handed a path it cannot read, links nothing, and the run still completes reporting no failure.
  *
  * A spec measuring what the extension does with a path it SENDS or a path the instance REPORTED
  * needs the opposite: one filesystem reachable at two different paths, so a path that resolved by
@@ -325,7 +333,13 @@ async function standInForProviders(names, { api, isolatedCove, cleanup }) {
  */
 function mediaFor({ ownedMedia, instanceMount, libraryLayout }, isolatedCove) {
   if (!ownedMedia && instanceMount === null && libraryLayout === null) {
-    return { start: { rootFolder: WHISPARR_ROOT } };
+    return {
+      start: {
+        rootFolder: WHISPARR_ROOT,
+        dataVolume: isolatedCove.sharedVolume,
+        dataMount: WHISPARR_ROOT,
+      },
+    };
   }
 
   const dataMount = instanceMount ?? isolatedCove.sharedPath;
@@ -338,9 +352,36 @@ function mediaFor({ ownedMedia, instanceMount, libraryLayout }, isolatedCove) {
   };
 }
 
+/**
+ * Registers the import webhook, then takes a fresh setup reading and refuses one that is not ready.
+ *
+ * Fresh rather than the reading Cove holds, which can predate what the caller just arranged. Cove
+ * refuses every request that changes Whisparr until the reading is ready, and the browser reads the
+ * reading this leaves held.
+ */
+export async function setUpForSync(api, isolatedCove) {
+  // The address is given because the default is derived from the request that registers, and
+  // localhost inside the Whisparr container is Whisparr.
+  const registered = await api.post(CALLBACK_REGISTER_ROUTE, {
+    callbackAddress: isolatedCove.internalBaseUrl,
+  });
+  if (registered.json?.status !== "registered") {
+    throw new Error(
+      `setUpForSync: the import webhook did not register: ${String(registered.status)} ${String(registered.text).slice(0, 300)}`,
+    );
+  }
+
+  const checked = await api.post(SETUP_CHECK_ROUTE, {});
+  if (checked.json?.ready !== true) {
+    const failing = (checked.json?.items ?? []).filter((item) => item.state !== "passed");
+    throw new Error(
+      `setUpForSync: the setup check answered ${String(checked.status)} and is not ready. The checks that did not pass: ${JSON.stringify(failing)}`,
+    );
+  }
+}
+
 export const test = base.extend({
-  // Off by default: only a spec driving a verb over a file the library owns needs the volume, and
-  // the mount is not free for the specs that do not.
+  // Off by default: only a spec driving a verb over a file the library owns needs it seeded.
   ownedMedia: [false, { option: true }],
 
   // The path the instance mounts the library's own volume at, for a spec whose subject is the
@@ -355,6 +396,13 @@ export const test = base.extend({
   // Empty by default: a spec that reads no catalogue pays for no stub. Named as a list because the
   // element Cove holds is the whole server list, so every wanted source is registered in one call.
   providers: [[], { option: true }],
+
+  // Off for a spec that sends Whisparr nothing the setup check gates and needs a library holding
+  // only what it seeded, or whose subject is a setup that does not pass yet, or that arranges the
+  // roots itself: an instance mounting the volume at a path of its own agrees with no Cove library
+  // path until the spec adds one. Such a spec calls setUpForSync once it has. Off, the fixture seeds
+  // no sample file, registers no webhook and takes no setup reading.
+  setupReady: [true, { option: true }],
 
   isolatedCove: isolatedCoveFixture(),
 
@@ -375,13 +423,14 @@ export const test = base.extend({
 
   /**
    * The installation with one Whisparr instance connected to it, and one Cove studio that instance
-   * can identify, held in its catalogue and not monitored.
+   * can identify, held in its catalogue and not monitored. Unless `setupReady` is off, every setup
+   * check passes before the test body runs.
    *
    * Separate from `isolatedCove` so a spec needing only the installation names that one and pays for
    * no instance: Playwright builds fixtures lazily, by name.
    */
   connected: async (
-    { isolatedCove, api, ownedMedia, instanceMount, libraryLayout, providers },
+    { isolatedCove, api, ownedMedia, instanceMount, libraryLayout, providers, setupReady },
     use,
   ) => {
     const cleanup = cleanupStack();
@@ -422,7 +471,26 @@ export const test = base.extend({
               layout: libraryLayout,
             });
 
+      // The root folder check needs a library file the instance can find under its root, and
+      // neither of the two above seeded one. Outside every studio, so no entity owns it.
+      if (setupReady && owned === null && layout === null && instanceMount === null) {
+        await seedVideo({
+          container: isolatedCove.container,
+          baseUrl: isolatedCove.baseUrl,
+          token: isolatedCove.token,
+          destDir: isolatedCove.sharedPath,
+          destName: `Cove E2E Setup Sample ${run}.mp4`,
+        });
+      }
+      await sharedBetweenBothProducts(isolatedCove.container, isolatedCove.sharedPath);
+
       await connectWhisparr(api, seeded.whisparr);
+
+      // Pinned rather than left to the image's defaults, because the setup check reads both.
+      await renameOnImport(instance, false);
+      await setHardLinks(instance, true);
+
+      if (setupReady) await setUpForSync(api, isolatedCove);
 
       await use({
         api,

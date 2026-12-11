@@ -35,6 +35,9 @@ const COVE_PORT = 5073;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
+// A ready setup includes the registration this spec makes.
+test.use({ setupReady: false });
+
 /** Every notification the instance holds under this product's name, read through its own API. */
 async function registrationsOn(whisparr) {
   const listed = await whisparr.api.get(NOTIFICATION_PATH);

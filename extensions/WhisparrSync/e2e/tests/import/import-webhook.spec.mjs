@@ -34,6 +34,10 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // `@smoke` - part of the selection host-configuration.spec.mjs explains. Whisparr is not the
 // subject: the delivery body is composed here, so what the leg measures is Cove's side of it.
+// A delivery is inbound, so the setup check gates nothing this spec sends, and the library has to
+// hold no file this spec did not seed.
+test.use({ setupReady: false });
+
 test(
   "a delivery registers the file this extension verified on disk, under the identity it named",
   { tag: "@smoke" },

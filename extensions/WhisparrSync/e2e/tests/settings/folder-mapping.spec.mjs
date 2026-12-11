@@ -1,11 +1,12 @@
 // The path an operator states for a library folder Whisparr could not be shown to hold, driven from
 // the settings page against a running pair whose mounts differ on purpose.
 //
-// What this establishes. That a stated path is refused until a probe resolves the folder under it,
-// that one which does resolve makes the next run hand the instance the file, and that the path in
-// force can then be read back at the settings page and withdrawn there. The evidence for the second
-// part is the instance's own file rows for the seeded entry, read off the instance itself:
-// not this product's answer and not the line the run reports about itself.
+// What this establishes. That the setup check names the instance's root while no Cove library path
+// agrees with it, that a stated path is refused until a probe resolves the folder under it, that one
+// which does resolve passes the check and makes the next run hand the instance the file, and that
+// the path in force can then be read back at the settings page and withdrawn there. The evidence
+// that the run handed the file over is the instance's own file rows for the seeded entry: not this
+// product's answer and not the line the run reports about itself.
 //
 // What it does not establish. Nothing about more than one candidate resolving. A stated path builds
 // exactly one candidate, so that outcome cannot arise through the save at all, and this harness has
@@ -13,8 +14,9 @@
 //
 // THE ARRANGEMENT. The instance mounts the library's volume at a path of its own and roots its
 // catalogue under it, and no Cove library path names that root. Every path the product forms from
-// the roots the instance declares is therefore one the instance cannot open, which is what leaves
-// the first run with a folder nothing resolved for and the prompt with something to ask about.
+// the roots the instance declares is therefore one the instance cannot open, which is what fails
+// the root folder check and leaves the prompt with something to ask about. The fixture is told not
+// to wait for a ready setup, because this one cannot be ready before a path is stated.
 //
 // If this spec goes red, read the run log for a container-not-running line before debugging the
 // product. A red end-to-end run in this repository is usually the Cove container dying rather than
@@ -22,19 +24,17 @@
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import {
+  SETUP_CHECK_NAME,
+  SETUP_FAILURE,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
   FOLDER_AGREEMENT_CHANGE,
   FOLDER_AGREEMENT_SAVE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
-import {
-  fileRowsAfter,
-  monitorStudio,
-  openMonitoredMenu,
-  pressReflectOwned,
-  setHardLinks,
-} from "../../lib/reflect-owned-steps.mjs";
-import { followJob, reportedLine, visit } from "../../lib/steps.mjs";
+import { fileRowsAfter, monitorStudio, pressReflectOwned } from "../../lib/reflect-owned-steps.mjs";
+import { checkSetupAgain, followJob, reportedLine, visit } from "../../lib/steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
 import { ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -46,6 +46,9 @@ const FOLDER_AGREEMENT_SETTLED = "Settled";
 
 /** The volume as Cove reaches it, which is the library root the seeded file sits under. */
 const COVE_SHARED = "/shared";
+
+/** The instance's catalogue root, on its own mount of the volume. */
+const WHISPARR_MEDIA_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
 
 /** A path the instance holds nothing at, so the save under it is refused rather than stored. */
 const WRONG_MOUNT = "/nowhere/at/all";
@@ -110,17 +113,15 @@ async function statePath(page, prompt, path) {
   return body;
 }
 
-test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT });
+test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
-test("a path stated at the settings page is refused until it resolves, the run then links, and the path can be read back and withdrawn", async ({
+test("a root no library path agrees with fails the setup check, a path stated for it is refused until it resolves, the run then links, and the path can be read back and withdrawn", async ({
   page,
   baseUrl,
   connected,
   isolatedCove,
 }) => {
   const { api, instance, owned, run, studio, studioMonitored } = connected;
-
-  await setHardLinks(instance, true);
 
   // The bound on the claim below, read off the instance. An entry already carrying a file would
   // make its rows after the run indistinguishable from its rows before it.
@@ -129,16 +130,30 @@ test("a path stated at the settings page is refused until it resolves, the run t
     "the seeded entry already holds a file, so a file found after the run would prove nothing",
   ).toEqual([]);
 
-  await monitorStudio(page, baseUrl, studio, studioMonitored);
-  const first = await followJob(
-    api,
-    (await pressReflectOwned(page)).jobId,
-    "the reflect-owned run",
-  );
+  const failed = await checkSetupAgain(page, baseUrl);
   expect(
-    reportedLine(first),
-    `the first run reported "${String(reportedLine(first))}", which does not say it could address no folder, so there is nothing for the settings page to ask about`,
-  ).toMatch(/could be handed to Whisparr: /);
+    failed.items,
+    `the setup check does not name ${WHISPARR_MEDIA_ROOT} as a root no Cove library path agrees with: ${JSON.stringify(failed)}`,
+  ).toContainEqual(
+    expect.objectContaining({
+      kind: "rootFolders",
+      state: "failed",
+      subject: WHISPARR_MEDIA_ROOT,
+      reason: "rootNotInCoveLibrary",
+      agreement: "nothingResolved",
+    }),
+  );
+  const rootRow = page.getByRole("listitem").filter({ hasText: SETUP_CHECK_NAME.rootFolders });
+  for (const said of [
+    WHISPARR_MEDIA_ROOT,
+    SETUP_FAILURE.rootNotInCoveLibrary,
+    FOLDER_NOTHING_RESOLVED,
+  ]) {
+    await expect(
+      rootRow,
+      "the checklist does not say which root failed and what to change",
+    ).toContainText(said);
+  }
 
   const prompt = await visitPrompts(page, baseUrl, COVE_SHARED);
   const asked = await prompt.textContent();
@@ -185,8 +200,12 @@ test("a path stated at the settings page is refused until it resolves, the run t
     `the line for ${COVE_SHARED} does not name ${WHISPARR_DATA_MOUNT}, so a reader cannot tell which path is in force`,
   ).toContainText(WHISPARR_DATA_MOUNT, { timeout: CONTROL_BUDGET_MS });
 
-  await openMonitoredMenu(page, baseUrl, studio);
-  const second = await followJob(
+  // The stated path makes the root agree, which leaves the import webhook as the one check this
+  // fixture did not arrange.
+  await setUpForSync(api, isolatedCove);
+
+  await monitorStudio(page, baseUrl, studio, studioMonitored);
+  const linkedRun = await followJob(
     api,
     (await pressReflectOwned(page)).jobId,
     "the reflect-owned run",
@@ -195,7 +214,7 @@ test("a path stated at the settings page is refused until it resolves, the run t
   const { settled: linked, value: rows, note } = await fileRowsAfter(instance, owned.entryId);
   expect(
     linked,
-    `the run after the stated path reported "${String(reportedLine(second))}" and the instance holds no file for the entry the library named; its file rows last read ${note}`,
+    `the run after the stated path reported "${String(reportedLine(linkedRun))}" and the instance holds no file for the entry the library named; its file rows last read ${note}`,
   ).toBe(true);
   const paths = rows.map((row) => String(row.relativePath ?? row.path));
   const treeName = await treeNameOf(isolatedCove.container, isolatedCove.sharedPath, run);

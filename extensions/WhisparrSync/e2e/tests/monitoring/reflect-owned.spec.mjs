@@ -9,165 +9,31 @@
 // the run reports about itself. "0 linked, 0 refused" satisfies the line, so a spec resting on it
 // passes a run that handed over nothing.
 //
-// Both halves of the setting. Linking is what the gesture does, and the instance's own hard-link
-// setting decides whether it links or copies. With it off the product declines rather than doubling
-// the disk, and the notice it leaves is the reader's only word that nothing happened and why. That
-// notice renders through a portal because the host clips its entity hero, and whether the escape
-// works is the hero's own geometry: only a rendered page has it.
-//
-// THE SENTENCES ARE IMPORTED FROM THE SHIPPED COPY MODULE, because here they are LOCATORS: which row
-// to press and which notice to find. A locator built from a hand-copied literal stops finding its
-// row the day the row is renamed, silently.
-//
 // If this spec goes red, read the run log for a container-not-running line before debugging the UI.
 // A red end-to-end run in this repository is usually the Cove container dying rather than the page
 // under test.
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import {
-  REFLECT_OWNED_SKIPPED,
-  WHISPARR_MONITORED,
-} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { SETTLE_DWELL_MS } from "../../lib/contract.mjs";
-import {
-  fileRowsAfter,
-  monitorStudio,
-  pressReflectOwned,
-  pressReflectOwnedAnswering,
-  setHardLinks,
-} from "../../lib/reflect-owned-steps.mjs";
+import { fileRowsAfter, monitorStudio, pressReflectOwned } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, monitoredMenu, reportedLine } from "../../lib/steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
-import {
-  ownedEntryHoldsFile,
-  ownedFileRows,
-  whisparrActivity,
-} from "../../lib/whisparr-sync-fixtures.mjs";
-
-// The command the linking work issues, so the skipped case can assert the instance was asked for
-// nothing.
-const MANUAL_IMPORT_COMMAND = "ManualImport";
+import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const GESTURE_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-/** How many commands whose name is `named` the instance holds right now. */
-async function commandCount(instance, named) {
-  const { commandNames } = await whisparrActivity(instance);
-  return commandNames.filter((name) => name === named).length;
-}
-
-/**
- * Where the notice renders relative to the control the host mounted inside its clipped hero.
- *
- * The escape is read as an ascent to the body rather than as a parent check: with the menu open the
- * notice is a flow sibling of the `role="menu"` element inside the one anchored container, so its
- * own parent is that container and the container is the child of the body.
- */
-const readNoticeEscape = (page, sentence, controlName) =>
-  page.evaluate(
-    ([text, name]) => {
-      const trigger = Array.from(document.querySelectorAll("button")).find((button) =>
-        (button.getAttribute("aria-label") ?? "").startsWith(name),
-      );
-      const notice = Array.from(document.querySelectorAll('[role="status"]')).find((node) =>
-        (node.textContent ?? "").includes(text),
-      );
-      if (trigger === undefined || notice === undefined) return null;
-
-      const ascent = (node) => {
-        const chain = [];
-        let root = node;
-        while (root.parentElement !== null && root.parentElement !== document.body) {
-          root = root.parentElement;
-          chain.push(String(root.className).slice(0, 140));
-        }
-        const classes = String(root.className).split(/\s+/);
-        return {
-          depthBelowBody: chain.length,
-          chain,
-          rootClassName: String(root.className).slice(0, 140),
-          rootIsAnchoredContainer: ["fixed", "z-50", "w-72"].every((one) => classes.includes(one)),
-        };
-      };
-
-      const clipping = [];
-      let insideAClipper = false;
-      for (let node = trigger.parentElement; node !== null; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        const clips =
-          style.overflow === "hidden" ||
-          style.overflowX === "hidden" ||
-          style.overflowY === "hidden";
-        if (!clips) continue;
-        const box = node.getBoundingClientRect();
-        clipping.push({
-          className: String(node.className).slice(0, 140),
-          top: Math.round(box.top),
-          bottom: Math.round(box.bottom),
-          // Whether this ancestor is a containing block for a fixed child. Where none of these
-          // holds, `position: fixed` already escapes the clip and the portal is what makes that
-          // independent of the host's own styling rather than what achieves it.
-          containsFixed:
-            style.transform !== "none" || style.filter !== "none" || style.willChange !== "auto",
-        });
-        if (node.contains(notice)) insideAClipper = true;
-      }
-
-      const rectangle = (node) => {
-        const measured = node.getBoundingClientRect();
-        return {
-          top: Math.round(measured.top),
-          bottom: Math.round(measured.bottom),
-          height: Math.round(measured.height),
-        };
-      };
-      const box = notice.getBoundingClientRect();
-      // The panel the notice shares its container with, so a notice drawn past the viewport names
-      // what pushed it there rather than only where it landed.
-      const menu = document.querySelector('[role="menu"]');
-
-      return {
-        noticeAscent: ascent(notice),
-        triggerAscent: ascent(trigger),
-        insideAClipper,
-        clipping,
-        notice: {
-          top: Math.round(box.top),
-          bottom: Math.round(box.bottom),
-          left: Math.round(box.left),
-          right: Math.round(box.right),
-        },
-        panel:
-          menu === null
-            ? null
-            : {
-                menu: rectangle(menu),
-                menuOverflowY: getComputedStyle(menu).overflowY,
-                menuScrollHeight: menu.scrollHeight,
-                menuClientHeight: menu.clientHeight,
-              },
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-      };
-    },
-    [sentence, controlName],
-  );
-
-// The library's own volume under the instance's catalogue root, which is what this verb needs and
-// the other scenarios do not.
+// An owned file under the instance's catalogue root, which is what this verb hands over.
 test.use({ ownedMedia: true });
 
-test("the menu hands the instance a file the library holds, and says so when the instance's own setting forbids it", async ({
+test("the menu hands the instance a file the library holds", async ({
   page,
   baseUrl,
   connected,
   isolatedCove,
 }) => {
   const { api, instance, owned, run, studio, studioMonitored } = connected;
-
-  await setHardLinks(instance, true);
 
   // The bound on the claim below, read off the instance rather than assumed. An entry already
   // carrying a file would make its rows after the run indistinguishable from its rows before it.
@@ -180,7 +46,6 @@ test("the menu hands the instance a file the library holds, and says so when the
   // gesture comes first.
   await monitorStudio(page, baseUrl, studio, studioMonitored);
 
-  // ---- The setting permits it, so the file is handed over. ----
   const reflectOn = await pressReflectOwned(page);
 
   // The gesture enqueues and answers; the linking happens in the run it started. So the answer
@@ -227,86 +92,4 @@ test("the menu hands the instance a file the library holds, and says so when the
     monitoredMenu(page),
     "the menu closed itself over the action, so a reader loses the rows before the state they pressed for has been read back",
   ).toBeVisible();
-
-  // ---- The setting forbids it, so the verb is declined and the notice says so. ----
-  await setHardLinks(instance, false);
-  const importsBefore = await commandCount(instance, MANUAL_IMPORT_COMMAND);
-  const reflectOff = await pressReflectOwnedAnswering(page);
-  expect(
-    reflectOff?.skipped,
-    `with the instance's hard-link setting OFF the route answered ${JSON.stringify(reflectOff)}; the skip is what keeps a file from being copied rather than linked`,
-  ).toBe("hardLinksOff");
-  expect(
-    reflectOff?.jobId ?? null,
-    "the skipped route still answered a job id, so a run was enqueued for work it had already declined",
-  ).toBeNull();
-
-  const skipNotice = page.getByRole("status").filter({ hasText: REFLECT_OWNED_SKIPPED });
-  await expect(
-    skipNotice,
-    "the skipped action left no notice at the control, so a reader who pressed the row is told nothing happened and not why",
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
-
-  // Both halves of the escape: that a clipping ancestor EXISTS, so the escape is about
-  // something, and that the notice is not inside it.
-  const escape = await readNoticeEscape(page, REFLECT_OWNED_SKIPPED, WHISPARR_MONITORED);
-  expect(
-    escape,
-    "neither the monitored control nor its notice could be found in the page, so nothing below is about where the notice renders",
-  ).not.toBeNull();
-  expect(
-    escape.clipping.length,
-    "the host's entity hero has no clipping ancestor above the control on this image, so the portal this notice renders through is guarding against nothing and the guard's own reason has gone stale",
-  ).toBeGreaterThan(0);
-  expect(
-    escape.insideAClipper,
-    `the notice renders inside a clipping ancestor of the control (${JSON.stringify(escape.clipping)}), so the host's hero cuts it off with nothing to see and no error`,
-  ).toBe(false);
-  expect(
-    escape.noticeAscent.depthBelowBody,
-    `the notice sits ${String(escape.noticeAscent.depthBelowBody)} elements below the body through ${JSON.stringify(escape.noticeAscent.chain)}, so it renders inside the page's own tree rather than in the anchored container it shares with the menu`,
-  ).toBeLessThanOrEqual(1);
-  expect(
-    escape.noticeAscent.rootIsAnchoredContainer,
-    `the notice reaches the body through an element carrying ${JSON.stringify(escape.noticeAscent.rootClassName)} rather than the anchored container's own classes, so it did not leave the hero through the portal path the menu uses`,
-  ).toBe(true);
-  // The same ascent applied to the control, which the host mounts inside its hero. A check that
-  // reported an escape for every node would report one here too.
-  expect(
-    escape.triggerAscent.depthBelowBody,
-    `the control the host mounted in its hero reads as ${String(escape.triggerAscent.depthBelowBody)} elements below the body, so the ascent above cannot tell a portaled node from a nested one`,
-  ).toBeGreaterThan(1);
-
-  // Playwright's own visibility is a non-empty box and a visible style; neither says an ancestor
-  // is not cutting the box away. So the rect is read against the viewport, which is the frame a
-  // reader actually has. The geometry is logged rather than pinned to a shape: where the notice
-  // sits is the host hero's to decide.
-  console.log(`the notice's own geometry: ${JSON.stringify(escape)}`);
-  expect(
-    escape.notice.top >= 0 &&
-      escape.notice.left >= 0 &&
-      escape.notice.bottom <= escape.viewport.height &&
-      escape.notice.right <= escape.viewport.width,
-    `the notice is drawn at ${JSON.stringify(escape.notice)} in a ${JSON.stringify(escape.viewport)} viewport, so part of it is off screen and a reader cannot read what the gesture did. The panel it shares its container with: ${JSON.stringify(escape.panel)}`,
-  ).toBe(true);
-  // Regression guards rather than discriminators: both already held before the notice was given
-  // its own room. The panel is what the room is taken from, so it is the part that could be
-  // driven off screen or left unscrollable by a change to how the room is divided.
-  expect(
-    escape.panel.menu.top >= 0 && escape.panel.menu.bottom <= escape.viewport.height,
-    `the menu is drawn at ${JSON.stringify(escape.panel.menu)} in a ${JSON.stringify(escape.viewport)} viewport, so part of it is off screen`,
-  ).toBe(true);
-  expect(
-    escape.panel.menuOverflowY,
-    `the menu resolves overflow-y to ${escape.panel.menuOverflowY} while holding ${String(escape.panel.menuScrollHeight)}px of rows in ${String(escape.panel.menuClientHeight)}px, so a row past the bound cannot be reached with a pointer`,
-  ).toBe("auto");
-
-  // And nothing was asked of the instance for a verb it declined. Watched over the named window
-  // rather than read the moment the press returned: an absence bounded by whatever delay the
-  // gesture happened to have passes on a broken instance as readily as on a correct one.
-  await page.waitForTimeout(SETTLE_DWELL_MS);
-  expect(
-    await commandCount(instance, MANUAL_IMPORT_COMMAND),
-    `the instance gained a ${MANUAL_IMPORT_COMMAND} command across a press the route reported as skipped, so the skip did not stop the work`,
-  ).toBe(importsBefore);
 });

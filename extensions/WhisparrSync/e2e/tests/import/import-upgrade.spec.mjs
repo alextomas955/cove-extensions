@@ -37,6 +37,10 @@ async function storedUpgradeBehavior(api) {
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
+// A delivery is inbound, so the setup check gates nothing this spec sends, and the library has to
+// hold no file this spec did not seed.
+test.use({ setupReady: false });
+
 test("a redelivery naming a different file re-points the item, and neither behaviour removes a file from disk", async ({
   isolatedCove,
   connected,
