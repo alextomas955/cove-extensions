@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -24,7 +25,8 @@ public sealed partial class WhisparrSync
                     route, request, principal, authz, work, whisparr, ct))
             .WithName("WhisparrSyncMonitorMissingSelection")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Answers the run id immediately. A selection is a page of scenes and each one is a request to a

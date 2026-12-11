@@ -1,0 +1,70 @@
+using Cove.Extensions.Shared;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
+
+namespace WhisparrSync.Setup;
+
+/// <summary>Takes one fresh setup reading through the services of a scope elevated to System.</summary>
+internal delegate Task<SetupReading> SetupChecking(IServiceProvider services, CancellationToken ct);
+
+/// <summary>The last setup reading, held for a minute so the requests that follow it reuse it.</summary>
+/// <remarks>
+/// A singleton holding one reading. A reading is served only for the address it was taken at, so a
+/// saved address misses it rather than waiting out its lifetime. Every writer of a setting a check
+/// reads drops it. A reading that was in flight while one was dropped is answered to its caller and
+/// not held, because it may describe the settings from before the drop.
+/// </remarks>
+internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
+{
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
+
+    private Held? _held;
+    private int _generation;
+
+    /// <summary>The held reading for the stored address, or a fresh one where none is held.</summary>
+    public Task<SetupCheckView> ReadAsync(IServiceScopeFactory scopes, CancellationToken ct)
+        => ReadingAsync(scopes, fresh: false, ct);
+
+    /// <summary>A fresh reading, which replaces the held one.</summary>
+    public Task<SetupCheckView> FreshAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    {
+        Drop();
+        return ReadingAsync(scopes, fresh: true, ct);
+    }
+
+    public void Drop()
+    {
+        Interlocked.Increment(ref _generation);
+        Volatile.Write(ref _held, null);
+    }
+
+    private Task<SetupCheckView> ReadingAsync(
+        IServiceScopeFactory scopes, bool fresh, CancellationToken ct)
+        => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        {
+            if (!fresh && Volatile.Read(ref _held) is { } held
+                && clock.GetUtcNow() - held.At < Lifetime)
+            {
+                var stored = await OutboundPair
+                    .ResolveAsync(services.GetRequiredService<CredentialPort>(), ct)
+                    .ConfigureAwait(false);
+                if (ConnectionTester.IsSameAddress(
+                        held.Reading.Address, stored.Address?.ToString()))
+                {
+                    return held.Reading.View;
+                }
+            }
+
+            var generation = Volatile.Read(ref _generation);
+            var reading = await check(services, ct).ConfigureAwait(false);
+            if (generation == Volatile.Read(ref _generation))
+            {
+                Volatile.Write(ref _held, new Held(reading, clock.GetUtcNow()));
+            }
+
+            return reading.View;
+        });
+
+    private sealed record Held(SetupReading Reading, DateTimeOffset At);
+}

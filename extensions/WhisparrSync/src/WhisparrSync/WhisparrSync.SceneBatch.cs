@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Scene;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -19,7 +20,8 @@ public sealed partial class WhisparrSync
                 => EnqueueSceneBatch(request, principal, work))
             .WithName("WhisparrSyncSceneBatch")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Exclusive, so two runs over overlapping selections cannot issue overlapping adds.

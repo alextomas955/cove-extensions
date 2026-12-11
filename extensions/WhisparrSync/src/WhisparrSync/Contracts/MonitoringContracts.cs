@@ -42,35 +42,17 @@ public enum WhisparrEntityKind
 /// </param>
 public sealed record MonitorEntityRequest(MonitorScope? Scope);
 
-/// <summary>Why nothing was linked.</summary>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum ReflectOwnedSkipReason
-{
-    /// <summary>The instance's hard-link setting is off, so an import would copy the data.</summary>
-    HardLinksOff,
-
-    /// <summary>The setting could not be read, so whether an import would copy is unknown.</summary>
-    HardLinkSettingUnreadable,
-
-    /// <summary>The instance renames what it takes in, so a linked file would not stay put.</summary>
-    RenamingOn,
-
-    /// <summary>The naming settings could not be read, so whether it renames is unknown.</summary>
-    RenameSettingUnreadable,
-}
-
 /// <summary>What asking for one entity's owned files to be reflected produced.</summary>
 /// <remarks>
-/// Exactly one of the three carries the answer: a refusal taken before anything was sent, a skip
-/// decided from the instance's own setting, or the id of the run that was started.
+/// Exactly one of the two carries the answer: a refusal taken before anything was sent, or the id
+/// of the run that was started.
 /// <para>
 /// The request has no body at all, so it carries no identifier member for the same reason
 /// <see cref="MonitorEntityRequest"/> does not: the route names the Cove entity, and what the
 /// instance is told is read on the server from the library's own rows.
 /// </para>
 /// </remarks>
-public sealed record ReflectOwnedEnqueued(
-    ReflectOwnedSkipReason? Skipped, string? JobId, MonitorRefusalKind Refusal);
+public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refusal);
 
 /// <summary>What asking for one entity's missing scenes to be registered produced.</summary>
 /// <remarks>
@@ -270,19 +252,6 @@ public enum MonitorRefusalKind
     /// could not be classified at all.
     /// </remarks>
     InstanceDidNotReportTheChange,
-}
-
-/// <summary>What the connected instance can be asked to do, with no entity named.</summary>
-/// <remarks>
-/// The selection bar's menu is a statement about the connection rather than about any one entity:
-/// a selection can hold a hundred entities the sampled one's own state is not true of. So this
-/// carries the connection's facts alone, and is answered from stored settings without reaching the
-/// instance at all.
-/// </remarks>
-public sealed record WhisparrConnectionOffer(bool Configured)
-{
-    /// <summary>No address and key are stored, so the connection can be asked for nothing.</summary>
-    public static WhisparrConnectionOffer NotConfigured { get; } = new(false);
 }
 
 /// <summary>What one entity's monitoring looks like, as the entity page reads it.</summary>

@@ -1,0 +1,93 @@
+using Cove.Extensions.Shared;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Contracts;
+
+namespace WhisparrSync.Setup;
+
+/// <summary>Refuses a route that changes Whisparr until the setup reading is ready.</summary>
+/// <remarks>
+/// A filter rather than a step in each handler, so a route is gated by one line beside its
+/// permission declaration. The host enforces the permission before the filter runs; the handler
+/// still checks the principal itself.
+/// </remarks>
+internal static class SetupGate
+{
+    internal const string ProblemCode = "SETUP_INCOMPLETE";
+
+    /// <summary>Refuses with a <c>409</c> unless every setup check passed.</summary>
+    internal static RouteHandlerBuilder RequiresSetup(this RouteHandlerBuilder route)
+        => route.Gated(view => view.Ready ? null : FirstFailing(view));
+
+    /// <summary>Refuses with a <c>409</c> unless the connection check passed.</summary>
+    /// <remarks>
+    /// For the callback registration, which is how the callback check is made to pass.
+    /// </remarks>
+    internal static RouteHandlerBuilder RequiresConnection(this RouteHandlerBuilder route)
+        => route.Gated(view => view.Items.FirstOrDefault(
+            item => item.Kind is SetupCheckKind.Connection
+                && item.State is SetupCheckState.Failed));
+
+    /// <summary>Drops the held reading once the route has answered.</summary>
+    /// <remarks>For a route that writes a setting one of the checks reads.</remarks>
+    internal static RouteHandlerBuilder DropsSetupReading(this RouteHandlerBuilder route)
+        => route.AddEndpointFilter(async (context, next) =>
+        {
+            var answered = await next(context).ConfigureAwait(false);
+            context.HttpContext.RequestServices.GetRequiredService<SetupReadingHold>().Drop();
+            return answered;
+        });
+
+    internal const string NothingSentSentence = "Nothing was sent to Whisparr.";
+
+    /// <summary>Why a refused request or run did nothing, naming the first failing check.</summary>
+    /// <remarks>The caller states first what was not done.</remarks>
+    internal static string IncompleteSentence(SetupCheckView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+
+        return "Whisparr Sync is not set up. "
+            + (FirstFailing(view) is { } failing
+                ? "This check failed: " + Named(failing.Kind) + ". "
+                : string.Empty)
+            + "The Whisparr Sync settings list each check and what to change.";
+    }
+
+    private static SetupCheckItem? FirstFailing(SetupCheckView view)
+        => view.Items.FirstOrDefault(item => item.State is SetupCheckState.Failed);
+
+    private static RouteHandlerBuilder Gated(
+        this RouteHandlerBuilder route, Func<SetupCheckView, SetupCheckItem?> refusing)
+        => route
+            .AddEndpointFilter(async (context, next) =>
+            {
+                var services = context.HttpContext.RequestServices;
+                var view = await services.GetRequiredService<SetupReadingHold>()
+                    .ReadAsync(
+                        services.GetRequiredService<IServiceScopeFactory>(),
+                        context.HttpContext.RequestAborted)
+                    .ConfigureAwait(false);
+
+                return refusing(view) is null
+                    ? await next(context).ConfigureAwait(false)
+                    : new ConflictProblem(
+                        ProblemCode, NothingSentSentence + " " + IncompleteSentence(view));
+            })
+            .Produces<ExtensionProblemDetails>(StatusCodes.Status409Conflict, Problems.MediaType);
+
+    // The names the settings checklist shows on each check's row.
+    private static string Named(SetupCheckKind kind)
+        => kind switch
+        {
+            SetupCheckKind.Connection => "Whisparr connection",
+            SetupCheckKind.MetadataSource => "Metadata source",
+            SetupCheckKind.RootFolders => "Root folder",
+            SetupCheckKind.Renaming => "File renaming",
+            SetupCheckKind.HardLinks => "Hard links",
+            SetupCheckKind.LibraryWritable => "Library write access",
+            SetupCheckKind.Callback => "Import webhook",
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind), kind, "This check has no name written down for it."),
+        };
+}

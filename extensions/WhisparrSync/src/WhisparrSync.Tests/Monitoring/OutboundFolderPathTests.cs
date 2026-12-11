@@ -17,8 +17,6 @@ public sealed class OutboundFolderPathTests
 
     private const long SampleSize = 41;
 
-    private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
-
     private const string Scene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
     // The scene's own folder in the tree, as the instance spells it. The instance holds the scene
@@ -69,10 +67,6 @@ public sealed class OutboundFolderPathTests
 
         var bytes = BodyRecordingHandler.AnsweringByPath(path => path switch
         {
-            var route when route.EndsWith("/config/mediamanagement", StringComparison.Ordinal)
-                => LinksIntoPlace,
-            var route when route.EndsWith("/config/naming", StringComparison.Ordinal)
-                => RecordingWhisparrClient.LeavesNamesAlone,
             var route when route.EndsWith("/rootfolder", StringComparison.Ordinal)
                 => $$"""[{"id":1,"path":"{{InstanceRoot}}","accessible":true}]""",
             var route when route.EndsWith("/filesystem", StringComparison.Ordinal) => listing[0],

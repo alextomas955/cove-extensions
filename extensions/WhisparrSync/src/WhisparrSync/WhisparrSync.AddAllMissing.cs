@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -23,7 +24,8 @@ public sealed partial class WhisparrSync
                     route, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncAddAllMissing")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Takes no body: the entity comes from the route and every outbound value is read from the

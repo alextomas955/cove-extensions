@@ -17,7 +17,8 @@ public sealed partial class WhisparrSync
     private string FolderMappingsRoute => RouteBase + "/addressing/folder-mappings";
     private string MonitoringReadRoute => RouteBase + "/entity/{kind}/{coveId}/monitoring";
 
-    private string ConnectionOfferRoute => RouteBase + "/connection/offer";
+    private string SetupRoute => RouteBase + "/setup";
+    private string SetupCheckRoute => RouteBase + "/setup/check";
     private string MonitorRoute => RouteBase + "/entity/{kind}/{coveId}/monitor";
     private string UnmonitorRoute => RouteBase + "/entity/{kind}/{coveId}/unmonitor";
     private string MonitorScopeRoute => RouteBase + "/entity/{kind}/{coveId}/scope";
@@ -67,6 +68,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(endpoints);
 
         MapSettingsEndpoints(endpoints);
+        MapSetupEndpoints(endpoints);
         MapMonitoringEndpoints(endpoints);
         MapReflectOwnedEndpoints(endpoints);
         MapAddAllMissingEndpoints(endpoints);

@@ -218,20 +218,20 @@ public sealed class BulkEndpointTests
     public async Task ASelectionCarryingOneEntityTwiceActsOnItOnce()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio, studio);
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal([Unit(studio)], progress.Units.Select(unit => unit.UnitId));
         Assert.Single(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
-        Assert.Equal(
-            (1d, "1 applied, 0 refused. No files were handed to Whisparr: its hard-link setting could not be read."),
-            Assert.Single(progress.Reports));
+        var report = Assert.Single(progress.Reports);
+        Assert.Equal(1d, report.Fraction);
+        Assert.StartsWith("1 applied, 0 refused.", report.SubTask, StringComparison.Ordinal);
     }
 
     // The instance declares one root and holds nothing under it, which is what a container with no
@@ -245,7 +245,6 @@ public sealed class BulkEndpointTests
         await using var host = await MonitorHost.CreateAsync(
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = coveRoot }] });
         host.Client
-            .AnsweringThatLinkingLinksInPlace()
             .Answering(
                 nameof(IWhisparrClient.ReadInstanceFolderAsync),
                 RecordingWhisparrClient.Json(200, """{"parent":"/config/library/","directories":[],"files":[]}"""));

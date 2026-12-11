@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -19,7 +20,8 @@ public sealed partial class WhisparrSync
                 => BulkMonitorEnqueue(request, principal, work))
             .WithName("WhisparrSyncBulkMonitor")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     internal Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> BulkMonitorEnqueue(

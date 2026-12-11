@@ -10,6 +10,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -29,7 +30,8 @@ public sealed partial class WhisparrSync
                 => ConnectionTestAsync(request, principal, runner, ct))
             .WithName("WhisparrSyncTestConnection")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .DropsSetupReading();
 
         endpoints.MapGet(SettingsRoute,
             (ICurrentPrincipalAccessor principal, OptionsStore options, CredentialPort credentials,
@@ -46,7 +48,8 @@ public sealed partial class WhisparrSync
                 => SaveSettingsAsync(request, principal, options, gate, credentials, clock, ct))
             .WithName("WhisparrSyncSaveSettings")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .DropsSetupReading();
 
         endpoints.MapGet(ImportBannerRoute,
             (ICurrentPrincipalAccessor principal, OptionsStore options, CancellationToken ct)
@@ -70,7 +73,8 @@ public sealed partial class WhisparrSync
                     request, principal, whisparr, gate, library, addressing, ct))
             .WithName("WhisparrSyncSaveFolderMappings")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .DropsSetupReading();
     }
 
     internal Results<Ok<HostConfigurationView>, ForbiddenProblem> HostConfiguration(

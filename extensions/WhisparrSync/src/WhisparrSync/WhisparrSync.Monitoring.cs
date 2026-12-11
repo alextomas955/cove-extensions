@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -25,15 +26,6 @@ public sealed partial class WhisparrSync
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
 
-        // No entity in the route: the selection bar's menu follows the connection, and naming one
-        // would cost a read of the instance for facts this answers from stored settings.
-        endpoints.MapGet(ConnectionOfferRoute,
-            (ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
-                => ReadConnectionOfferAsync(principal, whisparr, ct))
-            .WithName("WhisparrSyncGetConnectionOffer")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
-
         endpoints.MapPost(MonitorRoute,
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
              ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
@@ -41,7 +33,8 @@ public sealed partial class WhisparrSync
                     route, request, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncMonitor")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(UnmonitorRoute,
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
@@ -50,7 +43,8 @@ public sealed partial class WhisparrSync
                     route, principal, whisparr, identities, ct))
             .WithName("WhisparrSyncUnmonitor")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(SearchAllMonitoredRoute,
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
@@ -59,7 +53,8 @@ public sealed partial class WhisparrSync
                     route, principal, whisparr, identities, ct))
             .WithName("WhisparrSyncSearchAllMonitored")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(MonitorScopeRoute,
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
@@ -68,7 +63,8 @@ public sealed partial class WhisparrSync
                     route, request, principal, whisparr, identities, ct))
             .WithName("WhisparrSyncSetMonitorScope")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Live on every read, holding nothing: no cache and no stored per-entity row, which would be a
@@ -108,25 +104,6 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
 
         return TypedResults.Ok(reading);
-    }
-
-    // Answered from the stored connection alone. Nothing outbound is sent, so the menu this fills
-    // opens at the same speed whatever the instance is doing.
-    internal static async Task<Results<Ok<WhisparrConnectionOffer>, ForbiddenProblem>>
-        ReadConnectionOfferAsync(
-            ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
-            CancellationToken ct)
-    {
-        if (!HasReadPermission(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        return TypedResults.Ok(
-            await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null
-                ? WhisparrConnectionOffer.NotConfigured
-                : new WhisparrConnectionOffer(true));
     }
 
     // The body carries a scope and nothing else: the entity comes from the stored identity row, so

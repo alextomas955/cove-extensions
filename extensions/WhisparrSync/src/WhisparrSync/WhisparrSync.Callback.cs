@@ -16,6 +16,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -41,7 +42,9 @@ public sealed partial class WhisparrSync
                     request, http, principal, Id, addressing, registering, ct))
             .WithName("WhisparrSyncRegisterCallback")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresConnection()
+            .DropsSetupReading();
 
         endpoints.MapGet(CallbackStatusRoute,
             (HttpContext http, ICurrentPrincipalAccessor principal,
@@ -267,7 +270,6 @@ public sealed partial class WhisparrSync
                     extensionId,
                     secret,
                     host,
-                    resolution.Missing,
                     null,
                     !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
         }
@@ -308,14 +310,12 @@ public sealed partial class WhisparrSync
                 extensionId,
                 secret,
                 host,
-                null,
                 outcome.Refusal,
                 !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
     }
 
-    // The status is the one a registration attempt recorded, and is not re-derived
-    // by contacting Whisparr: opening the page would then make an outbound request whose failure is
-    // indistinguishable from an absent registration.
+    // The status is the one a registration or a setup check last recorded. This read asks Whisparr
+    // nothing.
     //
     // The secret is minted on the first read that needs one, so an address can be shown before any
     // registration exists.
@@ -343,7 +343,6 @@ public sealed partial class WhisparrSync
                 secret,
                 CallbackAddress.ResolveHost(stored.CallbackHost, RequestHostOf(http)),
                 null,
-                null,
                 !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
     }
 
@@ -352,7 +351,6 @@ public sealed partial class WhisparrSync
         string extensionId,
         string secret,
         string host,
-        ConnectionSetting? missing,
         string? refusal,
         bool registrationIsSafe)
     {
@@ -362,7 +360,6 @@ public sealed partial class WhisparrSync
             CallbackAddress.WithSecret(host, extensionId, secret),
             CallbackAddress.WithoutSecret(host, extensionId),
             connection?.LastCallbackSecretPosition,
-            missing,
             refusal,
             registrationIsSafe);
     }

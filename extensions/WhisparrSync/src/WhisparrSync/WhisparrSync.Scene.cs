@@ -10,6 +10,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Scene;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -34,7 +35,8 @@ public sealed partial class WhisparrSync
                     coveId, principal, whisparr, sceneCards, scopes, ct))
             .WithName("WhisparrSyncAddScene")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(SceneMonitorRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
@@ -43,7 +45,8 @@ public sealed partial class WhisparrSync
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncMonitorScene")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(SceneUnmonitorRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
@@ -52,7 +55,8 @@ public sealed partial class WhisparrSync
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncUnmonitorScene")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(SceneExcludeRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
@@ -61,7 +65,8 @@ public sealed partial class WhisparrSync
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncExcludeScene")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(SceneRemoveExclusionRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
@@ -70,7 +75,8 @@ public sealed partial class WhisparrSync
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncRemoveSceneExclusion")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(SceneSearchRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
@@ -79,7 +85,8 @@ public sealed partial class WhisparrSync
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncSearchScene")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Nothing is cached, so what the tab states is what the instance held at that moment.

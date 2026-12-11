@@ -41,14 +41,14 @@ public sealed partial class WhisparrSync
             ? await identities.ResolveAsync(kind, coveId, source, ct).ConfigureAwait(false)
             : new Monitoring.IdentityResolution(null, MonitorRefusalKind.InstanceRefused);
 
-    // Written outside the run's own cancellation. What a run established about a root holds whether
-    // or not the run finished.
+    // Records refusals only: a root that agreed is cleared by the next setup reading. Written outside
+    // the run's own cancellation, because what a run established about a root holds whether or not
+    // the run finished.
     private static async Task RecordRootReadingsAsync(
         IServiceScopeFactory scopes,
-        IReadOnlyList<FolderAddressRefusal>? refused,
-        IReadOnlyList<string>? addressed)
+        IReadOnlyList<FolderAddressRefusal>? refused)
     {
-        if (refused is not { Count: > 0 } && addressed is not { Count: > 0 })
+        if (refused is not { Count: > 0 })
         {
             return;
         }
@@ -56,16 +56,11 @@ public sealed partial class WhisparrSync
         using var scope = scopes.CreateScope();
         var services = scope.ServiceProvider;
 
-        await services.GetRequiredService<OptionsWriteGate>().MutateAsync(
+        await OutboundRefusalProjector.RecordAsync(
+            services.GetRequiredService<OptionsWriteGate>(),
             services.GetRequiredService<OptionsStore>(),
-            stored => stored with
-            {
-                InstanceSettings = stored.InstanceSettings with
-                {
-                    OutboundRefusals = OutboundRefusalProjector.Fold(
-                        stored.InstanceSettings.OutboundRefusals, refused, addressed),
-                },
-            },
+            refused,
+            addressed: null,
             CancellationToken.None).ConfigureAwait(false);
     }
 
@@ -122,7 +117,7 @@ public sealed partial class WhisparrSync
     // The count is taken inside a System scope. Cove's per-principal query filters answer a reader
     // with the rows that reader can see, so a count taken as the caller would report an entity that
     // holds files as holding none, and the add would go to the wrong root with no error.
-    // The readings are recorded because the settings page offers a root only once a reading exists
+    // The refusals are recorded because the settings page offers a root only once a refusal exists
     // for it, and the refusal tells the reader to state that folder's path there.
     private static Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootThrough(
@@ -143,10 +138,7 @@ public sealed partial class WhisparrSync
                 [.. readings
                     .Where(reading => reading.Refusal is not null)
                     .Select(reading => new FolderAddressRefusal(
-                        reading.CoveRoot, reading.Refusal!.Value, reading.Tried))],
-                [.. readings
-                    .Where(reading => reading.Refusal is null)
-                    .Select(reading => reading.CoveRoot)])
+                        reading.CoveRoot, reading.Refusal!.Value, reading.Tried))])
                 .ConfigureAwait(false);
 
             return composed;

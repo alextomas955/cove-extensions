@@ -195,8 +195,6 @@ public sealed class RegisteredInItsOwnFolderTests
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
 
         host.Client
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"))
             .Answering(

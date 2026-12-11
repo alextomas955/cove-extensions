@@ -23,8 +23,6 @@ public sealed class BulkCallerReachTests
     public async Task AnEntityTheCallerCannotReadIsRefusedAndTheOtherIsStillActedOn()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         var reachable = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var hidden = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, OtherStudioRemoteId);
@@ -32,6 +30,7 @@ public sealed class BulkCallerReachTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", reachable, hidden);
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
@@ -72,12 +71,11 @@ public sealed class BulkCallerReachTests
     public async Task TheSelectedEntitiesAreAuthorizedUnderTheKindsOwnReadPermission()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         await host.PostBulkAsync(Studios, "monitor", studio);
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Equal(
@@ -89,13 +87,12 @@ public sealed class BulkCallerReachTests
     {
         await using var host = await MonitorHost.CreateAsync(
             principal: FakePrincipalAccessor.WithPermissions(Permissions.All));
-        host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Empty(host.Authz.Asked);

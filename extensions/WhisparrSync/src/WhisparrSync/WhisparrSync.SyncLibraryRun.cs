@@ -8,6 +8,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -25,6 +26,12 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
+        if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+        {
+            progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
+            return;
+        }
+
         await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
 
         ct.ThrowIfCancellationRequested();
@@ -68,7 +75,7 @@ public sealed partial class WhisparrSync
                 async (identity, placement, sceneCt) => SyncRegistration.Offered(
                     await register(identity, placement, sceneCt).ConfigureAwait(false)),
                 MonitorFor(alsoMonitor, target),
-                Link: await LinkOwnedAimAsync(target, services, runCt).ConfigureAwait(false),
+                Link: AimedAt(target, services),
                 RootOrder: ranked.Order,
                 OutOfReach: ranked.OutOfReach,
                 Tree: TreeFor(services, source),
@@ -205,16 +212,6 @@ public sealed partial class WhisparrSync
 
             return byName;
         };
-    }
-
-    private async Task<ReflectOwnedAim> LinkOwnedAimAsync(
-        MonitoringTarget target, IServiceProvider services, CancellationToken ct)
-    {
-        var decision = await ReflectOwnedDecisionAsync(target, ct).ConfigureAwait(false);
-
-        return decision.Act
-            ? new ReflectOwnedAim(AimedAt(target, services), null)
-            : new ReflectOwnedAim(null, decision.Reason);
     }
 
     // Null unless the reader asked, so monitoring costs only where it was asked for. One request at

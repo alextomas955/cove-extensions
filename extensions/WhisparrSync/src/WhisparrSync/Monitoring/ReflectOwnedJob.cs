@@ -14,16 +14,10 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
-// Resolved when the run starts, not when it was enqueued. The hard-link setting decides whether an
-// attached file is linked or copied in full, and it is the instance's to change at any time.
+// Resolved when the run starts, not when it was enqueued.
 internal sealed record ReflectOwnedAiming(
     Func<string, CancellationToken, Task<AddressedFolder>> Address,
     Func<JsonArray, CancellationToken, Task<bool>> Attach);
-
-// A null Through with a Skipped reason means the instance's linking setting stopped the run. A null
-// Through with no reason reports as a completed run that attached nothing.
-internal sealed record ReflectOwnedAim(
-    ReflectOwnedAiming? Through, ReflectOwnedSkipReason? Skipped);
 
 // One entity's run, aimed once per run or once per selection. Source is the metadata source the
 // instance identifies scenes by. ReadHeld reads the instance's entry for one scene by its
@@ -32,7 +26,7 @@ internal sealed record ReflectOwnedAim(
 // come from.
 internal sealed record EntityLinkAiming(
     MetadataSource Source,
-    ReflectOwnedAim Link,
+    ReflectOwnedAiming Link,
     TreeAiming Tree,
     Func<string, CancellationToken, Task<SceneOnInstance>> ReadHeld,
     Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
@@ -110,11 +104,6 @@ public static class ReflectOwnedJob
                 return Untaken;
             }
 
-            if (aimed.Link.Through is null)
-            {
-                return Untaken with { Skipped = aimed.Link.Skipped };
-            }
-
             return await RunOneAsync(services, aimed, kind, coveId, progress, ct)
                 .ConfigureAwait(false);
         });
@@ -143,11 +132,6 @@ public static class ReflectOwnedJob
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(aimed);
 
-        if (aimed.Link.Through is not { } through)
-        {
-            return Untaken with { Skipped = aimed.Link.Skipped };
-        }
-
         var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
             .ReadAsync(ct).ConfigureAwait(false);
         if (instanceRoots is null)
@@ -157,7 +141,7 @@ public static class ReflectOwnedJob
 
         var tally = new LinkTally();
         var scenes = new SceneTreeLinking(
-            through, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+            aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
         var entity = new MonitoredEntity(kind, coveId);
         var anyFolder = false;
         var anyScene = false;
@@ -341,18 +325,9 @@ public static class ReflectOwnedJob
     }
 
     // Why nothing reached the instance at all, which is a different fact from a share of a run's
-    // files being left out, and is stated before any of those. A setting that stops the hand-over
-    // stops the second names too: no folder is built for a run that hands nothing over.
-    //
-    // The linking reading answers first, so an instance failing both readings reports what it
-    // reported before the naming one existed rather than a reason that changed under a reader.
+    // files being left out, and is stated before any of those.
     private static string NothingHandedOver(ReflectOwnedRun run)
     {
-        if (run.Skipped is { } reason)
-        {
-            return SentenceFor(reason);
-        }
-
         if (run.RootsCouldNotBeRead)
         {
             return NoRootToCompareSentence;
@@ -360,24 +335,6 @@ public static class ReflectOwnedJob
 
         return run.NoIdentifiedScene ? NoIdentifiedSceneSentence : string.Empty;
     }
-
-    internal static string SentenceFor(ReflectOwnedSkipReason reason)
-        => reason switch
-        {
-            ReflectOwnedSkipReason.HardLinksOff
-                => "No files were handed to Whisparr: its hard-link setting is off.",
-            ReflectOwnedSkipReason.HardLinkSettingUnreadable
-                => "No files were handed to Whisparr: its hard-link setting could not be read.",
-            ReflectOwnedSkipReason.RenamingOn
-                => "No files were handed to Whisparr: it is set to rename files. Turn renaming off "
-                    + "in Whisparr's Settings, Media Management.",
-            ReflectOwnedSkipReason.RenameSettingUnreadable
-                => "No files were handed to Whisparr: its rename setting could not be read.",
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(reason),
-                reason,
-                "This skip reason has no sentence written down for it."),
-        };
 
     // One library root, named once, with at most one path tried under it. The roots are few and
     // operator-created; the folders under them grow with the library.

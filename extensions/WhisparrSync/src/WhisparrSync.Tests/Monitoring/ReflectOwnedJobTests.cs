@@ -13,39 +13,15 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Tests.Monitoring;
 
 // The run's line is the only place this path is reported, so it has to carry the reason. Every
-// expected sentence is transcribed by hand from the source. Composing one from SentenceFor would
+// expected sentence is transcribed by hand from the source. Composing one from the source would
 // agree with a sentence that changed underneath it.
 public sealed class ReflectOwnedJobTests
 {
-    private const string SettingIsOff = "No files were handed to Whisparr: its hard-link setting is off.";
-
-    private const string SettingUnreadable =
-        "No files were handed to Whisparr: its hard-link setting could not be read.";
-
     private const string AttachedNothing = "0 recorded by Whisparr, 0 refused.";
 
     private const string NoRootToCompare =
         "No files were handed to Whisparr: it declared no root folder, so whether an import would "
         + "copy the data could not be checked.";
-
-    [Fact]
-    public async Task ARunTheLinkingSettingStoppedSaysWhichSettingStoppedIt()
-    {
-        var run = await RunAsync(Stopped(ReflectOwnedSkipReason.HardLinksOff));
-
-        var line = ReflectOwnedJob.SummaryOf(run);
-        Assert.Equal(SettingIsOff, line);
-    }
-
-    [Fact]
-    public async Task ARunWhoseLinkingSettingCouldNotBeReadSaysThatInstead()
-    {
-        var run = await RunAsync(
-            Stopped(ReflectOwnedSkipReason.HardLinkSettingUnreadable));
-
-        var line = ReflectOwnedJob.SummaryOf(run);
-        Assert.Equal(SettingUnreadable, line);
-    }
 
     // The root list is what the cross-root guard compares against, and an import that crosses two
     // roots copies the bytes in full. A run that linked with the guard unapplied would read the
@@ -60,10 +36,8 @@ public sealed class ReflectOwnedJobTests
         Assert.Equal(NoRootToCompare, ReflectOwnedJob.SummaryOf(run));
     }
 
-    // An aim that failed for any other reason says nothing about the hard-link setting. Naming the
-    // setting would send the reader to a value nobody read.
     [Fact]
-    public async Task ARunThatCouldNotBeAimedForAnyOtherReasonReportsAsARunThatAttachedNothing()
+    public async Task ARunThatCouldNotBeAimedReportsAsARunThatAttachedNothing()
     {
         var run = await RunAsync((_, _) => Task.FromResult<EntityLinkAiming?>(null));
 
@@ -71,22 +45,12 @@ public sealed class ReflectOwnedJobTests
         Assert.Equal(AttachedNothing, line);
     }
 
-    private static Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> Stopped(
-        ReflectOwnedSkipReason reason)
-        => Aimed(new ReflectOwnedAim(null, reason));
-
     private static Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> Acting()
-        => Aimed(
-            new ReflectOwnedAim(
-                new ReflectOwnedAiming(
-                    (folder, _) => Task.FromResult(
-                        new AddressedFolder(folder, null, "/config/library", [])),
-                    (_, _) => Task.FromResult(true)),
-                null));
-
-    private static Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> Aimed(
-        ReflectOwnedAim link)
     {
+        var link = new ReflectOwnedAiming(
+            (folder, _) => Task.FromResult(
+                new AddressedFolder(folder, null, "/config/library", [])),
+            (_, _) => Task.FromResult(true));
         var links = new InMemoryTreeLinks();
 
         return (_, _) => Task.FromResult<EntityLinkAiming?>(new EntityLinkAiming(

@@ -9,10 +9,8 @@ public sealed class BulkReflectOwnedTests
 {
     private const string Studios = "studios";
 
-    // The hard-link setting belongs to the Whisparr instance, not to an entity, so the selection
-    // reads it once.
     [Fact]
-    public async Task AThreeStudioSelectionLinksEachStudiosOwnScenesReadsTheSettingOnceAndReportsTheLinkWorkApart()
+    public async Task AThreeStudioSelectionLinksEachStudiosOwnScenesAndReportsTheLinkWorkApart()
     {
         await using var host = await LinkingHost();
         var seeded = await SeedAsync(host, 3);
@@ -22,26 +20,23 @@ public sealed class BulkReflectOwnedTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(seeded.Scenes, host.Client.SceneStatuses);
-        Assert.Single(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.ReadHardlinkSettingAsync));
         Assert.Equal(
             (1d, "3 applied, 0 refused. 3 given a folder of their own, 3 linked, 3 recorded by Whisparr, 0 refused."),
             Assert.Single(progress.Reports));
     }
 
-    // A skipped link step is a condition of a step the caller did not ask for, so the monitor the
-    // caller did ask for still reports as applied, and the summary names the step rather than
-    // counting it as a refusal.
+    // The setup is read again when the link step starts, because monitoring the selection can take
+    // long enough for a setting to change. A link step it stops is a step the caller did not ask
+    // for, so the monitor the caller did ask for still reports as applied.
     [Fact]
-    public async Task WithTheSettingOffNothingIsLinkedEveryUnitStillReportsItsMonitorAndTheSummaryNamesTheSkippedStep()
+    public async Task WithSetupIncompleteAtTheLinkStepNothingIsLinkedAndEveryUnitStillReportsItsMonitor()
     {
         await using var host = await LinkingHost();
-        host.Client.AnsweringThatLinkingWouldCopy();
         var seeded = await SeedAsync(host, 3);
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Empty(host.Client.SceneStatuses);
@@ -51,7 +46,9 @@ public sealed class BulkReflectOwnedTests
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
             progress.Units.Select(unit => unit.Outcome));
         Assert.Equal(
-            (1d, "3 applied, 0 refused. No files were handed to Whisparr: its hard-link setting is off."),
+            (1d, "3 applied, 0 refused. No files were handed to Whisparr. Whisparr Sync is not set up. "
+                + "This check failed: Hard links. The Whisparr Sync settings list each check and what to "
+                + "change."),
             Assert.Single(progress.Reports));
     }
 
@@ -78,13 +75,14 @@ public sealed class BulkReflectOwnedTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "unmonitor", seeded.Ids);
+        var readingsBeforeTheRun = host.SetupReadings;
         await host.RunEnqueuedBatchAsync(progress);
 
+        Assert.Equal(readingsBeforeTheRun, host.SetupReadings);
         Assert.DoesNotContain(
             host.Client.Verbs,
             verb => verb
-                is nameof(IWhisparrClient.ReadHardlinkSettingAsync)
-                or nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)
+                is nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)
                 or nameof(IWhisparrClient.AttachOwnedFilesAsync));
         Assert.Equal((1d, "2 applied, 0 refused."), Assert.Single(progress.Reports));
     }
@@ -143,8 +141,6 @@ public sealed class BulkReflectOwnedTests
         var host = await MonitorHost.CreateAsync(
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/config/library" }] });
         host.Client
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
             .AnsweringThatScenesAreHeldElsewhere();
         return host;
     }

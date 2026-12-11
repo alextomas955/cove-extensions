@@ -1,7 +1,5 @@
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -13,9 +11,7 @@ internal sealed class ConnectionTestRunner(
     OptionsStore options,
     OptionsWriteGate gate,
     CredentialPort credentials,
-    NotificationPort notifications,
-    TimeProvider clock,
-    ILogger<ConnectionTestRunner> log)
+    TimeProvider clock)
 {
     // Tests an address and key supplied with the request. Records no version reading: the instance
     // it reached may be one the user is only considering rather than the stored one.
@@ -46,8 +42,7 @@ internal sealed class ConnectionTestRunner(
     }
 
     // Tests the stored connection. The only path that records a version reading, and only on a
-    // success, because it is the one call that knows the instance it reached is the stored one. It
-    // is also the only path that re-reads the callback registration, for the same reason.
+    // success, because it is the one call that knows the instance it reached is the stored one.
     public async Task<ConnectionTestView> TestStoredAsync(CancellationToken ct)
     {
         // Resolved the way every outbound request is, so this reports on the instance a request
@@ -73,18 +68,9 @@ internal sealed class ConnectionTestRunner(
         var now = clock.GetUtcNow();
         var connected = view.Kind == ConnectionFailureKind.Connected;
 
-        // Read back here and nowhere else. Opening the settings page deliberately asks the instance
-        // nothing, because a failed ask there is indistinguishable from an absent registration; this
-        // gesture has already reached the instance, so the same ask is attributable. Without it a
-        // registration the instance no longer holds, after a reset or a hand-deleted connection,
-        // goes on being reported as present and no import arrives.
-        var registration = connected
-            ? await ReadRegistrationAsync(binding, ct).ConfigureAwait(false)
-            : RegistrationStatus.NotCheckedYet;
-
         // Applied to the connection the gate loads, not the one read before the probe: another writer
         // may have committed to the same record while the instance was being asked. Where that
-        // writer moved the address, none of the three readings is applied: the view still reports
+        // writer moved the address, none of the readings is applied: the view still reports
         // the probe that was actually made, and it is only the record that is withheld.
         await ConnectionTester.FoldCheckingAddressAsync(
             gate,
@@ -104,32 +90,8 @@ internal sealed class ConnectionTestRunner(
                     LastReachableAtUtc = now,
                     RecordedVersion = view.Version,
                     VersionVerifiedAtUtc = now,
-                    CallbackRegistration = Settled(current.CallbackRegistration),
                 }
                 : current with { LastReachableAtUtc = now };
-
-        RegistrationStatus Settled(RegistrationStatus last)
-            => registration == RegistrationStatus.NotCheckedYet ? last : registration;
-    }
-
-    // A reading that did not arrive settles nothing, so the status held from the last check stands.
-    // The probe this follows is what the view reports on, and a registration read is not allowed to
-    // turn a connection the instance answered into a failed test.
-    private async Task<RegistrationStatus> ReadRegistrationAsync(
-        WhisparrBinding binding, CancellationToken ct)
-    {
-        try
-        {
-            return (await notifications.ReadAsync(binding, ct).ConfigureAwait(false)).Status;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.RegistrationReadContained(
-                log,
-                WhisparrSyncLog.Classify(failure),
-                binding.BaseAddress.Host);
-            return RegistrationStatus.NotCheckedYet;
-        }
     }
 
     // A rejected key counts as an answer: the instance was reached.

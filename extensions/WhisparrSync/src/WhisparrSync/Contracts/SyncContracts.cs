@@ -15,7 +15,7 @@ public enum SyncRefusalKind
     /// <summary>Nothing was refused.</summary>
     None,
 
-    /// <summary>No instance is configured, so nothing could be counted or registered.</summary>
+    /// <summary>No instance is configured, so nothing could be counted.</summary>
     NoInstanceConnected,
 
     /// <summary>A run is already in flight, and a second one would offer the same scenes again.</summary>

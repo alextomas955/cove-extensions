@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -16,9 +15,6 @@ public sealed class StoredConnectionTestTests : IDisposable
     private const string StoredKey = "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f";
     private static readonly DateTimeOffset Verified = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
-
-    private static readonly string Registered = RegisteringInstance.ListHolding(
-        "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback");
 
     private readonly ExtensionTables _tables = new();
 
@@ -217,9 +213,7 @@ public sealed class StoredConnectionTestTests : IDisposable
                 options,
                 gate,
                 KeyPort(),
-                new NotificationPort(Listing(Registered).Bound, NullLogger<NotificationPort>.Instance),
-                new FixedClock(Now),
-                NullLogger<ConnectionTestRunner>.Instance)
+                new FixedClock(Now))
             .TestStoredAsync(TestCt);
 
         Assert.Equal(ConnectionFailureKind.Connected, view.Kind);
@@ -292,110 +286,9 @@ public sealed class StoredConnectionTestTests : IDisposable
         Assert.Equal("Radarr", ordinary.OtherApplication);
     }
 
-    // The instance is the only thing that says whether it still holds the registration, and a reset
-    // or a hand-deleted connection leaves the stored answer saying it does. The page's own load asks
-    // nothing on purpose, so this gesture is where the correction has to happen; without it the user
-    // is told imports are arriving while none can.
-    [Fact]
-    public async Task AStoredTestRecordsThatTheInstanceNoLongerHoldsTheRegistration()
-    {
-        var options = await SeededAsync(
-            "5.0.0.320", Verified, Verified, registration: RegistrationStatus.Registered);
-        var notifications = Listing("[]");
-
-        await NewRunner(
-                StatusRecordingHandler.Reporting("5.0.0.320"), options, KeyPort(), notifications)
-            .TestStoredAsync(TestCt);
-
-        Assert.Equal(new Uri(StoredAddress + "/"), Assert.Single(notifications.Bindings).BaseAddress);
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(RegistrationStatus.NotRegistered, stored.CallbackRegistration);
-    }
-
-    [Fact]
-    public async Task AStoredTestRecordsARegistrationTheInstanceHolds()
-    {
-        var options = await SeededAsync(null, null, null);
-
-        await NewRunner(
-                StatusRecordingHandler.Reporting("5.0.0.320"),
-                options,
-                KeyPort(),
-                Listing(Registered))
-            .TestStoredAsync(TestCt);
-
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(RegistrationStatus.Registered, stored.CallbackRegistration);
-    }
-
-    // An instance that turned the key down was reached but answered no list, so it says nothing
-    // about the registration and the last answer stands.
-    [Fact]
-    public async Task ARejectedKeyLeavesTheRegistrationReadingAlone()
-    {
-        var options = await SeededAsync(
-            "5.0.0.320", Verified, Verified, registration: RegistrationStatus.Registered);
-        var notifications = Listing("[]");
-
-        await NewRunner(StatusRecordingHandler.RejectingTheKey(), options, KeyPort(), notifications)
-            .TestStoredAsync(TestCt);
-
-        Assert.Empty(notifications.Bindings);
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(RegistrationStatus.Registered, stored.CallbackRegistration);
-    }
-
-    // A reading that did not arrive settles nothing, and must not turn a connection the instance
-    // answered into a failed test. An instance that took the request and answered nothing within the
-    // bound is the same absence.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AReadingThatDidNotArriveLeavesTheStatusAndTheTestAloneAndEmitsOneLine(
-        bool timedOut)
-    {
-        var options = await SeededAsync(
-            null, null, null, registration: RegistrationStatus.Registered);
-        var log = new CapturingLogger<ConnectionTestRunner>();
-
-        var view = await NewRunner(
-                StatusRecordingHandler.Reporting("5.0.0.320"),
-                options,
-                KeyPort(),
-                ListingNothing(timedOut),
-                log)
-            .TestStoredAsync(TestCt);
-
-        Assert.Equal(ConnectionFailureKind.Connected, view.Kind);
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(RegistrationStatus.Registered, stored.CallbackRegistration);
-        Assert.Equal("5.0.0.320", stored.RecordedVersion);
-
-        // Counted, not merely present: a second line for one swallowed failure is the defect.
-        Assert.Single(log.Entries);
-    }
-
-    // The control for the line above: a reading that arrived says nothing in the log.
-    [Fact]
-    public async Task AReadingThatArrivedEmitsNoLine()
-    {
-        var options = await SeededAsync(null, null, null);
-        var log = new CapturingLogger<ConnectionTestRunner>();
-
-        await NewRunner(
-                StatusRecordingHandler.Reporting("5.0.0.320"),
-                options,
-                KeyPort(),
-                Listing(Registered),
-                log)
-            .TestStoredAsync(TestCt);
-
-        Assert.Empty(log.Entries);
-    }
-
     // The competing writer here is a settings save that moved the address. The probe answered about
-    // the instance the row named when it started, so none of the three readings describes the
-    // instance the record now names.
+    // the instance the row named when it started, so none of its readings describes the instance
+    // the record now names.
     [Fact]
     public async Task AStoredTestWhoseAddressMovedUnderTheProbeRecordsNoneOfWhatItRead()
     {
@@ -413,7 +306,6 @@ public sealed class StoredConnectionTestTests : IDisposable
         Assert.Null(stored.RecordedVersion);
         Assert.Null(stored.VersionVerifiedAtUtc);
         Assert.Null(stored.LastReachableAtUtc);
-        Assert.Equal(RegistrationStatus.NotCheckedYet, stored.CallbackRegistration);
     }
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
@@ -440,31 +332,13 @@ public sealed class StoredConnectionTestTests : IDisposable
     private static ConnectionTestRunner NewRunner(
         StatusRecordingHandler instance,
         OptionsStore options,
-        CredentialPort credentials,
-        RecordingClientSource? notifications = null,
-        ILogger<ConnectionTestRunner>? log = null)
+        CredentialPort credentials)
         => new(
             instance.Tester(),
             options,
             new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
             credentials,
-            new NotificationPort((notifications ?? Listing(Registered)).Bound, NullLogger<NotificationPort>.Instance),
-            new FixedClock(Now),
-            log ?? NullLogger<ConnectionTestRunner>.Instance);
-
-    // An instance whose notification list answers the registration reading a stored test takes.
-    private static RecordingClientSource Listing(string list)
-        => new(new RecordingWhisparrClient().Answering(
-            nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(200, list)));
-
-    // The one failure a registration read may raise: no whole answer arrived.
-    private static RecordingClientSource ListingNothing(bool timedOut)
-    {
-        var client = new RecordingWhisparrClient();
-        (timedOut ? client.TimingOut : client.Unreachable)
-            .Add(nameof(IWhisparrClient.ListNotificationsAsync));
-        return new RecordingClientSource(client);
-    }
+            new FixedClock(Now));
 
     private CredentialPort KeyPort() => _tables.Holding(StoredAddress, StoredKey).Credentials;
 
@@ -478,8 +352,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     private static async Task<OptionsStore> SeededAsync(
         string? recordedVersion,
         DateTimeOffset? verifiedAt,
-        DateTimeOffset? lastReachableAt,
-        RegistrationStatus registration = RegistrationStatus.NotCheckedYet)
+        DateTimeOffset? lastReachableAt)
     {
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
@@ -490,7 +363,6 @@ public sealed class StoredConnectionTestTests : IDisposable
                     RecordedVersion = recordedVersion,
                     VersionVerifiedAtUtc = verifiedAt,
                     LastReachableAtUtc = lastReachableAt,
-                    CallbackRegistration = registration,
                 },
             },
             TestCt);

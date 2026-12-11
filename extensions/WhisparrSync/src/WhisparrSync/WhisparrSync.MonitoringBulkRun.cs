@@ -31,15 +31,18 @@ public sealed partial class WhisparrSync
         // are no readings to file.
         if (acting.Target.Resolved is not null)
         {
-            await RecordRootReadingsAsync(
-                scopes, acting.Linking.AddressRefusals, acting.Linking.AddressedRoots)
+            await RecordRootReadingsAsync(scopes, acting.Linking.AddressRefusals)
                 .ConfigureAwait(false);
         }
 
         // The host's progress carries no summary field, so the run's one line rides the final
         // report's sub-task. Cancellation is rethrown after that write, so the host classifies the
         // run as cancelled and the reader still sees what it managed to do.
-        progress.Report(1d, MonitoringBulkJob.SummaryOf(run, acting.Linking.Summary));
+        progress.Report(
+            1d,
+            acting.Linking.SetupRefusal is { } refused
+                ? MonitoringBulkJob.SummaryOf(run) + " No files were handed to Whisparr. " + refused
+                : MonitoringBulkJob.SummaryOf(run, acting.Linking.Summary));
         ct.ThrowIfCancellationRequested();
     }
 
@@ -176,49 +179,51 @@ public sealed partial class WhisparrSync
 
         private readonly List<int> _monitored = [];
 
-        private EntityLinkAiming? _aimed;
+        private bool _aimed;
 
         internal IReadOnlyList<FolderAddressRefusal> AddressRefusals
             => _tally.Total.AddressRefusals ?? [];
 
-        internal IReadOnlyList<string> AddressedRoots => _tally.Total.AddressedRoots ?? [];
-
         // Null where no instance was reached to aim at, which the summary states as an absence
         // rather than as a run that linked nothing.
-        internal ReflectOwnedRun? Summary
-            => _aimed is null ? null : _tally.Total with { Skipped = _aimed.Link.Skipped };
+        internal ReflectOwnedRun? Summary => _aimed ? _tally.Total : null;
+
+        // The sentence a linking step that found setup incomplete ends on, having linked nothing.
+        internal string? SetupRefusal { get; private set; }
 
         internal void Monitored(int coveId) => _monitored.Add(coveId);
 
         // Runs as System, as the monitoring did: the job carries no principal, and the caller's
         // reach was already decided per entity before it was monitored. The target was read in the
         // monitoring's scope and holds nothing that scope disposes, so it is used in this one.
-        internal Task LinkMonitoredAsync(
+        internal async Task LinkMonitoredAsync(
             IServiceScopeFactory scopes, MonitoringTarget? resolved, CancellationToken ct)
         {
             if (resolved is null || _monitored.Count == 0)
             {
-                return Task.CompletedTask;
+                return;
             }
 
-            return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+            await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
             {
                 try
                 {
-                    // The hard-link setting belongs to the instance, so it is read once for the
-                    // batch rather than once per entity.
-                    _aimed = await owner.EntityLinkAimingAsync(resolved, services, ct)
-                        .ConfigureAwait(false);
-                    if (_aimed.Link.Through is null)
+                    // The instance's settings are read again here, once for the batch: monitoring
+                    // every entity can take long enough for one of them to change.
+                    SetupRefusal = await SetupRefusalAsync(scopes, ct).ConfigureAwait(false);
+                    if (SetupRefusal is not null)
                     {
                         return;
                     }
+
+                    var aimed = owner.LinkAimingFor(resolved, services);
+                    _aimed = true;
 
                     foreach (var coveId in _monitored)
                     {
                         ct.ThrowIfCancellationRequested();
                         _tally.Add(await ReflectOwnedJob
-                            .RunOneAsync(services, _aimed, kind, coveId, progress, ct)
+                            .RunOneAsync(services, aimed, kind, coveId, progress, ct)
                             .ConfigureAwait(false));
                     }
                 }

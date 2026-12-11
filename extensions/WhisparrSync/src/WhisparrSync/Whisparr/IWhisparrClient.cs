@@ -231,8 +231,8 @@ public interface IWhisparrClient
     /// <summary>Reads whether the instance links a file into place rather than copying it.</summary>
     /// <remarks>
     /// Attaching an owned file transfers no file data while this setting is on. With it off every
-    /// import mode duplicates the data, so a caller reads the setting first and skips with the reason
-    /// stated rather than copying.
+    /// import mode duplicates the data, so the setup check reads it and nothing is attached while it
+    /// is off.
     /// </remarks>
     Task<WhisparrResponse> ReadHardlinkSettingAsync(CancellationToken ct);
 

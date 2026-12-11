@@ -24,6 +24,7 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -78,6 +79,37 @@ internal sealed class MonitorHost : IAsyncDisposable
     private int _seeded;
 
     public RecordingWhisparrClient Client { get; private set; } = null!;
+
+    /// <summary>A setup reading with every check passed.</summary>
+    public static SetupCheckView Ready { get; } = new(true, DateTimeOffset.UnixEpoch, []);
+
+    /// <summary>A setup reading whose hard-link check failed.</summary>
+    // Two checks failed, so a refusal naming the first one is told apart from one naming any.
+    public static SetupCheckView NotReady { get; } = new(
+        false,
+        DateTimeOffset.UnixEpoch,
+        [
+            new SetupCheckItem(
+                SetupCheckKind.HardLinks,
+                SetupCheckState.Failed,
+                null,
+                SetupFailureReason.HardLinksOff,
+                null),
+            new SetupCheckItem(
+                SetupCheckKind.Callback,
+                SetupCheckState.Failed,
+                null,
+                SetupFailureReason.NotRegistered,
+                null),
+        ]);
+
+    // What every setup reading this host takes answers, so a route case asserts its own verbs rather
+    // than the reads a real check would add. A case about the gate supplies a failing one, and a case
+    // about a run's own re-check changes it after the route has answered.
+    public SetupCheckView Setup { get; set; } = Ready;
+
+    // How many setup readings were taken, so a case can tell a held reading from a fresh one.
+    public int SetupReadings { get; private set; }
 
     public OptionsStore Options { get; private set; } = null!;
 
@@ -150,9 +182,10 @@ internal sealed class MonitorHost : IAsyncDisposable
         IProviderCatalogue? catalogue = null,
         CoveConfiguration? metadataConfig = null,
         CoveConfiguration? libraryConfig = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        SetupCheckView? setup = null)
     {
-        var host = new MonitorHost();
+        var host = new MonitorHost { Setup = setup ?? Ready };
         (host._db, host._connection) = await CoveContextFactory.CreateSqliteContextAsync();
 
         // Each entity read answers twice: not held, then held and monitored. That is one instance
@@ -302,6 +335,14 @@ internal sealed class MonitorHost : IAsyncDisposable
             services => new NotificationPort(
                 services.GetRequiredService<WhisparrClientSource>(), NullLogger<NotificationPort>.Instance));
         builder.Services.AddSingleton(new RegistrationGate());
+        var setupHold = new SetupReadingHold(
+            (_, _) =>
+            {
+                host.SetupReadings++;
+                return Task.FromResult(new SetupReading(StoredAddress, host.Setup));
+            },
+            clock ?? TimeProvider.System);
+        builder.Services.AddSingleton(setupHold);
 
         // The bundles the route lambdas take. Built from the same instances registered above, so a
         // case that seeds one reaches it through either shape.
@@ -348,7 +389,9 @@ internal sealed class MonitorHost : IAsyncDisposable
     public string RouteFor(string kind, int coveId, string verb)
         => string.Create(CultureInfo.InvariantCulture, $"{RouteBase}/entity/{kind}/{coveId}/{verb}");
 
-    public string ConnectionOfferRoute => RouteBase + "/connection/offer";
+    public string SetupRoute => RouteBase + "/setup";
+
+    public string RouteUnder(string tail) => RouteBase + tail;
 
     public string SceneRouteFor(int coveId, string verb)
         => string.Create(CultureInfo.InvariantCulture, $"{RouteBase}/scene/{coveId}/{verb}");

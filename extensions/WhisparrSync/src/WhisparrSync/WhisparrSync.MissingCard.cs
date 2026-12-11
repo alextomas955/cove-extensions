@@ -12,6 +12,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -27,7 +28,8 @@ public sealed partial class WhisparrSync
                 => MonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
             .WithName("WhisparrSyncMonitorMissingScene")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
 
         endpoints.MapPost(MissingSceneSearchRoute,
             ([AsParameters] MissingSceneRoute addressed, ICurrentPrincipalAccessor principal,
@@ -36,7 +38,8 @@ public sealed partial class WhisparrSync
                 => SearchMissingSceneAsync(addressed, principal, whisparr, cache, ct))
             .WithName("WhisparrSyncSearchMissingScene")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Marks one catalogue scene as wanted without acquiring it: the scene add, with the

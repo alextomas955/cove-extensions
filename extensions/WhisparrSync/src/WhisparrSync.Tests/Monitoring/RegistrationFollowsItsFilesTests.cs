@@ -146,8 +146,6 @@ public sealed class RegistrationFollowsItsFilesTests
 
         host.Client
             .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, TwoRoots))
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"))
             .Answering(

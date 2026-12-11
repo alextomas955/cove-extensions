@@ -20,10 +20,6 @@ public sealed class ReflectOwnedNeverTransfersTests
 
     private const string TheOnlyCommand = "ManualImport";
 
-    private const string LinksIntoPlace = """{"copyUsingHardlinks":true}""";
-
-    private const string CopiesInstead = """{"copyUsingHardlinks":false}""";
-
     private const string Scene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
     // The instance's reading of one file, with everything an attach is composed from.
@@ -97,22 +93,6 @@ public sealed class ReflectOwnedNeverTransfersTests
             progress.Reports[^1]);
     }
 
-    [Fact]
-    public async Task TheHardLinkSettingBeingOffCostsOneSettingReadAndNothingElse()
-    {
-        var bytes = BodyRecordingHandler.Answering(HttpStatusCode.OK, CopiesInstead);
-        await using var host = await MonitorHost.CreateAsync(bytes: bytes);
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioFileAsync(studioId, Later);
-
-        var answered = await host.ReflectOwnedViewAsync("studio", studioId);
-
-        Assert.Equal(ReflectOwnedSkipReason.HardLinksOff, answered.Skipped);
-        Assert.Equal(
-            [(HttpMethod.Get, "/api/v5/config/metadatasource"), (HttpMethod.Get, "/api/v5/config/mediamanagement")],
-            bytes.Requests.Select(sent => (sent.Method, sent.Path)));
-    }
-
     // Driven over an entity the instance already holds, which is the branch a profile or root-folder
     // read is pointless on and the one a careless add would still reach.
     [Fact]
@@ -122,8 +102,6 @@ public sealed class ReflectOwnedNeverTransfersTests
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
         host.Client
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),
                 RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false,"afterDate":"2026-09-03"}"""),
@@ -157,10 +135,6 @@ public sealed class ReflectOwnedNeverTransfersTests
             HttpStatusCode.OK,
             path switch
             {
-                var setting when setting.EndsWith("/config/mediamanagement", StringComparison.Ordinal)
-                    => LinksIntoPlace,
-                var naming when naming.EndsWith("/config/naming", StringComparison.Ordinal)
-                    => RecordingWhisparrClient.LeavesNamesAlone,
                 var roots when roots.EndsWith("/rootfolder", StringComparison.Ordinal)
                     => """[{"id":1,"path":"/library","accessible":true}]""",
                 var probe when probe.EndsWith("/filesystem", StringComparison.Ordinal) => mount,

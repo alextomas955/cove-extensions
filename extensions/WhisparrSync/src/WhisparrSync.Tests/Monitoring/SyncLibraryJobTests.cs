@@ -1,5 +1,6 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
@@ -166,7 +167,9 @@ public sealed class SyncLibraryJobTests
                     MetadataSource.StashDb,
                     (identity, _, ct) => Offered(register, identity, ct),
                     Monitor: null,
-                    Link: null,
+                    Link: new ReflectOwnedAiming(
+                        (folder, _) => Task.FromResult(new AddressedFolder(folder, null, folder, [])),
+                        (_, _) => throw new InvalidOperationException("Nothing attaches here.")),
                     RootOrder: [],
                     OutOfReach: [],
                     Tree: new TreeAiming(
@@ -174,7 +177,8 @@ public sealed class SyncLibraryJobTests
                     Sweep: new TreeSweepStep(links, TimeProvider.System),
                     Tally: new LinkTally(),
                     Relocate: (_, _, _) => throw new InvalidOperationException("Nothing relocates here."),
-                    IdentifyFiles: (_, _, _) => throw new InvalidOperationException("Nothing links here."),
+                    IdentifyFiles: (_, _, _) => Task.FromResult<IReadOnlyDictionary<string, RegisteredScene>>(
+                        new Dictionary<string, RegisteredScene>()),
                     ReadFile: (_, _) => throw new InvalidOperationException("Nothing links here."))),
             progress,
             TestCt);
@@ -184,6 +188,7 @@ public sealed class SyncLibraryJobTests
         => new ServiceCollection()
             .AddSingleton(identities)
             .AddSingleton<ICoveLibraryPort>(new RecordingLibrary(true, []))
+            .AddSingleton(InstanceRoots.Of())
             .BuildServiceProvider();
 
     private static List<string> Identifiers(int count)
