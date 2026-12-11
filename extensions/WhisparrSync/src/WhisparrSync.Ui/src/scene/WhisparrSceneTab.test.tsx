@@ -6,7 +6,8 @@ import userEvent from "@testing-library/user-event";
 // First, because the generated client it reaches binds the host module this file mocks.
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
-import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "../common/lib/testQueryClient";
+import { createSetupQueryClient, setupFailing } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import type { SceneActionResult, SceneDetailView } from "../wire";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";
@@ -42,9 +43,9 @@ const NEVER = () =>
     // intentionally never resolved
   });
 
-async function mount(answered: SceneDetailView): Promise<void> {
+async function mount(answered: SceneDetailView, setup = createSetupQueryClient()): Promise<void> {
   onRoute("GET", "scene/1", answered);
-  render(withQueryClient(<WhisparrSceneTab entityId={1} />));
+  render(withQueryClient(<WhisparrSceneTab entityId={1} />, setup));
   await screen.findByText(copy.SCENE_HEADER_WHISPARR);
 }
 
@@ -143,7 +144,7 @@ test.each([
       source: "stashDb",
     }),
   );
-  render(withQueryClient(<WhisparrSceneTab entityId={1} />));
+  render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
 
   expect(await screen.findByText(sentence)).toBeTruthy();
   expect(labels()).toEqual([]);
@@ -151,7 +152,7 @@ test.each([
 
 test("a failed first read says so rather than drawing an empty scene", async () => {
   onRoute("GET", "scene/1", () => Promise.reject(new Error("nothing answered")));
-  render(withQueryClient(<WhisparrSceneTab entityId={1} />));
+  render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
 
   expect(await screen.findByText(copy.WHISPARR_STATUS_COULD_NOT_BE_READ)).toBeTruthy();
   expect(screen.queryByText(copy.SCENE_HEADER_WHISPARR)).toBeNull();
@@ -269,7 +270,7 @@ test("a verb settling for a video no longer on screen changes nothing on the one
       }),
   );
   onRoute("GET", "scene/2", view());
-  const client = createTestQueryClient();
+  const client = createSetupQueryClient();
   onRoute("GET", "scene/1", view());
   const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
   await user.click(await screen.findByRole("button", { name: copy.SCENE_EXCLUDE }));
@@ -293,4 +294,64 @@ test("a verb settling for a video no longer on screen changes nothing on the one
 
   expect(screen.queryByText(copy.INSTANCE_REFUSED)).toBeNull();
   expect(control(copy.SCENE_EXCLUDE).disabled).toBe(false);
+});
+
+test("a failed setup check disables all four controls and states its reason once", async () => {
+  const user = userEvent.setup();
+  const failing = setupFailing({
+    kind: "renaming",
+    subject: null,
+    reason: "renamingOn",
+    agreement: null,
+  });
+  await mount(view({ state: "notAdded" }), createSetupQueryClient(failing));
+
+  const reason =
+    "Whisparr Sync is not set up. This check failed: File renaming. The Whisparr Sync settings say what to change.";
+  const buttons = screen.getAllByRole<HTMLButtonElement>("button");
+  expect(buttons).toHaveLength(4);
+  for (const button of buttons) {
+    expect(button.disabled, button.textContent).toBe(true);
+  }
+  expect(screen.getByRole("note").textContent).toBe(reason);
+
+  await user.click(buttons[0]);
+  expect(callsTo("POST", "scene/1/add")).toEqual([]);
+});
+
+// The setup was ready when the tab read it and a check failed before the press reached the server.
+test("a press refused for the setup reads it again and states the failed check, not a retry", async () => {
+  const user = userEvent.setup();
+  const failing = setupFailing({
+    kind: "renaming",
+    subject: null,
+    reason: "renamingOn",
+    agreement: null,
+  });
+  onRoute("GET", "setup", failing);
+  onRoute("POST", "scene/1/exclude", () =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          type: "urn:cove:extension:error:SETUP_INCOMPLETE",
+          title: "Conflict",
+          status: 409,
+          detail: "Nothing was sent to Whisparr. Whisparr Sync is not set up.",
+          code: "SETUP_INCOMPLETE",
+        }),
+        { status: 409, headers: { "Content-Type": "application/problem+json" } },
+      ),
+    ),
+  );
+  await mount(view());
+
+  await user.click(control(copy.SCENE_EXCLUDE));
+
+  expect((await screen.findByRole("note")).textContent).toBe(
+    "Whisparr Sync is not set up. This check failed: File renaming. The Whisparr Sync settings say what to change.",
+  );
+  expect(screen.queryByText(copy.ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
+  for (const button of screen.getAllByRole<HTMLButtonElement>("button")) {
+    expect(button.disabled, button.textContent).toBe(true);
+  }
 });

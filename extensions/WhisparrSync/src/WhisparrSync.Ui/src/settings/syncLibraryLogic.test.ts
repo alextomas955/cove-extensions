@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { ACTION_REFRESH } from "../common/ui/copy";
 import {
-  CONNECT_NOT_CONFIGURED,
   SYNC_ALREADY_RUNNING,
   SYNC_COUNT,
   SYNC_DOWNLOADS_NOTHING,
@@ -61,8 +60,8 @@ const FULLY_HELD: SyncCounts = {
 const FULLY_HELD_WITH_FILES_OUTSTANDING: SyncCounts = { ...FULLY_HELD, withNoFileRecorded: 7 };
 
 const PRESSABLE: SyncControlState = {
+  setupReason: null,
   sharedReason: null,
-  noConnection: false,
   syncRunning: false,
   starting: false,
   counts: LIBRARY,
@@ -138,23 +137,27 @@ describe("the confirmation names the figures and the consequence", () => {
 });
 
 describe("the sync control states one reason at a time", () => {
+  it("states a failed setup check over every other reason in force", () => {
+    expect(
+      syncDisabledReason({
+        ...PRESSABLE,
+        setupReason: "Whisparr Sync is not set up.",
+        sharedReason: "Cove could not read the stored connection.",
+        syncRunning: true,
+      }),
+    ).toBe("Whisparr Sync is not set up.");
+  });
+
   it("states the page's own reason over every other one in force", () => {
     expect(
       syncDisabledReason({
         ...PRESSABLE,
         sharedReason: "Cove could not read the stored connection.",
-        noConnection: true,
         syncRunning: true,
         starting: true,
         counts: null,
       }),
     ).toBe("Cove could not read the stored connection.");
-  });
-
-  it("states the missing connection over a run in flight", () => {
-    expect(syncDisabledReason({ ...PRESSABLE, noConnection: true, syncRunning: true })).toBe(
-      CONNECT_NOT_CONFIGURED,
-    );
   });
 
   it("states the run in flight over the enqueue in flight", () => {
@@ -222,7 +225,6 @@ describe("the monitor choice states one reason at a time", () => {
       monitorToggleReason({
         ...PRESSABLE,
         sharedReason: "Cove could not read the stored connection.",
-        noConnection: true,
         counts: null,
       }),
     ).toBeNull();

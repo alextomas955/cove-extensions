@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncGetFolderMappingsOptions,
   whisparrSyncGetFolderMappingsQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncSaveFolderMappingsMutation,
   type FolderAgreementView,
 } from "../wire";
@@ -55,6 +56,10 @@ export function useFolderAgreement(): UseFolderAgreement {
     },
     onError: (_err, { body }) => {
       setAnswers((held) => ({ ...held, [body.coveRoot]: { kind: "didNotReach" } }));
+    },
+    // The server drops its held setup reading once the save has answered, whatever it answered.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
     },
   });
 

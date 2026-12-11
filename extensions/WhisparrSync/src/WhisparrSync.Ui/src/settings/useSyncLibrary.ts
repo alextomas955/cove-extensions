@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
+import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 
 import {
   whisparrSyncGetJobStatus,
@@ -37,8 +38,6 @@ export interface UseSyncLibrary {
   readonly preview: AsyncRead;
   readonly counting: boolean;
   readonly count: () => void;
-  /** Whether the last read answered that no instance is connected. */
-  readonly noConnection: boolean;
   /** Whether a library sync is in flight, as the last read answered. */
   readonly syncRunning: boolean;
   /** The monitor choice as it stands, off on every load. */
@@ -159,7 +158,12 @@ export function useSyncLibrary(): UseSyncLibrary {
     syncJobQuery.isError ||
     (syncJobQuery.data !== undefined && runHasStopped(syncJobQuery.data.status));
 
-  const startRun = useMutation({ ...whisparrSyncStartSyncRunMutation(), meta: OWN_FEEDBACK });
+  const rereadSetup = useRereadSetupOnRefusal();
+  const startRun = useMutation({
+    ...whisparrSyncStartSyncRunMutation(),
+    meta: OWN_FEEDBACK,
+    onError: rereadSetup,
+  });
   const { mutate: enqueueRun, isPending: starting } = startRun;
 
   const sync = useCallback(() => {
@@ -192,7 +196,6 @@ export function useSyncLibrary(): UseSyncLibrary {
     preview,
     counting,
     count,
-    noConnection: read?.refusal === "noInstanceConnected",
     syncRunning: read?.syncRunning ?? false,
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,

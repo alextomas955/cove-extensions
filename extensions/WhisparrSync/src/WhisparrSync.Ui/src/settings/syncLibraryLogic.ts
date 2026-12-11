@@ -6,7 +6,6 @@
 import type { SyncPreviewView } from "../wire";
 import { ACTION_REFRESH, MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF } from "../common/ui/copy";
 import {
-  CONNECT_NOT_CONFIGURED,
   SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITORS_EACH,
   SYNC_COUNT,
@@ -47,9 +46,10 @@ export function countControl(counting: boolean, hasResult: boolean): CountContro
 export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "source">;
 
 export interface SyncControlState {
+  /** Why nothing can be sent while a setup check fails, or null once every check passed. */
+  readonly setupReason: string | null;
   /** The page's own reason nothing here can act on the stored connection, or null. */
   readonly sharedReason: string | null;
-  readonly noConnection: boolean;
   readonly syncRunning: boolean;
   /** Whether the enqueue request itself is in flight. */
   readonly starting: boolean;
@@ -101,8 +101,8 @@ export function syncConfirmation(counts: SyncCounts, monitorAlso: boolean): stri
  * so nothing is left only where all three are spent.
  */
 export function syncDisabledReason(state: SyncControlState): string | null {
+  if (state.setupReason !== null) return state.setupReason;
   if (state.sharedReason !== null) return state.sharedReason;
-  if (state.noConnection) return CONNECT_NOT_CONFIGURED;
   if (state.syncRunning) return SYNC_ALREADY_RUNNING;
   if (state.starting) return SYNC_IS_STARTING;
   if (state.counts === null) return SYNC_NEEDS_A_COUNT_FIRST;

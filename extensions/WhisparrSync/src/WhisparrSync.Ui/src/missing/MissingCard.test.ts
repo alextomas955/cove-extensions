@@ -47,6 +47,7 @@ function mountCard(
     onMonitor?: (providerSceneId: string) => void;
     onSearch?: (providerSceneId: string) => void;
     selected?: boolean;
+    setupReason?: string | null;
   } = {},
 ) {
   const { container } = render(
@@ -59,6 +60,7 @@ function mountCard(
       inARun: false,
       onMonitor: props.onMonitor ?? (() => undefined),
       onSearch: props.onSearch ?? (() => undefined),
+      setupReason: props.setupReason ?? null,
     }),
   );
   return container;
@@ -110,6 +112,30 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
 
   await userEvent.click(waiting);
   expect(monitored).toEqual([]);
+});
+
+test("both verbs are unavailable while a setup check fails, and say why", async () => {
+  const pressed: string[] = [];
+  const reason =
+    "Whisparr Sync is not set up. This check failed: Hard links. The Whisparr Sync settings say what to change.";
+  const container = mountCard(
+    {},
+    {
+      setupReason: reason,
+      onMonitor: (id) => pressed.push(id),
+      onSearch: (id) => pressed.push(id),
+    },
+  );
+
+  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search Whisparr for ${TITLE}`]) {
+    const control = within(container).getByRole<HTMLButtonElement>("button", {
+      name: `${name}. ${reason}`,
+    });
+    expect(control.disabled, name).toBe(true);
+    expect(control.title, name).toBe(reason);
+    await userEvent.click(control);
+  }
+  expect(pressed).toEqual([]);
 });
 
 test("the other verb is unaffected while one is in the air", async () => {

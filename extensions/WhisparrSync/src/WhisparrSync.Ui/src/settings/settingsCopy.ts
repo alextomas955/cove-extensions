@@ -249,14 +249,6 @@ export const NOTHING_TO_REGISTER = "There is no callback address to register.";
 export const LESS_PRIVATE_FORM_NOTE =
   "The callback secret is travelling in the address, where proxies can log it. Register again here to move it out.";
 
-/** Why a registration could not be attempted: the address is stored empty. */
-export const REGISTER_NEEDS_A_SAVED_ADDRESS =
-  "Enter the Whisparr address above and save it before registering the callback.";
-
-/** @see REGISTER_NEEDS_A_SAVED_ADDRESS */
-export const REGISTER_NEEDS_A_SAVED_KEY =
-  "Enter the Whisparr API key above and save it before registering the callback.";
-
 /** The card holding what a redelivery does to a scene already held, named at its head. */
 export const UPGRADE_TITLE = "When Whisparr replaces a file";
 

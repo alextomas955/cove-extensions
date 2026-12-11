@@ -51,10 +51,10 @@ export interface SyncLibrarySectionProps {
   /** The instant the counts' age is measured against. */
   now: number;
   onCount: () => void;
+  /** Why nothing can be sent while a setup check fails, or null once every check passed. */
+  setupReason: string | null;
   /** The page's own reason nothing here can act on the stored connection, or null. */
   sharedReason: string | null;
-  /** Whether the read answered that no instance is connected. */
-  noConnection: boolean;
   /** Whether a library sync is already in flight. */
   syncRunning: boolean;
   /** Whether the enqueue request itself is in flight. */
@@ -73,8 +73,8 @@ export function SyncLibrarySection({
   counting,
   now,
   onCount,
+  setupReason,
   sharedReason,
-  noConnection,
   syncRunning,
   starting,
   started,
@@ -87,8 +87,8 @@ export function SyncLibrarySection({
   const [confirming, setConfirming] = useState(false);
 
   const state: SyncControlState = {
+    setupReason,
     sharedReason,
-    noConnection,
     syncRunning,
     starting,
     counts,

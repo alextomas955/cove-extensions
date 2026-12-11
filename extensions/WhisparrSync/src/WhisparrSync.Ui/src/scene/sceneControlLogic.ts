@@ -195,6 +195,8 @@ export interface SceneControlInput {
   readonly actionRefusal: SceneRefusalKind | null;
   /** The last search was read back off the instance under its own command id. */
   readonly searchIsWithWhisparr: boolean;
+  /** Why no verb can be sent while a setup check fails, or null once every check passed. */
+  readonly setupReason: string | null;
 }
 
 export function sceneReadRefusal(
@@ -235,9 +237,12 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
   const stateReason = REASON_IN[state];
   const addReason = place === "add" ? refused : stateReason.add;
 
-  // The in-flight reason outranks every permanent one and disables all four, not just the pressed
-  // one: all four mutate the same state the tab reads back.
-  const reasonFor = (permanent: string | null) => (input.acting ? WAITING_FOR_WHISPARR : permanent);
+  // The setup reason outranks every other: the server refuses all four until it clears. The
+  // in-flight reason outranks every permanent one and disables all four, not just the pressed one:
+  // all four mutate the same state the tab reads back.
+  const reasonFor = (permanent: string | null) =>
+    input.setupReason ?? (input.acting ? WAITING_FOR_WHISPARR : permanent);
+  const sharedReason = input.setupReason ?? (place === "sharedNotice" ? refused : null);
 
   const control = (
     key: SceneControlKey,
@@ -267,8 +272,8 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
         ? control("exclude", SCENE_REMOVE_EXCLUSION, "removeExclusion", stateReason.exclude)
         : control("exclude", SCENE_EXCLUDE, "exclude", stateReason.exclude),
     ],
-    sharedReason: place === "sharedNotice" ? refused : null,
-    affectedControls: place === "sharedNotice" ? EVERY_CONTROL : 0,
+    sharedReason,
+    affectedControls: sharedReason === null ? 0 : EVERY_CONTROL,
     statusLine: statusLine(input, place, refused),
     state,
   };

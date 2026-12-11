@@ -8,7 +8,8 @@ import userEvent from "@testing-library/user-event";
 import { jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { missingCard, missingPage } from "../common/lib/testMissing";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { MissingPageView, MonitorScope } from "../wire";
+import { createSetupQueryClient, SETUP_READY, setupFailing } from "../common/lib/testSetup";
+import type { MissingPageView, MonitorScope, SetupCheckView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -36,7 +37,12 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
-function tabOver(view: MissingPageView, scope: MonitorScope = "allScenes", address = "/studios/7") {
+function tabOver(
+  view: MissingPageView,
+  scope: MonitorScope = "allScenes",
+  address = "/studios/7",
+  setup: SetupCheckView = SETUP_READY,
+) {
   onRoute("GET", "entity/studio/7/missing", view);
   onRoute("GET", "entity/studio/7/monitoring", {
     kind: "studio",
@@ -46,7 +52,7 @@ function tabOver(view: MissingPageView, scope: MonitorScope = "allScenes", addre
     scope,
   });
   window.history.replaceState({}, "", address);
-  render(withQueryClient(<WhisparrMissingTab entityId={7} />));
+  render(withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(setup)));
 }
 
 // The selection bar keeps an empty live region for the refusal it may have to announce, so only
@@ -199,4 +205,31 @@ test("states nothing where the source answered no figure", async () => {
 
   await screen.findByText(copy.countLine(1, 12, 12, false));
   expect(sentences()).toEqual([copy.countLine(1, 12, 12, false)]);
+});
+
+test("a failed setup check is stated once on the tab, and every card verb carries it", async () => {
+  const failing = setupFailing({
+    kind: "rootFolders",
+    subject: "/data/media",
+    reason: "rootNotInCoveLibrary",
+    agreement: "nothingResolved",
+  });
+  tabOver(
+    missingPage({ cards: [missingCard()], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }),
+    "allScenes",
+    "/studios/7",
+    failing,
+  );
+
+  const reason =
+    "Whisparr Sync is not set up. This check failed: Root folder. The Whisparr Sync settings say what to change.";
+  expect((await screen.findByRole("note")).textContent).toBe(reason);
+  const monitor = await screen.findByRole<HTMLButtonElement>("button", {
+    name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,
+  });
+  expect(monitor.disabled).toBe(true);
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: `${copy.MISSING_MONITOR_ALL} ${reason}` })
+      .disabled,
+  ).toBe(true);
 });

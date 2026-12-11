@@ -29,7 +29,7 @@ export type FolderSaveAnswer =
   | { readonly kind: "didNotReach" };
 
 // Keyed by the wire enum, so a refusal added to it fails this build until it gets a sentence.
-const REFUSAL_SENTENCES: Record<FolderRefusal, string> = {
+export const REFUSAL_SENTENCES: Record<FolderRefusal, string> = {
   instanceDeclaresNoRoot: FOLDER_INSTANCE_DECLARES_NO_ROOT,
   noFileToProbeWith: FOLDER_NO_FILE_TO_PROBE_WITH,
   nothingResolved: FOLDER_NOTHING_RESOLVED,

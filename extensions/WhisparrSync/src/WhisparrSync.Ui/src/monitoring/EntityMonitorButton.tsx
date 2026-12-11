@@ -10,6 +10,7 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useSetupReadiness } from "../common/lib/useSetupReadiness";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   allScenesConfirmation,
@@ -79,6 +80,7 @@ function EntityMonitorControl({
   coveId,
 }: Readonly<{ kind: SelectableKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
+  const setupReason = useSetupReadiness();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
     item: MonitorMenuItem;
@@ -96,7 +98,7 @@ function EntityMonitorControl({
 
   // The action or the read that follows it, so no second gesture starts before the first settles.
   const inFlight = monitoring.acting || (monitoring.read.reading && view !== null);
-  const menu = view === null ? null : monitorMenu({ ...view, kind }, inFlight);
+  const menu = view === null ? null : monitorMenu({ ...view, kind }, inFlight, setupReason);
 
   // A reason disables and an absent reason enables, so the control cannot be dimmed with nothing
   // to hear.
@@ -113,7 +115,6 @@ function EntityMonitorControl({
   const outcome = controlNotice({
     failed: monitoring.actionFailed,
     refusal: monitoring.actionRefusal ?? view?.refusal ?? null,
-    skip: monitoring.actionSkip,
   });
 
   // One representation of "the menu is on screen", so the notice's two homes cannot both render.
@@ -170,8 +171,9 @@ function EntityMonitorControl({
           label={name}
           triggerRef={triggerRef}
           // Inside the menu's own container, so it sits below the rows it reports on rather than
-          // over them.
-          notice={outcome}
+          // over them. The setup reason is stated here only, where the rows it disables are on
+          // screen, rather than beside the control on every entity page.
+          notice={outcome ?? setupReason}
           // The menu stays open while the action runs and every item disables until the state has
           // been read back, so what the reader sees next is what the instance answered.
           onSelect={(item) => {

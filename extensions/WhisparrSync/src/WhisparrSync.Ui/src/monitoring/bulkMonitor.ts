@@ -10,19 +10,18 @@ import { createElement } from "react";
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../common/lib/cardsChanged";
+import { allScenesConfirmation, searchAllMonitoredConfirmation } from "../common/ui/copy";
+import { whisparrSyncBulkMonitor } from "../wire";
 import {
-  allScenesConfirmation,
-  BULK_ACTIONS_COULD_NOT_BE_OFFERED,
-  searchAllMonitoredConfirmation,
-} from "../common/ui/copy";
-import { whisparrSyncBulkMonitor, whisparrSyncGetConnectionOffer } from "../wire";
-import { chooseForSelection, selectionRefusalSentence } from "../common/ui/selectionChoice";
+  chooseForSelection,
+  chooseOnceSetUp,
+  selectionRefusalSentence,
+} from "../common/ui/selectionChoice";
 import { MONITOR_ITEM_ICON } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "@cove/runtime/components";
 import {
   bulkMonitorActions,
   type BulkMonitorAction,
-  type BulkMonitorOffer,
   type SelectableKind,
 } from "./monitorMenuLogic";
 import { presentOverlay } from "@cove-extensions/ui-shared";
@@ -43,13 +42,10 @@ export async function monitorSelected(
     return { cancelled: true };
   }
 
-  // The connection is read rather than any entity in the selection.
-  const offer = await offeredFor(kind);
-
-  const chosen = await chooseForSelection(
-    offer.actions.map((action) => ({ ...action, icon: MONITOR_ITEM_ICON[action.key] })),
+  // The setup is read rather than any entity in the selection.
+  const chosen = await chooseOnceSetUp(
+    bulkMonitorActions(kind).map((action) => ({ ...action, icon: MONITOR_ITEM_ICON[action.key] })),
     payload.entityIds.length,
-    offer.reason,
   );
 
   if (chosen === null) {
@@ -123,13 +119,4 @@ async function confirmed(action: BulkMonitorAction, message: string): Promise<bo
   );
 
   return answer !== null;
-}
-
-async function offeredFor(kind: SelectableKind): Promise<BulkMonitorOffer> {
-  try {
-    const { data: connection } = await whisparrSyncGetConnectionOffer({ throwOnError: true });
-    return bulkMonitorActions(kind, connection.configured);
-  } catch {
-    return { actions: [], reason: BULK_ACTIONS_COULD_NOT_BE_OFFERED };
-  }
 }

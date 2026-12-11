@@ -13,6 +13,7 @@ import {
   MISSING_CLEAR_SEARCH,
 } from "../common/ui/copy";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
+import { OFF_SCREEN } from "../common/ui/offScreen";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView, MonitorScope } from "../wire";
@@ -31,6 +32,8 @@ interface MissingGridAdd {
   /** Opens the panel of ways to add the entity, or null where no add is offered. */
   readonly onAdd: (() => void) | null;
   readonly inFlight: boolean;
+  /** Why no add can be sent while a setup check fails, or null once every check passed. */
+  readonly setupReason: string | null;
   /** What the last add answered, or null while it has answered nothing. */
   readonly refusal: string | null;
 }
@@ -58,6 +61,8 @@ interface MissingGridCards {
   readonly running: MissingRun | null;
   readonly onMonitor: (providerSceneId: string) => void;
   readonly onSearch: (providerSceneId: string) => void;
+  /** Why no card verb can be sent while a setup check fails, or null once every check passed. */
+  readonly setupReason: string | null;
 }
 
 // Inline rather than a utility: the responsive column classes Cove's own grid uses are absent
@@ -126,6 +131,7 @@ export function MissingGrid({
                 inARun={runCovers(wiring.running, card.providerSceneId)}
                 onMonitor={wiring.onMonitor}
                 onSearch={wiring.onSearch}
+                setupReason={wiring.setupReason}
               />
             ))}
           </div>
@@ -179,10 +185,12 @@ function StatedReason({
           <button
             type="button"
             onClick={add.onAdd}
-            disabled={add.inFlight}
+            disabled={add.inFlight || add.setupReason !== null}
+            title={add.setupReason ?? undefined}
             className={`${CONTROL_CLASS} disabled:opacity-60`}
           >
             {add.inFlight ? ADDING_TO_WHISPARR : ADD_TO_WHISPARR_CHOOSE}
+            {add.setupReason === null ? null : <span style={OFF_SCREEN}>{add.setupReason}</span>}
           </button>
         ) : null}
         {state.refreshIsOffered && surroundings.onRefresh !== null ? (

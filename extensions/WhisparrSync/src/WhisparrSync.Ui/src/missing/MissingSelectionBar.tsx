@@ -61,6 +61,7 @@ export function MissingSelectionBar({
   onSelect,
   onMonitorSelection,
   onUnmonitorSelection,
+  setupReason,
 }: Readonly<{
   /** The scenes on screen, in the order they are drawn. */
   loadedPageIds: readonly string[];
@@ -72,12 +73,15 @@ export function MissingSelectionBar({
   onSelect: (ids: readonly string[]) => void;
   onMonitorSelection: () => void;
   onUnmonitorSelection: () => void;
+  /** Why neither verb can be sent while a setup check fails, or null once every check passed. */
+  setupReason: string | null;
 }>) {
   const actions = selectionActionsFor(loadedPageIds, selected);
   const refusal = selectionOutcomeLine(outcome);
   // The press settles in milliseconds and the run it started goes on, so the controls wait on
   // the run: a bar that freed itself at the press would invite a second run over the same scenes.
   const inFlight = outcome.kind === "inFlight" || runUnderWay;
+  const reason = setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null);
 
   const monitorRef = useRef<HTMLButtonElement>(null);
   const unmonitorRef = useRef<HTMLButtonElement>(null);
@@ -139,8 +143,8 @@ export function MissingSelectionBar({
               type="button"
               ref={monitorRef}
               className={VERB_CLASS}
-              title={inFlight ? WAITING_FOR_WHISPARR : undefined}
-              disabled={inFlight}
+              title={reason ?? undefined}
+              disabled={reason !== null}
               onClick={() => {
                 pressed.current = "monitor";
                 onMonitorSelection();
@@ -148,14 +152,14 @@ export function MissingSelectionBar({
             >
               {inFlight ? <Spinner className="h-3 w-3" /> : <MonitorGlyph className="h-3 w-3" />}
               {SELECTION_MONITOR}
-              {inFlight ? <span style={OFF_SCREEN}>{WAITING_FOR_WHISPARR}</span> : null}
+              {reason === null ? null : <span style={OFF_SCREEN}>{reason}</span>}
             </button>
             <button
               type="button"
               ref={unmonitorRef}
               className={VERB_CLASS}
-              title={inFlight ? WAITING_FOR_WHISPARR : undefined}
-              disabled={inFlight}
+              title={reason ?? undefined}
+              disabled={reason !== null}
               onClick={() => {
                 pressed.current = "unmonitor";
                 onUnmonitorSelection();
@@ -163,7 +167,7 @@ export function MissingSelectionBar({
             >
               {inFlight ? <Spinner className="h-3 w-3" /> : <UnmonitorGlyph className="h-3 w-3" />}
               {SELECTION_UNMONITOR}
-              {inFlight ? <span style={OFF_SCREEN}>{WAITING_FOR_WHISPARR}</span> : null}
+              {reason === null ? null : <span style={OFF_SCREEN}>{reason}</span>}
             </button>
           </div>
           {/* The third column, which Cove's bar leaves empty so the gestures sit centred. */}

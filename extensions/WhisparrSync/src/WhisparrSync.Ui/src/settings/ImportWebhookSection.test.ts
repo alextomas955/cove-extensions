@@ -19,7 +19,6 @@ const REGISTERED: CallbackView = {
   copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
   registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
   lastEventSecretPosition: "outOfBand",
-  missingSetting: null,
   refusal: null,
   registrationIsSafe: true,
 };
@@ -39,6 +38,7 @@ function section(overrides: {
     registerError: null,
     copyResult: { status: "idle" },
     sharedReason: overrides.sharedReason ?? null,
+    connectionReason: null,
     onAddressChange: () => undefined,
     onCopy: () => undefined,
     onRegister: () => undefined,

@@ -10,8 +10,6 @@ import type {
   MonitorBulkVerb,
   MonitorRefusalKind,
   MonitorScope,
-  ReflectOwnedEnqueued,
-  ReflectOwnedSkipReason,
   WhisparrEntityKind,
 } from "../wire";
 import {
@@ -32,10 +30,6 @@ import {
   callerMayNotReach,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
-  REFLECT_OWNED_SKIPPED,
-  REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE,
-  REFLECT_OWNED_SKIPPED_RENAMING_ON,
-  REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -47,9 +41,6 @@ import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 
 /** A scope a caller can actually choose. The wire type admits null, which is "take the default". */
 export type MonitorScopeChoice = NonNullable<MonitorScope>;
-
-/** A reason the server can name. The wire type admits null, which is "nothing was skipped". */
-export type ReflectOwnedSkip = NonNullable<ReflectOwnedSkipReason>;
 
 /**
  * The items that appear only once the entity is monitored.
@@ -195,24 +186,14 @@ export type MonitorActionRoute =
   | typeof REFLECT_OWNED_ROUTE
   | typeof ADD_ALL_MISSING_ROUTE;
 
-/** What the control reads off any of those routes' answers. Only reflect owned names a skip. */
-export type MonitorActionAnswer = Pick<EntityMonitoringView, "refusal"> &
-  Partial<Pick<ReflectOwnedEnqueued, "skipped">>;
+/** What the control reads off any of those routes' answers. */
+export type MonitorActionAnswer = Pick<EntityMonitoringView, "refusal">;
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
   addAllMissing: ADD_ALL_MISSING_ROUTE,
   reflectOwned: REFLECT_OWNED_ROUTE,
   searchAllMonitored: SEARCH_ALL_MONITORED_ROUTE,
-};
-
-// Total by type, so a reason added to the wire enum fails this build rather than rendering a
-// sentence about a setting nobody read.
-const REFLECT_OWNED_SKIP_SENTENCE: Record<ReflectOwnedSkip, string> = {
-  hardLinksOff: REFLECT_OWNED_SKIPPED,
-  hardLinkSettingUnreadable: REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE,
-  renamingOn: REFLECT_OWNED_SKIPPED_RENAMING_ON,
-  renameSettingUnreadable: REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE,
 };
 
 const SCOPE_LABEL: Record<MonitorScopeChoice, string> = {
@@ -295,27 +276,19 @@ export function addsTheBackCatalogue(item: MenuRow): boolean {
  * A refusal that leaves nothing to offer speaks in the control's own name and is silent here. The
  * same flag decides both surfaces, so the two cannot disagree about where a reason is given.
  *
- * The precedence is over the sentences rather than over the inputs, which is what keeps a healthy
- * answer from silencing a skip: `none` is a refusal kind and is what every healthy read answers, so
- * a branch stopping at a non-null refusal would answer null for the common case and never reach the
- * skip. Falling through on a null sentence also covers the kinds that empty the menu.
- *
- * A failure reads ahead of both: an action that never arrived cannot also have been refused.
+ * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
  */
 export function controlNotice({
   failed,
   refusal,
-  skip,
 }: {
   failed: boolean;
   refusal: MonitorRefusalKind | null;
-  skip: ReflectOwnedSkip | null;
 }): string | null {
   if (failed) return ACTION_DID_NOT_REACH_WHISPARR;
-  const refused =
-    refusal === null || REFUSALS[refusal].leavesNothingToOffer ? null : REFUSALS[refusal].sentence;
-  if (refused !== null) return refused;
-  return skip === null ? null : REFLECT_OWNED_SKIP_SENTENCE[skip];
+  return refusal === null || REFUSALS[refusal].leavesNothingToOffer
+    ? null
+    : REFUSALS[refusal].sentence;
 }
 
 /**
@@ -343,10 +316,13 @@ export function controlUnavailability(
  * @param view what the entity's own mount read answered
  * @param inFlight whether a monitor action for this entity is still on its way, which disables every
  * item so two cannot be in flight for one entity
+ * @param setupReason why no action can be sent while a setup check fails, or null once all pass. It
+ * outranks the in-flight reason, which clears on its own.
  */
 export function monitorMenu(
   view: EntityMonitoringView & { kind: SelectableKind },
   inFlight: boolean,
+  setupReason: string | null,
 ): MonitorMenu {
   const refusal = describeMonitorRefusal(view.refusal, view);
 
@@ -357,7 +333,10 @@ export function monitorMenu(
     return { available, reason, items: [] };
   }
 
-  const face = (label: string) => ({ label, reason: inFlight ? WAITING_FOR_WHISPARR : null });
+  const face = (label: string) => ({
+    label,
+    reason: setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null),
+  });
 
   // The same two rows mean two different things. On an unmonitored entity they are the monitor
   // gesture and the mark is the choice this menu will carry out. On a monitored entity they report
@@ -463,13 +442,6 @@ export interface BulkMonitorAction {
   readonly addsTheBackCatalogue: boolean;
 }
 
-/** What a selection of one entity kind can be offered against one connection. */
-export interface BulkMonitorOffer {
-  readonly actions: readonly BulkMonitorAction[];
-  /** The one sentence to state when nothing can be offered, or null when something can. */
-  readonly reason: string | null;
-}
-
 /**
  * Which bulk verb each secondary action is carried out as, or null where the bulk route carries
  * none. Total by type.
@@ -481,20 +453,15 @@ const SECONDARY_BULK_VERB: Record<SecondaryAction, BulkVerb | null> = {
 };
 
 /**
- * What the selection bar offers for a selection of `kind`.
+ * What the selection bar offers for a selection of `kind` once every setup check passes.
  *
- * Only what is true of the connection decides the offer. A selection can hold entities in every
- * state, so no one entity's monitored state or refusal is read. The scope rows are the monitor
- * verb carrying that scope, and a studio already monitored is moved to it.
+ * A selection can hold entities in every state, so no one entity's monitored state or refusal is
+ * read. The scope rows are the monitor verb carrying that scope, and a studio already monitored is
+ * moved to it.
  *
  * @param kind the entity kind of the selection
- * @param configured whether an instance is connected
  */
-export function bulkMonitorActions(kind: SelectableKind, configured: boolean): BulkMonitorOffer {
-  if (!configured) {
-    return { actions: [], reason: NO_INSTANCE_CONNECTED };
-  }
-
+export function bulkMonitorActions(kind: SelectableKind): readonly BulkMonitorAction[] {
   // The key and the back-catalogue flag come from the row, through the same rules the menu uses.
   const action = (
     row: MenuRow,
@@ -531,5 +498,5 @@ export function bulkMonitorActions(kind: SelectableKind, configured: boolean): B
         ];
   });
 
-  return { actions: [...monitor, unmonitor, ...secondary], reason: null };
+  return [...monitor, unmonitor, ...secondary];
 }

@@ -9,11 +9,6 @@ import {
   MENU_MONITOR,
   MENU_UNMONITOR,
   MONITORING_COULD_NOT_BE_READ,
-  NO_INSTANCE_CONNECTED,
-  REFLECT_OWNED_SKIPPED,
-  REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE,
-  REFLECT_OWNED_SKIPPED_RENAMING_ON,
-  REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   WAITING_FOR_WHISPARR,
@@ -29,7 +24,6 @@ import {
   type MonitorMenu,
   type MonitorMenuItem,
   type MonitorScopeChoice,
-  type ReflectOwnedSkip,
   type SecondaryAction,
   type SelectableKind,
 } from "./monitorMenuLogic";
@@ -90,7 +84,7 @@ describe("the item set is written down for every combination the wire enums allo
   it("offers no secondary action while Whisparr does not hold the entity, or its answer did not say", () => {
     for (const kind of ENTITY_KINDS) {
       for (const present of [false, null]) {
-        const menu = monitorMenu(view({ kind, present, monitored: false }), false);
+        const menu = monitorMenu(view({ kind, present, monitored: false }), false, null);
         expect(secondaries(menu.items), `${kind} ${String(present)}`).toEqual([]);
       }
     }
@@ -99,7 +93,7 @@ describe("the item set is written down for every combination the wire enums allo
   // A Track only add: Whisparr holds the catalogue and wants none of it.
   it("offers reflect owned and search all monitored, and no unmonitor, on a held entity it does not monitor", () => {
     for (const kind of ENTITY_KINDS) {
-      const menu = monitorMenu(view({ kind, present: true, monitored: false }), false);
+      const menu = monitorMenu(view({ kind, present: true, monitored: false }), false, null);
       expect(secondaries(menu.items), kind).toEqual(["reflectOwned", "searchAllMonitored"]);
       expect(
         menu.items.some((item) => item.item === "unmonitor"),
@@ -110,7 +104,7 @@ describe("the item set is written down for every combination the wire enums allo
 
   it("offers all three secondary actions on every monitored entity", () => {
     for (const kind of ENTITY_KINDS) {
-      const menu = monitorMenu(view({ kind, monitored: true }), false);
+      const menu = monitorMenu(view({ kind, monitored: true }), false, null);
       expect(secondaries(menu.items), kind).toEqual([
         "addAllMissing",
         "reflectOwned",
@@ -122,14 +116,14 @@ describe("the item set is written down for every combination the wire enums allo
 
 describe("the studio menu", () => {
   it("holds exactly the two scope options while it is not monitored", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: false }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: false }), false, null);
 
     expect(menu.available).toBe(true);
     expect(menu.items.map((item) => item.item)).toEqual(["scope", "scope"]);
   });
 
   it("holds the scope pair, the unmonitor item and the three actions once it is monitored", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
 
     expect(menu.items.map((item) => item.item)).toEqual([
       "scope",
@@ -142,7 +136,7 @@ describe("the studio menu", () => {
   });
 
   it("names the three actions against hand-written literals", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
 
     expect(menu.items.flatMap((item) => (item.item === "secondary" ? [item.label] : []))).toEqual([
       "Add all missing",
@@ -152,7 +146,7 @@ describe("the studio menu", () => {
   });
 
   it("offers the unmonitor item under the menu's own name for that verb", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
     const unmonitor = menu.items.find((item) => item.item === "unmonitor");
 
     expect(unmonitor?.label).toBe(MENU_UNMONITOR);
@@ -162,7 +156,7 @@ describe("the studio menu", () => {
 describe("the scope pair", () => {
   it("reads the narrower scope first, whatever the state", () => {
     for (const monitored of [false, true]) {
-      const menu = monitorMenu(view({ kind: "studio", monitored }), false);
+      const menu = monitorMenu(view({ kind: "studio", monitored }), false, null);
 
       expect(scopeLabels(menu.items), String(monitored)).toEqual([
         SCOPE_FUTURE_SCENES,
@@ -172,21 +166,23 @@ describe("the scope pair", () => {
   });
 
   it("pre-selects the narrower scope while the entity is not monitored", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: false, scope: null }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: false, scope: null }), false, null);
 
     expect(selectedScopes(menu.items)).toEqual([SCOPE_FUTURE_SCENES]);
   });
 
   it("marks the scope the read reported once the entity is monitored", () => {
     const marked = (scope: MonitorScopeChoice) =>
-      selectedScopes(monitorMenu(view({ kind: "studio", monitored: true, scope }), false).items);
+      selectedScopes(
+        monitorMenu(view({ kind: "studio", monitored: true, scope }), false, null).items,
+      );
 
     expect(marked("allScenes")).toEqual([SCOPE_ALL_SCENES]);
     expect(marked("futureScenes")).toEqual([SCOPE_FUTURE_SCENES]);
   });
 
   it("marks no scope at all on a monitored entity whose read reported none", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true, scope: null }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true, scope: null }), false, null);
 
     expect(selectedScopes(menu.items)).toEqual([]);
     expect(menu.items.every((item) => item.item !== "scope" || !item.selected)).toBe(true);
@@ -195,14 +191,14 @@ describe("the scope pair", () => {
 
 describe("a performer", () => {
   it("is offered one plain monitor item and no scope option at all", () => {
-    const menu = monitorMenu(view({ kind: "performer", monitored: false }), false);
+    const menu = monitorMenu(view({ kind: "performer", monitored: false }), false, null);
 
     expect(scopeLabels(menu.items)).toEqual([]);
     expect(menu.items.map((item) => item.item)).toEqual(["monitor"]);
   });
 
   it("names that one item for the verb rather than for a scope it is not offered", () => {
-    const menu = monitorMenu(view({ kind: "performer", monitored: false }), false);
+    const menu = monitorMenu(view({ kind: "performer", monitored: false }), false, null);
     const monitor = menu.items.find((item) => item.item === "monitor");
 
     expect(monitor?.label).toBe(MENU_MONITOR);
@@ -224,7 +220,7 @@ describe("one refusal, one sentence", () => {
     };
 
     for (const kind of MONITOR_REFUSAL_KINDS) {
-      expect(monitorMenu(view({ kind: "studio", refusal: kind }), false).reason, kind).toBe(
+      expect(monitorMenu(view({ kind: "studio", refusal: kind }), false, null).reason, kind).toBe(
         expected[kind],
       );
     }
@@ -246,7 +242,11 @@ describe("one refusal, one sentence", () => {
   ] as const)(
     "states %s against the entity and the source its answer named",
     (refusal, sentence) => {
-      const menu = monitorMenu(view({ kind: "performer", refusal, source: "thePornDb" }), false);
+      const menu = monitorMenu(
+        view({ kind: "performer", refusal, source: "thePornDb" }),
+        false,
+        null,
+      );
 
       expect(menu.reason).toBe(sentence);
     },
@@ -259,7 +259,7 @@ describe("one refusal, one sentence", () => {
       "noAgreedRootForThisEntity",
       "instanceRefused",
     ] as const) {
-      const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false);
+      const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null);
       expect(menu.available, kind).toBe(true);
       expect(menu.items.length, kind).toBeGreaterThan(0);
     }
@@ -270,7 +270,7 @@ describe("one refusal, one sentence", () => {
       "notConfigured",
       "noIdentityInThisNamespace",
     ] as const satisfies readonly MonitorRefusalKind[]) {
-      const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false);
+      const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null);
       expect(menu.available, kind).toBe(false);
       expect(menu.items, kind).toEqual([]);
     }
@@ -279,8 +279,7 @@ describe("one refusal, one sentence", () => {
 
 describe("which refusal speaks beneath the control, and which speaks at it", () => {
   it("gives a notice to every kind that leaves something to offer, and to no other", () => {
-    const noticeFor = (refusal: MonitorRefusalKind) =>
-      controlNotice({ failed: false, refusal, skip: null });
+    const noticeFor = (refusal: MonitorRefusalKind) => controlNotice({ failed: false, refusal });
     for (const kind of MONITOR_REFUSAL_KINDS) {
       expect(noticeFor(kind), kind).toBe(EXPECTED_NOTICE[kind]);
     }
@@ -299,54 +298,34 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
 
   it("speaks this extension's own read bound as this extension's, not as Whisparr declining", () => {
     expect(
-      monitorMenu(view({ kind: "studio", refusal: "answerTooLargeToRead" }), false).reason,
+      monitorMenu(view({ kind: "studio", refusal: "answerTooLargeToRead" }), false, null).reason,
     ).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
-    expect(controlNotice({ failed: false, refusal: "answerTooLargeToRead", skip: null })).toBe(
+    expect(controlNotice({ failed: false, refusal: "answerTooLargeToRead" })).toBe(
       INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
     );
   });
 
   it("speaks an absent entry as an absence, not as Whisparr declining", () => {
     expect(
-      monitorMenu(view({ kind: "studio", refusal: "instanceHoldsNoSuchEntity" }), false).reason,
+      monitorMenu(view({ kind: "studio", refusal: "instanceHoldsNoSuchEntity" }), false, null)
+        .reason,
     ).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
-    expect(controlNotice({ failed: false, refusal: "instanceHoldsNoSuchEntity", skip: null })).toBe(
+    expect(controlNotice({ failed: false, refusal: "instanceHoldsNoSuchEntity" })).toBe(
       INSTANCE_HOLDS_NO_SUCH_ENTRY,
     );
   });
 
-  it("reads a failure ahead of a refusal notice, and a refusal notice ahead of a skip", () => {
-    const skipSentence = new Map<ReflectOwnedSkip | null, string | null>([
-      ["hardLinksOff", REFLECT_OWNED_SKIPPED],
-      ["hardLinkSettingUnreadable", REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE],
-      [null, null],
-    ]);
-
+  it("reads a failure ahead of a refusal notice", () => {
     for (const failed of [true, false]) {
-      for (const [skip, sentence] of skipSentence) {
-        for (const refusal of [...MONITOR_REFUSAL_KINDS, null]) {
-          const notice = refusal === null ? null : EXPECTED_NOTICE[refusal];
-          const expected = failed ? ACTION_DID_NOT_REACH_WHISPARR : (notice ?? sentence);
+      for (const refusal of [...MONITOR_REFUSAL_KINDS, null]) {
+        const notice = refusal === null ? null : EXPECTED_NOTICE[refusal];
+        const expected = failed ? ACTION_DID_NOT_REACH_WHISPARR : notice;
 
-          expect(
-            controlNotice({ failed, refusal, skip }),
-            `${String(failed)} ${String(refusal)} ${String(skip)}`,
-          ).toBe(expected);
-        }
+        expect(controlNotice({ failed, refusal }), `${String(failed)} ${String(refusal)}`).toBe(
+          expected,
+        );
       }
     }
-  });
-
-  // The precedence is over the sentences, not over the refusals. An implementation stopping at the
-  // first non-null refusal would silence every skip, because `none` is what a healthy answer
-  // carries.
-  it("falls through to the skip where the refusal's own notice is null", () => {
-    expect(controlNotice({ failed: false, refusal: "none", skip: "hardLinksOff" })).toBe(
-      REFLECT_OWNED_SKIPPED,
-    );
-    expect(controlNotice({ failed: false, refusal: "notConfigured", skip: "hardLinksOff" })).toBe(
-      REFLECT_OWNED_SKIPPED,
-    );
   });
 });
 
@@ -354,7 +333,7 @@ describe("an action already on its way", () => {
   it("disables every item and says what is being waited for", () => {
     for (const kind of ENTITY_KINDS) {
       for (const monitored of [false, true]) {
-        const menu = monitorMenu(view({ kind, monitored }), true);
+        const menu = monitorMenu(view({ kind, monitored }), true, null);
 
         expect(menu.items.length, `${kind} ${String(monitored)}`).toBeGreaterThan(0);
         for (const item of menu.items) {
@@ -365,9 +344,32 @@ describe("an action already on its way", () => {
   });
 });
 
+describe("a setup check that fails", () => {
+  const SETUP_FAILED = "Whisparr Sync is not set up.";
+
+  // The server refuses every verb until the setup passes, and a wait clears on its own, so the setup
+  // reason is the one each row states.
+  it("disables every item with its reason, ahead of an action on its way", () => {
+    for (const kind of ENTITY_KINDS) {
+      for (const inFlight of [false, true]) {
+        const menu = monitorMenu(
+          view({ kind, present: true, monitored: true }),
+          inFlight,
+          SETUP_FAILED,
+        );
+
+        expect(menu.items.length, kind).toBeGreaterThan(0);
+        for (const item of menu.items) {
+          expect(item.reason, `${kind} ${item.label}`).toBe(SETUP_FAILED);
+        }
+      }
+    }
+  });
+});
+
 describe("the verbs this build carries out", () => {
   function secondaryItem(action: SecondaryAction): MonitorMenuItem {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
     const item = menu.items.find((entry) => entry.item === "secondary" && entry.action === action);
     if (item === undefined) throw new Error(`the menu offers no ${action} row`);
     return item;
@@ -394,7 +396,8 @@ describe("the verbs this build carries out", () => {
     const verbs = new Set<string>();
     for (const kind of ENTITY_KINDS) {
       for (const monitored of [false, true]) {
-        for (const item of monitorMenu(view({ kind, present: true, monitored }), false).items) {
+        for (const item of monitorMenu(view({ kind, present: true, monitored }), false, null)
+          .items) {
           verbs.add(routeFor(item, monitored));
         }
       }
@@ -430,10 +433,8 @@ describe("the verbs this build carries out", () => {
   // The bulk route declares no verb reaching either, though the entity menu carries both out.
   it("offers neither add all missing nor reflect owned to a selection", () => {
     for (const kind of ENTITY_KINDS) {
-      const offer = bulkMonitorActions(kind, true);
-
       expect(
-        offer.actions.filter(
+        bulkMonitorActions(kind).filter(
           (action) =>
             action.key === "secondary:addAllMissing" || action.key === "secondary:reflectOwned",
         ),
@@ -442,21 +443,11 @@ describe("the verbs this build carries out", () => {
     }
   });
 
-  it("offers a selection nothing and says why when no instance is connected", () => {
-    for (const kind of ENTITY_KINDS) {
-      expect(bulkMonitorActions(kind, false), kind).toEqual({
-        actions: [],
-        reason: NO_INSTANCE_CONNECTED,
-      });
-    }
-  });
-
   // The search is the one row here that makes Whisparr download, so it does not sit where the
   // cursor lands on the way to a cheaper one.
   it("offers the search verb to a selection, after the rows that only set flags", () => {
     for (const kind of ENTITY_KINDS) {
-      const offer = bulkMonitorActions(kind, true);
-      const keys = offer.actions.map((action) => action.key);
+      const keys = bulkMonitorActions(kind).map((action) => action.key);
 
       expect(keys.at(-1), kind).toBe("secondary:searchAllMonitored");
       expect(
@@ -465,33 +456,22 @@ describe("the verbs this build carries out", () => {
       ).toHaveLength(1);
     }
   });
-
-  it("states one sentence per skip reason", () => {
-    const noticeFor = (skip: ReflectOwnedSkip) =>
-      controlNotice({ failed: false, refusal: null, skip });
-    expect(noticeFor("hardLinksOff")).toBe(REFLECT_OWNED_SKIPPED);
-    expect(noticeFor("hardLinkSettingUnreadable")).toBe(REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE);
-    expect(noticeFor("renamingOn")).toBe(REFLECT_OWNED_SKIPPED_RENAMING_ON);
-    expect(noticeFor("renameSettingUnreadable")).toBe(
-      REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE,
-    );
-  });
 });
 
 describe("the choices that mark the back catalogue", () => {
   it("asks for the back catalogue at the wider scope and at the performer's one plain item", () => {
-    const studio = monitorMenu(view({ kind: "studio" }), false);
+    const studio = monitorMenu(view({ kind: "studio" }), false, null);
     const marking = studio.items.filter(addsTheBackCatalogue);
     expect(marking.map((item) => item.label)).toEqual([SCOPE_ALL_SCENES]);
 
-    const performer = monitorMenu(view({ kind: "performer" }), false);
+    const performer = monitorMenu(view({ kind: "performer" }), false, null);
     expect(performer.items.filter(addsTheBackCatalogue).map((item) => item.item)).toEqual([
       "monitor",
     ]);
   });
 
   it("marks neither the narrower scope, the unmonitor item nor a secondary one", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
     const marking = menu.items
       .filter((item) => item.item !== "scope" || item.scope !== "allScenes")
       .filter(addsTheBackCatalogue);
@@ -500,10 +480,10 @@ describe("the choices that mark the back catalogue", () => {
   });
 
   it("carries the mark on every offered action", () => {
-    const offer = bulkMonitorActions("studio", true);
-
     expect(
-      offer.actions.map((action) => `${action.key}:${String(action.addsTheBackCatalogue)}`),
+      bulkMonitorActions("studio").map(
+        (action) => `${action.key}:${String(action.addsTheBackCatalogue)}`,
+      ),
     ).toEqual([
       "scope:futureScenes:false",
       "scope:allScenes:true",
@@ -511,17 +491,17 @@ describe("the choices that mark the back catalogue", () => {
       "secondary:searchAllMonitored:false",
     ]);
 
-    const performer = bulkMonitorActions("performer", true);
-
     expect(
-      performer.actions.map((action) => `${action.key}:${String(action.addsTheBackCatalogue)}`),
+      bulkMonitorActions("performer").map(
+        (action) => `${action.key}:${String(action.addsTheBackCatalogue)}`,
+      ),
     ).toEqual(["monitor:true", "unmonitor:false", "secondary:searchAllMonitored:false"]);
   });
 });
 
 describe("no count reaches this layer", () => {
   it("reads nothing off the view but the five fields the read carries", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
 
     for (const text of menu.items.map((item) => item.label)) {
       expect(/\d/.test(text), text).toBe(false);

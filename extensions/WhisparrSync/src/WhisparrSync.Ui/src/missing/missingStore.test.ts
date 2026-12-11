@@ -71,12 +71,9 @@ describe("what the selection's own verb leaves behind", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
 
-    store.bulkSettled(STUDIO, { kind: "refused", refusal: "noInstanceConnected" });
+    store.bulkSettled(STUDIO, { kind: "refused", refusal: "notStarted" });
 
-    expect(store.getSnapshot().bulk).toEqual({
-      kind: "refused",
-      refusal: "noInstanceConnected",
-    });
+    expect(store.getSnapshot().bulk).toEqual({ kind: "refused", refusal: "notStarted" });
   });
 
   it("drops what the last press produced when the page under it changes", () => {

@@ -2,8 +2,8 @@
  * The import webhook's data layer: the only place that reads the callback status, registers the
  * callback, or puts the address on the clipboard.
  *
- * The status comes from what the last registration attempt recorded, not from asking Whisparr, so
- * opening the page cannot turn an outbound failure into an apparent absence.
+ * The status is the one Cove last recorded, by a registration or a setup check.
+ * Reading it asks Whisparr nothing.
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 import {
   whisparrSyncGetCallbackStatusOptions,
   whisparrSyncGetCallbackStatusQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncRegisterCallbackMutation,
   type CallbackView,
 } from "../wire";
@@ -37,6 +38,7 @@ export interface UseRegistration {
 export function useRegistration(): UseRegistration {
   const queryClient = useQueryClient();
   const query = useQuery(whisparrSyncGetCallbackStatusOptions());
+
   // Null until the field is edited. Once it is, a later answer must not type over it.
   const [typed, setTyped] = useState<string | null>(null);
   const [copyResult, setCopyResult] = useState<CopyResult>({ status: "idle" });
@@ -49,6 +51,11 @@ export function useRegistration(): UseRegistration {
       // The edit is stored, so the answer's address is authoritative again.
       setTyped(null);
       queryClient.setQueryData(whisparrSyncGetCallbackStatusQueryKey(), answer);
+    },
+    // The server drops its held setup reading once the registration has answered, whatever it
+    // answered.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
     },
   });
 

@@ -6,6 +6,7 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, type HostCall, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { answerSetup, setupFailing } from "../common/lib/testSetup";
 
 let opened = 0;
 
@@ -64,6 +65,7 @@ const {
   MENU_UNMONITOR,
   SCENE_SEARCH,
   selectionMenuHeader,
+  SETUP_INCOMPLETE_REFUSED,
 } = await import("../common/ui/copy");
 
 function labels(): string[] {
@@ -105,6 +107,7 @@ async function refusedWith(reply: () => Promise<Response>): Promise<string> {
 
 beforeEach(() => {
   resetHost();
+  answerSetup();
   onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-1" }, 202));
   onRoute("GET", "job-status/job-1", { id: "job-1", status: "completed" });
 });
@@ -235,4 +238,40 @@ test("a refusal whose code is not a string states that the run was not started",
   const stated = await refusedWith(() => jsonResponse({ code: 429 }, 400));
 
   expect(stated).toContain(RUN_WAS_NOT_STARTED);
+});
+
+test("a failed setup check is stated over the selection, offers no row and posts nothing", async () => {
+  answerSetup(
+    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  );
+
+  const { running } = await open("video", [1, 2]);
+
+  expect(screen.getByRole("menu").textContent).toContain(
+    "Whisparr Sync is not set up. This check failed: Import webhook. The Whisparr Sync settings say what to change.",
+  );
+  expect(labels()).toEqual([BULK_CLOSE]);
+  await press(BULK_CLOSE);
+  await expect(running).resolves.toEqual({ cancelled: true });
+  expect(batchPosts()).toEqual([]);
+});
+
+test("a run the route refuses for an incomplete setup states this product's own sentence", async () => {
+  const stated = await refusedWith(() =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          type: "urn:cove:extension:error:SETUP_INCOMPLETE",
+          title: "Conflict",
+          status: 409,
+          detail: "Nothing was sent to Whisparr. Whisparr Sync is not set up.",
+          code: "SETUP_INCOMPLETE",
+        }),
+        { status: 409, headers: { "Content-Type": "application/problem+json" } },
+      ),
+    ),
+  );
+
+  expect(stated).toContain(SETUP_INCOMPLETE_REFUSED);
+  expect(stated).not.toContain("Nothing was sent to Whisparr. Whisparr Sync");
 });

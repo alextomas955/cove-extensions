@@ -6,13 +6,7 @@
  * whole result set and no selection grows with the library.
  */
 import type { MissingBulkEnqueued } from "../wire";
-import {
-  DESELECT_ALL,
-  INVERT_SELECTION,
-  RUN_WAS_NOT_STARTED,
-  NO_INSTANCE_CONNECTED,
-  SELECT_ALL,
-} from "../common/ui/copy";
+import { DESELECT_ALL, INVERT_SELECTION, RUN_WAS_NOT_STARTED, SELECT_ALL } from "../common/ui/copy";
 
 type SelectionActionKey = "selectAll" | "selectNone" | "invert";
 
@@ -63,7 +57,7 @@ export function selectionActionsFor(
   ];
 }
 
-type SelectionRefusalKind = "noInstanceConnected" | "notStarted";
+type SelectionRefusalKind = "notStarted";
 
 /** Carries an outcome and no scene identifiers, so nothing here grows with the page. */
 export type SelectionOutcome =
@@ -75,7 +69,6 @@ export type SelectionOutcome =
 export const SELECTION_AT_REST: SelectionOutcome = { kind: "atRest" };
 
 const REFUSAL_LINES: Record<SelectionRefusalKind, string> = {
-  noInstanceConnected: NO_INSTANCE_CONNECTED,
   notStarted: RUN_WAS_NOT_STARTED,
 };
 
@@ -85,14 +78,11 @@ export function selectionOutcomeLine(outcome: SelectionOutcome): string | null {
 
 /**
  * What the enqueue answered, as one outcome. The route answers a job id with no refusal, or a
- * refusal with no job id. A refusal with no sentence of its own reads as not started.
+ * refusal with no job id. Any refusal reads as not started.
  */
 export function selectionOutcomeIn(answer: MissingBulkEnqueued): SelectionOutcome {
   if (answer.refusal === "none" && answer.jobId !== null) {
     return { kind: "started", jobId: answer.jobId };
-  }
-  if (answer.refusal === "noInstanceConnected") {
-    return { kind: "refused", refusal: "noInstanceConnected" };
   }
   return { kind: "refused", refusal: "notStarted" };
 }

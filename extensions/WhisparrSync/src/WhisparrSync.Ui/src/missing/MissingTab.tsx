@@ -15,7 +15,6 @@ import {
   MISSING_PAGES,
   MONITORING_COULD_NOT_BE_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  NO_INSTANCE_CONNECTED,
   NO_PROVIDER_ID_FOR_ENTITY,
   THE_METADATA_SOURCE,
   WHISPARR_HOLDS_NO_ADD_DEFAULTS,
@@ -27,6 +26,8 @@ import { fillNames } from "./missingStatesLogic";
 import type { MissingTrackOutcome, WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
+import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { MissingGrid } from "./MissingGrid";
 import { clampToReachable, pagerTotalFor } from "./missingPageLogic";
 import { MissingSelectionBar } from "./MissingSelectionBar";
@@ -44,7 +45,6 @@ const OFFER_NOT_READ: MissingEntryChoice = {
 // fill. Total by type, so an outcome added to the wire enum fails this build.
 const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   added: "",
-  noInstanceConnected: NO_INSTANCE_CONNECTED,
   noIdentifier: NO_PROVIDER_ID_FOR_ENTITY,
   noAddDefaults: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
@@ -77,6 +77,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     track,
   } = useMissing(kind, coveId, view);
   const [choosing, setChoosing] = useState(false);
+  const setupReason = useSetupReadiness();
   const entityName = `this ${kind}`;
   const page = state.view;
 
@@ -125,7 +126,14 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         onRefresh={refresh}
         onMonitorAll={monitorAll}
         catalogue={page === null ? undefined : { kind, view: page }}
+        setupReason={setupReason}
       />
+      {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
+      {setupReason === null ? null : (
+        <div className="mb-3">
+          <RefusalNotice reason={setupReason} affectedControls={1} />
+        </div>
+      )}
       {/* Under the bar carrying the range, because it qualifies that figure: the list is short
           while Whisparr is still reading the entity's catalogue in. */}
       {stillArriving === null ? null : (
@@ -145,6 +153,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         onMonitorSelection={() => {
           pressSelection("monitor", [...selectedIds]);
         }}
+        setupReason={setupReason}
       />
       <MissingGrid
         read={state.read}
@@ -162,6 +171,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
               readEntryOffer();
             },
             inFlight: track.kind === "inFlight",
+            setupReason,
             refusal:
               track.kind === "refused"
                 ? fillNames(TRACK_REFUSAL[track.outcome], THE_METADATA_SOURCE, entityName)
@@ -186,6 +196,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           onSearch: (providerSceneId) => {
             pressCard("search", providerSceneId);
           },
+          setupReason,
         }}
       />
       {/* The panel opens once the offer has answered, so its rows are never a guess. A read that
