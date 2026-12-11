@@ -49,6 +49,7 @@ function input(
     actionFailed: false,
     actionRefusal: null,
     searchIsWithWhisparr: false,
+    setupReason: null,
     ...over,
   };
 }

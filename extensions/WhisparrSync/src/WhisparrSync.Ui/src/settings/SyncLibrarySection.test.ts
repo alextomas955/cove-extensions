@@ -5,7 +5,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "../common/lib/testQueryClient";
+import { createSetupQueryClient } from "../common/lib/testSetup";
 
 import {
   whisparrSyncGetSyncPreviewQueryKey,
@@ -21,7 +22,6 @@ import {
   RUN_WAS_NOT_STARTED,
 } from "../common/ui/copy";
 import {
-  CONNECT_NOT_CONFIGURED,
   minutesAgo,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALREADY_RUNNING,
@@ -84,8 +84,8 @@ function section(overrides: {
   preview?: AsyncRegionState;
   counting?: boolean;
   onCount?: () => void;
+  setupReason?: string | null;
   sharedReason?: string | null;
-  noConnection?: boolean;
   syncRunning?: boolean;
   starting?: boolean;
   started?: boolean;
@@ -100,8 +100,8 @@ function section(overrides: {
     counting: overrides.counting ?? false,
     now: NOW,
     onCount: overrides.onCount ?? (() => undefined),
+    setupReason: overrides.setupReason ?? null,
     sharedReason: overrides.sharedReason ?? null,
-    noConnection: overrides.noConnection ?? false,
     syncRunning: overrides.syncRunning ?? false,
     starting: overrides.starting ?? false,
     started: overrides.started ?? false,
@@ -131,13 +131,12 @@ async function renderPage(): Promise<QueryClient> {
     copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
     registeredAddress: "",
     lastEventSecretPosition: null,
-    missingSetting: null,
     refusal: null,
     registrationIsSafe: true,
   } satisfies CallbackView);
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
   onRoute("GET", "import/banner", { roots: [], recordsContained: 0, lastContainedAtUtc: null });
-  const client = createTestQueryClient();
+  const client = createSetupQueryClient();
   render(withQueryClient(createElement(WhisparrSyncPage), client));
   await waitFor(() => {
     expect(callsTo("GET", PREVIEW)).toHaveLength(1);
@@ -366,7 +365,6 @@ const PAGE_COULD_NOT_READ_THE_CONNECTION =
 
 const EVERY_SYNC_REASON = [
   PAGE_COULD_NOT_READ_THE_CONNECTION,
-  CONNECT_NOT_CONFIGURED,
   SYNC_ALREADY_RUNNING,
   SYNC_IS_STARTING,
   SYNC_NEEDS_A_COUNT_FIRST,
@@ -429,7 +427,6 @@ describe("the sync control states one reason at a time", () => {
       section({
         counts: null,
         sharedReason: PAGE_COULD_NOT_READ_THE_CONNECTION,
-        noConnection: true,
         syncRunning: true,
       }),
     );

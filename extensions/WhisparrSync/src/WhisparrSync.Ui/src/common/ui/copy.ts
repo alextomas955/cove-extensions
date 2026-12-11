@@ -1,5 +1,12 @@
 /** The product's specified sentences. */
-import type { LibraryCardKind, MetadataSource, WhisparrEntityKind } from "../../wire";
+import type {
+  LibraryCardKind,
+  MetadataSource,
+  SetupCheckKind,
+  SetupCheckState,
+  SetupFailureReason,
+  WhisparrEntityKind,
+} from "../../wire";
 
 /** The library toolbar control's own name while the card badges are hidden. */
 export const SHOW_WHISPARR_STATUS = "Show Whisparr status";
@@ -95,31 +102,11 @@ export const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =
 export const SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK =
   "Whisparr searches for everything these monitor and downloads what it finds. That spends traffic and disk.";
 
-/** Why nothing was linked. Names the setting, because turning it on is what changes the answer. */
-export const REFLECT_OWNED_SKIPPED =
-  "Skipped: Whisparr's hard links are off, so each file would be copied and use disk twice.";
-
-/** Why nothing was linked when the setting itself could not be read. */
-export const REFLECT_OWNED_SKIPPED_SETTING_UNREADABLE =
-  "Skipped: couldn't read Whisparr's hard-link setting.";
-
-/** Why nothing was linked. Names where to turn renaming off, because that is what changes the answer. */
-export const REFLECT_OWNED_SKIPPED_RENAMING_ON =
-  "Skipped: Whisparr is renaming files, which breaks linking. Turn it off in its Media Management settings.";
-
-/** Why nothing was linked when the rename setting itself could not be read. */
-export const REFLECT_OWNED_SKIPPED_RENAME_SETTING_UNREADABLE =
-  "Skipped: couldn't read Whisparr's rename setting.";
-
 /**
  * The same scene tab control once the instance monitors the scene. Named for what it does, not for
  * the flag it writes.
  */
 export const STOP_MONITORING_IN_WHISPARR = "Stop monitoring in Whisparr";
-
-/** Nothing could be offered, because the connection could not be read. */
-export const BULK_ACTIONS_COULD_NOT_BE_OFFERED =
-  "Couldn't read the connection to Whisparr. Try again shortly.";
 
 /**
  * Why a selection larger than the bound did nothing.
@@ -496,9 +483,9 @@ export function openSceneName(title: string): string {
   return `Open ${title} at your metadata source`;
 }
 
-/** A control's name while its own request is unanswered. */
-export function nameWhileWaiting(name: string): string {
-  return `${name}. ${WAITING_FOR_WHISPARR}`;
+/** A control's name while it is unavailable: the name first, then the reason. */
+export function nameWithReason(name: string, reason: string): string {
+  return `${name}. ${reason}`;
 }
 
 /** What a facet control reads while nothing is picked in it. */
@@ -608,3 +595,100 @@ export function searchAllMonitoredConfirmation(count: number): string {
 /** A refresh that failed over content already on screen. */
 export const READ_IS_STALE =
   "Cove couldn't check this just now. These are the last values it read.";
+
+/**
+ * What each setup check is called, on the checklist and in the reason a control states. The
+ * server's refusals name the checks the same way.
+ */
+export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
+  connection: "Whisparr connection",
+  metadataSource: "Metadata source",
+  rootFolders: "Root folder",
+  renaming: "File renaming",
+  hardLinks: "Hard links",
+  libraryWritable: "Library write access",
+  callback: "Import webhook",
+};
+
+/**
+ * What is wrong and what to change, for each reason a setup check fails. Total by type, so a reason
+ * added to the wire enum fails this build. Stated on the settings page, so a sentence can name a
+ * section of it.
+ */
+export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
+  notConfigured: "No Whisparr address or API key is saved. Enter both under Connection and save.",
+  unreachable:
+    "Cove can't reach Whisparr at the saved address. Check the address and that Whisparr is running.",
+  keyRejected:
+    "Whisparr rejects the saved API key. Copy the key from Whisparr's General settings and save it here.",
+  notWhisparr:
+    "The saved address does not answer as Whisparr. Check the address, including any URL base.",
+  versionNotManaged:
+    "The saved address answers as an app other than Whisparr v5. Whisparr Sync works only with Whisparr v5.",
+  sourceUnread: `Cove can't read Whisparr's metadata source. Finish Whisparr's first-time setup and choose ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}. Then press "Check again".`,
+  rootsUnreadable: "Cove can't read Whisparr's root folders. Try again shortly.",
+  noRootFolders:
+    'Whisparr has no root folder. Add one in Whisparr\'s Media Management settings. Then press "Check again".',
+  rootNotInCoveLibrary:
+    'No Cove library path matches this Whisparr root folder. Add the folder to Cove\'s library, or state its path under "Where Whisparr holds your folders".',
+  renamingOn:
+    'Whisparr renames the files it imports. Turn off renaming in Whisparr\'s Media Management settings. Then press "Check again".',
+  renamingUnreadable: "Cove can't read Whisparr's renaming settings. Try again shortly.",
+  hardLinksOff:
+    'Whisparr copies the files it imports. Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Media Management settings. Then press "Check again".',
+  hardLinksUnreadable: "Cove can't read Whisparr's hard-link setting. Try again shortly.",
+  notWritable:
+    'Cove can\'t make a folder or write a file in this library path. Give the account Cove runs as write access to it. Then press "Check again".',
+  linkRefused:
+    'The drive under this library path does not allow hard links. Keep the library on a drive that does. Then press "Check again".',
+  notRegistered: 'Whisparr does not have the import webhook. Press "Register in Whisparr" below.',
+  registrationUnreadable: "Cove can't read Whisparr's list of connections. Try again shortly.",
+};
+
+/** What each check came to, on its row of the checklist. Total by type. */
+export const SETUP_STATE_LABEL: Record<SetupCheckState, string> = {
+  passed: "Passed",
+  failed: "Failed",
+  notRun: "Not checked",
+};
+
+/** A check that did not run because an earlier one failed. */
+export const SETUP_CHECK_NOT_RUN = "Not checked, because an earlier check failed.";
+
+/** The heading of the settings section that lists the checks. */
+export const SETUP_TITLE = "Setup checks";
+
+/** What the section is for, stated under its title. */
+export const SETUP_DESCRIPTION =
+  "Cove changes nothing in Whisparr until every check passes. Each failed check says what to change.";
+
+/** The control that runs every check again. */
+export const SETUP_CHECK_AGAIN = "Check again";
+
+/** Every check passed. */
+export const SETUP_READY = "Every check passed. Whisparr Sync is set up.";
+
+/** The checks have not answered yet. */
+export const SETUP_IS_BEING_CHECKED = "Cove is checking the Whisparr Sync setup.";
+
+/** The checks did not answer. */
+export const SETUP_COULD_NOT_BE_READ =
+  "Cove couldn't check the Whisparr Sync setup. Try again shortly.";
+
+/** The checks ran again, and that run did not answer. */
+export const SETUP_CHECK_AGAIN_FAILED =
+  "Cove couldn't run the checks again. The list shows the last result.";
+
+/**
+ * Why a control that changes Whisparr is unavailable while a setup check fails.
+ *
+ * @param kind the first check that failed, or undefined where the answer named none
+ */
+export function setupIncompleteReason(kind: SetupCheckKind | undefined): string {
+  const failed = kind === undefined ? "" : ` This check failed: ${SETUP_CHECK_NAME[kind]}.`;
+  return `Whisparr Sync is not set up.${failed} The Whisparr Sync settings say what to change.`;
+}
+
+/** Why the server refused a run: a setup check failed when it was asked. */
+export const SETUP_INCOMPLETE_REFUSED =
+  "Whisparr Sync is not set up, so nothing was sent to Whisparr. The Whisparr Sync settings say what to change.";

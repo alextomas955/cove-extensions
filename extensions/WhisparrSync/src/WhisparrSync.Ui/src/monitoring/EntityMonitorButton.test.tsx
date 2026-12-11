@@ -4,7 +4,8 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "../common/lib/testQueryClient";
+import { createSetupQueryClient, setupFailing } from "../common/lib/testSetup";
 import {
   ACTION_ADD_ALL_MISSING,
   ACTION_DID_NOT_REACH_WHISPARR,
@@ -16,7 +17,6 @@ import {
   MENU_MONITOR,
   MENU_UNMONITOR,
   MONITORING_COULD_NOT_BE_READ,
-  REFLECT_OWNED_SKIPPED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   WHISPARR_MONITORED,
@@ -78,7 +78,7 @@ const NEVER: Answer = () =>
   });
 
 function studio(id: number) {
-  return withQueryClient(<WhisparrStudioActions studio={{ id }} />);
+  return withQueryClient(<WhisparrStudioActions studio={{ id }} />, createSetupQueryClient());
 }
 
 function control(): HTMLButtonElement {
@@ -175,12 +175,13 @@ test("a failed read says only that, draws the mark with no tick, and cannot be p
 test.each([
   [
     "studio",
-    () => withQueryClient(<WhisparrStudioActions studio={{ id: 42 }} />),
+    () => withQueryClient(<WhisparrStudioActions studio={{ id: 42 }} />, createSetupQueryClient()),
     "entity/studio/42/monitoring",
   ],
   [
     "performer",
-    () => withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />),
+    () =>
+      withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />, createSetupQueryClient()),
     "entity/performer/7/monitoring",
   ],
 ])("the %s control reads the mounted entity's monitoring once", async (_kind, node, route) => {
@@ -197,7 +198,7 @@ test.each([
 // forbid fails here too.
 test("nothing but the Cove id off the host object reaches the instance", async () => {
   const carried = { id: 42, stashId: "9f3c", tvdbId: 551, name: "Some Studio", foreignId: "abc" };
-  render(withQueryClient(<WhisparrStudioActions studio={carried} />));
+  render(withQueryClient(<WhisparrStudioActions studio={carried} />, createSetupQueryClient()));
   await answered();
 
   const leaked = Object.entries(carried)
@@ -310,23 +311,56 @@ test("add all missing is pressed at its own route", async () => {
   expect(posted()).toEqual(["entity/studio/1/add-all-missing"]);
 });
 
+test("a failed setup check disables every row and states the reason beneath them", async () => {
+  const user = userEvent.setup();
+  const failing = setupFailing({
+    kind: "hardLinks",
+    subject: null,
+    reason: "hardLinksOff",
+    agreement: null,
+  });
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(
+    withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, createSetupQueryClient(failing)),
+  );
+  await openMenu(user);
+
+  // Copied from the copy table, so a sentence drawn from the wrong check reads differently.
+  const reason =
+    "Whisparr Sync is not set up. This check failed: Hard links. The Whisparr Sync settings say what to change.";
+  const menu = within(screen.getByRole("menu"));
+  const rows = [
+    ...menu.getAllByRole<HTMLButtonElement>("menuitemradio"),
+    ...menu.getAllByRole<HTMLButtonElement>("menuitem"),
+  ];
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row.disabled, row.textContent).toBe(true);
+    expect(row.getAttribute("title"), row.textContent).toContain(reason);
+  }
+  expect(screen.getByRole("status").textContent).toBe(reason);
+
+  await user.click(rows[0]);
+  expect(posted()).toEqual([]);
+});
+
 async function pressReflectOwned(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await openMenu(user);
   await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
 }
 
-test("an action the server answered and skipped states the reason, until the next gesture", async () => {
+test("an action the server answered and refused states the reason, until the next gesture", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ skipped: "hardLinksOff", jobId: null, refusal: "none" });
+  actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
   render(studio(1));
 
   await pressReflectOwned(user);
 
-  expect((await screen.findByRole("status")).textContent).toBe(REFLECT_OWNED_SKIPPED);
+  expect((await screen.findByRole("status")).textContent).toBe(INSTANCE_REFUSED);
   expect(posted()).toEqual(["entity/studio/1/reflect-owned"]);
 
-  actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
   await user.click(await screen.findByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
 
   await waitFor(() => {
@@ -337,7 +371,7 @@ test("an action the server answered and skipped states the reason, until the nex
 test("an action that was carried out states nothing at the control", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
   render(studio(1));
 
   await pressReflectOwned(user);
@@ -352,9 +386,9 @@ test("an action that was carried out states nothing at the control", async () =>
 test.each([
   ["a failure", () => Promise.reject(new Error("nothing answered")), ACTION_DID_NOT_REACH_WHISPARR],
   [
-    "a skipped action",
-    () => jsonResponse({ skipped: "hardLinksOff", jobId: null, refusal: "none" }),
-    REFLECT_OWNED_SKIPPED,
+    "a refused action",
+    () => jsonResponse({ jobId: null, refusal: "instanceRefused" }),
+    INSTANCE_REFUSED,
   ],
 ])("%s notice appears exactly once whichever way the menu is", async (_named, answer, sentence) => {
   const user = userEvent.setup();
@@ -444,7 +478,7 @@ test("a read answering that the instance declined states that beneath the contro
 test("a read back that fails keeps the state it had on screen", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
   render(studio(1));
   await openMenu(user);
 
@@ -467,11 +501,11 @@ test("an action settling for an entity no longer on screen changes nothing on th
   actionAnswer = () =>
     new Promise((resolve) => {
       settle = () => {
-        resolve(jsonResponse({ skipped: "hardLinksOff", jobId: null, refusal: "none" }));
+        resolve(jsonResponse({ jobId: null, refusal: "instanceRefused" }));
       };
     });
   readAnswer = () => jsonResponse(view({ monitored: true }));
-  const client = createTestQueryClient();
+  const client = createSetupQueryClient();
   const { rerender } = render(
     withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client),
   );
@@ -503,8 +537,8 @@ test("an action settling for an entity no longer on screen changes nothing on th
 test("an action that was carried out has the Missing tab of that entity alone read again", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ skipped: null, jobId: "job-1", refusal: "none" });
-  const client = createTestQueryClient();
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  const client = createSetupQueryClient();
   const thisPage = whisparrSyncGetMissingPageQueryKey({
     path: { kind: "studio", coveId: 1 },
     query: { page: 1 },
@@ -529,7 +563,9 @@ test("an action that was carried out has the Missing tab of that entity alone re
 test("a performer's Monitor asks before it sends and says nothing about narrowing a scope", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ kind: "performer" }));
-  render(withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />));
+  render(
+    withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />, createSetupQueryClient()),
+  );
   await openMenu(user);
 
   await user.click(screen.getByRole("menuitem", { name: MENU_MONITOR }));

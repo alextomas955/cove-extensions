@@ -8,7 +8,6 @@ import {
 } from "./settingsCopy";
 import {
   describeRegistration,
-  missingSettingSentence,
   registerRefusal,
   registrationRead,
   shouldShowLessPrivateFormNote,
@@ -30,7 +29,6 @@ function callback(overrides: Partial<CallbackView>): CallbackView {
     copyableAddress: COPYABLE,
     registeredAddress: REGISTERED,
     lastEventSecretPosition: null,
-    missingSetting: null,
     refusal: null,
     // A Cove registering would not lock down. The tests below set this false for the refusal case.
     registrationIsSafe: true,
@@ -112,18 +110,6 @@ describe("the standing note about the less private form", () => {
   });
 });
 
-describe("a registration that could not be attempted", () => {
-  it("points at the setting that is actually empty rather than at the pair", () => {
-    const address = missingSettingSentence("address");
-    const key = missingSettingSentence("apiKey");
-
-    expect(address).not.toBeNull();
-    expect(key).not.toBeNull();
-    expect(address).not.toBe(key);
-    expect(missingSettingSentence(null)).toBeNull();
-  });
-});
-
 describe("the four-way read the status renders through", () => {
   // Never-checked is the genuine zero. It is not an answer saying the callback is absent.
   it("treats a never-checked answer as the genuine zero and any other as content", () => {
@@ -134,7 +120,12 @@ describe("the four-way read the status renders through", () => {
 });
 
 describe("whether the callback can be registered", () => {
-  const AT_REST = { sharedReason: null, registering: false, address: "http://cove:5073/x" };
+  const AT_REST = {
+    connectionReason: null,
+    sharedReason: null,
+    registering: false,
+    address: "http://cove:5073/x",
+  };
 
   // Whether the host locks down turns on the address Whisparr calls, where the call comes from and
   // the host's own trusted-host list. None of that is readable here, so the risk is stated on the
@@ -146,5 +137,17 @@ describe("whether the callback can be registered", () => {
   it("states a reason that does stop the press", () => {
     expect(registerRefusal({ ...AT_REST, registering: true })).toBe(REGISTRATION_IS_STILL_RUNNING);
     expect(registerRefusal({ ...AT_REST, address: "  " })).toBe(NOTHING_TO_REGISTER);
+  });
+
+  it("states a failed connection check over every other reason", () => {
+    const connectionReason = "Whisparr Sync is not set up.";
+    expect(
+      registerRefusal({
+        connectionReason,
+        sharedReason: "Cove could not read the stored connection.",
+        registering: true,
+        address: "",
+      }),
+    ).toBe(connectionReason);
   });
 });

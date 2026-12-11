@@ -21,7 +21,7 @@ function markIn(element: Element): string {
   return classes.split(" ").find((one) => one.startsWith("lucide-")) ?? "no mark";
 }
 
-function barWithOneTicked() {
+function barWithOneTicked(setupReason: string | null = null, onMonitor = () => undefined) {
   render(
     <MissingSelectionBar
       loadedPageIds={["s-1"]}
@@ -29,8 +29,9 @@ function barWithOneTicked() {
       outcome={{ kind: "atRest" }}
       runUnderWay={false}
       onSelect={() => undefined}
-      onMonitorSelection={() => undefined}
+      onMonitorSelection={onMonitor}
       onUnmonitorSelection={() => undefined}
+      setupReason={setupReason}
     />,
   );
 }
@@ -68,7 +69,7 @@ test("focus returns to the verb a refused run was pressed from", async () => {
   function Harness() {
     const [outcome, setOutcome] = useState<SelectionOutcome>({ kind: "atRest" });
     settle = () => {
-      setOutcome({ kind: "refused", refusal: "noInstanceConnected" });
+      setOutcome({ kind: "refused", refusal: "notStarted" });
     };
     return (
       <MissingSelectionBar
@@ -81,6 +82,7 @@ test("focus returns to the verb a refused run was pressed from", async () => {
           setOutcome({ kind: "inFlight" });
         }}
         onUnmonitorSelection={() => undefined}
+        setupReason={null}
       />
     );
   }
@@ -104,4 +106,22 @@ test("focus returns to the verb a refused run was pressed from", async () => {
   });
 
   expect(document.activeElement).toBe(screen.getByRole("button", { name: SELECTION_MONITOR }));
+});
+
+test("both verbs are unavailable while a setup check fails, and name that reason", async () => {
+  const user = userEvent.setup();
+  const reason =
+    "Whisparr Sync is not set up. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
+  let pressed = 0;
+  barWithOneTicked(reason, () => {
+    pressed++;
+  });
+
+  for (const verb of [SELECTION_MONITOR, SELECTION_UNMONITOR]) {
+    const control = screen.getByRole<HTMLButtonElement>("button", { name: `${verb} ${reason}` });
+    expect(control.disabled, verb).toBe(true);
+    expect(control.title, verb).toBe(reason);
+  }
+  await user.click(screen.getByRole("button", { name: `${SELECTION_MONITOR} ${reason}` }));
+  expect(pressed).toBe(0);
 });

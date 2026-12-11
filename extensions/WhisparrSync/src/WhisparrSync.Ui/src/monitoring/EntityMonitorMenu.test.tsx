@@ -71,7 +71,7 @@ function rows(): HTMLButtonElement[] {
 }
 
 test("every row carries a menu role, and the scope pair carries the radio role and its state", () => {
-  render(<Harness menu={monitorMenu(viewOf({}), false)} />);
+  render(<Harness menu={monitorMenu(viewOf({}), false, null)} />);
 
   const radios = screen.getAllByRole("menuitemradio");
   expect(rows()).toEqual(radios);
@@ -79,20 +79,22 @@ test("every row carries a menu role, and the scope pair carries the radio role a
 });
 
 test("marks no radio at all when the read reported no scope", () => {
-  render(<Harness menu={monitorMenu(viewOf({ monitored: true, scope: null }), false)} />);
+  render(<Harness menu={monitorMenu(viewOf({ monitored: true, scope: null }), false, null)} />);
 
   expect(screen.getAllByRole("menuitemradio", { checked: false })).toHaveLength(2);
   expect(screen.queryAllByRole("menuitemradio", { checked: true })).toEqual([]);
 });
 
 test("marks the reported scope", () => {
-  render(<Harness menu={monitorMenu(viewOf({ monitored: true, scope: "allScenes" }), false)} />);
+  render(
+    <Harness menu={monitorMenu(viewOf({ monitored: true, scope: "allScenes" }), false, null)} />,
+  );
 
   expect(screen.getByRole("menuitemradio", { checked: true }).textContent).toBe(SCOPE_ALL_SCENES);
 });
 
 test("the panel leaves the page's own container, which clips what it holds", () => {
-  const { container } = render(<Harness menu={monitorMenu(viewOf({}), false)} />);
+  const { container } = render(<Harness menu={monitorMenu(viewOf({}), false, null)} />);
 
   const panel = screen.getByRole("menu", { name: "Monitor in Whisparr" });
   // In the document and positioned against the viewport, so an ancestor hiding its overflow cannot
@@ -102,7 +104,7 @@ test("the panel leaves the page's own container, which clips what it holds", () 
 });
 
 test("the first scope option is Future Scenes and it is the one taken", () => {
-  render(<Harness menu={monitorMenu(viewOf({}), false)} />);
+  render(<Harness menu={monitorMenu(viewOf({}), false, null)} />);
 
   expect(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, checked: true })).toBe(
     rows()[0],
@@ -111,7 +113,7 @@ test("the first scope option is Future Scenes and it is the one taken", () => {
 });
 
 test("every row draws one glyph and its own name, and no paragraph anywhere", () => {
-  render(<Harness menu={monitorMenu(viewOf({ monitored: true }), false)} />);
+  render(<Harness menu={monitorMenu(viewOf({ monitored: true }), false, null)} />);
 
   for (const row of rows()) {
     expect(row.querySelectorAll("svg"), row.textContent).toHaveLength(1);
@@ -121,7 +123,7 @@ test("every row draws one glyph and its own name, and no paragraph anywhere", ()
 
 test("arrow keys walk the rows, so the menu is reachable with no pointer", async () => {
   const user = userEvent.setup();
-  render(<Harness menu={monitorMenu(viewOf({ monitored: true }), false)} />);
+  render(<Harness menu={monitorMenu(viewOf({ monitored: true }), false, null)} />);
 
   const all = rows();
   expect(all.length).toBeGreaterThan(2);
@@ -141,7 +143,7 @@ test("Escape closes the menu through the caller's close", async () => {
   let closes = 0;
   render(
     <Harness
-      menu={monitorMenu(viewOf({}), false)}
+      menu={monitorMenu(viewOf({}), false, null)}
       onClose={() => {
         closes += 1;
       }}
@@ -158,7 +160,7 @@ test("a press on the trigger while the menu is open does not count as a click ou
   let closes = 0;
   render(
     <Harness
-      menu={monitorMenu(viewOf({}), false)}
+      menu={monitorMenu(viewOf({}), false, null)}
       onClose={() => {
         closes += 1;
       }}
@@ -178,7 +180,7 @@ test("choosing a row hands the caller the item, and the menu decides nothing its
   const chosen: string[] = [];
   render(
     <Harness
-      menu={monitorMenu(viewOf({}), false)}
+      menu={monitorMenu(viewOf({}), false, null)}
       onSelect={(item) => {
         chosen.push(item.item === "scope" ? item.scope : item.item);
       }}
@@ -190,7 +192,7 @@ test("choosing a row hands the caller the item, and the menu decides nothing its
 });
 
 test("an action already on its way disables every row and says what is being waited for", () => {
-  render(<Harness menu={monitorMenu(viewOf({ monitored: true }), true)} />);
+  render(<Harness menu={monitorMenu(viewOf({ monitored: true }), true, null)} />);
 
   const all = rows();
   expect(all.length).toBeGreaterThan(0);
@@ -206,7 +208,7 @@ test("the room the overlay is given never falls below a readable floor", () => {
   try {
     render(
       <Harness
-        menu={monitorMenu(viewOf({ monitored: true }), false)}
+        menu={monitorMenu(viewOf({ monitored: true }), false, null)}
         notice="The instance declined the verb."
       />,
     );
@@ -238,7 +240,7 @@ test("the room the overlay is given never falls below a readable floor", () => {
 test("the room below the trigger bounds the container, and the notice cannot be squeezed out of it", () => {
   render(
     <Harness
-      menu={monitorMenu(viewOf({ monitored: true }), false)}
+      menu={monitorMenu(viewOf({ monitored: true }), false, null)}
       notice="The instance declined the verb."
     />,
   );

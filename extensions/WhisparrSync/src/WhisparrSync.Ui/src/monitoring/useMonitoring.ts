@@ -21,13 +21,9 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { isSetupRefusal, useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type {
-  MonitorActionAnswer,
-  MonitorActionRoute,
-  ReflectOwnedSkip,
-  SelectableKind,
-} from "./monitorMenuLogic";
+import type { MonitorActionAnswer, MonitorActionRoute, SelectableKind } from "./monitorMenuLogic";
 
 export interface Monitoring {
   readonly read: AsyncRead;
@@ -42,8 +38,6 @@ export interface Monitoring {
    * with a stack trace in the body, and a field holding that invites something to render it.
    */
   readonly actionFailed: boolean;
-  /** The reason the last action was answered and did nothing, or null. */
-  readonly actionSkip: ReflectOwnedSkip | null;
   /**
    * What the instance refused the last action for, or null.
    *
@@ -87,6 +81,7 @@ interface MonitorAction {
 export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring {
   const queryClient = useQueryClient();
   const query = useQuery(whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }));
+  const rereadSetup = useRereadSetupOnRefusal();
 
   const mutation = useMutation({
     mutationFn: async ({ entity, verb, body }: MonitorAction): Promise<MonitorActionAnswer> =>
@@ -102,6 +97,7 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
         queryKey: whisparrSyncGetMissingPageQueryKey({ path: entity }),
       });
     },
+    onError: rereadSetup,
   });
 
   // The host keeps this component across a navigation between two entity pages, so an action
@@ -118,8 +114,8 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     read: asyncReadOf(query),
     view: query.data ?? null,
     acting: own && mutation.isPending,
-    actionFailed: own && mutation.isError,
-    actionSkip: actionRefusal === null ? (answer?.skipped ?? null) : null,
+    // A setup refusal is stated by the setup reading it brings in, not as a failure to try again.
+    actionFailed: own && mutation.isError && !isSetupRefusal(mutation.error),
     actionRefusal,
     act: (verb, body) => {
       mutation.mutate({ entity: { kind, coveId }, verb, body });

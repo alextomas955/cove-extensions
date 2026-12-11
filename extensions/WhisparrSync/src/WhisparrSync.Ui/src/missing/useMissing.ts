@@ -24,6 +24,7 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
+import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import { runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
 import type { CardVerb } from "./missingCardLogic";
@@ -197,6 +198,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     [queryClient],
   );
 
+  const rereadSetup = useRereadSetupOnRefusal();
+
   const cardAction = useMutation({
     mutationFn: async (press: {
       entity: MissingEntity;
@@ -223,7 +226,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
         void invalidateEntity(entity);
       }
     },
-    onError: (_error, { entity, providerSceneId }) => {
+    onError: (error, { entity, providerSceneId }) => {
+      rereadSetup(error);
       store.cardActionFailed(entity, providerSceneId);
     },
   });
@@ -272,7 +276,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     onSuccess: (answered, { entity }) => {
       settleBulk(entity, answered);
     },
-    onError: (_error, { entity }) => {
+    onError: (error, { entity }) => {
+      rereadSetup(error);
       bulkFailed(entity);
     },
   });
@@ -295,7 +300,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     onSuccess: (answered, { entity }) => {
       settleBulk(entity, answered);
     },
-    onError: (_error, { entity }) => {
+    onError: (error, { entity }) => {
+      rereadSetup(error);
       bulkFailed(entity);
     },
   });
@@ -321,6 +327,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
         });
       }
     },
+    onError: rereadSetup,
   });
 
   // Never read on mount: the panel asks when it opens, and asks again on every open.

@@ -1,4 +1,4 @@
-import type { CallbackView, ConnectionSetting } from "../wire";
+import type { CallbackView } from "../wire";
 import { storedRead, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import {
   CALLBACK_NOT_CHECKED_YET,
@@ -6,8 +6,6 @@ import {
   CALLBACK_REGISTERED_AND_DELIVERING,
   CALLBACK_REGISTERED_WITH_NO_EVENTS,
   NOTHING_TO_REGISTER,
-  REGISTER_NEEDS_A_SAVED_ADDRESS,
-  REGISTER_NEEDS_A_SAVED_KEY,
   REGISTRATION_IS_STILL_RUNNING,
 } from "./settingsCopy";
 
@@ -55,14 +53,16 @@ export function describeRegistration(view: CallbackView): RegistrationDescriptio
 /**
  * Whether the callback can be registered at all, or a sentence saying why not.
  *
- * The lockdown reason outranks the rest: the others clear on their own, and this one stands until
- * somebody changes a Cove setting.
+ * A failed connection check outranks the rest, then the page's shared reason: the others clear on
+ * their own. No other setup check stops it, because registering is how the webhook check passes.
  */
 export function registerRefusal(input: {
+  readonly connectionReason: string | null;
   readonly sharedReason: string | null;
   readonly registering: boolean;
   readonly address: string;
 }): string | null {
+  if (input.connectionReason !== null) return input.connectionReason;
   if (input.sharedReason !== null) return input.sharedReason;
   if (input.registering) return REGISTRATION_IS_STILL_RUNNING;
   return input.address.trim() === "" ? NOTHING_TO_REGISTER : null;
@@ -75,18 +75,6 @@ export function registerRefusal(input: {
  */
 export function shouldShowLessPrivateFormNote(view: CallbackView): boolean {
   return view.lastEventSecretPosition === "address";
-}
-
-/** The sentence for a registration that could not be attempted because a setting is empty. */
-export function missingSettingSentence(setting: ConnectionSetting | null): string | null {
-  switch (setting) {
-    case "address":
-      return REGISTER_NEEDS_A_SAVED_ADDRESS;
-    case "apiKey":
-      return REGISTER_NEEDS_A_SAVED_KEY;
-    case null:
-      return null;
-  }
 }
 
 /**

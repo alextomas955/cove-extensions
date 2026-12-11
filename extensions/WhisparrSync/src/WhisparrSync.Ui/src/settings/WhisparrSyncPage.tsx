@@ -7,6 +7,7 @@ import {
   settingsSaveFailedSentence,
   UNSAVED_CHANGES,
 } from "./settingsCopy";
+import { connectionBlockReason, setupBlockReason } from "../common/lib/setupLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { ConnectionSection } from "./ConnectionSection";
@@ -14,6 +15,7 @@ import { FolderAgreementSection } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
 import { ImportBehaviorSection } from "./ImportBehaviorSection";
 import { ImportWebhookSection } from "./ImportWebhookSection";
+import { SetupChecklistSection } from "./SetupChecklistSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { useNow } from "./useNow";
 import { testsStoredConnection, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
@@ -21,6 +23,7 @@ import { useSettingsDraft, type SaveState } from "./useSettingsDraft";
 import { useImportBanner } from "./useImportBanner";
 import { useSyncLibrary } from "./useSyncLibrary";
 import { useRegistration } from "./useRegistration";
+import { useSetupCheck } from "./useSetupCheck";
 
 /**
  * The component the host mounts inside the "Whisparr Sync" settings tab.
@@ -38,6 +41,8 @@ export function WhisparrSyncPage() {
   const sync = useSyncLibrary();
   const unsaved = unsavedFields(settings.settings, settings.draft);
   const now = useNow();
+  const setup = useSetupCheck();
+  const setupRead = { view: setup.view, failed: setup.read.failed };
 
   // One reason stated once, rather than the same sentence beside each control that shares it.
   const sharedReason =
@@ -48,6 +53,8 @@ export function WhisparrSyncPage() {
     // scale stops short of its height. The gutter is always present: one that appeared with the
     // bar would move the page under the pointer at the first edit.
     <div className="space-y-4" style={{ paddingBottom: BAR_GUTTER }}>
+      <SetupChecklistSection setup={setup} />
+
       <ImportBanner read={banner.read} view={banner.view} now={now} />
 
       <FolderAgreementSection />
@@ -78,6 +85,7 @@ export function WhisparrSyncPage() {
         registerError={registration.registerError}
         copyResult={registration.copyResult}
         sharedReason={sharedReason}
+        connectionReason={connectionBlockReason(setupRead)}
         onAddressChange={registration.editAddress}
         onCopy={registration.copy}
         onRegister={registration.register}
@@ -95,8 +103,8 @@ export function WhisparrSyncPage() {
         counting={sync.counting}
         now={now}
         onCount={sync.count}
+        setupReason={setupBlockReason(setupRead)}
         sharedReason={sharedReason}
-        noConnection={sync.noConnection}
         syncRunning={sync.syncRunning}
         starting={sync.starting}
         started={sync.started}

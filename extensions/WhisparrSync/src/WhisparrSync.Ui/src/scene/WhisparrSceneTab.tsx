@@ -8,6 +8,7 @@
 import { StatusText } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView } from "../wire";
+import { useSetupReadiness } from "../common/lib/useSetupReadiness";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -27,6 +28,7 @@ import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const scene = useSceneDetail(entityId);
+  const setupReason = useSetupReadiness();
   const couldNotBeRead = <StatusText kind="error">{WHISPARR_STATUS_COULD_NOT_BE_READ}</StatusText>;
 
   return (
@@ -34,7 +36,11 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
       <AsyncRegion
         state={deriveAsyncRegionState(scene.read)}
         outageNotice={<StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>}
-        content={scene.view === null ? null : <SceneSurface scene={scene} view={scene.view} />}
+        content={
+          scene.view === null ? null : (
+            <SceneSurface scene={scene} view={scene.view} setupReason={setupReason} />
+          )
+        }
         // Unreachable: every successful read carries a view and sets `hasContent`. It is given
         // the failed node so that reaching it states something.
         empty={couldNotBeRead}
@@ -47,9 +53,11 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
 function SceneSurface({
   scene,
   view,
+  setupReason,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
+  setupReason: string | null;
 }>) {
   const refusedRead = sceneReadRefusal(view.refusal, view.source);
   if (refusedRead.sentence !== null) {
@@ -67,6 +75,7 @@ function SceneSurface({
     actionFailed: scene.actionFailed,
     actionRefusal: scene.actionRefusal,
     searchIsWithWhisparr: scene.searchIsWithWhisparr,
+    setupReason,
   });
 
   return (

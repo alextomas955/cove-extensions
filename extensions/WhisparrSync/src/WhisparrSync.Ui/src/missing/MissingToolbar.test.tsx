@@ -38,11 +38,13 @@ function mountToolbar(
     view?: Partial<MissingPageView>;
   } = {},
   onMonitorAll: () => void = () => undefined,
+  setupReason: string | null = null,
 ) {
   return render(
     <OnTheAddress
       onRefresh={() => undefined}
       onMonitorAll={onMonitorAll}
+      setupReason={setupReason}
       catalogue={{
         kind: over.kind ?? "studio",
         view: {
@@ -228,6 +230,7 @@ test("clearing the search from outside the box leaves it cleared after the settl
             onView={setView}
             onRefresh={() => undefined}
             onMonitorAll={() => undefined}
+            setupReason={null}
           />
           <button
             type="button"
@@ -262,7 +265,13 @@ test("clearing the search from outside the box leaves it cleared after the settl
 test("a typed search is written once typing settles, and not before", async () => {
   const user = typingWithFakeTimers();
   try {
-    render(<OnTheAddress onRefresh={() => undefined} onMonitorAll={() => undefined} />);
+    render(
+      <OnTheAddress
+        onRefresh={() => undefined}
+        onMonitorAll={() => undefined}
+        setupReason={null}
+      />,
+    );
 
     const box = screen.getByRole<HTMLInputElement>("textbox");
     await user.type(box, "harbor");
@@ -274,4 +283,28 @@ test("a typed search is written once typing settles, and not before", async () =
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("monitor all is unavailable while a setup check fails, and names that reason", async () => {
+  const user = userEvent.setup();
+  let pressed = 0;
+  const reason =
+    "Whisparr Sync is not set up. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
+  mountToolbar(
+    [YEAR],
+    { catalogueSize: 12 },
+    () => {
+      pressed++;
+    },
+    reason,
+  );
+
+  const control = screen.getByRole<HTMLButtonElement>("button", {
+    name: `${MISSING_MONITOR_ALL} ${reason}`,
+  });
+  expect(control.disabled).toBe(true);
+  expect(control.title).toBe(reason);
+  await user.click(control);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(pressed).toBe(0);
 });

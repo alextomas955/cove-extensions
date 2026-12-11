@@ -91,6 +91,7 @@ export function MissingToolbar({
   onRefresh,
   onMonitorAll,
   catalogue,
+  setupReason,
 }: Readonly<{
   /** The view the address describes. */
   view: MissingView;
@@ -100,6 +101,8 @@ export function MissingToolbar({
   /** Marks everything the narrowing in the address covers, once the reader has confirmed. */
   onMonitorAll: () => void;
   catalogue?: MissingToolbarCatalogue;
+  /** Why nothing can be marked while a setup check fails, or null once every check passed. */
+  setupReason: string | null;
 }>) {
   const [text, setText] = useState(() => view.q);
   const [confirming, setConfirming] = useState(false);
@@ -142,6 +145,7 @@ export function MissingToolbar({
 
   // A refused read answers size 0 as well, so it leaves nothing to mark either.
   const nothingToMark = catalogue?.view.catalogueSize === 0;
+  const monitorAllReason = setupReason ?? (nothingToMark ? MONITOR_ALL_HAS_NOTHING_TO_MARK : null);
 
   return (
     <div role="toolbar" aria-labelledby={headingId} className={BAR_CLASS}>
@@ -221,17 +225,15 @@ export function MissingToolbar({
             onClick={() => {
               setConfirming(true);
             }}
-            disabled={nothingToMark}
-            title={nothingToMark ? MONITOR_ALL_HAS_NOTHING_TO_MARK : undefined}
+            disabled={monitorAllReason !== null}
+            title={monitorAllReason ?? undefined}
             className={ACTION_CLASS}
           >
             <MonitorGlyph className="h-3.5 w-3.5" />
             {MISSING_MONITOR_ALL}
             {/* DisabledControl's host Button cannot draw the glyph, so the reason is composed the
                 same way here. */}
-            {nothingToMark ? (
-              <span style={OFF_SCREEN}>{MONITOR_ALL_HAS_NOTHING_TO_MARK}</span>
-            ) : null}
+            {monitorAllReason === null ? null : <span style={OFF_SCREEN}>{monitorAllReason}</span>}
           </button>
         )}
       </div>

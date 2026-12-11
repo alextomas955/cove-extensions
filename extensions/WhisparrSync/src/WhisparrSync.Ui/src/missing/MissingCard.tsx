@@ -23,7 +23,7 @@ import {
   MISSING_DESELECT_SCENE,
   MISSING_SELECT_SCENE,
   monitorSceneName,
-  nameWhileWaiting,
+  nameWithReason,
   openSceneName,
   searchSceneName,
   WAITING_FOR_WHISPARR,
@@ -83,6 +83,7 @@ export function MissingCard({
   onMonitor,
   onSearch,
   inARun,
+  setupReason,
 }: Readonly<{
   card: MissingCardView;
   selected: boolean;
@@ -97,6 +98,8 @@ export function MissingCard({
   onMonitor: (providerSceneId: string) => void;
   /** Asks Whisparr to look for this scene. */
   onSearch: (providerSceneId: string) => void;
+  /** Why neither verb can be sent while a setup check fails, or null once every check passed. */
+  setupReason: string | null;
 }>) {
   const rows = deriveCardRows(card);
   const pillState = displayedState(card.state, action);
@@ -132,6 +135,7 @@ export function MissingCard({
               name={monitorSceneName(card.title)}
               glyph={VERB_GLYPH.monitor}
               waiting={action.inFlight === "monitor"}
+              setupReason={setupReason}
               onPress={() => {
                 onMonitor(card.providerSceneId);
               }}
@@ -140,6 +144,7 @@ export function MissingCard({
               name={searchSceneName(card.title)}
               glyph={VERB_GLYPH.search}
               waiting={action.inFlight === "search"}
+              setupReason={setupReason}
               onPress={() => {
                 onSearch(card.providerSceneId);
               }}
@@ -188,25 +193,28 @@ function AtTheSource({
 }
 
 // A control with no text takes no accessible name from its contents, so the name is stated here.
-// While its request is unanswered the control is disabled, and the name carries that reason for
-// a reader who cannot see the spinner.
+// While it is unavailable the name carries the reason, for a reader who cannot see the spinner or
+// the hover text.
 function CardAction({
   name,
   glyph: Glyph,
   waiting,
+  setupReason,
   onPress,
 }: Readonly<{
   name: string;
   glyph: RowIcon;
   waiting: boolean;
+  setupReason: string | null;
   onPress: () => void;
 }>) {
+  const reason = setupReason ?? (waiting ? WAITING_FOR_WHISPARR : null);
   return (
     <button
       type="button"
-      aria-label={waiting ? nameWhileWaiting(name) : name}
-      title={waiting ? WAITING_FOR_WHISPARR : name}
-      disabled={waiting}
+      aria-label={reason === null ? name : nameWithReason(name, reason)}
+      title={reason ?? name}
+      disabled={reason !== null}
       onClick={onPress}
       className={ACTION_CLASS}
     >

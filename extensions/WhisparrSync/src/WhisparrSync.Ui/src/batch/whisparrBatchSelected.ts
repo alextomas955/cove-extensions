@@ -19,7 +19,11 @@ import {
   MENU_UNMONITOR,
   SCENE_SEARCH,
 } from "../common/ui/copy";
-import { chooseForSelection, selectionRefusalSentence } from "../common/ui/selectionChoice";
+import {
+  chooseForSelection,
+  chooseOnceSetUp,
+  selectionRefusalSentence,
+} from "../common/ui/selectionChoice";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
@@ -47,7 +51,7 @@ export async function sceneBatchSelected(
     return { cancelled: true };
   }
 
-  const chosen = await chooseForSelection(ROWS, payload.entityIds.length, null);
+  const chosen = await chooseOnceSetUp(ROWS, payload.entityIds.length);
 
   if (chosen === null) {
     return { cancelled: true };

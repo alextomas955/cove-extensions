@@ -5,6 +5,7 @@
 import { createElement } from "react";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
+import { isSetupRefusal, readSetupReadiness } from "../lib/useSetupReadiness";
 import { ProblemError } from "../lib/wireErrors";
 import {
   batchSearchIsOverTheBoundSentence,
@@ -13,6 +14,7 @@ import {
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
   selectionMenuHeader,
+  SETUP_INCOMPLETE_REFUSED,
 } from "./copy";
 import { ChoiceOverlay, type ChoiceRow } from "./ChoiceOverlay";
 
@@ -40,15 +42,31 @@ export function chooseForSelection<TRow extends ChoiceRow>(
 }
 
 /**
+ * Offers `rows` over a selection of `count` once every setup check passes. While one fails, states
+ * why with nothing to choose.
+ *
+ * @returns the chosen row, or null when the reader leaves without choosing
+ */
+export async function chooseOnceSetUp<TRow extends ChoiceRow>(
+  rows: readonly TRow[],
+  count: number,
+): Promise<TRow | null> {
+  const setupReason = await readSetupReadiness();
+  return chooseForSelection(setupReason === null ? rows : [], count, setupReason);
+}
+
+/**
  * The sentence stating why a selection route refused to start its run.
  *
  * Chosen on the code the answer names, never on its text: a refusal body can carry a full stack
  * trace. The bound is the one the route refused, so the sentence cannot name a limit the server
  * does not hold. A refusal naming no bound falls through: a number invented here would read as the
- * server's.
+ * server's. A setup refusal names which check failed only in its text, so its sentence names none.
  */
 export function selectionRefusalSentence(refusal: unknown): string {
-  if (!(refusal instanceof ProblemError) || refusal.max === null) return RUN_WAS_NOT_STARTED;
+  if (isSetupRefusal(refusal)) return SETUP_INCOMPLETE_REFUSED;
+  if (!(refusal instanceof ProblemError)) return RUN_WAS_NOT_STARTED;
+  if (refusal.max === null) return RUN_WAS_NOT_STARTED;
 
   switch (refusal.code) {
     case "TOO_MANY_IDS":

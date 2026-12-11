@@ -128,7 +128,7 @@ test("a refused monitor-all keeps its reason instead of going back to rest", asy
   });
 
   await waitFor(() => {
-    expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "noInstanceConnected" });
+    expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "notStarted" });
   });
 });
 

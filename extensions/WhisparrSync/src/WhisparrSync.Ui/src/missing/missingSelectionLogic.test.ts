@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { RUN_WAS_NOT_STARTED, NO_INSTANCE_CONNECTED } from "../common/ui/copy";
+import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
   selectionActionsFor,
   selectionOutcomeIn,
@@ -69,10 +69,7 @@ describe("selectionOutcomeLine", () => {
     }
   });
 
-  it("states the refusal's own sentence", () => {
-    expect(selectionOutcomeLine({ kind: "refused", refusal: "noInstanceConnected" })).toBe(
-      NO_INSTANCE_CONNECTED,
-    );
+  it("states that a refused run was not started", () => {
     expect(selectionOutcomeLine({ kind: "refused", refusal: "notStarted" })).toBe(
       RUN_WAS_NOT_STARTED,
     );
@@ -87,15 +84,9 @@ describe("selectionOutcomeIn", () => {
     });
   });
 
-  it("reads each refusal the route answers as its own kind", () => {
-    expect(selectionOutcomeIn({ jobId: null, refusal: "noInstanceConnected" })).toEqual({
-      kind: "refused",
-      refusal: "noInstanceConnected",
-    });
-  });
-
-  it("reads a refusal with no sentence of its own, and a run with no job, as one that never started", () => {
+  it("reads every refusal, and a run with no job, as one that never started", () => {
     for (const answer of [
+      { jobId: null, refusal: "noInstanceConnected" },
       { jobId: null, refusal: "providerUnreachable" },
       { jobId: null, refusal: "none" },
     ] as const) {

@@ -14,6 +14,7 @@ import {
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { isSetupRefusal, useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { SceneVerb } from "./sceneControlLogic";
 
@@ -54,6 +55,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const queryClient = useQueryClient();
 
   const query = useQuery(whisparrSyncGetSceneDetailOptions({ path: { coveId } }));
+  const rereadSetup = useRereadSetupOnRefusal();
 
   const mutation = useMutation({
     mutationFn: async ({ coveId: id, verb }: SceneAction) =>
@@ -69,6 +71,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
       // navigates back.
       announceCardsChanged("video", [id]);
     },
+    onError: rereadSetup,
   });
 
   // The host keeps this tab across a navigation between two video pages, so a verb started on the
@@ -80,7 +83,8 @@ export function useSceneDetail(coveId: number): SceneDetail {
     read: asyncReadOf(query),
     view: query.data ?? null,
     acting: own && mutation.isPending,
-    actionFailed: own && mutation.isError,
+    // A setup refusal is stated by the setup reading it brings in, not as a failure to try again.
+    actionFailed: own && mutation.isError && !isSetupRefusal(mutation.error),
     actionRefusal: answer === null ? null : answer.refusal,
     searchIsWithWhisparr: answer?.searchIsWithWhisparr ?? false,
     act: (verb) => {

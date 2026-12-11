@@ -4,8 +4,10 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { createSetupQueryClient, SETUP_READY } from "../common/lib/testSetup";
 import {
   whisparrSyncGetMonitoringQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
   type ConnectionTestView,
   type WhisparrSyncSettingsView,
 } from "../wire";
@@ -16,6 +18,7 @@ const { useSettingsDraft } = await import("./useSettingsDraft");
 const { useRegistration } = await import("./useRegistration");
 const { useFolderAgreement } = await import("./useFolderAgreement");
 const { useSyncLibrary } = await import("./useSyncLibrary");
+const { useSetupCheck } = await import("./useSetupCheck");
 
 const STORED: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
@@ -55,7 +58,6 @@ const CALLBACK = {
   copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
   registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
   lastEventSecretPosition: "outOfBand",
-  missingSetting: null,
   refusal: null,
   registrationIsSafe: true,
 };
@@ -98,7 +100,7 @@ async function mountWithSections() {
     () => ({
       draft: useSettingsDraft(),
       registration: useRegistration(),
-      _: useFolderAgreement(),
+      folders: useFolderAgreement(),
       sync: useSyncLibrary(),
     }),
     { wrapper: ({ children }) => withQueryClient(children, client) },
@@ -112,9 +114,10 @@ async function mountWithSections() {
   return { hook, client };
 }
 
-// The stored test is the one call that re-reads the callback registration off the instance, so the
-// sections holding an answer from before it have to read again. Without it the webhook section goes
-// on reporting a registration the instance no longer holds until a reload.
+// The stored test is followed by a new setup reading, which records the callback registration it
+// finds on the instance, so the sections holding an answer from before it have to read again.
+// Without it the webhook section goes on reporting a registration the instance no longer holds
+// until a reload.
 test("a test of the stored connection makes the page's sections read again", async () => {
   const { hook } = await mountWithSections();
 
@@ -195,6 +198,62 @@ test("a save that writes the connection makes the sections read again, and one t
   // Described the previous instance, so the entity page reads it again on its next visit.
   expect(client.getQueryState(entityKey)?.isInvalidated).toBe(true);
 });
+
+type Sections = Awaited<ReturnType<typeof mountWithSections>>["hook"]["result"]["current"];
+
+// The server drops its held setup reading once each of these routes has answered, whatever it
+// answered, so the surfaces that read the setup have to read it again.
+test.each<[string, string, string, (sections: Sections) => void]>([
+  [
+    "a settings save",
+    "PUT",
+    "settings",
+    (sections) => {
+      sections.draft.saveDraft();
+    },
+  ],
+  [
+    "a connection test",
+    "POST",
+    "connection/test",
+    (sections) => {
+      sections.draft.runTest();
+    },
+  ],
+  [
+    "a callback registration",
+    "POST",
+    "callback/register",
+    (sections) => {
+      sections.registration.register();
+    },
+  ],
+  [
+    "a folder path save",
+    "PUT",
+    "addressing/folder-mappings",
+    (sections) => {
+      sections.folders.save("/data");
+    },
+  ],
+])(
+  "%s that failed still marks the held setup reading stale",
+  async (_named, method, route, press) => {
+    const { hook, client } = await mountWithSections();
+    const setupKey = whisparrSyncGetSetupCheckQueryKey();
+    client.setQueryData(setupKey, SETUP_READY);
+    onRoute(method, route, () => jsonResponse({ title: "Internal Server Error" }, 500));
+
+    act(() => {
+      press(hook.result.current);
+    });
+
+    await waitFor(() => {
+      expect(callsTo(method, route)).toHaveLength(1);
+      expect(client.getQueryState(setupKey)?.isInvalidated).toBe(true);
+    });
+  },
+);
 
 // If the two coincided, a momentary blank would read as a report that nothing is configured.
 test("the state before a read and the state after an empty one differ", async () => {
@@ -411,6 +470,46 @@ test("a connection test whose reply could not be read says so with no error clas
   expect(result.phase === "failed" ? result.message : null).toMatch(
     /^the server's reply could not be read: /,
   );
+});
+
+// A setup reading records the webhook status it found, so the status is read again when a new
+// reading arrives. The reading already held when the hook mounted asks for nothing more.
+test("the webhook status is read again when Check again takes a new setup reading", async () => {
+  onRoute("GET", "callback/status", CALLBACK);
+  onRoute("GET", "setup", SETUP_READY);
+  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  const client = createSetupQueryClient(SETUP_READY);
+  const hook = renderHook(() => ({ registration: useRegistration(), setup: useSetupCheck() }), {
+    wrapper: ({ children }) => withQueryClient(children, client),
+  });
+  await waitFor(() => {
+    expect(hook.result.current.registration.view).not.toBeNull();
+    expect(hook.result.current.setup.view).not.toBeNull();
+  });
+  expect(callsTo("GET", "callback/status")).toHaveLength(1);
+
+  act(() => {
+    hook.result.current.setup.checkAgain();
+  });
+
+  await waitFor(() => {
+    expect(callsTo("GET", "callback/status")).toHaveLength(2);
+  });
+});
+
+// Opening the page reads both at once, and the setup reading may record its finding after the
+// status was read.
+test("the webhook status is read again when the first setup reading arrives after it", async () => {
+  onRoute("GET", "callback/status", CALLBACK);
+  onRoute("GET", "setup", SETUP_READY);
+  const hook = renderHook(() => ({ registration: useRegistration(), setup: useSetupCheck() }), {
+    wrapper: ({ children }) => withQueryClient(children),
+  });
+
+  await waitFor(() => {
+    expect(callsTo("GET", "callback/status")).toHaveLength(2);
+  });
+  expect(hook.result.current.registration.view).not.toBeNull();
 });
 
 test("a registration whose reply could not be read says so with no error class in front", async () => {

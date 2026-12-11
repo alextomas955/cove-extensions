@@ -13,11 +13,11 @@ import {
   onRoute,
   resetHost,
 } from "../common/lib/testHost";
-import type { WhisparrConnectionOffer } from "../wire";
+import { answerSetup, SETUP_READY, setupFailing } from "../common/lib/testSetup";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
-const OFFER = "connection/offer";
+const SETUP = "setup";
 const BULK = "entities/bulk-monitor";
 
 function posts(): HostCall[] {
@@ -29,34 +29,25 @@ const {
   ACTION_SEARCH_ALL_MONITORED,
   ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
   ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
-  BULK_ACTIONS_COULD_NOT_BE_OFFERED,
   BULK_CANCEL,
   BULK_CLOSE,
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
   MENU_MONITOR,
   MENU_UNMONITOR,
-  NO_INSTANCE_CONNECTED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK,
   selectionMenuHeader,
+  SETUP_COULD_NOT_BE_READ,
 } = await import("../common/ui/copy");
-
-function offerOf(over: Partial<WhisparrConnectionOffer> = {}): WhisparrConnectionOffer {
-  return { configured: true, ...over };
-}
-
-function answering(offer: WhisparrConnectionOffer): void {
-  onRoute("GET", OFFER, offer);
-}
 
 function labels(): string[] {
   return screen.getAllByRole("menuitem").map((row) => row.textContent);
 }
 
-// A row of the choice the handler opens. Found rather than got: it mounts after the connection
-// read settles.
+// A row of the choice the handler opens. Found rather than got: it mounts after the setup read
+// settles.
 async function choose(label: string): Promise<void> {
   await userEvent.click(await screen.findByRole("menuitem", { name: label }));
 }
@@ -122,21 +113,21 @@ function aRefusalCarryingTheInstancesWords(): Promise<Response> {
   );
 }
 
-// The menu describes the connection, so the read names no entity at all: a selection holds many,
-// and the one that happened to be first shapes nothing.
-test("the read names the connection and no entity in the selection", async () => {
-  answering(offerOf());
+// The menu describes the setup, so the read names no entity at all: a selection holds many, and the
+// one that happened to be first shapes nothing.
+test("the read asks for the setup and names no entity in the selection", async () => {
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8, 9]);
   await choose(BULK_CANCEL);
   await running;
 
-  expect(hostCalls[0]).toMatchObject({ method: "GET", route: OFFER, body: undefined });
+  expect(hostCalls[0]).toMatchObject({ method: "GET", route: SETUP, body: undefined });
   expect(hostCalls.filter((call) => call.route.startsWith("entity/"))).toEqual([]);
 });
 
 test("leaving without choosing returns the cancelled result and posts nothing", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
   expect(await screen.findByRole("menu", { name: selectionMenuHeader(1) })).toBeTruthy();
@@ -147,7 +138,7 @@ test("leaving without choosing returns the cancelled result and posts nothing", 
 });
 
 test("the chosen verb and scope reach the body", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8]);
   // The confirm button carries the chosen row's label, so the same label is pressed twice.
@@ -161,7 +152,7 @@ test("the chosen verb and scope reach the body", async () => {
 });
 
 test("unmonitoring sends its own verb and no scope", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
   await choose(MENU_UNMONITOR);
@@ -174,7 +165,7 @@ test("unmonitoring sends its own verb and no scope", async () => {
 
 // The expected keys are hand-written from the wire document's request schema.
 test("the posted body's keys are camelCase", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
   await choose(SCOPE_FUTURE_SCENES);
@@ -184,12 +175,12 @@ test("the posted body's keys are camelCase", async () => {
   expect(Object.keys(posted.body as object)).toEqual(["entityType", "verb", "scope", "entityIds"]);
 });
 
-test("a failed connection read states the reason, offers nothing and posts nothing", async () => {
-  onRoute("GET", OFFER, () => Promise.reject(new Error("nothing answered")));
+test("a failed setup read states the reason, offers nothing and posts nothing", async () => {
+  onRoute("GET", SETUP, () => Promise.reject(new Error("nothing answered")));
 
   const { running } = await open("studios", [7]);
 
-  expect(await screen.findByText(BULK_ACTIONS_COULD_NOT_BE_OFFERED)).toBeTruthy();
+  expect(await screen.findByText(SETUP_COULD_NOT_BE_READ)).toBeTruthy();
   expect(labels()).toEqual([BULK_CLOSE]);
   await choose(BULK_CLOSE);
 
@@ -200,7 +191,7 @@ test("a failed connection read states the reason, offers nothing and posts nothi
 // Add all missing and reflect owned reach no bulk verb, so the overlay offers neither. The search reaches one, and reads last because it is the only row here
 // that downloads.
 test("offers the search row last and neither of the other two secondary actions", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
 
@@ -217,27 +208,27 @@ test("offers the search row last and neither of the other two secondary actions"
 });
 
 test("a selection type this product does not address opens nothing and posts nothing", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const running = monitorSelected(null, { entityType: "tags", entityIds: [7] });
 
   await expect(running).resolves.toEqual({ cancelled: true });
-  expect(callsTo("GET", OFFER)).toEqual([]);
+  expect(callsTo("GET", SETUP)).toEqual([]);
   expect(posts()).toEqual([]);
 });
 
 test("an empty selection opens nothing and posts nothing", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const running = monitorSelected(null, { entityType: "studios", entityIds: [] });
 
   await expect(running).resolves.toEqual({ cancelled: true });
-  expect(callsTo("GET", OFFER)).toEqual([]);
+  expect(callsTo("GET", SETUP)).toEqual([]);
   expect(posts()).toEqual([]);
 });
 
 test("a selection over the bound is refused in this product's own sentence and resolves", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
   onRoute("POST", BULK, overTheBound);
 
   const { running } = await open("studios", [7, 8]);
@@ -251,7 +242,7 @@ test("a selection over the bound is refused in this product's own sentence and r
 });
 
 test("no part of the refusal body reaches the sentence the reader is shown", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
   onRoute("POST", BULK, aRefusalCarryingTheInstancesWords);
 
   const { running } = await open("studios", [7]);
@@ -268,7 +259,7 @@ test("no part of the refusal body reaches the sentence the reader is shown", asy
 });
 
 test("any other refusal of the whole gesture returns the cancelled result", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
   onRoute("POST", BULK, aRefusalCarryingTheInstancesWords);
 
   const { running } = await open("studios", [7]);
@@ -279,7 +270,7 @@ test("any other refusal of the whole gesture returns the cancelled result", asyn
 });
 
 test("a selection the route accepts returns the success result and opens no second overlay", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
   await choose(SCOPE_FUTURE_SCENES);
@@ -295,7 +286,7 @@ test.each([
 ])(
   "choosing $row over $entityType posts nothing until the confirmation is answered",
   async ({ entityType, row, namesTheScope }) => {
-    answering(offerOf());
+    answerSetup(SETUP_READY);
 
     const { running } = await open(entityType, [7, 8]);
     await choose(row);
@@ -315,7 +306,7 @@ test.each([
 );
 
 test("cancelling the All-Scenes confirmation posts nothing at all", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8]);
   await choose(SCOPE_ALL_SCENES);
@@ -326,7 +317,7 @@ test("cancelling the All-Scenes confirmation posts nothing at all", async () => 
 });
 
 test("choosing the search posts nothing until the confirmation is answered", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8]);
   await choose(ACTION_SEARCH_ALL_MONITORED);
@@ -346,7 +337,7 @@ test("choosing the search posts nothing until the confirmation is answered", asy
 });
 
 test("cancelling the search confirmation posts nothing at all", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8]);
   await choose(ACTION_SEARCH_ALL_MONITORED);
@@ -357,7 +348,7 @@ test("cancelling the search confirmation posts nothing at all", async () => {
 });
 
 test("heads the panel with the product's name and the count, and draws no paragraph", async () => {
-  answering(offerOf());
+  answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8, 9]);
 
@@ -368,22 +359,28 @@ test("heads the panel with the product's name and the count, and draws no paragr
 });
 
 test("states a refusal over the selection it was refused for", async () => {
-  onRoute("GET", OFFER, () => Promise.reject(new Error("nothing answered")));
+  onRoute("GET", SETUP, () => Promise.reject(new Error("nothing answered")));
 
   const { running } = await open("studios", [7, 8, 9]);
 
   const menu = await screen.findByRole("menu", { name: selectionMenuHeader(3) });
-  expect(menu.textContent).toContain(BULK_ACTIONS_COULD_NOT_BE_OFFERED);
+  expect(menu.textContent).toContain(SETUP_COULD_NOT_BE_READ);
   await choose(BULK_CLOSE);
   await running;
 });
 
-test("an instance not connected is stated, and nothing is offered", async () => {
-  answering(offerOf({ configured: false }));
+test("a failed setup check is stated, and nothing is offered", async () => {
+  answerSetup(
+    setupFailing({ kind: "connection", subject: null, reason: "notConfigured", agreement: null }),
+  );
 
   const { running } = await open("performers", [7]);
 
-  expect(await screen.findByText(NO_INSTANCE_CONNECTED)).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.",
+    ),
+  ).toBeTruthy();
   expect(labels()).toEqual([BULK_CLOSE]);
   await choose(BULK_CLOSE);
 

@@ -34,7 +34,6 @@ import {
 import type { CopyResult } from "./useRegistration";
 import {
   describeRegistration,
-  missingSettingSentence,
   registerRefusal,
   registrationRead,
   shouldShowLessPrivateFormNote,
@@ -49,6 +48,8 @@ export interface ImportWebhookSectionProps {
   copyResult: CopyResult;
   /** The one reason several controls on this page share, stated once by the page's own notice. */
   sharedReason: string | null;
+  /** Why nothing can be registered while the connection check fails, or null once it passed. */
+  connectionReason: string | null;
   onAddressChange: (next: string) => void;
   onCopy: () => void;
   onRegister: () => void;
@@ -62,11 +63,17 @@ export function ImportWebhookSection({
   registerError,
   copyResult,
   sharedReason,
+  connectionReason,
   onAddressChange,
   onCopy,
   onRegister,
 }: Readonly<ImportWebhookSectionProps>) {
-  const registerReason = registerRefusal({ sharedReason, registering, address });
+  const registerReason = registerRefusal({
+    connectionReason,
+    sharedReason,
+    registering,
+    address,
+  });
 
   return (
     <SectionCard title={WEBHOOK_TITLE} description={WEBHOOK_DESCRIPTION}>
@@ -128,18 +135,12 @@ function Status({ view }: Readonly<{ view: CallbackView | null }>) {
   }
 
   const described = describeRegistration(view);
-  const missing = missingSettingSentence(view.missingSetting);
 
   return (
     <div className="space-y-1">
       <div>
         <StatusText kind={described.tone}>{described.sentence}</StatusText>
       </div>
-      {missing === null ? null : (
-        <div>
-          <StatusText kind="warning">{missing}</StatusText>
-        </div>
-      )}
       {view.refusal === null ? null : (
         <div>
           <StatusText kind="error">{webhookRefusedSentence(view.refusal)}</StatusText>

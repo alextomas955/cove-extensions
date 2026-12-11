@@ -13,6 +13,7 @@ import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 import {
   whisparrSyncGetSettingsOptions,
   whisparrSyncGetSettingsQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncSaveSettingsMutation,
   whisparrSyncTestConnectionMutation,
   type UpgradeBehavior,
@@ -90,6 +91,11 @@ export function useSettingsDraft(): UseSettingsDraft {
     void queryClient.invalidateQueries({ predicate: readUnderTheConnection });
   };
 
+  // The server drops its held setup reading once either route has answered, whatever it answered.
+  const checkSetupAgain = () => {
+    void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+  };
+
   const saving = useMutation({
     ...whisparrSyncSaveSettingsMutation(),
     meta: OWN_FEEDBACK,
@@ -100,9 +106,14 @@ export function useSettingsDraft(): UseSettingsDraft {
       // A save that did not write the connection leaves every other section reading what it read.
       if (body.connection !== null) readAgainUnderTheConnection();
     },
+    onSettled: checkSetupAgain,
   });
 
-  const testing = useMutation({ ...whisparrSyncTestConnectionMutation(), meta: OWN_FEEDBACK });
+  const testing = useMutation({
+    ...whisparrSyncTestConnectionMutation(),
+    meta: OWN_FEEDBACK,
+    onSettled: checkSetupAgain,
+  });
 
   // An edit and a report of the last save cannot stand together: the bar would say the settings
   // were saved while holding something that is not. A save in flight keeps its own report.
@@ -157,8 +168,7 @@ export function useSettingsDraft(): UseSettingsDraft {
       {
         onSuccess: (result) => {
           setTest({ phase: "answered", address, result });
-          // Only a test against the stored address records a version, and it is also the only call
-          // that re-reads the callback registration off the instance.
+          // Only a test against the stored address records a version.
           if (asksAboutStored) {
             void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSettingsQueryKey() });
             readAgainUnderTheConnection();

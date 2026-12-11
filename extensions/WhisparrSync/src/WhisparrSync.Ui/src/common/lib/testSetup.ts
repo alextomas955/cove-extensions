@@ -1,0 +1,65 @@
+/**
+ * Setup readings for tests. Every surface that changes Whisparr reads the setup, so a test that
+ * mounts one scripts the `setup` route, ready unless it says otherwise.
+ */
+import type { QueryClient } from "@tanstack/react-query";
+
+import {
+  whisparrSyncGetSetupCheckQueryKey,
+  type SetupCheckItem,
+  type SetupCheckKind,
+  type SetupCheckView,
+} from "../../wire";
+import { onRoute } from "./testHost";
+import { createTestQueryClient } from "./testQueryClient";
+
+// In the order the server runs them.
+const KINDS: readonly SetupCheckKind[] = [
+  "connection",
+  "metadataSource",
+  "rootFolders",
+  "renaming",
+  "hardLinks",
+  "libraryWritable",
+  "callback",
+];
+
+function passed(kind: SetupCheckKind): SetupCheckItem {
+  return { kind, state: "passed", subject: null, reason: null, agreement: null };
+}
+
+export const SETUP_READY: SetupCheckView = {
+  ready: true,
+  checkedAtUtc: "2026-12-01T09:00:00Z",
+  items: KINDS.map(passed),
+};
+
+/**
+ * A reading in which only `failing` fails, and every check after the connection still ran.
+ *
+ * @param failing the one failed item, carrying its kind and reason
+ */
+export function setupFailing(failing: Omit<SetupCheckItem, "state">): SetupCheckView {
+  return {
+    ...SETUP_READY,
+    ready: false,
+    items: KINDS.map((kind) =>
+      kind === failing.kind ? { ...failing, state: "failed" } : passed(kind),
+    ),
+  };
+}
+
+/** Answers the setup read with `view`. */
+export function answerSetup(view: SetupCheckView = SETUP_READY): void {
+  onRoute("GET", "setup", view);
+}
+
+/**
+ * A test client already holding `view` as the setup reading, so a surface mounted over it states
+ * the setup's reason from its first frame and sends no setup read.
+ */
+export function createSetupQueryClient(view: SetupCheckView = SETUP_READY): QueryClient {
+  const client = createTestQueryClient();
+  client.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);
+  return client;
+}
