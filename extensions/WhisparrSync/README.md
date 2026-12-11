@@ -4,8 +4,8 @@ A Cove extension (`com.alextomas955.whisparrsync`) that connects Cove to the Whi
 you configure, calling out to it over the network with an API key you supply and Cove holds
 server-side.
 
-What exists today is a settings tab that tests a connection, reports the version the instance
-answered with, and registers Cove's import callback in the
+What exists today is a settings tab that checks the setup, tests a connection, reports the version
+the instance answered with, and registers Cove's import callback in the
 instance; the import path behind that callback, which brings a delivered file into the Cove library;
 and a Whisparr control on studio and performer pages and in their selection bars that monitors and
 unmonitors an entity on the connected instance, registers the scenes Cove holds that the instance's
@@ -24,6 +24,12 @@ the user's bandwidth and disk. Each is separately named. Three of the four act o
 a single scene; the fourth is the selection's own search row, which is bounded at 100 scenes in one
 run while the other selection rows are bounded at 1000.
 
+Every action that changes Whisparr stays unavailable until each setup check passes. The checks
+are the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
+settings, Cove's write access to the library folders, and the registered import callback. The
+[Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#setup-check)
+says what each check means and how to fix it.
+
 It also calls a second third party: it reads catalogue listings from the metadata source the
 connected Whisparr uses, StashDB or ThePornDB, using the key Cove already holds for it, and the
 browser fetches cover images straight from that source.
@@ -34,11 +40,11 @@ browser fetches cover images straight from that source.
 
 - **[Whisparr Sync docs](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync)** - overview and index
 - **[Monitor a studio or a performer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/monitoring)** - the entity control, the two scopes and what each costs
-- **[Link the files you already own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/linking)** - what appears in the library folders, what Whisparr's file list shows, and where the two Whisparr settings apply
+- **[Link the files you already own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/linking)** - what appears in the library folders and what Whisparr's file list shows
 - **[Browse what you do not own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/missing)** - the Missing tab and what its number counts
 - **[Show Whisparr status on library cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/library-status)** - the toolbar button, the card badge and what one press costs
 - **[Control one scene, or a selection of scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/scenes)** - the scene tab, its four controls and the selection bar's five rows
-- **[Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings)** - every setting on the tab
+- **[Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings)** - the setup check and every setting on the tab
 
 The rest of this file is for contributors working on the extension itself.
 

@@ -17,28 +17,21 @@ Whisparr already holds. Cove finds each of the studio's or performer's scenes by
 the metadata source Whisparr uses, StashDB or ThePornDB, and never adds a scene to Whisparr. A
 library run also registers the scenes Whisparr does not hold yet.
 
-## Two Whisparr settings, and what they govern
+## Pass the setup check first
 
-Most of this hands the files to Whisparr to take in, and two of Whisparr's own settings decide
-whether it can. Turn them the right way before you press **Reflect owned**, before you turn
-monitoring on, and before a library run. Both live in Whisparr, under
-**Settings → Media Management**.
+**Reflect owned**, turning monitoring on and a library run are unavailable until every check in the
+[setup check](./settings.md#setup-check) passes. The checklist is at the top of the **Whisparr Sync**
+settings tab. Three of its checks govern linking:
 
-1. Turn **Rename Movies** and **Rename Scenes** off, in the **Movie Naming** section.
-2. Leave **Use Hardlinks instead of Copy** on. It is on in a fresh Whisparr.
+- **File renaming**: Whisparr's **Rename Movies** and **Rename Scenes** must be off. With renaming
+  on, Whisparr moves what it takes in out of the folder Cove made for it.
+- **Hard link**: Whisparr's **Use Hardlinks instead of Copy** must be on. With it off, Whisparr
+  copies every file in full and your library uses twice the disk.
+- **Library write**: Cove must be able to write in each library folder that matches a Whisparr root
+  folder, and give a file a second name there.
 
-With renaming on, Whisparr moves what it takes in out of the folder it was handed, so Cove sends it
-nothing and the run says: _No files were handed to Whisparr: it is set to rename files. Turn
-renaming off in Whisparr's Settings, Media Management._ A press of **Reflect owned** says the same
-above the control.
-
-With the hard-link setting off, every file would be copied in full and use your disk twice, so Cove
-sends nothing there either and the run says: _No files were handed to Whisparr: its hard-link
-setting is off._ A setting Cove cannot read at all stops the run the same way and names which of the
-two it could not read.
-
-**Either setting against it stops the second names too.** A run that can hand nothing to Whisparr
-builds no folder and makes no second name, so your library folders stay as they were.
+A run checks the setup again when it starts. If a check fails then, the run sends nothing to
+Whisparr, builds no folder and makes no second name.
 
 ## What Whisparr shows you now
 

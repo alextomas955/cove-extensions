@@ -133,6 +133,9 @@ scene neither your Whisparr nor your metadata source holds a picture for keeps t
 
 ## What each card's two buttons do
 
+Every control on this tab that changes Whisparr is unavailable until every
+[setup check](./settings.md#setup-check) passes. It names the check that failed.
+
 **Monitor** registers the scene in Whisparr and marks it wanted. It downloads nothing. Whisparr
 acquires what it wants on its own schedule.
 

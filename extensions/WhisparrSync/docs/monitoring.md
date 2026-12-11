@@ -128,8 +128,7 @@ the three, **Search all monitored**, is the only thing in Whisparr Sync that dow
 only its name.
 
 **A refused press states its reason beneath the control.** Nothing is sent, nothing is changed and
-no background job starts. A press of **Reflect owned** that skips because of one of the two Whisparr
-settings it reads states its own reason in the same place. See [What a refused press states](#what-a-refused-press-states).
+no background job starts. See [What a refused press states](#what-a-refused-press-states).
 
 ### Add all missing
 
@@ -173,30 +172,16 @@ or leaves files out.
 
 **It runs by itself when you turn monitoring on**, so turning monitoring on is one press and no
 dialog. Press the item to run it again at any time. Monitoring a whole selection runs it too, once
-per entity, on the same two conditions and inside the selection's own background job. When the run
-that started by itself has nothing to do because of one of them, its own line in Cove's job list
-says which reading stopped it.
+per entity, inside the selection's own background job.
 
 The work runs in the background. Its progress and its result appear in Cove's job list, and nothing
-on the entity page changes while it runs.
+on the entity page changes while it runs. Whisparr is asked to take the files in one scene at a
+time.
 
-Before anything is sent, Cove reads two Whisparr settings: its hard-link setting, and whether it
-renames what it takes in. Both live under Whisparr's **Settings → Media Management**, and a fresh
-Whisparr has hard links on and renaming off.
-
-- With hard links **on** and renaming **off**, Whisparr is asked to take the files in, one scene
-  at a time.
-- With the hard-link setting **off**, nothing is sent. Every matched file would otherwise be copied
-  in full and use disk twice, and Whisparr offers no mode that only links.
-- With renaming **on**, nothing is sent either. Whisparr moves what it takes in out of the folder it
-  was handed and names it by its own rules, which would undo the linking as it went.
-- When either setting **cannot be read**, nothing is sent, and the reason names which of the two it
-  was.
-
-Where you are told depends on which path ran it. A press of **Reflect owned** states the reason
-beneath the control. A run that started by itself with monitoring states it on that run's own line
-in Cove's job list. Over a selection the reason is not reported, for the reason
-[Monitor a whole selection](#monitor-a-whole-selection) gives.
+Before anything is sent, the run checks the [setup](./settings.md#setup-check) again, because
+Whisparr's settings can change after you press the item. If a check fails, nothing is sent, and the
+run's line in Cove's job list names the check that failed. Over a selection that line does not
+appear, for the reason [Monitor a whole selection](#monitor-a-whole-selection) gives.
 
 ### Search all monitored
 
@@ -223,6 +208,7 @@ Cove decides the reason in this order and shows one reason, not several.
 
 | What you see                                                                                                                         | What it means                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A sentence naming a setup check that failed.                                                                                         | A [setup check](./settings.md#setup-check) on the Whisparr Sync settings tab fails. The checklist there says what to change.                                                                              |
 | No Whisparr instance is connected.                                                                                                   | Nothing is configured. Connect an instance on the Whisparr Sync settings tab.                                                                                                                             |
 | Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.         | Your Whisparr looks entities up by one metadata source, StashDB or ThePornDB, and the message names it. Cove holds no link from that source for this entity. A link from the other source does not count. |
 | This studio has more than one StashDB link, naming different studios. Keep the right one and remove the others, on its page in Cove. | Cove holds two links from the source your Whisparr uses naming different entities, so neither can be chosen. The message names the source.                                                                |
@@ -292,7 +278,8 @@ in the [Settings reference](./settings.md).
 ## Monitor a whole selection
 
 Select studios or performers in Cove's own lists, then press **Whisparr** in the
-selection bar.
+selection bar. Its rows are unavailable until every [setup check](./settings.md#setup-check)
+passes.
 
 A small popover opens, headed by the Whisparr mark, the product's name and how many entities you
 selected. Each row draws a glyph and its own name:
@@ -325,9 +312,9 @@ An entity counts as succeeded only when Whisparr, read again after the change, s
 and for a studio, at the scope you chose. An accepted request that left the entity unmonitored, or
 a studio at another scope, counts as failed.
 
-**Monitoring a selection also links the files Cove already holds**, for every entity in it, on the
-same two conditions [Reflect owned](#reflect-owned) states: Cove reads both settings once for the
-whole run, and links nothing while either of them refuses. Cove monitors every entity in the
+**Monitoring a selection also links the files Cove already holds**, for every entity in it. Before
+it links, Cove checks the [setup](./settings.md#setup-check) again, once for the whole run, and
+links nothing if a check fails. The monitoring already applied stays. Cove monitors every entity in the
 selection first, then links them one at a time. Linking an entity waits, as Reflect owned does,
 while Whisparr is still reading its catalogue. Every entity is already in Whisparr by then, so
 Whisparr reads the later catalogues while Cove waits on the earlier ones. A selection of studios or

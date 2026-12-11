@@ -110,14 +110,15 @@ point that it could send instead.
 A control that cannot act is disabled and carries its own reason. Hover it, or read it with a screen
 reader, and the reason is the second half of the control's name. Cove gives one reason, not several.
 
-| What you read                                                                                                   | When                                                  |
-| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Whisparr already holds this scene.                                                                              | On Add, once your Whisparr holds the scene.           |
-| Add this to Whisparr before monitoring it.                                                                      | On Monitor, while your Whisparr has no entry.         |
-| Add this to Whisparr before searching for it.                                                                   | On Search now, while your Whisparr has no entry.      |
-| This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene. |
-| Couldn't read this from Whisparr.                                                                               | On all four, while the state is unknown.              |
-| Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.       |
+| What you read                                                                                                   | When                                                                      |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| A sentence naming a setup check that failed.                                                                    | On all four, until every [setup check](./settings.md#setup-check) passes. |
+| Whisparr already holds this scene.                                                                              | On Add, once your Whisparr holds the scene.                               |
+| Add this to Whisparr before monitoring it.                                                                      | On Monitor, while your Whisparr has no entry.                             |
+| Add this to Whisparr before searching for it.                                                                   | On Search now, while your Whisparr has no entry.                          |
+| This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene.                     |
+| Couldn't read this from Whisparr.                                                                               | On all four, while the state is unknown.                                  |
+| Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.                           |
 
 A press that fails states its reason beneath the controls. The controls return to pressable, so you
 can fix the instance and press again. After a refused Add, Add stays unavailable with the same reason
@@ -156,7 +157,8 @@ qualities to become a name.
 
 ## Act on a selection of scenes
 
-Select scenes in Cove's videos list, then press **Whisparr** in the selection bar.
+Select scenes in Cove's videos list, then press **Whisparr** in the selection bar. Its rows are
+unavailable until every [setup check](./settings.md#setup-check) passes.
 
 A small popover opens, headed by the Whisparr mark, the product's name and how many scenes you
 selected. It offers five rows, each drawing a glyph and its own name, in one fixed order that never

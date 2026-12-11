@@ -8,6 +8,71 @@ Every Whisparr Sync setting, grouped by the section it appears in on the **Whisp
 tab (Settings → Extensions → Whisparr Sync), in the order the page shows them. Defaults are what a
 fresh install uses.
 
+## Setup check
+
+A checklist at the top of the tab. Cove checks your Whisparr and your library folders, and shows a
+pass or fail mark for each check. A failed check says what is wrong and what to change.
+
+**Until every check passes, every action that changes Whisparr is unavailable.** This includes
+monitoring, **Reflect owned**, **Search all monitored**, **Add all missing**, the scene tab and
+Missing tab controls, the selection bar rows and **Sync library to Whisparr**. Each one states the
+first check that failed. These stay available:
+
+- Everything that only reads, such as the card badges, the Missing tab list and the scene tab's
+  state.
+- Every control on this tab except **Sync library to Whisparr**. **Register in Whisparr** needs only
+  the connection check to pass.
+- Imports that Whisparr delivers to Cove through the callback.
+
+Cove keeps a result for up to one minute. **Check again** checks everything now. Cove also checks
+again after you save changes, save or withdraw a folder path, select **Register in Whisparr** or
+select **Test connection**.
+
+### The checks
+
+The checks run in this order. A check that needs an earlier check to pass shows as not run until
+that check passes. When the connection check fails, no other check runs.
+
+| Check                                            | Passes when                                                                                                    | How to fix a failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Whisparr connection                              | An address and an API key are stored, Whisparr answers at that address, accepts the key and is Whisparr v5.    | Under [Connection](#connection), enter the address and the key, then select **Save changes**. [What a failed test says](#what-a-failed-test-says) explains each answer.                                                                                                                                                                                                                                                                                                                    |
+| Metadata source                                  | Whisparr reports StashDB or ThePornDB as its scene metadata source.                                            | Whisparr asks for the source during its first-time setup. Finish that setup in Whisparr, then select **Check again**.                                                                                                                                                                                                                                                                                                                                                                      |
+| Root folder, one row per Whisparr root folder    | The root folder is one of Cove's library folders, or a folder inside one, at the path Whisparr reaches it at.  | When Whisparr has no root folder, add one in Whisparr under **Settings → Media Management**, in **Root Folders**. When a root folder matches no Cove library folder, add the folder that holds it as a library path in Cove, or remove the root folder from Whisparr. If Cove cannot work out the path Whisparr uses, enter it under [Where Whisparr holds your folders](#where-whisparr-holds-your-folders). A library folder that holds no files yet gives Cove nothing to compare with. |
+| File renaming                                    | Whisparr's **Rename Movies** and **Rename Scenes** are both off.                                               | In Whisparr, go to **Settings → Media Management**. In **Movie Naming**, turn both off, then save. With renaming on, Whisparr moves the files Cove gives it out of the folders Cove made for them.                                                                                                                                                                                                                                                                                         |
+| Hard links                                       | Whisparr's **Use Hardlinks instead of Copy** is on.                                                            | In Whisparr, go to **Settings → Media Management**. In **Importing**, turn **Use Hardlinks instead of Copy** on, then save. With it off, Whisparr copies every file in full and your library uses twice the disk.                                                                                                                                                                                                                                                                          |
+| Library write access, one row per library folder | Cove can make its `.wsync` folder in the library folder, write a file in it, and give that file a second name. | See [When the library write access check fails](#when-the-library-write-access-check-fails).                                                                                                                                                                                                                                                                                                                                                                                               |
+| Import webhook                                   | Whisparr holds Cove's import webhook.                                                                          | Under [Import webhook](#import-webhook), select **Register in Whisparr**.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+When Cove cannot read a Whisparr setting, the check fails and says so. Cove does not assume a
+value. Make sure Whisparr is running, then select **Check again**.
+
+The library write access check runs only on library folders that match a Whisparr root folder. It leaves
+the `.wsync` folder and its `.coveignore` file in place. See
+[What appears in your library folders](./linking.md#what-appears-in-your-library-folders).
+
+### When the library write access check fails
+
+The row names the library folder. Cove either could not write in it, or could not give a file a
+second name there.
+
+- **Cove cannot write in the folder.** Give the user that Cove runs as write access to the library
+  folder. If Cove runs in Docker, check two things in Cove's container settings. The library mount
+  must not end in `:ro`, which makes it read-only. The user the container runs as must own the
+  folder, or belong to a group that can write it. Many images set that user with `PUID` and `PGID`.
+- **The storage refuses a second name.** Hard links work only on storage that supports them. Drives
+  formatted as FAT32 or exFAT do not, and some network shares do not. Move the library folder to
+  storage that supports hard links.
+
+### A run that finds setup incomplete
+
+A run that you start, or that starts when you turn monitoring on, checks the setup again when it
+begins. If a check fails then, the run sends nothing to Whisparr, and its line in Cove's job list
+says which check failed, for example: _Nothing was sent to Whisparr. Whisparr Sync is not set up.
+This check failed: Hard links. The Whisparr Sync settings list each check and what to change._
+
+A selection run checks again before it links files. It has already applied the monitoring by then,
+so it links nothing and keeps the monitoring it applied.
+
 ## Where Whisparr holds your folders
 
 This section appears only when there is a folder to list. Whisparr reaches your files at its own
@@ -108,10 +173,10 @@ request header.
 
 ### Controls
 
-| Control              | What it does                                                                                                            |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Copy URL             | Copies the address as shown, secret included, for pasting into Whisparr yourself.                                       |
-| Register in Whisparr | Writes the callback into the connected instance, then reads its notification list back and reports what it found there. |
+| Control              | What it does                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Copy URL             | Copies the address as shown, secret included, for pasting into Whisparr yourself.                                                                                      |
+| Register in Whisparr | Writes the callback into the connected instance, then reads its notification list back and reports what it found there. Unavailable until the connection check passes. |
 
 Registering twice leaves one entry: the second registration moves the existing one rather than adding
 a second.
@@ -124,6 +189,9 @@ a second.
 | Cove's callback is not registered at this address.         | Cove looked, and Whisparr holds no callback at the address shown.                                             |
 | Registered, but no import has reached Cove through it yet. | The registration is there. Nothing has arrived through it, which is what a wrong callback address looks like. |
 | Registered, and imports are reaching Cove through it.      | Deliveries are arriving.                                                                                      |
+
+The status line shows what Cove last found in Whisparr. Cove looks again when you select
+**Register in Whisparr**, when you test the saved connection, and each time the setup checks run.
 
 When Whisparr refuses a registration, the status line adds what Whisparr answered, such as
 _Connection refused (localhost:5073)_, and names the address an earlier registration still points
@@ -165,7 +233,7 @@ is stored as a setting.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Count what would sync      | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr**, **Of those, with no file recorded** and **Skipped, no StashDB link** (or ThePornDB). Once a count exists it reads **Refresh**. |
 | Also monitor what it syncs | Off each time the page loads. When on, the run also monitors each scene it registers. Monitoring a scene downloads nothing by itself.                                                                  |
-| Sync library to Whisparr   | Unavailable until a count exists. Asks you to confirm, then runs in the background. Its progress appears in Cove's job list. Nothing is downloaded.                                                    |
+| Sync library to Whisparr   | Unavailable until every [setup check](#setup-check) passes and a count exists. Asks you to confirm, then runs in the background. Its progress appears in Cove's job list. Nothing is downloaded.       |
 
 [Link the files you already own](./linking.md#starting-the-run-that-finishes-the-job) says when to
 run it again.
