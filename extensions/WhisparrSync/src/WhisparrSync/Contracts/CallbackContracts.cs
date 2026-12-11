@@ -44,10 +44,9 @@ public enum CallbackSecretPosition
 /// registration carries the secret in a request header.
 /// <para>
 /// <c>LastEventSecretPosition</c> is null when no callback has arrived, which is the "registered, no
-/// events received yet" tell. <c>MissingSetting</c> names the connection setting that was empty when
-/// a registration could not be attempted, and is null on any other answer. <c>Refusal</c> is present
-/// only after a registration whose read-back did not find the address that was sent, so it reports
-/// what the notification now says rather than what the write answered.
+/// events received yet" tell. <c>Refusal</c> is present only after a registration whose read-back
+/// did not find the address that was sent, so it reports what the notification now says rather than
+/// what the write answered.
 /// </para>
 /// <para>
 /// <c>RegistrationIsSafe</c> false means this Cove could sign the operator out when Whisparr calls
@@ -67,7 +66,6 @@ public sealed record CallbackView(
     string CopyableAddress,
     string RegisteredAddress,
     CallbackSecretPosition? LastEventSecretPosition,
-    ConnectionSetting? MissingSetting,
     string? Refusal,
     bool RegistrationIsSafe);
 

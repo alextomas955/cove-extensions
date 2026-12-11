@@ -269,8 +269,6 @@ public sealed class SearchGrabbingRouteTests
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
             .Answering(nameof(IWhisparrClient.ReadStudioAsync), answers)
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
             .AnsweringCatalogueReads(false);
         return host;
     }

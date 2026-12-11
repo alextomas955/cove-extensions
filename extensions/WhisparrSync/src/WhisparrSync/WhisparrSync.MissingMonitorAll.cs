@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -24,7 +25,8 @@ public sealed partial class WhisparrSync
                     route, narrowing, principal, authz, work, whisparr, ct))
             .WithName("WhisparrSyncMonitorAllMissing")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Studios and performers only. A tag's catalogue is the whole library's scene set rather than

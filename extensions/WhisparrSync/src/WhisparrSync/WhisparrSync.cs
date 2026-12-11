@@ -15,6 +15,7 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoveConfiguration = Cove.Core.Interfaces.CoveConfiguration;
 
@@ -132,6 +133,13 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         // Holds nothing between calls: each one reaches the filesystem.
         services.AddSingleton<ITreeLinkPort, TreeLinkPort>();
+
+        // A singleton holding one reading, so gated requests that follow it within a minute reuse it.
+        services.AddScoped<SetupCheck>();
+        services.AddScoped<LibraryPathCheck>();
+        services.AddSingleton(new SetupChecking(
+            (elevated, ct) => elevated.GetRequiredService<SetupCheck>().RunAsync(ct)));
+        services.AddSingleton<SetupReadingHold>();
 
         services.AddMissingProviders();
         services.AddMissingDerivation();

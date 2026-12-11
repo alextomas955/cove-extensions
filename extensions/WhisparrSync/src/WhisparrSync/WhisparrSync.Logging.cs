@@ -217,14 +217,6 @@ internal static partial class WhisparrSyncLog
 
 
     [LoggerMessage(
-        EventId = 2134, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a callback registration read from Whisparr at {Host} was contained ({Failure}); the stored status was left as it stood")]
-    internal static partial void RegistrationReadContained(
-        ILogger logger,
-        string failure,
-        string host);
-
-    [LoggerMessage(
         EventId = 2135, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a catalogue tracking add to Whisparr at {Host} was contained ({Failure}); nothing was started")]
     internal static partial void TrackRequestContained(
@@ -257,6 +249,14 @@ internal static partial class WhisparrSyncLog
         EventId = 2142, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the command list read from Whisparr at {Host} was contained ({Failure}); the run did not wait for a catalogue read")]
     internal static partial void CommandListReadContained(
+        ILogger logger,
+        string failure,
+        string host);
+
+    [LoggerMessage(
+        EventId = 2144, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] a setup check read from Whisparr at {Host} was contained ({Failure}); the check fails")]
+    internal static partial void SetupReadContained(
         ILogger logger,
         string failure,
         string host);

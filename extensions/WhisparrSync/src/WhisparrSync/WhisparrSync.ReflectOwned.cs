@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -22,13 +23,12 @@ public sealed partial class WhisparrSync
                     route, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncReflectOwned")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // The route takes no body: the entity comes from the route, the folders from the library, and
     // the identity from stored rows, so a caller supplies nothing the outbound request carries.
-    // The hard-link setting is read before anything leaves, and a skip is answered rather than
-    // enqueued, because with that setting off every matched file would be copied in full.
     // Enqueued rather than awaited, so a caller does not hold a request thread for the length of
     // an entity's folder set.
     internal async Task<Results<Ok<ReflectOwnedEnqueued>, Accepted<ReflectOwnedEnqueued>, BadRequest, ForbiddenProblem>>
@@ -66,20 +66,13 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(Refusing(identity.Refusal));
         }
 
-        var decision = await ReflectOwnedDecisionAsync(target, ct).ConfigureAwait(false);
-        if (!decision.Act)
-        {
-            return TypedResults.Ok(
-                new ReflectOwnedEnqueued(decision.Reason, null, MonitorRefusalKind.None));
-        }
-
         return TypedResults.Accepted(
             (string?)null,
             new ReflectOwnedEnqueued(
-                null, EnqueueReflectOwned(work, entityKind, coveId), MonitorRefusalKind.None));
+                EnqueueReflectOwned(work, entityKind, coveId), MonitorRefusalKind.None));
 
         static ReflectOwnedEnqueued Refusing(MonitorRefusalKind refusal)
-            => new(null, null, refusal);
+            => new(null, refusal);
     }
 
     // Exclusive: two entities can hold files in one folder, since a video carries a studio and its

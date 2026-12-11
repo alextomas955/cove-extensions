@@ -161,23 +161,6 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         return Task.FromResult(queued.Count == 1 ? queued.Peek() : queued.Dequeue());
     }
 
-    // A library run reads the hard-link setting before it links anything, so a case whose subject
-    // is the registration pass answers it once and leaves the linking skipped.
-    public RecordingWhisparrClient AnsweringThatLinkingWouldCopy()
-        => Answering(
-            nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-            Json(200, """{"copyUsingHardlinks":false}"""));
-
-    public RecordingWhisparrClient AnsweringThatLinkingLinksInPlace()
-        => Answering(
-            nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-            Json(200, """{"copyUsingHardlinks":true}"""));
-
-    // The other reading the linking path refuses to act without, arranged as an instance that
-    // leaves a name alone.
-    public RecordingWhisparrClient AnsweringThatNamesAreLeftAlone()
-        => Answering(nameof(IWhisparrClient.ReadNamingSettingsAsync), Json(200, LeavesNamesAlone));
-
     // An instance that holds every scene as one entry, recorded outside the folder a run builds for
     // it, and takes the move into that folder and the attach after it.
     public RecordingWhisparrClient AnsweringThatScenesAreHeldElsewhere()

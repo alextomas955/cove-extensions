@@ -31,14 +31,14 @@ internal sealed record SceneInTree(EntityPlacement Placement, AddressedTree? Add
 // Resolved when the run starts, not when it was enqueued: the instance can change the profile and
 // the root at any time. Source is the metadata source the instance identifies scenes by, which the
 // library's identifiers are read in. Link carries the same aim an entity's own reflect-owned run is
-// given, or the reason the instance refused one; a null Link means the run links nothing. Relocate
+// given. Relocate
 // moves where the instance records one entity to the folder this run built for it. IdentifyFiles
 // pairs the files of one folder with the instance ids the run registered for them, by file name.
 internal sealed record SyncLibraryAiming(
     MetadataSource Source,
     Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>> RegisterScene,
     Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor,
-    ReflectOwnedAim? Link,
+    ReflectOwnedAiming Link,
     IReadOnlyList<string> RootOrder,
     IReadOnlyList<string> OutOfReach,
     TreeAiming Tree,
@@ -96,8 +96,7 @@ public static class SyncLibraryJob
             var identities = services.GetRequiredService<ILibrarySceneIdentityPort>();
 
             // A folder is linked as the walk leaves it, so files attach from the first folder
-            // rather than after the whole library is offered, and a stop keeps what it linked. Null
-            // where the pass links nothing, leaving the walk registering only.
+            // rather than after the whole library is offered, and a stop keeps what it linked.
             var linking = await LinkingThrough(services, aimed, ct).ConfigureAwait(false);
 
             // Reachable roots are walked first, so a library whose other half is out of reach still
@@ -118,27 +117,19 @@ public static class SyncLibraryJob
             progress.SetSummary(string.Join(
                 ' ',
                 SyncLibraryPlanner.SummaryOf(registered, aimed.Monitor is not null),
-                ReflectOwnedJob.SummaryOf(
-                    aimed.Link?.Skipped is { } skipped
-                        ? aimed.Tally.Total with { Skipped = skipped }
-                        : aimed.Tally.Total)));
+                ReflectOwnedJob.SummaryOf(aimed.Tally.Total)));
 
             return registered;
         });
     }
 
-    // Null where nothing links through the folder walk: no aim was given, or a hard-link setting
-    // refused. A declared-root list that could not be read gives one carrying that fact and
-    // attaching nothing, an import made without the comparison copying the bytes rather than
-    // linking. The roots are read once here, not per folder.
-    private static async Task<FolderLinking?> LinkingThrough(
+    // A declared-root list that could not be read gives one carrying that fact and attaching
+    // nothing, an import made without the comparison copying the bytes rather than linking. The
+    // roots are read once here, not per folder.
+    private static async Task<FolderLinking> LinkingThrough(
         IServiceProvider services, SyncLibraryAiming aimed, CancellationToken ct)
     {
-        if (aimed.Link?.Through is not { } aim)
-        {
-            return null;
-        }
-
+        var aim = aimed.Link;
         var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
             .ReadAsync(ct).ConfigureAwait(false);
 
@@ -227,7 +218,6 @@ public static class SyncLibraryJob
             }
 
             return await tree.AttachAsync(
-                addressed.CoveRoot,
                 onInstance,
                 await library.IdentifyFiles(folder, registered, ct).ConfigureAwait(false),
                 ct).ConfigureAwait(false);
@@ -289,7 +279,7 @@ public static class SyncLibraryJob
     private static async Task<SyncLibraryRun> RegisterAsync(
         SyncLibraryAiming aimed,
         ILibrarySceneIdentityPort identities,
-        FolderLinking? linking,
+        FolderLinking linking,
         IReadOnlyList<string> rootOrder,
         IJobProgress progress,
         CancellationToken ct)
@@ -302,7 +292,7 @@ public static class SyncLibraryJob
             new SyncLibraryWalk(
                 Offers: row => row.RemoteId is not null,
                 FolderOf: row => row.Folder,
-                LinkFolder: linking is null ? null : linking.LinkAsync),
+                LinkFolder: linking.LinkAsync),
             progress,
             ct).ConfigureAwait(false);
 
@@ -311,7 +301,7 @@ public static class SyncLibraryJob
     // registered is kept against the identity the offer named, so a folder's files attach to the
     // entries Cove identified rather than to whatever the instance parsed out of their names.
     private static Func<LibrarySceneInFolder, CancellationToken, Task<SyncRegistration>> Registering(
-        SyncLibraryAiming aimed, FolderLinking? linking)
+        SyncLibraryAiming aimed, FolderLinking linking)
     {
         var offer = aimed.RegisterScene;
 
@@ -323,9 +313,8 @@ public static class SyncLibraryJob
             // holding links to them where one could be built. A library spread over several volumes
             // cannot be registered on one root: a hard link cannot cross a filesystem, so the
             // import would copy the bytes instead.
-            var placed = linking is null
-                ? SceneInTree.Nowhere
-                : await linking.Tree.PlaceAsync(row.Folder, remoteId, ct).ConfigureAwait(false);
+            var placed = await linking.Tree.PlaceAsync(row.Folder, remoteId, ct)
+                .ConfigureAwait(false);
 
             var answered = await offer(remoteId, placed.Placement, ct).ConfigureAwait(false);
 
@@ -344,7 +333,7 @@ public static class SyncLibraryJob
 
             // A scene in the tree attaches from its own folder in this run. One left outside it is
             // held for the library folder's own pass, which attaches as the walk leaves the folder.
-            if (linking is not null && placed.Addressed is { } addressed)
+            if (placed.Addressed is { } addressed)
             {
                 if (MonitoringProjector.EntityIdIn(answered.Answer?.Body) is { } entityId)
                 {
@@ -354,7 +343,7 @@ public static class SyncLibraryJob
             }
             else
             {
-                linking?.Registered(remoteId, answered);
+                linking.Registered(remoteId, answered);
             }
 
             return answered;

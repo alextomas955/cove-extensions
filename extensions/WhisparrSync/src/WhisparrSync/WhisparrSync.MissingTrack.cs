@@ -11,6 +11,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -36,7 +37,8 @@ public sealed partial class WhisparrSync
                 => AddEntityAsync(route, request, principal, whisparr, entry, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Answered from the stored connection alone. Nothing outbound is sent, so the choice opens at the
@@ -109,7 +111,7 @@ public sealed partial class WhisparrSync
             is not { } target)
         {
             return TypedResults.Ok(
-                new MissingTrackResult(MissingTrackOutcome.NoInstanceConnected));
+                new MissingTrackResult(MissingTrackOutcome.NotStarted));
         }
 
         // No source read means no identifier can be chosen, so nothing was sent.
@@ -182,7 +184,6 @@ public sealed partial class WhisparrSync
         => refusal switch
         {
             MonitorRefusalKind.None => MissingTrackOutcome.Added,
-            MonitorRefusalKind.NotConfigured => MissingTrackOutcome.NoInstanceConnected,
             MonitorRefusalKind.NoIdentityInThisNamespace
                 or MonitorRefusalKind.SeveralIdentitiesInThisNamespace
                 => MissingTrackOutcome.NoIdentifier,
@@ -191,7 +192,8 @@ public sealed partial class WhisparrSync
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => MissingTrackOutcome.NoAgreedRootForThisEntity,
             MonitorRefusalKind.InstanceRefused => MissingTrackOutcome.Refused,
-            MonitorRefusalKind.AnswerTooLargeToRead
+            MonitorRefusalKind.NotConfigured
+                or MonitorRefusalKind.AnswerTooLargeToRead
                 or MonitorRefusalKind.InstanceHoldsNoSuchEntity
                 or MonitorRefusalKind.InstanceDidNotReportTheChange
                 => MissingTrackOutcome.NotStarted,

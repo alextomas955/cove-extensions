@@ -57,7 +57,6 @@ public sealed class BulkReadBackTests
     public async Task AnAcceptedAddWhoseReadBackReportsMonitoredIsSucceeded()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(404, NotHeld),
@@ -66,12 +65,13 @@ public sealed class BulkReadBackTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
-        Assert.Equal(
-            (1d, "1 applied, 0 refused. No files were handed to Whisparr: its hard-link setting could not be read."),
-            Assert.Single(progress.Reports));
+        var report = Assert.Single(progress.Reports);
+        Assert.Equal(1d, report.Fraction);
+        Assert.StartsWith("1 applied, 0 refused.", report.SubTask, StringComparison.Ordinal);
     }
 
     // A failed read-back leaves the instance state unknown, which is not evidence the monitor took.
@@ -121,7 +121,6 @@ public sealed class BulkReadBackTests
     public async Task AFlipTheInstanceThenReportsMonitoredIsSucceededAndAsksForTheCatalogue()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
         host.Client.Answering(
@@ -132,6 +131,7 @@ public sealed class BulkReadBackTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
@@ -149,7 +149,6 @@ public sealed class BulkReadBackTests
         string readBack, JobUnitOutcome outcome)
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
@@ -160,6 +159,7 @@ public sealed class BulkReadBackTests
 
         await host.PostBulkAsync(
             $$"""{"entityType":"{{Studios}}","verb":"monitor","scope":"allScenes","entityIds":[{{studio}}]}""");
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(progress);
 
         var write = Assert.Single(
@@ -176,7 +176,6 @@ public sealed class BulkReadBackTests
     public async Task AOneEntityBatchReadsTheEntityTwiceAndNoMore()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.ReadHardlinkSettingAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(404, NotHeld),
@@ -184,6 +183,7 @@ public sealed class BulkReadBackTests
         var studio = await host.SeedIdentifiedStudioAsync();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
+        host.Setup = MonitorHost.NotReady;
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Equal(
@@ -194,7 +194,6 @@ public sealed class BulkReadBackTests
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
                 nameof(IWhisparrClient.AddMonitoredStudioAsync),
                 nameof(IWhisparrClient.ReadStudioAsync),
-                nameof(IWhisparrClient.ReadHardlinkSettingAsync),
             ],
             host.Client.Verbs);
     }

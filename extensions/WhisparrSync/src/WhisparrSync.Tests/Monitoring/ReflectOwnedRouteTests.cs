@@ -35,7 +35,7 @@ public sealed class ReflectOwnedRouteTests
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task AnInstanceThatLinksIntoPlaceAnswersAcceptedWithAJobIdAndNoSkip()
+    public async Task AnInstanceThatLinksIntoPlaceAnswersAcceptedWithAJobId()
     {
         await using var host = await LinkingHost();
         var studioId = await host.SeedIdentifiedStudioAsync();
@@ -44,45 +44,8 @@ public sealed class ReflectOwnedRouteTests
         var enqueued = (await answered.Content.ReadFromJsonAsync<ReflectOwnedEnqueued>(TestCt))!;
 
         Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
-        Assert.Null(enqueued.Skipped);
         Assert.NotNull(enqueued.JobId);
         Assert.Equal(MonitorRefusalKind.None, enqueued.Refusal);
-    }
-
-    [Fact]
-    public async Task TheHardLinkSettingBeingOffStatesTheReasonAndSendsNothingElse()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.AnsweringThatLinkingWouldCopy();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await SeedSceneAsync(host, studioId, Scene);
-
-        var enqueued = await host.ReflectOwnedViewAsync("studio", studioId);
-
-        Assert.Equal(ReflectOwnedSkipReason.HardLinksOff, enqueued.Skipped);
-        Assert.Null(enqueued.JobId);
-        Assert.Equal(
-            [nameof(IWhisparrClient.ReadMetadataSourceAsync), nameof(IWhisparrClient.ReadHardlinkSettingAsync)],
-            host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    // Stricter than the default both builds ship with. Acting on a setting nobody read copies every
-    // matched file in full with no error.
-    [Fact]
-    public async Task AnUnreadableSettingSkipsUnderItsOwnReason()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadHardlinkSettingAsync),
-            RecordingWhisparrClient.Json(500, "not json at all"));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-
-        var enqueued = await host.ReflectOwnedViewAsync("studio", studioId);
-
-        Assert.Equal(ReflectOwnedSkipReason.HardLinkSettingUnreadable, enqueued.Skipped);
-        Assert.Null(enqueued.JobId);
-        Assert.Empty(host.Jobs.Enqueued);
     }
 
     [Fact]
@@ -95,9 +58,29 @@ public sealed class ReflectOwnedRouteTests
 
         Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, enqueued.Refusal);
         Assert.Null(enqueued.JobId);
-        Assert.Null(enqueued.Skipped);
         Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
         Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    // Setup can stop passing between the route and the run, so the run reads it again before it
+    // sends anything.
+    [Fact]
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        Assert.Equal(HttpStatusCode.Accepted, (await host.ReflectOwnedAsync("studio", studioId)).StatusCode);
+        var sentByTheRoute = host.Client.Verbs.Count;
+
+        host.Setup = MonitorHost.NotReady;
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(sentByTheRoute, host.Client.Verbs.Count);
+        Assert.Equal(
+            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
+            + "The Whisparr Sync settings list each check and what to change.",
+            progress.Reports[^1].SubTask);
     }
 
     // The route aims this extension's stored credential at a third party, so a caller who cannot
@@ -483,8 +466,6 @@ public sealed class ReflectOwnedRouteTests
         var host = await MonitorHost.CreateAsync(
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
         host.Client
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
             .AnsweringThatScenesAreHeldElsewhere();
         return host;
     }
@@ -497,8 +478,6 @@ public sealed class ReflectOwnedRouteTests
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = libraryRoot }] },
             clock: clock);
         host.Client
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
             .AnsweringThatScenesAreHeldElsewhere()
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),

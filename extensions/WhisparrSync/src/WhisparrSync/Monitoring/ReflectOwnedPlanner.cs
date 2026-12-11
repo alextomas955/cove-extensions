@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Whisparr;
 
@@ -14,13 +13,6 @@ namespace WhisparrSync.Monitoring;
 /// </remarks>
 internal sealed record RegisteredScene(int EntityId, string? Path);
 
-internal sealed record ReflectOwnedDecision(bool Act, ReflectOwnedSkipReason? Reason)
-{
-    internal static ReflectOwnedDecision Acting { get; } = new(true, null);
-
-    internal static ReflectOwnedDecision Skipped(ReflectOwnedSkipReason reason) => new(false, reason);
-}
-
 internal enum ReflectOwnedRunOutcome
 {
     Completed,
@@ -29,20 +21,16 @@ internal enum ReflectOwnedRunOutcome
     Cancelled,
 }
 
-// Skipped is null for a run that ran and for one stopped by anything but the linking setting,
-// no setting being read on that path. FoldersNotAddressed and EntriesLeftUnderAnotherRoot sit apart
+// FoldersNotAddressed and EntriesLeftUnderAnotherRoot sit apart
 // from FoldersRefused because the instance declined nothing and was never asked. AddressRefusals is
 // one line per library root, not per folder, which would grow with the entity and record paths
-// nothing needs; AddressedRoots rides beside it because a root that agreed clears its stored
-// refusal. RootsCouldNotBeRead leaves every other count zero: no folder was reached.
+// nothing needs. RootsCouldNotBeRead leaves every other count zero: no folder was reached.
 internal sealed record ReflectOwnedRun(
     ReflectOwnedRunOutcome Outcome,
     int FoldersAttached,
     int FoldersRefused,
-    ReflectOwnedSkipReason? Skipped = null,
     int FoldersNotAddressed = 0,
     IReadOnlyList<FolderAddressRefusal>? AddressRefusals = null,
-    IReadOnlyList<string>? AddressedRoots = null,
     int EntriesLeftUnderAnotherRoot = 0,
     bool RootsCouldNotBeRead = false,
     // The figure a reader compares against the registered count, which is scenes. A folder count
@@ -98,10 +86,8 @@ internal sealed record ReflectOwnedRun(
             other.Outcome is ReflectOwnedRunOutcome.Cancelled ? other.Outcome : Outcome,
             FoldersAttached + other.FoldersAttached,
             FoldersRefused + other.FoldersRefused,
-            Skipped ?? other.Skipped,
             FoldersNotAddressed + other.FoldersNotAddressed,
             Union(AddressRefusals, other.AddressRefusals, refusal => refusal.CoveRoot),
-            Union(AddressedRoots, other.AddressedRoots, root => root),
             EntriesLeftUnderAnotherRoot + other.EntriesLeftUnderAnotherRoot,
             RootsCouldNotBeRead || other.RootsCouldNotBeRead,
             FilesAttached + other.FilesAttached,
@@ -147,11 +133,8 @@ internal sealed record ReflectOwnedRun(
 // whose every file was left out.
 internal sealed record PlannedFiles(JsonArray? Entries, int LeftUnderAnotherRoot);
 
-// Without the hard-link decision every attached file would be copied in full: the import mode that
-// links is labelled a copy, copies when it cannot link, and reports no distinct outcome for it.
-// The instance offers no mode that only links. An unreadable setting therefore answers skipped,
-// not act, which is stricter than the instance's default; acting on a setting nobody read is how a
-// silent full copy happens.
+// The hard-link and naming settings are read by the setup check before a run starts, and a run
+// whose check is not ready never reaches this planner.
 //
 // Quality and languages are the instance's own reading of each file, read one file at a time,
 // never composed: the submit path refuses a row missing either. Nothing outlives one batch.
@@ -161,73 +144,6 @@ internal static class ReflectOwnedPlanner
     // second each, and they are held in memory until the import goes, so a folder of a few thousand
     // would read for half an hour, show nothing while it did, and lose all of it on a stop.
     internal const int FilesAttachedAtOnce = 100;
-
-    internal const string HardLinkSetting = "copyUsingHardlinks";
-
-    // The naming resource's members renaming is read under, one per kind of entry this product
-    // attaches files to. Any of them on renames the file, so they are taken together and refused
-    // where one of them could not be read. The jav member is not read: this product attaches no file
-    // to a jav item.
-    private static readonly string[] RenamingMembers = ["renameMovies", "renameScenes"];
-
-    // Two readings, and the linking one answers first, so an instance failing both reports what it
-    // reported before the naming one existed rather than a reason that changed under a reader.
-    internal static ReflectOwnedDecision Decide(
-        string? mediaManagement, string? naming)
-    {
-        var linking = LinksIntoPlace(mediaManagement);
-
-        return linking.Act ? LeavesNamesAlone(naming) : linking;
-    }
-
-    // Whether the naming body is worth a request at all. The linking reading answers first, so a
-    // refusal it already reached costs no second read.
-    internal static bool NeedsTheNamingReading(string? mediaManagement)
-        => LinksIntoPlace(mediaManagement).Act;
-
-    private static ReflectOwnedDecision LinksIntoPlace(string? mediaManagement)
-    {
-        if (WhisparrPayloadReader.ObjectIn(mediaManagement) is not { } settings
-            || settings[HardLinkSetting] is not JsonValue setting
-            || !setting.TryGetValue<bool>(out var linksIntoPlace))
-        {
-            return ReflectOwnedDecision.Skipped(ReflectOwnedSkipReason.HardLinkSettingUnreadable);
-        }
-
-        return linksIntoPlace
-            ? ReflectOwnedDecision.Acting
-            : ReflectOwnedDecision.Skipped(ReflectOwnedSkipReason.HardLinksOff);
-    }
-
-    // With renaming on, the instance moves every file out of the folder this product named and into
-    // a format of its own, or fails the attach, because with a new name to write the import is no
-    // longer in place.
-    //
-    // Every member read has to answer. A body that answered none of them folds to null and refuses,
-    // rather than to an off nobody read.
-    private static ReflectOwnedDecision LeavesNamesAlone(string? naming)
-    {
-        var settings = WhisparrPayloadReader.ObjectIn(naming);
-        bool? renaming = null;
-        foreach (var member in RenamingMembers)
-        {
-            if (settings?[member] is not JsonValue setting
-                || !setting.TryGetValue<bool>(out var renames))
-            {
-                return ReflectOwnedDecision.Skipped(
-                    ReflectOwnedSkipReason.RenameSettingUnreadable);
-            }
-
-            renaming = (renaming ?? false) || renames;
-        }
-
-        return renaming switch
-        {
-            true => ReflectOwnedDecision.Skipped(ReflectOwnedSkipReason.RenamingOn),
-            false => ReflectOwnedDecision.Acting,
-            null => ReflectOwnedDecision.Skipped(ReflectOwnedSkipReason.RenameSettingUnreadable),
-        };
-    }
 
     // One folder's files, composed from what the library owns rather than from a listing of the
     // directory. The instance answers a folder listing only once it has walked and parsed every

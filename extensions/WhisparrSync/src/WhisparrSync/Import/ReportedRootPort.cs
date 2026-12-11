@@ -56,6 +56,9 @@ internal sealed class ReportedRootCache(TimeProvider clock)
         string instance, IReadOnlyList<string> roots)
         => Write(instance, Lifetime, roots);
 
+    // For a reader asking about the roots because they may just have changed them.
+    internal void Forget(string instance) => _entries.TryRemove(instance, out _);
+
     // One reading for both an unconfigured connection and a request that found nobody: the caller's
     // next step is the same.
     internal void HoldNothingToRead(string instance)

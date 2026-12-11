@@ -28,30 +28,4 @@ public sealed partial class WhisparrSync
 
         return (folder, addressCt) => addressing.AddressAsync(aimed, folder, addressCt);
     }
-
-    // Read on the route and again when the run starts. The two are minutes apart, and the pair
-    // decides whether every attached file is linked, duplicated in full, or renamed out of the
-    // folder it was linked into.
-    private async Task<ReflectOwnedDecision> ReflectOwnedDecisionAsync(
-        MonitoringTarget target, CancellationToken ct)
-    {
-        var linking = await ContainedAsync(
-            () => target.Instance.ReadHardlinkSettingAsync(ct),
-            target,
-            _log,
-            ct).ConfigureAwait(false);
-
-        if (!ReflectOwnedPlanner.NeedsTheNamingReading(linking?.Body))
-        {
-            return ReflectOwnedPlanner.Decide(linking?.Body, null);
-        }
-
-        var naming = await ContainedAsync(
-            () => target.Instance.ReadNamingSettingsAsync(ct),
-            target,
-            _log,
-            ct).ConfigureAwait(false);
-
-        return ReflectOwnedPlanner.Decide(linking?.Body, naming?.Body);
-    }
 }

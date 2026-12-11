@@ -86,18 +86,6 @@ public sealed class SyncLibraryRouteTests
         Assert.Empty(host.Client.Verbs);
     }
 
-    [Fact]
-    public async Task WithNoInstanceConfiguredNothingIsEnqueued()
-    {
-        await using var host = await MonitorHost.CreateAsync(apiKey: null);
-
-        var enqueued = await RunAsync(host);
-
-        Assert.Equal(SyncRefusalKind.NoInstanceConnected, enqueued.Refusal);
-        Assert.Null(enqueued.JobId);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
     // The seeded scene carrying no identifier in the connected namespace is not offered, because
     // there is nothing to name it by. The verb log covers every verb this product can issue, not
     // only the ones one interface declares.
@@ -203,29 +191,27 @@ public sealed class SyncLibraryRouteTests
             call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
-    // The setting is the instance's, and with it off a matched file would be copied in full rather
-    // than linked. The registering half still runs.
+    // The setup is read again when the run starts, minutes after the route answered. With the
+    // hard-link setting turned off in between, every attached file would be copied in full.
     [Fact]
-    public async Task WithTheHardLinkSettingOffNothingIsLinkedAndTheScenesAreStillRegistered()
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
     {
         await using var host = await LinkingHost();
-        host.Client.AnsweringThatLinkingWouldCopy();
         var studioId = await host.SeedStudioAsync(null, null);
         var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
         await host.SeedSceneFileAsync(videoId, LibraryFolder);
         await host.ShareTheLibraryMountAsync();
+        var progress = new RecordingJobProgress();
 
         await RunAsync(host);
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+        host.Setup = MonitorHost.NotReady;
+        await host.RunEnqueuedBatchAsync(progress);
 
+        Assert.Empty(host.Client.Verbs);
         Assert.Equal(
-            [FirstScene],
-            host.Client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
-                .Select(call => call.ForeignId));
-        Assert.DoesNotContain(
-            host.Client.Acting,
-            call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
+            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
+                + "The Whisparr Sync settings list each check and what to change.",
+            Assert.Single(progress.Summaries));
     }
 
     // The linking follows the walk out of each folder rather than the whole registration pass, so
@@ -259,8 +245,7 @@ public sealed class SyncLibraryRouteTests
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
-                RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)))
-            .AnsweringThatLinkingWouldCopy();
+                RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)));
         return host;
     }
 
@@ -272,8 +257,6 @@ public sealed class SyncLibraryRouteTests
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
                 RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)))
-            .AnsweringThatLinkingLinksInPlace()
-            .AnsweringThatNamesAreLeftAlone()
             .Answering(
                 nameof(RecordingWhisparrClient.AttachOwnedFilesAsync),
                 RecordingWhisparrClient.Json(200, "{}"));

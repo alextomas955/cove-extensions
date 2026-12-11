@@ -34,9 +34,6 @@ public enum MissingTrackOutcome
     /// <summary>The instance now holds the entity and is tracking its catalogue.</summary>
     Added,
 
-    /// <summary>No instance is configured, so nothing was sent.</summary>
-    NoInstanceConnected,
-
     /// <summary>The library names no identifier the instance could be told about.</summary>
     NoIdentifier,
 
@@ -60,7 +57,9 @@ public enum MissingTrackOutcome
     /// <summary>The add was sent and the instance refused it.</summary>
     Refused,
 
-    /// <summary>Nothing whole arrived, so whether the add took is unknown.</summary>
+    /// <summary>
+    /// Nothing was sent, or nothing whole arrived, so the add is not known to have taken.
+    /// </summary>
     NotStarted,
 }
 

@@ -184,10 +184,7 @@ public sealed class EndpointPermissionTests : IDisposable
             options,
             gate,
             _tables.Credentials,
-            new NotificationPort(
-                TestWhisparrClient.SourceOf(new RecordingWhisparrClient()), NullLogger<NotificationPort>.Instance),
-            TimeProvider.System,
-            NullLogger<ConnectionTestRunner>.Instance);
+            TimeProvider.System);
 
         var refused = await global::WhisparrSync.WhisparrSync.ConnectionTestAsync(
             new ConnectionTestRequest("http://whisparr:6969", "a-key"),

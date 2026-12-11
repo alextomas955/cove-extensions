@@ -9,6 +9,7 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -38,6 +39,7 @@ internal static class BindingServices
         services.AddSingleton<OptionsWriteGate>(_ => null!);
         services.AddSingleton<RegistrationGate>(_ => null!);
         services.AddSingleton<TimeProvider>(_ => null!);
+        services.AddSingleton<SetupReadingHold>(_ => null!);
 
         // The bundles the route lambdas name. Registered so the minimal-API binder reads each as a
         // service rather than as a body.

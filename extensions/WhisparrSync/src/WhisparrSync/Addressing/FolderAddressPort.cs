@@ -35,7 +35,9 @@ internal sealed record FolderAddressRefusal(
 // stored path, if any, it was read under. A change to either misses the entry instead of waiting
 // out its expiry, so a withdrawn or changed path is out of use on the next run. Everything else
 // the reading depends on expires rather than being noticed, because a root added or remounted in
-// Whisparr is a change this extension is never told about.
+// Whisparr is a change this extension is never told about. A setup reading forgets the instance's
+// refusals, because the person asking may just have fixed a root. It keeps the agreements: one
+// can rest on a file that has since left the library path, and nothing could establish it again.
 internal sealed class FolderAgreementCache(TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
@@ -68,6 +70,18 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
             reading.Refusal is null ? Lifetime : RefusedLifetime,
             stated,
             reading);
+
+    internal void ForgetRefusals(string instance)
+    {
+        foreach (var (key, entry) in _entries)
+        {
+            if (entry.Reading.Refusal is not null
+                && string.Equals(key.Instance, instance, StringComparison.Ordinal))
+            {
+                _entries.TryRemove(key, out _);
+            }
+        }
+    }
 
     // Keyed on the instance the reading came from, because what it holds is that instance's own
     // root, and on the Cove root it was read for.

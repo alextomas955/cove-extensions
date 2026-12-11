@@ -10,6 +10,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -38,12 +39,12 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
         endpoints.MapPost(SyncRunRoute,
-            (SyncRunRequest? request, ICurrentPrincipalAccessor principal, BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
-                => EnqueueSyncRunAsync(
-                    request, principal, work, whisparr, ct))
+            (SyncRunRequest? request, ICurrentPrincipalAccessor principal, BackgroundWork work)
+                => EnqueueSyncRun(request, principal, work))
             .WithName("WhisparrSyncStartSyncRun")
             .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
     }
 
     // Enqueued non-exclusive. The count creates nothing and changes nothing, and it must not queue
@@ -106,24 +107,16 @@ public sealed partial class WhisparrSync
     // scans and refreshes behind it. A second is refused while the first is pending or running,
     // read from the host's job list, which answers false the moment a run ends and empties on a
     // restart.
-    internal async Task<Results<Ok<SyncEnqueued>, ForbiddenProblem>> EnqueueSyncRunAsync(
+    internal Results<Ok<SyncEnqueued>, ForbiddenProblem> EnqueueSyncRun(
         SyncRunRequest? request,
         ICurrentPrincipalAccessor principal,
-        BackgroundWork work,
-        WhisparrAccess whisparr,
-        CancellationToken ct)
+        BackgroundWork work)
     {
         var (jobs, scopes) = work;
 
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
-        }
-
-        var refused = await SyncRefusalFor(whisparr, ct).ConfigureAwait(false);
-        if (refused is not SyncRefusalKind.None)
-        {
-            return TypedResults.Ok(new SyncEnqueued(null, refused));
         }
 
         if (SyncRunInFlight(jobs) is { } running)

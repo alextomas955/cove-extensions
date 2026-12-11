@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -20,11 +21,16 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
+        if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+        {
+            progress.Report(1d, SetupGate.NothingSentSentence + " " + refused);
+            return;
+        }
+
         var run = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, AimAsync, progress, ct)
             .ConfigureAwait(false);
 
-        await RecordRootReadingsAsync(scopes, run.AddressRefusals, run.AddressedRoots)
-            .ConfigureAwait(false);
+        await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
         WhisparrSyncLog.ReflectOwnedEnded(
             _log,
@@ -40,20 +46,17 @@ public sealed partial class WhisparrSync
         progress.Report(1d, ReflectOwnedJob.SummaryOf(run));
         ct.ThrowIfCancellationRequested();
 
-        // A target that could not be resolved names no skip reason: pointing the reader at the
-        // instance's hard-link setting would name a value nobody read.
         async Task<EntityLinkAiming?> AimAsync(IServiceProvider services, CancellationToken runCt)
             => await ResolveTargetAsync(
                     services.GetRequiredService<WhisparrAccess>(),
                     runCt).ConfigureAwait(false) is { } target
-                ? await EntityLinkAimingAsync(target, services, runCt).ConfigureAwait(false)
+                ? LinkAimingFor(target, services)
                 : null;
     }
 
     // The one statement of an entity's run, reached by the entity's own run and by a selection's
     // per-entity step alike, so a selection cannot behave differently from a click.
-    private async Task<EntityLinkAiming> EntityLinkAimingAsync(
-        MonitoringTarget target, IServiceProvider services, CancellationToken ct)
+    private EntityLinkAiming LinkAimingFor(MonitoringTarget target, IServiceProvider services)
     {
         if (target.Source is not { } source)
         {
@@ -62,7 +65,7 @@ public sealed partial class WhisparrSync
 
         return new EntityLinkAiming(
             source,
-            await LinkOwnedAimAsync(target, services, ct).ConfigureAwait(false),
+            AimedAt(target, services),
             TreeFor(services, source),
             ReadingHeldScenesThrough(target),
             MovingHeldScenesThrough(target),

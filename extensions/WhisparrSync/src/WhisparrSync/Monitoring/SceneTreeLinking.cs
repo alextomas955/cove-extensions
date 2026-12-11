@@ -135,7 +135,7 @@ internal sealed class SceneTreeLinking(
         }
 
         tally.Add(
-            await AttachAsync(addressed.CoveRoot, addressed.OnInstance, identified, ct)
+            await AttachAsync(addressed.OnInstance, identified, ct)
                 .ConfigureAwait(false));
     }
 
@@ -144,7 +144,6 @@ internal sealed class SceneTreeLinking(
     // studio and a date out of a file name, so a library whose names it cannot parse gets nothing
     // attached however certainly the library knows which entry the file is.
     internal async Task<ReflectOwnedRun> AttachAsync(
-        string coveRoot,
         string onInstance,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         CancellationToken ct)
@@ -183,7 +182,6 @@ internal sealed class SceneTreeLinking(
             ReflectOwnedRunOutcome.Completed,
             anyAttached ? 1 : 0,
             anyAttached || !anyRefused ? 0 : 1,
-            AddressedRoots: [coveRoot],
             EntriesLeftUnderAnotherRoot: leftUnderAnotherRoot,
             FilesAttached: filesAttached,
             FilesRefused: filesRefused);

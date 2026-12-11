@@ -37,6 +37,24 @@ internal static class OutboundRefusalProjector
         return [.. current.Where(entry => !settled.Contains(entry.Root)), .. replacing];
     }
 
+    internal static Task RecordAsync(
+        OptionsWriteGate gate,
+        OptionsStore options,
+        IReadOnlyList<FolderAddressRefusal>? refused,
+        IReadOnlyList<string>? addressed,
+        CancellationToken ct)
+        => gate.MutateAsync(
+            options,
+            stored => stored with
+            {
+                InstanceSettings = stored.InstanceSettings with
+                {
+                    OutboundRefusals = Fold(
+                        stored.InstanceSettings.OutboundRefusals, refused, addressed),
+                },
+            },
+            ct);
+
     // A blank instanceRoot removes the mapping. One entry per root: a second save replaces the
     // first, because a root has one place on the instance.
     internal static List<OutboundRootMapping> WithMapping(
