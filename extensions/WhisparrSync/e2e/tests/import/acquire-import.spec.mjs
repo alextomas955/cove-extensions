@@ -79,8 +79,10 @@ const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
 const DOWNLOAD_BUDGET_MS = 180_000;
 const IMPORT_BUDGET_MS = 300_000;
 
-// The library's own volume under the instance's catalogue root at the instance's own path.
-test.use({ instanceMount: WHISPARR_DATA_MOUNT });
+// The library's own volume under the instance's catalogue root at the instance's own path. The
+// library holds no file until the import, so the root folder check cannot pass before the body runs,
+// and nothing here sends Whisparr a request the setup check gates.
+test.use({ instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
 test("a grab downloads through a real engine, imports, and reaches Cove on Whisparr's own word", async ({
   isolatedCove,

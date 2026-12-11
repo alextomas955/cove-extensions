@@ -136,6 +136,10 @@ async function bannerAfterOpening(page, baseUrl) {
 
 test.describe.configure({ timeout: BANNER_BUDGET_MS });
 
+// A delivery is inbound, so the setup check gates nothing this spec sends, and the library has to
+// hold no file this spec did not seed.
+test.use({ setupReady: false });
+
 test("the banner names each failing root, bounds its list, and clears only the root that worked", async ({
   isolatedCove,
   baseUrl,

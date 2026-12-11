@@ -30,6 +30,7 @@ export const CALLBACK_REGISTER_ROUTE = extensionRoute("callback/register");
 export const HOST_CONFIGURATION_ROUTE = extensionRoute("host-configuration");
 export const CONNECTION_TEST_ROUTE = extensionRoute("connection/test");
 export const IMPORT_BANNER_ROUTE = extensionRoute("import/banner");
+export const SETUP_CHECK_ROUTE = extensionRoute("setup/check");
 
 // The host's own, not this extension's: stopping and starting the extension is how a spec makes the
 // background worker run again without waiting out an interval.
@@ -94,7 +95,10 @@ export const BACKSTOP_INTERVAL_FLOOR_SECONDS = 2;
 /** The variable the extension reads that floor from. */
 export const BACKSTOP_FLOOR_VARIABLE = "WHISPARRSYNC_BACKSTOP_FLOOR_SECONDS";
 
-/** The library root a seeded Whisparr entity is registered under, where a spec needs no volume. */
+/**
+ * The root a seeded Whisparr entity is registered under, where a spec names no other mount. The
+ * library's own volume is mounted there, so the root agrees with Cove's spelling of that volume.
+ */
 export const WHISPARR_ROOT = "/whisparr-media";
 
 /** The Cove library root the compose file declares. */

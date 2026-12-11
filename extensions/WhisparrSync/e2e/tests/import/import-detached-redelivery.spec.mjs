@@ -60,6 +60,10 @@ async function bannerRoots(api) {
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
+// A delivery is inbound, so the setup check gates nothing this spec sends, and the library has to
+// hold no file this spec did not seed.
+test.use({ setupReady: false });
+
 test("a redelivery naming a path the extension detached answers inside its contract, and the backstop over the same state keeps its place", async ({
   isolatedCove,
   connected,

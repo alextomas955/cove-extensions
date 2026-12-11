@@ -23,6 +23,7 @@ import {
   distinctMediaUnder,
   mediaUnder,
   identityOf,
+  IGNORE_FILE,
   ignoreFileIn,
   namesIn,
   TREE_FOLDER,
@@ -110,8 +111,8 @@ test("the entity gets a folder of its own holding a second name for its file, an
   ).not.toEqual([]);
   expect(
     await namesIn(cove, treeRoot),
-    "a tree is already there before the run, so anything found after it would prove nothing",
-  ).toEqual([]);
+    "the tree root holds more than the ignore file the setup check writes, so anything found after the run would prove nothing",
+  ).toEqual([IGNORE_FILE]);
 
   const run = await runLibrary(api, "the library run");
 
@@ -189,7 +190,7 @@ test("the entity gets a folder of its own holding a second name for its file, an
   expect(
     reported?.givenAFolder,
     "the run says a different number of entities got a folder from the number of folders in the tree",
-  ).toBe((await namesIn(cove, treeRoot)).filter((name) => name !== ".coveignore").length);
+  ).toBe((await namesIn(cove, treeRoot)).filter((name) => name !== IGNORE_FILE).length);
   expect(
     reported?.linked,
     "the run says a different number of files were linked from the number of names in the folder",

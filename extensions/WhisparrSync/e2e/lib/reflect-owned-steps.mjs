@@ -5,15 +5,14 @@
 // file rows afterwards: the arrangement a spec needs around its own assertions. A copy in every
 // spec that drives a run drifts, and a drifted copy is a spec doing something slightly different
 // from the one beside it for no reason anybody chose.
+import { expect } from "@cove-extensions/e2e";
 import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 
 import {
   ACTION_REFLECT_OWNED,
   SCOPE_FUTURE_SCENES,
-  WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { expect } from "./connected-fixture.mjs";
 import { monitoredMenu, visit } from "./steps.mjs";
 import { changeMediaManagement, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
 
@@ -29,9 +28,8 @@ const GESTURE_BUDGET_MS = 60_000;
 const JOB_BUDGET_MS = 120_000;
 
 /**
- * Turns the instance's hard-link setting on or off.
- *
- * A spec turning it on is one whose outcome is decided by the path rather than by the setting.
+ * Turns the instance's hard-link setting on or off. The connected fixture turns it on, so a spec
+ * turning it off is one about the setup check that reads it.
  */
 export async function setHardLinks(instance, on) {
   const reported = await changeMediaManagement(instance, {
@@ -97,28 +95,8 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
 }
 
-/**
- * Re-opens the monitored studio's menu, for a spec driving a second run after leaving the page.
- *
- * {@link monitorStudio} leaves the menu open, so a first run needs none of this.
- */
-export async function openMonitoredMenu(page, baseUrl, studio) {
-  const control = page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) }).first();
-  await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
-  await control.click();
-  await expect(
-    monitoredMenu(page),
-    "the monitored control opened no menu, so the rows it offers are out of reach",
-  ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
-}
-
-/**
- * Presses the reflect-owned row and answers what the browser itself received, refusal and all.
- *
- * A spec whose subject is the refusal needs the body the route answered rather than a job id, so the
- * assertion that a run started is {@link pressReflectOwned}'s and not this one's.
- */
-export async function pressReflectOwnedAnswering(page) {
+/** Presses the reflect-owned row and answers what the browser itself received. */
+export async function pressReflectOwned(page) {
   const answered = page.waitForResponse(
     (response) => new URL(response.url()).pathname.endsWith("/reflect-owned"),
     { timeout: GESTURE_BUDGET_MS },
@@ -131,12 +109,7 @@ export async function pressReflectOwnedAnswering(page) {
   await row.click();
 
   const response = await answered;
-  return await response.json().catch(() => null);
-}
-
-/** Presses the reflect-owned row and answers what the browser itself received. */
-export async function pressReflectOwned(page) {
-  const body = await pressReflectOwnedAnswering(page);
+  const body = await response.json().catch(() => null);
   expect(
     body?.jobId,
     `the route answered ${JSON.stringify(body)} with no job id, so nothing could follow the run it started`,

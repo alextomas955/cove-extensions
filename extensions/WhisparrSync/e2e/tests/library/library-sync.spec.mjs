@@ -64,11 +64,12 @@ const SKIPPED = "Skipped, no StashDB link";
 /** How this extension's own library runs are typed on the host's job list. */
 const SYNC_JOB_TYPE = `ext:${EXTENSION_ID}:sync-library`;
 
-// What this spec puts in the library, stated rather than derived from a read. One scene the instance
-// already holds, two whose identifiers it cannot resolve, and one carrying no identifier at all.
+// What the library holds, stated rather than derived from a read. One scene the instance already
+// holds, two whose identifiers it cannot resolve, and two carrying no identifier at all: one this
+// spec seeds and the sample file the connected fixture seeds for the setup check.
 const ALREADY_HELD_SCENES = 1;
 const UNRESOLVABLE_SCENES = 2;
-const UNIDENTIFIED_SCENES = 1;
+const UNIDENTIFIED_SCENES = 2;
 const IDENTIFIED_SCENES = ALREADY_HELD_SCENES + UNRESOLVABLE_SCENES;
 
 // Each budget names the operation it bounds, so a failure says which one blew it.
