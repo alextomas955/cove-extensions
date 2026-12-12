@@ -18,7 +18,7 @@ describe("the ways one entity can be added", () => {
       "monitorAllScenes",
     ]);
     expect(choice.rows.map((row) => row.label)).toEqual([
-      "Track only",
+      "Add without monitoring",
       "New releases only",
       "All scenes",
     ]);
@@ -44,7 +44,7 @@ describe("the ways one entity can be added", () => {
     const choice = missingEntryChoice({ ...CONNECTED, modes: ["trackOnly", "monitorAllScenes"] });
 
     expect(choice.rows.map((row) => row.mode)).toEqual(["trackOnly", "monitorAllScenes"]);
-    expect(choice.rows.map((row) => row.label)).toEqual(["Track only", "All scenes"]);
+    expect(choice.rows.map((row) => row.label)).toEqual(["Add without monitoring", "All scenes"]);
   });
 
   it("asks for the back catalogue on one row and on no other", () => {

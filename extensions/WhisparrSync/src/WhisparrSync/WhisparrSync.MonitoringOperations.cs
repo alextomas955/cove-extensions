@@ -239,7 +239,7 @@ public sealed partial class WhisparrSync
     }
 
     // The flag goes through the editor resource with whisparrMonitorNewItems set beside it, so an
-    // entity added by Track only becomes one that wants what arrives. The editor leaves an unset
+    // entity added without monitoring becomes one that wants what arrives. The editor leaves an unset
     // field alone, so the entity keeps its own profile, root folder and tags. A studio's date gate is
     // set to the requested scope first, so a refused flip leaves an unmonitored studio, where the
     // gate governs nothing. A flip asks the instance to read the entity's catalogue, because the

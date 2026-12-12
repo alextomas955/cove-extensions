@@ -40,7 +40,7 @@ These are the same words the Whisparr button and the Missing tab use. **Not adde
 **Unmonitored** are different answers: the first means your Whisparr has never heard of the entity,
 the second means it holds it and is leaving it alone.
 
-A studio or performer added with **Track only** reads **Unmonitored**, because Whisparr lists its
+A studio or performer added with **Add without monitoring** reads **Unmonitored**, because Whisparr lists its
 scenes and wants none of them.
 
 A studio or performer card never reads **Excluded**. Whisparr Sync reads your Whisparr's exclusion

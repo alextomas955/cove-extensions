@@ -4,7 +4,7 @@
  * Relative imports only, so this module runs with no environment.
  */
 import type { SyncPreviewView } from "../wire";
-import { ACTION_REFRESH, MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF } from "../common/ui/copy";
+import { ACTION_REFRESH } from "../common/ui/copy";
 import {
   SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITORS_EACH,
@@ -13,6 +13,7 @@ import {
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
   SYNC_ALSO_LINKS_WHAT_YOU_OWN,
+  SYNC_MONITORED_MAY_UPGRADE,
   SYNC_MONITORS_NOTHING,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
@@ -80,7 +81,7 @@ export function syncConfirmation(counts: SyncCounts, monitorAlso: boolean): stri
     counts.withNoFileRecorded === 0 ? "" : `${syncStillToHandOver(counts.withNoFileRecorded)} `;
 
   const monitoring = monitorAlso
-    ? `${SYNC_ALSO_MONITORS_EACH} ${MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF}`
+    ? `${SYNC_ALSO_MONITORS_EACH} ${SYNC_MONITORED_MAY_UPGRADE}`
     : SYNC_MONITORS_NOTHING;
 
   return (

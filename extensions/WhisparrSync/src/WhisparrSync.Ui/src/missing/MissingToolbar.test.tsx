@@ -83,7 +83,7 @@ test("the whole-catalogue control confirms with the catalogue's own figure befor
 
   const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
   expect(dialog.textContent).toContain("all 665 scenes in this list");
-  expect(dialog.textContent).toContain("downloads nothing by itself");
+  expect(dialog.textContent).toContain("Monitoring starts no search now.");
   expect(started).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: MISSING_MONITOR_ALL }));

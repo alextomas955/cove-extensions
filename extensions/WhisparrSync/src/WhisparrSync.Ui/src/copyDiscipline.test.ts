@@ -107,7 +107,7 @@ describe("the whole-catalogue confirmation names the figure and what it is not",
     expect(copy.monitorAllConfirmation(665)).toBe(
       "This monitors all 665 scenes in this list, across every page. " +
         "The scenes you already have and the ones you excluded in Whisparr are not in the list. " +
-        "Monitoring a scene downloads nothing by itself.",
+        "Monitoring starts no search now. Whisparr downloads a monitored scene when your indexers offer it.",
     );
   });
 
@@ -115,13 +115,9 @@ describe("the whole-catalogue confirmation names the figure and what it is not",
     expect(copy.monitorAllConfirmation(1)).toContain("the 1 scene in this list");
   });
 
-  // A gesture reaching a whole catalogue reads as a download of that size, and this sentence is
-  // the only thing that says it is not.
-  it("says the marking downloads nothing, at every size", () => {
+  it("says what the marking costs, at every size", () => {
     for (const count of [0, 1, 665]) {
-      expect(copy.monitorAllConfirmation(count)).toContain(
-        copy.MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
-      );
+      expect(copy.monitorAllConfirmation(count)).toContain(copy.MONITORING_STARTS_NO_SEARCH);
     }
   });
 });

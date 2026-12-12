@@ -85,11 +85,11 @@ const STATUS_UNKNOWN = "Unknown";
 // spec importing the constants would be asserting that a string equals itself.
 const ADD = "Add to Whisparr";
 const MONITOR = "Monitor in Whisparr";
-const STOP_MONITORING = "Stop monitoring in Whisparr";
+const UNMONITOR = "Unmonitor in Whisparr";
 const SEARCH = "Search now";
 const EXCLUDE = "Exclude from Whisparr";
 const REMOVE_EXCLUSION = "Remove exclusion";
-const SEARCH_IS_WITH_WHISPARR = "Whisparr has the search.";
+const SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 
 // Each budget names the operation it bounds, so a failure says which one blew it rather than
 // reporting the whole test as a timeout naming nothing.
@@ -689,7 +689,7 @@ test.describe("scene tab", () => {
     // instance, and only a read of everything it holds before and after can report it.
     const resourceBefore = await sceneResource(instance, held.remoteId, "before Monitor");
     await sceneControl(page, MONITOR).click();
-    await expect(sceneControl(page, STOP_MONITORING)).toBeVisible({
+    await expect(sceneControl(page, UNMONITOR)).toBeVisible({
       timeout: REGION_BUDGET_MS,
     });
     const afterMonitor = await chipAgreesWithInstance(

@@ -28,7 +28,7 @@ test("offers one row per mode the instance named, and a way out", () => {
   open(() => undefined);
 
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
-    "Track onlyWhisparr will then list every scene it knows of. " +
+    "Add without monitoringWhisparr will then list every scene it knows of. " +
       "Nothing is monitored or downloaded until you say so.",
     "New releases onlyWhisparr excludes every scene released before now. " +
       "Switching to All scenes later does not bring them back.",

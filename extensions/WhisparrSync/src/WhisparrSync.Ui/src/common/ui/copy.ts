@@ -106,13 +106,10 @@ export const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =
 
 /** What the search costs, stated where it is chosen rather than after it is taken. */
 export const SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK =
-  "Whisparr searches for everything these monitor and downloads what it finds. That spends traffic and disk.";
+  "Whisparr searches for every scene it monitors for the selection and downloads what it finds. That uses indexer traffic and disk.";
 
-/**
- * The same scene tab control once the instance monitors the scene. Named for what it does, not for
- * the flag it writes.
- */
-export const STOP_MONITORING_IN_WHISPARR = "Stop monitoring in Whisparr";
+/** The same scene tab control once the instance monitors the scene, in Whisparr's own word. */
+export const UNMONITOR_IN_WHISPARR = "Unmonitor in Whisparr";
 
 /**
  * Why a selection larger than the bound did nothing.
@@ -275,7 +272,7 @@ export const SCENE_IS_ON_THE_EXCLUSION_LIST =
 
 /** What confirms a search, read back off the instance by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR =
-  "Whisparr has the search. What it finds arrives the same way every other import does.";
+  "Whisparr is searching for this scene. What it downloads appears in Cove after the import.";
 
 /**
  * Why a selection larger than the search row's own bound did nothing.
@@ -306,7 +303,7 @@ export const ONLY_NEW_RELEASES_FOLLOWED =
 
 /** Cove names no metadata source, so there is nothing to read a catalogue from. */
 export const NO_METADATA_PROVIDER_CONFIGURED =
-  "Set up a {provider} source under Settings → Scraping → Metadata servers.";
+  "Set up a {provider} source under Settings → Data Sources & Data → Metadata Servers.";
 
 /** The entity carries no identifier the provider issued, and its name matched nothing exactly. */
 export const NO_PROVIDER_ID_FOR_ENTITY =
@@ -330,7 +327,7 @@ export const ADD_TO_WHISPARR = "Add to Whisparr";
 export const ADD_TO_WHISPARR_CHOOSE = "Add to Whisparr...";
 
 /** The row that adds the entity for its catalogue alone, named beside the two monitor scopes. */
-export const ADD_TO_WHISPARR_TRACK_ONLY = "Track only";
+export const ADD_TO_WHISPARR_WITHOUT_MONITORING = "Add without monitoring";
 
 /** The same control while the add is in flight. */
 export const ADDING_TO_WHISPARR = "Adding...";
@@ -567,9 +564,9 @@ export function allScenesConfirmation(count: number, kind: WhisparrEntityKind): 
   ].join(" ");
 }
 
-/** What marking a catalogue does not do, stated where the whole catalogue is about to be marked. */
-export const MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF =
-  "Monitoring a scene downloads nothing by itself.";
+/** What marking a catalogue costs, stated where the whole catalogue is about to be marked. */
+export const MONITORING_STARTS_NO_SEARCH =
+  "Monitoring starts no search now. Whisparr downloads a monitored scene when your indexers offer it.";
 
 /**
  * What the confirmation in front of the whole catalogue states.
@@ -583,7 +580,7 @@ export function monitorAllConfirmation(count: number): string {
       ? "This monitors the 1 scene in this list."
       : `This monitors all ${String(count)} scenes in this list, across every page.`;
 
-  return `${covered} The scenes you already have and the ones you excluded in Whisparr are not in the list. ${MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF}`;
+  return `${covered} The scenes you already have and the ones you excluded in Whisparr are not in the list. ${MONITORING_STARTS_NO_SEARCH}`;
 }
 
 /** Why the whole-catalogue control is unavailable: the list it would mark is empty. */
@@ -617,7 +614,7 @@ export function newReleasesConfirmation(count: number): string {
 export function sceneSearchConfirmation(count: number): string {
   return [
     ...entitiesCovered(count, "scene"),
-    "Whisparr searches for each selected scene it monitors and downloads what it finds. That spends traffic and disk.",
+    "Whisparr searches for each selected scene it monitors and downloads what it finds. That uses indexer traffic and disk.",
   ].join(" ");
 }
 
@@ -669,7 +666,7 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   rootNotInCoveLibrary:
     'No Cove library path matches this Whisparr root folder. Add the folder to Cove\'s library, or state its path under "Where Whisparr holds your folders".',
   renamingOn:
-    'Whisparr renames the files it imports. Turn off renaming in Whisparr\'s Media Management settings. Then press "Check again".',
+    'Whisparr renames the files it imports. In Whisparr\'s Media Management settings, turn off "Rename Scenes" and "Rename Movies". Then press "Check again".',
   renamingUnreadable: "Cove can't read Whisparr's renaming settings. Try again shortly.",
   hardLinksOff:
     'Whisparr copies the files it imports. Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Media Management settings. Then press "Check again".',

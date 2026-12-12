@@ -75,7 +75,7 @@ test("lists one row per check, with the subject and what to change for each that
       'No Cove library path matches this Whisparr root folder. Add the folder to Cove\'s library, or state its path under "Where Whisparr holds your folders". ' +
       "Whisparr holds no file of the right size at any path Cove asked it about.",
     "FailedFile renaming" +
-      'Whisparr renames the files it imports. Turn off renaming in Whisparr\'s Media Management settings. Then press "Check again".',
+      'Whisparr renames the files it imports. In Whisparr\'s Media Management settings, turn off "Rename Scenes" and "Rename Movies". Then press "Check again".',
     "PassedHard links",
     "PassedLibrary write access/data",
     "FailedImport webhook" +
