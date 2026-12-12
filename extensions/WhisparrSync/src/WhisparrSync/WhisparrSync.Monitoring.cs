@@ -72,7 +72,7 @@ public sealed partial class WhisparrSync
     //
     // The read tier, checked before the store, so a principal without it causes no read.
     //
-    // Answered without a request while the held setup reading says the connection failed: every
+    // Answered without a request while the held setup reading says the instance is unreachable: every
     // entity page asks on load, and each request to an instance that is down waits out the transport
     // bound.
     internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
@@ -101,7 +101,7 @@ public sealed partial class WhisparrSync
 
         if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
                 is { } binding
-            && setup.ConnectionFailedAt(binding.BaseAddress.ToString()))
+            && setup.UnreachableAt(binding.BaseAddress.ToString()))
         {
             return TypedResults.Ok(
                 EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.DidNotReachWhisparr));
