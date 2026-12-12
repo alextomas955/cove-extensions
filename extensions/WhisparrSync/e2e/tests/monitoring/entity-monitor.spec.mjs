@@ -68,7 +68,7 @@ import {
 const NO_STASHDB_LINK_FOR_THIS_STUDIO =
   "Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.";
 const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =
-  "Narrowing the scope back to new releases only does not undo this: a scene already monitored stays monitored.";
+  "Choosing Monitor new releases later does not undo this: a scene already monitored stays monitored.";
 
 // The refusal kind meaning nothing was refused, in the wire spelling the server answers it in.
 const MONITOR_REFUSAL_NONE = "none";
