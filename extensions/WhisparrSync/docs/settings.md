@@ -90,7 +90,7 @@ the same messages Whisparr shows under **System** > **Status**.
 - When Cove cannot read the messages, it says so. It never shows that as no issues.
 - With no instance connected, the section is not shown.
 
-Cove reads the messages each time the tab opens. They do not block any action. Fix them in Whisparr.
+Cove reads the messages when the tab opens. When you open the tab again within 30 seconds, it shows the messages it already read. They do not block any action. Fix them in Whisparr.
 
 ## Files that did not reach your library
 

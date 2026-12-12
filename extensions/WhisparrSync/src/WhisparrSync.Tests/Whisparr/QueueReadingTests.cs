@@ -5,8 +5,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// Read through the shipped client over a stub, so the query the generated client composes and the
-// page the instance answers are both the real shapes. The rows carry the members the instance's
+// Read through the shipped client over a stub, so the query it composes by hand, one movieIds key
+// per scene, and the page the instance answers are both the real shapes. The rows carry the members the instance's
 // queue resource serialises: movieId, status, trackedDownloadStatus, trackedDownloadState, size and
 // sizeleft.
 public sealed class QueueReadingTests
