@@ -233,7 +233,8 @@ One bar above the grid carries the tab's name, the range you are looking at and 
   scenes carry. It reads what it covers while nothing is picked, such as **All tags**, and reads the
   value once you pick one. Choose the first entry again to clear it.
 - A value in force the list does not carry stays in the dropdown, so you can always clear it.
-- **Refresh** reads the page again.
+- **Refresh** reads the page again. It also checks the setup and the Whisparr button again, so a
+  warning left from while Whisparr was down clears once Whisparr is back.
 
 Every one of these travels in the page address, so the link you copy shows the reader what you were
 looking at. Changing any of them takes you back to the first page.

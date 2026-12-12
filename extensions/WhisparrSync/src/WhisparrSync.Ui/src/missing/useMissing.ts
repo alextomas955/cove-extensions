@@ -8,6 +8,7 @@ import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncMonitorAllMissing,
   whisparrSyncMonitorMissingScene,
   whisparrSyncMonitorMissingSelection,
@@ -183,11 +184,17 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     store.landed({ kind, coveId }, landedPage);
   }, [store, kind, coveId, landedPage, isPlaceholderData, dataUpdatedAt]);
 
+  // The setup reading and the entity's monitoring are read again too: after Whisparr comes back,
+  // both still hold the answers from while it was down.
   const { refetch: refetchPage } = pageQuery;
   const refresh = useCallback(() => {
     freshNext.current = true;
     void refetchPage();
-  }, [refetchPage]);
+    void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+    void queryClient.invalidateQueries({
+      queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
+    });
+  }, [refetchPage, queryClient, kind, coveId]);
 
   // Every page and every narrowing of the entity, so a page the reader returns to is read again.
   const invalidateEntity = useCallback(
