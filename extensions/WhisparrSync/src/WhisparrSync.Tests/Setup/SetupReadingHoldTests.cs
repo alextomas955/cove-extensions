@@ -14,10 +14,7 @@ public sealed class SetupReadingHoldTests : IDisposable
 
     private static readonly SetupCheckView Reading = new(true, DateTimeOffset.UnixEpoch, []);
 
-    private static readonly SetupCheckView Unreached = new(
-        false,
-        DateTimeOffset.UnixEpoch,
-        [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, null, null)]);
+    private static readonly SetupCheckView Unreached = ConnectionFailed(SetupFailureReason.Unreachable);
 
     private SetupCheckView _answering = Reading;
 
@@ -81,11 +78,26 @@ public sealed class SetupReadingHoldTests : IDisposable
         var (hold, scopes) = Holding();
         await hold.ReadAsync(scopes, TestCt);
 
-        Assert.True(hold.ConnectionFailedAt(StoredAddress));
-        Assert.False(hold.ConnectionFailedAt("http://elsewhere:6969/"));
+        Assert.True(hold.UnreachableAt(StoredAddress));
+        Assert.False(hold.UnreachableAt("http://elsewhere:6969/"));
 
         _clock.Advance(TimeSpan.FromSeconds(11));
-        Assert.False(hold.ConnectionFailedAt(StoredAddress));
+        Assert.False(hold.UnreachableAt(StoredAddress));
+    }
+
+    // The instance answered, so only a saved setting changes the reading, and every save drops it.
+    [Fact]
+    public async Task AReadingWhoseKeyWasTurnedDownIsHeldForAMinuteAndIsNotUnreachable()
+    {
+        _answering = ConnectionFailed(SetupFailureReason.KeyRejected);
+        var (hold, scopes) = Holding();
+
+        await hold.ReadAsync(scopes, TestCt);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await hold.ReadAsync(scopes, TestCt);
+
+        Assert.Equal(1, _checks);
+        Assert.False(hold.UnreachableAt(StoredAddress));
     }
 
     [Fact]
@@ -94,7 +106,7 @@ public sealed class SetupReadingHoldTests : IDisposable
         var (hold, scopes) = Holding();
         await hold.ReadAsync(scopes, TestCt);
 
-        Assert.False(hold.ConnectionFailedAt(StoredAddress));
+        Assert.False(hold.UnreachableAt(StoredAddress));
     }
 
     // A saved address misses the held reading at once rather than after its lifetime, so a reading
@@ -207,4 +219,10 @@ public sealed class SetupReadingHoldTests : IDisposable
             _clock);
         return (hold, services.GetRequiredService<IServiceScopeFactory>());
     }
+
+    private static SetupCheckView ConnectionFailed(SetupFailureReason reason)
+        => new(
+            false,
+            DateTimeOffset.UnixEpoch,
+            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, reason, null)]);
 }

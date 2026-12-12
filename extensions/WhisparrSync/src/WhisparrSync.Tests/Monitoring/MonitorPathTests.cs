@@ -448,12 +448,10 @@ public sealed class MonitorPathTests
     }
 
     [Fact]
-    public async Task AMountReadWhileTheHeldSetupReadingSaysTheConnectionFailedSendsNothing()
+    public async Task AMountReadWhileTheHeldSetupReadingSaysWhisparrIsUnreachableSendsNothing()
     {
-        await using var host = await MonitorHost.CreateAsync(setup: new SetupCheckView(
-            false,
-            DateTimeOffset.UnixEpoch,
-            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, null, null)]));
+        await using var host = await MonitorHost.CreateAsync(
+            setup: ConnectionFailed(SetupFailureReason.Unreachable));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
         await host.Http.GetAsync(host.SetupRoute, TestContext.Current.CancellationToken);
 
@@ -461,6 +459,24 @@ public sealed class MonitorPathTests
 
         Assert.Equal(MonitorRefusalKind.DidNotReachWhisparr, view.Refusal);
         Assert.Empty(host.Client.Verbs);
+    }
+
+    // A turned-down key is an instance that answered, so the read is sent and reports what it gets.
+    [Fact]
+    public async Task AMountReadWhileTheHeldSetupReadingSaysTheKeyWasTurnedDownAsksWhisparr()
+    {
+        await using var host = await MonitorHost.CreateAsync(
+            setup: ConnectionFailed(SetupFailureReason.KeyRejected));
+        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        await host.Http.GetAsync(host.SetupRoute, TestContext.Current.CancellationToken);
+
+        var view = await host.ReadMonitoringAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
+        Assert.Equal(
+            [nameof(IWhisparrClient.ReadMetadataSourceAsync), nameof(IWhisparrClient.ReadStudioAsync)],
+            host.Client.Verbs);
     }
 
     [Fact]
@@ -723,4 +739,10 @@ public sealed class MonitorPathTests
     }
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    private static SetupCheckView ConnectionFailed(SetupFailureReason reason)
+        => new(
+            false,
+            DateTimeOffset.UnixEpoch,
+            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, reason, null)]);
 }

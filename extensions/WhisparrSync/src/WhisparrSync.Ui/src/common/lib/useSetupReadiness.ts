@@ -14,14 +14,18 @@ import { ProblemError } from "./wireErrors";
 /**
  * Why a control that changes Whisparr is unavailable, or null once every setup check passed.
  *
- * Read again while the connection check fails or the read itself failed, so the reason clears once
- * Whisparr is back.
+ * Read again while the connection check finds Whisparr unreachable or the read itself failed, so
+ * the reason clears once Whisparr is back. A rejected key or a missing address changes only when
+ * the reader saves the settings, so neither is read again.
  */
 export function useSetupReadiness(): string | null {
   const reconnectPoll = useReconnectPoll<SetupCheckView>(
     (state) =>
       state.status === "error" ||
-      (state.data?.items.some((item) => item.kind === "connection" && item.state === "failed") ??
+      (state.data?.items.some(
+        (item) =>
+          item.kind === "connection" && item.state === "failed" && item.reason === "unreachable",
+      ) ??
         false),
   );
   const query = useQuery({ ...whisparrSyncGetSetupCheckOptions(), refetchInterval: reconnectPoll });

@@ -638,6 +638,32 @@ test("a setup reading whose connection check failed is read again until it passe
   }
 });
 
+test("a setup reading whose key was turned down is not read again", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const rejected = setupFailing({
+      kind: "connection",
+      subject: null,
+      reason: "keyRejected",
+      agreement: null,
+    });
+    render(
+      withQueryClient(
+        <WhisparrStudioActions studio={{ id: 1 }} />,
+        createSetupQueryClient(rejected),
+      ),
+    );
+    await openMenu(user);
+
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(callsTo("GET", "setup")).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("a read back that fails keeps the state it had on screen", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));

@@ -15,15 +15,16 @@ internal delegate Task<SetupReading> SetupChecking(IServiceProvider services, Ca
 /// reads drops it. A reading that was in flight while one was dropped is answered to its caller and
 /// not held, because it may describe the settings from before the drop.
 /// <para>
-/// A reading whose connection check failed is held for a shorter time. The instance coming back
-/// writes no setting, so nothing drops that reading, and every open page reads it until it expires.
+/// A reading whose connection check found the instance unreachable is held for a shorter time. The
+/// instance coming back writes no setting, so nothing drops that reading, and every open page reads
+/// it until it expires.
 /// </para>
 /// </remarks>
 internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
 
-    internal static readonly TimeSpan FailedConnectionLifetime = TimeSpan.FromSeconds(10);
+    internal static readonly TimeSpan UnreachableLifetime = TimeSpan.FromSeconds(10);
 
     private Held? _held;
     private int _generation;
@@ -40,14 +41,14 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
     }
 
     /// <summary>
-    /// Whether the held reading of <paramref name="address"/> says the connection check failed.
+    /// Whether the held reading of <paramref name="address"/> says the instance was unreachable.
     /// </summary>
     /// <remarks>Takes no reading and sends nothing: false where no live reading of that address is held.</remarks>
-    public bool ConnectionFailedAt(string address)
+    public bool UnreachableAt(string address)
         => Volatile.Read(ref _held) is { } held
             && IsLive(held)
             && ConnectionTester.IsSameAddress(held.Reading.Address, address)
-            && ConnectionFailedIn(held.Reading.View);
+            && UnreachableIn(held.Reading.View);
 
     public void Drop()
     {
@@ -83,11 +84,14 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
 
     private bool IsLive(Held held)
         => clock.GetUtcNow() - held.At
-            < (ConnectionFailedIn(held.Reading.View) ? FailedConnectionLifetime : Lifetime);
+            < (UnreachableIn(held.Reading.View) ? UnreachableLifetime : Lifetime);
 
-    private static bool ConnectionFailedIn(SetupCheckView view)
+    // A rejected key or an address that is not Whisparr is an instance that answered, which only a
+    // saved setting changes, and every save drops the reading.
+    private static bool UnreachableIn(SetupCheckView view)
         => view.Items.Any(item => item.Kind is SetupCheckKind.Connection
-            && item.State is SetupCheckState.Failed);
+            && item.State is SetupCheckState.Failed
+            && item.Reason is SetupFailureReason.Unreachable);
 
     private sealed record Held(SetupReading Reading, DateTimeOffset At);
 }
