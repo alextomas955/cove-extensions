@@ -117,6 +117,9 @@ public enum SceneBatchVerb
 
     /// <summary>Put each scene on the instance's own exclusion list.</summary>
     Exclude,
+
+    /// <summary>Take each scene off the instance's own exclusion list.</summary>
+    RemoveExclusion,
 }
 
 /// <summary>What a caller may say when it asks for a selection of scenes to be acted on.</summary>

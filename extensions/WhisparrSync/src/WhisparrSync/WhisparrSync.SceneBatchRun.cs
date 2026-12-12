@@ -93,6 +93,9 @@ public sealed partial class WhisparrSync
                 SceneBatchVerb.Exclude => await ExcludeSceneResolvedAsync(
                     coveId, resolved, whisparr, sceneCards, sceneCt)
                     .ConfigureAwait(false),
+                SceneBatchVerb.RemoveExclusion => await RemoveSceneExclusionResolvedAsync(
+                    coveId, resolved, whisparr, sceneCards, sceneCt)
+                    .ConfigureAwait(false),
                 _ => throw new InvalidOperationException(
                     $"{verb} is not a verb the scene selection carries."),
             };

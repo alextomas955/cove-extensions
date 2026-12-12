@@ -62,6 +62,9 @@ export const UNMONITOR_KEEPS_MONITORED_SCENES =
 
 export const MENU_EXCLUDE = "Exclude";
 
+/** The undo of {@link MENU_EXCLUDE}. */
+export const MENU_REMOVE_EXCLUSION = "Remove exclusion";
+
 /** The scene tab's monitor control, while the instance is not monitoring the scene. */
 export const MONITOR_IN_WHISPARR = "Monitor in Whisparr";
 
@@ -704,7 +707,7 @@ export function missingSearchConfirmation(count: number): string {
 export function sceneExcludeConfirmation(count: number): string {
   return [
     ...entitiesCovered(count, "scene"),
-    `Whisparr will not add an excluded scene again, even for a studio or performer it monitors. To undo it, open the scene's Whisparr tab and choose ${SCENE_REMOVE_EXCLUSION}.`,
+    `Whisparr will not add an excluded scene again, even for a studio or performer it monitors. To undo it, select the scenes again and choose ${MENU_REMOVE_EXCLUSION}.`,
   ].join(" ");
 }
 

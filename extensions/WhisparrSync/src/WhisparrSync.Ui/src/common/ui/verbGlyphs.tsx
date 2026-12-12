@@ -11,7 +11,7 @@
  *
  * A scope is here too, because choosing one carries the monitor gesture out.
  */
-import { CalendarClock, FileCheck2, Library, Plus, RefreshCw, Search } from "lucide-react";
+import { CalendarClock, FileCheck2, Library, Plus, RefreshCw, Search, Undo2 } from "lucide-react";
 
 import type { RowIcon } from "./ChoiceOverlay";
 import { GLYPH } from "./StateGlyph";
@@ -24,6 +24,7 @@ export type WhisparrVerb =
   | "unmonitor"
   | "search"
   | "exclude"
+  | "removeExclusion"
   | "refresh"
   | "reflectOwned"
   | "monitorNewReleases"
@@ -53,6 +54,7 @@ export const VERB_GLYPH: Record<WhisparrVerb, RowIcon> = {
   unmonitor: stateMark("unmonitored"),
   search: decorative(Search),
   exclude: stateMark("excluded"),
+  removeExclusion: decorative(Undo2),
   refresh: decorative(RefreshCw),
   reflectOwned: decorative(FileCheck2),
   monitorNewReleases: decorative(CalendarClock),

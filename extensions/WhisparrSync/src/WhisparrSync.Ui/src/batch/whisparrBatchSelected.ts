@@ -3,7 +3,7 @@
  * scenes, then hands the whole selection to one background run.
  *
  * The choice is an imperatively mounted overlay because a selection-bar handler owns no React
- * tree, and a confirm dialog answers yes or no where this needs one of five verbs.
+ * tree, and a confirm dialog answers yes or no where this needs one of six verbs.
  *
  * Leaving without choosing, and every refusal, answer the cancelled result, which suppresses the
  * host's own toast.
@@ -16,6 +16,7 @@ import {
   MENU_ADD,
   MENU_EXCLUDE,
   MENU_MONITOR,
+  MENU_REMOVE_EXCLUSION,
   MENU_UNMONITOR,
   SCENE_SEARCH,
   sceneExcludeConfirmation,
@@ -34,8 +35,8 @@ import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 // singular.
 const VIDEOS_SELECTION_TYPE = "video";
 
-// The order is the invariant: safest first, the only row that can download fourth, and the row that
-// changes what Whisparr accepts in future last.
+// The order is the invariant: safest first, the only row that can download fourth, and the two rows
+// that change what Whisparr accepts in future last, the undo after the verb it undoes.
 const ROWS = (
   [
     { label: MENU_ADD, verb: "add" },
@@ -43,10 +44,12 @@ const ROWS = (
     { label: MENU_UNMONITOR, verb: "unmonitor" },
     { label: SCENE_SEARCH, verb: "search" },
     { label: MENU_EXCLUDE, verb: "exclude" },
+    { label: MENU_REMOVE_EXCLUSION, verb: "removeExclusion" },
   ] as const
 ).map((row) => ({ ...row, key: row.verb, icon: VERB_GLYPH[row.verb] }));
 
-// Search downloads, and an exclusion is removed one scene at a time, so both are confirmed.
+// Search downloads and an exclusion changes what Whisparr accepts, so both are confirmed. Removing
+// an exclusion is the undo, so it is not.
 const CONFIRMATION: Partial<Record<(typeof ROWS)[number]["verb"], (count: number) => string>> = {
   search: sceneSearchConfirmation,
   exclude: sceneExcludeConfirmation,

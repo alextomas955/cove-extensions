@@ -62,6 +62,7 @@ const {
   MENU_ADD,
   MENU_EXCLUDE,
   MENU_MONITOR,
+  MENU_REMOVE_EXCLUSION,
   MENU_UNMONITOR,
   SCENE_SEARCH,
   selectionMenuHeader,
@@ -141,7 +142,7 @@ test("an empty selection answers cancelled and opens nothing", async () => {
   expect(batchPosts()).toEqual([]);
 });
 
-test("offers the five rows in their fixed order, headed by the count", async () => {
+test("offers the six rows in their fixed order, headed by the count", async () => {
   const { running } = await open("video", [1, 2]);
 
   expect(labels()).toEqual([
@@ -150,6 +151,7 @@ test("offers the five rows in their fixed order, headed by the count", async () 
     MENU_UNMONITOR,
     SCENE_SEARCH,
     MENU_EXCLUDE,
+    MENU_REMOVE_EXCLUSION,
     BULK_CANCEL,
   ]);
   expect(screen.getByRole("menu", { name: selectionMenuHeader(2) })).toBeDefined();
@@ -178,6 +180,17 @@ test("a chosen row posts once, in the spelling the route binds", async () => {
   expect(opened).toBe(1);
 });
 
+test("Remove exclusion is the undo, so it posts on the first press with no confirmation", async () => {
+  const { running } = await open("video", [7, 8]);
+  await press("Remove exclusion");
+
+  await expect(running).resolves.toEqual({});
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(batchPosts().map((call) => call.body)).toEqual([
+    { entityType: "video", verb: "removeExclusion", coveIds: [7, 8] },
+  ]);
+});
+
 test.each([
   {
     label: "Search now",
@@ -189,7 +202,7 @@ test.each([
     label: "Exclude",
     verb: "exclude",
     states:
-      "This covers 2 scenes. Whisparr will not add an excluded scene again, even for a studio or performer it monitors. To undo it, open the scene's Whisparr tab and choose Remove exclusion.",
+      "This covers 2 scenes. Whisparr will not add an excluded scene again, even for a studio or performer it monitors. To undo it, select the scenes again and choose Remove exclusion.",
   },
 ])("$label is confirmed with what it does before it posts", async ({ label, verb, states }) => {
   const declined = await open("video", [7, 8]);

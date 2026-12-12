@@ -50,8 +50,15 @@ import { cardToggles, chooserPanel, hostJobs, selectFirstCards, visit } from "..
 // the same constant would be asserting that a string equals itself.
 const BATCH_BUTTON_LABEL = "Whisparr";
 
-// The five rows in the order they are promised in. Transcribed the same way.
-const BATCH_ROW_LABELS = ["Add", "Monitor", "Unmonitor", "Search now", "Exclude"];
+// The six rows in the order they are promised in. Transcribed the same way.
+const BATCH_ROW_LABELS = [
+  "Add",
+  "Monitor",
+  "Unmonitor",
+  "Search now",
+  "Exclude",
+  "Remove exclusion",
+];
 const MONITOR = BATCH_ROW_LABELS[1];
 const SEARCH = BATCH_ROW_LABELS[3];
 const BULK_CANCEL = "Cancel";
@@ -156,7 +163,7 @@ async function monitoredOnInstance(api, remoteId) {
 }
 
 test.describe("scene batch", () => {
-  test("five rows in one fixed order, one background run, and a refusal that keeps the selection", async ({
+  test("six rows in one fixed order, one background run, and a refusal that keeps the selection", async ({
     page,
     baseUrl,
     connected,
@@ -217,7 +224,7 @@ test.describe("scene batch", () => {
       .evaluateAll((rows) => rows.map((row) => row.textContent?.trim()));
     expect(
       offered,
-      "the overlay does not offer the five rows in the order it promises: safest first, the only row that can download fourth, and the row that changes what Whisparr accepts in future last",
+      "the overlay does not offer the six rows in the order it promises: safest first, the only row that can download fourth, and the two rows that change what Whisparr accepts in future last",
     ).toEqual([...BATCH_ROW_LABELS, BULK_CANCEL]);
 
     // One glyph and one name per row, and no paragraph anywhere inside the panel.
