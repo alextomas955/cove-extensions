@@ -121,9 +121,10 @@ public sealed class MonitorBodyPinTests
     }
 
     // Measured on the pinned build from the entity read before and after a flip carrying the id
-    // array and the flag: the flag is the only difference. The flip sent now also names
-    // whisparrMonitorNewItems, which the editor applies the same way, and still names no profile,
-    // root folder, tags or date gate.
+    // array and the flag: the flag is the only difference. That measurement covers a flip naming
+    // only the flag. The flip sent now also names whisparrMonitorNewItems, which no fixture measures:
+    // the editor's source applies that member when present, as it does the flag. The flip still
+    // names no profile, root folder, tags or date gate.
     [Fact]
     public void TheEditorLeavesEveryFieldTheRequestDoesNotName()
     {
