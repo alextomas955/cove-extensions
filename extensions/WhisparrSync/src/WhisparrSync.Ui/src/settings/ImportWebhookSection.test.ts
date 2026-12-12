@@ -26,6 +26,7 @@ const REGISTERED: CallbackView = {
 const NOT_CHECKED: CallbackView = { ...REGISTERED, status: "notCheckedYet" };
 
 function section(overrides: {
+  address?: string;
   view?: CallbackView | null;
   readFailed?: boolean;
   sharedReason?: string;
@@ -33,7 +34,7 @@ function section(overrides: {
   return createElement(ImportWebhookSection, {
     view: overrides.view === undefined ? REGISTERED : overrides.view,
     readFailed: overrides.readFailed ?? false,
-    address: REGISTERED.copyableAddress,
+    address: overrides.address ?? REGISTERED.copyableAddress,
     registering: false,
     registerError: null,
     copyResult: { status: "idle" },
@@ -119,4 +120,18 @@ test("the shared reason takes the registration out without repeating itself besi
   expect(stated, "the section states the shared reason somewhere other than on a control").toBe(
     refused.length,
   );
+});
+
+test("a callback address on localhost is warned about and can still be registered", () => {
+  const { container: host } = render(
+    section({ address: "http://localhost:5073/api/extensions/whisparrsync/callback" }),
+  );
+
+  expect(within(host).getByRole("note").textContent).toBe(
+    "This address points at this machine. A Whisparr in a container cannot reach it there. Use the name Whisparr reaches Cove at, such as host.docker.internal.",
+  );
+  const register = within(host)
+    .getAllByRole<HTMLButtonElement>("button")
+    .find((button) => button.textContent.startsWith(WEBHOOK_REGISTER));
+  expect(register?.disabled).toBe(false);
 });

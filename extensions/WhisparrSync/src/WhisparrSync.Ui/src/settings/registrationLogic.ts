@@ -73,6 +73,21 @@ export function registerRefusal(input: {
 }
 
 /**
+ * Whether `address` names this machine by `localhost` or a loopback address.
+ *
+ * An address that does not parse names no host, and reads as false.
+ */
+export function callbackAddressIsLocal(address: string): boolean {
+  let host: string;
+  try {
+    host = new URL(address.trim()).hostname;
+  } catch {
+    return false;
+  }
+  return host === "localhost" || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host);
+}
+
+/**
  * Whether the standing note about the secret's place is shown.
  *
  * Keyed on where a delivery carried its secret. A hand-pasted address carries it in the address.

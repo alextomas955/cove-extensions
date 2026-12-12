@@ -168,6 +168,10 @@ Correct the address when Whisparr reaches Cove somewhere other than you do - a d
 inside a container network, or Cove behind a reverse proxy on a subpath. Your correction is stored
 when you register, so it survives a page refresh.
 
+When the address points at `localhost` or `127.0.0.1`, the page warns you: a Whisparr in a container
+cannot reach Cove there. You can still register it, because a Whisparr on the same machine outside a
+container does reach it.
+
 The address shown carries the callback secret, because that is the form you would paste into Whisparr
 by hand. The address **Register in Whisparr** writes carries no secret at all: the secret goes in a
 request header.

@@ -241,6 +241,13 @@ export function callbackLastImportSentence(when: string): string {
 export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
   "Registering may sign you out: Whisparr's check call arrives from another machine, which switches sign-in on. Set a password under Security & Access first.";
 
+/**
+ * The callback address names this machine. Said as a warning rather than a refusal: a Whisparr on
+ * the same machine outside a container does reach it.
+ */
+export const CALLBACK_ADDRESS_IS_LOCAL =
+  "This address points at this machine. A Whisparr in a container cannot reach it there. Use the name Whisparr reaches Cove at, such as host.docker.internal.";
+
 /** Why the register control cannot be pressed while the one already asked for is unanswered. */
 export const REGISTRATION_IS_STILL_RUNNING = "This registration is still running.";
 
