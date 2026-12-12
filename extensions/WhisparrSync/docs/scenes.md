@@ -104,10 +104,9 @@ While a scene is excluded, Add, Monitor and Search now are unavailable and say w
 itself would still act on an excluded scene, so Cove refuses these three for it, on the tab and in a
 selection.
 
-**An exclusion Cove creates carries the scene's identifier as its name.** In your Whisparr's own
-exclusion list the row reads `Scene <identifier>` rather than the scene's title. The row is correct
-and removing it works; only the name it displays is the identifier. Cove holds no title at that
-point that it could send instead.
+**An exclusion Cove creates carries the scene's title from Cove.** In your Whisparr's own exclusion
+list the row reads the title the video has in Cove. A video with no title in Cove reads
+`Scene <identifier>` there instead.
 
 ## Why a control is unavailable
 

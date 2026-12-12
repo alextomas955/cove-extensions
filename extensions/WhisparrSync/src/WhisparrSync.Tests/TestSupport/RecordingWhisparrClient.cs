@@ -19,6 +19,8 @@ public sealed record ActingCall(string Verb, Uri BaseAddress, string ApiKey)
 
     public string? ForeignId { get; init; }
 
+    public string? Title { get; init; }
+
     public int? EntityId { get; init; }
 
     public IReadOnlyList<int>? EntityIds { get; init; }
@@ -293,8 +295,10 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
             Monitored = monitored,
         });
 
-    public Task<WhisparrResponse> AddSceneExclusionAsync(string foreignId, CancellationToken ct)
-        => RecordActing(Call(nameof(AddSceneExclusionAsync)) with { ForeignId = foreignId });
+    public Task<WhisparrResponse> AddSceneExclusionAsync(
+        string foreignId, string? title, CancellationToken ct)
+        => RecordActing(
+            Call(nameof(AddSceneExclusionAsync)) with { ForeignId = foreignId, Title = title });
 
     public Task<WhisparrResponse> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
         => RecordActing(Call(nameof(RemoveSceneExclusionAsync)) with { EntityId = exclusionId });

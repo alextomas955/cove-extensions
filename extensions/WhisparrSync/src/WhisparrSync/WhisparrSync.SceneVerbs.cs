@@ -200,9 +200,12 @@ public sealed partial class WhisparrSync
             return Took();
         }
 
+        var title = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false);
+
         var excluded = await ContainedAsync(
             () => ground.Resolved.Target.Instance.AddSceneExclusionAsync(
                 ground.Resolved.RemoteId,
+                title,
                 ct),
             ground.Resolved.Target,
             log,

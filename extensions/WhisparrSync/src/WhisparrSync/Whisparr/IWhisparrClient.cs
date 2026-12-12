@@ -291,12 +291,17 @@ public interface IWhisparrClient
     /// </remarks>
     Task<SceneExclusionLookup> FindSceneExclusionAsync(string foreignId, CancellationToken ct);
 
-    /// <summary>Excludes the scene <paramref name="foreignId"/> names.</summary>
+    /// <summary>
+    /// Excludes the scene <paramref name="foreignId"/> names, under <paramref name="title"/> in the
+    /// instance's exclusion list.
+    /// </summary>
     /// <remarks>
     /// Governs what a later catalogue addition takes and retracts nothing the instance already
-    /// holds. Sent once, like every acting request, and it issues no search.
+    /// holds. Sent once, like every acting request, and it issues no search. A blank title names the
+    /// row by the identifier.
     /// </remarks>
-    Task<WhisparrResponse> AddSceneExclusionAsync(string foreignId, CancellationToken ct);
+    Task<WhisparrResponse> AddSceneExclusionAsync(
+        string foreignId, string? title, CancellationToken ct);
 
     /// <summary>Removes the exclusion <paramref name="exclusionId"/> names.</summary>
     /// <remarks>

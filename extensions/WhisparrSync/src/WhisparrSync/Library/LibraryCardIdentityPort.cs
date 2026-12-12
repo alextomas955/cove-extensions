@@ -60,6 +60,10 @@ public interface ILibraryCardIdentityPort
     /// </remarks>
     Task<SceneCardIdentity> ResolveOneAsync(
         int coveId, MetadataSource source, CancellationToken ct);
+
+    /// <summary>The title the library gives the scene <paramref name="coveId"/>, or null.</summary>
+    /// <remarks>Null where the library holds no title for it, or no such scene.</remarks>
+    Task<string?> TitleOfAsync(int coveId, CancellationToken ct);
 }
 
 // Binds the base DbContext: this extension compiles against the host's entity assembly but not
@@ -113,6 +117,13 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
             ? SceneCardIdentity.At(carried[0])
             : SceneCardIdentity.Ambiguous;
     }
+
+    public Task<string?> TitleOfAsync(int coveId, CancellationToken ct)
+        => db.Set<Video>()
+            .AsNoTracking()
+            .Where(video => video.Id == coveId)
+            .Select(video => video.Title)
+            .FirstOrDefaultAsync(ct);
 
     // The distinct identifiers each video carries in the namespace, so a caller can tell a video
     // named by nothing from one named by several.

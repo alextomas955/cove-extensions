@@ -137,19 +137,31 @@ public sealed class NonGrabbingBodyTests
     [Fact]
     public void TheSceneExclusionBodyCarriesTheForeignIdAMovieTitleAndTheSceneType()
     {
-        var body = ComposedBody.Of(WhisparrBodyProjector.SceneExclusion("9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b"));
+        var body = ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(
+            "9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b", "Poolside Afternoon"));
 
         Assert.Equal(
             ["foreignId", "movieTitle", "type"], body.Select(member => member.Key).Order().ToList());
         Assert.Equal(
             "9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b", body["foreignId"]!.GetValue<string>());
-        Assert.False(string.IsNullOrWhiteSpace(body["movieTitle"]!.GetValue<string>()));
-        Assert.Contains(
-            "9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b", body["movieTitle"]!.GetValue<string>());
+        Assert.Equal("Poolside Afternoon", body["movieTitle"]!.GetValue<string>());
         Assert.Equal("scene", body["type"]!.GetValue<string>());
         Assert.All(
             ComposedAdds.EverySuppressionSpelling,
             path => Assert.Null(ComposedAdds.At(body, path)));
+    }
+
+    // The instance refuses a blank title, so a scene the library gives no title is still excluded.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void ASceneWithNoTitleIsNamedByItsIdentifierInTheExclusionList(string? title)
+    {
+        var body = ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(
+            "9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b", title));
+
+        Assert.Equal(
+            "Scene 9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b", body["movieTitle"]!.GetValue<string>());
     }
 
     // Every index rather than the last: a grab issued before the add would be just as acquiring.
