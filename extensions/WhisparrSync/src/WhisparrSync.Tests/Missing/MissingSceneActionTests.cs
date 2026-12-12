@@ -19,6 +19,9 @@ public sealed class MissingSceneActionTests
     private static string MonitorVerb(string providerSceneId)
         => $"missing/{providerSceneId}/monitor";
 
+    private static string UnmonitorVerb(string providerSceneId)
+        => $"missing/{providerSceneId}/unmonitor";
+
     private static string SearchVerb(string providerSceneId)
         => $"missing/{providerSceneId}/search";
 
@@ -121,6 +124,47 @@ public sealed class MissingSceneActionTests
         Assert.DoesNotContain(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
+    }
+
+    [Fact]
+    public async Task TheUnmonitorVerbFlipsTheHeldRowOffAndRegistersNothing()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(
+                SceneId, monitored: true, instanceSceneId: SceneOnTheInstance)];
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var result = await ReadResultAsync(
+            await host.PostRawAsync("studio", studioId, UnmonitorVerb(SceneId), "{}"));
+
+        Assert.Equal(MissingSceneActionRefusal.None, result.Refusal);
+        Assert.Equal(MissingSceneState.Unmonitored, result.State);
+
+        var flipped = Assert.Single(host.Client.Acting);
+        Assert.Equal(nameof(IWhisparrClient.SetSceneMonitoredAsync), flipped.Verb);
+        Assert.Equal(SceneOnTheInstance, flipped.EntityId);
+        Assert.False(flipped.Monitored);
+    }
+
+    // Unmonitoring a scene Whisparr holds no row for has nothing to change, and an add would create
+    // the very entry the reader is turning away.
+    [Fact]
+    public async Task UnmonitoringASceneTheCatalogueNamesNoRowForSendsNothingAndAnswersNotAdded()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(SceneId)];
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var result = await ReadResultAsync(
+            await host.PostRawAsync("studio", studioId, UnmonitorVerb(SceneId), "{}"));
+
+        Assert.Equal(MissingSceneActionRefusal.None, result.Refusal);
+        Assert.Equal(MissingSceneState.NotAdded, result.State);
+        Assert.Empty(host.Client.Acting);
     }
 
     [Fact]
@@ -563,8 +607,9 @@ public sealed class MissingSceneActionTests
 
     [Theory]
     [InlineData("monitor")]
+    [InlineData("unmonitor")]
     [InlineData("search")]
-    public async Task NeitherPerSceneVerbIsReachableBelowTheConfigureTier(string verb)
+    public async Task NoPerSceneVerbIsReachableBelowTheConfigureTier(string verb)
     {
         await using var host = await MonitorHost.CreateAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));

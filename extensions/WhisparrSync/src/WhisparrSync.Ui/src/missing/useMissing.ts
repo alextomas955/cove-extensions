@@ -14,6 +14,7 @@ import {
   whisparrSyncMonitorMissingSelection,
   whisparrSyncSearchMissingScene,
   whisparrSyncTrackMissingEntry,
+  whisparrSyncUnmonitorMissingScene,
   type MissingBulkEnqueued,
   type MissingBulkVerb,
   type MissingEntryMode,
@@ -71,7 +72,8 @@ export interface Missing {
   readonly refresh: () => void;
   /**
    * Presses one card's verb. `monitor` marks the scene wanted in Whisparr and acquires nothing;
-   * `search` asks Whisparr to look for it, the one verb on this surface that downloads.
+   * `unmonitor` stops Whisparr wanting it; `search` asks Whisparr to look for it, the one verb on
+   * this surface that downloads.
    */
   readonly pressCard: (verb: CardVerb, providerSceneId: string) => void;
   /**
@@ -121,10 +123,11 @@ function narrowingOf(q: string, filters: string): Narrowing {
   };
 }
 
-// The two verbs are separate routes rather than one route taking a flag, so which of them can
+// The verbs are separate routes rather than one route taking a flag, so which of them can
 // make an instance download is a fact about the address.
 const CARD_VERBS = {
   monitor: whisparrSyncMonitorMissingScene,
+  unmonitor: whisparrSyncUnmonitorMissingScene,
   search: whisparrSyncSearchMissingScene,
 } satisfies Record<CardVerb, unknown>;
 

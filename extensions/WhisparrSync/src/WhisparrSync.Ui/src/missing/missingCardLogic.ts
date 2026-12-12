@@ -35,7 +35,7 @@ export interface CardRows {
   readonly counts: string | null;
 }
 
-export type CardVerb = "monitor" | "search";
+export type CardVerb = "monitor" | "unmonitor" | "search";
 
 /**
  * What one card's action row is doing, and what its last press produced. No answer and a refusal
@@ -97,6 +97,21 @@ export function cardActionLine(action: CardActionState): CardLine | null {
     return LINE_FOR[action.refusal];
   }
   return action.searchSent ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "muted" } : null;
+}
+
+/**
+ * Which way the card's monitoring control acts: Unmonitor on a scene Whisparr monitors, Monitor on
+ * any other. A press still in the air keeps its own verb, so the control does not flip to the
+ * opposite one before Whisparr has answered.
+ *
+ * @param displayed the state the card's pill draws
+ */
+export function monitorToggleVerb(
+  displayed: MissingSceneState,
+  action: CardActionState,
+): "monitor" | "unmonitor" {
+  if (action.inFlight === "monitor" || action.inFlight === "unmonitor") return action.inFlight;
+  return displayed === "monitored" ? "unmonitor" : "monitor";
 }
 
 /** The optimistic value while a press is unsettled, and the answered state otherwise. */

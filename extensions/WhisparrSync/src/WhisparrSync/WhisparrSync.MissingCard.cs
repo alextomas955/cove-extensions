@@ -11,7 +11,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
@@ -27,6 +26,16 @@ public sealed partial class WhisparrSync
              MissingEntryAccess entry, CancellationToken ct)
                 => MonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
             .WithName("WhisparrSyncMonitorMissingScene")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
+
+        endpoints.MapPost(MissingSceneUnmonitorRoute,
+            ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
+             [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
+             MissingEntryAccess entry, CancellationToken ct)
+                => UnmonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
+            .WithName("WhisparrSyncUnmonitorMissingScene")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
             .RequiresSetup();
@@ -55,7 +64,7 @@ public sealed partial class WhisparrSync
     {
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
-        var (identities, cache, work) = entry;
+        var (_, cache, work) = entry;
         var (_, scopes) = work;
 
         var log = whisparr.Log;
@@ -86,8 +95,8 @@ public sealed partial class WhisparrSync
         // row. Composing an add for it would ask the instance to create what it has, which it turns
         // down.
         if (await MarkHeldSceneRowAsync(
-                new OwnedSceneAddress(owning, coveId, providerSceneId),
-                target, source, identities, cache, log, ct).ConfigureAwait(false) is { } marked)
+                new OwnedSceneAddress(owning, coveId, providerSceneId), monitored: true,
+                target, source, entry, log, ct).ConfigureAwait(false) is { } marked)
         {
             return TypedResults.Ok(marked);
         }
@@ -129,6 +138,49 @@ public sealed partial class WhisparrSync
                 : NothingWasSent(MissingSceneActionRefusal.InstanceRefused));
     }
 
+    // Stops the instance wanting one catalogue scene. Only a row the instance holds can be
+    // unmonitored, so a scene it holds no row for is answered as not added and nothing is sent.
+    internal static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
+        UnmonitorMissingSceneAsync(
+            MissingSceneRoute scene,
+            ICurrentPrincipalAccessor principal,
+            IAuthorizationService authz,
+            WhisparrAccess whisparr,
+            MissingEntryAccess entry,
+            CancellationToken ct)
+    {
+        var (kind, coveId, providerSceneId) = scene;
+        var route = new EntityRoute(kind, coveId);
+
+        if (!HasConfigurePermission(principal))
+        {
+            return new ForbiddenProblem();
+        }
+
+        if (!TryReadEntity(route, out var owning) || !IsBoundedSceneId(providerSceneId))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        if (!await CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
+        {
+            return new ForbiddenProblem();
+        }
+
+        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
+            is not { Source: { } source } target)
+        {
+            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
+        }
+
+        return TypedResults.Ok(
+            await MarkHeldSceneRowAsync(
+                    new OwnedSceneAddress(owning, coveId, providerSceneId), monitored: false,
+                    target, source, entry, whisparr.Log, ct).ConfigureAwait(false)
+                ?? new MissingSceneActionResult(
+                    MissingSceneState.NotAdded, MissingSceneActionRefusal.None));
+    }
+
     // Marks the row the instance already holds for this scene. The mark writes, so the row's id is
     // read from the instance as it stands now and not from the copy the tab was drawn from. That
     // copy can predate a row the instance gained since, and an add for that scene is turned down.
@@ -139,14 +191,15 @@ public sealed partial class WhisparrSync
     private static async Task<MissingSceneActionResult?>
         MarkHeldSceneRowAsync(
             OwnedSceneAddress scene,
+            bool monitored,
             MonitoringTarget target,
             MetadataSource source,
-            IEntityIdentityPort identities,
-            InstanceCatalogueCache cache,
+            MissingEntryAccess entry,
             ILogger log,
             CancellationToken ct)
     {
         var (owning, coveId, providerSceneId) = scene;
+        var (identities, cache, _) = entry;
 
         // An entity carrying no identifier in the instance's source has no catalogue to hold a row
         // in, so the add is what registers the scene.
@@ -179,7 +232,7 @@ public sealed partial class WhisparrSync
         var marked = await ContainedAsync(
             () => target.Instance.SetSceneMonitoredAsync(
                 row.InstanceSceneId,
-                monitored: true,
+                monitored,
                 ct),
             target,
             log,
@@ -193,10 +246,14 @@ public sealed partial class WhisparrSync
         // The flip is a write, so what the instance now holds is its own to state on the next read.
         cache.Forget();
 
-        return marked.Outcome() is MonitorRefusalKind.None
-            ? new MissingSceneActionResult(
-                MissingSceneState.Monitored, MissingSceneActionRefusal.None)
-            : NothingWasSent(MissingSceneActionRefusal.InstanceRefused);
+        if (marked.Outcome() is not MonitorRefusalKind.None)
+        {
+            return NothingWasSent(MissingSceneActionRefusal.InstanceRefused);
+        }
+
+        return new MissingSceneActionResult(
+            monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored,
+            MissingSceneActionRefusal.None);
     }
 
     // The one verb on this surface that can make an instance download. The command names the

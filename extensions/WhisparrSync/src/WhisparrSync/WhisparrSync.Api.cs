@@ -36,6 +36,8 @@ public sealed partial class WhisparrSync
         RouteBase + "/entity/{kind}/{coveId}/missing/monitor-all";
     private string MissingSceneMonitorRoute =>
         RouteBase + "/entity/{kind}/{coveId}/missing/{providerSceneId}/monitor";
+    private string MissingSceneUnmonitorRoute =>
+        RouteBase + "/entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor";
     private string MissingSceneSearchRoute =>
         RouteBase + "/entity/{kind}/{coveId}/missing/{providerSceneId}/search";
     private string SceneDetailRoute => RouteBase + "/scene/{coveId}";

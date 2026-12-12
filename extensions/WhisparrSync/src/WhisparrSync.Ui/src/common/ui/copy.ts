@@ -499,6 +499,23 @@ export function monitorSceneName(title: string): string {
   return `Monitor ${title} in Whisparr`;
 }
 
+/** The name of the card control that stops Whisparr monitoring one scene. */
+export function unmonitorSceneName(title: string): string {
+  return `Unmonitor ${title} in Whisparr`;
+}
+
+/**
+ * The visible labels on a card's controls. Each control's accessible name starts with its label and
+ * adds the scene's title, so two cards' controls are told apart.
+ */
+export const CARD_MONITOR = "Monitor";
+
+/** @see CARD_MONITOR */
+export const CARD_UNMONITOR = "Unmonitor";
+
+/** @see CARD_MONITOR */
+export const CARD_SEARCH = "Search";
+
 /** The name of the card control that asks Whisparr to look for one scene, under the same rule. */
 export function searchSceneName(title: string): string {
   return `Search Whisparr for ${title}`;

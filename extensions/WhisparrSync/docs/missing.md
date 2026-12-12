@@ -157,6 +157,9 @@ Every control on this tab that changes Whisparr is unavailable until every
 **Monitor** registers the scene in Whisparr and marks it wanted. It downloads nothing. Whisparr
 acquires what it wants on its own schedule.
 
+On a card that reads **Monitored**, the same button reads **Unmonitor**. It stops Whisparr wanting
+that scene. It deletes nothing and leaves the scene in Whisparr.
+
 **Search** asks Whisparr to look for that one scene and to download what it finds. **This is the
 only action on the tab that downloads.** It acts on that scene alone and on nothing else the entity
 monitors.

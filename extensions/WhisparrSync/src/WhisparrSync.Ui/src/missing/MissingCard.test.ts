@@ -45,6 +45,7 @@ function mountCard(
   props: {
     action?: CardActionState;
     onMonitor?: (providerSceneId: string) => void;
+    onUnmonitor?: (providerSceneId: string) => void;
     onSearch?: (providerSceneId: string) => void;
     selected?: boolean;
     setupReason?: string | null;
@@ -59,6 +60,7 @@ function mountCard(
       action: props.action ?? AT_REST,
       inARun: false,
       onMonitor: props.onMonitor ?? (() => undefined),
+      onUnmonitor: props.onUnmonitor ?? (() => undefined),
       onSearch: props.onSearch ?? (() => undefined),
       setupReason: props.setupReason ?? null,
     }),
@@ -70,11 +72,45 @@ function named(container: HTMLElement, name: string): HTMLButtonElement | null {
   return within(container).queryByRole<HTMLButtonElement>("button", { name });
 }
 
-test("each verb names itself and the scene it acts on", () => {
+test("each verb shows its word and names itself and the scene it acts on", () => {
   const container = mountCard();
 
-  expect(named(container, `Monitor ${TITLE} in Whisparr`)).not.toBeNull();
-  expect(named(container, `Search Whisparr for ${TITLE}`)).not.toBeNull();
+  expect(named(container, `Monitor ${TITLE} in Whisparr`)?.textContent).toBe("Monitor");
+  expect(named(container, `Search Whisparr for ${TITLE}`)?.textContent).toBe("Search");
+});
+
+test("a monitored scene offers Unmonitor in place of Monitor", async () => {
+  const unmonitored: string[] = [];
+  const monitored: string[] = [];
+  const container = mountCard(
+    { state: "monitored" },
+    { onUnmonitor: (id) => unmonitored.push(id), onMonitor: (id) => monitored.push(id) },
+  );
+
+  expect(named(container, `Monitor ${TITLE} in Whisparr`)).toBeNull();
+  const unmonitor = within(container).getByRole("button", {
+    name: `Unmonitor ${TITLE} in Whisparr`,
+  });
+  expect(unmonitor.textContent).toBe("Unmonitor");
+
+  await userEvent.click(unmonitor);
+  expect(unmonitored).toEqual([SCENE_ID]);
+  expect(monitored).toEqual([]);
+});
+
+// The pill already draws the claimed state, which would otherwise offer the opposite verb while
+// the first is still unanswered.
+test("an unmonitor in the air keeps its own control, waiting", () => {
+  const container = mountCard(
+    { state: "monitored" },
+    { action: { ...AT_REST, inFlight: "unmonitor", optimistic: "unmonitored" } },
+  );
+
+  const waiting = within(container).getByRole<HTMLButtonElement>("button", {
+    name: `Unmonitor ${TITLE} in Whisparr. Waiting for Whisparr to answer the last thing you asked for.`,
+  });
+  expect(waiting.disabled).toBe(true);
+  expect(named(container, `Monitor ${TITLE} in Whisparr`)).toBeNull();
 });
 
 test("pressing a verb names this card's scene to it, and leaves the other unpressed", async () => {

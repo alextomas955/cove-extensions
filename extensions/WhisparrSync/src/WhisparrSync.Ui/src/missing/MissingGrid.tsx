@@ -62,6 +62,7 @@ interface MissingGridCards {
   /** The run this browser started and is still waiting on, or null where none is. */
   readonly running: MissingRun | null;
   readonly onMonitor: (providerSceneId: string) => void;
+  readonly onUnmonitor: (providerSceneId: string) => void;
   readonly onSearch: (providerSceneId: string) => void;
   /** Why no card verb can be sent while a setup check fails, or null once every check passed. */
   readonly setupReason: string | null;
@@ -132,6 +133,7 @@ export function MissingGrid({
                 action={wiring.actions[card.providerSceneId]}
                 inARun={runCovers(wiring.running, card.providerSceneId)}
                 onMonitor={wiring.onMonitor}
+                onUnmonitor={wiring.onUnmonitor}
                 onSearch={wiring.onSearch}
                 setupReason={wiring.setupReason}
               />
