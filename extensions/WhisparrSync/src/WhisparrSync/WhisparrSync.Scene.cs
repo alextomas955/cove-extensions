@@ -12,6 +12,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 

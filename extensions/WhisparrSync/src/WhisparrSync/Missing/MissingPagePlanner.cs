@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Providers;
-using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;

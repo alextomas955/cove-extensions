@@ -1,8 +1,7 @@
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
-using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Scene;
+namespace WhisparrSync.Whisparr;
 
 // The scene tab and the Missing page both state a download beside facts read elsewhere, so a queue
 // that did not answer leaves those facts standing and states no download. A surface showing no
