@@ -20,6 +20,7 @@ import {
   SETUP_FAILURE,
   SETUP_IS_BEING_CHECKED,
   SETUP_READY,
+  SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
   SETUP_STATE_LABEL,
   SETUP_TITLE,
 } from "../common/ui/copy";
@@ -37,6 +38,7 @@ const PILL_FACE: Record<SetupCheckState, { variant: "green" | "red" | "gray"; gl
 function sentenceFor(item: SetupCheckItem): string | null {
   if (item.state === "notRun") return SETUP_CHECK_NOT_RUN;
   if (item.state === "passed" || item.reason === null) return null;
+  if (item.agreement === "noFileToProbeWith") return SETUP_ROOT_AWAITS_A_SCANNED_VIDEO;
   const why = item.agreement === null ? [] : [REFUSAL_SENTENCES[item.agreement]];
   return [SETUP_FAILURE[item.reason], ...why].join(" ");
 }
