@@ -536,9 +536,9 @@ export function selectionMenuHeader(n: number): string {
   return `Whisparr · ${selectionCount(n)}`;
 }
 
-/** How many entities a choice made over a selection covers. */
-export function entitiesCovered(n: number): string {
-  return n === 1 ? "This covers 1 entity." : `This covers ${String(n)} entities.`;
+/** How many entities a choice covers, or nothing where it covers one. */
+function entitiesCovered(n: number, kind: WhisparrEntityKind | "scene"): string[] {
+  return n === 1 ? [] : [`This covers ${String(n)} ${kind}s.`];
 }
 
 /**
@@ -552,7 +552,7 @@ export function entitiesCovered(n: number): string {
  */
 export function allScenesConfirmation(count: number, kind: WhisparrEntityKind): string {
   return [
-    entitiesCovered(count),
+    ...entitiesCovered(count, kind),
     ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
     ...(kind === "studio" ? [ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE] : []),
   ].join(" ");
@@ -584,9 +584,40 @@ export const MONITOR_ALL_HAS_NOTHING_TO_MARK = "This list has no scenes to mark.
  * What the confirmation in front of the search states.
  *
  * @param count how many entities the choice covers
+ * @param kind the kind of entity the choice covers
  */
-export function searchAllMonitoredConfirmation(count: number): string {
-  return [entitiesCovered(count), SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK].join(" ");
+export function searchAllMonitoredConfirmation(count: number, kind: WhisparrEntityKind): string {
+  return [...entitiesCovered(count, kind), SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK].join(" ");
+}
+
+/**
+ * What the confirmation in front of a selection's narrower scope states. The selection can hold
+ * studios Whisparr does not have yet, and monitoring one adds it and links the files you own.
+ *
+ * @param count how many studios the choice covers
+ */
+export function newReleasesConfirmation(count: number): string {
+  return [
+    ...entitiesCovered(count, "studio"),
+    "Whisparr adds any of these studios it does not have yet, and Cove links the files you own to them.",
+    NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  ].join(" ");
+}
+
+/** What the confirmation in front of a video selection's search states. */
+export function sceneSearchConfirmation(count: number): string {
+  return [
+    ...entitiesCovered(count, "scene"),
+    "Whisparr searches for each selected scene it monitors and downloads what it finds. That spends traffic and disk.",
+  ].join(" ");
+}
+
+/** What the confirmation in front of a video selection's exclusion states. */
+export function sceneExcludeConfirmation(count: number): string {
+  return [
+    ...entitiesCovered(count, "scene"),
+    `Whisparr will not add an excluded scene again, even for a studio or performer it monitors. To undo it, open the scene's Whisparr tab and choose ${SCENE_REMOVE_EXCLUSION}.`,
+  ].join(" ");
 }
 
 /** A refresh that failed over content already on screen. */

@@ -2,7 +2,7 @@
 // A DOM is needed because the overlay is mounted imperatively into the document rather than
 // returned as a value.
 import { test, expect, vi, afterEach, beforeEach } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, type HostCall, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
@@ -76,6 +76,11 @@ async function press(label: string): Promise<void> {
   await userEvent.click(screen.getByRole("menuitem", { name: label }));
 }
 
+async function answerDialog(label: string): Promise<void> {
+  const dialog = await screen.findByRole("dialog");
+  await userEvent.click(within(dialog).getByRole("button", { name: label }));
+}
+
 // The handler's promise is returned wrapped. Returned bare, this async function would await it,
 // and it does not settle until the overlay is answered.
 async function open(
@@ -97,6 +102,7 @@ async function refusedWith(reply: () => Promise<Response>): Promise<string> {
 
   const { running } = await open("video", [1, 2]);
   await press(SCENE_SEARCH);
+  await answerDialog(SCENE_SEARCH);
   await screen.findByRole("menuitem", { name: BULK_CLOSE });
   const stated = screen.getByRole("menu").textContent;
   await press(BULK_CLOSE);
@@ -163,13 +169,45 @@ test("leaving without choosing answers cancelled and sends nothing", async () =>
 
 test("a chosen row posts once, in the spelling the route binds", async () => {
   const { running } = await open("video", [7, 8]);
-  await press(MENU_EXCLUDE);
+  await press(MENU_ADD);
 
   await expect(running).resolves.toEqual({});
   expect(batchPosts().map((call) => call.body)).toEqual([
-    { entityType: "video", verb: "exclude", coveIds: [7, 8] },
+    { entityType: "video", verb: "add", coveIds: [7, 8] },
   ]);
   expect(opened).toBe(1);
+});
+
+test.each([
+  {
+    label: "Search now",
+    verb: "search",
+    states:
+      "This covers 2 scenes. Whisparr searches for each selected scene it monitors and downloads what it finds. That spends traffic and disk.",
+  },
+  {
+    label: "Exclude",
+    verb: "exclude",
+    states:
+      "This covers 2 scenes. Whisparr will not add an excluded scene again, even for a studio or performer it monitors. To undo it, open the scene's Whisparr tab and choose Remove exclusion.",
+  },
+])("$label is confirmed with what it does before it posts", async ({ label, verb, states }) => {
+  const declined = await open("video", [7, 8]);
+  await press(label);
+  expect((await screen.findByRole("dialog")).textContent).toContain(states);
+  await answerDialog("Cancel");
+
+  await expect(declined.running).resolves.toEqual({ cancelled: true });
+  expect(batchPosts()).toEqual([]);
+
+  const confirmed = await open("video", [7, 8]);
+  await press(label);
+  await answerDialog(label);
+
+  await expect(confirmed.running).resolves.toEqual({});
+  expect(batchPosts().map((call) => call.body)).toEqual([
+    { entityType: "video", verb, coveIds: [7, 8] },
+  ]);
 });
 
 test("a refusal at the shipped bound states the sentence naming that bound", async () => {
@@ -183,8 +221,8 @@ test("a refusal at the search bound states the sentence naming its own lower lim
 
   expect(stated).toContain(batchSearchIsOverTheBoundSentence(100));
   expect(stated).not.toContain(bulkSelectionIsOverTheBoundSentence(1000));
-  // The same overlay, reopened: once to offer the rows and once to state the refusal.
-  expect(opened).toBe(2);
+  // The chooser, the confirmation, and the chooser again to state the refusal.
+  expect(opened).toBe(3);
 });
 
 test("the sentence names the bound the route refused above, not one this bundle holds", async () => {

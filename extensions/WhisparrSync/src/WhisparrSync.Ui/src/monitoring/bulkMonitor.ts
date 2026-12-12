@@ -6,25 +6,27 @@
  * browser confirm answers only yes or no. Leaving without choosing is the cancelled result, so the
  * host issues no request and shows no toast.
  */
-import { createElement } from "react";
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../common/lib/cardsChanged";
-import { allScenesConfirmation, searchAllMonitoredConfirmation } from "../common/ui/copy";
+import {
+  allScenesConfirmation,
+  newReleasesConfirmation,
+  searchAllMonitoredConfirmation,
+} from "../common/ui/copy";
 import { whisparrSyncBulkMonitor } from "../wire";
 import {
   chooseForSelection,
   chooseOnceSetUp,
+  confirmChoice,
   selectionRefusalSentence,
 } from "../common/ui/selectionChoice";
 import { MONITOR_ITEM_ICON } from "./EntityMonitorMenu";
-import { ConfirmDialog } from "@cove/runtime/components";
 import {
   bulkMonitorActions,
   type BulkMonitorAction,
   type SelectableKind,
 } from "./monitorMenuLogic";
-import { presentOverlay } from "@cove-extensions/ui-shared";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
 // selection arrives plural. The read route takes the singular, so the two spellings meet here.
@@ -53,7 +55,7 @@ export async function monitorSelected(
   }
 
   const confirmation = confirmationFor(chosen, payload.entityIds.length, kind);
-  if (confirmation !== null && !(await confirmed(chosen, confirmation))) {
+  if (confirmation !== null && !(await confirmChoice(chosen.label, confirmation))) {
     return { cancelled: true };
   }
 
@@ -86,8 +88,9 @@ export async function monitorSelected(
   return {};
 }
 
-// Only the two rows that spend something the reader cannot take back are confirmed: the wider
-// scope asks for a whole back catalogue, and the search downloads.
+// Every row that changes Whisparr in a way the reader cannot take back is confirmed: the wider
+// scope asks for a whole back catalogue, the narrower one adds studios and excludes their older
+// scenes, and the search downloads. Unmonitor is the undo, so it is not.
 function confirmationFor(
   action: BulkMonitorAction,
   selected: number,
@@ -97,26 +100,11 @@ function confirmationFor(
     return allScenesConfirmation(selected, kind);
   }
 
-  return action.verb === "searchAllMonitored" ? searchAllMonitoredConfirmation(selected) : null;
-}
+  if (action.scope === "futureScenes") {
+    return newReleasesConfirmation(selected);
+  }
 
-// A second imperative overlay after the first has resolved, rather than a dialog inside the
-// chooser: this handler owns no React tree to render one into.
-async function confirmed(action: BulkMonitorAction, message: string): Promise<boolean> {
-  const answer = await presentOverlay<BulkMonitorAction>((finish) =>
-    createElement(ConfirmDialog, {
-      open: true,
-      title: action.label,
-      confirmLabel: action.label,
-      message,
-      onConfirm: () => {
-        finish(action);
-      },
-      onCancel: () => {
-        finish(null);
-      },
-    }),
-  );
-
-  return answer !== null;
+  return action.verb === "searchAllMonitored"
+    ? searchAllMonitoredConfirmation(selected, kind)
+    : null;
 }

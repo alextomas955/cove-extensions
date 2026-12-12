@@ -362,6 +362,10 @@ test.describe("scene batch", () => {
     await chooserPanel(page, SEEDED_SCENES)
       .getByRole("menuitem", { name: SEARCH, exact: true })
       .click({ timeout: ROW_BUDGET_MS });
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: SEARCH, exact: true })
+      .click({ timeout: ROW_BUDGET_MS });
 
     // The same overlay, reopened with the sentence and no row to choose.
     await expect(

@@ -333,9 +333,10 @@ counts as succeeded whether or not its files were linked. To see whether linking
 **Unmonitor** over a selection leaves behind exactly what it leaves behind for one entity: it does not retract a scene that is already wanted.
 
 **All Scenes over a selection asks you to confirm**, the same way it does for one entity, and the
-confirmation names how many entities you selected. **Monitor** over a performer selection asks the
+confirmation names how many entities you selected. **New releases only** over a selection asks too,
+because it adds any studio your Whisparr does not have yet and excludes every older scene. **Monitor** over a performer selection asks the
 same way, without the sentence about narrowing the scope, because a performer has no scope.
-Cancelling either sends nothing.
+Cancelling any of them sends nothing.
 
 **Search all monitored asks you to confirm too**, and it is the only row in this menu that makes
 Whisparr download. The confirmation names how many entities you selected and states that searching

@@ -3,6 +3,7 @@
  * there when the route refuses to start the run.
  */
 import { createElement } from "react";
+import { ConfirmDialog } from "@cove/runtime/components";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
 import { isSetupRefusal, readSetupReadiness } from "../lib/useSetupReadiness";
@@ -53,6 +54,31 @@ export async function chooseOnceSetUp<TRow extends ChoiceRow>(
 ): Promise<TRow | null> {
   const setupReason = await readSetupReadiness();
   return chooseForSelection(setupReason === null ? rows : [], count, setupReason);
+}
+
+/**
+ * Asks the reader to confirm the row they chose, stating `message`. A second overlay after the
+ * chooser has resolved, rather than a dialog inside it: a selection-bar handler owns no React tree.
+ *
+ * @returns true when the reader confirms
+ */
+export async function confirmChoice(label: string, message: string): Promise<boolean> {
+  const answer = await presentOverlay<true>((finish) =>
+    createElement(ConfirmDialog, {
+      open: true,
+      title: label,
+      confirmLabel: label,
+      message,
+      onConfirm: () => {
+        finish(true);
+      },
+      onCancel: () => {
+        finish(null);
+      },
+    }),
+  );
+
+  return answer === true;
 }
 
 /**
