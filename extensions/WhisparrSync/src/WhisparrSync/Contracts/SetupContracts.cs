@@ -54,8 +54,9 @@ public enum SetupCheckState
 
 /// <summary>Why one check failed or warned.</summary>
 /// <remarks>
-/// Each member belongs to one <see cref="SetupCheckKind"/>. A setting the instance did not answer
-/// for fails its check: acting on a setting nobody read is how a silent full copy happens.
+/// Each member belongs to one <see cref="SetupCheckKind"/>. A setting a blocking check depends on
+/// fails that check when the instance did not answer for it: acting on a setting nobody read is how
+/// a silent full copy happens. The two warning checks warn instead.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SetupFailureReason

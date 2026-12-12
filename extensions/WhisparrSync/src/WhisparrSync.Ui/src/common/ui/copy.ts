@@ -778,7 +778,7 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   noMetadataServer:
     'Cove has no metadata server for the metadata source Whisparr uses. Without one, the scenes Whisparr imports reach Cove without their details. Add the server and its API key under Settings → Data Sources & Data → Metadata Servers. Then press "Check again".',
   monitorNewItemsOff:
-    'Whisparr\'s "Monitor New Items" setting is off. Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them. To turn it on, go to Settings > General in Whisparr.',
+    'Whisparr\'s "Monitor New Items" setting is off. Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them. In Whisparr, go to Settings → General and turn on "Monitor New Items". Then press "Check again".',
   monitorNewItemsUnreadable:
     'Cove can\'t read Whisparr\'s "Monitor New Items" setting. Make sure Whisparr is running, then press "Check again".',
 };

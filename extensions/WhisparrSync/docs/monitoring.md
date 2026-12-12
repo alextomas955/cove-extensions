@@ -281,7 +281,8 @@ monitored.
 
 The seventh arrives on a press that adds. The entity's files sit in a Cove library folder that is
 not matched to one of your Whisparr's root folders, so Cove cannot say where Whisparr should keep
-them. Match the folder on the settings page and press again.
+them. Enter the folder's path under "Where Whisparr holds your folders" in Settings → Extensions →
+Whisparr Sync, then press again.
 
 This applies to monitoring, unmonitoring and changing a scope as much as to the three items above.
 
