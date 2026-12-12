@@ -414,7 +414,7 @@ public sealed class WhisparrSyncOptionsTests
         var counted = Assert.Single(refused);
         Assert.Equal(3, counted.CountSinceLastSuccess);
         Assert.Single(counted.NewestPaths);
-        Assert.Empty(ImportRefusalProjector.Succeed(refused, entry.Root));
+        Assert.Empty(ImportRefusalProjector.Succeed(refused, entry.Root, "/whisparr/media/scene-a/file.mp4"));
 
         var line = Assert.Single(
             ImportBannerView.From(loaded.InstanceSettings.ImportRefusals, loaded.ImportHealth).Roots);

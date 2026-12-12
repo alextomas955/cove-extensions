@@ -10,8 +10,9 @@ namespace WhisparrSync.Tests.TestSupport;
 // that nothing else reads.
 internal static class ImportCores
 {
+    // A null root is an instance that declares no root folder.
     public static ImportCore Over(
-        string root,
+        string? root,
         ICoveLibraryPort library,
         IImportPathPort paths,
         FakeStore store,
@@ -20,7 +21,7 @@ internal static class ImportCores
         FollowUpScanCoalescer? followUp = null,
         ILogger? log = null)
         => new(
-            InstanceRoots.Of(root),
+            root is null ? InstanceRoots.Of() : InstanceRoots.Of(root),
             library,
             new ImportFilesystem(paths, links ?? new RecordingTreeLinkPort()),
             new OptionsWriting(

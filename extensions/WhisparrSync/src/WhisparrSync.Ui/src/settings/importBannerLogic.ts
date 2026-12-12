@@ -1,8 +1,14 @@
 import type { ImportBannerRootLine, ImportBannerView, ImportRefusalCause } from "../wire";
 import {
   IMPORT_CAUSE_AMBIGUOUS,
+  IMPORT_CAUSE_AMBIGUOUS_IDENTITY,
+  IMPORT_CAUSE_HELD_WITHOUT_SCENE,
+  IMPORT_CAUSE_IMPORT_UNAVAILABLE,
+  IMPORT_CAUSE_NO_LIBRARY_FOLDERS,
+  IMPORT_CAUSE_NO_ROOT_FOLDERS,
   IMPORT_CAUSE_NOT_FOUND,
   IMPORT_CAUSE_NOT_PLACED,
+  IMPORT_CAUSE_OUTSIDE_ROOT_FOLDERS,
   IMPORT_CAUSE_UNREADABLE,
   importRefusalsUnderRootSentence,
   importRefusalsWithNoReportedRootSentence,
@@ -11,7 +17,7 @@ import {
 import { describeInstant } from "./relativeTimeLogic";
 
 /**
- * The key a refusal is counted under when no reporting root contained the path.
+ * The key a refusal is counted under when no Whisparr root folder is at fault for it.
  *
  * Transcribed by hand from the server's own constant. No real root normalises to it.
  */
@@ -23,6 +29,12 @@ export const CAUSE_SENTENCES: Record<ImportRefusalCause, string> = {
   ambiguousCandidates: IMPORT_CAUSE_AMBIGUOUS,
   unreadable: IMPORT_CAUSE_UNREADABLE,
   notPlacedInLibrary: IMPORT_CAUSE_NOT_PLACED,
+  outsideWhisparrRootFolders: IMPORT_CAUSE_OUTSIDE_ROOT_FOLDERS,
+  noWhisparrRootFolders: IMPORT_CAUSE_NO_ROOT_FOLDERS,
+  noLibraryFolders: IMPORT_CAUSE_NO_LIBRARY_FOLDERS,
+  importUnavailable: IMPORT_CAUSE_IMPORT_UNAVAILABLE,
+  ambiguousIdentity: IMPORT_CAUSE_AMBIGUOUS_IDENTITY,
+  heldWithoutScene: IMPORT_CAUSE_HELD_WITHOUT_SCENE,
 };
 
 /** The lines to render: named roots sorted by root, then the line with no reported root. */

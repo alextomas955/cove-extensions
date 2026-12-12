@@ -3433,7 +3433,13 @@
           "notFoundUnderAnyRoot",
           "ambiguousCandidates",
           "unreadable",
-          "notPlacedInLibrary"
+          "notPlacedInLibrary",
+          "outsideWhisparrRootFolders",
+          "noWhisparrRootFolders",
+          "noLibraryFolders",
+          "importUnavailable",
+          "ambiguousIdentity",
+          "heldWithoutScene"
         ]
       },
       "JobEnqueued": {

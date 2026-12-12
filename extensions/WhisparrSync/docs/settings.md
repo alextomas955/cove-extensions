@@ -73,6 +73,38 @@ This check failed: Hard links. The Whisparr Sync settings list each check and wh
 A selection run checks again before it links files. It has already applied the monitoring by then,
 so it links nothing and keeps the monitoring it applied.
 
+## Files that did not reach your library
+
+A red block under the setup check lists the files Whisparr imported that Cove did not take in. It
+appears only when there is something to list.
+
+The block has one line for each Whisparr root folder with a file that did not arrive. A line with no
+folder lists the files no root folder is at fault for. Each line shows the newest three files, and
+under each file the reason:
+
+| The page says                                                                                  | What to do                                                                                                                       |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| No Cove library folder holds this file.                                                        | Add the folder Whisparr imported into as a Cove library folder, with the same folders below it as Whisparr's root folder.        |
+| This name is under more than one of your library folders, so Cove did not choose between them. | Two of your library folders hold a file at this name. Remove the extra copy, or the library folder that sits inside another one. |
+| Cove found this file and would not take it in.                                                 | Cove's own import refused the file. Cove's log names the reason.                                                                 |
+| Cove couldn't place this file in your library, so it stayed where Whisparr put it.             | See [A file Cove did not put there](./linking.md#a-file-cove-did-not-put-there).                                                 |
+| Whisparr reported this file outside all of its root folders.                                   | In Whisparr, go to **Settings → Media Management**, select **Add Root Folder** and add the folder that holds the file.           |
+| Cove could not read any root folder from Whisparr when this file arrived.                      | Select **Test connection** and fix what it reports. Whisparr needs at least one root folder.                                     |
+| Cove had no library folder to look in when this file arrived.                                  | Add a library folder in Cove's settings.                                                                                         |
+| Cove's import was not available when this file arrived.                                        | The file is already in your library folder. Run a library scan in Cove to take it in.                                            |
+| More than one Cove scene has this scene's ID, so Cove did not choose between them.             | Merge the duplicate scenes in Cove.                                                                                              |
+| Cove holds this file without a scene, and Whisparr did not say which scene it belongs to.      | Make sure the scene has a StashDB or ThePornDB ID in Whisparr and that **Test connection** passes.                               |
+
+A line clears by itself once its cause is gone:
+
+- A file leaves the block when Whisparr delivers it again and Cove takes it in.
+- A root folder's line clears when Cove takes in any later file from that root folder.
+- The three reasons about setup - no root folder from Whisparr, no library folder, and import not
+  available - clear when Cove takes in any later file.
+
+A separate line counts the files Cove's regular catch-up could not take in and has moved past. That
+count only grows.
+
 ## Where Whisparr holds your folders
 
 This section appears only when there is a folder to list. Whisparr reaches your files at its own
@@ -214,8 +246,8 @@ an address it cannot reach itself. A Whisparr that runs in Docker reaches Cove a
 
 A delivery that lands in one of the folders Cove keeps for Whisparr is given a place in your own
 library first, and it is that place Cove records. Where Cove can find no place for it, the delivery
-is refused and the page says _Cove could not give this downloaded file a place in your library, so
-it was left where Whisparr put it._ The file itself is left untouched where Whisparr put it. See
+is refused and the page says _Cove couldn't place this file in your library, so it stayed where
+Whisparr put it._ The file itself is left untouched where Whisparr put it. See
 [Link the files you already own](./linking.md) for what those folders are.
 
 A standing note appears while deliveries carry the secret in the address, where proxies and load

@@ -56,7 +56,7 @@ internal sealed class ImportCore(
         if (HandedOverLinkGuard.NamesALinkComposedHere(
                 path, library.LibraryRoots, filesystem.Links.Identify))
         {
-            await ClearAsync(reading.RefusalRoot, ct).ConfigureAwait(false);
+            await ClearAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeldUnderTheReadersOwnName;
         }
 
@@ -64,7 +64,11 @@ internal sealed class ImportCore(
         if (identity is { Resolution.Ambiguous: true })
         {
             return await RefusedAsync(
-                candidate, reading, ImportOutcome.RefusedAmbiguousIdentity, null, ct)
+                    candidate,
+                    reading,
+                    ImportOutcome.RefusedAmbiguousIdentity,
+                    ImportRefusalCause.AmbiguousIdentity,
+                    ct)
                 .ConfigureAwait(false);
         }
 
@@ -122,7 +126,7 @@ internal sealed class ImportCore(
         }
 
         followUp.NoteImported(libraryPath, library);
-        await ClearAsync(reading.RefusalRoot, ct).ConfigureAwait(false);
+        await ClearAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
     }
 
@@ -219,13 +223,16 @@ internal sealed class ImportCore(
             _ => ImportOutcome.RefusedUnreadablePayload,
         };
 
-    // Null where the refusal is not counted against a root: one with no offending path to list, or
-    // one whose fault is the host's own configuration rather than a Whisparr root.
+    // Null for a delivery that named no path, which leaves no file to list. Both channels refuse
+    // that shape before it reaches the ingest.
     private static ImportRefusalCause? RecordedCauseOf(PathCandidateRefusal refusal)
         => refusal switch
         {
+            PathCandidateRefusal.NoReportedRoots => ImportRefusalCause.NoWhisparrRootFolders,
             PathCandidateRefusal.PathOutsideEveryReportedRoot
-                or PathCandidateRefusal.EveryCandidateEscapedItsRoot
+                => ImportRefusalCause.OutsideWhisparrRootFolders,
+            PathCandidateRefusal.NoLibraryRoots => ImportRefusalCause.NoLibraryFolders,
+            PathCandidateRefusal.EveryCandidateEscapedItsRoot
                 => ImportRefusalCause.NotFoundUnderAnyRoot,
             _ => null,
         };
@@ -258,7 +265,7 @@ internal sealed class ImportCore(
             // follow-up covers the item in case the delivery that registered it was interrupted
             // after the host committed and before it could be noted.
             followUp.NoteImported(path, library);
-            await ClearAsync(reading.RefusalRoot, ct).ConfigureAwait(false);
+            await ClearAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeld;
         }
 
@@ -267,14 +274,15 @@ internal sealed class ImportCore(
         // identity is refused here.
         return repointedTo is null
             ? await RefusedAsync(
-                    candidate, reading, ImportOutcome.RefusedDetachedFileWithoutIdentity, null, ct)
+                    candidate,
+                    reading,
+                    ImportOutcome.RefusedDetachedFileWithoutIdentity,
+                    ImportRefusalCause.HeldWithoutScene,
+                    ct)
                 .ConfigureAwait(false)
             : null;
     }
 
-    // An import the container could not produce is counted against no root: nothing about it is a
-    // Whisparr root the user misconfigured. A file the host declined is counted against the root,
-    // because the path came from there.
     private async Task<ImportOutcome?> HostRefusedAsync(
         ImportCandidate candidate,
         PathCandidateReading reading,
@@ -283,7 +291,11 @@ internal sealed class ImportCore(
         => imported.Outcome switch
         {
             LibraryImportOutcome.ServiceUnavailable => await RefusedAsync(
-                    candidate, reading, ImportOutcome.RefusedHostImportUnavailable, null, ct)
+                    candidate,
+                    reading,
+                    ImportOutcome.RefusedHostImportUnavailable,
+                    ImportRefusalCause.ImportUnavailable,
+                    ct)
                 .ConfigureAwait(false),
             LibraryImportOutcome.HostRefused => await RefusedAsync(
                     candidate,
@@ -328,14 +340,17 @@ internal sealed class ImportCore(
                     stored.InstanceSettings.ImportRefusals, root, path, cause)),
             ct).ConfigureAwait(false);
 
-    // A path under the root that is now taken, by an import or because its file was already there,
-    // clears the root's refusals.
-    private async Task ClearAsync(string root, CancellationToken ct)
+    // A file that is now taken, by an import or because it was already there.
+    private async Task ClearAsync(
+        ImportCandidate candidate, PathCandidateReading reading, CancellationToken ct)
         => await writing.Gate.MutateAsync(
             writing.Store,
             stored => WithRefusals(
                 stored,
-                ImportRefusalProjector.Succeed(stored.InstanceSettings.ImportRefusals, root)),
+                ImportRefusalProjector.Succeed(
+                    stored.InstanceSettings.ImportRefusals,
+                    reading.RefusalRoot,
+                    candidate.ReportedPath)),
             ct).ConfigureAwait(false);
 
     private static WhisparrSyncOptions WithRefusals(

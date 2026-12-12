@@ -65,17 +65,9 @@ public enum ImportOutcome
     /// The library holds a file row at the resolved path that no item claims, and the delivery named
     /// no identifier to say which item should claim it.
     /// </summary>
-    /// <remarks>
-    /// Counted against no Whisparr root: there is nothing for the user to correct at a root they
-    /// configured, so the log line is the whole report.
-    /// </remarks>
     RefusedDetachedFileWithoutIdentity,
 
     /// <summary>The host was asked to take a verified file and would not.</summary>
-    /// <remarks>
-    /// Counted against the reporting root, unlike an import service that could not be obtained: the
-    /// path the host declined came from that root.
-    /// </remarks>
     RefusedHostRefusedFile,
 
     /// <summary>
