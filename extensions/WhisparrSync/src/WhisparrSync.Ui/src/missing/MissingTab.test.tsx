@@ -2,13 +2,18 @@
 // A DOM is needed because what is under test is whether the notice reaches the screen, which the
 // pure module cannot show.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { missingCard, missingPage } from "../common/lib/testMissing";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { createSetupQueryClient, SETUP_READY, setupFailing } from "../common/lib/testSetup";
+import {
+  answerSetup,
+  createSetupQueryClient,
+  SETUP_READY,
+  setupFailing,
+} from "../common/lib/testSetup";
 import type { MissingPageView, MonitorScope, SetupCheckView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -96,6 +101,32 @@ test("Refresh reads the instance's list again, and the first read takes the held
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
   expect(await screen.findByText(copy.catalogueStillArriving(600, 1205))).toBeDefined();
+});
+
+// After Whisparr comes back, the setup reading and the monitoring read still hold the answers from
+// while it was down.
+test("Refresh reads the setup and the entity's monitoring again", async () => {
+  tabOver(
+    missingPage(),
+    "allScenes",
+    "/studios/7",
+    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
+  );
+  answerSetup(SETUP_READY);
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
+  });
+  expect(screen.getByRole("note").textContent).toBe(
+    "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.",
+  );
+
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+  expect(callsTo("GET", "setup")).toHaveLength(1);
+  expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
 });
 
 // Whisparr excludes every scene a new-releases-only studio released before its date, so its list
