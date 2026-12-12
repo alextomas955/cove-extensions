@@ -70,8 +70,8 @@ public sealed partial class WhisparrSync
         // monitor rows are its two scopes, and a performer's one monitor row carries no scope.
         var rowLabel = (verb, request.Scope) switch
         {
-            (MonitorBulkVerb.Monitor, MonitorScope.FutureScenes) => "New releases only",
-            (MonitorBulkVerb.Monitor, MonitorScope.AllScenes) => "All scenes",
+            (MonitorBulkVerb.Monitor, MonitorScope.FutureScenes) => "Monitor new releases",
+            (MonitorBulkVerb.Monitor, MonitorScope.AllScenes) => "Monitor all scenes",
             (MonitorBulkVerb.Monitor, _) => "Monitor",
             (MonitorBulkVerb.Unmonitor, _) => "Unmonitor",
             (MonitorBulkVerb.SearchAllMonitored, _) => "Search all monitored",

@@ -285,7 +285,7 @@ test("a selection the route accepts returns the success result and opens no furt
   expect(document.body.textContent).toBe("");
 });
 
-test("choosing new releases only over studios posts nothing until the confirmation is answered", async () => {
+test("choosing Monitor new releases over studios posts nothing until the confirmation is answered", async () => {
   answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8]);
