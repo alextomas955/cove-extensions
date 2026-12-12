@@ -273,10 +273,14 @@ Whisparr uses.
 A studio's tab lists only the scenes Whisparr files under that studio. Whisparr files each scene
 under the one studio its metadata names, so a parent studio does not get the scenes of its
 sub-studios. Some metadata sources list all of a network's scenes under its sub-studios. The parent
-studio's tab then has no scenes and says you own every scene the source lists for it.
+studio's tab then has no scenes and says the source lists no scenes for it.
 
 To see those scenes, open the sub-studio's page in Cove. Cove's **Include sub-studio content**
 toggle does not change this tab.
+
+The tab says the same when the studio's id in Cove names the wrong studio at the source. If the
+studio is not a parent studio, check its id on its page in Cove and correct it. Then press
+**Refresh**.
 
 ## What the tab says when it cannot answer
 
@@ -295,7 +299,7 @@ tab names the source your Whisparr uses, and a performer page says "this perform
 | No StashDB id for this studio. Identify it in Cove first.                                                        | Give the studio an id from the source your Whisparr uses, on its page in Cove. An exact name match is tried as well. |
 | No titles match that search.                                                                                     | Clear the search.                                                                                                    |
 | No scenes match these filters. Clear them to see the whole catalogue.                                            | Clear the filters.                                                                                                   |
-| StashDB lists no scenes for this studio. The StashDB link on this studio may be wrong.                           | Check the studio's StashDB id on its page in Cove and correct it. Then press **Refresh**.                            |
+| StashDB lists no scenes for this studio. The StashDB link on this studio may be wrong.                           | Open a sub-studio, or correct the id. See [When a studio page shows nothing](#when-a-studio-page-shows-nothing).     |
 | You own every scene Whisparr lists for this studio.                                                              | Nothing. Whisparr lists fewer scenes than StashDB counts, and the line under the bar says why.                       |
 | You own every scene StashDB lists for this studio.                                                               | Nothing.                                                                                                             |
 
