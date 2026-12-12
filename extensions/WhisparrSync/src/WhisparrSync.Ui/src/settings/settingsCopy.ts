@@ -82,7 +82,7 @@ export const FOLDER_AGREEMENT_SETTLED = "Settled";
 export const FOLDER_AGREEMENT_NEEDS_A_PATH = "Needs a path";
 
 /** Nothing under the folder can be asked about, so no stated path would change anything. */
-export const FOLDER_AGREEMENT_NOTHING_TO_SETTLE = "Nothing to settle";
+export const FOLDER_AGREEMENT_NOTHING_TO_SETTLE = "Needs a scanned video";
 
 /** Stands where a folder's Whisparr path would be, so a row always reads as a pair. */
 export const FOLDER_AGREEMENT_NO_PATH_YET = "no path yet";
@@ -101,7 +101,7 @@ export const FOLDER_INSTANCE_DECLARES_NO_ROOT =
 
 /** Cove holds no file under this folder to establish the agreement from. Nothing is misconfigured. */
 export const FOLDER_NO_FILE_TO_PROBE_WITH =
-  "This folder holds no file for Cove to ask Whisparr about yet, so there is nothing to settle here.";
+  'Cove has not scanned a video in this folder yet, so it cannot ask Whisparr about it. Put one video in it and scan the library. Then press "Check again" under Setup checks.';
 
 /** The instance was asked and its answer could not be read, which is not an answer of no. */
 export const FOLDER_PROBE_COULD_NOT_BE_READ =

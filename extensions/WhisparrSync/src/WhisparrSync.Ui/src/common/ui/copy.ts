@@ -682,6 +682,14 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   registrationUnreadable: "Cove can't read Whisparr's list of connections. Try again shortly.",
 };
 
+/**
+ * A root folder that matched no library path while a library path held no scanned video, so Cove
+ * could not ask Whisparr about that path. It replaces the root folder sentence: a stated path is
+ * refused for the same reason.
+ */
+export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
+  'No Cove library path matches this Whisparr root folder yet. Cove can check a library folder only once it holds a scanned video. If this root is one of Cove\'s library folders, put one video in it and scan the library. Then press "Check again".';
+
 /** What each check came to, on its row of the checklist. Total by type. */
 export const SETUP_STATE_LABEL: Record<SetupCheckState, string> = {
   passed: "Passed",

@@ -84,6 +84,29 @@ test("lists one row per check, with the subject and what to change for each that
   expect(screen.queryByText("Every check passed. Whisparr Sync is set up.")).toBeNull();
 });
 
+test("a root that matched nothing while a library folder held no scanned video says how to go on", async () => {
+  onRoute("GET", "setup", {
+    ready: false,
+    checkedAtUtc: "2026-12-01T09:00:00Z",
+    items: [
+      {
+        kind: "rootFolders",
+        state: "failed",
+        subject: "/data/media",
+        reason: "rootNotInCoveLibrary",
+        agreement: "noFileToProbeWith",
+      },
+    ],
+  } satisfies SetupCheckView);
+  render(withQueryClient(<Checklist />));
+
+  await screen.findByRole("list");
+  expect(rows()).toEqual([
+    "FailedRoot folder/data/media" +
+      'No Cove library path matches this Whisparr root folder yet. Cove can check a library folder only once it holds a scanned video. If this root is one of Cove\'s library folders, put one video in it and scan the library. Then press "Check again".',
+  ]);
+});
+
 test("says a check after a failed one was not run", async () => {
   onRoute("GET", "setup", UNREACHABLE);
   render(withQueryClient(<Checklist />));
