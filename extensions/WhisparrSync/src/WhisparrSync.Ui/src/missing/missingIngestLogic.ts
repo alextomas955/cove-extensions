@@ -14,26 +14,34 @@ import type { MonitorScope } from "../wire";
 export const ARRIVAL_REREAD_MS = 15_000;
 
 /**
- * How many reads in a row must answer the same count before Whisparr is taken to have finished.
+ * How long the count must hold before Whisparr is taken to have finished.
  *
  * Whisparr reads the entity's whole scene list from its source before it adds the first one, so a
- * count can sit still for a minute or more and then jump.
+ * count can sit still for a minute or more and then jump. Measured in time rather than reads, so a
+ * reader turning pages does not settle the count early.
  */
-export const READS_TO_SETTLE = 8;
+const SETTLE_AFTER_MS = 120_000;
 
 /** What the reads so far say about how Whisparr's count moved. */
 export interface ArrivalWatch {
   /** How many scenes the last read said Whisparr lists. */
   readonly listed: number;
-  /** How many reads since the first one to answer `listed` answered it too. */
-  readonly unchangedReads: number;
+  /** When the first read to answer `listed` landed, in epoch milliseconds. */
+  readonly listedSince: number;
+  /** Whether `listed` had held for `SETTLE_AFTER_MS` when the last read landed. */
+  readonly settled: boolean;
 }
 
-/** The watch after a read answered `listed`. Null is the watch before any read. */
-export function watchArrival(watch: ArrivalWatch | null, listed: number): ArrivalWatch {
-  return watch !== null && watch.listed === listed
-    ? { listed, unchangedReads: watch.unchangedReads + 1 }
-    : { listed, unchangedReads: 0 };
+/**
+ * The watch after a read that landed at `now` answered `listed`. Null is the watch before any read.
+ */
+export function watchArrival(
+  watch: ArrivalWatch | null,
+  listed: number,
+  now: number,
+): ArrivalWatch {
+  const listedSince = watch !== null && watch.listed === listed ? watch.listedSince : now;
+  return { listed, listedSince, settled: now - listedSince >= SETTLE_AFTER_MS };
 }
 
 /** The two figures the tab states while Whisparr lists fewer scenes than the source counts. */
@@ -90,5 +98,5 @@ export function keepsRereading(
 }
 
 function countHasSettled(watch: ArrivalWatch | null): boolean {
-  return watch !== null && watch.unchangedReads >= READS_TO_SETTLE;
+  return watch?.settled ?? false;
 }

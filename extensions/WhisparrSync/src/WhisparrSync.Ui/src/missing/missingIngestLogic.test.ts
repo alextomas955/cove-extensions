@@ -9,8 +9,16 @@ import {
 
 const ARRIVING = { instanceCatalogueCount: 340, providerCatalogueCount: 1205 };
 
+// One read every 15 seconds, the pace the tab reads at on its own.
 function readsAnswering(...counts: number[]): ArrivalWatch | null {
-  return counts.reduce<ArrivalWatch | null>(watchArrival, null);
+  return readsLandingEvery(15_000, ...counts);
+}
+
+function readsLandingEvery(ms: number, ...counts: number[]): ArrivalWatch | null {
+  return counts.reduce<ArrivalWatch | null>(
+    (watch, listed, read) => watchArrival(watch, listed, read * ms),
+    null,
+  );
 }
 
 describe("whether Whisparr is still building the entity's catalogue", () => {
@@ -71,15 +79,23 @@ describe("whether Whisparr is still building the entity's catalogue", () => {
 });
 
 describe("when Whisparr has stopped adding scenes", () => {
-  it("takes the gap as settled once eight reads after the first answer the same count", () => {
+  it("takes the gap as settled once the count has held for two minutes", () => {
     const watch = readsAnswering(100, 340, 340, 340, 340, 340, 340, 340, 340, 340);
 
     expect(catalogueGap(ARRIVING, "allScenes", watch)?.settled).toBe(true);
     expect(keepsRereading(ARRIVING, "allScenes", watch)).toBe(false);
   });
 
-  it("keeps reading while fewer reads than that agree", () => {
+  it("keeps reading while the count has held for less than that", () => {
     const watch = readsAnswering(340, 340, 340, 340, 340, 340, 340, 340);
+
+    expect(catalogueGap(ARRIVING, "allScenes", watch)?.settled).toBe(false);
+    expect(keepsRereading(ARRIVING, "allScenes", watch)).toBe(true);
+  });
+
+  // Page turns and filter changes land reads too, far closer together than the tab's own.
+  it("keeps reading however many reads land within that time", () => {
+    const watch = readsLandingEvery(1_000, ...Array<number>(30).fill(340));
 
     expect(catalogueGap(ARRIVING, "allScenes", watch)?.settled).toBe(false);
     expect(keepsRereading(ARRIVING, "allScenes", watch)).toBe(true);
@@ -88,7 +104,7 @@ describe("when Whisparr has stopped adding scenes", () => {
   it("starts counting again when the count moves", () => {
     const watch = readsAnswering(340, 340, 340, 340, 340, 340, 340, 340, 340, 600);
 
-    expect(watch).toEqual({ listed: 600, unchangedReads: 0 });
+    expect(watch).toEqual({ listed: 600, listedSince: 135_000, settled: false });
   });
 
   it("stops reading at a count that sits at zero, and still says scenes are arriving", () => {
