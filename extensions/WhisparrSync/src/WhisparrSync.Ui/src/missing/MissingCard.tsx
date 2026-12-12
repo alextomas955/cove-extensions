@@ -23,6 +23,7 @@ import {
   CARD_MONITOR,
   CARD_SEARCH,
   CARD_UNMONITOR,
+  downloadLine,
   MISSING_DESELECT_SCENE,
   MISSING_SELECT_SCENE,
   monitorSceneName,
@@ -175,6 +176,9 @@ export function MissingCard({
             />
           </div>
         </div>
+        {card.download == null ? null : (
+          <p className="text-xs text-secondary">{downloadLine(card.download)}</p>
+        )}
         {line === null ? null : (
           <p className="mt-1">
             <StatusText kind={line.kind}>{line.sentence}</StatusText>

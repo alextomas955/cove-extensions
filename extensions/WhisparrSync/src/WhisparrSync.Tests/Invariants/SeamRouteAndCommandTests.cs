@@ -31,6 +31,7 @@ public sealed class SeamRouteAndCommandTests
         "api/v5/performer",
         "api/v5/performer/editor",
         "api/v5/qualityprofile",
+        "api/v5/queue",
         "api/v5/rootfolder",
         "api/v5/studio",
         "api/v5/studio/editor",
@@ -175,6 +176,7 @@ public sealed class SeamRouteAndCommandTests
             c => c.ReadHeldEntitiesAsync(WhisparrEntityKind.Studio, ["studio-1"], TestCt)),
         (nameof(IWhisparrClient.ReadHeldSceneCardsAsync),
             c => c.ReadHeldSceneCardsAsync(["scene-1"], TestCt)),
+        (nameof(IWhisparrClient.ReadDownloadsAsync), c => c.ReadDownloadsAsync([31], TestCt)),
         (nameof(IWhisparrClient.ReadEntityCatalogueAsync),
             c => c.ReadEntityCatalogueAsync(WhisparrEntityKind.Studio, "studio-1", TestCt)),
         (nameof(IWhisparrClient.TrackStudioCatalogueAsync),
@@ -188,10 +190,16 @@ public sealed class SeamRouteAndCommandTests
         (nameof(IWhisparrClient.SearchScenesAsync), c => c.SearchScenesAsync([41], TestCt)),
     ];
 
-    // A list route answers a list and every other route an object. Neither carries rows, so each
-    // member composes its request and reads back an empty answer.
+    // A list route answers a list, the paged queue a page, and every other route an object. None
+    // carries rows, so each member composes its request and reads back an empty answer.
     private static string AnswerFor(string path)
-        => path.EndsWith("/movie", StringComparison.Ordinal)
+    {
+        if (path.EndsWith("/queue", StringComparison.Ordinal))
+        {
+            return """{"records":[]}""";
+        }
+
+        return path.EndsWith("/movie", StringComparison.Ordinal)
             || path.EndsWith("/exclusions", StringComparison.Ordinal)
             || path.EndsWith("/studio", StringComparison.Ordinal)
             || path.EndsWith("/performer", StringComparison.Ordinal)
@@ -199,6 +207,7 @@ public sealed class SeamRouteAndCommandTests
             || path.EndsWith("/list", StringComparison.Ordinal)
                 ? "[]"
                 : "{}";
+    }
 
     // A route naming one entity carries its identifier as a further segment, so the transcribed
     // route is a whole-segment prefix of what was sent. The longest match wins: several transcribed

@@ -137,6 +137,27 @@ under [What each card's two buttons do](#what-each-cards-two-buttons-do).
 
 A scene you excluded in Whisparr is not on the list at all, so there is no pill for it.
 
+A scene in your Whisparr's download queue also states where it is, beneath the buttons, in
+Whisparr's own words:
+
+| Line                           | What it means                                                              |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| Queued                         | The download client has the release and has not started it.                |
+| Downloading 45%                | The download client is fetching it. The number is how much has arrived.    |
+| Paused 45%                     | The download client has paused it.                                         |
+| Pending                        | Whisparr is holding the release back, by a delay or for a download client. |
+| Waiting to import              | The download finished and Whisparr has not imported it yet.                |
+| Importing                      | Whisparr is importing it.                                                  |
+| Unable to import automatically | The download finished and Whisparr needs you to import it by hand.         |
+| Downloaded                     | The download finished.                                                     |
+| Download failed                | The download client or Whisparr reported a failure.                        |
+| Import failed                  | The download finished and its import failed.                               |
+| Download warning               | The download client reported a problem. Whisparr's queue says what.        |
+
+The line is read with the page. Press **Refresh** to read it again. Cove asks your Whisparr's queue
+about the scenes on the page you are looking at and no others, in one request per page. When the
+queue does not answer, the cards show no line.
+
 ## Open a scene at its source
 
 The cover and the title are links. Follow either and the scene opens at your metadata source, in a

@@ -13,10 +13,12 @@ catalogue does not, links the files Cove already holds for it into place by givi
 name in a folder this extension owns inside the user's own library folders and registering the entity
 there, and asks Whisparr to search for what a monitored entity wants; and a Missing tab on studio and performer
 pages that lists what the configured metadata source knows about and the library does not hold, says
-whether Whisparr holds each scene, and marks one scene or a page of scenes wanted; and a button in
+whether Whisparr holds each scene and where it is in Whisparr's download queue, and marks one scene
+or a page of scenes wanted; and a button in
 the videos, studios and performers list toolbars that puts a badge on every card on the page saying
 what the connected instance holds for it, reading only and asking the instance once per card; and a
-Whisparr tab on a scene's own page that states what the instance holds for that scene and adds,
+Whisparr tab on a scene's own page that states what the instance holds for that scene, including
+where it is in the download queue, and adds,
 monitors, searches for or excludes it, or gives Whisparr a file Cove holds that Whisparr lacks. A
 Whisparr button in the videos selection bar applies one of those actions, or removes an exclusion,
 to a whole selection of scenes as one background job. So this extension changes your library,

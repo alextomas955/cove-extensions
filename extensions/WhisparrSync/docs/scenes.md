@@ -29,7 +29,7 @@ cannot read the scene at all, it shows only the reason instead. See
 When the read did not reach Whisparr or did not finish, the tab shows **Try again** beneath the
 reason. Select it to read the scene and the setup again, for example once Whisparr is running again.
 
-Beneath the header the tab states up to three facts, all of them your Whisparr's own. It repeats no
+Beneath the header the tab states up to four facts, all of them your Whisparr's own. It repeats no
 title, performer, studio, date or runtime, because Cove's own page already carries those above the
 tab.
 
@@ -38,6 +38,7 @@ tab.
 | **Quality**         | The name your Whisparr gives the file it holds for the scene. |
 | **Quality profile** | The name of the profile your Whisparr applies to the scene.   |
 | **Cutoff**          | The quality that profile stops upgrading at, by name.         |
+| **Download**        | Where the scene is in your Whisparr's download queue.         |
 
 **A fact your Whisparr names nothing for is left out.** A scene it holds no file for draws no
 Quality row, and a scene it has no entry for at all draws no fact card. The state in the header is
@@ -48,6 +49,11 @@ an absent row is your Whisparr having nothing to name, and never a failed read.
 
 When the scene read succeeds and the profile read does not, the tab keeps the facts it did establish
 and says the read did not complete.
+
+The **Download** row uses Whisparr's own queue words, such as **Queued**, **Downloading 45%** or
+**Waiting to import**. The [Missing tab](./missing.md#what-each-card-says) lists every one. A
+scene that is not in the queue draws no Download row. When the queue read does not finish, the tab
+also draws no Download row and says nothing about it, because the other facts are still correct.
 
 ## When Whisparr has no file for a scene Cove has
 
@@ -105,8 +111,8 @@ Search now reports that **Whisparr is searching for this scene**, and says that 
 appears in Cove after the import. That is what Cove establishes: it asks your Whisparr for the search, then
 reads the command back off your instance under the identifier your instance gave it. It does not
 report that anything was downloaded, because nothing about a download has happened yet. Whisparr
-decides which indexers it asks, what it accepts and how long it takes, and its own screens are where
-that appears.
+decides which indexers it asks, what it accepts and how long it takes. Once it grabs a release, the
+**Download** row shows it the next time the tab reads the scene.
 
 Nothing is retried. One press is one request.
 
@@ -175,9 +181,10 @@ Cove does not explain why. Your Whisparr's own screens do.
 
 ## What one tab open costs
 
-**Three requests to your Whisparr, each time you open the tab.** One for the scene, one that asks
-whether the scene is on your Whisparr's exclusion list, and one for the quality profile the scene
-names. Nothing is cached, so the
+**Four requests to your Whisparr, each time you open the tab.** One for the scene, one that asks
+whether the scene is on your Whisparr's exclusion list, one for the quality profile the scene
+names, and one that reads your Whisparr's queue for that scene alone. A scene your Whisparr has no
+entry for skips the queue read. Nothing is cached, so the
 facts are always the ones your instance holds now and leaving the tab and coming back asks again.
 
 The cutoff is the reason for the profile request: your Whisparr states the cutoff on the profile

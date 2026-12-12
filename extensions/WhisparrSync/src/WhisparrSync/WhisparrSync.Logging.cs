@@ -262,6 +262,14 @@ internal static partial class WhisparrSyncLog
         string host);
 
     [LoggerMessage(
+        EventId = 2145, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the queue read from Whisparr at {Host} was contained ({Failure}); no download stage is shown")]
+    internal static partial void QueueReadContained(
+        ILogger logger,
+        string failure,
+        string host);
+
+    [LoggerMessage(
         EventId = 2143, Level = LogLevel.Information,
         Message = "[WhisparrSync] Reflect owned for one {Kind} ended: {Linked} linked, {FilesAttached} recorded by Whisparr, {FilesRefused} not recorded, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
     internal static partial void ReflectOwnedEnded(

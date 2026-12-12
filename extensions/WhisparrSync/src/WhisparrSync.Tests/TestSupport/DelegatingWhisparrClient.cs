@@ -110,6 +110,9 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(IReadOnlyList<string> foreignIds, CancellationToken ct)
         => inner.ReadHeldSceneCardsAsync(foreignIds, ct);
 
+    public virtual Task<IReadOnlyDictionary<int, SceneDownload>> ReadDownloadsAsync(IReadOnlyList<int> sceneIds, CancellationToken ct)
+        => inner.ReadDownloadsAsync(sceneIds, ct);
+
     public virtual Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(WhisparrEntityKind kind, string foreignId, CancellationToken ct)
         => inner.ReadEntityCatalogueAsync(kind, foreignId, ct);
 

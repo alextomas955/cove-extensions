@@ -72,6 +72,12 @@ function named(container: HTMLElement, name: string): HTMLButtonElement | null {
   return within(container).queryByRole<HTMLButtonElement>("button", { name });
 }
 
+test("a scene in Whisparr's queue states its stage and progress on the card", () => {
+  const container = mountCard({ download: { stage: "downloading", percent: 45 } });
+
+  expect(within(container).queryByText("Downloading 45%")).not.toBeNull();
+});
+
 test("each verb shows its word and names itself and the scene it acts on", () => {
   const container = mountCard();
 

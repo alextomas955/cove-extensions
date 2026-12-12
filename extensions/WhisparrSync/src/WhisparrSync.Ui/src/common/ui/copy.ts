@@ -2,6 +2,8 @@
 import type {
   LibraryCardKind,
   MetadataSource,
+  SceneDownload,
+  SceneDownloadStage,
   SetupCheckKind,
   SetupCheckState,
   SetupFailureReason,
@@ -263,6 +265,35 @@ export const SCENE_FACT_PROFILE = "Quality profile";
 
 /** The label on the scene tab's cutoff row, which the profile above it resolves. */
 export const SCENE_FACT_CUTOFF = "Cutoff";
+
+/** The label on the scene tab's download row, which states where the scene is in Whisparr's queue. */
+export const SCENE_FACT_DOWNLOAD = "Download";
+
+// Whisparr's own queue words, in this product's sentence case.
+const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
+  queued: "Queued",
+  downloading: "Downloading",
+  paused: "Paused",
+  pending: "Pending",
+  waitingToImport: "Waiting to import",
+  importing: "Importing",
+  importBlocked: "Unable to import automatically",
+  downloaded: "Downloaded",
+  downloadFailed: "Download failed",
+  importFailed: "Import failed",
+  warning: "Download warning",
+};
+
+/**
+ * Where one scene is in Whisparr's queue, such as "Downloading 45%".
+ *
+ * @param download the stage the server read, with the share of the file that has arrived where
+ *   the stage has one
+ */
+export function downloadLine(download: SceneDownload): string {
+  const stage = DOWNLOAD_STAGE[download.stage];
+  return download.percent === null ? stage : `${stage} ${String(download.percent)}%`;
+}
 
 /** The scene tab's add control. */
 export const SCENE_ADD = "Add to Whisparr";
