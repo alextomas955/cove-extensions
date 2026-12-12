@@ -38,6 +38,8 @@ export interface UseSyncLibrary {
   readonly preview: AsyncRead;
   readonly counting: boolean;
   readonly count: () => void;
+  /** Whether the count the last sync took when it ended did not finish, and no count started since. */
+  readonly recountFailed: boolean;
   /** Whether a library sync is in flight, as the last read answered. */
   readonly syncRunning: boolean;
   /** The monitor choice as it stands, off on every load. */
@@ -188,11 +190,14 @@ export function useSyncLibrary(): UseSyncLibrary {
   // The page's shared notice already says the settings could not be read, so a failed mount read
   // leaves the preview empty rather than failed.
   const read = previewQuery.data ?? null;
+  // A count started from this page answers for itself from then on.
+  const recountFailed =
+    (read?.recountFailed ?? false) && countJob === null && countRefusedAt === null && !counting;
   const preview: AsyncRead = {
     reading: counting || previewQuery.isPending,
     // A failed count stands until the next count or run starts. The counts are read again whenever
     // the window regains focus, and a later read of no counts would otherwise erase the failure.
-    failed: countFailedAt !== null,
+    failed: countFailedAt !== null || recountFailed,
     hasContent: read !== null && read.view !== null,
   };
 
@@ -201,6 +206,7 @@ export function useSyncLibrary(): UseSyncLibrary {
     preview,
     counting,
     count,
+    recountFailed,
     syncRunning: read?.syncRunning ?? false,
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,

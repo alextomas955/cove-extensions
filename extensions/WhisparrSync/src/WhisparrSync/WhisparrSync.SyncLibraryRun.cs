@@ -33,15 +33,18 @@ public sealed partial class WhisparrSync
             return;
         }
 
-        string? aimedAt = null;
+        // Set only once the run is able to offer a scene, so a run that reached no instance records
+        // no sync and takes no count.
+        WhisparrBinding? aimedAt = null;
         await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
 
         ct.ThrowIfCancellationRequested();
 
         if (aimedAt is not null)
         {
-            await RecordLibrarySyncedAsync(scopes, aimedAt, ct).ConfigureAwait(false);
-            await CountAfterRunAsync(scopes, ct).ConfigureAwait(false);
+            await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
+                .ConfigureAwait(false);
+            await CountAfterRunAsync(scopes, aimedAt.Instance, ct).ConfigureAwait(false);
         }
 
         // Scenes only: the instance creates a scene's studio and performers itself, so there is no
@@ -65,8 +68,6 @@ public sealed partial class WhisparrSync
                 throw new InvalidOperationException(SourceNotRead);
             }
 
-            aimedAt = target.Binding.BaseAddress.ToString();
-
             // Which library roots this instance can reach, worked out once per run. Asked through
             // the root overload: a root is not a folder beneath itself, so the folder overload puts
             // every root under none and the ranking collapses.
@@ -81,6 +82,7 @@ public sealed partial class WhisparrSync
                 return null;
             }
 
+            aimedAt = target.Binding;
             return new SyncLibraryAiming(
                 source,
                 // The add's own refusal is what tells a scene the instance already holds from one it
@@ -130,16 +132,21 @@ public sealed partial class WhisparrSync
 
     // The run has changed what the instance holds, so the counts it forgot when it was enqueued are
     // taken again here, for a reader who comes back after it ended. A count that fails leaves the
-    // run's own result standing: the sync itself finished.
-    private async Task CountAfterRunAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    // run's own result standing, because the sync itself finished, and is held as a failure for the
+    // page to state.
+    private async Task CountAfterRunAsync(
+        IServiceScopeFactory scopes, string instance, CancellationToken ct)
     {
         try
         {
-            await SyncPreviewJob.RunAsync(scopes, AimSyncPreviewAsync, _log, ct).ConfigureAwait(false);
+            await SyncPreviewJob.RunAsync(scopes, AimSyncPreviewAsync, ct).ConfigureAwait(false);
         }
         catch (InvalidOperationException failure) when (!ct.IsCancellationRequested)
         {
             WhisparrSyncLog.CountAfterSyncDidNotFinish(_log, WhisparrSyncLog.Classify(failure));
+
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<SyncPreviewCache>().HoldRecountFailure(instance);
         }
     }
 

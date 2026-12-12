@@ -97,7 +97,8 @@ public sealed partial class WhisparrSync
             is not { } binding)
         {
             return TypedResults.Ok(
-                new SyncPreviewRead(null, SyncRefusalKind.NoInstanceConnected, running, null));
+                new SyncPreviewRead(
+                    null, SyncRefusalKind.NoInstanceConnected, running, null, false));
         }
 
         var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
@@ -106,7 +107,8 @@ public sealed partial class WhisparrSync
                 counts.Held(binding.Instance),
                 SyncRefusalKind.None,
                 running,
-                stored.Connection?.LastLibrarySyncAtUtc));
+                stored.Connection?.LastLibrarySyncAtUtc,
+                counts.RecountFailed(binding.Instance)));
     }
 
     // Non-exclusive: a run lasts as long as the library is large and would hold the reader's own

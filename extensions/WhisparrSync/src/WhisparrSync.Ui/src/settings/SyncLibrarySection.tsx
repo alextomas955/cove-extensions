@@ -24,6 +24,7 @@ import {
   SYNC_NO_FILE_RECORDED,
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
+  SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
   SYNC_RUNS_IN_THE_JOB_DRAWER,
   SYNC_TITLE,
@@ -49,6 +50,8 @@ export interface SyncLibrarySectionProps {
   counts: SyncPreviewView | null;
   preview: AsyncRegionState;
   counting: boolean;
+  /** Whether the count the last sync took when it ended did not finish. */
+  recountFailed: boolean;
   /** The instant the counts' age is measured against. */
   now: number;
   onCount: () => void;
@@ -76,6 +79,7 @@ export function SyncLibrarySection({
   counts,
   preview,
   counting,
+  recountFailed,
   now,
   onCount,
   setupReason,
@@ -104,9 +108,11 @@ export function SyncLibrarySection({
     sharedReason,
     syncRunning,
     starting,
+    counting,
     counts,
     monitorAlso,
   };
+  const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
   const syncReason = syncDisabledReason(state);
 
   return (
@@ -129,8 +135,8 @@ export function SyncLibrarySection({
               {syncRunning ? SYNC_COUNTS_AGAIN_WHEN_IT_ENDS : SYNC_NOTHING_COUNTED_YET}
             </StatusText>
           }
-          outageNotice={<StatusText kind="error">{SYNC_COUNT_DID_NOT_FINISH}</StatusText>}
-          failed={<StatusText kind="error">{SYNC_COUNT_DID_NOT_FINISH}</StatusText>}
+          outageNotice={<StatusText kind="error">{failure}</StatusText>}
+          failed={<StatusText kind="error">{failure}</StatusText>}
         />
       </div>
 

@@ -82,6 +82,8 @@ export interface SyncControlState {
   readonly syncRunning: boolean;
   /** Whether the enqueue request itself is in flight. */
   readonly starting: boolean;
+  /** Whether a count is in flight. */
+  readonly counting: boolean;
   /** The counts held, or null when none are. */
   readonly counts: SyncCounts | null;
   readonly monitorAlso: boolean;
@@ -129,6 +131,8 @@ export function syncDisabledReason(state: SyncControlState): string | null {
   if (state.sharedReason !== null) return state.sharedReason;
   if (state.syncRunning) return SYNC_ALREADY_RUNNING;
   if (state.starting) return SYNC_IS_STARTING;
+  // A count that ends after the run starts would put back counts from before the run.
+  if (state.counting) return SYNC_IS_COUNTING;
   if (state.counts === null) return SYNC_NEEDS_A_COUNT_FIRST;
   if (!state.monitorAlso && state.counts.notYetThere === 0 && state.counts.withNoFileRecorded === 0)
     return SYNC_NOTHING_LEFT_TO_SYNC;

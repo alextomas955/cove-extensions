@@ -67,6 +67,21 @@ public sealed class SyncPreviewCacheTests
         Assert.Null(cache.Held("http://another-whisparr:6969/"));
     }
 
+    // The page states the failure until a count replaces it, so a count that then finishes must
+    // clear it.
+    [Fact]
+    public void ACountTakenAfterAFailedRecountReplacesTheFailure()
+    {
+        var cache = new SyncPreviewCache(new MovableClock(Start));
+        cache.HoldRecountFailure(Instance);
+        Assert.True(cache.RecountFailed(Instance));
+
+        cache.Hold(Instance, Counted(1, 2, 3));
+
+        Assert.False(cache.RecountFailed(Instance));
+        Assert.NotNull(cache.Held(Instance));
+    }
+
     private static SyncPreviewView Counted(int notYetThere, int alreadyThere, int skipped)
         => new(notYetThere, alreadyThere, skipped, 0, Start, MetadataSource.StashDb, IdentityEndpoint.StashDb);
 }

@@ -287,14 +287,14 @@ have them and does not treat them as missing. Nothing here is stored as a settin
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Count what would sync                | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr**, **Of those, with no file recorded** and **Skipped, no StashDB ID** (or ThePornDB). Once a count exists it reads **Refresh**. Unavailable while the Whisparr connection check fails or a sync runs. |
 | Also monitor your scenes in Whisparr | Off each time the page loads. When on, the run also monitors each scene it adds or finds. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.                                                                           |
-| Sync library to Whisparr             | Unavailable until every [setup check](#setup-check) passes and a count exists. Asks you to confirm, then runs in the background. Follow it with the **Jobs** button in Cove's top bar. Nothing is downloaded.                                                              |
+| Sync library to Whisparr             | Unavailable until every [setup check](#setup-check) passes and a count exists, and while a count runs. Asks you to confirm, then runs in the background. Follow it with the **Jobs** button in Cove's top bar. Nothing is downloaded.                                      |
 
-The card shows how old the count is. A count that could not finish says so, and stays until you
-count again. Starting a sync clears the count, and Cove counts again when the sync ends. A count is
-kept for a day.
+The card shows how old the count is. A count that could not finish says so, until you count again
+or start a sync. Starting a sync clears the count, and Cove counts again when the sync ends. If that
+count cannot finish, the card says so. A count is kept for a day, or until Cove restarts.
 
-Under the sync button, **Last synced** says when a sync last finished. It is cleared when you save a
-different Whisparr address.
+Under the sync button, **Last synced** says when a sync last finished. A sync that could not reach
+Whisparr does not change it. It is cleared when you save a different Whisparr address.
 
 A video is skipped when it has no StashDB Remote ID in Cove, because Whisparr finds scenes only by
 that ID. Select the skipped figure to open those videos in the **Tagger** view of Cove's Videos page.

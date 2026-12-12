@@ -1,8 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
@@ -59,7 +57,6 @@ public sealed class SyncPreviewJobTests
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
                 new SyncPreviewAiming(
                     InstanceKey, MetadataSource.StashDb, IdentityEndpoint.StashDb, reading.ReadHeldSceneCardsAsync)),
-            NullLogger.Instance,
             TestCt);
 
         Assert.NotNull(counted);
@@ -148,7 +145,6 @@ public sealed class SyncPreviewJobTests
         var counted = await SyncPreviewJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(null),
-            NullLogger.Instance,
             TestCt);
 
         Assert.Null(counted);
@@ -185,13 +181,11 @@ public sealed class SyncPreviewJobTests
     public async Task AReadThatTimedOutLeavesNoCountAndSaysTheCountDidNotFinish()
     {
         var cache = new SyncPreviewCache(TimeProvider.System);
-        var recorded = new CapturingLogger<SyncPreviewJobTests>();
         var timedOut = new TaskCanceledException("the read timed out");
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RunInterruptedAsync(timedOut, cache, recorded));
+            () => RunInterruptedAsync(timedOut, cache));
 
-        Assert.Single(recorded.Entries, entry => entry.EventId == CountDidNotFinishEventId);
         Assert.Null(cache.Held(InstanceKey));
     }
 
@@ -202,7 +196,7 @@ public sealed class SyncPreviewJobTests
         var cache = new SyncPreviewCache(TimeProvider.System);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => RunInterruptedAsync(null, cache, NullLogger.Instance, stopping));
+            () => RunInterruptedAsync(null, cache, stopping));
     }
 
     private const string InstanceKey = "http://whisparr:6969";
@@ -225,8 +219,6 @@ public sealed class SyncPreviewJobTests
                     1200, 3400, 7, 56, DateTimeOffset.UtcNow, MetadataSource.StashDb, IdentityEndpoint.StashDb)));
     }
 
-    private const int CountDidNotFinishEventId = 2126;
-
     private static List<string> Identifiers(int count)
         => [.. Enumerable.Range(1, count).Select(Identity)];
 
@@ -237,7 +229,6 @@ public sealed class SyncPreviewJobTests
     private static Task<SyncPreviewView?> RunInterruptedAsync(
         Exception? failure,
         SyncPreviewCache cache,
-        ILogger log,
         CancellationTokenSource? stopping = null)
     {
         var provider = Scopes(
@@ -258,7 +249,6 @@ public sealed class SyncPreviewJobTests
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
                 new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, IdentityEndpoint.StashDb, HeldAsync)),
-            log,
             stopping?.Token ?? TestCt);
     }
 
@@ -276,7 +266,6 @@ public sealed class SyncPreviewJobTests
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
                 new SyncPreviewAiming(InstanceKey, source, IdentityEndpoint.StashDb, instance.AskAsync)),
-            NullLogger.Instance,
             TestCt);
     }
 

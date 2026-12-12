@@ -109,6 +109,7 @@ export function WhisparrSyncPage() {
         counts={sync.read?.view ?? null}
         preview={deriveAsyncRegionState(sync.preview)}
         counting={sync.counting}
+        recountFailed={sync.recountFailed}
         now={now}
         onCount={sync.count}
         setupReason={setupBlockReason(setupRead)}

@@ -595,6 +595,10 @@ export const SYNC_COUNTS_AGAIN_WHEN_IT_ENDS = "Cove counts again when the sync e
 export const SYNC_COUNT_DID_NOT_FINISH =
   "Cove could not finish counting what would sync. Nothing was changed; try again shortly.";
 
+/** The count a sync takes when it ends, when that count did not finish. */
+export const SYNC_RECOUNT_DID_NOT_FINISH =
+  "The sync finished, but Cove could not count again after it. Count what would sync to try again.";
+
 /** Why the count control cannot be pressed while a count is in flight. */
 export const SYNC_IS_COUNTING = "Cove is counting what would sync.";
 
