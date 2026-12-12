@@ -22,20 +22,7 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        MissingBulkRun run;
-        try
-        {
-            run = await MissingMonitorAllJob
-                .RunAsync(batch, scopes, AimAsync, ReadScenesAsync, ct)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            // The run wrote to the instance, so what the catalogue held describes a state that has
-            // moved. Left held, the page read after this run draws the flags from before it. A run
-            // that threw may have written first.
-            ForgetHeldCatalogue(scopes);
-        }
+        var run = await MarkListedScenesAsync(batch, scopes, ct).ConfigureAwait(false);
 
         var summary = MissingBulkJob.SummaryOf(run, MissingBulkVerb.Monitor);
         progress.SetSummary(summary);
@@ -45,6 +32,26 @@ public sealed partial class WhisparrSync
             or MissingBulkRunOutcome.ScenesNotRead)
         {
             throw new InvalidOperationException(summary);
+        }
+    }
+
+    // Reached by the Monitor all run, and by monitoring an entity the instance already held, whose
+    // listed scenes the entity's own flag does not reach.
+    private async Task<MissingBulkRun> MarkListedScenesAsync(
+        MissingMonitorAllBatch batch, IServiceScopeFactory scopes, CancellationToken ct)
+    {
+        try
+        {
+            return await MissingMonitorAllJob
+                .RunAsync(batch, scopes, AimAsync, ReadScenesAsync, ct)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            // The run wrote to the instance, so what the catalogue held describes a state that has
+            // moved. Left held, the page read after this run draws the flags from before it. A run
+            // that threw may have written first.
+            ForgetHeldCatalogue(scopes);
         }
 
         // The scenes come from the entity's own catalogue on the instance, so this run's are

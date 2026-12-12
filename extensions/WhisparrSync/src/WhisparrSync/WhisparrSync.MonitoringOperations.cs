@@ -51,9 +51,17 @@ public sealed partial class WhisparrSync
         }
     }
 
+    // ListedScenesUnmarked is true where an entity the instance already held was turned to the whole
+    // back catalogue. The instance applies the entity's flag only to scenes it adds from then on, so
+    // the scenes it already lists stay unmonitored until each is marked.
+    private sealed record MonitorResolution(EntityMonitoringView View, bool ListedScenesUnmarked)
+    {
+        public static implicit operator MonitorResolution(EntityMonitoringView view) => new(view, false);
+    }
+
     // The scope reaches the instance through the add, or for a studio it already holds through the
     // scope write, and is never answered from here: every branch answers what a read reports.
-    private static async Task<EntityMonitoringView> MonitorResolvedAsync(
+    private static async Task<MonitorResolution> MonitorResolvedAsync(
         MonitoredEntity entity,
         MonitoringTarget target,
         IEntityIdentityPort identities,
@@ -113,6 +121,10 @@ public sealed partial class WhisparrSync
             : await ReadBackMonitoredAsync(kind, scope, target, acting, log, ct)
                 .ConfigureAwait(false);
     }
+
+    // A performer expresses no scope, so monitoring one always covers its back catalogue.
+    private static bool CoversTheBackCatalogue(WhisparrEntityKind kind, MonitorScope scope)
+        => !ExpressesAScope(kind) || scope == MonitorScope.AllScenes;
 
     // The evidence a write took effect is a later read, not the write's own status: the instance
     // answers an add it did not understand with a created status and an echo whose monitored field
@@ -232,7 +244,7 @@ public sealed partial class WhisparrSync
     // set to the requested scope first, so a refused flip leaves an unmonitored studio, where the
     // gate governs nothing. A flip asks the instance to read the entity's catalogue, because the
     // instance reads it unprompted only on an add and on its daily refresh.
-    private static async Task<EntityMonitoringView> MonitorHeldEntityAsync(
+    private static async Task<MonitorResolution> MonitorHeldEntityAsync(
         WhisparrEntityKind kind,
         string body,
         MonitorScope scope,
@@ -283,16 +295,18 @@ public sealed partial class WhisparrSync
         var view = await ReadBackMonitoredAsync(kind, scope, target, acting, log, ct)
             .ConfigureAwait(false);
 
-        // Its answer is not read: the monitor is what was asked, and the instance's daily refresh
-        // reads the catalogue anyway.
-        if (!wasMonitored && view.Refusal is MonitorRefusalKind.None)
+        if (wasMonitored || view.Refusal is not MonitorRefusalKind.None)
         {
-            await ContainedAsync(
-                () => target.Instance.RefreshCatalogueAsync(kind, entityId, ct), target, log, ct)
-                .ConfigureAwait(false);
+            return view;
         }
 
-        return view;
+        // Its answer is not read: the monitor is what was asked, and the instance's daily refresh
+        // reads the catalogue anyway.
+        await ContainedAsync(
+            () => target.Instance.RefreshCatalogueAsync(kind, entityId, ct), target, log, ct)
+            .ConfigureAwait(false);
+
+        return new MonitorResolution(view, CoversTheBackCatalogue(kind, scope));
 
         // Null where the write was accepted.
         static MonitorRefusalKind? Refusal(WhisparrResponse? sent)

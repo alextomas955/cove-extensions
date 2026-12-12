@@ -145,7 +145,7 @@ public sealed partial class WhisparrSync
         var (identities, cache, work) = entry;
         var (_, scopes) = work;
 
-        var monitoring = await MonitorResolvedAsync(
+        var (monitoring, listedScenesUnmarked) = await MonitorResolvedAsync(
             new MonitoredEntity(kind, coveId),
             target,
             identities,
@@ -161,7 +161,7 @@ public sealed partial class WhisparrSync
 
         if (monitoring.Monitored)
         {
-            EnqueueReflectOwned(work, kind, coveId);
+            EnqueueReflectOwned(work, kind, coveId, listedScenesUnmarked);
         }
 
         cache.Forget();

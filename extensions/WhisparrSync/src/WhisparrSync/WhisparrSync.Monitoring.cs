@@ -154,7 +154,7 @@ public sealed partial class WhisparrSync
 
         // No scope reaches the performer arm: the field a future-only scope is expressed through
         // exists on the studio resource and on no other.
-        var monitoring = await MonitorResolvedAsync(
+        var (monitoring, listedScenesUnmarked) = await MonitorResolvedAsync(
             new MonitoredEntity(entityKind, coveId),
             target,
             identities,
@@ -167,7 +167,7 @@ public sealed partial class WhisparrSync
         // thousand entities must not become a thousand background runs.
         if (monitoring is { Refusal: MonitorRefusalKind.None, Monitored: true })
         {
-            EnqueueReflectOwned(work, entityKind, coveId);
+            EnqueueReflectOwned(work, entityKind, coveId, listedScenesUnmarked);
         }
 
         return TypedResults.Ok(monitoring);
