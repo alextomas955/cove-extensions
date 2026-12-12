@@ -508,8 +508,8 @@ test.describe("library status", () => {
     );
     await expect(studioCards(page), "the filter matched a studio").toHaveCount(0);
     await expect(statusToggle(page)).toBeVisible({ timeout: GRID_BUDGET_MS });
-    await statusToggle(page).click();
-    // The sentence is decided a tick after the press, so an assertion made at once passes either way.
+    // No press here: the browser kept the badges on across the page load. The sentence is decided
+    // a tick after the grid settles, so an assertion made at once passes either way.
     await page.waitForTimeout(SETTLE_DWELL_MS);
     await expect(
       statusToggle(page),
