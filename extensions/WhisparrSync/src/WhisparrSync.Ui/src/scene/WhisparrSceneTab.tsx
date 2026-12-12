@@ -17,7 +17,9 @@ import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateChip } from "../common/ui/StateChip";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import {
+  downloadLine,
   SCENE_FACT_CUTOFF,
+  SCENE_FACT_DOWNLOAD,
   SCENE_FACT_PROFILE,
   SCENE_FACT_QUALITY,
   SCENE_HEADER_WHISPARR,
@@ -195,6 +197,7 @@ function SceneFacts({ view }: Readonly<{ view: SceneDetailView }>) {
       [SCENE_FACT_QUALITY, view.qualityName],
       [SCENE_FACT_PROFILE, view.qualityProfileName],
       [SCENE_FACT_CUTOFF, view.cutoffName],
+      [SCENE_FACT_DOWNLOAD, view.download == null ? null : downloadLine(view.download)],
     ] as const
   ).flatMap(([label, named]) => (named === null ? [] : [{ label, named }]));
 

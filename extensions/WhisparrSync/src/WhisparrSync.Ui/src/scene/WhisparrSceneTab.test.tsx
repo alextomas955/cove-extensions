@@ -97,6 +97,20 @@ test("the instance's own names are drawn verbatim, with the full text reachable"
   expect(wide.getAttribute("title")).toBe("Any but the very worst thing an indexer ever listed");
 });
 
+test.each([
+  [{ stage: "downloading", percent: 45 }, "Downloading 45%"],
+  [{ stage: "queued", percent: null }, "Queued"],
+  [{ stage: "waitingToImport", percent: null }, "Waiting to import"],
+] as const)(
+  "a scene in Whisparr's queue draws a download row reading %j",
+  async (download, line) => {
+    await mount(view({ download }));
+
+    expect(labels()).toEqual(["Download"]);
+    expect(values()).toEqual([line]);
+  },
+);
+
 test("a profile read that established nothing keeps the named fact and says so", async () => {
   await mount(view({ qualityName: "WEBDL-1080p", profileReadDidNotComplete: true }));
 

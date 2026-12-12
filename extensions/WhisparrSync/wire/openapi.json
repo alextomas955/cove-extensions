@@ -3988,6 +3988,16 @@
           },
           "state": {
             "$ref": "#/components/schemas/MissingSceneState"
+          },
+          "download": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SceneDownload"
+              }
+            ]
           }
         }
       },
@@ -4524,8 +4534,52 @@
           },
           "coveFileNotInWhisparr": {
             "type": "boolean"
+          },
+          "download": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SceneDownload"
+              }
+            ]
           }
         }
+      },
+      "SceneDownload": {
+        "required": [
+          "stage",
+          "percent"
+        ],
+        "type": "object",
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/SceneDownloadStage"
+          },
+          "percent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SceneDownloadStage": {
+        "enum": [
+          "queued",
+          "downloading",
+          "paused",
+          "pending",
+          "waitingToImport",
+          "importing",
+          "importBlocked",
+          "downloaded",
+          "downloadFailed",
+          "importFailed",
+          "warning"
+        ]
       },
       "SceneLinkEnqueued": {
         "required": [

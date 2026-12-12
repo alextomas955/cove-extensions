@@ -220,6 +220,10 @@ public sealed record MissingPerformerChip(string ProviderPerformerId, string Nam
 /// are bounded by what one card renders; <c>PerformerCount</c> and <c>TagCount</c> are how many the
 /// provider names, however many are shown.
 /// </para>
+/// <para>
+/// <c>Download</c> is where the scene stands in the instance's queue, read when the page was, and
+/// null where the queue names no stage for it or did not answer.
+/// </para>
 /// </remarks>
 public sealed record MissingCard(
     string ProviderSceneId,
@@ -233,7 +237,8 @@ public sealed record MissingCard(
     IReadOnlyList<string> Tags,
     int PerformerCount,
     int TagCount,
-    MissingSceneState State);
+    MissingSceneState State,
+    SceneDownload? Download = null);
 
 /// <summary>One value a facet menu offers.</summary>
 /// <remarks>

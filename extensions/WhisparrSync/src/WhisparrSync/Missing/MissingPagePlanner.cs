@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Providers;
+using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
@@ -82,7 +83,25 @@ internal sealed class MissingPagePlanner(
             ? []
             : InstanceCatalogueLogic.FacetsOf(remaining);
 
-        List<MissingCard> cards = [.. page.Scenes.Select(scene => CardFor(scene, catalogue))];
+        // Asked for the page's own scenes after the slice, so the read is bounded by one page whatever
+        // the catalogue holds. The catalogue itself may be held from an earlier page, and the queue
+        // is read fresh on every page.
+        var downloads = await SceneDownloadReading.ReadAsync(
+                context.Instance,
+                context.Binding,
+                [.. page.Scenes.Where(scene => scene.InstanceSceneId > 0)
+                    .Select(scene => scene.InstanceSceneId)],
+                log,
+                ct)
+            .ConfigureAwait(false);
+
+        List<MissingCard> cards =
+        [
+            .. page.Scenes.Select(scene => CardFor(scene, catalogue) with
+            {
+                Download = downloads.GetValueOrDefault(scene.InstanceSceneId),
+            }),
+        ];
         await FillCoversAsync(cards, catalogue, ct).ConfigureAwait(false);
 
         return new MissingPageView(

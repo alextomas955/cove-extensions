@@ -163,6 +163,10 @@ public sealed record SceneActionResult(
 /// holds the scene's entry with no file. A monitored entry in that state is one the instance
 /// downloads again.
 /// </para>
+/// <para>
+/// <c>Download</c> is where the scene stands in the instance's queue, and null where the queue names
+/// no stage for it, the instance holds no entry for it, or the queue did not answer.
+/// </para>
 /// </remarks>
 public sealed record SceneDetailView(
     SceneRefusalKind Refusal,
@@ -172,7 +176,8 @@ public sealed record SceneDetailView(
     string? CutoffName,
     bool ProfileReadDidNotComplete,
     MetadataSource? Source,
-    bool CoveFileNotInWhisparr);
+    bool CoveFileNotInWhisparr,
+    SceneDownload? Download = null);
 
 /// <summary>What starting the scene's file link produced.</summary>
 /// <remarks>

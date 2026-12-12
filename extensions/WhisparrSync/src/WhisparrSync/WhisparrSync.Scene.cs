@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
+using WhisparrSync.Missing;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 
@@ -157,12 +158,20 @@ public sealed partial class WhisparrSync
             ct).ConfigureAwait(false);
 
         var coveFolder = await sceneCards.FolderOfAsync(coveId, ct).ConfigureAwait(false);
+        var view = SceneDetailProjector.Project(
+            answered,
+            profiles,
+            excluded: excluded.ExclusionId is not null,
+            coveHoldsAFile: coveFolder is not null);
+        if (view.Refusal is not SceneRefusalKind.None
+            || SceneRowProjector.ReadRow(answered).InstanceId is not { } sceneId)
+        {
+            return TypedResults.Ok(view);
+        }
 
-        return TypedResults.Ok(
-            SceneDetailProjector.Project(
-                answered,
-                profiles,
-                excluded: excluded.ExclusionId is not null,
-                coveHoldsAFile: coveFolder is not null));
+        var downloads = await SceneDownloadReading.ReadAsync(
+            target.Instance, target.Binding, [sceneId], log, ct).ConfigureAwait(false);
+
+        return TypedResults.Ok(view with { Download = downloads.GetValueOrDefault(sceneId) });
     }
 }

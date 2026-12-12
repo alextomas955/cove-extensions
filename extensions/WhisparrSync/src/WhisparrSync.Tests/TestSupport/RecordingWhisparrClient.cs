@@ -89,6 +89,12 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public List<string> ExclusionLookups { get; } = [];
 
+    // The queue, keyed by the instance's own scene id. A scene absent here is one the queue names no
+    // stage for.
+    public Dictionary<int, SceneDownload> Downloads { get; } = [];
+
+    public List<IReadOnlyList<int>> DownloadReads { get; } = [];
+
     /// <summary>The exclusion lookup answers as one that did not arrive whole.</summary>
     public bool ExclusionLookupDoesNotArrive { get; set; }
 
@@ -420,6 +426,18 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         Verbs.Add(nameof(ReadHeldSceneCardsAsync));
         ThrowIfUnreachable(nameof(ReadHeldSceneCardsAsync));
         return Task.FromResult<IReadOnlyDictionary<string, WhisparrHeldCard>>(HeldAmong(foreignIds, HeldSceneCards));
+    }
+
+    public Task<IReadOnlyDictionary<int, SceneDownload>> ReadDownloadsAsync(
+        IReadOnlyList<int> sceneIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(sceneIds);
+        DownloadReads.Add([.. sceneIds]);
+        Verbs.Add(nameof(ReadDownloadsAsync));
+        ThrowIfUnreachable(nameof(ReadDownloadsAsync));
+        return Task.FromResult<IReadOnlyDictionary<int, SceneDownload>>(
+            Downloads.Where(entry => sceneIds.Contains(entry.Key))
+                .ToDictionary(entry => entry.Key, entry => entry.Value));
     }
 
     public Task<WhisparrResponse> TrackStudioCatalogueAsync(
