@@ -131,18 +131,23 @@ public sealed class ImportCoreRefusalTests
         Assert.Equal((path, cause), (entry.NewestPaths[0].Path, entry.NewestPaths[0].Cause));
     }
 
-    // The refusal and the import come from one root, so the root's own line would clear on the
-    // import anyway; the refusal is listed on the line with no root, which only the cause clears.
+    // The refusal and the imports come from one root, so the root's own line would clear on either
+    // import; the refusal is listed on the line with no root, which only its own file clears.
     [Fact]
-    public async Task AnImportThatGoesThroughClearsARefusalForCovesImportBeingUnavailable()
+    public async Task ARefusalForCovesImportBeingUnavailableStaysUntilThatFileIsImported()
     {
+        const string Earlier = "/whisparr-media/earlier.mp4";
         var ingest = Arranged(Refusal.CovesImportUnavailable);
-        await ingest.DeliverAsync(path: "/whisparr-media/earlier.mp4");
-        Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
-
+        await ingest.DeliverAsync(path: Earlier);
         var reached = new RecordingLibrary(reached: true, ["/data", "/data2"]);
 
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(library: reached));
+        var entry = Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
+        Assert.Equal(
+            (Earlier, ImportRefusalCause.ImportUnavailable),
+            (Assert.Single(entry.NewestPaths).Path, entry.NewestPaths[0].Cause));
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(path: Earlier, library: reached));
         Assert.Empty((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
     }
 

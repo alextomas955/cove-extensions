@@ -20,8 +20,8 @@ namespace WhisparrSync.Import;
 /// nothing to change.
 /// </para>
 /// <para>
-/// A success clears the root it came from, the same file wherever it is listed, and every listing
-/// whose cause any import that went through proves gone.
+/// A success clears the root it came from and the same file wherever it is listed. A refusal for
+/// a setup cause stays listed after the setup is fixed, because fixing it takes no file in.
 /// </para>
 /// </remarks>
 public static class ImportRefusalProjector
@@ -94,10 +94,9 @@ public static class ImportRefusalProjector
     /// imported or found already held.
     /// </summary>
     /// <remarks>
-    /// Clears the root's line, removes <paramref name="path"/> from every other line, and removes
-    /// every listing whose cause a working import rules out. Answers with an aggregate equal to
-    /// <paramref name="current"/> when none of that is listed, so a working setup never writes the
-    /// blob to say nothing changed.
+    /// Clears the root's line and removes <paramref name="path"/> from every other line. Answers
+    /// with an aggregate equal to <paramref name="current"/> when neither is listed, so a working
+    /// setup never writes the blob to say nothing changed.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="current"/> is null.</exception>
     public static List<ImportRootRefusals> Succeed(
@@ -112,9 +111,7 @@ public static class ImportRefusalProjector
         List<ImportRootRefusals> kept = [];
         foreach (var entry in current.Where(entry => entry.Root != key))
         {
-            var remaining = entry.NewestPaths
-                .Where(listed => listed.Path != taken && !ClearedByAnyImport(listed.Cause))
-                .ToList();
+            var remaining = entry.NewestPaths.Where(listed => listed.Path != taken).ToList();
             var removed = entry.NewestPaths.Count - remaining.Count;
             if (removed == 0)
             {
@@ -122,15 +119,13 @@ public static class ImportRefusalProjector
                 continue;
             }
 
-            // A line with no listed path left is dropped with its count. The count's unlisted
-            // refusals are older than every listed one and carry no cause to show or to clear by.
-            if (remaining.Count > 0)
+            // A line whose listed paths are all gone keeps the count of its older, unlisted
+            // refusals. Their causes were not kept, so only a success from its root or a dismiss
+            // clears them.
+            var count = Math.Max(entry.CountSinceLastSuccess - removed, remaining.Count);
+            if (count > 0)
             {
-                kept.Add(entry with
-                {
-                    CountSinceLastSuccess = Math.Max(entry.CountSinceLastSuccess - removed, remaining.Count),
-                    NewestPaths = remaining,
-                });
+                kept.Add(entry with { CountSinceLastSuccess = count, NewestPaths = remaining });
             }
         }
 
@@ -143,13 +138,6 @@ public static class ImportRefusalProjector
             or ImportRefusalCause.AmbiguousCandidates
             or ImportRefusalCause.Unreadable
             or ImportRefusalCause.NotPlacedInLibrary;
-
-    // A cause that holds for every delivery while it lasts, so any import that went through shows
-    // it is gone.
-    private static bool ClearedByAnyImport(ImportRefusalCause cause)
-        => cause is ImportRefusalCause.NoWhisparrRootFolders
-            or ImportRefusalCause.NoLibraryFolders
-            or ImportRefusalCause.ImportUnavailable;
 
     // The accumulator is the size the entry holds and stops when full, so the older paths are never
     // gathered into a longer collection first.

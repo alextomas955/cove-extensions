@@ -168,7 +168,7 @@ public sealed class ImportRefusalProjectorTests
     }
 
     [Fact]
-    public void ASuccessClearsTheCausesAnyImportRulesOutAndKeepsTheRest()
+    public void ASuccessForAnotherFileLeavesSetupRefusalsListed()
     {
         var before = ImportRefusalProjector.Refuse(
             ImportRefusalProjector.Refuse(
@@ -181,33 +181,32 @@ public sealed class ImportRefusalProjectorTests
             "/whisparr-other/c.mp4",
             ImportRefusalCause.OutsideWhisparrRootFolders);
 
-        var after = ImportRefusalProjector.Succeed(before, Root, "/whisparr-media/new.mp4");
-
-        var line = Assert.Single(after);
-        Assert.Equal(1, line.CountSinceLastSuccess);
-        Assert.Equal(
-            [("/whisparr-other/c.mp4", ImportRefusalCause.OutsideWhisparrRootFolders)],
-            line.NewestPaths.Select(path => (path.Path, path.Cause)));
+        Assert.Equal(before, ImportRefusalProjector.Succeed(before, Root, "/whisparr-media/new.mp4"));
     }
 
-    [Fact]
-    public void ALineASuccessLeavesWithNoListedPathIsDropped()
+    [Theory]
+    [InlineData(1, new int[0])]
+    [InlineData(3, new[] { 2 })]
+    public void ALineWhoseLastListedFileClearsKeepsOnlyItsUnlistedCount(
+        int countBefore, int[] countsAfter)
     {
         ImportRootRefusals[] before =
         [
             new()
             {
                 Root = "",
-                CountSinceLastSuccess = 5,
+                CountSinceLastSuccess = countBefore,
                 NewestPaths =
                 [
-                    new() { Path = "/whisparr-other/a.mp4", Cause = ImportRefusalCause.ImportUnavailable },
-                    new() { Path = "/whisparr-other/b.mp4", Cause = ImportRefusalCause.NoWhisparrRootFolders },
+                    new() { Path = "/whisparr-other/a.mp4", Cause = ImportRefusalCause.AmbiguousIdentity },
                 ],
             },
         ];
 
-        Assert.Empty(ImportRefusalProjector.Succeed(before, Root, "/whisparr-media/new.mp4"));
+        var after = ImportRefusalProjector.Succeed(before, Other, "/whisparr-other/a.mp4");
+
+        Assert.Equal(countsAfter, after.Select(line => line.CountSinceLastSuccess));
+        Assert.All(after, line => Assert.Empty(line.NewestPaths));
     }
 
     [Fact]
