@@ -8,8 +8,8 @@ function listWithAnd(items: readonly string[]): string {
   return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-/** Imports Cove recorded but can no longer read. Self-clears on a success. */
-export const IMPORTS_UNREADABLE = "Sync problem - Cove can't find imported files";
+/** Heads the lines of files Whisparr imported that Cove did not take in. */
+export const IMPORTS_UNREADABLE = "Some files Whisparr imported are not in your Cove library";
 
 /** The read behind the block failed, so whether any import was refused is not known. */
 export const IMPORT_REPORT_UNREADABLE =
