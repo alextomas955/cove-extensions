@@ -27,12 +27,14 @@ import {
   WEBHOOK_STATUS_NOT_READ,
   WEBHOOK_TITLE,
   REGISTRATION_WOULD_LOCK_COVE_DOWN,
+  CALLBACK_ADDRESS_IS_LOCAL,
   LESS_PRIVATE_FORM_NOTE,
   webhookRefusedSentence,
   webhookRegistrationFailedSentence,
 } from "./settingsCopy";
 import type { CopyResult } from "./useRegistration";
 import {
+  callbackAddressIsLocal,
   describeRegistration,
   registerRefusal,
   registrationRead,
@@ -84,6 +86,12 @@ export function ImportWebhookSection({
         <Field label={WEBHOOK_ADDRESS} labelStyle="mono" helper={WEBHOOK_ADDRESS_HELPER}>
           {(id) => <TextInput id={id} value={address} onChange={onAddressChange} mono />}
         </Field>
+
+        {callbackAddressIsLocal(address) ? (
+          <div role="note">
+            <StatusText kind="warning">{CALLBACK_ADDRESS_IS_LOCAL}</StatusText>
+          </div>
+        ) : null}
 
         {view !== null && !view.registrationIsSafe ? (
           <div role="note">

@@ -7,6 +7,7 @@ import {
   REGISTRATION_IS_STILL_RUNNING,
 } from "./settingsCopy";
 import {
+  callbackAddressIsLocal,
   describeRegistration,
   registerRefusal,
   registrationRead,
@@ -162,5 +163,20 @@ describe("whether the callback can be registered", () => {
         address: "",
       }),
     ).toBe(connectionReason);
+  });
+});
+
+describe("whether the callback address names this machine", () => {
+  it.each([
+    ["http://localhost:5073/api/extensions/x/callback", true],
+    ["http://LOCALHOST:5073", true],
+    ["http://127.0.0.1:5073/cove", true],
+    ["http://[::1]:5073", true],
+    ["http://host.docker.internal:5073", false],
+    ["http://127.example.com:5073", false],
+    ["http://cove:5073", false],
+    ["not an address", false],
+  ])("%s reads as %s", (address, local) => {
+    expect(callbackAddressIsLocal(address)).toBe(local);
   });
 });
