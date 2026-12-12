@@ -167,7 +167,7 @@ export function EntityMonitorMenu({
             label={item.label}
             icon={MONITOR_ITEM_ICON[monitorMenuItemKey(item)]}
             reason={item.reason}
-            detail={item.item === "scope" ? item.detail : null}
+            detail={item.item === "scope" || item.item === "unmonitor" ? item.detail : null}
             onSelect={() => {
               onSelect(item);
             }}

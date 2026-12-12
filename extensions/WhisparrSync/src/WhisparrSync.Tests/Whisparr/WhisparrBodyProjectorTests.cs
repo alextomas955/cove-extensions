@@ -39,30 +39,34 @@ public sealed class WhisparrBodyProjectorTests
 
     private static readonly AddDefaults Defaults = new(4, "/config/library");
 
+    // An unmonitored entity that kept whisparrMonitorNewItems on would want new scenes again as
+    // soon as anything turned its flag back on.
     [Fact]
-    public void TheStudioFlagFlipCarriesTheIdArrayAndTheFlagAndNothingElse()
+    public void TheStudioUnmonitorCarriesTheIdArrayAndBothFlagsOffAndNothingElse()
     {
         var body = ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: false));
 
         Assert.Equal(
-            ["monitored", "studioIds"],
+            ["monitored", "studioIds", "whisparrMonitorNewItems"],
             body.Select(member => member.Key).Order());
         Assert.Equal([4], Assert.IsType<JsonArray>(body["studioIds"]).Select(id => id!.GetValue<int>()));
         Assert.False(body["monitored"]!.GetValue<bool>());
+        Assert.False(body["whisparrMonitorNewItems"]!.GetValue<bool>());
     }
 
     [Fact]
-    public void ThePerformerFlagFlipCarriesTheIdArrayAndTheFlagAndNothingElse()
+    public void ThePerformerUnmonitorCarriesTheIdArrayAndBothFlagsOffAndNothingElse()
     {
         var body = ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: false));
 
         Assert.Equal(
-            ["monitored", "performerIds"],
+            ["monitored", "performerIds", "whisparrMonitorNewItems"],
             body.Select(member => member.Key).Order());
         Assert.Equal(
             [11],
             Assert.IsType<JsonArray>(body["performerIds"]).Select(id => id!.GetValue<int>()));
         Assert.False(body["monitored"]!.GetValue<bool>());
+        Assert.False(body["whisparrMonitorNewItems"]!.GetValue<bool>());
     }
 
     // An entity added by Track only holds whisparrMonitorNewItems false, so a flip that left it out

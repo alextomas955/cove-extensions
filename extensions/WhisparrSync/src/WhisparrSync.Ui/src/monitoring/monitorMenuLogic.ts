@@ -26,6 +26,7 @@ import {
   MENU_MONITOR,
   MENU_UNMONITOR,
   MONITORING_COULD_NOT_BE_READ,
+  UNMONITOR_KEEPS_MONITORED_SCENES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   callerMayNotReach,
   noLinkFromTheInstanceSource,
@@ -83,7 +84,11 @@ export type MonitorMenuItem =
       readonly detail: string | null;
     })
   | (MenuItemFace & { readonly item: "monitor" })
-  | (MenuItemFace & { readonly item: "unmonitor" })
+  | (MenuItemFace & {
+      readonly item: "unmonitor";
+      /** What stays wanted, which the verb's name does not say. */
+      readonly detail: string;
+    })
   | (MenuItemFace & { readonly item: "secondary"; readonly action: SecondaryAction });
 
 /** What the control offers for one entity. */
@@ -378,6 +383,7 @@ export function monitorMenu(
         {
           ...face(MENU_UNMONITOR),
           item: "unmonitor" as const,
+          detail: UNMONITOR_KEEPS_MONITORED_SCENES,
         },
       ]
     : [];

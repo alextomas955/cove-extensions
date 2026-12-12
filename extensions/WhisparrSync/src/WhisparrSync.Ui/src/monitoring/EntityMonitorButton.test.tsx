@@ -287,6 +287,22 @@ test("the new-releases row says Whisparr excludes older scenes for good", async 
   ).toBeTruthy();
 });
 
+// Unmonitoring changes no scene, so the row says what stays wanted before it is pressed.
+test("the unmonitor row says the scenes Whisparr already monitors stay monitored", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(studio(1));
+  await openMenu(user);
+
+  expect(
+    screen.getByRole("menuitem", {
+      name: MENU_UNMONITOR,
+      description:
+        "Whisparr stops adding new scenes. The scenes it already monitors stay monitored and can still download.",
+    }),
+  ).toBeTruthy();
+});
+
 test("an item already on its way is not pressable again", async () => {
   const user = userEvent.setup();
   actionAnswer = NEVER;

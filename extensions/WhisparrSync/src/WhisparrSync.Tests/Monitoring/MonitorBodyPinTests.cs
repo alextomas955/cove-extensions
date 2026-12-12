@@ -121,14 +121,16 @@ public sealed class MonitorBodyPinTests
     }
 
     // Measured on the pinned build from the entity read before and after a flip carrying the id
-    // array and the flag: the flag is the only difference.
+    // array and the flag: the flag is the only difference. The flip sent now also names
+    // whisparrMonitorNewItems, which the editor applies the same way, and still names no profile,
+    // root folder, tags or date gate.
     [Fact]
     public void TheEditorLeavesEveryFieldTheRequestDoesNotName()
     {
         AssertOnlyTheFlagChanged(Object(StudioFixture), Object(StudioAfterEditorFixture));
 
         Assert.Equal(
-            ["monitored", "studioIds"],
+            ["monitored", "studioIds", "whisparrMonitorNewItems"],
             ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(1, monitored: false))
                 .Select(member => member.Key)
                 .Order());
