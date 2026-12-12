@@ -217,6 +217,9 @@ export const NO_AGREED_ROOT_FOR_THIS_ENTITY =
 /** The instance was asked and no whole answer arrived. */
 export const COULD_NOT_REACH_WHISPARR = "Couldn't reach Whisparr. Check that it is running.";
 
+/** Reads again a status that did not arrive. */
+export const TRY_AGAIN = "Try again";
+
 /** The instance answered and declined. */
 export const INSTANCE_REFUSED = "Whisparr would not do this. Nothing here was changed.";
 

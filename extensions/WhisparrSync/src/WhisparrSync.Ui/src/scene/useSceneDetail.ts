@@ -5,6 +5,7 @@ import {
   whisparrSyncExcludeScene,
   whisparrSyncGetSceneDetailOptions,
   whisparrSyncGetSceneDetailQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncMonitorScene,
   whisparrSyncRemoveSceneExclusion,
   whisparrSyncSearchScene,
@@ -34,6 +35,8 @@ export interface SceneDetail {
   readonly searchIsWithWhisparr: boolean;
   /** Carries out one verb for this scene and then reads its facts back. */
   readonly act: (verb: SceneVerb) => void;
+  /** Reads the scene and the setup again, after a read that did not reach Whisparr. */
+  readonly retry: () => void;
 }
 
 // No body on any of them: which scene a verb touches is a path segment.
@@ -89,6 +92,10 @@ export function useSceneDetail(coveId: number): SceneDetail {
     searchIsWithWhisparr: answer?.searchIsWithWhisparr ?? false,
     act: (verb) => {
       mutation.mutate({ coveId, verb });
+    },
+    retry: () => {
+      void query.refetch();
+      void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
     },
   };
 }

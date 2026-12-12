@@ -5,7 +5,8 @@
  * a host-emitted utility class, because an extension CSS bundle is page-global and would leak
  * onto every host page.
  */
-import { StatusText } from "@cove-extensions/ui-shared";
+import type { ReactNode } from "react";
+import { Button, StatusText } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView } from "../wire";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
@@ -21,6 +22,7 @@ import {
   SCENE_FACT_QUALITY,
   SCENE_HEADER_WHISPARR,
   THE_STATUS_READ_DID_NOT_COMPLETE,
+  TRY_AGAIN,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
 import { deriveSceneControls, sceneReadRefusal } from "./sceneControlLogic";
@@ -29,16 +31,32 @@ import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const scene = useSceneDetail(entityId);
   const setupReason = useSetupReadiness();
-  const couldNotBeRead = <StatusText kind="error">{WHISPARR_STATUS_COULD_NOT_BE_READ}</StatusText>;
+  const tryAgain = <TryAgain onClick={scene.retry} />;
+  const couldNotBeRead = (
+    <>
+      <StatusText kind="error">{WHISPARR_STATUS_COULD_NOT_BE_READ}</StatusText>
+      {tryAgain}
+    </>
+  );
 
   return (
     <div className="space-y-4">
       <AsyncRegion
         state={deriveAsyncRegionState(scene.read)}
-        outageNotice={<StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>}
+        outageNotice={
+          <>
+            <StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>
+            {tryAgain}
+          </>
+        }
         content={
           scene.view === null ? null : (
-            <SceneSurface scene={scene} view={scene.view} setupReason={setupReason} />
+            <SceneSurface
+              scene={scene}
+              view={scene.view}
+              setupReason={setupReason}
+              tryAgain={tryAgain}
+            />
           )
         }
         // Unreachable: every successful read carries a view and sets `hasContent`. It is given
@@ -50,22 +68,37 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   );
 }
 
+function TryAgain({ onClick }: Readonly<{ onClick: () => void }>) {
+  return (
+    <div>
+      <Button variant="ghost" onClick={onClick}>
+        {TRY_AGAIN}
+      </Button>
+    </div>
+  );
+}
+
 function SceneSurface({
   scene,
   view,
   setupReason,
+  tryAgain,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
   setupReason: string | null;
+  tryAgain: ReactNode;
 }>) {
   const refusedRead = sceneReadRefusal(view.refusal, view.source);
   if (refusedRead.sentence !== null) {
     return (
-      <RefusalNotice
-        reason={refusedRead.sentence}
-        affectedControls={refusedRead.affectedControls}
-      />
+      <>
+        <RefusalNotice
+          reason={refusedRead.sentence}
+          affectedControls={refusedRead.affectedControls}
+        />
+        {view.refusal === "didNotReachWhisparr" ? tryAgain : null}
+      </>
     );
   }
 

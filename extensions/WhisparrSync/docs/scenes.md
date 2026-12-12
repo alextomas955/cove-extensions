@@ -26,6 +26,9 @@ the right. The state is one of Monitored, Unmonitored, Not added, Excluded or Un
 cannot read the scene at all, it shows only the reason instead. See
 [Why a control is unavailable](#why-a-control-is-unavailable).
 
+When the read did not reach Whisparr or did not finish, the tab shows **Try again** beneath the
+reason. Select it to read the scene and the setup again, for example once Whisparr is running again.
+
 Beneath the header the tab states up to three facts, all of them your Whisparr's own. It repeats no
 title, performer, studio, date or runtime, because Cove's own page already carries those above the
 tab.
