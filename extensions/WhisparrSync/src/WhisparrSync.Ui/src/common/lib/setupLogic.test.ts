@@ -5,9 +5,9 @@ import { SETUP_READY, setupFailing } from "./testSetup";
 
 // Copied from the copy table, so a reason naming the wrong check reads differently.
 const CONNECTION_FAILED =
-  "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.";
+  "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.";
 const WEBHOOK_FAILED =
-  "Whisparr Sync is not set up. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
+  "Whisparr Sync is not set up. This check failed: Import webhook. Settings → Extensions → Whisparr Sync says what to change.";
 
 const CALLBACK_ONLY = setupFailing({
   kind: "callback",
@@ -16,7 +16,7 @@ const CALLBACK_ONLY = setupFailing({
   agreement: null,
 });
 const RENAMING_FAILED =
-  "Whisparr Sync is not set up. This check failed: File renaming. The Whisparr Sync settings say what to change.";
+  "Whisparr Sync is not set up. This check failed: File renaming. Settings → Extensions → Whisparr Sync says what to change.";
 
 const RENAMING_THEN_CALLBACK = {
   ...CALLBACK_ONLY,

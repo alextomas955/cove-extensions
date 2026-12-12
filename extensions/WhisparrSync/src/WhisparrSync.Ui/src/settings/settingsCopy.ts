@@ -331,9 +331,9 @@ export const CONNECT_NOT_CONFIGURED =
 export const CONNECT_KEY_REJECTED =
   "Whisparr turned that API key down. Check the key and test the connection again.";
 
-/** Nothing answered at all. Says so plainly rather than implying the instance is empty. */
+/** Nothing answered at all. Sends the user to the address and to Whisparr itself. */
 export function connectUnreachableSentence(address: string | null): string {
-  return `Nothing answered at ${address ?? "that address"}. That is not the same as Whisparr having nothing; try again shortly.`;
+  return `Nothing answered at ${address ?? "that address"}. Check the address and port, and that Whisparr is running.`;
 }
 
 /** Something answered, but not as the Whisparr API. */
@@ -351,7 +351,7 @@ export function connectVersionNotManagedSentence(
 ): string {
   const found = version ?? "an unnamed version";
   return otherApplication === null
-    ? `That instance is Whisparr ${found}, which this extension does not manage.`
+    ? `That instance is Whisparr ${found}. Whisparr Sync works only with Whisparr v5. Whisparr v5 has no release channel yet, so use a develop build.`
     : `That instance is ${otherApplication} ${found}, not Whisparr.`;
 }
 

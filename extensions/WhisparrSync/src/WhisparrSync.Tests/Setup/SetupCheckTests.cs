@@ -1,3 +1,4 @@
+using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
@@ -5,6 +6,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
+using WhisparrSync.Providers;
 using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -26,6 +28,9 @@ public sealed class SetupCheckTests : IDisposable
 
     private const string MediaManagementFixture = "whisparr-v5-5.0.0.320-media-management.json";
 
+    // Synthetic and authorises nothing: no request is sent to a metadata server here.
+    private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
+
     private readonly string _library =
         Directory.CreateTempSubdirectory("wsync-setup-").FullName.Replace('\\', '/');
 
@@ -46,7 +51,12 @@ public sealed class SetupCheckTests : IDisposable
         .Answering(
             nameof(IWhisparrClient.ListNotificationsAsync),
             RecordingWhisparrClient.Json(
-                200, RegisteringInstance.ListHolding("http://cove.test/api/extensions/x/callback")));
+                200, RegisteringInstance.ListHolding("http://cove.test/api/extensions/x/callback")))
+        .Answering(
+            nameof(IWhisparrClient.ReadHostSettingsAsync),
+            RecordingWhisparrClient.Json(200, """{"whisparrMonitorNewItems":true}"""));
+
+    private readonly CoveConfiguration _cove = Serving("https://stashdb.org/graphql");
 
     private string _coveRoot;
 
@@ -89,13 +99,16 @@ public sealed class SetupCheckTests : IDisposable
             [
                 (SetupCheckKind.Connection, (string?)null),
                 (SetupCheckKind.MetadataSource, null),
+                (SetupCheckKind.MetadataServer, null),
                 (SetupCheckKind.RootFolders, WhisparrRoot),
                 (SetupCheckKind.Renaming, null),
                 (SetupCheckKind.HardLinks, null),
                 (SetupCheckKind.LibraryWritable, _library),
                 (SetupCheckKind.Callback, null),
+                (SetupCheckKind.MonitorNewItems, null),
             ],
             reading.View.Items.Select(item => (item.Kind, item.Subject)));
+        Assert.All(reading.View.Items, item => Assert.Equal(SetupCheckState.Passed, item.State));
         Assert.Equal(
             [".coveignore"],
             Directory.EnumerateFiles(_library, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
@@ -142,6 +155,46 @@ public sealed class SetupCheckTests : IDisposable
         Assert.Equal(
             Failed(SetupCheckKind.MetadataSource, SetupFailureReason.SourceUnread),
             Single(reading, SetupCheckKind.MetadataSource));
+        Assert.Equal(SetupCheckState.NotRun, Single(reading, SetupCheckKind.MetadataServer).State);
+    }
+
+    // The instance reads StashDB, so a ThePornDB server is no server for it.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://theporndb.net/graphql")]
+    public async Task NoCoveMetadataServerForTheInstancesSourceWarnsAndTheSetupStaysReady(
+        string? servedEndpoint)
+    {
+        _cove.Scraping.MetadataServers.Clear();
+        if (servedEndpoint is not null)
+        {
+            _cove.Scraping.MetadataServers.AddRange(Serving(servedEndpoint).Scraping.MetadataServers);
+        }
+
+        var reading = await RunAsync();
+
+        Assert.Equal(
+            Warned(SetupCheckKind.MetadataServer, SetupFailureReason.NoMetadataServer),
+            Single(reading, SetupCheckKind.MetadataServer));
+        Assert.True(reading.View.Ready);
+    }
+
+    [Theory]
+    [InlineData("""{"whisparrMonitorNewItems":false}""", SetupFailureReason.MonitorNewItemsOff)]
+    [InlineData("{}", SetupFailureReason.MonitorNewItemsUnreadable)]
+    [InlineData("""{"whisparrMonitorNewItems":"false"}""", SetupFailureReason.MonitorNewItemsUnreadable)]
+    public async Task MonitorNewItemsOffOrUnreadWarnsAndTheSetupStaysReady(
+        string body, SetupFailureReason reason)
+    {
+        _instance.Answering(
+            nameof(IWhisparrClient.ReadHostSettingsAsync), RecordingWhisparrClient.Json(200, body));
+
+        var reading = await RunAsync();
+
+        Assert.Equal(
+            Warned(SetupCheckKind.MonitorNewItems, reason),
+            Single(reading, SetupCheckKind.MonitorNewItems));
+        Assert.True(reading.View.Ready);
     }
 
     // With no root to agree with, no library path agreed, so the write check has nothing to write
@@ -367,11 +420,13 @@ public sealed class SetupCheckTests : IDisposable
             [
                 (SetupCheckKind.Connection, SetupCheckState.Failed, (SetupFailureReason?)reason),
                 (SetupCheckKind.MetadataSource, SetupCheckState.NotRun, null),
+                (SetupCheckKind.MetadataServer, SetupCheckState.NotRun, null),
                 (SetupCheckKind.RootFolders, SetupCheckState.NotRun, null),
                 (SetupCheckKind.Renaming, SetupCheckState.NotRun, null),
                 (SetupCheckKind.HardLinks, SetupCheckState.NotRun, null),
                 (SetupCheckKind.LibraryWritable, SetupCheckState.NotRun, null),
                 (SetupCheckKind.Callback, SetupCheckState.NotRun, null),
+                (SetupCheckKind.MonitorNewItems, SetupCheckState.NotRun, null),
             ],
             reading.View.Items.Select(item => (item.Kind, item.State, item.Reason)));
         Assert.Empty(_instance.Verbs);
@@ -379,6 +434,17 @@ public sealed class SetupCheckTests : IDisposable
 
     private static SetupCheckItem Failed(SetupCheckKind kind, SetupFailureReason reason)
         => new(kind, SetupCheckState.Failed, null, reason, null);
+
+    private static SetupCheckItem Warned(SetupCheckKind kind, SetupFailureReason reason)
+        => new(kind, SetupCheckState.Warning, null, reason, null);
+
+    private static CoveConfiguration Serving(string endpoint)
+    {
+        var config = new CoveConfiguration();
+        config.Scraping.MetadataServers.Add(
+            new MetadataServerInstance { Endpoint = endpoint, ApiKey = SomeKey, Name = endpoint });
+        return config;
+    }
 
     private static SetupCheckItem Single(SetupReading reading, SetupCheckKind kind)
         => Assert.Single(reading.View.Items, item => item.Kind == kind);
@@ -410,6 +476,7 @@ public sealed class SetupCheckTests : IDisposable
                 _status.Tester(),
                 new LibraryPathCheck(roots, rootCache, _agreements, addressing, library, _links),
                 new NotificationPort(source, "/api/extensions/com.alextomas955.whisparrsync/callback", NullLogger<NotificationPort>.Instance),
+                new ProviderEndpointPort(_cove),
                 _gate,
                 TimeProvider.System)
             .RunAsync(TestCt);

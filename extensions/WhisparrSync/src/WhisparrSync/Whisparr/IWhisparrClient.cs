@@ -244,6 +244,13 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct);
 
+    /// <summary>Reads the instance's whole general settings resource.</summary>
+    /// <remarks>
+    /// A read, for the setup check's Monitor New Items reading. Like the naming resource, the route
+    /// replaces what it is sent, so nothing writes this body back.
+    /// </remarks>
+    Task<WhisparrResponse> ReadHostSettingsAsync(CancellationToken ct);
+
     /// <summary>Attaches the files <paramref name="files"/> describes to what the instance holds.</summary>
     /// <remarks>
     /// Each row names the instance's own entry by id. Its quality and languages are what

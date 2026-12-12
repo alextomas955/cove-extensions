@@ -412,7 +412,7 @@ test("a failed setup check is stated, and nothing is offered", async () => {
 
   expect(
     await screen.findByText(
-      "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.",
+      "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
     ),
   ).toBeTruthy();
   expect(labels()).toEqual([BULK_CLOSE]);

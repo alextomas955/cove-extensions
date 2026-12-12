@@ -1,6 +1,6 @@
 /**
- * The setup checklist: one row per check, saying whether it passed and, where it failed, what to
- * change. Cove sends nothing to Whisparr until every row passes, so this section comes first.
+ * The setup checklist: one row per check, saying whether it passed and, where it failed or warns,
+ * what to change. Cove sends nothing to Whisparr while a row fails, so this section comes first.
  */
 import { SectionCard, Spinner, StatusPill, StatusText } from "@cove-extensions/ui-shared";
 
@@ -20,7 +20,9 @@ import {
   SETUP_FAILURE,
   SETUP_IS_BEING_CHECKED,
   SETUP_READY,
+  SETUP_READY_WITH_WARNINGS,
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
+  SETUP_ROOT_NEEDS_A_STATED_PATH,
   SETUP_STATE_LABEL,
   SETUP_TITLE,
 } from "../common/ui/copy";
@@ -28,19 +30,31 @@ import { REFUSAL_SENTENCES } from "./folderAgreementLogic";
 import type { UseSetupCheck } from "./useSetupCheck";
 
 // A tint and a mark, never a tint alone, as on every other status pill the product draws.
-const PILL_FACE: Record<SetupCheckState, { variant: "green" | "red" | "gray"; glyph: GlyphKey }> = {
+const PILL_FACE: Record<
+  SetupCheckState,
+  { variant: "green" | "red" | "amber" | "gray"; glyph: GlyphKey }
+> = {
   passed: { variant: "green", glyph: "check" },
   failed: { variant: "red", glyph: "circleAlert" },
+  warning: { variant: "amber", glyph: "circleAlert" },
   notRun: { variant: "gray", glyph: "circleDashed" },
+};
+
+const SENTENCE_KIND: Record<SetupCheckState, "error" | "warning" | "muted"> = {
+  passed: "muted",
+  failed: "error",
+  warning: "warning",
+  notRun: "muted",
 };
 
 // What a row says under its name, or null for a check that passed.
 function sentenceFor(item: SetupCheckItem): string | null {
   if (item.state === "notRun") return SETUP_CHECK_NOT_RUN;
   if (item.state === "passed" || item.reason === null) return null;
+  if (item.agreement === null) return SETUP_FAILURE[item.reason];
   if (item.agreement === "noFileToProbeWith") return SETUP_ROOT_AWAITS_A_SCANNED_VIDEO;
-  const why = item.agreement === null ? [] : [REFUSAL_SENTENCES[item.agreement]];
-  return [SETUP_FAILURE[item.reason], ...why].join(" ");
+  // A library path's own reading explains the root, so the folder section lists that path.
+  return [SETUP_ROOT_NEEDS_A_STATED_PATH, REFUSAL_SENTENCES[item.agreement]].join(" ");
 }
 
 export function SetupChecklistSection({ setup }: Readonly<{ setup: UseSetupCheck }>) {
@@ -56,7 +70,7 @@ export function SetupChecklistSection({ setup }: Readonly<{ setup: UseSetupCheck
           content={
             view === null ? null : (
               <>
-                {view.ready ? <StatusText kind="success">{SETUP_READY}</StatusText> : null}
+                {view.ready ? <ReadyLine items={view.items} /> : null}
                 <ul className="list-none space-y-2">
                   {view.items.map((item, index) => (
                     // A check about the instance as a whole has no subject, and a check can hold
@@ -91,6 +105,14 @@ export function SetupChecklistSection({ setup }: Readonly<{ setup: UseSetupCheck
   );
 }
 
+function ReadyLine({ items }: Readonly<{ items: readonly SetupCheckItem[] }>) {
+  return items.some((item) => item.state === "warning") ? (
+    <StatusText kind="warning">{SETUP_READY_WITH_WARNINGS}</StatusText>
+  ) : (
+    <StatusText kind="success">{SETUP_READY}</StatusText>
+  );
+}
+
 function Row({ item }: Readonly<{ item: SetupCheckItem }>) {
   const face = PILL_FACE[item.state];
   const sentence = sentenceFor(item);
@@ -107,7 +129,7 @@ function Row({ item }: Readonly<{ item: SetupCheckItem }>) {
         )}
       </div>
       {sentence === null ? null : (
-        <StatusText kind={item.state === "failed" ? "error" : "muted"}>{sentence}</StatusText>
+        <StatusText kind={SENTENCE_KIND[item.state]}>{sentence}</StatusText>
       )}
     </li>
   );

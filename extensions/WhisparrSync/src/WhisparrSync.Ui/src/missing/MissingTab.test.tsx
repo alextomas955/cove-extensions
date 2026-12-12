@@ -346,7 +346,7 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
   );
 
   const reason =
-    "Whisparr Sync is not set up. This check failed: Root folder. The Whisparr Sync settings say what to change.";
+    "Whisparr Sync is not set up. This check failed: Root folder. Settings → Extensions → Whisparr Sync says what to change.";
   expect((await screen.findByRole("note")).textContent).toBe(reason);
   const monitor = await screen.findByRole<HTMLButtonElement>("button", {
     name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,

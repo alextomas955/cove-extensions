@@ -17,11 +17,13 @@ import { createTestQueryClient } from "./testQueryClient";
 const KINDS: readonly SetupCheckKind[] = [
   "connection",
   "metadataSource",
+  "metadataServer",
   "rootFolders",
   "renaming",
   "hardLinks",
   "libraryWritable",
   "callback",
+  "monitorNewItems",
 ];
 
 function passed(kind: SetupCheckKind): SetupCheckItem {

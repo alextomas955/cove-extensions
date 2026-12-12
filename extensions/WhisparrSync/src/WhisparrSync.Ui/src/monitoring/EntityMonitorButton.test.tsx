@@ -374,7 +374,7 @@ test("a failed setup check disables every row and states the reason beneath them
 
   // Copied from the copy table, so a sentence drawn from the wrong check reads differently.
   const reason =
-    "Whisparr Sync is not set up. This check failed: Hard links. The Whisparr Sync settings say what to change.";
+    "Whisparr Sync is not set up. This check failed: Hard links. Settings → Extensions → Whisparr Sync says what to change.";
   const menu = within(screen.getByRole("menu"));
   const rows = [
     ...menu.getAllByRole<HTMLButtonElement>("menuitemradio"),

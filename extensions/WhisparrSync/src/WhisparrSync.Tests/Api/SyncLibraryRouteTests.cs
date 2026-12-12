@@ -212,7 +212,7 @@ public sealed class SyncLibraryRouteTests
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
-                + "The Whisparr Sync settings list each check and what to change.",
+                + "Settings → Extensions → Whisparr Sync shows each check and what to change.",
             Assert.Single(progress.Summaries));
     }
 

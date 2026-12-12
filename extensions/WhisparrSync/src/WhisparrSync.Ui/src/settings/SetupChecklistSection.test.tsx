@@ -72,7 +72,7 @@ test("lists one row per check, with the subject and what to change for each that
     "PassedMetadata source",
     "PassedRoot folder/data/media",
     "FailedRoot folder/mnt/other" +
-      'No Cove library path matches this Whisparr root folder. Add the folder to Cove\'s library, or state its path under "Where Whisparr holds your folders". ' +
+      'Cove can\'t work out the path Whisparr uses for the library folder that holds this root folder. Enter it under "Where Whisparr holds your folders". ' +
       "Whisparr holds no file of the right size at any path Cove asked it about.",
     "FailedFile renaming" +
       'Whisparr renames the files it imports. In Whisparr\'s Media Management settings, turn off "Rename Scenes" and "Rename Movies". Then press "Check again".',
@@ -105,6 +105,69 @@ test("a root that matched nothing while a library folder held no scanned video s
     "FailedRoot folder/data/media" +
       'No Cove library path matches this Whisparr root folder yet. Cove can check a library folder only once it holds a scanned video. If this root is one of Cove\'s library folders, put one video in it and scan the library. Then press "Check again".',
   ]);
+});
+
+// No library path's reading explains the root, so the folder section has no row for it.
+test("a root no library path holds says where to add it, and not to state a path", async () => {
+  onRoute("GET", "setup", {
+    ready: false,
+    checkedAtUtc: "2026-12-01T09:00:00Z",
+    items: [
+      {
+        kind: "rootFolders",
+        state: "failed",
+        subject: "/mnt/other",
+        reason: "rootNotInCoveLibrary",
+        agreement: null,
+      },
+    ],
+  } satisfies SetupCheckView);
+  render(withQueryClient(<Checklist />));
+
+  await screen.findByRole("list");
+  expect(rows()).toEqual([
+    "FailedRoot folder/mnt/other" +
+      'No Cove library path holds this Whisparr root folder. Add the folder as a library path in Cove under Settings → Library → Paths & Storage, or remove the root folder in Whisparr. Then press "Check again".',
+  ]);
+});
+
+test("a warning row says what to change, and the setup still reads as set up", async () => {
+  onRoute("GET", "setup", {
+    ready: true,
+    checkedAtUtc: "2026-12-01T09:00:00Z",
+    items: [
+      { kind: "connection", state: "passed", subject: null, reason: null, agreement: null },
+      {
+        kind: "metadataServer",
+        state: "warning",
+        subject: null,
+        reason: "noMetadataServer",
+        agreement: null,
+      },
+      {
+        kind: "monitorNewItems",
+        state: "warning",
+        subject: null,
+        reason: "monitorNewItemsOff",
+        agreement: null,
+      },
+    ],
+  } satisfies SetupCheckView);
+  render(withQueryClient(<Checklist />));
+
+  expect(
+    await screen.findByText(
+      "Whisparr Sync is set up. Read each warning below: it names a setting you may want to change.",
+    ),
+  ).toBeTruthy();
+  expect(rows()).toEqual([
+    "PassedWhisparr connection",
+    "WarningCove metadata server" +
+      'Cove has no metadata server for the metadata source Whisparr uses. Without one, the scenes Whisparr imports reach Cove without their details. Add the server and its API key under Settings → Data Sources & Data → Metadata Servers. Then press "Check again".',
+    "WarningMonitor New Items" +
+      'Whisparr\'s "Monitor New Items" setting is off. Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them. To turn it on, go to Settings > General in Whisparr.',
+  ]);
+  expect(screen.queryByText("Every check passed. Whisparr Sync is set up.")).toBeNull();
 });
 
 test("says a check after a failed one was not run", async () => {

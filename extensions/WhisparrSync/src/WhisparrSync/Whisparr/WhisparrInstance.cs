@@ -39,6 +39,9 @@ internal sealed partial class WhisparrInstance(
         => GeneratedReadAsync(
             api => api.Api<WhisparrApi.IMetadataSourceApi>().GetConfigMetadatasourceAsync(ct));
 
+    public Task<WhisparrResponse> ReadHostSettingsAsync(CancellationToken ct)
+        => GeneratedReadAsync(api => api.Api<WhisparrApi.IHostConfigApi>().GetConfigHostAsync(ct));
+
     public Task<WhisparrResponse> ReadQualityProfilesAsync(CancellationToken ct)
         => GeneratedReadAsync(api => api.Api<WhisparrApi.IQualityProfileApi>().GetQualityprofileAsync(ct));
 
