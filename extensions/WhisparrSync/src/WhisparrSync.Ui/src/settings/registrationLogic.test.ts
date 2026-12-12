@@ -23,12 +23,15 @@ const ROUTE = "/api/extensions/com.alextomas955.whisparrsync/callback";
 const COPYABLE = `${HOST}${ROUTE}?s=6d1f3a9c88b24e07`;
 const REGISTERED = `${HOST}${ROUTE}`;
 
+const NOW = Date.parse("2026-12-12T09:30:00Z");
+
 function callback(overrides: Partial<CallbackView>): CallbackView {
   return {
     status: "notCheckedYet",
     copyableAddress: COPYABLE,
     registeredAddress: REGISTERED,
     lastEventSecretPosition: null,
+    lastImportAtUtc: null,
     refusal: null,
     // A Cove registering would not lock down. The tests below set this false for the refusal case.
     registrationIsSafe: true,
@@ -38,7 +41,9 @@ function callback(overrides: Partial<CallbackView>): CallbackView {
 
 describe("the three status values", () => {
   it("each read as a sentence with something in it, and no two the same", () => {
-    const sentences = STATUSES.map((status) => describeRegistration(callback({ status })).sentence);
+    const sentences = STATUSES.map(
+      (status) => describeRegistration(callback({ status }), NOW).sentence,
+    );
 
     for (const sentence of sentences) {
       expect(sentence.trim()).not.toBe("");
@@ -48,30 +53,38 @@ describe("the three status values", () => {
 
   // "Not looked yet" and "not there" send a user somewhere different.
   it("never lets the never-checked value read as not-registered", () => {
-    const neverChecked = describeRegistration(callback({ status: "notCheckedYet" }));
-    const absent = describeRegistration(callback({ status: "notRegistered" }));
+    const neverChecked = describeRegistration(callback({ status: "notCheckedYet" }), NOW);
+    const absent = describeRegistration(callback({ status: "notRegistered" }), NOW);
 
     expect(neverChecked.sentence).not.toBe(absent.sentence);
   });
 });
 
-describe("registered with nothing arriving", () => {
-  // Registered with no events is the tell for an address mismatch. Plain success would hide it.
-  it("has its own sentence, distinct from registered and delivering", () => {
-    const silent = describeRegistration(
-      callback({ status: "registered", lastEventSecretPosition: null }),
-    );
-    const delivering = describeRegistration(
-      callback({ status: "registered", lastEventSecretPosition: "outOfBand" }),
-    );
-
-    expect(silent.sentence).not.toBe(delivering.sentence);
+describe("registered with no import arriving", () => {
+  // Whisparr's test of the address arrives and records a position, and it is not an import.
+  it("reads as no import yet after a test delivery alone", () => {
+    expect(
+      describeRegistration(
+        callback({ status: "registered", lastEventSecretPosition: "outOfBand" }),
+        NOW,
+      ),
+    ).toEqual({
+      sentence: "Registered, but no import has reached Cove through it yet.",
+      tone: "warning",
+    });
   });
 
-  it("is not reported in the tone a working callback is", () => {
+  it("names how long ago the last import arrived", () => {
     expect(
-      describeRegistration(callback({ status: "registered", lastEventSecretPosition: null })).tone,
-    ).not.toBe("success");
+      describeRegistration(
+        callback({
+          status: "registered",
+          lastEventSecretPosition: "outOfBand",
+          lastImportAtUtc: "2026-12-12T09:20:00Z",
+        }),
+        NOW,
+      ),
+    ).toEqual({ sentence: "Registered. Last import: 10 min ago.", tone: "success" });
   });
 });
 

@@ -95,8 +95,11 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        // A body that names no event is refused before the instance is asked anything.
-        if (WebhookProjector.Read(null, body).Outcome == WebhookProjectionOutcome.Unreadable)
+        // A body that names no event is refused before the instance is asked anything. Whether an
+        // event is acted on does not depend on the source, so this reading also decides whether the
+        // delivery is an import. Whisparr's own check of the address arrives as an ignored event.
+        var classified = WebhookProjector.Read(null, body).Outcome;
+        if (classified == WebhookProjectionOutcome.Unreadable)
         {
             return TypedResults.BadRequest();
         }
@@ -104,10 +107,13 @@ public sealed partial class WhisparrSync
         var position = presented!.Position;
         var outcome = await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            await RecordSecretPositionAsync(
+            await RecordDeliveryAsync(
                 services.GetRequiredService<OptionsStore>(),
                 services.GetRequiredService<OptionsWriteGate>(),
                 position,
+                classified == WebhookProjectionOutcome.Ignored
+                    ? null
+                    : services.GetRequiredService<TimeProvider>().GetUtcNow(),
                 ct).ConfigureAwait(false);
 
             var reading = WebhookProjector.Read(
@@ -360,6 +366,7 @@ public sealed partial class WhisparrSync
             CallbackAddress.WithSecret(host, extensionId, secret),
             CallbackAddress.WithoutSecret(host, extensionId),
             connection?.LastCallbackSecretPosition,
+            connection?.LastImportAtUtc,
             refusal,
             registrationIsSafe);
     }
@@ -372,17 +379,25 @@ public sealed partial class WhisparrSync
             $"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}").TrimEnd('/');
 
     // Written only onto a connection record that exists: the reading is the page's evidence that an
-    // instance is registered and delivering.
-    internal static Task RecordSecretPositionAsync(
+    // instance is registered and delivering. A null importedAt keeps the last import time.
+    internal static Task RecordDeliveryAsync(
         OptionsStore options,
         OptionsWriteGate gate,
         CallbackSecretPosition position,
+        DateTimeOffset? importedAt,
         CancellationToken ct)
     {
         return gate.MutateAsync(
             options,
             stored => stored.Connection is { } connection
-                ? stored with { Connection = connection with { LastCallbackSecretPosition = position } }
+                ? stored with
+                {
+                    Connection = connection with
+                    {
+                        LastCallbackSecretPosition = position,
+                        LastImportAtUtc = importedAt ?? connection.LastImportAtUtc,
+                    },
+                }
                 : stored,
             ct);
     }

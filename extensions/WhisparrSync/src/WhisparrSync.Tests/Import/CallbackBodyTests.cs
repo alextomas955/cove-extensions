@@ -19,6 +19,8 @@ public sealed class CallbackBodyTests : IDisposable
 {
     private const string StoredSecret = "the-stored-secret";
 
+    private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
+
     private readonly ExtensionTables _tables = new ExtensionTables().HoldingSecret(StoredSecret);
 
     public void Dispose() => _tables.Dispose();
@@ -152,7 +154,7 @@ public sealed class CallbackBodyTests : IDisposable
     }
 
     [Fact]
-    public async Task ADeliveryRecordsItsSecretPositionOnTheStoredConnection()
+    public async Task AnImportDeliveryRecordsItsSecretPositionAndArrivalTimeOnTheStoredConnection()
     {
         var library = Library();
         var options = await SeededAsync(storeConnection: true);
@@ -163,6 +165,30 @@ public sealed class CallbackBodyTests : IDisposable
         Assert.Equal(200, StatusOf(answered));
         var stored = await options.LoadAsync(TestCt);
         Assert.Equal(CallbackSecretPosition.OutOfBand, stored.Connection?.LastCallbackSecretPosition);
+        Assert.Equal(Now, stored.Connection?.LastImportAtUtc);
+    }
+
+    // Whisparr sends this when a Webhook connection is saved or its Test button is pressed. It proves
+    // the address works and is not an import.
+    [Fact]
+    public async Task WhisparrsTestDeliveryRecordsItsSecretPositionAndNoImportTime()
+    {
+        var library = Library();
+        var options = await SeededAsync(storeConnection: true);
+        var body = Encoding.UTF8.GetBytes(
+            """
+            {"eventType":"Test","instanceName":"Whisparr","applicationUrl":"",
+             "movie":{"id":1,"title":"Test Title","year":1970,"folderPath":"C:\\testpath",
+                      "itemType":"Scene"},
+             "remoteMovie":{"tmdbId":1234,"imdbId":"5678","title":"Test title","year":1970}}
+            """);
+
+        var answered = await CallbackAsync(Request(new WatchedStream(body), StoredSecret), library, options);
+
+        Assert.Equal(ImportEventOutcome.Ignored, ValueOf<ImportAcknowledgement>(answered).Outcome);
+        var stored = await options.LoadAsync(TestCt);
+        Assert.Equal(CallbackSecretPosition.OutOfBand, stored.Connection?.LastCallbackSecretPosition);
+        Assert.Null(stored.Connection?.LastImportAtUtc);
     }
 
     // There is nothing to record a position on and no instance to ask for its source, and refusing
@@ -237,6 +263,7 @@ public sealed class CallbackBodyTests : IDisposable
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 NullLogger.Instance))
             .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
+            .AddSingleton<TimeProvider>(new FixedClock(Now))
             .AddScoped(services => new ImportCore(
                 InstanceRoots.Of("/data"),
                 library,

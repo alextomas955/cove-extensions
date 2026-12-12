@@ -1,22 +1,22 @@
 import type { CallbackView } from "../wire";
 import { storedRead, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import { describeInstant } from "./relativeTimeLogic";
 import {
   CALLBACK_NOT_CHECKED_YET,
   CALLBACK_NOT_REGISTERED,
-  CALLBACK_REGISTERED_AND_DELIVERING,
   CALLBACK_REGISTERED_WITH_NO_EVENTS,
+  callbackLastImportSentence,
   NOTHING_TO_REGISTER,
   REGISTRATION_IS_STILL_RUNNING,
 } from "./settingsCopy";
 
 /**
- * The four ways the status reads.
+ * The fixed ways the status reads. Registered and delivering reads with the age of the last import.
  *
- * Registered with no events is its own rendering, not a shade of registered. That combination is
+ * Registered with no imports is its own rendering, not a shade of registered. That combination is
  * the tell for an address mismatch, and plain success would hide it.
  */
-type RegistrationRendering =
-  "notCheckedYet" | "notRegistered" | "registeredWithNoEvents" | "registeredAndDelivering";
+type RegistrationRendering = "notCheckedYet" | "notRegistered" | "registeredWithNoEvents";
 
 interface RegistrationDescription {
   readonly sentence: string;
@@ -28,25 +28,29 @@ const DESCRIPTIONS: Record<RegistrationRendering, RegistrationDescription> = {
   notCheckedYet: { sentence: CALLBACK_NOT_CHECKED_YET, tone: "muted" },
   notRegistered: { sentence: CALLBACK_NOT_REGISTERED, tone: "warning" },
   registeredWithNoEvents: { sentence: CALLBACK_REGISTERED_WITH_NO_EVENTS, tone: "warning" },
-  registeredAndDelivering: { sentence: CALLBACK_REGISTERED_AND_DELIVERING, tone: "success" },
 };
 
 /**
- * How the view's status reads.
+ * How the view's status reads as of `nowMs`.
  *
  * Never-checked and not-registered stay apart. "Not looked yet" and "not there" send a user
  * somewhere different.
  */
-export function describeRegistration(view: CallbackView): RegistrationDescription {
+export function describeRegistration(view: CallbackView, nowMs: number): RegistrationDescription {
   switch (view.status) {
     case "notCheckedYet":
       return DESCRIPTIONS.notCheckedYet;
     case "notRegistered":
       return DESCRIPTIONS.notRegistered;
     case "registered":
-      return view.lastEventSecretPosition === null
+      return view.lastImportAtUtc === null
         ? DESCRIPTIONS.registeredWithNoEvents
-        : DESCRIPTIONS.registeredAndDelivering;
+        : {
+            sentence: callbackLastImportSentence(
+              describeInstant(view.lastImportAtUtc, nowMs) ?? view.lastImportAtUtc,
+            ),
+            tone: "success",
+          };
   }
 }
 

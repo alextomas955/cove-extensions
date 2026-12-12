@@ -2926,6 +2926,7 @@
           "copyableAddress",
           "registeredAddress",
           "lastEventSecretPosition",
+          "lastImportAtUtc",
           "refusal",
           "registrationIsSafe"
         ],
@@ -2949,6 +2950,13 @@
                 "$ref": "#/components/schemas/CallbackSecretPosition"
               }
             ]
+          },
+          "lastImportAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "refusal": {
             "type": [

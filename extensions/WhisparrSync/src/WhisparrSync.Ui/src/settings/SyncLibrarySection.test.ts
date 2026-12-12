@@ -128,6 +128,7 @@ async function renderPage(): Promise<QueryClient> {
     copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
     registeredAddress: "",
     lastEventSecretPosition: null,
+    lastImportAtUtc: null,
     refusal: null,
     registrationIsSafe: true,
   } satisfies CallbackView);

@@ -212,15 +212,21 @@ export const CALLBACK_NOT_CHECKED_YET = "Cove has not checked this instance for 
 export const CALLBACK_NOT_REGISTERED = "Cove's callback is not registered at this address.";
 
 /**
- * Registered, and nothing has arrived through it. Its own sentence rather than a shade of the one
+ * Registered, and no import has arrived through it. Its own sentence rather than a shade of the one
  * below: the combination is the tell for an address mismatch, and plain success would hide it.
  */
 export const CALLBACK_REGISTERED_WITH_NO_EVENTS =
   "Registered, but no import has reached Cove through it yet.";
 
-/** @see CALLBACK_REGISTERED_WITH_NO_EVENTS */
-export const CALLBACK_REGISTERED_AND_DELIVERING =
-  "Registered, and imports are reaching Cove through it.";
+/**
+ * Registered, and when the last import arrived through it. Whisparr's own test of the address is
+ * not an import and does not count.
+ *
+ * @param when how long ago it arrived, as the page words an age
+ */
+export function callbackLastImportSentence(when: string): string {
+  return `Registered. Last import: ${when}.`;
+}
 
 /**
  * What this Cove may do to itself when Whisparr calls the address.

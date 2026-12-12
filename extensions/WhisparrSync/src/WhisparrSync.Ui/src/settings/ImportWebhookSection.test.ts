@@ -5,7 +5,6 @@ import { createElement } from "react";
 import { cleanup, render, within } from "@testing-library/react";
 import {
   CALLBACK_NOT_CHECKED_YET,
-  CALLBACK_REGISTERED_AND_DELIVERING,
   WEBHOOK_ADDRESS,
   WEBHOOK_READING_THE_STATUS,
   WEBHOOK_REGISTER,
@@ -19,6 +18,7 @@ const REGISTERED: CallbackView = {
   copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
   registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
   lastEventSecretPosition: "outOfBand",
+  lastImportAtUtc: "2026-12-12T09:20:00Z",
   refusal: null,
   registrationIsSafe: true,
 };
@@ -37,6 +37,7 @@ function section(overrides: {
     registering: false,
     registerError: null,
     copyResult: { status: "idle" },
+    now: Date.parse("2026-12-12T09:30:00Z"),
     sharedReason: overrides.sharedReason ?? null,
     connectionReason: null,
     onAddressChange: () => undefined,
@@ -93,7 +94,7 @@ test("the status tells reading, checked, never checked and unreadable apart", ()
 
   const sentences = [reading, checked, never, failed].map((host) => host.textContent);
   expect(sentences[0]).toContain(WEBHOOK_READING_THE_STATUS);
-  expect(sentences[1]).toContain(CALLBACK_REGISTERED_AND_DELIVERING);
+  expect(sentences[1]).toContain("Registered. Last import: 10 min ago.");
   expect(sentences[2]).toContain(CALLBACK_NOT_CHECKED_YET);
   expect(sentences[3]).toContain(WEBHOOK_STATUS_NOT_READ);
   expect(new Set(sentences).size, "two of the four read the same").toBe(4);

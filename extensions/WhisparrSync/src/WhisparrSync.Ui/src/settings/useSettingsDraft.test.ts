@@ -58,6 +58,7 @@ const CALLBACK = {
   copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
   registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
   lastEventSecretPosition: "outOfBand",
+  lastImportAtUtc: null,
   refusal: null,
   registrationIsSafe: true,
 };
