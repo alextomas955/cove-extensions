@@ -32,6 +32,12 @@ internal static class InstanceCatalogueLogic
     /// <summary>The facet key a tag narrowing travels under.</summary>
     internal const string TagFacet = "tag";
 
+    /// <summary>The facet key a narrowing to monitored or to unmonitored scenes travels under.</summary>
+    internal const string StatusFacet = "status";
+
+    internal const string MonitoredStatus = "monitored";
+    internal const string UnmonitoredStatus = "unmonitored";
+
     /// <summary>The orderings this source offers, which it applies itself.</summary>
     internal static IReadOnlyList<MissingSortOption> Sorts { get; } =
     [
@@ -88,7 +94,9 @@ internal static class InstanceCatalogueLogic
     /// </summary>
     /// <remarks>
     /// The values are every value the entity's own catalogue carries, so a menu is whole rather than
-    /// a page of one, and a facet the catalogue carries no value for is not offered at all.
+    /// a page of one, and a facet the catalogue carries no value for is not offered at all. The
+    /// status menu is offered only where the catalogue holds scenes of both states, because a
+    /// narrowing to the one state every scene is in would change nothing.
     /// </remarks>
     internal static IReadOnlyList<MissingFacetMenu> FacetsOf(
         IReadOnlyList<WhisparrCatalogueScene> scenes)
@@ -97,8 +105,14 @@ internal static class InstanceCatalogueLogic
 
         var performers = new Dictionary<string, string>(StringComparer.Ordinal);
         var tags = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var monitored = 0;
         foreach (var scene in scenes)
         {
+            if (scene.Monitored)
+            {
+                monitored++;
+            }
+
             foreach (var performer in scene.Performers)
             {
                 performers.TryAdd(performer.ForeignId, performer.Name);
@@ -110,7 +124,19 @@ internal static class InstanceCatalogueLogic
             }
         }
 
-        var menus = new List<MissingFacetMenu>(2);
+        var menus = new List<MissingFacetMenu>(3);
+        if (monitored > 0 && monitored < scenes.Count)
+        {
+            menus.Add(new MissingFacetMenu(
+                StatusFacet,
+                "Statuses",
+                [
+                    new MissingFacetValue(MonitoredStatus, "Monitored"),
+                    new MissingFacetValue(UnmonitoredStatus, "Unmonitored"),
+                ],
+                2));
+        }
+
         if (performers.Count > 0)
         {
             var values = performers
@@ -137,6 +163,7 @@ internal static class InstanceCatalogueLogic
         var needle = titleSearch?.Trim();
         filters.TryGetValue(PerformerFacet, out var performer);
         filters.TryGetValue(TagFacet, out var tag);
+        filters.TryGetValue(StatusFacet, out var status);
 
         var kept = new List<WhisparrCatalogueScene>(scenes.Count);
         foreach (var scene in scenes)
@@ -161,11 +188,23 @@ internal static class InstanceCatalogueLogic
                 continue;
             }
 
+            if (!IsInStatus(scene, status))
+            {
+                continue;
+            }
+
             kept.Add(scene);
         }
 
         return kept;
     }
+
+    private static bool IsInStatus(WhisparrCatalogueScene scene, string? status)
+        => status is not { Length: > 0 }
+            || string.Equals(
+                status,
+                scene.Monitored ? MonitoredStatus : UnmonitoredStatus,
+                StringComparison.Ordinal);
 
     // A scene the instance carries no date for sorts last under both date orderings rather than
     // first under one of them, so an undated scene never leads a page.

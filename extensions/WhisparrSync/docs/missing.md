@@ -229,6 +229,8 @@ One bar above the grid carries the tab's name, the range you are looking at and 
 - The ordering control offers **Newest first**, **Oldest first** and **Title A-Z**. With none
   picked, **Newest first** is in force and the control names it. A scene with no release date
   sorts last under both date orderings.
+- A **Statuses** dropdown with **Monitored** and **Unmonitored**, which narrows the list to the
+  scenes Whisparr is monitoring or to the ones it is not.
 - One dropdown each for **Performers** and **Tags**, listing every performer and tag the missing
   scenes carry. It reads what it covers while nothing is picked, such as **All tags**, and reads the
   value once you pick one. Choose the first entry again to clear it.
@@ -246,7 +248,8 @@ scene leaves the list, or a link names a page the list no longer has.
 
 **The tab leaves out a dropdown it has no values for. It does not show one greyed out.** If no
 missing scene names a performer, there is no **Performers** dropdown. If no missing scene carries
-a tag, there is no **Tags** dropdown. The orderings are the same whichever metadata source your
+a tag, there is no **Tags** dropdown. If every missing scene is monitored, or none is, there is
+no **Statuses** dropdown. The orderings are the same whichever metadata source your
 Whisparr uses.
 
 ## When a studio page shows nothing

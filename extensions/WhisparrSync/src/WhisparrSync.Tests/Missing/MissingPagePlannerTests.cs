@@ -277,6 +277,59 @@ public sealed class MissingPagePlannerTests
         Assert.Empty(held.Facets);
     }
 
+    // The narrowing applies before paging, so the range and the last page count only the scenes in
+    // the state picked.
+    [Fact]
+    public async Task AStatusNarrowingKeepsOnlyScenesInThatStateAcrossTheWholeSet()
+    {
+        var instance = InstanceListing(
+        [
+            Scene("a", monitored: true),
+            Scene("b", monitored: false),
+            Scene("c", monitored: true),
+            Scene("d", monitored: false),
+            Scene("e", monitored: false),
+        ]);
+        var planner = PlannerOver();
+
+        var unmonitored = await planner.PlanAsync(
+            Request() with
+            {
+                PerPage = 2,
+                Filters = new Dictionary<string, string> { ["status"] = "unmonitored" },
+            },
+            Context(instance),
+            NullLogger.Instance,
+            TestCt);
+        var monitored = await planner.PlanAsync(
+            Request() with { Filters = new Dictionary<string, string> { ["status"] = "monitored" } },
+            Context(instance),
+            NullLogger.Instance,
+            TestCt);
+
+        Assert.Equal(3, unmonitored.CatalogueSize);
+        Assert.Equal(2, unmonitored.LastPage);
+        Assert.Equal(["b", "d"], unmonitored.Cards.Select(card => card.ProviderSceneId));
+        Assert.Equal(["a", "c"], monitored.Cards.Select(card => card.ProviderSceneId));
+    }
+
+    [Fact]
+    public async Task TheStatusMenuIsOfferedOnlyWhereBothStatesAreListed()
+    {
+        var mixed = InstanceListing([Scene("a", monitored: true), Scene("b", monitored: false)]);
+        var allUnmonitored = InstanceListing(ScenesNamed("a", "b"));
+
+        var offered = await PlannerOver()
+            .PlanAsync(Request(), Context(mixed), NullLogger.Instance, TestCt);
+        var withheld = await PlannerOver()
+            .PlanAsync(Request(), Context(allUnmonitored), NullLogger.Instance, TestCt);
+
+        Assert.Equal(["status"], offered.Facets.Select(menu => menu.Key));
+        Assert.Equal(
+            ["monitored", "unmonitored"], offered.Facets[0].Values.Select(value => value.Value));
+        Assert.Empty(withheld.Facets);
+    }
+
     [Fact]
     public async Task APageUnderNoNamedOrderingLeadsWithTheNewestScene()
     {
