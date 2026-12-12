@@ -115,6 +115,7 @@ function EntityMonitorControl({
   const outcome = controlNotice({
     failed: monitoring.actionFailed,
     refusal: monitoring.actionRefusal ?? view?.refusal ?? null,
+    run: monitoring.run,
   });
 
   // One representation of "the menu is on screen", so the notice's two homes cannot both render.

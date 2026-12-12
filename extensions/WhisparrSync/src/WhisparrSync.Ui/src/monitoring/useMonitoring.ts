@@ -4,9 +4,11 @@
  * Loading, answered and failed stay distinct all the way through, because a control that is still
  * reading must never paint the state it does not have yet.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
   whisparrSyncAddAllMissing,
+  whisparrSyncGetJobStatusOptions,
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
@@ -15,15 +17,22 @@ import {
   whisparrSyncSearchAllMonitored,
   whisparrSyncSetMonitorScope,
   whisparrSyncUnmonitor,
+  type BulkJobStatus,
   type EntityMonitoringView,
   type MonitorEntityRequest,
   type MonitorRefusalKind,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
 import { isSetupRefusal, useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MonitorActionAnswer, MonitorActionRoute, SelectableKind } from "./monitorMenuLogic";
+import type {
+  EntityRun,
+  MonitorActionAnswer,
+  MonitorActionRoute,
+  SelectableKind,
+} from "./monitorMenuLogic";
 
 export interface Monitoring {
   readonly read: AsyncRead;
@@ -46,6 +55,8 @@ export interface Monitoring {
    * answers with no refusal.
    */
   readonly actionRefusal: MonitorRefusalKind | null;
+  /** The background run the last action started, or null where it started none. */
+  readonly run: EntityRun | null;
   /**
    * Carries out one verb for this entity and then reads the state back.
    *
@@ -70,6 +81,18 @@ const MONITOR_ACTIONS = {
 interface MonitoredEntity {
   readonly kind: WhisparrEntityKind;
   readonly coveId: number;
+}
+
+// A failed status read reports nothing rather than a guess: the host's own job list reports the run.
+function entityRun(
+  jobId: string | null,
+  status: UseQueryResult<BulkJobStatus, unknown>,
+): EntityRun | null {
+  if (jobId === null || status.isError) return null;
+  if (status.data === undefined || !runHasStopped(status.data.status)) return { state: "running" };
+  return status.data.status === "completed"
+    ? { state: "completed", summary: status.data.summary }
+    : { state: "stopped" };
 }
 
 interface MonitorAction {
@@ -109,6 +132,33 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   // composes no add.
   const answer = own && mutation.isSuccess ? mutation.data : null;
   const actionRefusal = answer !== null && answer.refusal !== "none" ? answer.refusal : null;
+  const jobId = answer?.jobId ?? null;
+
+  const status = useQuery({
+    ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
+    enabled: jobId !== null,
+    retry: false,
+    staleTime: Infinity,
+    refetchInterval: (query) =>
+      query.state.status === "error" ||
+      (query.state.data !== undefined && runHasStopped(query.state.data.status))
+        ? false
+        : pollDelayMs(query.state.dataUpdateCount),
+  });
+  const run = entityRun(jobId, status);
+
+  // The run changes what the entity's read and its Missing tab answer, and it ends long after the
+  // answer that started it.
+  const runEnded = run !== null && run.state !== "running";
+  useEffect(() => {
+    if (!runEnded) return;
+    void queryClient.invalidateQueries({
+      queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: whisparrSyncGetMissingPageQueryKey({ path: { kind, coveId } }),
+    });
+  }, [runEnded, queryClient, kind, coveId]);
 
   return {
     read: asyncReadOf(query),
@@ -117,6 +167,7 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     // A setup refusal is stated by the setup reading it brings in, not as a failure to try again.
     actionFailed: own && mutation.isError && !isSetupRefusal(mutation.error),
     actionRefusal,
+    run,
     act: (verb, body) => {
       mutation.mutate({ entity: { kind, coveId }, verb, body });
     },

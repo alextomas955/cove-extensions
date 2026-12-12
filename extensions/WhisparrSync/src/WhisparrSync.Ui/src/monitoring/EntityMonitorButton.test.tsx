@@ -25,6 +25,7 @@ import {
 import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,
+  type BulkJobState,
   type EntityMonitoringView,
 } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
@@ -110,7 +111,23 @@ function posted(): string[] {
 }
 
 function reads(): number {
-  return hostCalls.filter((call) => call.method === "GET").length;
+  return hostCalls.filter((call) => call.method === "GET" && call.route.endsWith("/monitoring"))
+    .length;
+}
+
+function jobStatus(status: BulkJobState, summary: string | null = null) {
+  return {
+    id: "job-1",
+    status,
+    progress: 0,
+    subTask: null,
+    error: null,
+    summary,
+    entitiesTotal: null,
+    entitiesApplied: null,
+    entitiesRefused: null,
+    entitiesPassedOver: null,
+  };
 }
 
 async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<void> {
@@ -368,19 +385,33 @@ test("an action the server answered and refused states the reason, until the nex
   });
 });
 
-test("an action that was carried out states nothing at the control", async () => {
+test("a run the action started is stated as started while it goes on", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
   render(studio(1));
 
   await pressReflectOwned(user);
-  await waitFor(() => {
-    expect(reads()).toBe(2);
-  });
-  await answered();
 
-  expect(screen.queryByRole("status")).toBeNull();
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Started. Its progress is in Cove's job list.",
+  );
+});
+
+test("a run that completed states its own result line and reads the entity again", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("completed", "2 linked, 0 refused."));
+  render(studio(1));
+
+  await pressReflectOwned(user);
+
+  expect(await screen.findByText("2 linked, 0 refused.")).toBeTruthy();
+  await waitFor(() => {
+    expect(reads()).toBe(3);
+  });
 });
 
 test.each([

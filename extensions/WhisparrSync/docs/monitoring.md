@@ -158,7 +158,8 @@ entries, the new ones and the ones Whisparr already held.
 
 The work runs in the background. Its progress and its result appear in Cove's job list. The result
 says how many scenes were registered, how many Whisparr already held and how many it refused, then
-gives the linking counts. Nothing on the entity page changes while it runs.
+gives the linking counts. While it runs, the menu says it started. When it ends, the menu shows the
+same result line, and the entity page reads Whisparr again.
 
 ### Reflect owned
 
@@ -178,9 +179,9 @@ or leaves files out.
 dialog. Press the item to run it again at any time. Monitoring a whole selection runs it too, once
 per entity, inside the selection's own background job.
 
-The work runs in the background. Its progress and its result appear in Cove's job list, and nothing
-on the entity page changes while it runs. Whisparr is asked to take the files in one scene at a
-time.
+The work runs in the background. Its progress and its result appear in Cove's job list. While it
+runs, the menu says it started, and when it ends, the menu shows the result line. Whisparr is asked
+to take the files in one scene at a time.
 
 Before anything is sent, the run checks the [setup](./settings.md#setup-check) again, because
 Whisparr's settings can change after you press the item. If a check fails, nothing is sent, and the
@@ -328,7 +329,7 @@ performers new to Whisparr can still keep the job running for hours.
 from the per-entity counts alone, so the line Whisparr Sync composes about the linking step never
 reaches it. The counts are the honest count of the monitoring: an entity Whisparr now monitors
 counts as succeeded whether or not its files were linked. To see whether linking is happening, run
-**Reflect owned** on one entity from its own menu, where its result does appear.
+**Reflect owned** on one entity from its own menu, which shows the result line when the run ends.
 
 **Unmonitor** over a selection leaves behind exactly what it leaves behind for one entity: it does not retract a scene that is already wanted.
 
