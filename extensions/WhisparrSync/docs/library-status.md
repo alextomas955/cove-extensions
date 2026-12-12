@@ -16,8 +16,8 @@ In the toolbar above the list, in the group with Cove's own display-mode buttons
 Whisparr's mark rather than a word, so its name is on hover: **Show Whisparr status**, and **Hide
 Whisparr status** once the badges are on.
 
-**The badges start off, every time.** The button is off after each page load, and nothing about it is
-stored in your browser. One press covers every list page you visit until you reload.
+**Your browser remembers the button.** The badges start off. Once you turn them on, they stay on
+across list pages and page loads in this browser until you turn them off.
 
 ## What each badge says
 
