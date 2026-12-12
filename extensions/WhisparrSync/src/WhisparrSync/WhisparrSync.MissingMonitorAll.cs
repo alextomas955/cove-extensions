@@ -82,7 +82,7 @@ public sealed partial class WhisparrSync
 
         return jobs.Enqueue(
             OwnJobTypePrefix + MissingMonitorAllJob.JobId,
-            $"[{Name}] Mark every listed scene wanted, one {batch.Kind}",
+            $"[{Name}] Monitor every listed scene, {OneEntity(batch.Kind)}",
             (progress, ct) => RunMissingMonitorAllAsync(batch, scopes, progress, ct),
             exclusive: true);
     }

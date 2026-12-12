@@ -87,7 +87,7 @@ public sealed partial class WhisparrSync
         return jobs.Enqueue(
             OwnJobTypePrefix + MissingBulkJob.JobId,
             $"[{Name}] {(batch.Verb == MissingBulkVerb.Monitor ? "Monitor" : "Unmonitor")} "
-                + $"selected scenes, one {batch.Kind}",
+                + $"selected scenes, {OneEntity(batch.Kind)}",
             (progress, ct) => RunMissingBulkAsync(batch, scopes, progress, ct),
             exclusive: true);
     }

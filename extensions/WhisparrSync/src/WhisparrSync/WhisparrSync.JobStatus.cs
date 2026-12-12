@@ -23,6 +23,15 @@ public sealed partial class WhisparrSync
 
     private string OwnJobTypePrefix => "ext:" + Id + ":";
 
+    // How a run over one entity is named in Cove's job list.
+    private static string OneEntity(WhisparrEntityKind kind) => kind switch
+    {
+        WhisparrEntityKind.Studio => "one studio",
+        WhisparrEntityKind.Performer => "one performer",
+        WhisparrEntityKind.Tag => "one tag",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
     // This route exists because Cove gates its own job route on unrestricted read, so a scoped
     // account is refused there even for a run it started itself.
     internal Results<Ok<BulkJobStatus>, NotFound, ForbiddenProblem> BulkJobStatusOf(
