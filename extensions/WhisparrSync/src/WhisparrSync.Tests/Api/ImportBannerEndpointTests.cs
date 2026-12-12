@@ -260,6 +260,34 @@ public sealed class ImportBannerEndpointTests
             body);
     }
 
+    [Fact]
+    public async Task TheDismissRefusesACallerWithoutTheConfigureTierAndClearsBothHalvesForOneWhoHas()
+    {
+        var (store, options) = await StoredAsync(new WhisparrSyncOptions
+        {
+            ImportHealth = new ImportHealthAggregate { RecordsContained = 3, LastContainedAtUtc = Contained },
+            InstanceSettings = new() { ImportRefusals = [RootWith("/whisparr-media", 2, 1), RootWith("", 1, 1)] },
+        });
+        var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        var writes = store.SetCallCount;
+
+        var refused = await global::WhisparrSync.WhisparrSync.DismissImportBannerAsync(
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), options, gate, TestCt);
+
+        Assert.Equal(403, StatusOf(refused));
+        Assert.Equal(writes, store.SetCallCount);
+
+        var answered = ValueOf<ImportBannerView>(
+            await global::WhisparrSync.WhisparrSync.DismissImportBannerAsync(
+                Configure(), options, gate, TestCt));
+
+        Assert.Equal(
+            "{\"roots\":[],\"recordsContained\":0,\"lastContainedAtUtc\":null}", Serialize(answered));
+        var stored = await options.LoadAsync(TestCt);
+        Assert.Empty(stored.InstanceSettings.ImportRefusals);
+        Assert.Equal(new ImportHealthAggregate(), stored.ImportHealth);
+    }
+
     private static readonly DateTimeOffset Contained = new(2026, 8, 31, 9, 0, 0, TimeSpan.Zero);
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;

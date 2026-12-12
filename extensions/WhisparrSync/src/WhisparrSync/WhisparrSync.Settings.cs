@@ -58,6 +58,14 @@ public sealed partial class WhisparrSync
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
+        endpoints.MapDelete(ImportBannerRoute,
+            (ICurrentPrincipalAccessor principal, OptionsStore options, OptionsWriteGate gate,
+             CancellationToken ct)
+                => DismissImportBannerAsync(principal, options, gate, ct))
+            .WithName("WhisparrSyncDismissImportBanner")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+
         endpoints.MapGet(FolderMappingsRoute,
             (ICurrentPrincipalAccessor principal, OptionsStore options, CancellationToken ct)
                 => ReadFolderMappingsAsync(principal, options, ct))
@@ -193,6 +201,30 @@ public sealed partial class WhisparrSync
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var instance = stored.InstanceSettings;
         return TypedResults.Ok(ImportBannerView.From(instance.ImportRefusals, stored.ImportHealth));
+    }
+
+    // Forgets every listed refusal and the passed-over count. Nothing is imported or retried.
+    internal static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> DismissImportBannerAsync(
+        ICurrentPrincipalAccessor principal,
+        OptionsStore options,
+        OptionsWriteGate gate,
+        CancellationToken ct)
+    {
+        if (!HasConfigurePermission(principal))
+        {
+            return new ForbiddenProblem();
+        }
+
+        var persisted = await gate.MutateAsync(
+            options,
+            stored => stored with
+            {
+                InstanceSettings = stored.InstanceSettings with { ImportRefusals = [] },
+                ImportHealth = new ImportHealthAggregate(),
+            },
+            ct).ConfigureAwait(false);
+        return TypedResults.Ok(
+            ImportBannerView.From(persisted.InstanceSettings.ImportRefusals, persisted.ImportHealth));
     }
 
     // The configure tier, for the reason above. The answer's size is the stored aggregate's, not

@@ -55,7 +55,13 @@ export function WhisparrSyncPage() {
     <div className="space-y-4" style={{ paddingBottom: BAR_GUTTER }}>
       <SetupChecklistSection setup={setup} />
 
-      <ImportBanner read={banner.read} view={banner.view} now={now} />
+      <ImportBanner
+        read={banner.read}
+        view={banner.view}
+        now={now}
+        onDismiss={banner.dismiss}
+        dismissing={banner.dismissing}
+      />
 
       <FolderAgreementSection />
 

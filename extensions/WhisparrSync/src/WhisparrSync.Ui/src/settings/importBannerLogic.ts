@@ -52,7 +52,7 @@ export function bannerLines(view: ImportBannerView | null): readonly ImportBanne
 /**
  * The line for the files the catch-up passed over, or null when it passed over none.
  *
- * The count never clears, so the instant is what tells a current problem from an old one.
+ * Only a dismiss clears the count, so the instant is what tells a current problem from an old one.
  */
 export function passedOverLine(view: ImportBannerView | null, nowMs: number): string | null {
   if (view === null || view.recordsContained <= 0) {

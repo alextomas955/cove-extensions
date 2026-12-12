@@ -103,8 +103,11 @@ A line clears by itself once its cause is gone:
 - The three reasons about setup - no root folder from Whisparr, no library folder, and import not
   available - clear when Cove takes in any later file.
 
-A separate line counts the files Cove's regular catch-up could not take in and has moved past. That
-count only grows.
+A separate line counts the files Cove's regular catch-up could not take in and has moved past. No
+later import clears that count.
+
+**Dismiss** clears every line and the count. It takes nothing in and tries nothing again. Select it
+once you have fixed the cause, or have taken the files in yourself.
 
 ## Where Whisparr holds your folders
 

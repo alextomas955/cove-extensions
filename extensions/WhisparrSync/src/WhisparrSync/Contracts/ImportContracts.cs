@@ -111,7 +111,7 @@ public sealed record ImportBannerRootLine(
 /// they are stored.
 /// <para>
 /// The contained count is a running total over every pass: the mark moved past each of those
-/// records, so this channel never offers them again and no later success clears the count. The
+/// records, so this channel never offers them again and only a dismiss clears the count. The
 /// instant is null when no pass ever contained one.
 /// </para>
 /// </remarks>
