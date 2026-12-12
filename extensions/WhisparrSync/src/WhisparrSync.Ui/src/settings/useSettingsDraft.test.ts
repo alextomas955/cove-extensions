@@ -55,7 +55,8 @@ function answerFor(address: string, kind: ConnectionTestView["kind"]): Connectio
 
 const CALLBACK = {
   status: "registered",
-  copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
+  secretHeader: "X-Cove-Whisparr-Sync-Secret",
+  secret: "secret",
   registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
   lastEventSecretPosition: "outOfBand",
   lastImportAtUtc: null,

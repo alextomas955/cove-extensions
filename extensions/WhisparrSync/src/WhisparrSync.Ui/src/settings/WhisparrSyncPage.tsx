@@ -89,6 +89,7 @@ export function WhisparrSyncPage() {
         connectionReason={connectionBlockReason(setupRead)}
         onAddressChange={registration.editAddress}
         onCopy={registration.copy}
+        onCopySecret={registration.copySecret}
         onRegister={registration.register}
       />
 

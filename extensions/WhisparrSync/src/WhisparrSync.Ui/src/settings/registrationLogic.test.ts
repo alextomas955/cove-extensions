@@ -17,11 +17,10 @@ import {
 // Transcribed by hand from the C# enum. A list derived from the module under test would always agree.
 const STATUSES: RegistrationStatus[] = ["notCheckedYet", "registered", "notRegistered"];
 
-// The address shapes the server builds, secret parameter name included, transcribed from
-// CallbackAddress rather than read back off a response.
+// The address shape the server builds, transcribed from CallbackAddress rather than read back off a
+// response.
 const HOST = "http://host.docker.internal:5073";
 const ROUTE = "/api/extensions/com.alextomas955.whisparrsync/callback";
-const COPYABLE = `${HOST}${ROUTE}?s=6d1f3a9c88b24e07`;
 const REGISTERED = `${HOST}${ROUTE}`;
 
 const NOW = Date.parse("2026-12-12T09:30:00Z");
@@ -29,7 +28,8 @@ const NOW = Date.parse("2026-12-12T09:30:00Z");
 function callback(overrides: Partial<CallbackView>): CallbackView {
   return {
     status: "notCheckedYet",
-    copyableAddress: COPYABLE,
+    secretHeader: "X-Cove-Whisparr-Sync-Secret",
+    secret: "6d1f3a9c88b24e07",
     registeredAddress: REGISTERED,
     lastEventSecretPosition: null,
     lastImportAtUtc: null,

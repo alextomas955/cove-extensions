@@ -118,7 +118,7 @@ test("registering twice leaves one notification, moved to the second address", a
   // The registered address carries no secret, because the instance carries it off the address in a
   // custom header.
   expect(addressOf(afterFirst[0])).not.toContain("?");
-  expect(first.json.copyableAddress).toContain("?s=");
+  expect(first.json.registeredAddress).not.toContain("?");
 
   // ── Second registration, at a different address ────────────────────────────────────────────
   const second = await api.post(CALLBACK_REGISTER_ROUTE, {
@@ -147,13 +147,11 @@ test("registering twice leaves one notification, moved to the second address", a
   const after = await api.get(CALLBACK_STATUS_ROUTE);
   expect(after.status, after.text.slice(0, 300)).toBe(200);
   expect(after.json.status).toBe("registered");
+  // The edit survives a refresh because it is stored as the callback host rather than held in the
+  // page: this read is a fresh request that supplied no address.
   expect(after.json.registeredAddress).toBe(
     `${secondHost}/api/extensions/${EXTENSION_ID}/callback`,
   );
-
-  // The edit survives a refresh because it is stored as the callback host rather than held in the
-  // page: this read is a fresh request that supplied no address.
-  expect(after.json.copyableAddress.startsWith(secondHost)).toBe(true);
 
   // The secret position is not asserted here: the registered address resolves on the shared
   // network, so a delivery can land at any point once the registration returns, and a delivery's

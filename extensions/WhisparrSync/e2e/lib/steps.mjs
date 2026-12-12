@@ -28,7 +28,6 @@ import {
   extensionRoute,
   OPTIONS_KEY,
   SECRET_HEADER,
-  SECRET_QUERY_PARAMETER,
   SETTINGS_PAGE_PATH,
   SETTINGS_ROUTE,
   USER_AGENT,
@@ -324,7 +323,7 @@ export function connectionSection(page) {
     .filter({ has: page.getByRole("heading", { name: CONNECTION_TITLE, exact: true }) });
 }
 
-/** This installation's own callback secret, read out of the address the page offers. */
+/** This installation's own callback secret, as the page offers it for a webhook's header. */
 export async function callbackSecret(api) {
   const status = await api.get(CALLBACK_STATUS_ROUTE);
   expect(
@@ -332,8 +331,8 @@ export async function callbackSecret(api) {
     `GET ${CALLBACK_STATUS_ROUTE} answered: ${String(status.text).slice(0, 300)}`,
   ).toBe(200);
 
-  const secret = new URL(status.json.copyableAddress).searchParams.get(SECRET_QUERY_PARAMETER);
-  expect(secret, `the copyable address carried no ${SECRET_QUERY_PARAMETER}`).toBeTruthy();
+  const secret = status.json.secret;
+  expect(secret, "the callback status carried no secret").toBeTruthy();
   return secret;
 }
 

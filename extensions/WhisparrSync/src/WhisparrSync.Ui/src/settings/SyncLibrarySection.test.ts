@@ -125,7 +125,8 @@ async function renderPage(): Promise<QueryClient> {
   onRoute("GET", "settings", STORED_SETTINGS);
   onRoute("GET", "callback/status", {
     status: "notRegistered",
-    copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
+    secretHeader: "X-Cove-Whisparr-Sync-Secret",
+    secret: "secret",
     registeredAddress: "",
     lastEventSecretPosition: null,
     lastImportAtUtc: null,

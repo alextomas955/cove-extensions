@@ -81,11 +81,11 @@ For every setting on the tab, see the [Settings reference](./settings.md).
   application rather than a Cove user, so it is not behind a Cove permission. It is authenticated
   instead by a secret Cove mints and keeps server-side, and a delivery that does not present that
   secret is refused. Every other endpoint this extension exposes requires a Cove permission.
-- **The secret travels outside the address wherever it can.** A registration made from the settings
-  page carries it in a request header, so proxies and load balancers on the delivery path do not
-  record it. An address you copy and paste by hand carries it in the address itself, because a
-  pasted address has nowhere else to put it. While deliveries are still arriving that way the page
-  says so, and the note clears itself once one arrives out of the address.
+- **The secret travels outside the address.** A registration made from the settings page carries it
+  in a request header, so proxies and load balancers on the delivery path do not record it. The page
+  gives you the same header to add when you set up the webhook in Whisparr yourself. Cove still
+  accepts a secret in the address. While deliveries arrive that way the page says so, and the note
+  clears itself once one arrives out of the address.
 - **Only an action you start can cause a download.** Whisparr downloads because you asked Cove for
   something that needs it, never on a timer and never as a side effect of Cove looking at your
   library.

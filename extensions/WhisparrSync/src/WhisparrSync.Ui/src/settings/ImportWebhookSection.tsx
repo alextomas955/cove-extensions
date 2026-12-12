@@ -2,9 +2,9 @@
  * The import callback: the address to hand Whisparr, the two ways of handing it over, and the
  * registration status.
  *
- * The address shown carries the secret, because an address pasted into Whisparr by hand has
- * nowhere else to put one. Register sends the whole edited address, and the server honours only
- * its scheme, host, port and path prefix.
+ * Neither the address shown nor the one copied carries the secret. A webhook added by hand carries
+ * it in a header, as a registration does. Register sends the whole edited address, and the server
+ * honours only its scheme, host, port and path prefix.
  */
 import { Field, SectionCard, Spinner, StatusText, TextInput } from "@cove-extensions/ui-shared";
 
@@ -17,8 +17,10 @@ import {
   WEBHOOK_ADDRESS,
   WEBHOOK_ADDRESS_COPIED,
   WEBHOOK_ADDRESS_HELPER,
+  WEBHOOK_BY_HAND,
   WEBHOOK_CLIPBOARD_NOT_REACHED,
   WEBHOOK_COPY,
+  WEBHOOK_COPY_SECRET,
   WEBHOOK_DESCRIPTION,
   WEBHOOK_NOTHING_TO_COPY,
   WEBHOOK_READING_THE_STATUS,
@@ -56,6 +58,7 @@ export interface ImportWebhookSectionProps {
   connectionReason: string | null;
   onAddressChange: (next: string) => void;
   onCopy: () => void;
+  onCopySecret: () => void;
   onRegister: () => void;
 }
 
@@ -71,6 +74,7 @@ export function ImportWebhookSection({
   connectionReason,
   onAddressChange,
   onCopy,
+  onCopySecret,
   onRegister,
 }: Readonly<ImportWebhookSectionProps>) {
   const registerReason = registerRefusal({
@@ -133,6 +137,22 @@ export function ImportWebhookSection({
 
           {registerError === null ? null : (
             <StatusText kind="error">{webhookRegistrationFailedSentence(registerError)}</StatusText>
+          )}
+
+          {view === null ? null : (
+            <div className="space-y-1">
+              <StatusText kind="muted">{WEBHOOK_BY_HAND}</StatusText>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono text-sm text-primary">{view.secretHeader}</span>
+                <span className="break-all font-mono text-sm text-primary">{view.secret}</span>
+                <DisabledControl
+                  name={WEBHOOK_COPY_SECRET}
+                  variant="ghost"
+                  reason={null}
+                  onClick={onCopySecret}
+                />
+              </div>
+            </div>
           )}
         </div>
       </div>

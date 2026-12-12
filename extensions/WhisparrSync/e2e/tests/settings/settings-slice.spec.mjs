@@ -216,7 +216,7 @@ test("the connection, the callback address and the replacement behaviour save in
       .poll(
         async () => {
           const read = await owner.get(CALLBACK_STATUS_ROUTE);
-          return read.status === 200 ? read.json.copyableAddress : `HTTP ${read.status}`;
+          return read.status === 200 ? read.json.registeredAddress : `HTTP ${read.status}`;
         },
         {
           message: "the registration did not store the edited callback host",

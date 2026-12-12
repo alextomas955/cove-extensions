@@ -172,19 +172,23 @@ When the address points at `localhost` or `127.0.0.1`, the page warns you: a Whi
 cannot reach Cove there. You can still register it, because a Whisparr on the same machine outside a
 container does reach it.
 
-The address shown carries the callback secret, because that is the form you would paste into Whisparr
-by hand. The address **Register in Whisparr** writes carries no secret at all: the secret goes in a
-request header.
+The address carries no secret. The callback secret goes in a request header instead, because
+proxies and load balancers record addresses in their logs. **Register in Whisparr** sets that header
+for you.
 
 ### Controls
 
 | Control              | What it does                                                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Copy URL             | Copies the address as shown, secret included, for pasting into Whisparr yourself.                                                                                      |
+| Copy URL             | Copies the address as shown, for pasting into Whisparr yourself.                                                                                                       |
 | Register in Whisparr | Writes the callback into the connected instance, then reads its notification list back and reports what it found there. Unavailable until the connection check passes. |
+| Copy header value    | Copies the callback secret, for the header of a webhook you add in Whisparr yourself.                                                                                  |
 
 Registering twice leaves one entry: the second registration moves the existing one rather than adding
 a second.
+
+To add the webhook in Whisparr yourself, create a Webhook connection. Paste the copied address into
+**Webhook URL**. Under **Headers**, add the header name the page shows, with the copied header value.
 
 Cove also finds a Webhook connection you added in Whisparr yourself, whatever you named it, when its
 **Webhook URL** goes to Cove's callback address. It counts as registered, and **Register in Whisparr**

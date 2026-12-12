@@ -311,9 +311,9 @@ test("the callback routes refuse an authenticated caller holding only the read t
     `GET ${CALLBACK_STATUS_ROUTE} as a read-tier caller answered: ${status.text}`,
   ).toBe(403);
   expect(status.json?.code).toBe("FORBIDDEN");
-  // The status view carries this installation's own secret in the address it offers, so a refusal
-  // that leaked a body would hand the caller the one value the callback route authenticates on.
-  expect(status.text).not.toContain("copyableAddress");
+  // The status view carries this installation's own secret, so a refusal that leaked a body would
+  // hand the caller the one value the callback route authenticates on.
+  expect(status.json?.secret).toBeUndefined();
 
   const registered = await asReadOnly.post(CALLBACK_REGISTER_ROUTE, { callbackAddress: null });
   expect(

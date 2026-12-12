@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "vitest";
 import { createElement } from "react";
 
 import { cleanup, render, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {
   CALLBACK_NOT_CHECKED_YET,
   WEBHOOK_ADDRESS,
@@ -15,7 +16,8 @@ import { ImportWebhookSection } from "./ImportWebhookSection";
 
 const REGISTERED: CallbackView = {
   status: "registered",
-  copyableAddress: "http://cove:5073/api/extensions/whisparrsync/callback?s=secret",
+  secretHeader: "X-Cove-Whisparr-Sync-Secret",
+  secret: "6d1f3a9c88b24e07",
   registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
   lastEventSecretPosition: "outOfBand",
   lastImportAtUtc: "2026-12-12T09:20:00Z",
@@ -34,7 +36,7 @@ function section(overrides: {
   return createElement(ImportWebhookSection, {
     view: overrides.view === undefined ? REGISTERED : overrides.view,
     readFailed: overrides.readFailed ?? false,
-    address: overrides.address ?? REGISTERED.copyableAddress,
+    address: overrides.address ?? REGISTERED.registeredAddress,
     registering: false,
     registerError: null,
     copyResult: { status: "idle" },
@@ -43,6 +45,7 @@ function section(overrides: {
     connectionReason: null,
     onAddressChange: () => undefined,
     onCopy: () => undefined,
+    onCopySecret: () => undefined,
     onRegister: () => undefined,
   });
 }
@@ -134,4 +137,34 @@ test("a callback address on localhost is warned about and can still be registere
     .getAllByRole<HTMLButtonElement>("button")
     .find((button) => button.textContent.startsWith(WEBHOOK_REGISTER));
   expect(register?.disabled).toBe(false);
+});
+
+test("the header a webhook added by hand needs is shown with its value and a control to copy it", async () => {
+  const copied: string[] = [];
+  const { container: host } = render(
+    createElement(ImportWebhookSection, {
+      view: REGISTERED,
+      readFailed: false,
+      address: REGISTERED.registeredAddress,
+      registering: false,
+      registerError: null,
+      copyResult: { status: "idle" },
+      now: Date.parse("2026-12-12T09:30:00Z"),
+      sharedReason: null,
+      connectionReason: null,
+      onAddressChange: () => undefined,
+      onCopy: () => copied.push("url"),
+      onCopySecret: () => copied.push("secret"),
+      onRegister: () => undefined,
+    }),
+  );
+
+  expect(host.textContent).toContain(
+    "To add the webhook in Whisparr yourself, paste the URL into Webhook URL. Under Headers, add this header too.",
+  );
+  expect(host.textContent).toContain("X-Cove-Whisparr-Sync-Secret");
+  expect(host.textContent).toContain("6d1f3a9c88b24e07");
+
+  await userEvent.click(within(host).getByRole("button", { name: "Copy header value" }));
+  expect(copied).toEqual(["secret"]);
 });

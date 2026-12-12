@@ -2923,8 +2923,9 @@
       "CallbackView": {
         "required": [
           "status",
-          "copyableAddress",
           "registeredAddress",
+          "secretHeader",
+          "secret",
           "lastEventSecretPosition",
           "lastImportAtUtc",
           "refusal",
@@ -2935,10 +2936,13 @@
           "status": {
             "$ref": "#/components/schemas/RegistrationStatus"
           },
-          "copyableAddress": {
+          "registeredAddress": {
             "type": "string"
           },
-          "registeredAddress": {
+          "secretHeader": {
+            "type": "string"
+          },
+          "secret": {
             "type": "string"
           },
           "lastEventSecretPosition": {

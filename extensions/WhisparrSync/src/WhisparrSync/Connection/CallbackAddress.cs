@@ -1,4 +1,3 @@
-using System.Globalization;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
@@ -86,18 +85,5 @@ public static class CallbackAddress
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(callbackHost);
         return callbackHost.Trim().TrimEnd('/') + RouteFor(extensionId);
-    }
-
-    /// <summary>
-    /// The address a user copies, which carries the secret because a pasted address has nowhere else
-    /// to put one.
-    /// </summary>
-    /// <exception cref="ArgumentException">Any argument is empty or whitespace.</exception>
-    public static string WithSecret(string callbackHost, string extensionId, string secret)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(secret);
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{WithoutSecret(callbackHost, extensionId)}?{SecretQueryParameter}={Uri.EscapeDataString(secret)}");
     }
 }

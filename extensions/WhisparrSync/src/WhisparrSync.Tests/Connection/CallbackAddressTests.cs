@@ -76,7 +76,7 @@ public sealed class CallbackAddressTests
         Assert.Equal(host, CallbackAddress.HostPartOf(
             CallbackAddress.WithoutSecret(host, ExtensionId), ExtensionId));
         Assert.Equal(host, CallbackAddress.HostPartOf(
-            CallbackAddress.WithSecret(host, ExtensionId, "a-secret"), ExtensionId));
+            CallbackAddress.WithoutSecret(host, ExtensionId) + "?s=a-secret", ExtensionId));
     }
 
     [Theory]
@@ -106,22 +106,6 @@ public sealed class CallbackAddressTests
     [InlineData("file:///etc/passwd")]
     public void AnAddressThatIsNotAnAbsoluteHttpUrlYieldsNoHost(string edited)
         => Assert.Equal("", CallbackAddress.HostPartOf(edited, ExtensionId));
-
-    // Two forms exist because a query string is written to the access log of every proxy on the
-    // delivery path, and a pasted address has nowhere else to carry the secret.
-    [Fact]
-    public void TheRegisteredFormCarriesNoSecretAndTheCopyableFormDoes()
-    {
-        const string secret = "row07-not-a-real-secret";
-
-        var registered = CallbackAddress.WithoutSecret("http://cove:5073", ExtensionId);
-        var copyable = CallbackAddress.WithSecret("http://cove:5073", ExtensionId, secret);
-
-        Assert.DoesNotContain(secret, registered, StringComparison.Ordinal);
-        Assert.DoesNotContain("?", registered, StringComparison.Ordinal);
-        Assert.Contains(secret, copyable, StringComparison.Ordinal);
-        Assert.StartsWith(registered + "?", copyable, StringComparison.Ordinal);
-    }
 
     [Fact]
     public void TheRouteTheAddressNamesIsTheRouteTheExtensionMounts()
