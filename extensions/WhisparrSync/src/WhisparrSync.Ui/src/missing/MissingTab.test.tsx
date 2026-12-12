@@ -201,10 +201,13 @@ test("says only new releases are followed and how to get the older scenes, under
 
   expect(
     await screen.findByText(
-      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists. To get them, switch this studio to All scenes. Then remove those scenes in Whisparr under Settings → Import Lists → Import List Exclusions, and refresh.",
+      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists. To get them, switch this studio to All scenes. Then, in Whisparr, remove those scenes under Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.",
     ),
   ).toBeDefined();
   expect(screen.queryByText(copy.catalogueStillArriving(0, 3806))).toBeNull();
+  // The toolbar's own. The sentence offers none, since a read answers the same until the scope
+  // changes.
+  expect(screen.getAllByRole("button", { name: "Refresh" })).toHaveLength(1);
 });
 
 test("says the source lists no scenes, rather than that every scene is owned, when it counts none", async () => {

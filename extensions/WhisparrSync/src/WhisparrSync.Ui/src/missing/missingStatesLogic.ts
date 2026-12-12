@@ -98,10 +98,11 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
-  // The sentence names the way out, which ends in a refresh.
+  // The way out the sentence names starts with a change of scope, which takes the tab out of this
+  // state. Until then a read answers the same.
   onlyNewReleasesFollowed: {
     sentence: ONLY_NEW_RELEASES_FOLLOWED,
-    refreshIsOffered: true,
+    refreshIsOffered: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
