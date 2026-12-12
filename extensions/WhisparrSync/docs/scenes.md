@@ -49,6 +49,31 @@ an absent row is your Whisparr having nothing to name, and never a failed read.
 When the scene read succeeds and the profile read does not, the tab keeps the facts it did establish
 and says the read did not complete.
 
+## When Whisparr has no file for a scene Cove has
+
+Whisparr lists a scene as missing when it holds the scene but no file for it. When Cove has a file
+for that scene, the tab warns you beneath the facts:
+
+> Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it
+> monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.
+
+This happens to a file you add to Cove after the last run that linked its scenes. Cove does not
+link a new file on its own.
+
+To link it:
+
+1. Beneath the warning, select **Link my file**.
+2. Read the line beneath it. It says _Started. Its progress is in Cove's job list._ while the run
+   goes, then the run's own result, such as _1 given a folder of their own, 1 linked, 1 recorded by
+   Whisparr, 0 refused._
+3. When the run ends, the tab reads the scene again. The warning is gone once Whisparr has imported
+   the file. Whisparr imports on its own schedule, so open the tab again later if it is still there.
+
+The run links this one scene the way [Reflect owned](./linking.md) links each scene of a studio or
+performer. It never adds the scene to Whisparr and downloads nothing. Cove's job list names it
+**[Whisparr Sync] Link my file, one scene**. When the run cannot link the file, its line says why,
+in the same words a Reflect owned run uses.
+
 ## The four controls
 
 Each control is a full-width bar on its own row, in one fixed order. None asks for confirmation. The

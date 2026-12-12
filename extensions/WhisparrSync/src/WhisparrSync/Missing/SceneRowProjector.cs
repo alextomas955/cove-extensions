@@ -9,14 +9,16 @@ namespace WhisparrSync.Missing;
 /// Every answer comes off the same row, so the state a card shows, the identifier a per-scene verb
 /// names, the folder a relocation compares against and the quality the detail view names cannot
 /// disagree about which scene they describe. Every member but the state is null where the answer
-/// carried no row or the row carried nothing usable.
+/// carried no row or the row carried nothing usable. <c>HasFile</c> is the row's own
+/// <c>hasFile</c> flag.
 /// </remarks>
 public sealed record SceneOnInstance(
     MissingSceneState State,
     int? InstanceId,
     string? Path = null,
     int? QualityProfileId = null,
-    string? QualityName = null);
+    string? QualityName = null,
+    bool? HasFile = null);
 
 internal static class SceneRowProjector
 {
@@ -74,7 +76,8 @@ internal static class SceneRowProjector
                 PositiveIn(row, "id"),
                 TextIn(row, "path"),
                 PositiveIn(row, "qualityProfileId"),
-                QualityNameOn(row));
+                QualityNameOn(row),
+                FlagIn(row, "hasFile"));
         }
     }
 
@@ -94,6 +97,12 @@ internal static class SceneRowProjector
             && named.GetString() is { } held
             && !string.IsNullOrWhiteSpace(held)
                 ? held
+                : null;
+
+    private static bool? FlagIn(JsonElement holder, string member)
+        => holder.TryGetProperty(member, out var named)
+            && named.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? named.GetBoolean()
                 : null;
 
     private static int? PositiveIn(JsonElement holder, string member)

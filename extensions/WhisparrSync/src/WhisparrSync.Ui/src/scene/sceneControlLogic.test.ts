@@ -10,6 +10,9 @@ import {
   MONITOR_IN_WHISPARR,
   MONITORING_COULD_NOT_BE_READ,
   NO_INSTANCE_CONNECTED,
+  RUN_DID_NOT_FINISH,
+  RUN_FINISHED,
+  RUN_STARTED,
   SCENE_ADD,
   SCENE_EXCLUDE,
   SCENE_IS_ALREADY_IN_WHISPARR,
@@ -23,7 +26,13 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
-import { deriveSceneControls, sceneReadRefusal, type SceneControlInput } from "./sceneControlLogic";
+import {
+  deriveFileLink,
+  deriveSceneControls,
+  sceneReadRefusal,
+  type FileLinkInput,
+  type SceneControlInput,
+} from "./sceneControlLogic";
 
 // The views built here name no source, so a missing link names none either.
 const NO_LINK_FROM_AN_UNNAMED_SOURCE =
@@ -43,6 +52,7 @@ function input(
       cutoffName: null,
       profileReadDidNotComplete: false,
       source: null,
+      coveFileNotInWhisparr: false,
       state,
     },
     acting: false,
@@ -347,5 +357,45 @@ describe("every refusal the server can answer reaches somewhere", () => {
 
       expect(stated, kind).toBe(!theFactsSayIt);
     }
+  });
+});
+
+describe("the Link my file control", () => {
+  function linking(over: Partial<FileLinkInput> = {}): FileLinkInput {
+    return {
+      view: input("monitored").view,
+      acting: false,
+      failed: false,
+      refusal: null,
+      run: null,
+      setupReason: null,
+      ...over,
+    };
+  }
+
+  it.each<[string, Partial<FileLinkInput>, string | null, boolean]>([
+    ["no press", {}, null, false],
+    ["a press that never arrived", { failed: true }, ACTION_DID_NOT_REACH_WHISPARR, true],
+    ["a refused press", { refusal: "noInstanceConnected" }, NO_INSTANCE_CONNECTED, true],
+    ["a run still going", { run: { state: "running" } }, RUN_STARTED, false],
+    [
+      "a run with its own line",
+      { run: { state: "completed", summary: "0 recorded by Whisparr, 0 refused." } },
+      "0 recorded by Whisparr, 0 refused.",
+      false,
+    ],
+    ["a run with no line", { run: { state: "completed", summary: null } }, RUN_FINISHED, false],
+    ["a run that stopped", { run: { state: "stopped" } }, RUN_DID_NOT_FINISH, true],
+  ])("states %s beneath it", (_named, over, sentence, failed) => {
+    expect(deriveFileLink(linking(over)).statusLine).toEqual(
+      sentence === null ? null : { sentence, failed },
+    );
+  });
+
+  it("cannot be pressed again while its run is going", () => {
+    expect(deriveFileLink(linking({ run: { state: "running" } })).reason).toBe(
+      WAITING_FOR_WHISPARR,
+    );
+    expect(deriveFileLink(linking({ run: { state: "stopped" } })).reason).toBeNull();
   });
 });

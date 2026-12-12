@@ -156,8 +156,13 @@ public sealed partial class WhisparrSync
             log,
             ct).ConfigureAwait(false);
 
+        var coveFolder = await sceneCards.FolderOfAsync(coveId, ct).ConfigureAwait(false);
+
         return TypedResults.Ok(
             SceneDetailProjector.Project(
-                answered, profiles, excluded: excluded.ExclusionId is not null));
+                answered,
+                profiles,
+                excluded: excluded.ExclusionId is not null,
+                coveHoldsAFile: coveFolder is not null));
     }
 }

@@ -174,6 +174,57 @@ public static class ReflectOwnedJob
         return anyFolder && !anyScene ? tally.Total with { NoIdentifiedScene = true } : tally.Total;
     }
 
+    // Runs as System for the reason an entity's run does. The scene is placed by the folder its
+    // first file sits in, as an entity's run places it. No catalogue read is waited for: the
+    // instance already holds the scene's entry or it does not, and the run says which.
+    internal static Task<ReflectOwnedRun> RunSceneAsync(
+        int coveId,
+        string remoteId,
+        IServiceScopeFactory scopes,
+        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(aiming);
+
+        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        {
+            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
+            {
+                return Untaken;
+            }
+
+            var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
+                .ReadAsync(ct).ConfigureAwait(false);
+            if (instanceRoots is null)
+            {
+                return RootsUnread;
+            }
+
+            var folder = await services.GetRequiredService<ILibraryCardIdentityPort>()
+                .FolderOfAsync(coveId, ct).ConfigureAwait(false);
+            if (folder is null)
+            {
+                return Untaken;
+            }
+
+            var tally = new LinkTally();
+            var scenes = new SceneTreeLinking(
+                aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+            try
+            {
+                tally.Add(await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                    .ConfigureAwait(false));
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
+            }
+
+            return tally.Total;
+        });
+    }
+
     // What one scene's hand-over adds to the run beyond what the tree linking tallies itself.
     private static async Task<ReflectOwnedRun> HandOverAsync(
         EntityLinkAiming aimed,

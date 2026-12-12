@@ -22,6 +22,18 @@ public sealed class SceneDetailProjectorTests
           "qualityProfileId":6}]
         """;
 
+    private const string UnmonitoredWithNoFile =
+        """
+        [{"id":41,"stashId":"9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b","monitored":false,"hasFile":false,
+          "qualityProfileId":6}]
+        """;
+
+    private const string HeldWithNoFileFlag =
+        """
+        [{"id":41,"stashId":"9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b","monitored":true,
+          "qualityProfileId":6}]
+        """;
+
     // Whisparr's per-scene route answers an empty array for a scene it holds no entry for.
     private const string NotHeld = "[]";
 
@@ -50,10 +62,26 @@ public sealed class SceneDetailProjectorTests
     public void ASceneWithNoFileNamesNoQuality()
     {
         var view = SceneDetailProjector.Project(
-            Json(HeldWithNoFile), Json(ProfileWithALeafCutoff), excluded: false);
+            Json(HeldWithNoFile), Json(ProfileWithALeafCutoff), excluded: false, coveHoldsAFile: false);
 
         Assert.Null(view.QualityName);
         Assert.Equal(WhisparrEntityState.Monitored, view.State);
+    }
+
+    [Theory]
+    [InlineData(HeldWithNoFile, true, true)]
+    [InlineData(UnmonitoredWithNoFile, true, true)]
+    [InlineData(HeldWithNoFile, false, false)]
+    [InlineData(HeldWithAFile, true, false)]
+    [InlineData(NotHeld, true, false)]
+    [InlineData(HeldWithNoFileFlag, true, false)]
+    public void AFileCoveHoldsIsReportedMissingFromWhisparrOnlyOnAnEntryWithNoFile(
+        string scene, bool coveHoldsAFile, bool reported)
+    {
+        var view = SceneDetailProjector.Project(
+            Json(scene), Json(ProfileWithALeafCutoff), excluded: false, coveHoldsAFile);
+
+        Assert.Equal(reported, view.CoveFileNotInWhisparr);
     }
 
     // The scene row carries no exclusion member, so the caller's value is the only source. Both
@@ -64,7 +92,7 @@ public sealed class SceneDetailProjectorTests
     public void TheExclusionTheCallerEstablishedIsWhatIsReported(bool excluded)
     {
         var view = SceneDetailProjector.Project(
-            Json(HeldWithAFile), Json(ProfileWithALeafCutoff), excluded);
+            Json(HeldWithAFile), Json(ProfileWithALeafCutoff), excluded, coveHoldsAFile: false);
 
         Assert.Equal(
             excluded ? WhisparrEntityState.Excluded : WhisparrEntityState.Monitored, view.State);
@@ -74,7 +102,7 @@ public sealed class SceneDetailProjectorTests
     public void ASceneTheInstanceDoesNotHoldNamesNoProfileAndNoCutoff()
     {
         var view = SceneDetailProjector.Project(
-            Json(NotHeld), Json(ProfileWithALeafCutoff), excluded: false);
+            Json(NotHeld), Json(ProfileWithALeafCutoff), excluded: false, coveHoldsAFile: false);
 
         Assert.Equal(SceneRefusalKind.None, view.Refusal);
         Assert.Equal(WhisparrEntityState.NotAdded, view.State);
@@ -90,7 +118,7 @@ public sealed class SceneDetailProjectorTests
         var view = SceneDetailProjector.Project(
             RecordingWhisparrClient.Json(500, "nope"),
             Json(ProfileWithALeafCutoff),
-            excluded: false);
+            excluded: false, coveHoldsAFile: false);
 
         Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, view.Refusal);
         Assert.Equal(WhisparrEntityState.StatusUnknown, view.State);
@@ -101,7 +129,7 @@ public sealed class SceneDetailProjectorTests
     public void ASceneAnswerThatWillNotParseIsReportedAsAFailedRead()
     {
         var view = SceneDetailProjector.Project(
-            Json("{not json"), Json(ProfileWithALeafCutoff), excluded: false);
+            Json("{not json"), Json(ProfileWithALeafCutoff), excluded: false, coveHoldsAFile: false);
 
         Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, view.Refusal);
         Assert.Equal(WhisparrEntityState.StatusUnknown, view.State);
@@ -118,7 +146,7 @@ public sealed class SceneDetailProjectorTests
         string profile, string? cutoffName)
     {
         var view = SceneDetailProjector.Project(
-            Json(HeldWithAFile), Json(profile), excluded: false);
+            Json(HeldWithAFile), Json(profile), excluded: false, coveHoldsAFile: false);
 
         Assert.Equal("WEBDL-1080p", view.QualityName);
         Assert.Equal(WhisparrEntityState.Monitored, view.State);
@@ -132,7 +160,7 @@ public sealed class SceneDetailProjectorTests
     [Fact]
     public void AProfileReadThatEstablishedNothingKeepsTheSceneFactsAndReportsItself()
     {
-        var noAnswer = SceneDetailProjector.Project(Json(HeldWithAFile), null, excluded: false);
+        var noAnswer = SceneDetailProjector.Project(Json(HeldWithAFile), null, excluded: false, coveHoldsAFile: false);
 
         Assert.True(noAnswer.ProfileReadDidNotComplete);
         Assert.Equal(WhisparrEntityState.Monitored, noAnswer.State);
@@ -143,7 +171,7 @@ public sealed class SceneDetailProjectorTests
         var declined = SceneDetailProjector.Project(
             Json(HeldWithAFile),
             RecordingWhisparrClient.Json(500, "nope"),
-            excluded: false);
+            excluded: false, coveHoldsAFile: false);
 
         Assert.True(declined.ProfileReadDidNotComplete);
         Assert.Equal("WEBDL-1080p", declined.QualityName);

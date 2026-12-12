@@ -57,6 +57,30 @@ public sealed partial class WhisparrSync
         ct.ThrowIfCancellationRequested();
     }
 
+    // One scene through the same hand-over an entity's run gives each of its scenes, so the scene
+    // gets the same folder, the same names and the same entry.
+    private async Task RunSceneLinkAsync(
+        int coveId,
+        string remoteId,
+        IServiceScopeFactory scopes,
+        CoreJobProgress progress,
+        CancellationToken ct)
+    {
+        if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+        {
+            progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
+            return;
+        }
+
+        var run = await ReflectOwnedJob.RunSceneAsync(coveId, remoteId, scopes, LinkAimAsync, ct)
+            .ConfigureAwait(false);
+
+        await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
+
+        progress.SetSummary(ReflectOwnedJob.SummaryOf(run));
+        ct.ThrowIfCancellationRequested();
+    }
+
     private async Task<EntityLinkAiming?> LinkAimAsync(IServiceProvider services, CancellationToken ct)
         => await ResolveTargetAsync(
                 services.GetRequiredService<WhisparrAccess>(),

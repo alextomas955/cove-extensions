@@ -289,6 +289,13 @@ export const SCENE_IS_ALREADY_IN_WHISPARR = "Whisparr already holds this scene."
 export const SCENE_IS_ON_THE_EXCLUSION_LIST =
   "This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first.";
 
+/** The scene tab's control that hands the file Cove holds to Whisparr's entry for the scene. */
+export const SCENE_LINK_MY_FILE = "Link my file";
+
+/** Why the scene tab offers Link my file, in Whisparr's word for an entry with no file. */
+export const SCENE_FILE_NOT_IN_WHISPARR =
+  "Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.";
+
 /** What confirms a search, read back off the instance by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR =
   "Whisparr is searching for this scene. What it downloads appears in Cove after the import.";

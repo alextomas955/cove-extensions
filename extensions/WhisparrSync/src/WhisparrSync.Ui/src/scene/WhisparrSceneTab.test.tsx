@@ -29,6 +29,7 @@ function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
     cutoffName: null,
     profileReadDidNotComplete: false,
     source: null,
+    coveFileNotInWhisparr: false,
     ...overrides,
   };
 }
@@ -148,6 +149,43 @@ test.each([
 
   expect(await screen.findByText(sentence)).toBeTruthy();
   expect(labels()).toEqual([]);
+});
+
+test("a file Whisparr lacks is warned of, linked, and the run's own line stated", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/link-file", () =>
+    jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
+  );
+  onRoute("GET", "job-status/job-1", {
+    id: "job-1",
+    status: "completed",
+    progress: 1,
+    subTask: null,
+    error: null,
+    summary: "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+    entitiesTotal: null,
+    entitiesApplied: null,
+    entitiesRefused: null,
+    entitiesPassedOver: null,
+  });
+  await mount(view({ coveFileNotInWhisparr: true }));
+
+  expect(
+    screen.getByText(
+      "Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.",
+    ),
+  ).toBeTruthy();
+
+  await user.click(control("Link my file"));
+
+  expect(
+    await screen.findByText(
+      "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+    ),
+  ).toBeTruthy();
+  await waitFor(() => {
+    expect(callsTo("GET", "scene/1")).toHaveLength(2);
+  });
 });
 
 test("a failed first read says so rather than drawing an empty scene, and reads again on Try again", async () => {

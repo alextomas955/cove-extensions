@@ -21,8 +21,12 @@ import {
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
+  RUN_DID_NOT_FINISH,
+  RUN_FINISHED,
+  RUN_STARTED,
   SCENE_ADD,
   SCENE_EXCLUDE,
+  SCENE_FILE_NOT_IN_WHISPARR,
   SCENE_IS_ALREADY_IN_WHISPARR,
   SCENE_IS_ON_THE_EXCLUSION_LIST,
   SCENE_MONITOR_NEEDS_AN_ENTRY,
@@ -292,4 +296,67 @@ function statusLine(
   return input.searchIsWithWhisparr
     ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false }
     : null;
+}
+
+/** Where the background run a Link my file press started has got to. */
+export type SceneLinkRun =
+  | { readonly state: "running" }
+  | { readonly state: "completed"; readonly summary: string | null }
+  | { readonly state: "stopped" };
+
+export interface FileLinkInput {
+  readonly view: SceneDetailView;
+  /** A press on the tab is on its way, so Link my file cannot be pressed. */
+  readonly acting: boolean;
+  /** The last Link my file press produced no answer at all. */
+  readonly failed: boolean;
+  readonly refusal: SceneRefusalKind | null;
+  readonly run: SceneLinkRun | null;
+  /** Why no verb can be sent while a setup check fails, or null once every check passed. */
+  readonly setupReason: string | null;
+}
+
+export interface FileLinkState {
+  /** Null where Whisparr holds a file for the scene or Cove holds none, which draws no control. */
+  readonly warning: string | null;
+  /** Why Link my file cannot be pressed, or null when it can. */
+  readonly reason: string | null;
+  /**
+   * What the last press produced. Drawn whether or not the warning is, so a run that gave Whisparr
+   * the file still states its result once the warning is gone.
+   */
+  readonly statusLine: SceneStatusLine | null;
+}
+
+/** The Link my file control and the line its run reports. */
+export function deriveFileLink(input: FileLinkInput): FileLinkState {
+  const running = input.run?.state === "running";
+  return {
+    warning: input.view.coveFileNotInWhisparr ? SCENE_FILE_NOT_IN_WHISPARR : null,
+    reason: input.setupReason ?? (input.acting || running ? WAITING_FOR_WHISPARR : null),
+    statusLine: fileLinkLine(input),
+  };
+}
+
+function fileLinkLine(input: FileLinkInput): SceneStatusLine | null {
+  if (input.failed) return { sentence: ACTION_DID_NOT_REACH_WHISPARR, failed: true };
+  if (input.refusal !== null && input.refusal !== "none") {
+    const refused = namingTheSource(
+      input.refusal,
+      input.view.source,
+      SENTENCE_FOR_A_VERB_REFUSAL[input.refusal],
+    );
+    return refused === null ? null : { sentence: refused, failed: true };
+  }
+
+  switch (input.run?.state) {
+    case undefined:
+      return null;
+    case "running":
+      return { sentence: RUN_STARTED, failed: false };
+    case "completed":
+      return { sentence: input.run.summary ?? RUN_FINISHED, failed: false };
+    case "stopped":
+      return { sentence: RUN_DID_NOT_FINISH, failed: true };
+  }
 }
