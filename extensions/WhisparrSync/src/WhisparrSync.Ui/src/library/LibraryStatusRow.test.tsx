@@ -141,13 +141,26 @@ test("the row is absent until a reader asks for the status", async () => {
   release();
 });
 
-test("a page the extension cannot speak for draws no row of zeroes", async () => {
-  showBadges();
+// The server answers an unreached page either way: no card named, or every card of unknown status.
+test.each([
+  ["no card named", [null, null]],
+  [
+    "every card unknown",
+    [
+      { state: "statusUnknown", inLibrary: null },
+      { state: "statusUnknown", inLibrary: null },
+    ],
+  ],
+] as const)(
+  "a page the extension cannot speak for draws no row of zeroes, %s",
+  async (_named, readings) => {
+    showBadges();
 
-  await pageOf([null, null], "instanceUnreachable");
+    await pageOf([...readings], "instanceUnreachable");
 
-  expect(screen.queryByRole("status")).toBeNull();
-});
+    expect(screen.queryByRole("status")).toBeNull();
+  },
+);
 
 // Nothing refused the page, so the toolbar control states no reason. Without the row the reader is
 // left with blank cards and nothing that says why.

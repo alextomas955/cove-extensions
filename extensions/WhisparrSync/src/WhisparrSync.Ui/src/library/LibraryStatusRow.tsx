@@ -68,9 +68,11 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
 
   // Nothing with the control off, on a display mode that mounts no card, or on a page that was
   // refused. In the last case the toolbar control carries the reason, and a row of zeroes beside it
-  // would contradict it. A page where every card is Not linked was not refused, so it still draws its
-  // Not linked figure.
-  if (!on || registered === 0 || (answered > 0 && tally.counted === 0 && refusal !== "none")) {
+  // would contradict it. A refused page's cards are all Not linked or of unknown status, because
+  // the read reached Whisparr for none of them. A page where every card is Not linked was not
+  // refused, so it still draws its Not linked figure.
+  const nothingEstablished = tally.counted === tally.states.statusUnknown;
+  if (!on || registered === 0 || (answered > 0 && nothingEstablished && refusal !== "none")) {
     return null;
   }
 

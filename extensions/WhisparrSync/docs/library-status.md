@@ -93,7 +93,8 @@ rather than on every card. Which reason the button gives says what happened:
 | Couldn't reach Whisparr, so no card can show a status.        | Cove asked your instance and no answer came back.                                      |
 | The status check didn't finish, so no card can show a status. | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
 
-The button still works in every case, and pressing it again asks again.
+The button still works in every case, and pressing it again asks again. The count row above the
+cards is hidden on such a page, because it would show zeroes for states no one read.
 
 ## What one press costs
 
