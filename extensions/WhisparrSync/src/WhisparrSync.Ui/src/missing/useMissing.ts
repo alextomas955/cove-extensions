@@ -148,6 +148,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   // host client's retry of a failed Refresh asks Whisparr again instead of answering from the held
   // copy.
   const freshNext = useRef(false);
+  // Whether the page on screen is being read again on the interval below, as last worked out.
+  const rereading = useRef(false);
   const pageOptions = whisparrSyncGetMissingPageOptions({
     path: { kind, coveId },
     query: { page, ...(sort === null ? {} : { sort }), ...narrowingOf(q, filters) },
@@ -156,7 +158,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const pageQuery = useQuery({
     ...pageOptions,
     queryFn: async ({ queryKey, signal }) => {
-      const fresh = freshNext.current;
+      const fresh = freshNext.current || rereading.current;
       const [asked] = queryKey;
       const { data } = await whisparrSyncGetMissingPage({
         ...asked,
@@ -178,20 +180,17 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // wipe a refusal the reader has not yet read.
     refetchOnWindowFocus: false,
     // Read again while Whisparr may still be adding the entity's scenes, so the list grows without a
-    // Refresh. Each of these reads asks the instance again: the held copy would answer the same
-    // count until it expired, and the count would look settled. Held back while the selection
-    // states an outcome, which a landed read would wipe.
+    // Refresh. While this runs, every read of the page on screen asks the instance again: the held
+    // copy would answer the same count until it expired, and the count would look settled. A page
+    // not yet read is not covered, so a page turn still answers from the held copy. Held back while
+    // the selection states an outcome, which a landed read would wipe.
     refetchInterval: (query) => {
       const shown = query.state.data;
-      if (
-        shown === undefined ||
-        presses.bulk.kind !== "atRest" ||
-        !keepsRereading(shown, scope, presses.arrival)
-      ) {
-        return false;
-      }
-      freshNext.current = true;
-      return ARRIVAL_REREAD_MS;
+      rereading.current =
+        shown !== undefined &&
+        presses.bulk.kind === "atRest" &&
+        keepsRereading(shown, scope, presses.arrival);
+      return rereading.current ? ARRIVAL_REREAD_MS : false;
     },
   });
 
