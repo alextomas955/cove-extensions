@@ -175,6 +175,43 @@ test("a refusal the selection states holds back the reads Whisparr's arriving sc
   expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "notStarted" });
 });
 
+// The server holds the instance's list so that a page turn costs no read of Whisparr. Only the
+// reads the interval makes while scenes arrive ask Whisparr again.
+test("once the count stops moving, a page turn reads the held list", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onRoute("GET", "entity/studio/42/monitoring", {
+    kind: "studio",
+    present: true,
+    monitored: true,
+    refusal: "none",
+    scope: "allScenes",
+  });
+  onRoute(
+    "GET",
+    MISSING,
+    missingPage({
+      cards: [missingCard({ providerSceneId: FIRST_SCENE })],
+      catalogueSize: 1,
+      instanceCatalogueCount: 1204,
+      providerCatalogueCount: 1205,
+      lastPage: 3,
+    }),
+  );
+  const hook = await mounted();
+  await waitFor(() => {
+    expect(hook.result.current.state.scope).toBe("allScenes");
+  });
+  for (let read = 0; read < 9; read++) await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(hook.result.current.state.arrival?.settled).toBe(true);
+
+  hook.rerender({ coveId: 42, page: 2 });
+
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING).at(-1)?.query.get("page")).toBe("2");
+  });
+  expect(callsTo("GET", MISSING).at(-1)?.query.get("fresh")).toBeNull();
+});
+
 // The control on the case above: a press that named a job is still waiting, so a state left at
 // rest there would not tell a wiped refusal from an unstarted run.
 test("a monitor-all that named a job is waiting rather than refused", async () => {
