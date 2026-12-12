@@ -304,6 +304,39 @@ public sealed class MissingMonitorAllTests
         Assert.Empty(offered);
     }
 
+    // Whisparr applies a studio's flag only to scenes it adds from then on, so monitoring a studio it
+    // already lists scenes for leaves every one of them unmonitored unless each is marked.
+    [Fact]
+    public async Task MonitoringATrackedStudioForAllScenesFlipsEveryRowItAlreadyLists()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client
+            .AnsweringCatalogueReads(false)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, """{"id":1,"monitored":true,"whisparrMonitorNewItems":false}"""),
+                RecordingWhisparrClient.Json(200, """{"id":1,"monitored":true,"whisparrMonitorNewItems":true}"""))
+            .Answering(nameof(IWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"))
+            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.MonitorRawAsync(studioId, """{"scope":"allScenes"}""");
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.True(view.Monitored);
+        Assert.Equal(Catalogue, FlipsIn(host).Count);
+        Assert.All(FlipsIn(host), call => Assert.True(call.Monitored));
+        Assert.EndsWith(
+            $" {Catalogue} monitored, 0 already monitored, 0 refused.",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task TheRunRegistersOnlyTheScenesTheCatalogueNamesNoRowFor()
     {

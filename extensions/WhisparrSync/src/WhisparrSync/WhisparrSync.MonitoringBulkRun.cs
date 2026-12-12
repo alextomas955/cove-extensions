@@ -3,6 +3,7 @@ using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
 // work delegate is the core's. An unqualified reference compiles and means the other one.
@@ -37,10 +38,15 @@ public sealed partial class WhisparrSync
 
         // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
         // and the reader still sees what it managed to do.
-        progress.SetSummary(
-            acting.Linking.SetupRefusal is { } refused
-                ? MonitoringBulkJob.SummaryOf(run) + " No files were handed to Whisparr. " + refused
-                : MonitoringBulkJob.SummaryOf(run, acting.Linking.Summary));
+        var summary = acting.Linking.SetupRefusal is { } refused
+            ? MonitoringBulkJob.SummaryOf(run) + " No files were handed to Whisparr. " + refused
+            : MonitoringBulkJob.SummaryOf(run, acting.Linking.Summary);
+        if (acting.Linking.Marking is { } marked)
+        {
+            summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
+        }
+
+        progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
     }
 
@@ -123,13 +129,13 @@ public sealed partial class WhisparrSync
                 return MonitorRefusalKind.NotConfigured;
             }
 
-            var view = await ActOnResolvedAsync(services, coveId, resolved, entityCt)
+            var (view, listedScenesUnmarked) = await ActOnResolvedAsync(services, coveId, resolved, entityCt)
                 .ConfigureAwait(false);
 
             if (batch.Verb == MonitorBulkVerb.Monitor
                 && view is { Refusal: MonitorRefusalKind.None, Monitored: true })
             {
-                Linking.Monitored(coveId);
+                Linking.Monitored(coveId, listedScenesUnmarked);
             }
 
             return view.Refusal;
@@ -137,7 +143,7 @@ public sealed partial class WhisparrSync
 
         // The same path the single-entity route takes, so a selection cannot behave differently from
         // a click. A refusal is answered per entity there rather than failing the batch.
-        private async Task<EntityMonitoringView> ActOnResolvedAsync(
+        private async Task<MonitorResolution> ActOnResolvedAsync(
             IServiceProvider services,
             int coveId,
             MonitoringTarget resolved,
@@ -177,6 +183,8 @@ public sealed partial class WhisparrSync
 
         private readonly List<int> _monitored = [];
 
+        private readonly List<int> _unmarked = [];
+
         private bool _aimed;
 
         internal IReadOnlyList<FolderAddressRefusal> AddressRefusals
@@ -189,7 +197,17 @@ public sealed partial class WhisparrSync
         // The sentence a linking step that found setup incomplete ends on, having linked nothing.
         internal string? SetupRefusal { get; private set; }
 
-        internal void Monitored(int coveId) => _monitored.Add(coveId);
+        // Null where no entity needed its listed scenes marked.
+        internal MissingBulkRun? Marking { get; private set; }
+
+        internal void Monitored(int coveId, bool listedScenesUnmarked)
+        {
+            _monitored.Add(coveId);
+            if (listedScenesUnmarked)
+            {
+                _unmarked.Add(coveId);
+            }
+        }
 
         // Runs as System, as the monitoring did: the job carries no principal, and the caller's
         // reach was already decided per entity before it was monitored. The target was read in the
@@ -230,6 +248,42 @@ public sealed partial class WhisparrSync
                     _tally.Add(ReflectOwnedJob.Untaken with { Outcome = ReflectOwnedRunOutcome.Cancelled });
                 }
             });
+
+            if (SetupRefusal is null)
+            {
+                await MarkUnmarkedAsync(scopes, ct).ConfigureAwait(false);
+            }
+        }
+
+        // After every entity is linked, for the reason linking waits for every monitor.
+        private async Task MarkUnmarkedAsync(IServiceScopeFactory scopes, CancellationToken ct)
+        {
+            foreach (var coveId in _unmarked)
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                var run = await owner
+                    .MarkListedScenesAsync(
+                        new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null), scopes, ct)
+                    .ConfigureAwait(false);
+                if (Marking is not { } before)
+                {
+                    Marking = run;
+                    continue;
+                }
+
+                var outcome = run.Outcome == MissingBulkRunOutcome.Cancelled
+                    ? MissingBulkRunOutcome.Cancelled
+                    : MissingBulkRunOutcome.Completed;
+                Marking = new MissingBulkRun(
+                    outcome,
+                    before.Marked + run.Marked,
+                    before.AlreadyHeld + run.AlreadyHeld,
+                    before.Refused + run.Refused);
+            }
         }
     }
 }

@@ -44,7 +44,7 @@ until you select a row, and leaving the panel sends nothing.
 | --------------------- | --------------------------------------------------------------------------- |
 | **Track only**        | Lists its scenes and wants none of them. Nothing is searched or downloaded. |
 | **New releases only** | Monitors it, and excludes every scene released before now, for good.        |
-| **All scenes**        | Monitors it, and adds and wants older scenes as well as new ones.           |
+| **All scenes**        | Monitors it, and adds and monitors older scenes as well as new ones.        |
 
 Every row registers the entity on the Whisparr root folder for the library folder that holds most of
 its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
@@ -52,12 +52,12 @@ agreed Whisparr folder for that library folder, the panel says _Cove doesn't kno
 keeps this folder. Settle it on the settings page._ and nothing is sent.
 
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
-three. A performer gets **Track only** and **All scenes**, because Whisparr expresses no
-future-only option for a performer.
+three. A performer gets **Track only** and **All scenes**, because Whisparr Sync offers no
+new-releases scope for a performer.
 
-**All scenes asks you to confirm.** The confirmation says that Whisparr then adds older scenes it
-has not excluded as well as new ones and wants each one it adds while its **Monitor New Items** setting is on, which
-spends indexer traffic and disk. For a studio it also says that narrowing the scope back later does
+**All scenes asks you to confirm.** The confirmation says that Whisparr monitors every scene it lists
+that you do not own and adds older scenes it has not excluded, which spends indexer traffic and
+disk. For a studio it also says that narrowing the scope back later does
 not undo it. Cancel and nothing is sent.
 
 After **Track only** you monitor what you choose, one scene at a time or as a selection. The two

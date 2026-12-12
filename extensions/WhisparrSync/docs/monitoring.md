@@ -62,19 +62,18 @@ turned on. A date gate the studio already has is kept when you choose **New rele
 
 Each row draws a glyph and its own name and nothing else. Three things to know before you press one:
 
-- **The scope governs what Whisparr adds, not what it already lists.** A scene Whisparr already
-  lists keeps its own monitored state.
-- **All Scenes adds the back catalogue.** When Whisparr next reads the studio it adds older scenes
-  it has not excluded, and with its **Monitor New Items** setting on it wants each one, which spends
-  indexer traffic and disk. A scene excluded while the studio was at Future Scenes stays out (see
-  [Change the scope of a studio](#change-the-scope-of-a-studio)).
+- **All Scenes monitors the back catalogue.** When Whisparr next reads the studio it adds older
+  scenes it has not excluded, and with its **Monitor New Items** setting on it monitors each one. On
+  a studio Whisparr already lists scenes for, Cove also monitors every listed scene you do not own,
+  after linking the files you do own. A monitored scene downloads when your indexers offer it, which
+  spends indexer traffic and disk. A scene excluded while the studio was at Future Scenes stays out
+  (see [Change the scope of a studio](#change-the-scope-of-a-studio)).
 - **All Scenes is a one-way door.** Changing the scope back to Future Scenes does not undo it: a
   scene that is already wanted stays wanted.
 
 **All Scenes asks you to confirm.** Choosing it opens a confirmation that states how many entities
-the choice covers and what it costs: that Whisparr then adds older scenes it has not excluded as
-well as new ones and wants each one it adds while **Monitor New Items** is on, and that changing the
-scope back does not undo it. Nothing is sent until you confirm, and cancelling changes nothing.
+the choice covers and what it costs: that Whisparr monitors every scene it lists that you do not
+own and adds older scenes it has not excluded, and that changing the scope back does not undo it. Nothing is sent until you confirm, and cancelling changes nothing.
 
 Neither scope starts a search. Whisparr acquires what it wants on its own schedule, which is why
 what you mark wanted is the cost to think about.
@@ -86,10 +85,9 @@ They carry out the same gesture as the rows here, confirmation included. See
 
 ### A performer
 
-The menu offers one item, **Monitor**, and no scope. Whisparr expresses no future-only
-option for a performer, so monitoring a performer covers every scene Whisparr
-lists for it. That item asks you to confirm, because Whisparr then adds the performer's whole
-catalogue.
+The menu offers one item, **Monitor**, and no scope. Monitoring a performer covers every scene
+Whisparr lists for it, the same as **All scenes** for a studio. That item asks you to confirm,
+because Whisparr then monitors the performer's whole catalogue.
 
 ## Turn monitoring off
 

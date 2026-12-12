@@ -87,12 +87,9 @@ export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
 /** The wider monitor scope, named for what it does with what Whisparr already lists. */
 export const SCOPE_ALL_SCENES = "All scenes";
 
-/**
- * What the wider scope costs, stated where the scope is chosen rather than after it is taken. It
- * removes the date gate, so what changes is what Whisparr adds, not the state of a scene it lists.
- */
+/** What the wider scope costs, stated where the scope is chosen rather than after it is taken. */
 export const ALL_SCENES_ADDS_THE_BACK_CATALOGUE =
-  "Whisparr then adds older scenes it has not excluded as well as new ones, and wants each one it adds while its Monitor New Items setting is on. A scene it already lists keeps its own state. That spends indexer traffic and disk.";
+  "Whisparr monitors every scene it lists that you do not own, and adds older scenes it has not excluded. A monitored scene downloads when your indexers offer it, so this uses indexer traffic and disk.";
 
 /** That the wider scope is a one-way door, stated where the scope is chosen. */
 export const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =

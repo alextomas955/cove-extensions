@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -17,6 +18,7 @@ public sealed partial class WhisparrSync
     private async Task RunReflectOwnedAsync(
         WhisparrEntityKind kind,
         int coveId,
+        bool markListed,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
@@ -42,7 +44,16 @@ public sealed partial class WhisparrSync
 
         // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
         // and the reader still sees what it managed to link.
-        progress.SetSummary(ReflectOwnedJob.SummaryOf(run));
+        var summary = ReflectOwnedJob.SummaryOf(run);
+        if (markListed && !ct.IsCancellationRequested)
+        {
+            var marked = await MarkListedScenesAsync(
+                    new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null), scopes, ct)
+                .ConfigureAwait(false);
+            summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
+        }
+
+        progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
     }
 

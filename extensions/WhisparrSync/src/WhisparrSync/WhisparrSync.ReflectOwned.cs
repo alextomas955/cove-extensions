@@ -69,7 +69,7 @@ public sealed partial class WhisparrSync
         return TypedResults.Accepted(
             (string?)null,
             new ReflectOwnedEnqueued(
-                EnqueueReflectOwned(work, entityKind, coveId), MonitorRefusalKind.None));
+                EnqueueReflectOwned(work, entityKind, coveId, markListed: false), MonitorRefusalKind.None));
 
         static ReflectOwnedEnqueued Refusing(MonitorRefusalKind refusal)
             => new(null, refusal);
@@ -77,15 +77,17 @@ public sealed partial class WhisparrSync
 
     // Exclusive: two entities can hold files in one folder, since a video carries a studio and its
     // performers at once, so overlapping runs would issue overlapping attaches for one directory.
+    // markListed also monitors the scenes the instance lists that the library does not hold, after
+    // the files are linked.
     private string EnqueueReflectOwned(
-        BackgroundWork work, WhisparrEntityKind kind, int coveId)
+        BackgroundWork work, WhisparrEntityKind kind, int coveId, bool markListed)
     {
         var (jobs, scopes) = work;
 
         return jobs.Enqueue(
             OwnJobTypePrefix + ReflectOwnedJob.JobId,
             $"[{Name}] Reflect owned, one {kind}",
-            (progress, ct) => RunReflectOwnedAsync(kind, coveId, scopes, progress, ct),
+            (progress, ct) => RunReflectOwnedAsync(kind, coveId, markListed, scopes, progress, ct),
             exclusive: true);
     }
 }
