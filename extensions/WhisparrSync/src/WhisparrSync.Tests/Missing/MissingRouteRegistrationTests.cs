@@ -73,8 +73,8 @@ public sealed class MissingRouteRegistrationTests
                 .Contains("/missing", StringComparison.Ordinal))
             .ToList();
 
-        Assert.Equal(9, routes.Count);
-        Assert.Equal(9, routes.Select(Describe).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(10, routes.Count);
+        Assert.Equal(10, routes.Select(Describe).Distinct(StringComparer.Ordinal).Count());
 
         Assert.Equal([Permissions.VideosRead], PermissionsOf(routes, "GET", "/missing"));
         Assert.Equal([Permissions.VideosRead], PermissionsOf(routes, "GET", "/missing/count"));
@@ -89,6 +89,9 @@ public sealed class MissingRouteRegistrationTests
         Assert.Equal(
             [Permissions.ExtensionsConfigure],
             PermissionsOf(routes, "POST", "/missing/monitor-all"));
+        Assert.Equal(
+            [Permissions.ExtensionsConfigure],
+            PermissionsOf(routes, "POST", "/missing/unmonitor-all"));
 
         // The add that makes an entity's catalogue exist creates an entity in the reader's
         // Whisparr, so it sits at the same tier as the rest of the writes.

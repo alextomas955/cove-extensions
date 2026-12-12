@@ -5,10 +5,14 @@ using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>Which catalogue one whole-entity marking run is about.</summary>
+/// <summary>Which catalogue one whole-entity marking run is about, and which way it marks.</summary>
 /// <remarks>Carries the narrowing, never the scenes, so the run does not grow with the catalogue.</remarks>
 public sealed record MissingMonitorAllBatch(
-    WhisparrEntityKind Kind, int CoveId, string? TitleSearch, string? Filters);
+    WhisparrEntityKind Kind,
+    int CoveId,
+    string? TitleSearch,
+    string? Filters,
+    MissingBulkVerb Verb = MissingBulkVerb.Monitor);
 
 /// <summary>The whole-catalogue marking job's id and the run over the narrowed set.</summary>
 /// <remarks>

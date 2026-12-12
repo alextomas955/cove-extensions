@@ -204,7 +204,8 @@ A started run clears the ticks. A run refused before it started keeps them and s
 grid, so you can fix the cause and press again.
 
 **A selection covers the page you are looking at and nothing more.** Changing page clears the ticks.
-There is no select-everything-that-matches gesture. Use **Monitor all** below for the whole list.
+There is no select-everything-that-matches gesture. Use **Monitor all** or **Unmonitor all** below
+for the whole list.
 
 The scenes Cove already holds are a separate list, and registering those in Whisparr lives on the
 Whisparr button beside the entity's name. See
@@ -238,6 +239,11 @@ includes a list where Whisparr did not answer with its exclusion list, because t
 the scenes you excluded. The job is recorded as failed and its result reads "Nothing was monitored,
 because the list of missing scenes could not be read". Press **Monitor all** again once the list
 reads.
+
+**Unmonitor all**, beside it, undoes **Monitor all**. It stops Whisparr wanting every scene the list
+currently shows. The scenes stay in Whisparr and nothing is deleted. It asks you to confirm the same
+way, covers the same scenes, is unavailable at the same times, and reports the same counts with
+"unmonitored".
 
 ## Narrow the list
 

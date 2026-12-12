@@ -14,6 +14,7 @@ import {
   whisparrSyncMonitorMissingSelection,
   whisparrSyncSearchMissingScene,
   whisparrSyncTrackMissingEntry,
+  whisparrSyncUnmonitorAllMissing,
   whisparrSyncUnmonitorMissingScene,
   type MissingBulkEnqueued,
   type MissingBulkVerb,
@@ -83,10 +84,11 @@ export interface Missing {
    */
   readonly pressSelection: (verb: MissingBulkVerb, providerSceneIds: readonly string[]) => void;
   /**
-   * Marks everything the current narrowing covers wanted, as one background run. It sends no
-   * scene identifiers; the server re-derives the set from the search and the facets in force.
+   * Monitors or unmonitors everything the current narrowing covers, as one background run. It
+   * sends no scene identifiers; the server re-derives the set from the search and the facets in
+   * force.
    */
-  readonly monitorAll: () => void;
+  readonly markAll: (verb: MarkAllVerb) => void;
 
   /**
    * Reads which ways the connected instance can be asked to add the entity.
@@ -109,7 +111,7 @@ export interface Missing {
   readonly track: TrackState;
 }
 
-// The narrowing the page read and the monitor-all run both send, so the set the server derives is
+// The narrowing the page read and the whole-list runs send, so the set the server derives is
 // the set the grid was showing.
 interface Narrowing {
   readonly q?: string;
@@ -125,6 +127,13 @@ function narrowingOf(q: string, filters: string): Narrowing {
 
 // The verbs are separate routes rather than one route taking a flag, so which of them can
 // make an instance download is a fact about the address.
+export type MarkAllVerb = "monitor" | "unmonitor";
+
+const MARK_ALL_VERBS = {
+  monitor: whisparrSyncMonitorAllMissing,
+  unmonitor: whisparrSyncUnmonitorAllMissing,
+} satisfies Record<MarkAllVerb, unknown>;
+
 const CARD_VERBS = {
   monitor: whisparrSyncMonitorMissingScene,
   unmonitor: whisparrSyncUnmonitorMissingScene,
@@ -315,8 +324,12 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const everything = useMutation({
     // The ordering is left out: it decides which page a scene lands on, never whether it is in the
     // set.
-    mutationFn: async (press: { entity: MissingEntity; narrowing: Narrowing }) => {
-      const { data } = await whisparrSyncMonitorAllMissing({
+    mutationFn: async (press: {
+      entity: MissingEntity;
+      narrowing: Narrowing;
+      verb: MarkAllVerb;
+    }) => {
+      const { data } = await MARK_ALL_VERBS[press.verb]({
         path: press.entity,
         query: press.narrowing,
         throwOnError: true,
@@ -383,9 +396,12 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   );
 
   const { mutate: pressEverything } = everything;
-  const monitorAll = useCallback(() => {
-    pressEverything({ entity: { kind, coveId }, narrowing: narrowingOf(q, filters) });
-  }, [pressEverything, kind, coveId, q, filters]);
+  const markAll = useCallback(
+    (verb: MarkAllVerb) => {
+      pressEverything({ entity: { kind, coveId }, narrowing: narrowingOf(q, filters), verb });
+    },
+    [pressEverything, kind, coveId, q, filters],
+  );
 
   const { refetch: refetchOffer } = offerQuery;
   const readEntryOffer = useCallback(() => {
@@ -410,7 +426,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     refresh,
     pressCard,
     pressSelection,
-    monitorAll,
+    markAll,
     readEntryOffer,
     entryOffer: entryOfferOf(offerQuery),
     trackEntity,

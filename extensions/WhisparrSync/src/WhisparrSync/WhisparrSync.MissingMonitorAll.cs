@@ -22,8 +22,21 @@ public sealed partial class WhisparrSync
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
              BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
                 => EnqueueMissingMonitorAllAsync(
-                    route, narrowing, principal, authz, work, whisparr, ct))
+                    route, new MissingMarkAll(narrowing, MissingBulkVerb.Monitor),
+                    principal, authz, work, whisparr, ct))
             .WithName("WhisparrSyncMonitorAllMissing")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequiresSetup();
+
+        endpoints.MapPost(MissingUnmonitorAllRoute,
+            ([AsParameters] EntityRoute route, [AsParameters] MissingCountNarrowing narrowing,
+             ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
+             BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
+                => EnqueueMissingMonitorAllAsync(
+                    route, new MissingMarkAll(narrowing, MissingBulkVerb.Unmonitor),
+                    principal, authz, work, whisparr, ct))
+            .WithName("WhisparrSyncUnmonitorAllMissing")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
             .RequiresSetup();
@@ -35,7 +48,7 @@ public sealed partial class WhisparrSync
     internal async Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>>
         EnqueueMissingMonitorAllAsync(
             EntityRoute route,
-            MissingCountNarrowing narrowing,
+            MissingMarkAll marking,
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
             BackgroundWork work,
@@ -43,7 +56,7 @@ public sealed partial class WhisparrSync
             CancellationToken ct)
     {
         var (_, coveId) = route;
-        var (q, filters) = narrowing;
+        var ((q, filters), verb) = marking;
 
         if (!HasConfigurePermission(principal))
         {
@@ -70,7 +83,9 @@ public sealed partial class WhisparrSync
         return TypedResults.Ok(
             new MissingBulkEnqueued(
                 EnqueueMissingMonitorAll(
-                    work, new MissingMonitorAllBatch(entityKind, coveId, Blank(q), Blank(filters))),
+                    work,
+                    new MissingMonitorAllBatch(
+                        entityKind, coveId, Blank(q), Blank(filters), verb)),
                 MissingRefusalKind.None));
     }
 
@@ -82,7 +97,8 @@ public sealed partial class WhisparrSync
 
         return jobs.Enqueue(
             OwnJobTypePrefix + MissingMonitorAllJob.JobId,
-            $"[{Name}] Monitor every listed scene, {OneEntity(batch.Kind)}",
+            $"[{Name}] {(batch.Verb == MissingBulkVerb.Monitor ? "Monitor" : "Unmonitor")} "
+                + $"every listed scene, {OneEntity(batch.Kind)}",
             (progress, ct) => RunMissingMonitorAllAsync(batch, scopes, progress, ct),
             exclusive: true);
     }

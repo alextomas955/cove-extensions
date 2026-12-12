@@ -32,6 +32,7 @@ beforeEach(() => {
   onRoute("GET", MISSING, pageAnswer(1));
   onRoute("POST", `${MISSING}/bulk-monitor`, STARTED);
   onRoute("POST", `${MISSING}/monitor-all`, STARTED);
+  onRoute("POST", `${MISSING}/unmonitor-all`, STARTED);
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/monitor`, { state: "monitored", refusal: "none" });
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, { state: "monitored", refusal: "none" });
 });
@@ -127,7 +128,7 @@ test("a refused monitor-all keeps its reason instead of going back to rest", asy
   const { result } = await mounted();
 
   act(() => {
-    result.current.monitorAll();
+    result.current.markAll("monitor");
   });
 
   await waitFor(() => {
@@ -218,12 +219,26 @@ test("a monitor-all that named a job is waiting rather than refused", async () =
   const { result } = await mounted();
 
   act(() => {
-    result.current.monitorAll();
+    result.current.markAll("monitor");
   });
 
   await waitFor(() => {
     expect(result.current.state.bulk).toEqual({ kind: "started", jobId: "job-1" });
   });
+});
+
+test("unmonitoring the whole list asks its own route and sends no scene", async () => {
+  const { result } = await mounted();
+
+  act(() => {
+    result.current.markAll("unmonitor");
+  });
+
+  await waitFor(() => {
+    expect(posted()).toHaveLength(1);
+  });
+  expect(posted()[0].route).toBe("entity/studio/42/missing/unmonitor-all");
+  expect(posted()[0].body).toBeUndefined();
 });
 
 // A read in flight over content keeps the content, so the grid never blanks between pages.

@@ -105,8 +105,9 @@ adding and wanting new scenes. **It does not retract a scene that is already wan
 stays monitored, and Whisparr can still download it. The row says so under its name. Unmonitoring
 deletes nothing, in Cove or in Whisparr. A studio's date gate is left as it is.
 
-To stop acquisition of a back catalogue you already marked wanted, unmark those scenes in Whisparr
-itself. Whisparr Sync has no control that does it.
+To stop acquisition of a back catalogue you already marked wanted, open the entity's **Missing**
+tab and select **Unmonitor all**. See
+[Mark the whole list at once](./missing.md#mark-the-whole-list-at-once).
 
 ## Change the scope of a studio
 

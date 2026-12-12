@@ -11,6 +11,7 @@ import {
   ACTION_REFRESH,
   MISSING_MONITOR_ALL,
   MISSING_SORT_MENU,
+  MISSING_UNMONITOR_ALL,
   MONITOR_ALL_HAS_NOTHING_TO_MARK,
 } from "../common/ui/copy";
 import type { MissingFacetMenu, MissingPageView, MissingSortOption } from "../wire";
@@ -39,11 +40,13 @@ function mountToolbar(
   } = {},
   onMonitorAll: () => void = () => undefined,
   setupReason: string | null = null,
+  onUnmonitorAll: () => void = () => undefined,
 ) {
   return render(
     <OnTheAddress
       onRefresh={() => undefined}
       onMonitorAll={onMonitorAll}
+      onUnmonitorAll={onUnmonitorAll}
       setupReason={setupReason}
       catalogue={{
         kind: over.kind ?? "studio",
@@ -90,6 +93,31 @@ test("the whole-catalogue control confirms with the catalogue's own figure befor
   expect(started).toEqual([1]);
 });
 
+test("unmonitor all confirms with its own sentence and sends only the unmonitor", async () => {
+  const user = userEvent.setup();
+  const monitored: number[] = [];
+  const unmonitored: number[] = [];
+  mountToolbar(
+    [YEAR],
+    { catalogueSize: 665 },
+    () => monitored.push(1),
+    null,
+    () => unmonitored.push(1),
+  );
+
+  await user.click(screen.getByRole("button", { name: MISSING_UNMONITOR_ALL }));
+
+  const dialog = screen.getByRole("dialog", { name: MISSING_UNMONITOR_ALL });
+  expect(dialog.textContent).toContain(
+    "This unmonitors all 665 scenes in this list, across every page. Whisparr stops looking for them. They stay in Whisparr, and nothing is deleted.",
+  );
+  expect(unmonitored).toEqual([]);
+
+  await user.click(within(dialog).getByRole("button", { name: MISSING_UNMONITOR_ALL }));
+  expect(unmonitored).toEqual([1]);
+  expect(monitored).toEqual([]);
+});
+
 test("cancelling the confirmation sends nothing", async () => {
   const user = userEvent.setup();
   const started: number[] = [];
@@ -107,7 +135,9 @@ test("a tag page draws no whole-catalogue control at all", () => {
   const { container } = mountToolbar([YEAR], { kind: "tag" });
 
   expect(screen.queryByRole("button", { name: MISSING_MONITOR_ALL })).toBeNull();
+  expect(screen.queryByRole("button", { name: MISSING_UNMONITOR_ALL })).toBeNull();
   expect(container.textContent).not.toContain(MISSING_MONITOR_ALL);
+  expect(container.textContent).not.toContain(MISSING_UNMONITOR_ALL);
 });
 
 function occurrences(text: string, needle: string): number {
@@ -193,13 +223,15 @@ test("a performer page offers an enabled whole-catalogue control", () => {
 });
 
 // A search that matches nothing, an empty catalogue and a refused read all answer size 0.
-test("an empty list disables the whole-catalogue control and says why", () => {
+test("an empty list disables both whole-catalogue controls and says why", () => {
   mountToolbar([YEAR], { catalogueSize: 0 });
 
-  const control = screen.getByRole<HTMLButtonElement>("button", {
-    name: `${MISSING_MONITOR_ALL} ${MONITOR_ALL_HAS_NOTHING_TO_MARK}`,
-  });
-  expect(control.disabled).toBe(true);
+  for (const label of [MISSING_MONITOR_ALL, MISSING_UNMONITOR_ALL]) {
+    const control = screen.getByRole<HTMLButtonElement>("button", {
+      name: `${label} ${MONITOR_ALL_HAS_NOTHING_TO_MARK}`,
+    });
+    expect(control.disabled, label).toBe(true);
+  }
 });
 
 // Fake timers, so the settle delay costs no wall-clock time. Only the two the settle delay uses:
@@ -230,6 +262,7 @@ test("clearing the search from outside the box leaves it cleared after the settl
             onView={setView}
             onRefresh={() => undefined}
             onMonitorAll={() => undefined}
+            onUnmonitorAll={() => undefined}
             setupReason={null}
           />
           <button
@@ -269,6 +302,7 @@ test("a typed search is written once typing settles, and not before", async () =
       <OnTheAddress
         onRefresh={() => undefined}
         onMonitorAll={() => undefined}
+        onUnmonitorAll={() => undefined}
         setupReason={null}
       />,
     );
