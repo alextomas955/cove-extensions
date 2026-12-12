@@ -20,16 +20,32 @@ import {
 } from "./syncLibraryLogic";
 
 describe("the count control's name and its one reason", () => {
-  // A failed count is not a reason to dim the control, or the reader has nothing to retry with, so
-  // the reason turns on the count being in flight and on nothing else.
-  it("is named for a first press until a result exists, and says why only while counting", () => {
-    expect(countControl(false, false).name).toBe(SYNC_COUNT);
-    expect(countControl(false, true).name).toBe(ACTION_REFRESH);
+  const IDLE = { counting: false, hasResult: false, syncRunning: false, connectionReason: null };
+  // Copied from the page, which states it while the connection check fails.
+  const CONNECTION_FAILED =
+    "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.";
 
-    expect(countControl(true, false).reason).toBe(SYNC_IS_COUNTING);
-    expect(countControl(true, true).reason).toBe(SYNC_IS_COUNTING);
-    expect(countControl(false, false).reason).toBeNull();
-    expect(countControl(false, true).reason).toBeNull();
+  // A failed count is not a reason to dim the control, or the reader has nothing to retry with.
+  it("is named for a first press until a result exists, and has no reason when idle", () => {
+    expect(countControl(IDLE)).toEqual({ name: SYNC_COUNT, reason: null });
+    expect(countControl({ ...IDLE, hasResult: true })).toEqual({
+      name: ACTION_REFRESH,
+      reason: null,
+    });
+  });
+
+  it("states one reason, the count in flight first, then a run, then the connection", () => {
+    const everything = {
+      ...IDLE,
+      counting: true,
+      syncRunning: true,
+      connectionReason: CONNECTION_FAILED,
+    };
+    expect(countControl(everything).reason).toBe(SYNC_IS_COUNTING);
+    expect(countControl({ ...everything, counting: false }).reason).toBe(SYNC_ALREADY_RUNNING);
+    expect(countControl({ ...IDLE, connectionReason: CONNECTION_FAILED }).reason).toBe(
+      CONNECTION_FAILED,
+    );
   });
 });
 
@@ -72,19 +88,19 @@ describe("the confirmation names the figures and the consequence", () => {
   // Transcribed by hand. One composed from the module's own clauses would always agree with it.
   it("names what it covers and what it skips, and that it monitors nothing", () => {
     expect(syncConfirmation(LIBRARY, false)).toBe(
-      "Offers 5,898 scenes to Whisparr, skipping 1,648 it can't identify. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
+      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 it can't identify. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
     );
   });
 
   it("names what monitoring does, and what it does not do by itself", () => {
     expect(syncConfirmation(LIBRARY, true)).toBe(
-      "Offers 5,898 scenes to Whisparr, skipping 1,648 it can't identify. Each is marked monitored. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
+      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 it can't identify. Each is marked monitored. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
     );
   });
 
   it("reads as one scene at one, and drops the skip clause where nothing is skipped", () => {
     expect(syncConfirmation(ONE_SCENE, false)).toBe(
-      "Offers 1 scene to Whisparr. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
+      "Adds 1 new scene to Whisparr and links your files to it. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
     );
   });
 
@@ -95,27 +111,27 @@ describe("the confirmation names the figures and the consequence", () => {
         false,
       ),
     ).toBe(
-      "Offers 4 scenes to Whisparr, skipping 1 it can't identify. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
+      "Adds 4 new scenes to Whisparr and links your files to them, skipping 1 it can't identify. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
     );
   });
 
   // This clause has to hold at every size, so three assertions rather than one loop over sizes.
-  it("says registering downloads nothing where nothing is offered", () => {
+  it("says adding downloads nothing where nothing is offered", () => {
     expect(syncConfirmation(NOTHING, false)).toContain(SYNC_DOWNLOADS_NOTHING);
   });
 
-  it("says registering downloads nothing at one scene", () => {
+  it("says adding downloads nothing at one scene", () => {
     expect(syncConfirmation(ONE_SCENE, true)).toContain(SYNC_DOWNLOADS_NOTHING);
   });
 
-  it("says registering downloads nothing at library scale", () => {
+  it("says adding downloads nothing at library scale", () => {
     expect(syncConfirmation(LIBRARY, true)).toContain(SYNC_DOWNLOADS_NOTHING);
   });
 
   // Transcribed by hand, as the pins beside it are.
   it("names what is still to hand over ahead of what the run does", () => {
     expect(syncConfirmation(FULLY_HELD_WITH_FILES_OUTSTANDING, false)).toBe(
-      "Offers 5,898 scenes to Whisparr, skipping 1,648 it can't identify. 7 of those have no file in Whisparr yet. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
+      "Links your files to the 5,898 scenes already in Whisparr, skipping 1,648 it can't identify. 7 of those have no file in Whisparr yet. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
     );
   });
 
@@ -129,9 +145,9 @@ describe("the confirmation names the figures and the consequence", () => {
     expect(syncConfirmation(FULLY_HELD, false)).not.toContain("with no file recorded");
   });
 
-  it("names no figure to offer where nothing was counted", () => {
+  it("says it adds no scenes where nothing was counted", () => {
     expect(syncConfirmation(NOTHING, false)).toBe(
-      "Offers 0 scenes to Whisparr. Nothing is monitored. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
+      "Adds no scenes to Whisparr. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
     );
   });
 });

@@ -240,10 +240,66 @@ public sealed class SyncLibraryRouteTests
                 call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync)));
     }
 
-    // A host whose instance takes every scene it is offered.
-    private static async Task<MonitorHost> HoldingHost()
+    // The run is about to change what the counts describe, so a reader must not be shown them as
+    // current while it goes.
+    [Fact]
+    public async Task EnqueuingARunForgetsTheCountsHeldBeforeIt()
     {
-        var host = await MonitorHost.CreateAsync();
+        await using var host = await HoldingHost();
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+
+        (await host.Http.PostAsync(PreviewRoute(host), content: null, TestCt)).EnsureSuccessStatusCode();
+        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+        Assert.NotNull((await ReadPreviewAsync(host)).View);
+
+        await RunAsync(host);
+
+        Assert.Null((await ReadPreviewAsync(host)).View);
+    }
+
+    [Fact]
+    public async Task AFinishedRunCountsAgainAndRecordsWhenItEnded()
+    {
+        var endedAt = new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero);
+        await using var host = await HoldingHost(new MovableClock(endedAt));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedStudioSceneAsync(studioId, null, null);
+
+        await RunAsync(host);
+        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+
+        var read = await ReadPreviewAsync(host);
+        Assert.Equal(endedAt, read.LastSyncedAt);
+        Assert.NotNull(read.View);
+        Assert.Equal(1, read.View.NotYetThere);
+        Assert.Equal(1, read.View.Skipped);
+    }
+
+    // The sync itself finished, so a count the instance stopped answering leaves the run's own
+    // result standing rather than failing the job.
+    [Fact]
+    public async Task ACountAfterTheRunThatFailsLeavesTheRunFinishedAndRecorded()
+    {
+        var endedAt = new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero);
+        await using var host = await HoldingHost(new MovableClock(endedAt));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadHeldSceneCardsAsync));
+
+        await RunAsync(host);
+        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+
+        var read = await ReadPreviewAsync(host);
+        Assert.Equal(endedAt, read.LastSyncedAt);
+        Assert.Null(read.View);
+    }
+
+    // A host whose instance takes every scene it is offered.
+    private static async Task<MonitorHost> HoldingHost(TimeProvider? clock = null)
+    {
+        var host = await MonitorHost.CreateAsync(clock: clock);
         host.Client
             .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
@@ -271,6 +327,12 @@ public sealed class SyncLibraryRouteTests
         answered.EnsureSuccessStatusCode();
         return (await answered.Content.ReadFromJsonAsync<SyncEnqueued>(TestCt))!;
     }
+
+    private static string PreviewRoute(MonitorHost host)
+        => "/api/extensions/" + host.ExtensionId + "/sync/preview";
+
+    private static async Task<SyncPreviewRead> ReadPreviewAsync(MonitorHost host)
+        => (await host.Http.GetFromJsonAsync<SyncPreviewRead>(PreviewRoute(host), TestCt))!;
 
     private static async Task<HttpResponseMessage> PostAsync(MonitorHost host, bool alsoMonitor)
     {

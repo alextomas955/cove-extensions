@@ -8,6 +8,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Options;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -32,9 +33,16 @@ public sealed partial class WhisparrSync
             return;
         }
 
+        string? aimedAt = null;
         await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
 
         ct.ThrowIfCancellationRequested();
+
+        if (aimedAt is not null)
+        {
+            await RecordLibrarySyncedAsync(scopes, aimedAt, ct).ConfigureAwait(false);
+            await CountAfterRunAsync(scopes, ct).ConfigureAwait(false);
+        }
 
         // Scenes only: the instance creates a scene's studio and performers itself, so there is no
         // studio or performer pass, and no catalogue refresh, which is a per-entity act with no
@@ -56,6 +64,8 @@ public sealed partial class WhisparrSync
             {
                 throw new InvalidOperationException(SourceNotRead);
             }
+
+            aimedAt = target.Binding.BaseAddress.ToString();
 
             // Which library roots this instance can reach, worked out once per run. Asked through
             // the root overload: a root is not a folder beneath itself, so the folder overload puts
@@ -89,6 +99,47 @@ public sealed partial class WhisparrSync
                 Relocate: RelocatingScenesThrough(target),
                 IdentifyFiles: IdentifyingFilesIn(services, source),
                 ReadFile: ReadingFilesThrough(target));
+        }
+    }
+
+    // Withheld where a save moved the address while the run was going: the instant describes an
+    // instance the stored connection no longer names.
+    private static async Task RecordLibrarySyncedAsync(
+        IServiceScopeFactory scopes, string aimedAt, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var whisparr = services.GetRequiredService<WhisparrAccess>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+
+        await ConnectionTester.FoldCheckingAddressAsync(
+            services.GetRequiredService<OptionsWriteGate>(),
+            whisparr.Options,
+            whisparr.Credentials,
+            aimedAt,
+            (stored, stillThere) => stillThere
+                ? stored with
+                {
+                    Connection = (stored.Connection ?? new WhisparrSyncConnection())
+                        with
+                    { LastLibrarySyncAtUtc = now },
+                }
+                : stored,
+            ct).ConfigureAwait(false);
+    }
+
+    // The run has changed what the instance holds, so the counts it forgot when it was enqueued are
+    // taken again here, for a reader who comes back after it ended. A count that fails leaves the
+    // run's own result standing: the sync itself finished.
+    private async Task CountAfterRunAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    {
+        try
+        {
+            await SyncPreviewJob.RunAsync(scopes, AimSyncPreviewAsync, _log, ct).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException failure) when (!ct.IsCancellationRequested)
+        {
+            WhisparrSyncLog.CountAfterSyncDidNotFinish(_log, WhisparrSyncLog.Classify(failure));
         }
     }
 

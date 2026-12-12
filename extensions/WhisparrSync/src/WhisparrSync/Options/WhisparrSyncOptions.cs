@@ -102,6 +102,10 @@ public sealed record WhisparrSyncConnection
     /// </para>
     /// </remarks>
     public DateTimeOffset? BackstopWatermarkUtc { get; init; }
+
+    /// <summary>When a library run last finished against this instance, or null while none has.</summary>
+    /// <remarks>A run that was cancelled or reached no instance does not move it.</remarks>
+    public DateTimeOffset? LastLibrarySyncAtUtc { get; init; }
 }
 
 /// <summary>What the connected instance answered about the folders it holds.</summary>

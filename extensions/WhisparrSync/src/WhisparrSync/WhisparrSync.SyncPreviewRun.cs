@@ -13,7 +13,8 @@ public sealed partial class WhisparrSync
     private async Task RunSyncPreviewAsync(
         IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
     {
-        var counted = await SyncPreviewJob.RunAsync(scopes, AimAsync, _log, ct).ConfigureAwait(false);
+        var counted = await SyncPreviewJob.RunAsync(scopes, AimSyncPreviewAsync, _log, ct)
+            .ConfigureAwait(false);
         if (counted is null)
         {
             return;
@@ -21,23 +22,24 @@ public sealed partial class WhisparrSync
 
         progress.SetSummary(SyncPreviewJob.SummaryOf(counted));
         ct.ThrowIfCancellationRequested();
+    }
 
-        static async Task<SyncPreviewAiming?> AimAsync(IServiceProvider services, CancellationToken runCt)
+    private static async Task<SyncPreviewAiming?> AimSyncPreviewAsync(
+        IServiceProvider services, CancellationToken ct)
+    {
+        var target = await ResolveTargetAsync(
+                services.GetRequiredService<WhisparrAccess>(),
+                ct)
+            .ConfigureAwait(false);
+
+        if (target is null)
         {
-            var target = await ResolveTargetAsync(
-                    services.GetRequiredService<WhisparrAccess>(),
-                    runCt)
-                .ConfigureAwait(false);
-
-            if (target is null)
-            {
-                return null;
-            }
-
-            return target.Source is { } source
-                ? new SyncPreviewAiming(
-                    target.Binding.Instance, source, target.Instance.ReadHeldSceneCardsAsync)
-                : throw new InvalidOperationException(SourceNotRead);
+            return null;
         }
+
+        return target.Source is { } source
+            ? new SyncPreviewAiming(
+                target.Binding.Instance, source, target.Instance.ReadHeldSceneCardsAsync)
+            : throw new InvalidOperationException(SourceNotRead);
     }
 }

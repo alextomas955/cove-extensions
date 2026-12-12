@@ -173,6 +173,11 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] a library count could not be finished ({Failure}); no count was held")]
     internal static partial void SyncCountDidNotFinish(ILogger logger, string failure);
 
+    [LoggerMessage(
+        EventId = 2145, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the count after a library sync could not be finished ({Failure}); the sync itself finished")]
+    internal static partial void CountAfterSyncDidNotFinish(ILogger logger, string failure);
+
 
     [LoggerMessage(
         EventId = 2116, Level = LogLevel.Warning,

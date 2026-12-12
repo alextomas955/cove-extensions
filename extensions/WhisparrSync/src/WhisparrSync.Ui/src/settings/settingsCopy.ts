@@ -542,7 +542,7 @@ export const SYNC_ALREADY_IN_WHISPARR = "Already in Whisparr";
  * @see SYNC_NOT_YET_IN_WHISPARR
  */
 export function syncSkippedLabel(source: MetadataSource): string {
-  return `Skipped, no ${SOURCE_NAME[source]} link`;
+  return `Skipped, no ${SOURCE_NAME[source]} ID`;
 }
 
 /**
@@ -560,7 +560,7 @@ export const SYNC_NO_FILE_RECORDED = "Of those, with no file recorded";
  */
 export function syncSkippedReason(source: MetadataSource): string {
   const name = SOURCE_NAME[source];
-  return `Your Whisparr adds scenes only by ${name}, so a scene with no ${name} link in Cove is skipped. Link more of your library to ${name} and count again.`;
+  return `Whisparr finds scenes only by their ${name} ID, so Cove skips videos with no ${name} Remote ID. Use Cove's Tagger to match more videos to ${name}, then count again.`;
 }
 
 /**
@@ -579,6 +579,9 @@ export const SYNC_COUNTING = "Counting what would sync.";
 /** Before any count. */
 export const SYNC_NOTHING_COUNTED_YET = "Nothing has been counted yet.";
 
+/** Where the counts were while a run is in flight: the run forgot them, and counts again at its end. */
+export const SYNC_COUNTS_AGAIN_WHEN_IT_ENDS = "Cove counts again when the sync ends.";
+
 /** A count that did not finish, however it failed. */
 export const SYNC_COUNT_DID_NOT_FINISH =
   "Cove could not finish counting what would sync. Nothing was changed; try again shortly.";
@@ -591,10 +594,10 @@ export const SYNC_LIBRARY = "Sync library to Whisparr";
 
 /** What the sync card offers, stated under its title. */
 export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
-  "Tell Whisparr about the scenes you already own, and link your files to what it holds.";
+  "Add the scenes you already have to Whisparr and link your files to them, so Whisparr knows you have them and does not treat them as missing.";
 
 /** The monitor choice, made at press time rather than stored. */
-export const SYNC_ALSO_MONITOR = "Also monitor what it syncs";
+export const SYNC_ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 
 /** Why the sync control cannot be pressed before a count exists. */
 export const SYNC_NEEDS_A_COUNT_FIRST =
@@ -612,21 +615,40 @@ export const SYNC_NOTHING_LEFT_TO_SYNC =
 
 /** Why nothing on the sync side can act while a run is in flight. Points at the progress surface. */
 export const SYNC_ALREADY_RUNNING =
-  "A library sync is already running. Its progress is in Cove's job list.";
+  "A library sync is already running. Follow it with the Jobs button in Cove's top bar.";
 
 /** Why nothing on the sync side can act while the enqueue itself is in flight. */
 export const SYNC_IS_STARTING = "Cove is starting the sync.";
 
 /** What the section says after the press, and the whole of what it says. */
 export const SYNC_RUNS_IN_THE_JOB_DRAWER =
-  "This runs in the background. Its progress appears in Cove's job list.";
+  "This runs in the background. Follow it with the Jobs button in Cove's top bar.";
+
+/**
+ * When a library run last finished.
+ *
+ * @param when how long ago it finished, as the page words an age
+ */
+export function syncLastSyncedSentence(when: string): string {
+  return `Last synced ${when}.`;
+}
 
 /** The reason the confirmation exists, stated at every size. */
-export const SYNC_DOWNLOADS_NOTHING = "Registering a scene downloads nothing.";
+export const SYNC_DOWNLOADS_NOTHING = "Adding a scene downloads nothing.";
 
-/** What the confirmation covers. */
-export function syncOffersScenes(count: number): string {
-  return `Offers ${groupThousands(count)} ${count === 1 ? "scene" : "scenes"} to Whisparr`;
+/**
+ * What the confirmation covers: the scenes the run adds, and the ones already in Whisparr that it
+ * links files to. A side with nothing in it is left out.
+ */
+export function syncOffersScenes(adds: number, alreadyThere: number): string {
+  const scenes = (count: number) => `${groupThousands(count)} ${count === 1 ? "scene" : "scenes"}`;
+  if (adds === 0 && alreadyThere === 0) return "Adds no scenes to Whisparr";
+  if (adds === 0) return `Links your files to the ${scenes(alreadyThere)} already in Whisparr`;
+  const added = `Adds ${groupThousands(adds)} new ${adds === 1 ? "scene" : "scenes"} to Whisparr`;
+  const linked = `and links your files to ${adds === 1 ? "it" : "them"}`;
+  return alreadyThere === 0
+    ? `${added} ${linked}`
+    : `${added} ${linked} and to the ${groupThousands(alreadyThere)} already there`;
 }
 
 /**
@@ -669,7 +691,7 @@ export const SYNC_MONITORED_MAY_UPGRADE =
  * own ending names each entry it left alone.
  */
 export const SYNC_ALSO_LINKS_WHAT_YOU_OWN =
-  "Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off.";
+  "Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr.";
 
 /** An age under a minute. */
 export const JUST_NOW = "just now";

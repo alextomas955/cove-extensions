@@ -280,14 +280,25 @@ What happens to the scene Cove already holds when Whisparr delivers a better fil
 
 ## Sync your library to Whisparr
 
-Tells Whisparr about the scenes you already own, and links your files to what it holds. Nothing here
-is stored as a setting.
+Adds the scenes you already have to Whisparr and links your files to them, so Whisparr knows you
+have them and does not treat them as missing. Nothing here is stored as a setting.
 
-| Control                    | What it does                                                                                                                                                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Count what would sync      | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr**, **Of those, with no file recorded** and **Skipped, no StashDB link** (or ThePornDB). Once a count exists it reads **Refresh**. |
-| Also monitor what it syncs | Off each time the page loads. When on, the run also monitors each scene it registers. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.           |
-| Sync library to Whisparr   | Unavailable until every [setup check](#setup-check) passes and a count exists. Asks you to confirm, then runs in the background. Its progress appears in Cove's job list. Nothing is downloaded.       |
+| Control                              | What it does                                                                                                                                                                                                                                                               |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Count what would sync                | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr**, **Of those, with no file recorded** and **Skipped, no StashDB ID** (or ThePornDB). Once a count exists it reads **Refresh**. Unavailable while the Whisparr connection check fails or a sync runs. |
+| Also monitor your scenes in Whisparr | Off each time the page loads. When on, the run also monitors each scene it adds or finds. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.                                                                           |
+| Sync library to Whisparr             | Unavailable until every [setup check](#setup-check) passes and a count exists. Asks you to confirm, then runs in the background. Follow it with the **Jobs** button in Cove's top bar. Nothing is downloaded.                                                              |
+
+The card shows how old the count is. A count that could not finish says so, and stays until you
+count again. Starting a sync clears the count, and Cove counts again when the sync ends. A count is
+kept for a day.
+
+Under the sync button, **Last synced** says when a sync last finished. It is cleared when you save a
+different Whisparr address.
+
+A video is skipped when it has no StashDB Remote ID in Cove, because Whisparr finds scenes only by
+that ID. Use the **Tagger** view on Cove's Videos page to match more videos to StashDB, then count
+again.
 
 [Link the files you already own](./linking.md#starting-the-run-that-finishes-the-job) says when to
 run it again.

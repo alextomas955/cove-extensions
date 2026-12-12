@@ -6,11 +6,12 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { createSetupQueryClient } from "../common/lib/testSetup";
+import { createSetupQueryClient, setupFailing } from "../common/lib/testSetup";
 
 import {
   whisparrSyncGetSyncPreviewQueryKey,
   type CallbackView,
+  type SetupCheckView,
   type SyncEnqueued,
   type SyncPreviewRead,
   type SyncPreviewView,
@@ -31,6 +32,7 @@ import {
   SYNC_RUNS_IN_THE_JOB_DRAWER,
   SYNC_COUNT,
   SYNC_COUNTING,
+  SYNC_COUNTS_AGAIN_WHEN_IT_ENDS,
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_IS_COUNTING,
   SYNC_NOTHING_COUNTED_YET,
@@ -69,12 +71,21 @@ const COUNTS: SyncPreviewView = {
 };
 
 // Copied from the page, so a sentence composed with the wrong source reads differently here.
-const SKIPPED_LABEL = "Skipped, no StashDB link";
+const SKIPPED_LABEL = "Skipped, no StashDB ID";
 const SKIPPED_REASON =
-  "Your Whisparr adds scenes only by StashDB, so a scene with no StashDB link in Cove is skipped. Link more of your library to StashDB and count again.";
+  "Whisparr finds scenes only by their StashDB ID, so Cove skips videos with no StashDB Remote ID. Use Cove's Tagger to match more videos to StashDB, then count again.";
 
-const NO_COUNTS: SyncPreviewRead = { view: null, refusal: "none", syncRunning: false };
-const HELD_COUNTS: SyncPreviewRead = { view: COUNTS, refusal: "none", syncRunning: false };
+const NO_COUNTS: SyncPreviewRead = {
+  view: null,
+  refusal: "none",
+  syncRunning: false,
+  lastSyncedAt: null,
+};
+const HELD_COUNTS: SyncPreviewRead = { ...NO_COUNTS, view: COUNTS };
+
+// Copied from the page, which states it while the connection check fails.
+const CONNECTION_FAILED =
+  "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.";
 
 function section(overrides: {
   counts?: SyncPreviewView | null;
@@ -83,7 +94,9 @@ function section(overrides: {
   onCount?: () => void;
   setupReason?: string | null;
   sharedReason?: string | null;
+  connectionReason?: string | null;
   syncRunning?: boolean;
+  lastSyncedAt?: string | null;
   starting?: boolean;
   started?: boolean;
   refused?: boolean;
@@ -99,7 +112,9 @@ function section(overrides: {
     onCount: overrides.onCount ?? (() => undefined),
     setupReason: overrides.setupReason ?? null,
     sharedReason: overrides.sharedReason ?? null,
+    connectionReason: overrides.connectionReason ?? null,
     syncRunning: overrides.syncRunning ?? false,
+    lastSyncedAt: overrides.lastSyncedAt ?? null,
     starting: overrides.starting ?? false,
     started: overrides.started ?? false,
     refused: overrides.refused ?? false,
@@ -121,7 +136,7 @@ const STORED_SETTINGS: WhisparrSyncSettingsView = {
 };
 
 // The section as the host mounts it: inside the settings page, with the page's other reads answered.
-async function renderPage(): Promise<QueryClient> {
+async function renderPage(setup?: SetupCheckView): Promise<QueryClient> {
   onRoute("GET", "settings", STORED_SETTINGS);
   onRoute("GET", "callback/status", {
     status: "notRegistered",
@@ -135,7 +150,7 @@ async function renderPage(): Promise<QueryClient> {
   } satisfies CallbackView);
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
   onRoute("GET", "import/banner", { roots: [], recordsContained: 0, lastContainedAtUtc: null });
-  const client = createSetupQueryClient();
+  const client = createSetupQueryClient(setup);
   render(withQueryClient(createElement(WhisparrSyncPage), client));
   await waitFor(() => {
     expect(callsTo("GET", PREVIEW)).toHaveLength(1);
@@ -220,6 +235,20 @@ describe("the preview's four slots", () => {
     expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
     expect(countRows()).toEqual([]);
   });
+
+  test("a failed recount over held counts states the failure above them", () => {
+    render(section({ counts: COUNTS, preview: { status: "content", outage: true } }));
+
+    expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+    expect(countRows()).toHaveLength(4);
+  });
+
+  test("while a run is in flight with no counts held, the region says when they come back", () => {
+    render(section({ syncRunning: true }));
+
+    expect(screen.getByText(SYNC_COUNTS_AGAIN_WHEN_IT_ENDS)).toBeDefined();
+    expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
+  });
 });
 
 describe("the count control", () => {
@@ -257,6 +286,27 @@ describe("the count control", () => {
   });
 });
 
+describe("the count control and the connection", () => {
+  test("while the connection check fails it cannot be pressed, and says which check failed", async () => {
+    onRoute("GET", PREVIEW, NO_COUNTS);
+    await renderPage(
+      setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
+    );
+
+    const control = countButton();
+    expect(control.disabled).toBe(true);
+    expect(control.textContent).toContain(CONNECTION_FAILED);
+  });
+
+  test("while a library sync runs it cannot be pressed, and says so", () => {
+    render(section({ syncRunning: true }));
+
+    const control = countButton();
+    expect(control.disabled).toBe(true);
+    expect(control.textContent).toContain(SYNC_ALREADY_RUNNING);
+  });
+});
+
 describe("every way a count can fail leaves the same failed state", () => {
   test("nothing is counted on mount: the read starts no run", async () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
@@ -279,10 +329,9 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(countButton().disabled).toBe(false);
   });
 
-  // A save or a test of the stored connection invalidates the counts, and what the server then holds
-  // replaces the failure. The server holds no counts here, because held counts would draw over a
-  // failure whether or not it was cleared.
-  test("a failed count gives way to what the server holds once the counts are read again", async () => {
+  // The counts are read again whenever the window regains focus, and on a save or a test of the
+  // stored connection. Such a read answers no counts while Whisparr is down.
+  test("a failed count stands when the counts are read again", async () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
     const client = await renderPage();
 
@@ -290,11 +339,16 @@ describe("every way a count can fail leaves the same failed state", () => {
     await userEvent.click(countButton());
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
 
+    // The second answer differs from the first only in a line the card draws, so its arrival shows.
+    onRoute("GET", PREVIEW, {
+      ...NO_COUNTS,
+      lastSyncedAt: new Date(Date.now() - 3.5 * 60 * 60_000).toISOString(),
+    });
     await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSyncPreviewQueryKey() }));
 
-    expect(callsTo("GET", PREVIEW)).toHaveLength(2);
-    expect(await screen.findByText(SYNC_NOTHING_COUNTED_YET)).toBeDefined();
-    expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
+    expect(await screen.findByText("Last synced 3 hours ago.")).toBeDefined();
+    expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+    expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
   });
 
   test("a job that reports failed is a failed count", async () => {
@@ -466,7 +520,9 @@ describe("the confirmation in front of the run", () => {
     await userEvent.click(syncButton());
 
     const opened = confirmDialog();
-    expect(opened.textContent).toContain("Offers 5,898 scenes to Whisparr");
+    expect(opened.textContent).toContain(
+      "Adds 5,898 new scenes to Whisparr and links your files to them",
+    );
     expect(opened.textContent).toContain("skipping 1,648 it can't identify");
     expect(opened.textContent).toContain("downloads nothing.");
     // Its confirm control carries the same words as the control that opened it.
@@ -544,6 +600,33 @@ describe("the run the section enqueues", () => {
 
     expect(await screen.findByText(RUN_WAS_NOT_STARTED)).toBeDefined();
     expect(screen.queryByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeNull();
+  });
+
+  test("starting a run clears a count that failed before it", async () => {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage();
+
+    onRoute("POST", PREVIEW, { jobId: null, refusal: "noInstanceConnected" });
+    await userEvent.click(countButton());
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+
+    onRoute("POST", RUN, { jobId: "run-2", refusal: "none" } satisfies SyncEnqueued);
+    onRoute("GET", "job-status/run-2", { id: "run-2", status: "running" });
+    onRoute("GET", PREVIEW, { ...NO_COUNTS, syncRunning: true });
+    await confirmSync(userEvent.setup());
+
+    expect(await screen.findByText(SYNC_COUNTS_AGAIN_WHEN_IT_ENDS)).toBeDefined();
+    expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
+  });
+
+  test("the card says when the library was last synced", async () => {
+    onRoute("GET", PREVIEW, {
+      ...HELD_COUNTS,
+      lastSyncedAt: new Date(Date.now() - 3.5 * 60 * 60_000).toISOString(),
+    });
+    await renderPage();
+
+    expect(await screen.findByText("Last synced 3 hours ago.")).toBeDefined();
   });
 
   test("an accepted run says it started until the run stops, then reads the counts again", async () => {

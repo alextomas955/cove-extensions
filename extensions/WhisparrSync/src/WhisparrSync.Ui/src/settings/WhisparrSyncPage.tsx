@@ -113,7 +113,9 @@ export function WhisparrSyncPage() {
         onCount={sync.count}
         setupReason={setupBlockReason(setupRead)}
         sharedReason={sharedReason}
+        connectionReason={connectionBlockReason(setupRead)}
         syncRunning={sync.syncRunning}
+        lastSyncedAt={sync.read?.lastSyncedAt ?? null}
         starting={sync.starting}
         started={sync.started}
         refused={sync.refused}

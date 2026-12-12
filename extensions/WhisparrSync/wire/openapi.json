@@ -4412,7 +4412,8 @@
         "required": [
           "view",
           "refusal",
-          "syncRunning"
+          "syncRunning",
+          "lastSyncedAt"
         ],
         "type": "object",
         "properties": {
@@ -4431,6 +4432,13 @@
           },
           "syncRunning": {
             "type": "boolean"
+          },
+          "lastSyncedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

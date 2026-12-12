@@ -51,10 +51,11 @@ public sealed record SyncPreviewView(
 /// <remarks>
 /// The counts ride one member, so a read cannot answer some of them. A view missing one number
 /// would render as a zero, which is a confident report this product cannot support. <c>View</c> is
-/// null where no counts are in date.
+/// null where no counts are in date. <c>LastSyncedAt</c> is when a library run last finished against
+/// the connected instance, and null where none has since its address was saved.
 /// </remarks>
 public sealed record SyncPreviewRead(
-    SyncPreviewView? View, SyncRefusalKind Refusal, bool SyncRunning);
+    SyncPreviewView? View, SyncRefusalKind Refusal, bool SyncRunning, DateTimeOffset? LastSyncedAt);
 
 /// <summary>What one library run was asked to do.</summary>
 /// <remarks>
