@@ -24,8 +24,8 @@ the button is an empty outline and cannot be pressed. Once Whisparr answers:
   bottom corner.
 
 A studio or performer added with **Track only** on the Missing tab reads as not monitored, because
-Whisparr wants none of its scenes. Its menu offers to monitor it, **Reflect owned** and **Search all
-monitored**. It does not offer **Unmonitor** or **Add all missing**.
+Whisparr wants none of its scenes. Its menu offers to monitor it, **Add all missing**, **Reflect
+owned** and **Search all monitored**. It does not offer **Unmonitor**.
 
 The button has no visible label, so its accessible name is the only name it has. That name says
 whether Whisparr monitors the entity, and it carries the reason when the button cannot be pressed.
@@ -121,18 +121,21 @@ Future Scenes is pre-selected as the cheaper of the two.
 
 ## The three items that appear once Whisparr holds the entity
 
-Once Whisparr holds the entity, **Reflect owned** and **Search all monitored** appear in the menu,
-whether or not it monitors the entity. **Add all missing** appears only once Whisparr monitors it,
-because it marks every scene it registers wanted. The three appear in the order below. One of
-the three, **Search all monitored**, is the only thing in Whisparr Sync that downloads. Its row shows
-only its name.
+Once Whisparr holds the entity, **Add all missing**, **Reflect owned** and **Search all monitored**
+appear in the menu, whether or not Whisparr monitors the entity. They appear in the order below. One
+of the three, **Search all monitored**, is the only thing in Whisparr Sync that downloads. Its row
+shows only its name.
 
 **A refused press states its reason beneath the control.** Nothing is sent, nothing is changed and
 no background job starts. See [What a refused press states](#what-a-refused-press-states).
 
 ### Add all missing
 
-Registers every scene Cove holds that Whisparr does not. Nothing is downloaded.
+Adds every scene Cove holds that Whisparr does not, then links your files to them. Nothing is
+downloaded.
+
+The scenes are added **unmonitored**. You already own them, and Whisparr downloads a scene that is
+monitored and has no file.
 
 Cove reads the identifiers its own scenes carry for this studio or performer and offers each one to
 Whisparr, one at a time. **A scene Whisparr already holds is left alone.** Whisparr answers that it
@@ -152,9 +155,12 @@ which one is absent. See [What a refused press states](#what-a-refused-press-sta
 Once every scene has been offered, Cove asks Whisparr to re-read the entity's catalogue. That is how
 a newly registered scene reaches Whisparr's own lists.
 
-The work runs in the background. Its progress and its result appear in Cove's job list, which ends
-with a line saying how many were registered, how many Whisparr already held and how many it refused.
-Nothing on the entity page changes while it runs.
+Then the same job does what **Reflect owned** does: it links the files you own to Whisparr's
+entries, the new ones and the ones Whisparr already held.
+
+The work runs in the background. Its progress and its result appear in Cove's job list. The result
+says how many scenes were registered, how many Whisparr already held and how many it refused, then
+gives the linking counts. Nothing on the entity page changes while it runs.
 
 ### Reflect owned
 

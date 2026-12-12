@@ -37,7 +37,8 @@ public sealed partial class WhisparrSync
 
         var add = verb == MissingBulkVerb.Monitor
                 ? Offering(
-                    await ComposeSceneAddAsync(owningKind, owningId, target, services, runCt)
+                    await ComposeSceneAddAsync(
+                            owningKind, owningId, monitored: true, target, services, runCt)
                         .ConfigureAwait(false))
                 : null;
 
@@ -144,6 +145,7 @@ public sealed partial class WhisparrSync
         ComposeSceneAddAsync(
             WhisparrEntityKind? owningKind,
             int owningId,
+            bool monitored,
             MonitoringTarget target,
             IServiceProvider services,
             CancellationToken runCt)
@@ -171,7 +173,8 @@ public sealed partial class WhisparrSync
         // because a hard link cannot cross a filesystem and the import copies the bytes instead,
         // and the folder is one entity's own.
         return (providerSceneId, placement, markCt) => ContainedAsync(
-            () => target.Instance.AddSceneAsync(providerSceneId, At(composeWith, placement), markCt),
+            () => target.Instance.AddSceneAsync(
+                providerSceneId, monitored, At(composeWith, placement), markCt),
             target,
             _log,
             markCt);

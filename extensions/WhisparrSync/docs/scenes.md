@@ -54,7 +54,7 @@ name the same verbs more shortly.
 
 | Control                         | What it does                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------ |
-| **Add to Whisparr**             | Adds the scene to your Whisparr, monitored. Downloads nothing now.                   |
+| **Add to Whisparr**             | Adds the scene to your Whisparr, unmonitored. Downloads nothing.                     |
 | **Monitor in Whisparr**         | Tells your Whisparr to want the scene. Downloads nothing now.                        |
 | **Stop monitoring in Whisparr** | The same control once the scene is monitored. Nothing already downloaded is removed. |
 | **Search now**                  | Asks your Whisparr to look for the scene now.                                        |

@@ -89,8 +89,8 @@ public sealed class ReflectOwnedNeverTransfersTests
 
         Assert.Empty(Commands(host));
         Assert.Equal(
-            (1d, "1 given a folder of their own, 2 linked, 0 recorded by Whisparr, 0 refused."),
-            progress.Reports[^1]);
+            "1 given a folder of their own, 2 linked, 0 recorded by Whisparr, 0 refused.",
+            progress.Summaries[^1]);
     }
 
     // Driven over an entity the instance already holds, which is the branch a profile or root-folder

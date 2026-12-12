@@ -376,7 +376,7 @@ public sealed class MissingMonitorAllTests
 
         Assert.Equal(
             "Nothing was monitored: Whisparr refused all 85.",
-            Assert.Single(progress.Reports).SubTask);
+            Assert.Single(progress.Summaries));
     }
 
     // A catalogue the instance's own list could not be read for is not one with nothing missing.
@@ -396,7 +396,7 @@ public sealed class MissingMonitorAllTests
 
         Assert.Equal(
             "Nothing was monitored, because the list of missing scenes could not be read.",
-            Assert.Single(progress.Reports).SubTask);
+            Assert.Single(progress.Summaries));
     }
 
     // Without the exclusion list the set carries the scenes the reader excluded in Whisparr, so
@@ -422,7 +422,7 @@ public sealed class MissingMonitorAllTests
         Assert.Empty(FlipsIn(host));
         Assert.Equal(
             "Nothing was monitored, because the list of missing scenes could not be read.",
-            Assert.Single(progress.Reports).SubTask);
+            Assert.Single(progress.Summaries));
     }
 
     // The discriminating control: one marked scene keeps the same run a completion, so the answer
@@ -446,6 +446,6 @@ public sealed class MissingMonitorAllTests
 
         Assert.Equal(
             "1 monitored, 0 already monitored, 84 refused.",
-            Assert.Single(progress.Reports).SubTask);
+            Assert.Single(progress.Summaries));
     }
 }

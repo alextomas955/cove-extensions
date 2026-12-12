@@ -95,7 +95,7 @@ internal static class ComposedAdds
             nameof(IWhisparrClient.AddSceneAsync),
             WhisparrEntityKind.Studio,
             null,
-            ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults)),
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults)),
             [SceneSuppression]),
 
         // The add is the same shape for both kinds, and the route it goes to is what differs.

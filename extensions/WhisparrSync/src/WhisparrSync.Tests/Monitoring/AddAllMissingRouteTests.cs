@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Cove.Core.Auth;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
@@ -22,6 +23,8 @@ public sealed class AddAllMissingRouteTests
 
     private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
     private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+
+    private const string CoveRoot = "/config/library";
 
     private const string SmuggledScene = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
@@ -136,14 +139,16 @@ public sealed class AddAllMissingRouteTests
     // The refresh names the instance's own row id for the entity, read from its own record, so no
     // value a caller could supply reaches it.
     [Fact]
-    public async Task TheEnqueuedRunOffersEachIdentifiedSceneOnceAndRefreshesTheCatalogueOnce()
+    public async Task TheEnqueuedRunAddsEachIdentifiedSceneOnceUnmonitoredRefreshesTheCatalogueOnceAndLinksTheFiles()
     {
         await using var host = await HoldingHost();
         host.Client.Answering(nameof(RecordingWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(
             nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
         var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        var owned = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(owned, CoveRoot + "/vixen");
+        await host.ShareTheLibraryMountAsync();
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
         await host.SeedStudioSceneAsync(studioId, null, null);
 
@@ -151,17 +156,20 @@ public sealed class AddAllMissingRouteTests
         var progress = new RecordingJobProgress();
         await host.Jobs.RunLastAsync(progress, TestCt);
 
-        Assert.Equal(
-            [FirstScene, SecondScene],
-            host.Client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
-                .Select(call => call.ForeignId));
+        var added = host.Client.Acting
+            .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
+            .ToList();
+        Assert.Equal([FirstScene, SecondScene], added.Select(call => call.ForeignId));
+        Assert.All(added, call => Assert.False(call.Monitored));
         var refresh = Assert.Single(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
         Assert.Equal(9, refresh.EntityId);
         Assert.Equal(WhisparrEntityKind.Studio, refresh.Kind);
-        Assert.Contains(progress.Reports, report => report.SubTask is not null);
+        Assert.Equal(
+            "2 registered, 0 already held, 0 refused. "
+                + "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+            Assert.Single(progress.Summaries));
     }
 
     // The route declares no request record, so the value has nowhere to bind. The assertion is on
@@ -207,8 +215,10 @@ public sealed class AddAllMissingRouteTests
 
     private static async Task<MonitorHost> HoldingHost()
     {
-        var host = await MonitorHost.CreateAsync();
+        var host = await MonitorHost.CreateAsync(
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
         host.Client
+            .AnsweringThatScenesAreHeldElsewhere()
             .Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, HeldStudio))
             .Answering(
                 nameof(IWhisparrClient.ReadPerformerAsync),

@@ -21,8 +21,8 @@ public sealed class BulkReflectOwnedTests
 
         Assert.Equal(seeded.Scenes, host.Client.SceneStatuses);
         Assert.Equal(
-            (1d, "3 applied, 0 refused. 3 given a folder of their own, 3 linked, 3 recorded by Whisparr, 0 refused."),
-            Assert.Single(progress.Reports));
+            "3 applied, 0 refused. 3 given a folder of their own, 3 linked, 3 recorded by Whisparr, 0 refused.",
+            Assert.Single(progress.Summaries));
     }
 
     // The setup is read again when the link step starts, because monitoring the selection can take
@@ -46,10 +46,10 @@ public sealed class BulkReflectOwnedTests
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
             progress.Units.Select(unit => unit.Outcome));
         Assert.Equal(
-            (1d, "3 applied, 0 refused. No files were handed to Whisparr. Whisparr Sync is not set up. "
+            "3 applied, 0 refused. No files were handed to Whisparr. Whisparr Sync is not set up. "
                 + "This check failed: Hard links. The Whisparr Sync settings list each check and what to "
-                + "change."),
-            Assert.Single(progress.Reports));
+                + "change.",
+            Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class BulkReflectOwnedTests
             verb => verb
                 is nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)
                 or nameof(IWhisparrClient.AttachOwnedFilesAsync));
-        Assert.Equal((1d, "2 applied, 0 refused."), Assert.Single(progress.Reports));
+        Assert.Equal("2 applied, 0 refused.", Assert.Single(progress.Summaries));
     }
 
     // Linking starts once every entity is monitored, so an entity waiting on its catalogue read
@@ -113,7 +113,7 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal(
             "3 applied, 0 refused. 1 given a folder of their own, 1 linked, 1 recorded by Whisparr, "
                 + "0 refused, then stopped.",
-            kept.Reports[^1].SubTask);
+            kept.Summaries[^1]);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal(
             [JobUnitOutcome.Succeeded, null], kept.Units.Select(unit => unit.Outcome));
         Assert.Empty(host.Client.SceneStatuses);
-        Assert.Equal((1d, "1 applied, 0 refused, then stopped."), Assert.Single(kept.Reports));
+        Assert.Equal("1 applied, 0 refused, then stopped.", Assert.Single(kept.Summaries));
     }
 
     private static async Task<MonitorHost> LinkingHost()
@@ -170,8 +170,7 @@ public sealed class BulkReflectOwnedTests
 
     private static string Unit(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
 
-    // Stops the run at its first report before the summary, which is the report of a catalogue
-    // wait.
+    // Stops the run at its first report, which is the report of a catalogue wait.
     private sealed class StoppingWhileWaiting(
         RecordingJobProgress kept, CancellationTokenSource stopping) : IJobProgress
     {
@@ -181,6 +180,8 @@ public sealed class BulkReflectOwnedTests
             stopping.Cancel();
         }
 
+        public void SetSummary(string summary) => kept.SetSummary(summary);
+
         public IJobUnit StartUnit(string unitId, string? label = null)
             => kept.StartUnit(unitId, label);
     }
@@ -189,6 +190,8 @@ public sealed class BulkReflectOwnedTests
         RecordingJobProgress kept, string stopAt, CancellationTokenSource stopping) : IJobProgress
     {
         public void Report(double progress, string? subTask = null) => kept.Report(progress, subTask);
+
+        public void SetSummary(string summary) => kept.SetSummary(summary);
 
         public IJobUnit StartUnit(string unitId, string? label = null)
         {

@@ -145,7 +145,7 @@ public sealed class SeamRouteAndCommandTests
             c => c.AddMonitoredPerformerAsync("performer-1", Defaults, TestCt)),
         (nameof(IWhisparrClient.SetPerformerMonitoredAsync),
             c => c.SetPerformerMonitoredAsync(11, monitored: true, TestCt)),
-        (nameof(IWhisparrClient.AddSceneAsync), c => c.AddSceneAsync("scene-1", Defaults, TestCt)),
+        (nameof(IWhisparrClient.AddSceneAsync), c => c.AddSceneAsync("scene-1", monitored: false, Defaults, TestCt)),
         (nameof(IWhisparrClient.RefreshCatalogueAsync),
             c => c.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 4, TestCt)),
         (nameof(IWhisparrClient.MoveEntityFolderAsync),

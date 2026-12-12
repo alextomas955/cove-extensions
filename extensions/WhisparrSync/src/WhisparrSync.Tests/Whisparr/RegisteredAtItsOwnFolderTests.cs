@@ -24,7 +24,7 @@ public sealed class RegisteredAtItsOwnFolderTests
     [Fact]
     public void TheSceneAddCarriesTheFolderAndTheRootTogether()
     {
-        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, AtItsOwnFolder));
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, AtItsOwnFolder));
 
         Assert.Equal(EntityFolder, body["path"]!.GetValue<string>());
         Assert.Equal(InstanceRoot, body["rootFolderPath"]!.GetValue<string>());
@@ -35,7 +35,7 @@ public sealed class RegisteredAtItsOwnFolderTests
     [Fact]
     public void AnAddComposedWithNoFolderNamesNoPathAtAll()
         => Assert.False(
-            ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, AtTheRootAlone))
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, AtTheRootAlone))
                 .ContainsKey("path"));
 
     // The schema a studio is registered under declares no path member at all, so a folder is not

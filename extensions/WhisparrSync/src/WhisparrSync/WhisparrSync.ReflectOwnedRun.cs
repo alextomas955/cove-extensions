@@ -23,11 +23,11 @@ public sealed partial class WhisparrSync
     {
         if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
         {
-            progress.Report(1d, SetupGate.NothingSentSentence + " " + refused);
+            progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
             return;
         }
 
-        var run = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, AimAsync, progress, ct)
+        var run = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAsync, progress, ct)
             .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
@@ -40,19 +40,18 @@ public sealed partial class WhisparrSync
             run.FilesRefused,
             run.ScenesWithoutAnEntry);
 
-        // The host's progress carries no summary field, so the run's one line rides the final
-        // report's sub-task. Cancellation is rethrown after that write, so the host classifies the
-        // run as cancelled and the reader still sees what it managed to link.
-        progress.Report(1d, ReflectOwnedJob.SummaryOf(run));
+        // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
+        // and the reader still sees what it managed to link.
+        progress.SetSummary(ReflectOwnedJob.SummaryOf(run));
         ct.ThrowIfCancellationRequested();
-
-        async Task<EntityLinkAiming?> AimAsync(IServiceProvider services, CancellationToken runCt)
-            => await ResolveTargetAsync(
-                    services.GetRequiredService<WhisparrAccess>(),
-                    runCt).ConfigureAwait(false) is { } target
-                ? LinkAimingFor(target, services)
-                : null;
     }
+
+    private async Task<EntityLinkAiming?> LinkAimAsync(IServiceProvider services, CancellationToken ct)
+        => await ResolveTargetAsync(
+                services.GetRequiredService<WhisparrAccess>(),
+                ct).ConfigureAwait(false) is { } target
+            ? LinkAimingFor(target, services)
+            : null;
 
     // The one statement of an entity's run, reached by the entity's own run and by a selection's
     // per-entity step alike, so a selection cannot behave differently from a click.

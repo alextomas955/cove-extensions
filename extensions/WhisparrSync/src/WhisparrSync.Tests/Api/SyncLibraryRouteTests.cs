@@ -149,7 +149,7 @@ public sealed class SyncLibraryRouteTests
     }
 
     [Fact]
-    public async Task WithMonitoringOffNoFlagIsSetOnAnything()
+    public async Task WithMonitoringOffTheSceneIsAddedUnmonitoredAndNoFlagIsSet()
     {
         await using var host = await HoldingHost();
         var studioId = await host.SeedStudioAsync(null, null);
@@ -158,6 +158,8 @@ public sealed class SyncLibraryRouteTests
         await RunAsync(host, alsoMonitor: false);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
+        Assert.False(Assert.Single(
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.AddSceneAsync)).Monitored);
         Assert.DoesNotContain(
             nameof(IWhisparrClient.SetSceneMonitoredAsync), host.Client.Verbs);
     }

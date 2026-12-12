@@ -153,7 +153,7 @@ public sealed class MissingBulkRouteTests
     }
 
     [Fact]
-    public async Task TheRunOffersEachTickedSceneOnceAndReachesNoGrabbingVerb()
+    public async Task TheRunAddsEachTickedSceneOnceMonitoredAndReachesNoGrabbingVerb()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
@@ -167,10 +167,10 @@ public sealed class MissingBulkRouteTests
 
         var offered = host.Client.Acting
             .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
-            .Select(call => call.ForeignId)
             .ToList();
 
-        Assert.Equal([FirstScene, SecondScene], offered);
+        Assert.Equal([FirstScene, SecondScene], offered.Select(call => call.ForeignId));
+        Assert.All(offered, call => Assert.True(call.Monitored));
         Assert.NotEmpty(host.Client.Verbs);
         Assert.All(
             host.Client.Verbs,
@@ -246,7 +246,7 @@ public sealed class MissingBulkRouteTests
         Assert.Equal([812], FlippedIn(host));
         Assert.Equal(
             "1 monitored, 1 already monitored, 0 refused.",
-            Assert.Single(progress.Reports).SubTask);
+            Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -310,7 +310,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Equal(
             "1 monitored, 0 already monitored, 1 refused.",
-            Assert.Single(progress.Reports).SubTask);
+            Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -355,7 +355,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Equal(
             "Nothing was unmonitored: Whisparr refused all 1.",
-            Assert.Single(progress.Reports).SubTask);
+            Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Equal(
             "1 unmonitored, 0 already unmonitored, 1 refused.",
-            Assert.Single(progress.Reports).SubTask);
+            Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -397,7 +397,7 @@ public sealed class MissingBulkRouteTests
             await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
         await host.Jobs.RunLastAsync(progress, TestCt);
 
-        var reported = string.Join('\n', progress.Reports.Select(report => report.SubTask));
+        var reported = Assert.Single(progress.Summaries);
 
         Assert.Contains("2 monitored", reported, StringComparison.Ordinal);
         Assert.DoesNotContain(FirstScene, reported, StringComparison.Ordinal);

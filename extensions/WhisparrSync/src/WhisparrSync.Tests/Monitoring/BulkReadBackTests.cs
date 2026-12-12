@@ -50,7 +50,7 @@ public sealed class BulkReadBackTests
         var unit = Assert.Single(progress.Units);
         Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
         Assert.Equal(nameof(MonitorRefusalKind.InstanceDidNotReportTheChange), unit.Message);
-        Assert.Equal((1d, "0 applied, 1 refused."), Assert.Single(progress.Reports));
+        Assert.Equal("0 applied, 1 refused.", Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -69,9 +69,8 @@ public sealed class BulkReadBackTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
-        var report = Assert.Single(progress.Reports);
-        Assert.Equal(1d, report.Fraction);
-        Assert.StartsWith("1 applied, 0 refused.", report.SubTask, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "1 applied, 0 refused.", Assert.Single(progress.Summaries), StringComparison.Ordinal);
     }
 
     // A failed read-back leaves the instance state unknown, which is not evidence the monitor took.
@@ -90,7 +89,7 @@ public sealed class BulkReadBackTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
-        Assert.Equal((1d, "0 applied, 1 refused."), Assert.Single(progress.Reports));
+        Assert.Equal("0 applied, 1 refused.", Assert.Single(progress.Summaries));
     }
 
     [Fact]

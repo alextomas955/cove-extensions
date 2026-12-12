@@ -62,7 +62,10 @@ public sealed partial class WhisparrSync
             // every root under none and the ranking collapses.
             var ranked = await RankedRootsAsync(target, services, runCt).ConfigureAwait(false);
 
-            if (await ComposeSceneAddAsync(owningKind: null, owningId: 0, target, services, runCt)
+            // Added unmonitored: these are scenes the library already holds. The reader's monitor
+            // choice is applied afterwards, to added and already-held scenes alike.
+            if (await ComposeSceneAddAsync(
+                        owningKind: null, owningId: 0, monitored: false, target, services, runCt)
                     .ConfigureAwait(false) is not { } register)
             {
                 return null;

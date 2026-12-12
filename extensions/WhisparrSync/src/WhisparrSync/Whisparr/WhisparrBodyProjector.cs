@@ -162,7 +162,10 @@ internal static class WhisparrBodyProjector
     // The path is set only where the caller composed one, so a body without a folder carries the
     // member no more than it did before this product built folders, and the instance derives the
     // path from the root as it always has.
-    internal static MovieResource AddScene(string foreignId, AddDefaults defaults)
+    //
+    // A scene the library already holds is added unmonitored: monitored with no file is the state
+    // Whisparr downloads, so a monitored add of an owned scene invites a duplicate.
+    internal static MovieResource AddScene(string foreignId, bool monitored, AddDefaults defaults)
     {
         Require(foreignId, defaults);
 
@@ -172,7 +175,7 @@ internal static class WhisparrBodyProjector
             rootFolderPath: defaults.RootFolderPath,
             qualityProfileId: defaults.QualityProfileId,
             tags: new List<int>(),
-            monitored: true,
+            monitored: monitored,
             addOptions: new AddMovieOptions(
                 monitor: MonitorTypes.SceneOnly,
                 addMethod: AddMovieMethod.Manual,

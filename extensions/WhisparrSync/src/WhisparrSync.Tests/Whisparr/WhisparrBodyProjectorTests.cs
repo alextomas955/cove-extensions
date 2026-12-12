@@ -193,7 +193,7 @@ public sealed class WhisparrBodyProjectorTests
     public void EveryComposedAddCarriesTheColumnsTheInstanceRequiresAndANonZeroProfile()
     {
         JsonObject[] adds =
-            [.. EveryEntityAdd(), ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults))];
+            [.. EveryEntityAdd(), ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: true, Defaults))];
 
         Assert.All(
             adds,
@@ -219,7 +219,7 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, unusable)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, unusable)));
+            () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, unusable)));
     }
 
     // This product sets no date gate on a performer.
@@ -235,7 +235,7 @@ public sealed class WhisparrBodyProjectorTests
     [Fact]
     public void TheSceneAddNamesItsSceneTheSceneOnlyMonitorTypeAndTheManualAddMethod()
     {
-        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, Defaults));
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults));
         var addOptions = Assert.IsType<JsonObject>(body["addOptions"]);
 
         Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());

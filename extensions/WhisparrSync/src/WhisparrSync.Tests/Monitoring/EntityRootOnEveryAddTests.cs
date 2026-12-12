@@ -232,7 +232,7 @@ public sealed class EntityRootOnEveryAddTests
                 nameof(SceneRefusalKind.NoAgreedRootForThisEntity),
                 Disposed: true),
             Assert.Single(progress.Units));
-        Assert.Equal("0 applied, 0 already so, 1 refused.", progress.Reports[^1].SubTask);
+        Assert.Equal("0 applied, 0 already so, 1 refused.", progress.Summaries[^1]);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
     }
 

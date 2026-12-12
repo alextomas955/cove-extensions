@@ -166,9 +166,10 @@ public interface IWhisparrClient
     /// <summary>Adds the scene <paramref name="foreignId"/> names to the instance's catalogue.</summary>
     /// <remarks>
     /// Non-acquiring: the add composes its own suppression flags. Sent once and never re-issued.
+    /// <paramref name="monitored"/> is false for a scene the library already holds.
     /// </remarks>
     Task<WhisparrResponse> AddSceneAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct);
+        string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct);
 
     /// <summary>Asks the instance to re-read the catalogue of the entity <paramref name="entityId"/> names.</summary>
     /// <remarks>

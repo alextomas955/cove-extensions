@@ -8,8 +8,10 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    // Cancellation is rethrown after the summary is written, so the host classifies the run as
-    // cancelled while the reader is still told what it managed to register.
+    // The scenes are added unmonitored, so the run links their files in the same job: an owned
+    // scene Whisparr holds with no file reads as missing. Cancellation is rethrown after the summary
+    // is written, so the host classifies the run as cancelled while the reader is still told what
+    // it managed to add and link.
     private async Task RunAddAllMissingAsync(
         WhisparrEntityKind kind,
         int coveId,
@@ -17,15 +19,33 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var run = await AddAllMissingJob.RunAsync(kind, coveId, scopes, AimAsync, ct)
+        var added = await AddAllMissingJob.RunAsync(kind, coveId, scopes, AddAimAsync, ct)
             .ConfigureAwait(false);
+        var summary = AddAllMissingJob.SummaryOf(added);
 
-        // The host's progress carries no summary field, so the run's one line rides the final
-        // report's sub-task.
-        progress.Report(1d, AddAllMissingJob.SummaryOf(run));
+        if (!ct.IsCancellationRequested && added.Outcome != AddAllMissingRunOutcome.NothingToRegister)
+        {
+            summary += " " + await LinkAddedAsync().ConfigureAwait(false);
+        }
+
+        progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
 
-        async Task<AddAllMissingAiming?> AimAsync(IServiceProvider services, CancellationToken runCt)
+        async Task<string> LinkAddedAsync()
+        {
+            if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+            {
+                return "No files were linked. " + refused;
+            }
+
+            var linked = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAsync, progress, ct)
+                .ConfigureAwait(false);
+            await RecordRootReadingsAsync(scopes, linked.AddressRefusals).ConfigureAwait(false);
+
+            return ReflectOwnedJob.SummaryOf(linked);
+        }
+
+        async Task<AddAllMissingAiming?> AddAimAsync(IServiceProvider services, CancellationToken runCt)
         {
             if (await ResolveTargetAsync(
                     services.GetRequiredService<WhisparrAccess>(),

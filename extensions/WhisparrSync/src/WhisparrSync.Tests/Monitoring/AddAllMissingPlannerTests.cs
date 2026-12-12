@@ -230,7 +230,7 @@ public sealed class AddAllMissingPlannerTests
 
     private static async Task<WhisparrResponse?> Register(
         RecordingWhisparrClient client, string identity, CancellationToken ct)
-        => await client.AddSceneAsync(identity, Defaults, ct);
+        => await client.AddSceneAsync(identity, monitored: false, Defaults, ct);
 
     private static async Task Refresh(RecordingWhisparrClient client, CancellationToken ct)
         => await client.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 31, ct);
