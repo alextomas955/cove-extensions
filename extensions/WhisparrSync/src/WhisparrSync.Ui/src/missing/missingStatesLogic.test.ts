@@ -62,7 +62,7 @@ describe("every situation the grid cannot show cards in says which one it is", (
     };
 
     const kind = deriveGridState(
-      situation({ view: stoppedShort, arrival: { listed: 40, unchangedReads: 8 } }),
+      situation({ view: stoppedShort, arrival: { listed: 40, listedSince: 0, settled: true } }),
     );
 
     expect(kind).toBe("nothingWhisparrListsIsMissing");

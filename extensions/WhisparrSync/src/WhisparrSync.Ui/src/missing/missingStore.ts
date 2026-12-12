@@ -116,7 +116,7 @@ export function createMissingStore(): MissingStore {
 
         // Pruned with the per-scene state: a selection does not survive the page it was made on.
         bulk: SELECTION_AT_REST,
-        arrival: watchArrival(state.arrival, landedPage.instanceCatalogueCount),
+        arrival: watchArrival(state.arrival, landedPage.instanceCatalogueCount, Date.now()),
       });
     },
 
