@@ -158,6 +158,16 @@ export const WEBHOOK_ADDRESS_HELPER =
 /** The control that puts the address on the clipboard, for pasting into Whisparr by hand. */
 export const WEBHOOK_COPY = "Copy URL";
 
+/**
+ * How to add the webhook in Whisparr by hand, in Whisparr's own field names. The secret goes in a
+ * header rather than the address, where proxies can log it.
+ */
+export const WEBHOOK_BY_HAND =
+  "To add the webhook in Whisparr yourself, paste the URL into Webhook URL. Under Headers, add this header too.";
+
+/** The control that puts the header's value, the callback secret, on the clipboard. */
+export const WEBHOOK_COPY_SECRET = "Copy header value";
+
 /** Why that control cannot be pressed while the field is empty. */
 export const WEBHOOK_NOTHING_TO_COPY = "There is no callback address to copy.";
 
@@ -176,9 +186,9 @@ export const WEBHOOK_STATUS_NOT_READ = "Cove could not read the callback status.
 /** The address is on the clipboard. */
 export const WEBHOOK_ADDRESS_COPIED = "Copied.";
 
-/** The clipboard was not there to write to, so the address has to be taken by hand. */
+/** The clipboard was not there to write to, so the text has to be taken by hand. */
 export const WEBHOOK_CLIPBOARD_NOT_REACHED =
-  "Cove could not reach the clipboard - select the address above and copy it.";
+  "Cove could not reach the clipboard - select the text and copy it.";
 
 /**
  * The registration request did not get through, which says nothing about what the instance holds.

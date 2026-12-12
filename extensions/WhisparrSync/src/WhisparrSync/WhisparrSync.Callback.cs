@@ -56,8 +56,8 @@ public sealed partial class WhisparrSync
     }
 
     // Authenticated by a secret this product minted, the caller being another application rather
-    // than a Cove user. Either position is accepted: an address pasted by hand has nowhere but the
-    // query to carry one. The instance signs no delivery, so the secret is the whole of the
+    // than a Cove user. Either position is accepted, so a webhook added by hand with the secret in
+    // its address still delivers. The instance signs no delivery, so the secret is the whole of the
     // authentication, and on a Cove with its own authentication disabled nothing else stands in
     // front of this route.
     //
@@ -363,8 +363,9 @@ public sealed partial class WhisparrSync
         var connection = stored.Connection;
         return new CallbackView(
             connection?.CallbackRegistration ?? RegistrationStatus.NotCheckedYet,
-            CallbackAddress.WithSecret(host, extensionId, secret),
             CallbackAddress.WithoutSecret(host, extensionId),
+            NotificationPort.SecretHeaderName,
+            secret,
             connection?.LastCallbackSecretPosition,
             connection?.LastImportAtUtc,
             refusal,

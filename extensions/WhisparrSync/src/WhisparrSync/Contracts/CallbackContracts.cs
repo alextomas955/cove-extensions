@@ -39,9 +39,10 @@ public enum CallbackSecretPosition
 
 /// <summary>The import callback, as the settings page reads it.</summary>
 /// <remarks>
-/// The two address forms differ on purpose. <c>CopyableAddress</c> carries the secret because a
-/// pasted address has nowhere else to put it. <c>RegisteredAddress</c> does not, because the
-/// registration carries the secret in a request header.
+/// <c>RegisteredAddress</c> carries no secret. The secret travels in the request header
+/// <c>SecretHeader</c> names, both in a registration and in a webhook added by hand under Whisparr's
+/// Headers, because an address is written to the access log of every proxy on the delivery path.
+/// <c>Secret</c> is offered alone for that hand-added header, never inside an address.
 /// <para>
 /// <c>LastEventSecretPosition</c> is null when no callback has arrived. <c>LastImportAtUtc</c> is null
 /// when no import has arrived, which is the "registered, no imports received yet" tell: Whisparr's
@@ -64,8 +65,9 @@ public enum CallbackSecretPosition
 /// </remarks>
 public sealed record CallbackView(
     RegistrationStatus Status,
-    string CopyableAddress,
     string RegisteredAddress,
+    string SecretHeader,
+    string Secret,
     CallbackSecretPosition? LastEventSecretPosition,
     DateTimeOffset? LastImportAtUtc,
     string? Refusal,

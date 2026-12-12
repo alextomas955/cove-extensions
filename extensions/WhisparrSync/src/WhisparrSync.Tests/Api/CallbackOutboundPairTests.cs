@@ -76,6 +76,28 @@ public sealed class CallbackOutboundPairTests : IDisposable
         Assert.Equal(CallbackAddress, UrlFieldOf(created.Body!));
     }
 
+    // A webhook added by hand in Whisparr carries the secret the way a registration does: under the
+    // header the view names, with the value the view offers.
+    [Fact]
+    public async Task TheViewOffersTheSecretAsTheHeaderARegistrationSends()
+    {
+        var instance = new Instance();
+        _tables.Holding(MovedAddress, MovedKey);
+
+        var view = await RegisterCallbackAsync(instance);
+
+        var created = Assert.Single(
+            instance.Client.IdAndBodyCalls,
+            call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync));
+        var header = Assert.Single(
+            ((JsonArray)created.Body!["fields"]!)
+                .Single(field => field!["name"]!.GetValue<string>() == "headers")!["value"]!.AsArray());
+        Assert.Equal(CallbackAddress, view.RegisteredAddress);
+        Assert.Equal("X-Cove-Whisparr-Sync-Secret", view.SecretHeader);
+        Assert.Equal(header!["key"]!.GetValue<string>(), view.SecretHeader);
+        Assert.Equal(header["value"]!.GetValue<string>(), view.Secret);
+    }
+
     // The registration round trip is the longest window another writer of this record has. A save
     // committed in it moves the address, so the status the call came back with describes an
     // instance the row no longer names.

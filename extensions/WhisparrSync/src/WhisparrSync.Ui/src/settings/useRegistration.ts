@@ -25,13 +25,15 @@ export interface UseRegistration {
   /** Null while the read is in flight, and after one that failed. */
   readonly view: CallbackView | null;
   readonly readFailed: boolean;
-  /** The address the field shows: the form carrying the secret, as edited. */
+  /** The address the field shows, as edited. It carries no secret. */
   readonly address: string;
   readonly editAddress: (next: string) => void;
   readonly registering: boolean;
   readonly registerError: string | null;
   readonly register: () => void;
   readonly copy: () => void;
+  /** Puts the callback secret on the clipboard, for the header of a webhook added by hand. */
+  readonly copySecret: () => void;
   readonly copyResult: CopyResult;
 }
 
@@ -42,7 +44,7 @@ export function useRegistration(): UseRegistration {
   // Null until the field is edited. Once it is, a later answer must not type over it.
   const [typed, setTyped] = useState<string | null>(null);
   const [copyResult, setCopyResult] = useState<CopyResult>({ status: "idle" });
-  const address = typed ?? query.data?.copyableAddress ?? "";
+  const address = typed ?? query.data?.registeredAddress ?? "";
 
   const registering = useMutation({
     ...whisparrSyncRegisterCallbackMutation(),
@@ -63,7 +65,7 @@ export function useRegistration(): UseRegistration {
     registering.mutate({ body: { callbackAddress: address } });
   };
 
-  const copy = () => {
+  const writeToClipboard = (text: string) => {
     // The DOM types declare the clipboard as always present, but a Cove reached over plain http is
     // not a secure context and has none, so the property access itself can throw. Only that access
     // sits in the try; the write states its own rejection path.
@@ -75,13 +77,21 @@ export function useRegistration(): UseRegistration {
       return;
     }
     clipboard
-      .writeText(address)
+      .writeText(text)
       .then(() => {
         setCopyResult({ status: "copied" });
       })
       .catch(() => {
         setCopyResult({ status: "failed" });
       });
+  };
+
+  const copy = () => {
+    writeToClipboard(address);
+  };
+
+  const copySecret = () => {
+    if (query.data !== undefined) writeToClipboard(query.data.secret);
   };
 
   return {
@@ -93,6 +103,7 @@ export function useRegistration(): UseRegistration {
     registerError: registering.error === null ? null : errorText(registering.error),
     register,
     copy,
+    copySecret,
     copyResult,
   };
 }
