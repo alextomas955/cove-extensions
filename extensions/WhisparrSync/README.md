@@ -4,8 +4,8 @@ A Cove extension (`com.alextomas955.whisparrsync`) that connects Cove to the Whi
 you configure, calling out to it over the network with an API key you supply and Cove holds
 server-side.
 
-What exists today is a settings tab that checks the setup, tests a connection, reports the version
-the instance answered with, and registers Cove's import callback in the
+What exists today is a settings tab that checks the setup, lists the instance's own health messages,
+tests a connection, reports the version the instance answered with, and registers Cove's import callback in the
 instance; the import path behind that callback, which brings a delivered file into the Cove library;
 and a Whisparr control on studio and performer pages and in their selection bars that monitors and
 unmonitors an entity on the connected instance, registers the scenes Cove holds that the instance's

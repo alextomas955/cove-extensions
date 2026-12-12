@@ -78,6 +78,20 @@ change._
 A selection run checks again before it links files. It has already applied the monitoring by then,
 so it links nothing and keeps the monitoring it applied.
 
+## Whisparr health
+
+Beneath the setup check, **Whisparr health** lists the messages your Whisparr's own health checks
+report, such as an indexer that keeps failing or a download client Whisparr cannot reach. They are
+the same messages Whisparr shows under **System** > **Status**.
+
+- An error reads in red, a warning in amber, and a notice in grey.
+- A message that Whisparr links to a page carries a **Wiki** link that opens that page in a new tab.
+- When Whisparr reports nothing, the section reads **No issues with your configuration**.
+- When Cove cannot read the messages, it says so. It never shows that as no issues.
+- With no instance connected, the section is not shown.
+
+Cove reads the messages each time the tab opens. They do not block any action. Fix them in Whisparr.
+
 ## Files that did not reach your library
 
 A red block under the setup check lists the files Whisparr imported that Cove did not take in,

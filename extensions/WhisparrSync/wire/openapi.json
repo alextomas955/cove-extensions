@@ -504,6 +504,51 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/whisparr-health": {
+      "get": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncGetWhisparrHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhisparrHealthView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/monitoring": {
       "get": {
         "tags": [
@@ -3600,6 +3645,13 @@
           }
         }
       },
+      "HealthReadOutcome": {
+        "enum": [
+          "read",
+          "noInstanceConnected",
+          "didNotReachWhisparr"
+        ]
+      },
       "HostConfigurationView": {
         "required": [
           "configurationResolved",
@@ -4865,6 +4917,53 @@
           "excluded",
           "statusUnknown"
         ]
+      },
+      "WhisparrHealthLevel": {
+        "enum": [
+          "notice",
+          "warning",
+          "error"
+        ]
+      },
+      "WhisparrHealthMessage": {
+        "required": [
+          "level",
+          "message",
+          "wikiUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/WhisparrHealthLevel"
+          },
+          "message": {
+            "type": "string"
+          },
+          "wikiUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WhisparrHealthView": {
+        "required": [
+          "outcome",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/HealthReadOutcome"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhisparrHealthMessage"
+            }
+          }
+        }
       },
       "WhisparrSyncConnectionSaveRequest": {
         "required": [

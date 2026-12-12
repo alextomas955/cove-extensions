@@ -737,3 +737,19 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function dateSentence(day: number, monthIndex: number, year: number): string {
   return `${String(day)} ${MONTHS[monthIndex]} ${String(year)}`;
 }
+
+/** The heading over the list of Whisparr's own health messages, in Whisparr's word. */
+export const HEALTH_TITLE = "Whisparr health";
+
+/** What the health list is, beneath its heading. */
+export const HEALTH_DESCRIPTION =
+  "What your Whisparr's own health checks report. Whisparr runs them on its own schedule.";
+
+/** Whisparr answered with no problem to report, in Whisparr's own words. */
+export const HEALTH_NO_ISSUES = "No issues with your configuration";
+
+/** The health read produced no list. */
+export const HEALTH_UNREADABLE = "Cove can't read Whisparr's health messages. Try again shortly.";
+
+/** The link beside a message to the page Whisparr names for it, in Whisparr's word. */
+export const HEALTH_WIKI = "Wiki";

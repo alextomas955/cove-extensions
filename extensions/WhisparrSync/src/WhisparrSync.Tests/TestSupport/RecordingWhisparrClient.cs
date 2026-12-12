@@ -440,6 +440,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
                 .ToDictionary(entry => entry.Key, entry => entry.Value));
     }
 
+    public Task<WhisparrResponse> ReadHealthAsync(CancellationToken ct)
+        => Record(nameof(ReadHealthAsync), null, null);
+
     public Task<WhisparrResponse> TrackStudioCatalogueAsync(
         string foreignId, AddDefaults defaults, CancellationToken ct)
         => RecordActing(Call(nameof(TrackStudioCatalogueAsync)) with

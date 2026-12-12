@@ -17,6 +17,7 @@ import { ImportBehaviorSection } from "./ImportBehaviorSection";
 import { ImportWebhookSection } from "./ImportWebhookSection";
 import { SetupChecklistSection } from "./SetupChecklistSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
+import { WhisparrHealthSection } from "./WhisparrHealthSection";
 import { useNow } from "./useNow";
 import { testsStoredConnection, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
 import { useSettingsDraft, type SaveState } from "./useSettingsDraft";
@@ -54,6 +55,8 @@ export function WhisparrSyncPage() {
     // bar would move the page under the pointer at the first edit.
     <div className="space-y-4" style={{ paddingBottom: BAR_GUTTER }}>
       <SetupChecklistSection setup={setup} />
+
+      <WhisparrHealthSection />
 
       <ImportBanner
         read={banner.read}
