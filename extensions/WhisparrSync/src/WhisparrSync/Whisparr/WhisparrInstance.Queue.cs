@@ -1,10 +1,9 @@
 using System.Globalization;
 using WhisparrSync.Contracts;
-using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// What the instance is doing now: its download queue and its health checks.
+// The instance's download queue, read for the scenes a surface shows.
 internal sealed partial class WhisparrInstance
 {
     // A surface asks about the scenes it shows, at most one Missing page of them, and a scene
@@ -44,7 +43,4 @@ internal sealed partial class WhisparrInstance
             ?? throw new HttpRequestException(
                 "The instance's answer could not be read as its queue.");
     }
-
-    public Task<WhisparrResponse> ReadHealthAsync(CancellationToken ct)
-        => GeneratedReadAsync(api => api.Api<WhisparrApi.IHealthApi>().GetHealthAsync(ct));
 }
