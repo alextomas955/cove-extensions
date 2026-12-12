@@ -423,6 +423,31 @@ public sealed class MonitorPathTests
     }
 
     [Fact]
+    public async Task AMountReadWhoseSourceReadGetsNoAnswerSaysWhisparrWasNotReached()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.TimingOut.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.ReadMonitoringAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.DidNotReachWhisparr, view.Refusal);
+    }
+
+    [Fact]
+    public async Task AMountReadWhoseSourceReadIsTurnedDownSaysTheInstanceRefused()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync), RecordingWhisparrClient.Json(401, "{}"));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.ReadMonitoringAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+    }
+
+    [Fact]
     public async Task AMountReadWhileTheHeldSetupReadingSaysTheConnectionFailedSendsNothing()
     {
         await using var host = await MonitorHost.CreateAsync(setup: new SetupCheckView(

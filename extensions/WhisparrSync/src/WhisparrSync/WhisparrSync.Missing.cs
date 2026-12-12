@@ -176,7 +176,7 @@ public sealed partial class WhisparrSync
             return (null, MissingRefusalKind.NoInstanceConnected);
         }
 
-        if (await whisparr.Sources.ReadAsync(instances, binding, ct).ConfigureAwait(false)
+        if ((await whisparr.Sources.ReadAsync(instances, binding, ct).ConfigureAwait(false)).Source
             is not { } source)
         {
             return (null, MissingRefusalKind.WhisparrCatalogueNotRead);

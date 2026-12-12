@@ -53,7 +53,7 @@ internal sealed class BackstopPass(
 
         // Every record is identified in the source the instance reads, so a pass that cannot learn
         // it reads nothing and leaves the mark where it was.
-        var source = await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
+        var (source, _) = await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
             .ConfigureAwait(false);
 
         // The identity the walk is recorded under is the one it contacted, not the one the blob

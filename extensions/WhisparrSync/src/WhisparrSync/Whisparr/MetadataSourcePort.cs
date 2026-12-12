@@ -23,13 +23,13 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
     private readonly ConcurrentDictionary<string, MetadataSource> _locked =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The source the instance at <paramref name="binding"/> reads, or null where none was read.</summary>
+    /// <summary>The source the instance at <paramref name="binding"/> reads, and whether it answered.</summary>
     /// <remarks>
-    /// Null covers an instance that did not answer, an answer that could not be read, and a source
-    /// this product does not read. A caller refuses on it rather than guessing a source, because a
-    /// guess would read every scene in the library as missing.
+    /// The source is null for an instance that did not answer, an answer that could not be read, and
+    /// a source this product does not read. A caller refuses on it rather than guessing a source,
+    /// because a guess would read every scene in the library as missing.
     /// </remarks>
-    public async Task<MetadataSource?> ReadAsync(
+    public async Task<MetadataSourceReading> ReadAsync(
         WhisparrClientSource instances, WhisparrBinding binding, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(instances);
@@ -37,7 +37,7 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
 
         if (_locked.TryGetValue(binding.Instance, out var held))
         {
-            return held;
+            return new MetadataSourceReading(held, Answered: true);
         }
 
         WhisparrResponse answered;
@@ -49,12 +49,12 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
         {
             WhisparrSyncLog.MetadataSourceReadContained(
                 log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return null;
+            return new MetadataSourceReading(null, Answered: false);
         }
 
         if (MetadataSourceIn(answered) is not { } reading)
         {
-            return null;
+            return new MetadataSourceReading(null, Answered: true);
         }
 
         if (reading.Locked)
@@ -62,7 +62,7 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
             _locked[binding.Instance] = reading.Source;
         }
 
-        return reading.Source;
+        return new MetadataSourceReading(reading.Source, Answered: true);
     }
 
     // The scene source a metadata source answer names, and whether the instance has locked it.
@@ -96,3 +96,10 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
             : null;
     }
 }
+
+/// <summary>A metadata source read: the source, and whether the instance answered at all.</summary>
+/// <remarks>
+/// Answered is false only where no whole answer arrived, which a caller reports as the instance not
+/// being reached rather than as the instance refusing.
+/// </remarks>
+internal sealed record MetadataSourceReading(MetadataSource? Source, bool Answered);
