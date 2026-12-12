@@ -296,6 +296,27 @@ public sealed class SyncLibraryRouteTests
         var read = await ReadPreviewAsync(host);
         Assert.Equal(endedAt, read.LastSyncedAt);
         Assert.Null(read.View);
+        Assert.True(read.RecountFailed);
+    }
+
+    // Whisparr stopped answering after the setup check passed, so the run offered no scene and has
+    // no sync to record.
+    [Fact]
+    public async Task ARunThatCouldNotReadTheAddDefaultsRecordsNoSync()
+    {
+        await using var host = await HoldingHost();
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
+
+        await RunAsync(host);
+        var progress = new RecordingJobProgress();
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal([SyncLibraryJob.NoInstanceLine], progress.Summaries);
+        var read = await ReadPreviewAsync(host);
+        Assert.Null(read.LastSyncedAt);
+        Assert.False(read.RecountFailed);
     }
 
     // A host whose instance takes every scene it is offered.

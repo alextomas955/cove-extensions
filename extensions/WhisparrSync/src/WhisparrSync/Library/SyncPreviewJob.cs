@@ -1,7 +1,6 @@
 using System.Globalization;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
@@ -32,11 +31,11 @@ public static class SyncPreviewJob
     // zero rows and no error, so the library would read as empty. Nothing per scene is held, the
     // only collection alive being one batch bounded by ChunkSize. A batch the instance did not
     // answer throws and ends the count: the three numbers arrive together or not at all, one
-    // missing reading as a zero.
+    // missing reading as a zero. The failure is logged where it is caught: the host logs a count
+    // job that fails, and a count taken after a library run logs its own.
     internal static Task<SyncPreviewView?> RunAsync(
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<SyncPreviewAiming?>> aiming,
-        ILogger log,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scopes);
@@ -50,7 +49,7 @@ public static class SyncPreviewJob
             }
 
             var identities = services.GetRequiredService<ILibrarySceneIdentityPort>();
-            var counted = await CompareScenesAsync(identities, aimed, log, ct).ConfigureAwait(false);
+            var counted = await CompareScenesAsync(identities, aimed, ct).ConfigureAwait(false);
 
             services.GetRequiredService<SyncPreviewCache>().Hold(aimed.Instance, counted);
             return counted;
@@ -72,7 +71,6 @@ public static class SyncPreviewJob
     private static async Task<SyncPreviewView> CompareScenesAsync(
         ILibrarySceneIdentityPort identities,
         SyncPreviewAiming aimed,
-        ILogger log,
         CancellationToken ct)
     {
         var notYetThere = 0;
@@ -103,7 +101,6 @@ public static class SyncPreviewJob
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
-            WhisparrSyncLog.SyncCountDidNotFinish(log, WhisparrSyncLog.Classify(failure));
             throw new InvalidOperationException(
                 "The count could not be finished, so no count was held.", failure);
         }

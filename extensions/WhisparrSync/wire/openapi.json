@@ -4413,7 +4413,8 @@
           "view",
           "refusal",
           "syncRunning",
-          "lastSyncedAt"
+          "lastSyncedAt",
+          "recountFailed"
         ],
         "type": "object",
         "properties": {
@@ -4439,6 +4440,9 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "recountFailed": {
+            "type": "boolean"
           }
         }
       },

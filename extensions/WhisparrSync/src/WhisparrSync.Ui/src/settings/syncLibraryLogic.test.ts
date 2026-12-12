@@ -80,6 +80,7 @@ const PRESSABLE: SyncControlState = {
   sharedReason: null,
   syncRunning: false,
   starting: false,
+  counting: false,
   counts: LIBRARY,
   monitorAlso: false,
 };

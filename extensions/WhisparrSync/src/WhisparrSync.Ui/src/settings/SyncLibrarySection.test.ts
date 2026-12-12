@@ -37,6 +37,7 @@ import {
   SYNC_IS_COUNTING,
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
+  SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
 } from "./settingsCopy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
@@ -81,6 +82,7 @@ const NO_COUNTS: SyncPreviewRead = {
   refusal: "none",
   syncRunning: false,
   lastSyncedAt: null,
+  recountFailed: false,
 };
 const HELD_COUNTS: SyncPreviewRead = { ...NO_COUNTS, view: COUNTS };
 
@@ -92,6 +94,7 @@ function section(overrides: {
   counts?: SyncPreviewView | null;
   preview?: AsyncRegionState;
   counting?: boolean;
+  recountFailed?: boolean;
   onCount?: () => void;
   setupReason?: string | null;
   sharedReason?: string | null;
@@ -109,6 +112,7 @@ function section(overrides: {
     counts: overrides.counts ?? null,
     preview: overrides.preview ?? { status: "empty", outage: false },
     counting: overrides.counting ?? false,
+    recountFailed: overrides.recountFailed ?? false,
     now: NOW,
     onCount: overrides.onCount ?? (() => undefined),
     setupReason: overrides.setupReason ?? null,
@@ -379,6 +383,20 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
   });
 
+  test("a count the last sync could not take says so, until a count from the page fails", async () => {
+    onRoute("GET", PREVIEW, { ...NO_COUNTS, recountFailed: true });
+    await renderPage();
+
+    expect(await screen.findByText(SYNC_RECOUNT_DID_NOT_FINISH)).toBeDefined();
+    expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
+
+    onRoute("POST", PREVIEW, { jobId: null, refusal: "noInstanceConnected" });
+    await userEvent.click(countButton());
+
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+    expect(screen.queryByText(SYNC_RECOUNT_DID_NOT_FINISH)).toBeNull();
+  });
+
   test("a job that reports failed is a failed count", async () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
     await renderPage();
@@ -448,6 +466,7 @@ const EVERY_SYNC_REASON = [
   PAGE_COULD_NOT_READ_THE_CONNECTION,
   SYNC_ALREADY_RUNNING,
   SYNC_IS_STARTING,
+  SYNC_IS_COUNTING,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
 ];
@@ -520,6 +539,13 @@ describe("the sync control states one reason at a time", () => {
     render(section({ counts: COUNTS, preview: CONTENT, starting: true }));
 
     expect(reasonsStated()).toEqual([SYNC_IS_STARTING]);
+    expect(syncButton().disabled).toBe(true);
+  });
+
+  test("a count in flight leaves the control disabled and says so", () => {
+    render(section({ counts: COUNTS, preview: CONTENT, counting: true }));
+
+    expect(reasonsStated()).toEqual([SYNC_IS_COUNTING]);
     expect(syncButton().disabled).toBe(true);
   });
 

@@ -58,9 +58,15 @@ public sealed record SyncPreviewView(
 /// would render as a zero, which is a confident report this product cannot support. <c>View</c> is
 /// null where no counts are in date. <c>LastSyncedAt</c> is when a library run last finished against
 /// the connected instance, and null where none has since its address was saved.
+/// <c>RecountFailed</c> is true where the count a library run takes when it ends could not finish,
+/// until a count or another run starts over it.
 /// </remarks>
 public sealed record SyncPreviewRead(
-    SyncPreviewView? View, SyncRefusalKind Refusal, bool SyncRunning, DateTimeOffset? LastSyncedAt);
+    SyncPreviewView? View,
+    SyncRefusalKind Refusal,
+    bool SyncRunning,
+    DateTimeOffset? LastSyncedAt,
+    bool RecountFailed);
 
 /// <summary>What one library run was asked to do.</summary>
 /// <remarks>
