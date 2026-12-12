@@ -299,7 +299,7 @@ test("a failed setup check is stated over the selection, offers no row and posts
   const { running } = await open("video", [1, 2]);
 
   expect(screen.getByRole("menu").textContent).toContain(
-    "Whisparr Sync is not set up. This check failed: Import webhook. The Whisparr Sync settings say what to change.",
+    "Whisparr Sync is not set up. This check failed: Import webhook. Settings → Extensions → Whisparr Sync says what to change.",
   );
   expect(labels()).toEqual([BULK_CLOSE]);
   await press(BULK_CLOSE);

@@ -14,6 +14,10 @@ public enum SetupCheckKind
     /// <summary>The instance's scene metadata source reads as StashDB or ThePornDB.</summary>
     MetadataSource,
 
+    /// <summary>Cove has a metadata server, with an API key, for the instance's metadata source.</summary>
+    /// <remarks>Warns rather than fails: nothing sent to Whisparr depends on it.</remarks>
+    MetadataServer,
+
     /// <summary>Every root folder the instance declares is one of Cove's library paths.</summary>
     RootFolders,
 
@@ -28,12 +32,16 @@ public enum SetupCheckKind
 
     /// <summary>The instance holds this extension's import callback.</summary>
     Callback,
+
+    /// <summary>The instance's Monitor New Items setting is on.</summary>
+    /// <remarks>Warns rather than fails: nothing sent to Whisparr depends on it.</remarks>
+    MonitorNewItems,
 }
 
 /// <summary>What one check came to.</summary>
 /// <remarks>
 /// <see cref="NotRun"/> is a check that depends on an earlier one that failed, so nothing it would
-/// read could be asked.
+/// read could be asked. <see cref="Warning"/> is a check that did not pass and blocks nothing.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SetupCheckState
@@ -41,9 +49,10 @@ public enum SetupCheckState
     Passed,
     Failed,
     NotRun,
+    Warning,
 }
 
-/// <summary>Why one check failed.</summary>
+/// <summary>Why one check failed or warned.</summary>
 /// <remarks>
 /// Each member belongs to one <see cref="SetupCheckKind"/>. A setting the instance did not answer
 /// for fails its check: acting on a setting nobody read is how a silent full copy happens.
@@ -101,12 +110,21 @@ public enum SetupFailureReason
 
     /// <summary>The instance's connection list could not be read.</summary>
     RegistrationUnreadable,
+
+    /// <summary>Cove has no metadata server with an API key for the instance's metadata source.</summary>
+    NoMetadataServer,
+
+    /// <summary>The instance adds the new scenes it finds unmonitored.</summary>
+    MonitorNewItemsOff,
+
+    /// <summary>The instance's Monitor New Items setting could not be read.</summary>
+    MonitorNewItemsUnreadable,
 }
 
 /// <summary>One line of the setup checklist.</summary>
 /// <remarks>
 /// <c>Subject</c> names the root folder or library path the line is about, and is null for a check
-/// about the instance as a whole. <c>Reason</c> is null unless <c>State</c> is failed.
+/// about the instance as a whole. <c>Reason</c> is null unless <c>State</c> is failed or warning.
 /// <c>Agreement</c> carries why a root folder agreed with no library path, where a library path's
 /// probe established it, and is null otherwise.
 /// </remarks>
@@ -119,7 +137,7 @@ public sealed record SetupCheckItem(
 
 /// <summary>Whether Whisparr Sync is set up well enough to change Whisparr, and every check behind it.</summary>
 /// <remarks>
-/// <c>Ready</c> is true only where every item passed. The items hold one line per root folder the
+/// <c>Ready</c> is true only where every item passed or warned. The items hold one line per root folder the
 /// instance declares and one per Cove library path, both created by hand, so the list does not grow
 /// with the library.
 /// </remarks>

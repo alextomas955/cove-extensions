@@ -49,7 +49,8 @@ until you select a row, and leaving the panel sends nothing.
 Every row registers the entity on the Whisparr root folder for the library folder that holds most of
 its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
 agreed Whisparr folder for that library folder, the panel says _Cove doesn't know where Whisparr
-keeps this folder. Settle it on the settings page._ and nothing is sent.
+keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions
+→ Whisparr Sync._ and nothing is sent.
 
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
 three. A performer gets **Add without monitoring** and **Monitor all scenes**, because Whisparr Sync offers no
@@ -309,7 +310,7 @@ tab names the source your Whisparr uses, and a performer page says "this perform
 | Couldn't read what Whisparr lists for this studio. Try again shortly.                                            | Press **Refresh**.                                                                                                   |
 | Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. Try again shortly. | Press **Refresh**. The cards stay on screen.                                                                         |
 | Cove couldn't check this just now. These are the last values it read.                                            | Press **Refresh**. The cards stay on screen.                                                                         |
-| No Whisparr instance is connected. Connect one on the Whisparr Sync settings page.                               | Connect one. See the [Settings reference](./settings.md).                                                            |
+| No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.                      | Connect one. See the [Settings reference](./settings.md).                                                            |
 | Set up a StashDB source under Settings → Data Sources & Data → Metadata Servers.                                 | Add the source there.                                                                                                |
 | No StashDB id for this studio. Identify it in Cove first.                                                        | Give the studio an id from the source your Whisparr uses, on its page in Cove. An exact name match is tried as well. |
 | No titles match that search.                                                                                     | Clear the search.                                                                                                    |

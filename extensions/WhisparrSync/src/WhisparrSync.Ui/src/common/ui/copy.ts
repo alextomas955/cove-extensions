@@ -156,7 +156,7 @@ export const WAITING_FOR_WHISPARR = "Waiting for Whisparr to answer the last thi
 
 /** Nothing is connected, said on a page that is not the settings page. */
 export const NO_INSTANCE_CONNECTED =
-  "No Whisparr instance is connected. Connect one on the Whisparr Sync settings page.";
+  "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.";
 
 /**
  * The account that asked holds no read over the entity, so nothing was sent for it.
@@ -215,7 +215,7 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
 
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
 export const NO_AGREED_ROOT_FOR_THIS_ENTITY =
-  "Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page.";
+  'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.';
 
 /** The instance was asked and no whole answer arrived. */
 export const COULD_NOT_REACH_WHISPARR = "Couldn't reach Whisparr. Check that it is running.";
@@ -729,17 +729,19 @@ export const READ_IS_STALE =
 export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
   connection: "Whisparr connection",
   metadataSource: "Metadata source",
+  metadataServer: "Cove metadata server",
   rootFolders: "Root folder",
   renaming: "File renaming",
   hardLinks: "Hard links",
   libraryWritable: "Library write access",
   callback: "Import webhook",
+  monitorNewItems: "Monitor New Items",
 };
 
 /**
- * What is wrong and what to change, for each reason a setup check fails. Total by type, so a reason
- * added to the wire enum fails this build. Stated on the settings page, so a sentence can name a
- * section of it.
+ * What is wrong and what to change, for each reason a setup check fails or warns. Total by type, so
+ * a reason added to the wire enum fails this build. Stated on the settings page, so a sentence can
+ * name a section of it.
  */
 export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   notConfigured: "No Whisparr address or API key is saved. Enter both under Connection and save.",
@@ -750,26 +752,43 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   notWhisparr:
     "The saved address does not answer as Whisparr. Check the address, including any URL base.",
   versionNotManaged:
-    "The saved address answers as an app other than Whisparr v5. Whisparr Sync works only with Whisparr v5.",
+    "The saved address answers as an app other than Whisparr v5. Whisparr Sync works only with Whisparr v5. Whisparr v5 has no release channel yet, so use a develop build.",
   sourceUnread: `Cove can't read Whisparr's metadata source. Finish Whisparr's first-time setup and choose ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}. Then press "Check again".`,
-  rootsUnreadable: "Cove can't read Whisparr's root folders. Try again shortly.",
+  rootsUnreadable:
+    "Cove can't read Whisparr's root folders. Make sure Whisparr is running, then press \"Check again\".",
   noRootFolders:
     'Whisparr has no root folder. Add one in Whisparr\'s Media Management settings. Then press "Check again".',
   rootNotInCoveLibrary:
-    'No Cove library path matches this Whisparr root folder. Add the folder to Cove\'s library, or state its path under "Where Whisparr holds your folders".',
+    'No Cove library path holds this Whisparr root folder. Add the folder as a library path in Cove under Settings → Library → Paths & Storage, or remove the root folder in Whisparr. Then press "Check again".',
   renamingOn:
     'Whisparr renames the files it imports. In Whisparr\'s Media Management settings, turn off "Rename Scenes" and "Rename Movies". Then press "Check again".',
-  renamingUnreadable: "Cove can't read Whisparr's renaming settings. Try again shortly.",
+  renamingUnreadable:
+    "Cove can't read Whisparr's renaming settings. Make sure Whisparr is running, then press \"Check again\".",
   hardLinksOff:
     'Whisparr copies the files it imports. Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Media Management settings. Then press "Check again".',
-  hardLinksUnreadable: "Cove can't read Whisparr's hard-link setting. Try again shortly.",
+  hardLinksUnreadable:
+    "Cove can't read Whisparr's hard-link setting. Make sure Whisparr is running, then press \"Check again\".",
   notWritable:
     'Cove can\'t make a folder or write a file in this library path. Give the account Cove runs as write access to it. Then press "Check again".',
   linkRefused:
     'The drive under this library path does not allow hard links. Keep the library on a drive that does. Then press "Check again".',
   notRegistered: 'Whisparr does not have the import webhook. Press "Register in Whisparr" below.',
-  registrationUnreadable: "Cove can't read Whisparr's list of connections. Try again shortly.",
+  registrationUnreadable:
+    "Cove can't read Whisparr's list of connections. Make sure Whisparr is running, then press \"Check again\".",
+  noMetadataServer:
+    'Cove has no metadata server for the metadata source Whisparr uses. Without one, the scenes Whisparr imports reach Cove without their details. Add the server and its API key under Settings → Data Sources & Data → Metadata Servers. Then press "Check again".',
+  monitorNewItemsOff:
+    'Whisparr\'s "Monitor New Items" setting is off. Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them. To turn it on, go to Settings > General in Whisparr.',
+  monitorNewItemsUnreadable:
+    'Cove can\'t read Whisparr\'s "Monitor New Items" setting. Make sure Whisparr is running, then press "Check again".',
 };
+
+/**
+ * A root folder that matched no library path, where a library path's own reading says why. The
+ * folder section lists that library path, so a stated path can settle it.
+ */
+export const SETUP_ROOT_NEEDS_A_STATED_PATH =
+  'Cove can\'t work out the path Whisparr uses for the library folder that holds this root folder. Enter it under "Where Whisparr holds your folders".';
 
 /**
  * A root folder that matched no library path while a library path held no scanned video, so Cove
@@ -784,6 +803,7 @@ export const SETUP_STATE_LABEL: Record<SetupCheckState, string> = {
   passed: "Passed",
   failed: "Failed",
   notRun: "Not checked",
+  warning: "Warning",
 };
 
 /** A check that did not run because an earlier one failed. */
@@ -794,13 +814,17 @@ export const SETUP_TITLE = "Setup checks";
 
 /** What the section is for, stated under its title. */
 export const SETUP_DESCRIPTION =
-  "Cove changes nothing in Whisparr until every check passes. Each failed check says what to change.";
+  "Cove changes nothing in Whisparr while a check fails. Each failed check says what to change. A warning does not stop Cove.";
 
 /** The control that runs every check again. */
 export const SETUP_CHECK_AGAIN = "Check again";
 
 /** Every check passed. */
 export const SETUP_READY = "Every check passed. Whisparr Sync is set up.";
+
+/** No check failed, and at least one warns. */
+export const SETUP_READY_WITH_WARNINGS =
+  "Whisparr Sync is set up. Read each warning below: it names a setting you may want to change.";
 
 /** The checks have not answered yet. */
 export const SETUP_IS_BEING_CHECKED = "Cove is checking the Whisparr Sync setup.";
@@ -820,9 +844,9 @@ export const SETUP_CHECK_AGAIN_FAILED =
  */
 export function setupIncompleteReason(kind: SetupCheckKind | undefined): string {
   const failed = kind === undefined ? "" : ` This check failed: ${SETUP_CHECK_NAME[kind]}.`;
-  return `Whisparr Sync is not set up.${failed} The Whisparr Sync settings say what to change.`;
+  return `Whisparr Sync is not set up.${failed} Settings → Extensions → Whisparr Sync says what to change.`;
 }
 
 /** Why the server refused a run: a setup check failed when it was asked. */
 export const SETUP_INCOMPLETE_REFUSED =
-  "Whisparr Sync is not set up, so nothing was sent to Whisparr. The Whisparr Sync settings say what to change.";
+  "Whisparr Sync is not set up, so nothing was sent to Whisparr. Settings → Extensions → Whisparr Sync says what to change.";

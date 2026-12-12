@@ -44,7 +44,7 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   noQualityProfile: "Whisparr has no quality profile. Add one there and try again.",
   noRootFolder: "Whisparr has no root folder. Add one there and try again.",
   noAgreedRootForThisEntity:
-    "Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page.",
+    'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.',
   didNotReachWhisparr: null,
   instanceRefused: "Whisparr would not do this. Nothing here was changed.",
   answerTooLargeToRead: "Whisparr's answer was too large to read. Reload for its current state.",
@@ -223,7 +223,7 @@ describe("one refusal, one sentence", () => {
     const expected: Record<MonitorRefusalKind, string | null> = {
       ...EXPECTED_NOTICE,
       notConfigured:
-        "No Whisparr instance is connected. Connect one on the Whisparr Sync settings page.",
+        "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
       callerMayNotReachThisEntity: "Your account can't see this studio, so Cove left it alone.",
       noIdentityInThisNamespace:
         "Cove has no link for this studio from the source your Whisparr uses. Link it to that source in Cove first.",

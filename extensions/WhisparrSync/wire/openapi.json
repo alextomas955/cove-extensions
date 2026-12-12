@@ -4611,18 +4611,21 @@
         "enum": [
           "connection",
           "metadataSource",
+          "metadataServer",
           "rootFolders",
           "renaming",
           "hardLinks",
           "libraryWritable",
-          "callback"
+          "callback",
+          "monitorNewItems"
         ]
       },
       "SetupCheckState": {
         "enum": [
           "passed",
           "failed",
-          "notRun"
+          "notRun",
+          "warning"
         ]
       },
       "SetupCheckView": {
@@ -4667,6 +4670,9 @@
           "linkRefused",
           "notRegistered",
           "registrationUnreadable",
+          "noMetadataServer",
+          "monitorNewItemsOff",
+          "monitorNewItemsUnreadable",
           null
         ]
       },

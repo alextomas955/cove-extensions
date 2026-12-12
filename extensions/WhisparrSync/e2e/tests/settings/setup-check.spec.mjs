@@ -29,6 +29,10 @@ const CONTROL_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
+// Cove needs a metadata server for the instance's source, or that check warns and the checklist
+// never reads as every check passed.
+test.use({ providers: ["stashdb"] });
+
 /**
  * Where the menu's notice renders relative to the control the host mounted inside its clipped hero.
  *

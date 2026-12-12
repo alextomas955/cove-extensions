@@ -365,7 +365,7 @@ test("a failed setup check disables all four controls and states its reason once
   await mount(view({ state: "notAdded" }), createSetupQueryClient(failing));
 
   const reason =
-    "Whisparr Sync is not set up. This check failed: File renaming. The Whisparr Sync settings say what to change.";
+    "Whisparr Sync is not set up. This check failed: File renaming. Settings → Extensions → Whisparr Sync says what to change.";
   const buttons = screen.getAllByRole<HTMLButtonElement>("button");
   expect(buttons).toHaveLength(4);
   for (const button of buttons) {
@@ -406,7 +406,7 @@ test("a press refused for the setup reads it again and states the failed check, 
   await user.click(control(copy.SCENE_EXCLUDE));
 
   expect((await screen.findByRole("note")).textContent).toBe(
-    "Whisparr Sync is not set up. This check failed: File renaming. The Whisparr Sync settings say what to change.",
+    "Whisparr Sync is not set up. This check failed: File renaming. Settings → Extensions → Whisparr Sync says what to change.",
   );
   expect(screen.queryByText(copy.ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
   for (const button of screen.getAllByRole<HTMLButtonElement>("button")) {

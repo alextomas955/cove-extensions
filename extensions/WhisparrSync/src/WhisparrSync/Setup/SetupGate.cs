@@ -51,7 +51,7 @@ internal static class SetupGate
             + (FirstFailing(view) is { } failing
                 ? "This check failed: " + Named(failing.Kind) + ". "
                 : string.Empty)
-            + "The Whisparr Sync settings list each check and what to change.";
+            + "Settings → Extensions → Whisparr Sync shows each check and what to change.";
     }
 
     private static SetupCheckItem? FirstFailing(SetupCheckView view)

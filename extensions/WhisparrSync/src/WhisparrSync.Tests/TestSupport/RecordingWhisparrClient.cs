@@ -335,6 +335,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     public Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct)
         => RecordActing(Call(nameof(ReadNamingSettingsAsync)));
 
+    public Task<WhisparrResponse> ReadHostSettingsAsync(CancellationToken ct)
+        => RecordActing(Call(nameof(ReadHostSettingsAsync)));
+
     // The instance answers a reading with the row it was asked about, carrying the path it was
     // asked with. A canned body cannot carry a path a case never spells, so the row is composed
     // from the request and the quality alone is the case's to state.

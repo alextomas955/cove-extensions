@@ -10,10 +10,11 @@ fresh install uses.
 
 ## Setup check
 
-A checklist at the top of the tab. Cove checks your Whisparr and your library folders, and shows a
-pass or fail mark for each check. A failed check says what is wrong and what to change.
+A checklist at the top of the tab. Cove checks your Whisparr and your library folders, and marks each
+check **Passed**, **Failed**, **Warning** or **Not checked**. A failed check says what is wrong and
+what to change. A warning names a setting you may want to change, and blocks nothing.
 
-**Until every check passes, every action that changes Whisparr is unavailable.** This includes
+**While a check fails, every action that changes Whisparr is unavailable.** This includes
 monitoring, **Reflect owned**, **Search all monitored**, **Add all missing**, the scene tab and
 Missing tab controls, the selection bar rows and **Sync library to Whisparr**. Each one states the
 first check that failed. These stay available:
@@ -37,14 +38,17 @@ that check passes. When the connection check fails, no other check runs.
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Whisparr connection                              | An address and an API key are stored, Whisparr answers at that address, accepts the key and is Whisparr v5.    | Under [Connection](#connection), enter the address and the key, then select **Save changes**. [What a failed test says](#what-a-failed-test-says) explains each answer.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Metadata source                                  | Whisparr reports StashDB or ThePornDB as its scene metadata source.                                            | Whisparr asks for the source during its first-time setup. Finish that setup in Whisparr, then select **Check again**.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Cove metadata server (warns only)                | Cove has a metadata server, with an API key, for the source Whisparr uses.                                     | In Cove, go to **Settings → Data Sources & Data → Metadata Servers** and add the server with its API key, then select **Check again**. Without it, scenes Whisparr imports reach Cove without their details, and the Missing tab cannot list scenes.                                                                                                                                                                                                                                                                                                                    |
 | Root folder, one row per Whisparr root folder    | The root folder is one of Cove's library folders, or a folder inside one, at the path Whisparr reaches it at.  | When Whisparr has no root folder, add one in Whisparr under **Settings → Media Management**, in **Root Folders**. When a root folder matches no Cove library folder, add the folder that holds it as a library path in Cove, or remove the root folder from Whisparr. If Cove cannot work out the path Whisparr uses, enter it under [Where Whisparr holds your folders](#where-whisparr-holds-your-folders). A library folder Cove has scanned no video in yet gives Cove nothing to compare with: put one video in it, scan the library, then select **Check again**. |
 | File renaming                                    | Whisparr's **Rename Movies** and **Rename Scenes** are both off.                                               | In Whisparr, go to **Settings → Media Management**. In **Movie Naming**, turn both off, then save. With renaming on, Whisparr moves the files Cove gives it out of the folders Cove made for them.                                                                                                                                                                                                                                                                                                                                                                      |
 | Hard links                                       | Whisparr's **Use Hardlinks instead of Copy** is on.                                                            | In Whisparr, go to **Settings → Media Management**. In **Importing**, turn **Use Hardlinks instead of Copy** on, then save. With it off, Whisparr copies every file in full and your library uses twice the disk.                                                                                                                                                                                                                                                                                                                                                       |
 | Library write access, one row per library folder | Cove can make its `.wsync` folder in the library folder, write a file in it, and give that file a second name. | See [When the library write access check fails](#when-the-library-write-access-check-fails).                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Import webhook                                   | Whisparr holds Cove's import webhook.                                                                          | Under [Import webhook](#import-webhook), select **Register in Whisparr**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Monitor New Items (warns only)                   | Whisparr's **Monitor New Items** is on.                                                                        | In Whisparr, go to **Settings → General** and turn **Monitor New Items** on, then save. With it off, Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them.                                                                                                                                                                                                                                                                                                                              |
 
 When Cove cannot read a Whisparr setting, the check fails and says so. Cove does not assume a
-value. Make sure Whisparr is running, then select **Check again**.
+value. Make sure Whisparr is running, then select **Check again**. The two warning checks warn
+instead of failing.
 
 The library write access check runs only on library folders that match a Whisparr root folder. It leaves
 the `.wsync` folder and its `.coveignore` file in place. See
@@ -68,7 +72,8 @@ second name there.
 A run that you start, or that starts when you turn monitoring on, checks the setup again when it
 begins. If a check fails then, the run sends nothing to Whisparr, and its line in Cove's job list
 says which check failed, for example: _Nothing was sent to Whisparr. Whisparr Sync is not set up.
-This check failed: Hard links. The Whisparr Sync settings list each check and what to change._
+This check failed: Hard links. Settings → Extensions → Whisparr Sync shows each check and what to
+change._
 
 A selection run checks again before it links files. It has already applied the monitoring by then,
 so it links nothing and keeps the monitoring it applied.
@@ -135,7 +140,8 @@ library, then select **Check again** under **Setup checks**.
 | Withdraw this path | Removes the path in force, on a row where no new path can be typed.                                                                                           |
 
 Until a folder has a path, adding a studio, performer or scene whose files are in it is refused
-with _Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page._ See
+with _Cove doesn't know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds
+your folders" in Settings → Extensions → Whisparr Sync._ See
 [Link the files you already own](./linking.md) for what Cove builds inside those folders.
 
 ## Connection
@@ -189,13 +195,13 @@ test this address._
 
 Five answers, kept apart on purpose, because each sends you somewhere different:
 
-| The page says                                                                                                                      | What it means                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Enter the Whisparr address and API key above…                                                                                      | Nothing was entered, so nothing was tried.                                                                               |
-| Nothing answered at \<address\>…                                                                                                   | The request left Cove and got no answer. Check the address, and that Cove can reach it.                                  |
-| Whisparr turned that API key down…                                                                                                 | Something answered and refused the key. Check the key, not the address.                                                  |
-| \<address\> answered, but not as a Whisparr API…                                                                                   | Something is at that address, but it is not Whisparr's API.                                                              |
-| That instance is \<app\> \<version\>, not Whisparr… / That instance is Whisparr \<version\>, which this extension does not manage. | Whisparr's API answered on a version this extension does not manage, or another \*arr application answered in its place. |
+| The page says                                                                                                                           | What it means                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Enter the Whisparr address and API key above…                                                                                           | Nothing was entered, so nothing was tried.                                                                               |
+| Nothing answered at \<address\>…                                                                                                        | The request left Cove and got no answer. Check the address and port, and that Whisparr is running.                       |
+| Whisparr turned that API key down…                                                                                                      | Something answered and refused the key. Check the key, not the address.                                                  |
+| \<address\> answered, but not as a Whisparr API…                                                                                        | Something is at that address, but it is not Whisparr's API.                                                              |
+| That instance is \<app\> \<version\>, not Whisparr… / That instance is Whisparr \<version\>. Whisparr Sync works only with Whisparr v5… | Whisparr's API answered on a version this extension does not manage, or another \*arr application answered in its place. |
 
 ## Import webhook
 

@@ -47,8 +47,8 @@ public sealed class BulkReflectOwnedTests
             progress.Units.Select(unit => unit.Outcome));
         Assert.Equal(
             "3 applied, 0 refused. No files were handed to Whisparr. Whisparr Sync is not set up. "
-                + "This check failed: Hard links. The Whisparr Sync settings list each check and what to "
-                + "change.",
+                + "This check failed: Hard links. Settings → Extensions → Whisparr Sync shows each check "
+                + "and what to change.",
             Assert.Single(progress.Summaries));
     }
 

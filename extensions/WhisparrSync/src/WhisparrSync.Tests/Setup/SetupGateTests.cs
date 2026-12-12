@@ -15,7 +15,7 @@ public sealed class SetupGateTests
 {
     private const string Detail =
         "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
-        + "The Whisparr Sync settings list each check and what to change.";
+        + "Settings → Extensions → Whisparr Sync shows each check and what to change.";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 

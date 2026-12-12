@@ -246,15 +246,15 @@ entity being unmonitorable, so the control stays pressable and fixing the instan
 again is the whole remedy. Six of the seven change nothing: nothing is sent, and no background job
 starts. The sixth is the one exception, and it says so.
 
-| What was refused                                          | What you see                                                                        |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Whisparr offers no quality profile                        | Whisparr has no quality profile. Add one there and try again.                       |
-| Whisparr offers no root folder                            | Whisparr has no root folder. Add one there and try again.                           |
-| Whisparr declined, or a press did not reach it            | Whisparr would not do this. Nothing here was changed.                               |
-| Whisparr no longer holds the entry                        | Whisparr no longer holds this. Reload for its current state.                        |
-| Whisparr's answer was larger than the extension can read  | Whisparr's answer was too large to read. Reload for its current state.              |
-| Whisparr took the change and does not report it           | Whisparr took the change but doesn't report it. Reload for its current state.       |
-| Cove has no agreed Whisparr folder for the entity's files | Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page. |
+| What was refused                                          | What you see                                                                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Whisparr offers no quality profile                        | Whisparr has no quality profile. Add one there and try again.                                                                                          |
+| Whisparr offers no root folder                            | Whisparr has no root folder. Add one there and try again.                                                                                              |
+| Whisparr declined, or a press did not reach it            | Whisparr would not do this. Nothing here was changed.                                                                                                  |
+| Whisparr no longer holds the entry                        | Whisparr no longer holds this. Reload for its current state.                                                                                           |
+| Whisparr's answer was larger than the extension can read  | Whisparr's answer was too large to read. Reload for its current state.                                                                                 |
+| Whisparr took the change and does not report it           | Whisparr took the change but doesn't report it. Reload for its current state.                                                                          |
+| Cove has no agreed Whisparr folder for the entity's files | Cove doesn't know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync. |
 
 Cove reads the quality profile before the root folder, so an instance offering neither names the
 quality profile.

@@ -16,6 +16,7 @@ public sealed class SeamRouteAndCommandTests
     private static readonly string[] SentRoutes =
     [
         "api/v5/command",
+        "api/v5/config/host",
         "api/v5/config/mediamanagement",
         "api/v5/config/metadatasource",
         "api/v5/config/naming",
@@ -156,6 +157,7 @@ public sealed class SeamRouteAndCommandTests
             c => c.ReadFileAsync(new OwnedFilePlacement("/config/library/a.mp4", 9), TestCt)),
         (nameof(IWhisparrClient.ReadHardlinkSettingAsync), c => c.ReadHardlinkSettingAsync(TestCt)),
         (nameof(IWhisparrClient.ReadNamingSettingsAsync), c => c.ReadNamingSettingsAsync(TestCt)),
+        (nameof(IWhisparrClient.ReadHostSettingsAsync), c => c.ReadHostSettingsAsync(TestCt)),
         (nameof(IWhisparrClient.AttachOwnedFilesAsync),
             c => c.AttachOwnedFilesAsync(
                 new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt)),

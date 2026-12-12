@@ -2,7 +2,9 @@ using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
+using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
@@ -16,16 +18,20 @@ internal sealed record SetupReading(string? Address, SetupCheckView View);
 /// Run inside a scope elevated to System. The library-path checks read the library's own files,
 /// and an anonymous reader is answered zero rows with no error, which would read as a library path
 /// holding nothing to compare. A check that needs one that failed before it is reported as not run.
+/// A warning check reports what it found and never stops the reading being ready.
 /// </remarks>
 internal sealed class SetupCheck(
     WhisparrAccess whisparr,
     ConnectionTester tester,
     LibraryPathCheck libraryPaths,
     NotificationPort notifications,
+    ProviderEndpointPort providers,
     OptionsWriteGate gate,
     TimeProvider clock)
 {
     internal const string HardLinkSetting = "copyUsingHardlinks";
+
+    internal const string MonitorNewItemsSetting = "whisparrMonitorNewItems";
 
     // Any of these on renames the file, so they are taken together. The jav member is not read: this
     // product attaches no file to a jav item.
@@ -34,11 +40,13 @@ internal sealed class SetupCheck(
     private static readonly SetupCheckKind[] AfterTheConnection =
     [
         SetupCheckKind.MetadataSource,
+        SetupCheckKind.MetadataServer,
         SetupCheckKind.RootFolders,
         SetupCheckKind.Renaming,
         SetupCheckKind.HardLinks,
         SetupCheckKind.LibraryWritable,
         SetupCheckKind.Callback,
+        SetupCheckKind.MonitorNewItems,
     ];
 
     public async Task<SetupReading> RunAsync(CancellationToken ct)
@@ -60,12 +68,15 @@ internal sealed class SetupCheck(
         var connected = resolution.Binding!;
         var instance = whisparr.Instances(connected);
 
+        var source = (await whisparr.Sources.ReadAsync(whisparr.Instances, connected, ct)
+            .ConfigureAwait(false)).Source;
         items.Add(Item(
-            SetupCheckKind.MetadataSource,
-            (await whisparr.Sources.ReadAsync(whisparr.Instances, connected, ct)
-                .ConfigureAwait(false)).Source is null
-                ? SetupFailureReason.SourceUnread
-                : null));
+            SetupCheckKind.MetadataSource, source is null ? SetupFailureReason.SourceUnread : null));
+        items.Add(source is { } read
+            ? Warned(
+                SetupCheckKind.MetadataServer,
+                await MetadataServerReasonAsync(read, ct).ConfigureAwait(false))
+            : NotRun(SetupCheckKind.MetadataServer));
 
         var roots = await libraryPaths.RootFolderItemsAsync(connected, instance, items, ct)
             .ConfigureAwait(false);
@@ -103,7 +114,30 @@ internal sealed class SetupCheck(
             SetupCheckKind.Callback,
             await CallbackReasonAsync(connected, ct).ConfigureAwait(false)));
 
+        items.Add(Warned(
+            SetupCheckKind.MonitorNewItems,
+            MonitorNewItemsReason(await BodyOfAsync(
+                    () => instance.ReadHostSettingsAsync(ct), connected, ct)
+                .ConfigureAwait(false))));
+
         return Reading(resolution.Address, items);
+    }
+
+    /// <summary>Why the instance's Monitor New Items setting warns, or null where it is on.</summary>
+    /// <remarks>
+    /// With it off, the instance adds the new scenes it finds for a monitored studio or performer
+    /// unmonitored, so they never download.
+    /// </remarks>
+    internal static SetupFailureReason? MonitorNewItemsReason(string? hostSettings)
+    {
+        if (WhisparrPayloadReader.ObjectIn(hostSettings) is not { } settings
+            || settings[MonitorNewItemsSetting] is not JsonValue setting
+            || !setting.TryGetValue<bool>(out var monitorsNewItems))
+        {
+            return SetupFailureReason.MonitorNewItemsUnreadable;
+        }
+
+        return monitorsNewItems ? null : SetupFailureReason.MonitorNewItemsOff;
     }
 
     /// <summary>Why the instance's hard-link setting fails the check, or null where it links.</summary>
@@ -167,6 +201,17 @@ internal sealed class SetupCheck(
         };
     }
 
+    // Without a server and its key, an import reaches Cove with no metadata merged into it, and no
+    // provider catalogue can be read.
+    private async Task<SetupFailureReason?> MetadataServerReasonAsync(
+        MetadataSource source, CancellationToken ct)
+    {
+        var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
+        return providers.Resolve(source, stored.MetadataProviderEndpoints) is null
+            ? SetupFailureReason.NoMetadataServer
+            : null;
+    }
+
     private async Task<SetupFailureReason?> CallbackReasonAsync(
         WhisparrBinding binding, CancellationToken ct)
     {
@@ -227,7 +272,7 @@ internal sealed class SetupCheck(
         => new(
             address?.ToString(),
             new SetupCheckView(
-                items.All(item => item.State is SetupCheckState.Passed),
+                items.All(item => item.State is SetupCheckState.Passed or SetupCheckState.Warning),
                 clock.GetUtcNow(),
                 items));
 
@@ -235,6 +280,14 @@ internal sealed class SetupCheck(
         => new(
             kind,
             reason is null ? SetupCheckState.Passed : SetupCheckState.Failed,
+            null,
+            reason,
+            null);
+
+    private static SetupCheckItem Warned(SetupCheckKind kind, SetupFailureReason? reason)
+        => new(
+            kind,
+            reason is null ? SetupCheckState.Passed : SetupCheckState.Warning,
             null,
             reason,
             null);
