@@ -12,7 +12,7 @@ library holds.
 Installing this release adds a **Whisparr Sync** tab under Settings → Extensions. From it you can:
 
 - **Check the setup.** A checklist at the top of the tab says which checks pass and how to fix each
-  one that fails. Every action that changes Whisparr stays unavailable until every check passes.
+  one that fails. Every action that changes Whisparr stays unavailable while a check fails.
   See [Setup check](./settings.md#setup-check).
 - **Connect to your Whisparr instance.** Enter its address and API key, then test the connection.
   The result names the version the instance reported. The test refuses an instance that is not

@@ -25,9 +25,11 @@ Each is separately named. Three of the four act on a single entity or a single s
 the selection's own search row, which is bounded at 100 scenes in one run while the other selection
 rows are bounded at 1000.
 
-Every action that changes Whisparr stays unavailable until each setup check passes. The checks
-are the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
-settings, Cove's write access to the library folders, and the registered import callback. The
+Every action that changes Whisparr stays unavailable while a setup check fails. The checks are
+the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
+settings, Cove's write access to the library folders, and the registered import callback. Two more
+checks only warn and block nothing: whether Cove has a metadata server for Whisparr's metadata
+source, and whether Whisparr's Monitor New Items setting is on. The
 [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#setup-check)
 says what each check means and how to fix it.
 

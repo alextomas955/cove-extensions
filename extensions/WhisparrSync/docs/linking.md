@@ -19,8 +19,8 @@ library run also registers the scenes Whisparr does not hold yet.
 
 ## Pass the setup check first
 
-**Reflect owned**, turning monitoring on and a library run are unavailable until every check in the
-[setup check](./settings.md#setup-check) passes. The checklist is at the top of the **Whisparr Sync**
+**Reflect owned**, turning monitoring on and a library run are unavailable while a check in the
+[setup check](./settings.md#setup-check) fails. The checklist is at the top of the **Whisparr Sync**
 settings tab. Three of its checks govern linking:
 
 - **File renaming**: Whisparr's **Rename Movies** and **Rename Scenes** must be off. With renaming
