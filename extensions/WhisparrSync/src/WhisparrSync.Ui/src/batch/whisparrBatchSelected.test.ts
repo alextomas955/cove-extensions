@@ -183,7 +183,7 @@ test.each([
     label: "Search now",
     verb: "search",
     states:
-      "This covers 2 scenes. Whisparr searches for each selected scene it monitors and downloads what it finds. That spends traffic and disk.",
+      "This covers 2 scenes. Whisparr searches for each selected scene it monitors and downloads what it finds. That uses indexer traffic and disk.",
   },
   {
     label: "Exclude",

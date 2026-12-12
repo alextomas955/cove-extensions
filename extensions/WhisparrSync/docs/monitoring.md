@@ -23,7 +23,7 @@ the button is an empty outline and cannot be pressed. Once Whisparr answers:
 - **Monitored:** an accent-coloured border, a faint accent tint behind the mark, and a tick in the
   bottom corner.
 
-A studio or performer added with **Track only** on the Missing tab reads as not monitored, because
+A studio or performer added with **Add without monitoring** on the Missing tab reads as not monitored, because
 Whisparr wants none of its scenes. Its menu offers to monitor it, **Add all missing**, **Reflect
 owned** and **Search all monitored**. It does not offer **Unmonitor**.
 

@@ -605,6 +605,10 @@ export const SYNC_ALSO_MONITORS_EACH = "Each is marked monitored.";
 /** What the run does about monitoring with the choice off. */
 export const SYNC_MONITORS_NOTHING = "Nothing is monitored.";
 
+/** What monitoring a scene Whisparr has a file for can still download. */
+export const SYNC_MONITORED_MAY_UPGRADE =
+  "Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.";
+
 /**
  * What the run does with the files after it has registered.
  *

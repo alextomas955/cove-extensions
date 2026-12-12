@@ -29,7 +29,7 @@ told about, which the tab offers to do; see below.
 
 Your Whisparr uses one metadata source, StashDB or ThePornDB, and the tab follows it. That source is
 what says which scene in Whisparr is which video in your library, so Cove must also have it
-configured under Settings → Scraping → Metadata servers. If Cove names none, the tab
+configured under Settings → Data Sources & Data → Metadata Servers. If Cove names none, the tab
 says so and names the setting to fill in.
 
 ## An entity Whisparr does not have yet
@@ -40,11 +40,11 @@ about has no list to compare against. The tab says so and offers **Add to Whispa
 Select it and a panel opens with one row per way your Whisparr can take the entity. Nothing is sent
 until you select a row, and leaving the panel sends nothing.
 
-| Row                   | What Whisparr does with the entity                                          |
-| --------------------- | --------------------------------------------------------------------------- |
-| **Track only**        | Lists its scenes and wants none of them. Nothing is searched or downloaded. |
-| **New releases only** | Monitors it, and excludes every scene released before now, for good.        |
-| **All scenes**        | Monitors it, and adds and monitors older scenes as well as new ones.        |
+| Row                        | What Whisparr does with the entity                                          |
+| -------------------------- | --------------------------------------------------------------------------- |
+| **Add without monitoring** | Lists its scenes and wants none of them. Nothing is searched or downloaded. |
+| **New releases only**      | Monitors it, and excludes every scene released before now, for good.        |
+| **All scenes**             | Monitors it, and adds and monitors older scenes as well as new ones.        |
 
 Every row registers the entity on the Whisparr root folder for the library folder that holds most of
 its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
@@ -52,7 +52,7 @@ agreed Whisparr folder for that library folder, the panel says _Cove doesn't kno
 keeps this folder. Settle it on the settings page._ and nothing is sent.
 
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
-three. A performer gets **Track only** and **All scenes**, because Whisparr Sync offers no
+three. A performer gets **Add without monitoring** and **All scenes**, because Whisparr Sync offers no
 new-releases scope for a performer.
 
 **All scenes asks you to confirm.** The confirmation says that Whisparr monitors every scene it lists
@@ -60,13 +60,13 @@ that you do not own and adds older scenes it has not excluded, which spends inde
 disk. For a studio it also says that narrowing the scope back later does
 not undo it. Cancel and nothing is sent.
 
-After **Track only** you monitor what you choose, one scene at a time or as a selection. The two
+After **Add without monitoring** you monitor what you choose, one scene at a time or as a selection. The two
 monitor rows do the same thing as the Whisparr button beside the entity's name; see
 [Monitor a studio or a performer](./monitoring.md).
 
-After **Track only**, that Whisparr button reads not monitored, because Whisparr wants none of the
-entity's scenes. Monitoring the entity from the button makes Whisparr want the scenes its catalogue
-brings in from then on. Without monitoring it, the button's menu still offers **Reflect owned**, to
+After **Add without monitoring**, that Whisparr button reads not monitored, because Whisparr wants
+none of the entity's scenes. Monitoring the entity from the button makes Whisparr want the scenes its
+catalogue brings in from then on, and **All scenes** also monitors the scenes it already lists. Without monitoring it, the button's menu still offers **Reflect owned**, to
 link the files you already own, and **Search all monitored**, to search for the scenes you
 monitored.
 
@@ -146,8 +146,8 @@ monitors.
 A button whose request is still on its way is dimmed and says so. A press that did not take puts the
 card back as it was and states the reason beneath the buttons.
 
-A search Whisparr took is confirmed beneath the buttons: "Whisparr has the search. What it finds
-arrives the same way every other import does." The line goes at your next press on that card.
+A search Whisparr took is confirmed beneath the buttons: "Whisparr is searching for this scene. What
+it downloads appears in Cove after the import." The line goes at your next press on that card.
 
 Press **Search** on a scene Whisparr has no entry for and it says so rather than reporting a
 failure. The card reads **Not added**, and the scene leaves the list once the tab has read Whisparr
@@ -269,7 +269,7 @@ tab names the source your Whisparr uses, and a performer page says "this perform
 | Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. Try again shortly. | Press **Refresh**. The cards stay on screen.                                                                         |
 | Cove couldn't check this just now. These are the last values it read.                                            | Press **Refresh**. The cards stay on screen.                                                                         |
 | No Whisparr instance is connected. Connect one on the Whisparr Sync settings page.                               | Connect one. See the [Settings reference](./settings.md).                                                            |
-| Set up a StashDB source under Settings → Scraping → Metadata servers.                                            | Add the source there.                                                                                                |
+| Set up a StashDB source under Settings → Data Sources & Data → Metadata Servers.                                 | Add the source there.                                                                                                |
 | No StashDB id for this studio. Identify it in Cove first.                                                        | Give the studio an id from the source your Whisparr uses, on its page in Cove. An exact name match is tried as well. |
 | No titles match that search.                                                                                     | Clear the search.                                                                                                    |
 | No scenes match these filters. Clear them to see the whole catalogue.                                            | Clear the filters.                                                                                                   |

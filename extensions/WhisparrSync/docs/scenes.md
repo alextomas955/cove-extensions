@@ -52,28 +52,29 @@ Each control is a full-width bar on its own row, in one fixed order. None asks f
 controls sit in a rail beside Cove's own, so each names your Whisparr; the selection popover's rows
 name the same verbs more shortly.
 
-| Control                         | What it does                                                                         |
-| ------------------------------- | ------------------------------------------------------------------------------------ |
-| **Add to Whisparr**             | Adds the scene to your Whisparr, unmonitored. Downloads nothing.                     |
-| **Monitor in Whisparr**         | Tells your Whisparr to want the scene. Downloads nothing now.                        |
-| **Stop monitoring in Whisparr** | The same control once the scene is monitored. Nothing already downloaded is removed. |
-| **Search now**                  | Asks your Whisparr to look for the scene now.                                        |
-| **Exclude from Whisparr**       | Puts the scene on your Whisparr's exclusion list, so it is not added again.          |
-| **Remove exclusion**            | The same control once the scene is excluded. Takes it back off the list.             |
+| Control                   | What it does                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| **Add to Whisparr**       | Adds the scene to your Whisparr, unmonitored. Downloads nothing.                     |
+| **Monitor in Whisparr**   | Tells your Whisparr to want the scene. Downloads nothing now.                        |
+| **Unmonitor in Whisparr** | The same control once the scene is monitored. Nothing already downloaded is removed. |
+| **Search now**            | Asks your Whisparr to look for the scene now.                                        |
+| **Exclude from Whisparr** | Puts the scene on your Whisparr's exclusion list, so it is not added again.          |
+| **Remove exclusion**      | The same control once the scene is excluded. Takes it back off the list.             |
 
-The set is four controls. Monitor and Stop monitoring are one control with two labels, and so are
+The set is four controls. Monitor and Unmonitor are one control with two labels, and so are
 Exclude and Remove exclusion, so the tab never shows both labels of either.
 
 After every press the tab reads the scene again and draws what your Whisparr then holds. What
 changes on screen is the state and the facts, not a message.
 
-### Search now is the only control that downloads
+### What Search now and Monitor download
 
-**Search now is the only control here that can make your Whisparr download a file.** The other three
-set flags in your Whisparr and acquire nothing.
+**Search now is the only control here that starts a search.** Monitor tells your Whisparr to want
+the scene, and your Whisparr downloads a wanted scene when your indexers offer it. Add and Exclude
+download nothing.
 
-It reports that **Whisparr has the search**, and says that what the search finds arrives the way
-every other import does. That is what Cove establishes: it asks your Whisparr for the search, then
+Search now reports that **Whisparr is searching for this scene**, and says that what it downloads
+appears in Cove after the import. That is what Cove establishes: it asks your Whisparr for the search, then
 reads the command back off your instance under the identifier your instance gave it. It does not
 report that anything was downloaded, because nothing about a download has happened yet. Whisparr
 decides which indexers it asks, what it accepts and how long it takes, and its own screens are where

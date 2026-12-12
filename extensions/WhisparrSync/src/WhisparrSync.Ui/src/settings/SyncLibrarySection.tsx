@@ -12,17 +12,14 @@ import type { SyncPreviewView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { DisabledToggle } from "../common/ui/DisabledToggle";
-import {
-  MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
-  RUN_WAS_NOT_STARTED,
-  groupThousands,
-} from "../common/ui/copy";
+import { RUN_WAS_NOT_STARTED, groupThousands } from "../common/ui/copy";
 import {
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALSO_MONITOR,
   SYNC_COUNTING,
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_LIBRARY,
+  SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NO_FILE_RECORDED,
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
@@ -131,7 +128,7 @@ export function SyncLibrarySection({
       <div className="space-y-4 border-t border-border pt-4">
         <DisabledToggle
           label={SYNC_ALSO_MONITOR}
-          helper={MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF}
+          helper={SYNC_MONITORED_MAY_UPGRADE}
           checked={monitorAlso}
           onChange={onMonitorAlso}
           reason={monitorToggleReason(state)}

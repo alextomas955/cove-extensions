@@ -90,7 +90,7 @@ describe("the item set is written down for every combination the wire enums allo
     }
   });
 
-  // A Track only add: Whisparr holds the catalogue and wants none of it.
+  // An add without monitoring: Whisparr holds the catalogue and wants none of it.
   it("offers all three secondary actions, and no unmonitor, on a held entity it does not monitor", () => {
     for (const kind of ENTITY_KINDS) {
       const menu = monitorMenu(view({ kind, present: true, monitored: false }), false, null);

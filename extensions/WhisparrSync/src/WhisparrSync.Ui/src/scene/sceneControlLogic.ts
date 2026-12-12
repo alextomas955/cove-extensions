@@ -31,7 +31,7 @@ import {
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NEEDS_AN_ENTRY,
   severalLinksFromTheInstanceSource,
-  STOP_MONITORING_IN_WHISPARR,
+  UNMONITOR_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
@@ -264,7 +264,7 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
     controls: [
       control("add", SCENE_ADD, "add", addReason),
       monitoring
-        ? control("monitor", STOP_MONITORING_IN_WHISPARR, "unmonitor", stateReason.monitor)
+        ? control("monitor", UNMONITOR_IN_WHISPARR, "unmonitor", stateReason.monitor)
         : control("monitor", MONITOR_IN_WHISPARR, "monitor", stateReason.monitor),
       control("search", SCENE_SEARCH, "search", place === "search" ? refused : stateReason.search),
       // One control with two labels, so the tab never shows both.

@@ -233,7 +233,7 @@ is stored as a setting.
 | Control                    | What it does                                                                                                                                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Count what would sync      | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr**, **Of those, with no file recorded** and **Skipped, no StashDB link** (or ThePornDB). Once a count exists it reads **Refresh**. |
-| Also monitor what it syncs | Off each time the page loads. When on, the run also monitors each scene it registers. Monitoring a scene downloads nothing by itself.                                                                  |
+| Also monitor what it syncs | Off each time the page loads. When on, the run also monitors each scene it registers. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.           |
 | Sync library to Whisparr   | Unavailable until every [setup check](#setup-check) passes and a count exists. Asks you to confirm, then runs in the background. Its progress appears in Cove's job list. Nothing is downloaded.       |
 
 [Link the files you already own](./linking.md#starting-the-run-that-finishes-the-job) says when to

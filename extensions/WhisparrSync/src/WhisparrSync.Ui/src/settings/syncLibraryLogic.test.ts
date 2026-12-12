@@ -78,7 +78,7 @@ describe("the confirmation names the figures and the consequence", () => {
 
   it("names what monitoring does, and what it does not do by itself", () => {
     expect(syncConfirmation(LIBRARY, true)).toBe(
-      "Offers 5,898 scenes to Whisparr, skipping 1,648 it can't identify. Each is marked monitored. Monitoring a scene downloads nothing by itself. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
+      "Offers 5,898 scenes to Whisparr, skipping 1,648 it can't identify. Each is marked monitored. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades. Your files are then linked into Whisparr's folders, using no extra disk. Needs its hard links on and renaming off. Registering a scene downloads nothing.",
     );
   });
 

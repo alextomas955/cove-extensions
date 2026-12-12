@@ -19,7 +19,7 @@ import {
   SCENE_SEARCH,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NEEDS_AN_ENTRY,
-  STOP_MONITORING_IN_WHISPARR,
+  UNMONITOR_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
@@ -110,7 +110,7 @@ describe("a scene the instance monitors", () => {
   it("names the unmonitoring half and leaves search and exclude open", () => {
     expect(labels("monitored")).toEqual([
       SCENE_ADD,
-      STOP_MONITORING_IN_WHISPARR,
+      UNMONITOR_IN_WHISPARR,
       SCENE_SEARCH,
       SCENE_EXCLUDE,
     ]);

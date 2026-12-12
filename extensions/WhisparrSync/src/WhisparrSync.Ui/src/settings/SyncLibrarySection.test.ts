@@ -16,11 +16,7 @@ import {
   type SyncPreviewView,
   type WhisparrSyncSettingsView,
 } from "../wire";
-import {
-  ACTION_REFRESH,
-  MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF,
-  RUN_WAS_NOT_STARTED,
-} from "../common/ui/copy";
+import { ACTION_REFRESH, RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
   minutesAgo,
   SYNC_ALREADY_IN_WHISPARR,
@@ -28,6 +24,7 @@ import {
   SYNC_ALSO_MONITOR,
   SYNC_IS_STARTING,
   SYNC_LIBRARY,
+  SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NO_FILE_RECORDED,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
@@ -404,7 +401,7 @@ describe("the monitor choice", () => {
     const choice = screen.getByRole<HTMLButtonElement>("switch", { name: SYNC_ALSO_MONITOR });
     expect(choice.disabled).toBe(false);
     expect(choice.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText(MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF)).toBeDefined();
+    expect(screen.getByText(SYNC_MONITORED_MAY_UPGRADE)).toBeDefined();
   });
 
   test("while a run is in flight it cannot be made, and says which run", async () => {
@@ -507,7 +504,7 @@ describe("the confirmation in front of the run", () => {
     await userEvent.click(syncButton());
 
     expect(confirmDialog().textContent).toContain("Each is marked monitored.");
-    expect(confirmDialog().textContent).toContain(MONITOR_ALL_DOWNLOADS_NOTHING_BY_ITSELF);
+    expect(confirmDialog().textContent).toContain(SYNC_MONITORED_MAY_UPGRADE);
   });
 });
 

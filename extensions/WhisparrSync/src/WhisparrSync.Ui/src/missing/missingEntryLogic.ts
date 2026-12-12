@@ -6,7 +6,7 @@
  * cannot is absent rather than drawn and refused on press.
  */
 import {
-  ADD_TO_WHISPARR_TRACK_ONLY,
+  ADD_TO_WHISPARR_WITHOUT_MONITORING,
   ADD_TO_WHISPARR_TRACKS_ONLY,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   NO_INSTANCE_CONNECTED,
@@ -18,7 +18,7 @@ import type { MissingEntryMode, MissingEntryOffer } from "../wire";
 
 /** What each mode is called, in the order the rows render. */
 const ENTRY_LABEL: Record<MissingEntryMode, string> = {
-  trackOnly: ADD_TO_WHISPARR_TRACK_ONLY,
+  trackOnly: ADD_TO_WHISPARR_WITHOUT_MONITORING,
   monitorNewReleases: SCOPE_FUTURE_SCENES,
   monitorAllScenes: SCOPE_ALL_SCENES,
 };

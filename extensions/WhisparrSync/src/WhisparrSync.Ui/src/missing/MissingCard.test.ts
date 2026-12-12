@@ -211,7 +211,7 @@ test("a search Whisparr took is confirmed beneath the verbs", () => {
   const container = mountCard({}, { action: { ...AT_REST, searchSent: true } });
 
   const stated = within(container).getByText(
-    "Whisparr has the search. What it finds arrives the same way every other import does.",
+    "Whisparr is searching for this scene. What it downloads appears in Cove after the import.",
   );
   expect(stated.className).toContain("text-secondary");
 });
