@@ -133,7 +133,7 @@ public sealed class CallbackOutboundPairTests : IDisposable
                 new CallbackRegistering(
                     gate,
                     _tables.Credentials,
-                    new NotificationPort(instance.Factory.Bound, NullLogger<NotificationPort>.Instance),
+                    new NotificationPort(instance.Factory.Bound, "/api/extensions/" + ExtensionId + "/callback", NullLogger<NotificationPort>.Instance),
                     registrations),
                 TestCt));
     }

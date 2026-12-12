@@ -244,6 +244,7 @@ public sealed class SettingsEndpointTests : IDisposable
                         CoveOrigin + "/api/extensions/" + ExtensionId + "/callback"),
                     ct => global::WhisparrSync.WhisparrSync.RecordSecretPositionAsync(
                         options, gate, position, ct))),
+            "/api/extensions/" + ExtensionId + "/callback",
             NullLogger<NotificationPort>.Instance);
 
     // A connection that has been tested once.

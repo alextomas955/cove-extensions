@@ -333,7 +333,9 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton(new HostLockdownPort(null, null));
         builder.Services.AddSingleton(
             services => new NotificationPort(
-                services.GetRequiredService<WhisparrClientSource>(), NullLogger<NotificationPort>.Instance));
+                services.GetRequiredService<WhisparrClientSource>(),
+                "/api/extensions/" + host.ExtensionId + "/callback",
+                NullLogger<NotificationPort>.Instance));
         builder.Services.AddSingleton(new RegistrationGate());
         var setupHold = new SetupReadingHold(
             (_, _) =>

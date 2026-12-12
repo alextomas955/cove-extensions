@@ -15,6 +15,7 @@ public sealed class RegistrationIdempotencyTests
     private const string ApiKey = "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c";
     private const string Secret = "not-a-real-secret";
     private const string Address = "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback";
+    private const string Route = "/api/extensions/com.alextomas955.whisparrsync/callback";
     private const string MovedAddress =
         "https://media.example.com/cove/api/extensions/com.alextomas955.whisparrsync/callback";
 
@@ -38,7 +39,7 @@ public sealed class RegistrationIdempotencyTests
     {
         var client = ClientAnswering(listBefore: "[]", listAfter: ListHolding(Address));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.Registered, outcome.Status);
@@ -62,7 +63,7 @@ public sealed class RegistrationIdempotencyTests
         var client = ClientAnswering(
             listBefore: ListHolding(Address), listAfter: ListHolding(MovedAddress));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.Registered, outcome.Status);
@@ -95,7 +96,7 @@ public sealed class RegistrationIdempotencyTests
             listBefore: ListHolding(Address, "\"aFieldThisBuildCarries\":\"keep-me\","),
             listAfter: ListHolding(MovedAddress));
 
-        await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        await PortOver(client)
             .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
 
         var update = client.IdAndBodyCalls
@@ -117,7 +118,7 @@ public sealed class RegistrationIdempotencyTests
         client.Answering(
             nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrClient.Json(202, "{}"));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
@@ -142,7 +143,7 @@ public sealed class RegistrationIdempotencyTests
                   "propertyName":"Name"}]
                 """));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
@@ -170,7 +171,7 @@ public sealed class RegistrationIdempotencyTests
                 new JsonObject { ["message"] = message, ["description"] = "a stack trace" }
                     .ToJsonString()));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
@@ -189,7 +190,7 @@ public sealed class RegistrationIdempotencyTests
                 500, new JsonObject { ["message"] = "Connection refused (media.example.com:443)" }
                     .ToJsonString()));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
@@ -211,7 +212,7 @@ public sealed class RegistrationIdempotencyTests
             RecordingWhisparrClient.Json(502, "<html><body>Bad Gateway</body></html>"));
         var log = new CapturingLogger<NotificationPort>();
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), log)
+        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), Route, log)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
@@ -223,7 +224,7 @@ public sealed class RegistrationIdempotencyTests
     {
         var client = ClientAnswering(listBefore: "[]", listAfter: ListHolding(Address));
 
-        await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        await PortOver(client)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
         var body = client.IdAndBodyCalls
@@ -249,7 +250,7 @@ public sealed class RegistrationIdempotencyTests
     {
         var client = ClientAnswering(listBefore: "[]", listAfter: ListHolding(Address));
 
-        await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        await PortOver(client)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
         var body = (JsonObject)client.IdAndBodyCalls
@@ -275,7 +276,7 @@ public sealed class RegistrationIdempotencyTests
                   "configContract":"AnEchoedContract","onDownload":false,"fields":[]}]
                 """));
 
-        await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        await PortOver(client)
             .RegisterAsync(Bound(client), Address, Secret, TestCt);
 
         var body = client.IdAndBodyCalls
@@ -293,7 +294,7 @@ public sealed class RegistrationIdempotencyTests
         var client = new RecordingWhisparrClient().Answering(
             nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(200, "[]"));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .ReadAsync(Bound(client), TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
@@ -316,7 +317,7 @@ public sealed class RegistrationIdempotencyTests
             nameof(IWhisparrClient.ListNotificationsAsync),
             RecordingWhisparrClient.Json(status, body));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .ReadAsync(binding, TestCt);
 
         Assert.Equal(RegistrationStatus.NotCheckedYet, outcome.Status);
@@ -332,7 +333,7 @@ public sealed class RegistrationIdempotencyTests
             nameof(IWhisparrClient.ListNotificationsAsync),
             RecordingWhisparrClient.Json(200, """[{"id":3,"name":"Somebody Else","fields":[]}]"""));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .ReadAsync(binding, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
@@ -347,11 +348,35 @@ public sealed class RegistrationIdempotencyTests
             nameof(IWhisparrClient.ListNotificationsAsync),
             RecordingWhisparrClient.Json(200, ListHolding(Address)));
 
-        var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), NullLogger<NotificationPort>.Instance)
+        var outcome = await PortOver(client)
             .ReadAsync(binding, TestCt);
 
         Assert.Equal(RegistrationStatus.Registered, outcome.Status);
         Assert.Equal(Address, outcome.StoredAddress);
+    }
+
+    // A webhook added by hand in Whisparr carries the name the person gave it and the secret in its
+    // address.
+    [Fact]
+    public async Task AWebhookAddedByHandIsFoundByItsAddress()
+    {
+        var binding = new WhisparrBinding(Instance, ApiKey);
+        var client = new RecordingWhisparrClient(binding);
+        client.Answering(
+            nameof(IWhisparrClient.ListNotificationsAsync),
+            RecordingWhisparrClient.Json(
+                200,
+                $$"""
+                [{"id":3,"name":"Somebody Else","implementation":"Webhook",
+                  "fields":[{"name":"url","value":"http://other:8080/hook"}]},
+                 {"id":4,"name":"Cove","implementation":"Webhook",
+                  "fields":[{"name":"url","value":"{{Address}}?s=abc"}]}]
+                """));
+
+        var outcome = await PortOver(client).ReadAsync(binding, TestCt);
+
+        Assert.Equal(RegistrationStatus.Registered, outcome.Status);
+        Assert.Equal(Address + "?s=abc", outcome.StoredAddress);
     }
 
     private static RecordingWhisparrClient ClientAnswering(
@@ -371,6 +396,9 @@ public sealed class RegistrationIdempotencyTests
             nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrClient.Json(202, "{}"));
         return client;
     }
+
+    private static NotificationPort PortOver(RecordingWhisparrClient client)
+        => new(TestWhisparrClient.SourceOf(client), Route, NullLogger<NotificationPort>.Instance);
 
     private static WhisparrBinding Bound(RecordingWhisparrClient client) => client.Binding;
 
