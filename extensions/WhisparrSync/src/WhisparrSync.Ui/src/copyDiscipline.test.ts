@@ -162,10 +162,10 @@ describe("the selection count reads at zero, one and many", () => {
 });
 
 describe("the confirmation names what the choice covers and what it costs", () => {
-  it("names one entity at one, what the choice costs, and that it cannot be taken back", () => {
+  it("states no count at one, what the choice costs, and that it cannot be taken back", () => {
     const message = copy.allScenesConfirmation(1, "studio");
 
-    expect(message).toContain("1 entity.");
+    expect(message).not.toContain("This covers");
     expect(message).toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
     expect(message).toContain(copy.ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   });
@@ -181,18 +181,26 @@ describe("the confirmation names what the choice covers and what it costs", () =
   it("names the count at many", () => {
     const message = copy.allScenesConfirmation(12, "studio");
 
-    expect(message).toContain("12 entities.");
+    expect(message).toContain("This covers 12 studios.");
   });
 
   it("names what the search covers and that it takes files in", () => {
-    expect(copy.searchAllMonitoredConfirmation(1)).toContain("1 entity.");
+    expect(copy.searchAllMonitoredConfirmation(1, "studio")).not.toContain("This covers");
 
-    const message = copy.searchAllMonitoredConfirmation(40);
+    const message = copy.searchAllMonitoredConfirmation(40, "performer");
 
-    expect(message).toContain("40 entities.");
+    expect(message).toContain("This covers 40 performers.");
     expect(message).toContain(copy.SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK);
 
     // The search writes no flag, so the scope's consequences must not appear.
     expect(message).not.toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
+  });
+
+  it("states that the narrower scope adds the studios and excludes their older scenes", () => {
+    const message = copy.newReleasesConfirmation(3);
+
+    expect(message).toContain("This covers 3 studios.");
+    expect(message).toContain("Whisparr adds any of these studios it does not have yet");
+    expect(message).toContain(copy.NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES);
   });
 });

@@ -585,7 +585,7 @@ test("All Scenes asks before it sends, and a cancel sends nothing", async () => 
 
   const dialog = screen.getByRole("dialog", { name: SCOPE_ALL_SCENES });
   expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
-  expect(dialog.textContent).toContain("1 entity.");
+  expect(dialog.textContent).not.toContain("This covers");
   expect(dialog.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
   expect(posted()).toEqual([]);
 

@@ -18,10 +18,13 @@ import {
   MENU_MONITOR,
   MENU_UNMONITOR,
   SCENE_SEARCH,
+  sceneExcludeConfirmation,
+  sceneSearchConfirmation,
 } from "../common/ui/copy";
 import {
   chooseForSelection,
   chooseOnceSetUp,
+  confirmChoice,
   selectionRefusalSentence,
 } from "../common/ui/selectionChoice";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
@@ -43,6 +46,12 @@ const ROWS = (
   ] as const
 ).map((row) => ({ ...row, key: row.verb, icon: VERB_GLYPH[row.verb] }));
 
+// Search downloads, and an exclusion is removed one scene at a time, so both are confirmed.
+const CONFIRMATION: Partial<Record<(typeof ROWS)[number]["verb"], (count: number) => string>> = {
+  search: sceneSearchConfirmation,
+  exclude: sceneExcludeConfirmation,
+};
+
 export async function sceneBatchSelected(
   _action: unknown,
   payload: ActionPayload,
@@ -54,6 +63,11 @@ export async function sceneBatchSelected(
   const chosen = await chooseOnceSetUp(ROWS, payload.entityIds.length);
 
   if (chosen === null) {
+    return { cancelled: true };
+  }
+
+  const confirmation = CONFIRMATION[chosen.verb]?.(payload.entityIds.length);
+  if (confirmation !== undefined && !(await confirmChoice(chosen.label, confirmation))) {
     return { cancelled: true };
   }
 

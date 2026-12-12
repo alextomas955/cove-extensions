@@ -36,6 +36,7 @@ const {
   MENU_MONITOR,
   MENU_UNMONITOR,
   SCOPE_ALL_SCENES,
+  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SCOPE_FUTURE_SCENES,
   SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK,
   selectionMenuHeader,
@@ -169,6 +170,7 @@ test("the posted body's keys are camelCase", async () => {
 
   const { running } = await open("studios", [7]);
   await choose(SCOPE_FUTURE_SCENES);
+  await answerDialog(SCOPE_FUTURE_SCENES);
   await running;
 
   const [posted] = posts();
@@ -233,6 +235,7 @@ test("a selection over the bound is refused in this product's own sentence and r
 
   const { running } = await open("studios", [7, 8]);
   await choose(SCOPE_FUTURE_SCENES);
+  await answerDialog(SCOPE_FUTURE_SCENES);
 
   expect(await screen.findByText(bulkSelectionIsOverTheBoundSentence(1000))).toBeTruthy();
   expect(labels()).toEqual([BULK_CLOSE]);
@@ -247,6 +250,7 @@ test("no part of the refusal body reaches the sentence the reader is shown", asy
 
   const { running } = await open("studios", [7]);
   await choose(SCOPE_FUTURE_SCENES);
+  await answerDialog(SCOPE_FUTURE_SCENES);
 
   await screen.findByText(RUN_WAS_NOT_STARTED);
   const shown = document.body.textContent;
@@ -264,28 +268,58 @@ test("any other refusal of the whole gesture returns the cancelled result", asyn
 
   const { running } = await open("studios", [7]);
   await choose(SCOPE_FUTURE_SCENES);
+  await answerDialog(SCOPE_FUTURE_SCENES);
   await choose(BULK_CLOSE);
 
   await expect(running).resolves.toEqual({ cancelled: true });
 });
 
-test("a selection the route accepts returns the success result and opens no second overlay", async () => {
+test("a selection the route accepts returns the success result and opens no further overlay", async () => {
   answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
   await choose(SCOPE_FUTURE_SCENES);
+  await answerDialog(SCOPE_FUTURE_SCENES);
 
   await expect(running).resolves.toEqual({});
   expect(document.body.textContent).toBe("");
 });
 
+test("choosing new releases only over studios posts nothing until the confirmation is answered", async () => {
+  answerSetup(SETUP_READY);
+
+  const { running } = await open("studios", [7, 8]);
+  await choose(SCOPE_FUTURE_SCENES);
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("This covers 2 studios.");
+  expect(dialog.textContent).toContain(NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES);
+  expect(posts()).toEqual([]);
+
+  await answerDialog(SCOPE_FUTURE_SCENES);
+  await running;
+  expect(posts().map((call) => call.body)).toEqual([
+    { entityType: "studios", verb: "monitor", scope: "futureScenes", entityIds: [7, 8] },
+  ]);
+});
+
 // Only a studio has a narrower scope to go back to, so only its confirmation names one.
 test.each([
-  { entityType: "studios", row: SCOPE_ALL_SCENES, namesTheScope: true },
-  { entityType: "performers", row: MENU_MONITOR, namesTheScope: false },
+  {
+    entityType: "studios",
+    row: SCOPE_ALL_SCENES,
+    covers: "This covers 2 studios.",
+    namesTheScope: true,
+  },
+  {
+    entityType: "performers",
+    row: MENU_MONITOR,
+    covers: "This covers 2 performers.",
+    namesTheScope: false,
+  },
 ])(
   "choosing $row over $entityType posts nothing until the confirmation is answered",
-  async ({ entityType, row, namesTheScope }) => {
+  async ({ entityType, row, covers, namesTheScope }) => {
     answerSetup(SETUP_READY);
 
     const { running } = await open(entityType, [7, 8]);
@@ -293,7 +327,7 @@ test.each([
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
-    expect(dialog.textContent).toContain("This covers 2 entities.");
+    expect(dialog.textContent).toContain(covers);
     expect(dialog.textContent.includes(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE)).toBe(
       namesTheScope,
     );
@@ -325,7 +359,7 @@ test("choosing the search posts nothing until the confirmation is answered", asy
   expect((await screen.findByRole("dialog")).textContent).toContain(
     SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK,
   );
-  expect(document.body.textContent).toContain("This covers 2 entities.");
+  expect(document.body.textContent).toContain("This covers 2 studios.");
   expect(posts()).toEqual([]);
 
   await answerDialog(ACTION_SEARCH_ALL_MONITORED);

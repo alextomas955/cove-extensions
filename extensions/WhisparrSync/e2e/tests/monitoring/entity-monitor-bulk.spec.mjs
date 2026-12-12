@@ -230,6 +230,10 @@ test("both bulk buttons appear in the real host, one gesture monitors two real s
   await chooserPanel(page, SEEDED_STUDIOS)
     .getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true })
     .click({ timeout: ROW_BUDGET_MS });
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: SCOPE_FUTURE_SCENES, exact: true })
+    .click({ timeout: ROW_BUDGET_MS });
   const response = await enqueued;
   expect(
     response.status(),
