@@ -104,7 +104,7 @@ after you register a studio usually records less than it linked.
 
 Files of a scene Whisparr holds no entry for are not handed over, and the run says: _Some files were
 not handed to Whisparr: it holds no entry for the scenes they belong to._ That is usually a scene
-the scope you chose leaves out, such as an older scene under **New releases only**. Cove does not add
+the scope you chose leaves out, such as an older scene under **Monitor new releases**. Cove does not add
 the scene, so your choice stands.
 
 Files whose scene Cove cannot name to Whisparr are not handed over either. Where none of a studio's

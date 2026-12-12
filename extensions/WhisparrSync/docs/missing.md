@@ -43,8 +43,8 @@ until you select a row, and leaving the panel sends nothing.
 | Row                        | What Whisparr does with the entity                                          |
 | -------------------------- | --------------------------------------------------------------------------- |
 | **Add without monitoring** | Lists its scenes and wants none of them. Nothing is searched or downloaded. |
-| **New releases only**      | Monitors it, and excludes every scene released before now, for good.        |
-| **All scenes**             | Monitors it, and adds and monitors older scenes as well as new ones.        |
+| **Monitor new releases**   | Monitors it, and excludes every scene released before now, for good.        |
+| **Monitor all scenes**     | Monitors it, and adds and monitors older scenes as well as new ones.        |
 
 Every row registers the entity on the Whisparr root folder for the library folder that holds most of
 its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
@@ -52,13 +52,14 @@ agreed Whisparr folder for that library folder, the panel says _Cove doesn't kno
 keeps this folder. Settle it on the settings page._ and nothing is sent.
 
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
-three. A performer gets **Add without monitoring** and **All scenes**, because Whisparr Sync offers no
+three. A performer gets **Add without monitoring** and **Monitor all scenes**, because Whisparr Sync offers no
 new-releases scope for a performer.
 
-**All scenes asks you to confirm.** The confirmation says that Whisparr monitors every scene it lists
-that you do not own and adds older scenes it has not excluded, which spends indexer traffic and
-disk. For a studio it also says that narrowing the scope back later does
-not undo it. Cancel and nothing is sent.
+**Monitor all scenes asks you to confirm.** The confirmation says that Whisparr monitors every scene
+it lists that you do not own and adds older scenes it has not excluded, which spends indexer traffic
+and disk. It says that older scenes rarely appear in Whisparr's RSS feeds, so they usually need
+**Search all monitored**. For a studio it also says that narrowing the scope back later does not
+undo it. Cancel and nothing is sent.
 
 After **Add without monitoring** you monitor what you choose, one scene at a time or as a selection. The two
 monitor rows do the same thing as the Whisparr button beside the entity's name; see
@@ -93,9 +94,9 @@ of the same catalogue.
 Select **Refresh** to see the list grow. The line goes once Whisparr lists as many scenes as your
 source counts, and the tab is then listing the whole catalogue.
 
-A studio added for **New releases only** never catches up. As Whisparr reads the catalogue, it
+A studio added with **Monitor new releases** never catches up. As Whisparr reads the catalogue, it
 excludes every scene the studio released before that date, so the tab lists only what came out
-since, and shows no progress line. Choosing **New releases only** for a studio Whisparr already lists
+since, and shows no progress line. Choosing **Monitor new releases** for a studio Whisparr already lists
 removes none of the scenes it holds. See [A studio](./monitoring.md#a-studio).
 
 ## What each card says

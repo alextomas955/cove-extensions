@@ -71,11 +71,22 @@ function rows(): HTMLButtonElement[] {
 }
 
 test("every row carries a menu role, and the scope pair carries the radio role and its state", () => {
-  render(<Harness menu={monitorMenu(viewOf({}), false, null)} />);
+  render(
+    <Harness menu={monitorMenu(viewOf({ monitored: true, scope: "futureScenes" }), false, null)} />,
+  );
 
   const radios = screen.getAllByRole("menuitemradio");
-  expect(rows()).toEqual(radios);
+  expect(rows().slice(0, 2)).toEqual(radios);
   expect(radios.map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+});
+
+// Nothing is monitored yet, so a marked row would claim a scope Whisparr does not hold.
+test("marks no radio on an entity Whisparr does not monitor", () => {
+  render(<Harness menu={monitorMenu(viewOf({}), false, null)} />);
+
+  expect(
+    screen.getAllByRole("menuitemradio").map((row) => row.getAttribute("aria-checked")),
+  ).toEqual(["false", "false"]);
 });
 
 test("marks no radio at all when the read reported no scope", () => {
@@ -103,12 +114,10 @@ test("the panel leaves the page's own container, which clips what it holds", () 
   expect(panel.parentElement?.classList.contains("fixed")).toBe(true);
 });
 
-test("the first scope option is Future Scenes and it is the one taken", () => {
+test("the first scope option is the narrower one", () => {
   render(<Harness menu={monitorMenu(viewOf({}), false, null)} />);
 
-  expect(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, checked: true })).toBe(
-    rows()[0],
-  );
+  expect(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES })).toBe(rows()[0]);
   expect(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES })).toBe(rows()[1]);
 });
 
