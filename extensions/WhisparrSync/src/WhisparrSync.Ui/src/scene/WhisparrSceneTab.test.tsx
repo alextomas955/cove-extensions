@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { createSetupQueryClient, setupFailing } from "../common/lib/testSetup";
+import { answerSetup, createSetupQueryClient, setupFailing } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import type { SceneActionResult, SceneDetailView } from "../wire";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";
@@ -150,12 +150,33 @@ test.each([
   expect(labels()).toEqual([]);
 });
 
-test("a failed first read says so rather than drawing an empty scene", async () => {
+test("a failed first read says so rather than drawing an empty scene, and reads again on Try again", async () => {
   onRoute("GET", "scene/1", () => Promise.reject(new Error("nothing answered")));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
 
   expect(await screen.findByText(copy.WHISPARR_STATUS_COULD_NOT_BE_READ)).toBeTruthy();
   expect(screen.queryByText(copy.SCENE_HEADER_WHISPARR)).toBeNull();
+
+  onRoute("GET", "scene/1", view());
+  await userEvent.setup().click(control("Try again"));
+
+  expect(await screen.findByText(copy.SCENE_HEADER_WHISPARR)).toBeTruthy();
+});
+
+test("a read that did not reach Whisparr offers Try again, which reads the scene and the setup again", async () => {
+  answerSetup();
+  onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr", state: "statusUnknown" }));
+  render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
+  await screen.findByRole("note");
+  expect(screen.getByText("Couldn't reach Whisparr, so no card can show a status.")).toBeTruthy();
+
+  onRoute("GET", "scene/1", view());
+  await userEvent.setup().click(control("Try again"));
+
+  expect(await screen.findByText(copy.SCENE_HEADER_WHISPARR)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(callsTo("GET", "scene/1")).toHaveLength(2);
+  expect(callsTo("GET", "setup")).toHaveLength(1);
 });
 
 test("a verb holds every control until it is answered, then the scene is read back", async () => {
