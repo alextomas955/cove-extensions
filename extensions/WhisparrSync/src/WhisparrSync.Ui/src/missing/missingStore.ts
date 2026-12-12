@@ -6,6 +6,7 @@
  * to another entity paints nothing.
  */
 import type { MissingPageView, MissingSceneActionResult, WhisparrEntityKind } from "../wire";
+import { watchArrival, type ArrivalWatch } from "./missingIngestLogic";
 import type { MissingRun } from "./missingRunLogic";
 import { CARD_ACTION_AT_REST, type CardActionState, type CardVerb } from "./missingCardLogic";
 import { SELECTION_AT_REST, type SelectionOutcome } from "./missingSelectionLogic";
@@ -33,12 +34,15 @@ export interface MissingPresses {
    * milliseconds and the run it enqueued goes on for as long as it takes.
    */
   readonly running: MissingRun | null;
+  /** How Whisparr's count of the entity's scenes moved over the reads that landed, or null before one. */
+  readonly arrival: ArrivalWatch | null;
 }
 
 const NO_PRESSES: MissingPresses = {
   cardActions: {},
   bulk: SELECTION_AT_REST,
   running: null,
+  arrival: null,
 };
 
 export interface MissingStore {
@@ -112,6 +116,7 @@ export function createMissingStore(): MissingStore {
 
         // Pruned with the per-scene state: a selection does not survive the page it was made on.
         bulk: SELECTION_AT_REST,
+        arrival: watchArrival(state.arrival, landedPage.instanceCatalogueCount),
       });
     },
 

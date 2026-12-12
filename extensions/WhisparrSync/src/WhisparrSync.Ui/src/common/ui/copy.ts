@@ -309,13 +309,20 @@ export const PROVIDER_UNREACHABLE =
 /** A missing-check that succeeded and found nothing missing. Only for a check that did succeed. */
 export const NOTHING_MISSING = "You own every scene {provider} lists for {entity}.";
 
+/** Nothing missing from a list Whisparr has stopped adding to short of the provider's count. */
+export const NOTHING_WHISPARR_LISTS_IS_MISSING = "You own every scene Whisparr lists for {entity}.";
+
+/** An empty list for an entity the provider counts no scenes for. */
+export const SOURCE_LISTS_NO_SCENES =
+  "{provider} lists no scenes for {entity}. The {provider} link on {entity} may be wrong.";
+
 /** An empty list while Whisparr still lists fewer scenes than the provider counts. */
 export const SCENES_STILL_ARRIVING =
   "Whisparr is still adding the scenes {provider} lists for {entity}. Refresh in a while.";
 
 /** An empty list for an entity Whisparr follows for new releases only. */
 export const ONLY_NEW_RELEASES_FOLLOWED =
-  "Whisparr follows only new releases for {entity}, so it excludes the older scenes {provider} lists.";
+  "Whisparr follows only new releases for {entity}, so it excludes the older scenes {provider} lists. To get them, switch {entity} to All scenes. Then remove those scenes in Whisparr under Settings → Import Lists → Import List Exclusions, and refresh.";
 
 /** Cove names no metadata source, so there is nothing to read a catalogue from. */
 export const NO_METADATA_PROVIDER_CONFIGURED =
@@ -546,6 +553,16 @@ export function groupThousands(n: number): string {
  */
 export function catalogueStillArriving(listed: number, counted: number): string {
   return `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} so far.`;
+}
+
+/**
+ * What the tab states once Whisparr has stopped adding scenes short of the source's count.
+ *
+ * @param listed how many scenes Whisparr lists for the entity
+ * @param counted how many the metadata source counts in the same catalogue
+ */
+export function catalogueStoppedShort(listed: number, counted: number): string {
+  return `Whisparr lists ${groupThousands(listed)} of about ${groupThousands(counted)}. Scenes on its Import List Exclusions are not listed.`;
 }
 
 /** How many scenes are ticked. */

@@ -19,6 +19,7 @@ import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegion
 import type { MissingPageView, MonitorScope } from "../wire";
 import type { MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
+import type { ArrivalWatch } from "./missingIngestLogic";
 import { runCovers, type MissingRun } from "./missingRunLogic";
 import type { CardActionState } from "./missingCardLogic";
 import {
@@ -44,6 +45,7 @@ interface MissingGridSurroundings {
   readonly filtersActive: boolean;
   readonly searchActive: boolean;
   readonly scope: MonitorScope | null | undefined;
+  readonly arrival: ArrivalWatch | null;
   readonly onRefresh: (() => void) | null;
   readonly onClearFilters: (() => void) | null;
   readonly onClearSearch: (() => void) | null;

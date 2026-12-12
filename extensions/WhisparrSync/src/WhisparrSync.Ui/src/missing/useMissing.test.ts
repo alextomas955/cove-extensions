@@ -36,7 +36,10 @@ beforeEach(() => {
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, { state: "monitored", refusal: "none" });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function mount(coveId = 42, page = 1) {
   const client = createTestQueryClient();
@@ -130,6 +133,46 @@ test("a refused monitor-all keeps its reason instead of going back to rest", asy
   await waitFor(() => {
     expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "notStarted" });
   });
+});
+
+// A landed read puts the selection's outcome back at rest, so a read on the interval would wipe a
+// refusal before the reader has read it.
+test("a refusal the selection states holds back the reads Whisparr's arriving scenes start", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onRoute("GET", "entity/studio/42/monitoring", {
+    kind: "studio",
+    present: true,
+    monitored: true,
+    refusal: "none",
+    scope: "allScenes",
+  });
+  onRoute(
+    "GET",
+    MISSING,
+    missingPage({
+      cards: [missingCard({ providerSceneId: FIRST_SCENE })],
+      catalogueSize: 1,
+      instanceCatalogueCount: 340,
+      providerCatalogueCount: 1205,
+    }),
+  );
+  onRoute("POST", `${MISSING}/monitor-all`, { jobId: null, refusal: "noInstanceConnected" });
+  const { result } = await mounted();
+  await waitFor(() => {
+    expect(result.current.state.scope).toBe("allScenes");
+  });
+
+  act(() => {
+    result.current.monitorAll();
+  });
+  await waitFor(() => {
+    expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "notStarted" });
+  });
+  const reads = callsTo("GET", MISSING).length;
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+  expect(callsTo("GET", MISSING)).toHaveLength(reads);
+  expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "notStarted" });
 });
 
 // The control on the case above: a press that named a job is still waiting, so a state left at
