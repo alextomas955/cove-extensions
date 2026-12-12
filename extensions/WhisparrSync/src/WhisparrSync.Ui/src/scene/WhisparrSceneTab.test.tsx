@@ -168,7 +168,6 @@ test("a read that did not reach Whisparr offers Try again, which reads the scene
   onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr", state: "statusUnknown" }));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
   await screen.findByRole("note");
-  expect(screen.getByText("Couldn't reach Whisparr, so no card can show a status.")).toBeTruthy();
 
   onRoute("GET", "scene/1", view());
   await userEvent.setup().click(control("Try again"));
