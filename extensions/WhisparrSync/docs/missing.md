@@ -111,7 +111,10 @@ To get the older scenes of a studio that shows nothing under **New releases only
 1. Beside the studio's name, switch the studio to **All scenes**.
 2. In Whisparr, go to **Settings** → **Import Lists** → **Import List Exclusions** and remove the
    studio's scenes.
-3. On the tab, select **Refresh**.
+3. In Whisparr, open the studio and select **Refresh & Scan**. Whisparr then reads the studio's
+   catalogue again and adds the older scenes. Without this step it adds them only at its next daily
+   refresh.
+4. Back on the tab, select **Refresh**.
 
 ## What each card says
 

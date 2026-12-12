@@ -322,7 +322,7 @@ export const SCENES_STILL_ARRIVING =
 
 /** An empty list for an entity Whisparr follows for new releases only. */
 export const ONLY_NEW_RELEASES_FOLLOWED =
-  "Whisparr follows only new releases for {entity}, so it excludes the older scenes {provider} lists. To get them, switch {entity} to All scenes. Then remove those scenes in Whisparr under Settings → Import Lists → Import List Exclusions, and refresh.";
+  "Whisparr follows only new releases for {entity}, so it excludes the older scenes {provider} lists. To get them, switch {entity} to All scenes. Then, in Whisparr, remove those scenes under Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.";
 
 /** Cove names no metadata source, so there is nothing to read a catalogue from. */
 export const NO_METADATA_PROVIDER_CONFIGURED =
