@@ -23,6 +23,7 @@ function situation(over: Partial<MissingGridSituation> = {}): MissingGridSituati
     filtersActive: false,
     searchActive: false,
     scope: "allScenes",
+    arrival: null,
     ...over,
   };
 }
@@ -51,6 +52,33 @@ describe("every situation the grid cannot show cards in says which one it is", (
     const kind = deriveGridState(situation({ view: justMonitored }));
 
     expect(kind).toBe("scenesStillArriving");
+  });
+
+  it("says the reader owns what Whisparr lists, not what the source lists, once Whisparr stopped short", () => {
+    const stoppedShort = {
+      ...pageOf([], "none"),
+      instanceCatalogueCount: 40,
+      providerCatalogueCount: 41,
+    };
+
+    const kind = deriveGridState(
+      situation({ view: stoppedShort, arrival: { listed: 40, unchangedReads: 8 } }),
+    );
+
+    expect(kind).toBe("nothingWhisparrListsIsMissing");
+  });
+
+  it("says the source lists no scenes, not that the reader owns them all, when it counts none", () => {
+    const wrongLink = {
+      ...pageOf([], "none"),
+      instanceCatalogueCount: 0,
+      providerCatalogueCount: 0,
+    };
+
+    expect(deriveGridState(situation({ view: wrongLink }))).toBe("sourceListsNoScenes");
+    expect(deriveGridState(situation({ view: wrongLink, scope: "futureScenes" }))).toBe(
+      "sourceListsNoScenes",
+    );
   });
 
   it("says only new releases are followed, not that scenes are still arriving, under that scope", () => {

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
   catalogueStillArriving,
+  catalogueStoppedShort,
   MISSING_PAGES,
   MONITORING_COULD_NOT_BE_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
@@ -19,7 +20,7 @@ import {
   THE_METADATA_SOURCE,
   WHISPARR_HOLDS_NO_ADD_DEFAULTS,
 } from "../common/ui/copy";
-import { scenesStillArriving } from "./missingIngestLogic";
+import { catalogueGap } from "./missingIngestLogic";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { missingEntryChoice, type MissingEntryChoice } from "./missingEntryLogic";
 import { fillNames } from "./missingStatesLogic";
@@ -101,7 +102,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // The ticks are dropped once the run has finished, not when it starts: while it is under way the
   // cards it covers say so, and a reader who could not see which ones were picked would have no
   // idea what the run was working through.
-  const stillArriving = page === null ? null : scenesStillArriving(page, state.scope);
+  const gap = page === null ? null : catalogueGap(page, state.scope, state.arrival);
 
   // The last page's only scene left the list, or the address named a page the list no longer has.
   const lastPageInstead =
@@ -135,10 +136,12 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         </div>
       )}
       {/* Under the bar carrying the range, because it qualifies that figure: the list is short
-          while Whisparr is still reading the entity's catalogue in. */}
-      {stillArriving === null ? null : (
+          while Whisparr is still reading the entity's catalogue in, or for good once it stopped. */}
+      {gap === null ? null : (
         <p role="status" aria-live="polite" className="mb-3 text-xs text-muted">
-          {catalogueStillArriving(stillArriving.listed, stillArriving.counted)}
+          {gap.settled
+            ? catalogueStoppedShort(gap.listed, gap.counted)
+            : catalogueStillArriving(gap.listed, gap.counted)}
         </p>
       )}
       <MissingSelectionBar
@@ -164,6 +167,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           filtersActive: Object.keys(view.filters).length > 0,
           searchActive: view.q !== "",
           scope: state.scope,
+          arrival: state.arrival,
           onRefresh: refresh,
           add: {
             onAdd: () => {

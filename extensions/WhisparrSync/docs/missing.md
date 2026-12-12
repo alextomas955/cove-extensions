@@ -92,13 +92,26 @@ so the list is short to begin with. While that runs, a line under the bar says h
 such as **Whisparr has 340 of about 1,205 so far.** The second figure is your metadata source's own count
 of the same catalogue.
 
-Select **Refresh** to see the list grow. The line goes once Whisparr lists as many scenes as your
-source counts, and the tab is then listing the whole catalogue.
+The tab reads the list again every 15 seconds while it grows, so you do not need to select
+**Refresh**. The line goes once Whisparr lists as many scenes as your source counts, and the tab is
+then listing the whole catalogue.
+
+Whisparr never adds a scene on its Import List Exclusions, so its count can stop short of your
+source's. When the count has not changed for two minutes, the tab stops reading and the line
+changes, such as **Whisparr lists 1,204 of about 1,205. Scenes on its Import List Exclusions are
+not listed.** Select **Refresh** to read the list again later.
 
 A studio added with **Monitor new releases** never catches up. As Whisparr reads the catalogue, it
 excludes every scene the studio released before that date, so the tab lists only what came out
 since, and shows no progress line. Choosing **Monitor new releases** for a studio Whisparr already lists
 removes none of the scenes it holds. See [A studio](./monitoring.md#a-studio).
+
+To get the older scenes of a studio that shows nothing under **New releases only**:
+
+1. Beside the studio's name, switch the studio to **All scenes**.
+2. In Whisparr, go to **Settings** → **Import Lists** → **Import List Exclusions** and remove the
+   studio's scenes.
+3. On the tab, select **Refresh**.
 
 ## What each card says
 
@@ -279,6 +292,8 @@ tab names the source your Whisparr uses, and a performer page says "this perform
 | No StashDB id for this studio. Identify it in Cove first.                                                        | Give the studio an id from the source your Whisparr uses, on its page in Cove. An exact name match is tried as well. |
 | No titles match that search.                                                                                     | Clear the search.                                                                                                    |
 | No scenes match these filters. Clear them to see the whole catalogue.                                            | Clear the filters.                                                                                                   |
+| StashDB lists no scenes for this studio. The StashDB link on this studio may be wrong.                           | Check the studio's StashDB id on its page in Cove and correct it. Then press **Refresh**.                            |
+| You own every scene Whisparr lists for this studio.                                                              | Nothing. Whisparr lists fewer scenes than StashDB counts, and the line under the bar says why.                       |
 | You own every scene StashDB lists for this studio.                                                               | Nothing.                                                                                                             |
 
 ## Hide a scene for good

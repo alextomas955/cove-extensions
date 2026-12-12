@@ -26,6 +26,7 @@ describe("createMissingStore", () => {
       cardActions: {},
       bulk: { kind: "atRest" },
       running: null,
+      arrival: null,
     });
   });
 

@@ -2,7 +2,7 @@
 // A DOM is needed because what is under test is whether the notice reaches the screen, which the
 // pure module cannot show.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
@@ -39,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   window.history.replaceState({}, "", "/");
 });
 
@@ -86,7 +87,12 @@ test("states both figures while Whisparr lists fewer than the source counts", as
 // The server holds the instance's list between page reads. Refresh is the read that asks for it
 // again, so the server answers it with the list as it has grown since.
 test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
-  const arriving = { catalogueSize: 12, rangeFrom: 1, rangeTo: 12, providerCatalogueCount: 1205 };
+  const arriving = {
+    catalogueSize: 12,
+    rangeFrom: 1,
+    rangeTo: 12,
+    providerCatalogueCount: 1205,
+  };
   tabOver(missingPage({ ...arriving, instanceCatalogueCount: 340 }));
   onRoute("GET", "entity/studio/7/missing", (call) =>
     jsonResponse(
@@ -110,7 +116,12 @@ test("Refresh reads the setup and the entity's monitoring again", async () => {
     missingPage(),
     "allScenes",
     "/studios/7",
-    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
+    setupFailing({
+      kind: "connection",
+      subject: null,
+      reason: "unreachable",
+      agreement: null,
+    }),
   );
   answerSetup(SETUP_READY);
   await waitFor(() => {
@@ -129,17 +140,81 @@ test("Refresh reads the setup and the entity's monitoring again", async () => {
   expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
 });
 
+// The real clock keeps running, so a scripted reply still settles while the interval is faked.
+function fakeClock(): void {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+}
+
+async function advance(ms: number): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+const MISSING = "entity/studio/7/missing";
+const ARRIVING = {
+  catalogueSize: 12,
+  rangeFrom: 1,
+  rangeTo: 12,
+  providerCatalogueCount: 1205,
+};
+
+test("reads the list again on its own, from the instance, while Whisparr is still adding scenes", async () => {
+  fakeClock();
+  tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340 }));
+  onRoute("GET", MISSING, (call) =>
+    jsonResponse(
+      missingPage({
+        ...ARRIVING,
+        instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
+      }),
+    ),
+  );
+  expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+
+  await advance(15_000);
+
+  expect(await screen.findByText(copy.catalogueStillArriving(600, 1205))).toBeDefined();
+});
+
+// One exclusion in Whisparr keeps its list short of the source's count for good, so a count that
+// stops moving is taken as final rather than as scenes still to come.
+test("stops reading once the count stops moving, and says excluded scenes are not listed", async () => {
+  fakeClock();
+  tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 1204 }));
+  expect(await screen.findByText(copy.catalogueStillArriving(1204, 1205))).toBeDefined();
+
+  for (let read = 0; read < 8; read++) await advance(15_000);
+
+  expect(
+    await screen.findByText(
+      "Whisparr lists 1,204 of about 1,205. Scenes on its Import List Exclusions are not listed.",
+    ),
+  ).toBeDefined();
+  const reads = callsTo("GET", MISSING).length;
+  await advance(60_000);
+  expect(callsTo("GET", MISSING)).toHaveLength(reads);
+});
+
 // Whisparr excludes every scene a new-releases-only studio released before its date, so its list
 // stays short of the source's count for good.
-test("says only new releases are followed, and claims no catch-up, under Monitor new releases", async () => {
+test("says only new releases are followed and how to get the older scenes, under Monitor new releases", async () => {
   tabOver(missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 3806 }), "futureScenes");
 
   expect(
     await screen.findByText(
-      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists.",
+      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists. To get them, switch this studio to All scenes. Then remove those scenes in Whisparr under Settings → Import Lists → Import List Exclusions, and refresh.",
     ),
   ).toBeDefined();
   expect(screen.queryByText(copy.catalogueStillArriving(0, 3806))).toBeNull();
+});
+
+test("says the source lists no scenes, rather than that every scene is owned, when it counts none", async () => {
+  tabOver(missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 0 }));
+
+  expect(
+    await screen.findByText(
+      "a source lists no scenes for this studio. The a source link on this studio may be wrong.",
+    ),
+  ).toBeDefined();
 });
 
 // Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
@@ -155,7 +230,12 @@ test("says every scene is owned when a studio has nothing missing", async () => 
 const CARD = missingCard();
 
 test("a Refresh that fails keeps the cards on screen and says they are the last ones read", async () => {
-  const onePage = missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 });
+  const onePage = missingPage({
+    cards: [CARD],
+    catalogueSize: 1,
+    rangeFrom: 1,
+    rangeTo: 1,
+  });
   tabOver(onePage);
   onRoute("GET", "entity/studio/7/missing", (call) =>
     call.query.get("fresh") === "true" ? jsonResponse(null, 500) : jsonResponse(onePage),
@@ -212,7 +292,12 @@ test("an address past the end of the list opens the last page", async () => {
     jsonResponse(
       call.query.get("page") === "7"
         ? missingPage({ catalogueSize: 6, lastPage: 1 })
-        : missingPage({ cards: [CARD], catalogueSize: 6, lastPage: 1, rangeTo: 1 }),
+        : missingPage({
+            cards: [CARD],
+            catalogueSize: 6,
+            lastPage: 1,
+            rangeTo: 1,
+          }),
     ),
   );
 
@@ -246,7 +331,12 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
     agreement: "nothingResolved",
   });
   tabOver(
-    missingPage({ cards: [missingCard()], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }),
+    missingPage({
+      cards: [missingCard()],
+      catalogueSize: 1,
+      rangeFrom: 1,
+      rangeTo: 1,
+    }),
     "allScenes",
     "/studios/7",
     failing,
@@ -260,7 +350,8 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
   });
   expect(monitor.disabled).toBe(true);
   expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: `${copy.MISSING_MONITOR_ALL} ${reason}` })
-      .disabled,
+    screen.getByRole<HTMLButtonElement>("button", {
+      name: `${copy.MISSING_MONITOR_ALL} ${reason}`,
+    }).disabled,
   ).toBe(true);
 });

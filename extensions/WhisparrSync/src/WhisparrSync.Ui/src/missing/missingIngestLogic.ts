@@ -1,19 +1,58 @@
 /**
  * Whether Whisparr is still building the entity's catalogue, read from the two figures the page
- * carries.
+ * carries and from how the first of them moved over the reads so far.
  *
  * Whisparr adds an entity's scenes over the minutes after it is told about the entity, so until
  * that finishes it lists fewer than the metadata source counts and the tab's list is short without
- * saying so.
+ * saying so. Whisparr never adds a scene on its Import List Exclusions, so the list can also stay
+ * short for good. Neither figure tells the two apart, so a count that stops moving is read as
+ * Whisparr having finished.
  */
 import type { MonitorScope } from "../wire";
 
-/** The two figures the sentence names, once there is something to say. */
-export interface ScenesStillArriving {
+/** How often the tab reads the page again while Whisparr may still be adding scenes. */
+export const ARRIVAL_REREAD_MS = 15_000;
+
+/**
+ * How many reads in a row must answer the same count before Whisparr is taken to have finished.
+ *
+ * Whisparr reads the entity's whole scene list from its source before it adds the first one, so a
+ * count can sit still for a minute or more and then jump.
+ */
+export const READS_TO_SETTLE = 8;
+
+/** What the reads so far say about how Whisparr's count moved. */
+export interface ArrivalWatch {
+  /** How many scenes the last read said Whisparr lists. */
+  readonly listed: number;
+  /** How many reads since the first one to answer `listed` answered it too. */
+  readonly unchangedReads: number;
+}
+
+/** The watch after a read answered `listed`. Null is the watch before any read. */
+export function watchArrival(watch: ArrivalWatch | null, listed: number): ArrivalWatch {
+  return watch !== null && watch.listed === listed
+    ? { listed, unchangedReads: watch.unchangedReads + 1 }
+    : { listed, unchangedReads: 0 };
+}
+
+/** The two figures the tab states while Whisparr lists fewer scenes than the source counts. */
+export interface CatalogueGap {
   /** How many scenes Whisparr lists for the entity. */
   readonly listed: number;
   /** How many the metadata source counts in the same catalogue. */
   readonly counted: number;
+  /**
+   * Whisparr's count stopped moving, so the gap is scenes it will not list rather than scenes still
+   * on their way. Never true at zero: Whisparr excluding every scene is far less likely than an
+   * add that has not started yet.
+   */
+  readonly settled: boolean;
+}
+
+interface CatalogueFigures {
+  readonly instanceCatalogueCount: number;
+  readonly providerCatalogueCount: number | null;
 }
 
 /**
@@ -27,16 +66,29 @@ export interface ScenesStillArriving {
  *
  * @param view the page's own counts of the whole catalogue, before any subtraction or narrowing
  * @param scope the entity's monitor scope; null where it has none, undefined before it is read
+ * @param watch how the count moved over the reads so far
  */
-export function scenesStillArriving(
-  view: {
-    instanceCatalogueCount: number;
-    providerCatalogueCount: number | null;
-  },
+export function catalogueGap(
+  view: CatalogueFigures,
   scope: MonitorScope | null | undefined,
-): ScenesStillArriving | null {
+  watch: ArrivalWatch | null,
+): CatalogueGap | null {
   const counted = view.providerCatalogueCount;
   if (scope === undefined || scope === "futureScenes") return null;
   if (counted === null || view.instanceCatalogueCount >= counted) return null;
-  return { listed: view.instanceCatalogueCount, counted };
+  const listed = view.instanceCatalogueCount;
+  return { listed, counted, settled: listed > 0 && countHasSettled(watch) };
+}
+
+/** Whether the page is worth reading again on its own: a gap is open and the count still moves. */
+export function keepsRereading(
+  view: CatalogueFigures,
+  scope: MonitorScope | null | undefined,
+  watch: ArrivalWatch | null,
+): boolean {
+  return catalogueGap(view, scope, watch) !== null && !countHasSettled(watch);
+}
+
+function countHasSettled(watch: ArrivalWatch | null): boolean {
+  return watch !== null && watch.unchangedReads >= READS_TO_SETTLE;
 }

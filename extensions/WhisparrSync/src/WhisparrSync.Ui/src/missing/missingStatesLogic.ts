@@ -6,6 +6,7 @@
 import {
   ENTITY_NOT_IN_WHISPARR,
   NOTHING_MISSING,
+  NOTHING_WHISPARR_LISTS_IS_MISSING,
   NO_INSTANCE_CONNECTED,
   NO_METADATA_PROVIDER_CONFIGURED,
   NO_PROVIDER_ID_FOR_ENTITY,
@@ -15,15 +16,18 @@ import {
   PROVIDER_UNREACHABLE,
   READ_IS_STALE,
   SCENES_STILL_ARRIVING,
+  SOURCE_LISTS_NO_SCENES,
   WHISPARR_CATALOGUE_NOT_READ,
   WHISPARR_EXCLUSIONS_NOT_READ,
 } from "../common/ui/copy";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView, MonitorScope } from "../wire";
-import { scenesStillArriving } from "./missingIngestLogic";
+import { catalogueGap, type ArrivalWatch } from "./missingIngestLogic";
 
 export type MissingGridStateKind =
   | "nothingMissing"
+  | "nothingWhisparrListsIsMissing"
+  | "sourceListsNoScenes"
   | "scenesStillArriving"
   | "onlyNewReleasesFollowed"
   | "noScenesMatchTheseFilters"
@@ -71,6 +75,22 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
+  // Whisparr stopped short of the source's count, so the scenes it did not list are not owned.
+  nothingWhisparrListsIsMissing: {
+    sentence: NOTHING_WHISPARR_LISTS_IS_MISSING,
+    refreshIsOffered: false,
+    replacesTheGrid: true,
+    noAnswerIsPossible: false,
+    ...NEITHER_ESCAPE,
+  },
+  // Offers Refresh for after the link is corrected.
+  sourceListsNoScenes: {
+    sentence: SOURCE_LISTS_NO_SCENES,
+    refreshIsOffered: true,
+    replacesTheGrid: true,
+    noAnswerIsPossible: false,
+    ...NEITHER_ESCAPE,
+  },
   scenesStillArriving: {
     sentence: SCENES_STILL_ARRIVING,
     refreshIsOffered: true,
@@ -78,9 +98,10 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
+  // The sentence names the way out, which ends in a refresh.
   onlyNewReleasesFollowed: {
     sentence: ONLY_NEW_RELEASES_FOLLOWED,
-    refreshIsOffered: false,
+    refreshIsOffered: true,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
@@ -175,6 +196,8 @@ export interface MissingGridSituation {
   readonly searchActive: boolean;
   /** The entity's monitor scope; null where it has none, undefined before it is read. */
   readonly scope: MonitorScope | null | undefined;
+  /** How Whisparr's count moved over the reads so far, or null before one landed. */
+  readonly arrival: ArrivalWatch | null;
 }
 
 /**
@@ -230,6 +253,11 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
   if (situation.searchActive) {
     return "noTitlesMatch";
   }
+  // A source counting nothing for an entity it has an id for most often means the id names the
+  // wrong entity, and claiming the reader owns everything would hide that.
+  if (view.providerCatalogueCount === 0) {
+    return "sourceListsNoScenes";
+  }
   // Whisparr excludes every scene a new-releases-only entity released before its date, so the list
   // holds only what came out since.
   if (situation.scope === "futureScenes") {
@@ -237,8 +265,9 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
   }
   // Whisparr adds a newly monitored entity's scenes over the following minutes, so an empty list
   // before it catches up says nothing about ownership.
-  if (scenesStillArriving(view, situation.scope) !== null) {
-    return "scenesStillArriving";
+  const gap = catalogueGap(view, situation.scope, situation.arrival);
+  if (gap !== null) {
+    return gap.settled ? "nothingWhisparrListsIsMissing" : "scenesStillArriving";
   }
   return "nothingMissing";
 }
@@ -247,7 +276,7 @@ export function describeGridState(kind: MissingGridStateKind): MissingGridState 
   return STATES[kind];
 }
 
-/** Fills the `{provider}` and `{entity}` placeholders of a sentence. */
+/** Fills every `{provider}` and `{entity}` placeholder of a sentence. */
 export function fillNames(sentence: string, provider: string, entity: string): string {
-  return sentence.replace("{provider}", provider).replace("{entity}", entity);
+  return sentence.replaceAll("{provider}", provider).replaceAll("{entity}", entity);
 }
