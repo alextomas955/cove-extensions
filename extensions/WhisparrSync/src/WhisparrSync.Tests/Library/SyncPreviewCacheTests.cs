@@ -68,5 +68,5 @@ public sealed class SyncPreviewCacheTests
     }
 
     private static SyncPreviewView Counted(int notYetThere, int alreadyThere, int skipped)
-        => new(notYetThere, alreadyThere, skipped, 0, Start, MetadataSource.StashDb);
+        => new(notYetThere, alreadyThere, skipped, 0, Start, MetadataSource.StashDb, IdentityEndpoint.StashDb);
 }

@@ -29,6 +29,7 @@ import {
   SYNC_TITLE,
   syncCountedSentence,
   syncLastSyncedSentence,
+  syncShowSkippedVideos,
   syncSkippedLabel,
   syncSkippedReason,
 } from "./settingsCopy";
@@ -38,6 +39,7 @@ import { describeInstant } from "./relativeTimeLogic";
 import {
   countControl,
   monitorToggleReason,
+  skippedVideosHref,
   syncConfirmation,
   syncDisabledReason,
   type SyncControlState,
@@ -210,7 +212,18 @@ function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number
       <CountRow label={SYNC_NOT_YET_IN_WHISPARR} value={counts.notYetThere} />
       <CountRow label={SYNC_ALREADY_IN_WHISPARR} value={counts.alreadyThere} />
       <CountRow label={SYNC_NO_FILE_RECORDED} value={counts.withNoFileRecorded} />
-      <CountRow label={syncSkippedLabel(counts.source)} value={counts.skipped} />
+      <CountRow
+        label={syncSkippedLabel(counts.source)}
+        value={counts.skipped}
+        list={
+          counts.skipped === 0
+            ? undefined
+            : {
+                href: skippedVideosHref(counts.endpoint),
+                name: syncShowSkippedVideos(counts.skipped),
+              }
+        }
+      />
 
       <StatusText kind="muted">
         {age === null ? syncSkippedReason(counts.source) : syncCountedSentence(age, counts.source)}
@@ -219,13 +232,29 @@ function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number
   );
 }
 
-function CountRow({ label, value }: Readonly<{ label: string; value: number }>) {
+/** A count row; `list` makes the figure a link to the videos it counts. */
+function CountRow({
+  label,
+  value,
+  list,
+}: Readonly<{ label: string; value: number; list?: { href: string; name: string } }>) {
   return (
     <div className="flex items-baseline justify-between gap-2">
       <span className="min-w-0 text-sm text-secondary">{label}</span>
-      <span className="shrink-0 text-sm font-semibold text-foreground">
-        {groupThousands(value)}
-      </span>
+      {list === undefined ? (
+        <span className="shrink-0 text-sm font-semibold text-foreground">
+          {groupThousands(value)}
+        </span>
+      ) : (
+        <a
+          href={list.href}
+          aria-label={list.name}
+          title={list.name}
+          className="shrink-0 text-sm font-semibold text-accent hover:underline"
+        >
+          {groupThousands(value)}
+        </a>
+      )}
     </div>
   );
 }

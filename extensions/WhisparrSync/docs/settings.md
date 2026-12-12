@@ -297,8 +297,9 @@ Under the sync button, **Last synced** says when a sync last finished. It is cle
 different Whisparr address.
 
 A video is skipped when it has no StashDB Remote ID in Cove, because Whisparr finds scenes only by
-that ID. Use the **Tagger** view on Cove's Videos page to match more videos to StashDB, then count
-again.
+that ID. Select the skipped figure to open those videos in the **Tagger** view of Cove's Videos page.
+Match them to StashDB there, then count again. The list also shows a video whose StashDB ID is
+stored under a different spelling of the StashDB address, which the count did not skip.
 
 [Link the files you already own](./linking.md#starting-the-run-that-finishes-the-job) says when to
 run it again.

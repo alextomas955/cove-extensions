@@ -79,9 +79,9 @@ const RUN_BUDGET_MS = 240_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-/** The figure drawn beside one count's label, as a reader sees it. */
+/** The figure drawn beside one count's label, as a reader sees it. The skipped figure is a link. */
 const countValue = (page, label) =>
-  page.getByText(label, { exact: true }).locator("xpath=following-sibling::span[1]");
+  page.getByText(label, { exact: true }).locator("xpath=following-sibling::*[1]");
 
 /** Presses the count control and reads back the three figures the section then draws. */
 async function countAndRead(page, name) {

@@ -68,6 +68,7 @@ const COUNTS: SyncPreviewView = {
   withNoFileRecorded: 0,
   countedAt: new Date(NOW - 30 * 60_000).toISOString(),
   source: "stashDb",
+  endpoint: "https://stashdb.org/graphql",
 };
 
 // Copied from the page, so a sentence composed with the wrong source reads differently here.
@@ -283,6 +284,33 @@ describe("the count control", () => {
 
     await userEvent.click(control);
     expect(pressed).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the skipped figure", () => {
+  test("links to Cove's videos with no Remote ID under the counted endpoint, in the Tagger view", () => {
+    render(section({ counts: COUNTS, preview: CONTENT }));
+
+    const link = screen.getByRole<HTMLAnchorElement>("link", {
+      name: "Show the 1,648 skipped videos in Cove",
+    });
+    expect(link.textContent).toBe("1,648");
+    const target = new URL(link.getAttribute("href") ?? "", "https://cove.invalid");
+    expect(target.pathname).toBe("/videos");
+    expect(target.searchParams.get("view")).toBe("tagger");
+    // The shape Cove's own Remote ID criterion writes into the address for "no Remote ID" under one
+    // endpoint.
+    expect(JSON.parse(target.searchParams.get("filters") ?? "null")).toEqual({
+      remoteIdCriterion: { value: "https://stashdb.org/graphql", modifier: "EQUALS" },
+      remoteIdValueCriterion: { value: "", modifier: "IS_NULL" },
+    });
+  });
+
+  test("is plain text at zero, where there is nothing to list", () => {
+    render(section({ counts: { ...COUNTS, skipped: 0 }, preview: CONTENT }));
+
+    expect(countRows()[3]).toEqual({ label: SKIPPED_LABEL, value: "0" });
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
 

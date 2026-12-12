@@ -39,13 +39,18 @@ public enum SyncRefusalKind
 /// The metadata source the library's identifiers were read in, so the page can name the link a
 /// skipped scene is missing.
 /// </param>
+/// <param name="Endpoint">
+/// The Remote ID endpoint that source is read under in Cove, so the page can list the videos that
+/// carry no Remote ID there.
+/// </param>
 public sealed record SyncPreviewView(
     int NotYetThere,
     int AlreadyThere,
     int Skipped,
     int WithNoFileRecorded,
     DateTimeOffset CountedAt,
-    MetadataSource Source);
+    MetadataSource Source,
+    string Endpoint);
 
 /// <summary>One read of the count slot, and whether a run is in flight behind it.</summary>
 /// <remarks>

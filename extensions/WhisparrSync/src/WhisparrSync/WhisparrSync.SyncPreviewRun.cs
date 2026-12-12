@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -27,19 +28,23 @@ public sealed partial class WhisparrSync
     private static async Task<SyncPreviewAiming?> AimSyncPreviewAsync(
         IServiceProvider services, CancellationToken ct)
     {
-        var target = await ResolveTargetAsync(
-                services.GetRequiredService<WhisparrAccess>(),
-                ct)
-            .ConfigureAwait(false);
+        var whisparr = services.GetRequiredService<WhisparrAccess>();
+        var target = await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false);
 
         if (target is null)
         {
             return null;
         }
 
-        return target.Source is { } source
-            ? new SyncPreviewAiming(
-                target.Binding.Instance, source, target.Instance.ReadHeldSceneCardsAsync)
-            : throw new InvalidOperationException(SourceNotRead);
+        if (target.Source is not { } source)
+        {
+            throw new InvalidOperationException(SourceNotRead);
+        }
+
+        return new SyncPreviewAiming(
+            target.Binding.Instance,
+            source,
+            await IdentityEndpoint.NamespacedAsync(whisparr.Options, source, ct).ConfigureAwait(false),
+            target.Instance.ReadHeldSceneCardsAsync);
     }
 }
