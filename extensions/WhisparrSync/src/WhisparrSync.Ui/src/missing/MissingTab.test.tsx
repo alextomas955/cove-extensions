@@ -100,7 +100,7 @@ test("Refresh reads the instance's list again, and the first read takes the held
 
 // Whisparr excludes every scene a new-releases-only studio released before its date, so its list
 // stays short of the source's count for good.
-test("says only new releases are followed, and claims no catch-up, under New releases only", async () => {
+test("says only new releases are followed, and claims no catch-up, under Monitor new releases", async () => {
   tabOver(missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 3806 }), "futureScenes");
 
   expect(

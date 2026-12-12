@@ -198,8 +198,8 @@ public sealed class BulkEndpointTests
 
     // The job list shows only the description, so it names the row the reader chose.
     [Theory]
-    [InlineData("studios", "monitor", "\"futureScenes\"", "[Whisparr Sync] New releases only, 2 selected")]
-    [InlineData("studios", "monitor", "\"allScenes\"", "[Whisparr Sync] All scenes, 2 selected")]
+    [InlineData("studios", "monitor", "\"futureScenes\"", "[Whisparr Sync] Monitor new releases, 2 selected")]
+    [InlineData("studios", "monitor", "\"allScenes\"", "[Whisparr Sync] Monitor all scenes, 2 selected")]
     [InlineData("performers", "monitor", "null", "[Whisparr Sync] Monitor, 2 selected")]
     [InlineData("studios", "unmonitor", "null", "[Whisparr Sync] Unmonitor, 2 selected")]
     [InlineData("studios", "searchAllMonitored", "null", "[Whisparr Sync] Search all monitored, 2 selected")]
