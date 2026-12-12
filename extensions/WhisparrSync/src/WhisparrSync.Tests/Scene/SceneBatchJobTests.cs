@@ -220,6 +220,38 @@ public sealed class SceneBatchJobTests
             progress.Units);
     }
 
+    // The removing route names the exclusion row's own identifier, not the scene's. A scene the list
+    // does not name is answered as the single-scene route answers it, with nothing sent.
+    [Fact]
+    public async Task RemovingExclusionsTakesEachListedSceneOffByItsRowAndRefusesAnUnlistedOne()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.RemoveSceneExclusionAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var excluded = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        var notExcluded = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, HiddenSceneId);
+        host.Client.Excluded[SceneId] = 57;
+
+        await EnqueueAsync(host, "removeExclusion", excluded, notExcluded);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        var sent = Assert.Single(host.Client.Acting);
+        Assert.Equal(nameof(IWhisparrClient.RemoveSceneExclusionAsync), sent.Verb);
+        Assert.Equal(57, sent.EntityId);
+        Assert.Equal("1 applied, 0 already so, 1 refused.", progress.Summaries[^1]);
+        Assert.Equal(
+            new ReportedUnit(
+                notExcluded.ToString(CultureInfo.InvariantCulture),
+                JobUnitOutcome.Skipped,
+                nameof(SceneRefusalKind.WhisparrHasNoEntryForScene),
+                Disposed: true),
+            Assert.Single(
+                progress.Units,
+                unit => unit.UnitId == notExcluded.ToString(CultureInfo.InvariantCulture)));
+    }
+
     // The run acts elevated, so the only thing that keeps an account off a scene it cannot see is
     // the caller copied at the request.
     [Fact]

@@ -224,8 +224,6 @@ public sealed partial class WhisparrSync
             ILibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        var log = whisparr.Log;
-
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
@@ -236,17 +234,32 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
+        return TypedResults.Ok(
+            await RemoveSceneExclusionResolvedAsync(
+                coveId, known: null, whisparr, sceneCards, ct)
+                .ConfigureAwait(false));
+    }
+
+    private static async Task<SceneActionResult> RemoveSceneExclusionResolvedAsync(
+        int coveId,
+        MonitoringTarget? known,
+        WhisparrAccess whisparr,
+        ILibraryCardIdentityPort sceneCards,
+        CancellationToken ct)
+    {
+        var log = whisparr.Log;
+
         var (ground, refusal) = await GroundExclusionVerbAsync(
-            coveId, known: null, whisparr, sceneCards, ct)
+            coveId, known, whisparr, sceneCards, ct)
             .ConfigureAwait(false);
         if (ground is null)
         {
-            return TypedResults.Ok(ActionRefused(refusal));
+            return ActionRefused(refusal);
         }
 
         if (ground.Held.ExclusionId is not { } exclusionId)
         {
-            return TypedResults.Ok(ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene));
+            return ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene);
         }
 
         var removed = await ContainedAsync(
@@ -257,7 +270,7 @@ public sealed partial class WhisparrSync
             log,
             ct).ConfigureAwait(false);
 
-        return TypedResults.Ok(Classified(removed));
+        return Classified(removed);
     }
 
     // The one verb on this surface that can make an instance download.

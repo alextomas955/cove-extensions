@@ -74,6 +74,7 @@ public sealed partial class WhisparrSync
             SceneBatchVerb.Unmonitor => "Unmonitor",
             SceneBatchVerb.Search => "Search now",
             SceneBatchVerb.Exclude => "Exclude",
+            SceneBatchVerb.RemoveExclusion => "Remove exclusion",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(request), verb, "This verb has no label written down for it."),
         };

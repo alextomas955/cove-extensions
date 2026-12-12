@@ -6,7 +6,7 @@ sidebar_position: 6
 
 Whisparr Sync adds a **Whisparr** tab to a scene's page in Cove. The tab says what your Whisparr
 holds for that one scene and gives you four controls over it. A second surface, a Whisparr button in
-the videos selection bar, applies one of five actions to every scene you selected.
+the videos selection bar, applies one of six actions to every scene you selected.
 
 Connect an instance first. See the
 [Settings reference](./settings.md).
@@ -97,8 +97,9 @@ separate flag for one, so a second control would send the same thing under anoth
 
 ### Excluding is undone where you did it
 
-**Exclude from Whisparr** becomes **Remove exclusion** on that same scene's tab. A scene excluded by
-mistake is fixed there, and you do not have to go into Whisparr's own settings for it.
+**Exclude from Whisparr** becomes **Remove exclusion** on that same scene's tab. A selection you
+excluded by mistake is fixed with the selection's own **Remove exclusion** row. You do not have to
+go into Whisparr's own settings for either.
 
 While a scene is excluded, Add, Monitor and Search now are unavailable and say why. Your Whisparr
 itself would still act on an excluded scene, so Cove refuses these three for it, on the tab and in a
@@ -164,20 +165,21 @@ Select scenes in Cove's videos list, then press **Whisparr** in the selection ba
 unavailable until every [setup check](./settings.md#setup-check) passes.
 
 A small popover opens, headed by the Whisparr mark, the product's name and how many scenes you
-selected. It offers five rows, each drawing a glyph and its own name, in one fixed order that never
-changes: safest first, the only row that can download fourth, and the row that changes what your
+selected. It offers six rows, each drawing a glyph and its own name, in one fixed order that never
+changes: safest first, the only row that can download fourth, and the two rows that change what your
 Whisparr accepts in future last.
 
 A row names its verb alone. The popover is already headed with the product's name, so these rows are
 shorter than the tab controls above that carry the same verbs.
 
-| Row               | What it does                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| 1. **Add**        | Adds every selected scene your Whisparr does not hold yet, unmonitored. Downloads nothing. |
-| 2. **Monitor**    | Tells your Whisparr to want every selected scene. Downloads nothing now.                   |
-| 3. **Unmonitor**  | Tells your Whisparr to stop wanting them. Nothing already downloaded is removed.           |
-| 4. **Search now** | Asks your Whisparr to look for every selected scene it is monitoring.                      |
-| 5. **Exclude**    | Puts every selected scene on your Whisparr's exclusion list.                               |
+| Row                     | What it does                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| 1. **Add**              | Adds every selected scene your Whisparr does not hold yet, unmonitored. Downloads nothing. |
+| 2. **Monitor**          | Tells your Whisparr to want every selected scene. Downloads nothing now.                   |
+| 3. **Unmonitor**        | Tells your Whisparr to stop wanting them. Nothing already downloaded is removed.           |
+| 4. **Search now**       | Asks your Whisparr to look for every selected scene it is monitoring.                      |
+| 5. **Exclude**          | Puts every selected scene on your Whisparr's exclusion list.                               |
+| 6. **Remove exclusion** | Takes every selected scene back off your Whisparr's exclusion list.                        |
 
 **Row 4 is the only row that can download files.** Closing the overlay without choosing a row sends
 nothing.
@@ -185,8 +187,7 @@ nothing.
 **Search now** and **Exclude** ask you to confirm first. The confirmation names how many scenes you
 selected and says what the row does. Cancelling sends nothing.
 
-There is no row that takes a scene back off the exclusion list. Take one off on that scene's own
-Whisparr tab.
+**Remove exclusion** runs without a confirmation, because it undoes **Exclude**.
 
 ### What the selection run reports
 
@@ -202,8 +203,9 @@ counts:
 - **Failed** is a scene your Whisparr declined, or one the request did not reach it for.
 - **Skipped** is a scene passed over for a stated reason: no instance connected, a scene your Cove
   account cannot see, no usable link, your Whisparr offering no quality profile or no library root, a
-  scene it already holds, a scene it has no entry for, a scene it is not monitoring, or, for Add,
-  Monitor and Search now, a scene on its exclusion list.
+  scene it already holds, a scene it has no entry for, a scene it is not monitoring, a scene on its
+  exclusion list (for Add, Monitor and Search now), or a scene not on that list (for Remove
+  exclusion).
 
 Nothing is sent to Whisparr for a scene your Cove account cannot see.
 
@@ -214,10 +216,10 @@ holds grows with the size of your selection.
 
 One gesture is bounded, and which limit applies depends on the row.
 
-| Rows          | Limit       |
-| ------------- | ----------- |
-| 1, 2, 3 and 5 | 1000 scenes |
-| 4, Search now | 100 scenes  |
+| Rows             | Limit       |
+| ---------------- | ----------- |
+| 1, 2, 3, 5 and 6 | 1000 scenes |
+| 4, Search now    | 100 scenes  |
 
 Search now has the lower limit because its cost multiplies outside Cove: one press becomes one search
 per scene against every indexer your Whisparr has.

@@ -73,6 +73,7 @@ public sealed class SceneBatchBoundTests
     [InlineData("monitor")]
     [InlineData("unmonitor")]
     [InlineData("exclude")]
+    [InlineData("removeExclusion")]
     public async Task ASelectionOverTheThousandBoundIsRefusedNamingItAndEnqueuesNothing(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
@@ -172,6 +173,7 @@ public sealed class SceneBatchBoundTests
     [InlineData("unmonitor", "[Whisparr Sync] Unmonitor, 3 selected")]
     [InlineData("search", "[Whisparr Sync] Search now, 3 selected")]
     [InlineData("exclude", "[Whisparr Sync] Exclude, 3 selected")]
+    [InlineData("removeExclusion", "[Whisparr Sync] Remove exclusion, 3 selected")]
     public async Task TheJobDescriptionNamesTheVerbAndTheSelectionSize(string verb, string description)
     {
         await using var host = await MonitorHost.CreateAsync();

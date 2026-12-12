@@ -18,7 +18,8 @@ the videos, studios and performers list toolbars that puts a badge on every card
 what the connected instance holds for it, reading only and asking the instance once per card; and a
 Whisparr tab on a scene's own page that states what the instance holds for that scene and adds,
 monitors, searches for or excludes it, with a Whisparr button in the videos selection bar that
-applies one of those five actions to a whole selection of scenes as one background job. So this
+applies one of those actions, or removes an exclusion, to a whole selection of scenes as one
+background job. So this
 extension changes your library, changes what a third party monitors, and has four actions that spend
 the user's bandwidth and disk. Each is separately named. Three of the four act on a single entity or
 a single scene; the fourth is the selection's own search row, which is bounded at 100 scenes in one
@@ -43,7 +44,7 @@ browser fetches cover images straight from that source.
 - **[Link the files you already own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/linking)** - what appears in the library folders and what Whisparr's file list shows
 - **[Browse what you do not own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/missing)** - the Missing tab and what its number counts
 - **[Show Whisparr status on library cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/library-status)** - the toolbar button, the card badge and what one press costs
-- **[Control one scene, or a selection of scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/scenes)** - the scene tab, its four controls and the selection bar's five rows
+- **[Control one scene, or a selection of scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/scenes)** - the scene tab, its four controls and the selection bar's six rows
 - **[Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings)** - the setup check and every setting on the tab
 
 The rest of this file is for contributors working on the extension itself.
