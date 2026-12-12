@@ -105,7 +105,7 @@ export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
 /** What the wider scope costs, stated where the scope is chosen rather than after it is taken. */
 export const ALL_SCENES_ADDS_THE_BACK_CATALOGUE =
-  "Whisparr monitors every scene it lists that you do not own, and adds older scenes it has not excluded. A monitored scene downloads when your indexers offer it, so this uses indexer traffic and disk. Older scenes rarely appear in Whisparr's RSS feeds, so use Search all monitored to look for them.";
+  "Whisparr monitors every scene it lists that you do not own, and adds older scenes it has not excluded. A monitored scene downloads when your indexers offer it, so this uses indexer traffic and disk. Older scenes rarely appear in your indexers' RSS feeds, so use Search all monitored to look for them.";
 
 /** That the wider scope is a one-way door, stated where the scope is chosen. */
 export const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =

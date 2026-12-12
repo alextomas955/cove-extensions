@@ -67,7 +67,7 @@ test.each([
       "Whisparr monitors every scene it lists that you do not own, and adds older scenes it has not excluded.",
     );
     expect(confirmation.textContent).toContain(
-      "Older scenes rarely appear in Whisparr's RSS feeds, so use Search all monitored to look for them.",
+      "Older scenes rarely appear in your indexers' RSS feeds, so use Search all monitored to look for them.",
     );
     expect(
       confirmation.textContent.includes("Choosing Monitor new releases later does not undo this"),
