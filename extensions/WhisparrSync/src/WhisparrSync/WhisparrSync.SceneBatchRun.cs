@@ -32,9 +32,8 @@ public sealed partial class WhisparrSync
                 coveIds, scopes, ReachAsync, ActOnOneAsync, progress, ct)
             .ConfigureAwait(false);
 
-        // The host's progress carries no summary field, so the run's one line rides the final
-        // report's sub-task.
-        progress.Report(1d, SceneBatchJob.SummaryOf(run));
+        // Set after the last unit, so the host shows this line rather than its own unit tally.
+        progress.SetSummary(SceneBatchJob.SummaryOf(run));
         ct.ThrowIfCancellationRequested();
 
         Task<IReadOnlyList<int>> ReachAsync(

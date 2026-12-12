@@ -177,7 +177,7 @@ public sealed class SearchGrabbingRouteTests
         Assert.Equal(
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
             progress.Units.Select(unit => unit.Outcome));
-        Assert.Equal((1d, "2 applied, 0 refused."), Assert.Single(progress.Reports));
+        Assert.Equal("2 applied, 0 refused.", Assert.Single(progress.Summaries));
     }
 
     // One unheld id fails the whole command and the answer names only that one, so a selection sent
@@ -210,7 +210,7 @@ public sealed class SearchGrabbingRouteTests
                 new ReportedUnit(Unit(held), JobUnitOutcome.Succeeded, null, Disposed: true),
             ],
             progress.Units);
-        Assert.Equal((1d, "1 applied, 1 refused."), Assert.Single(progress.Reports));
+        Assert.Equal("1 applied, 1 refused.", Assert.Single(progress.Summaries));
     }
 
     // There is no command to compose. The instance accepts one whose id array is empty and runs it
@@ -229,7 +229,7 @@ public sealed class SearchGrabbingRouteTests
         Assert.DoesNotContain(
             nameof(IWhisparrClient.SearchMonitoredAsync), host.Client.Verbs);
         Assert.All(progress.Units, unit => Assert.Equal(JobUnitOutcome.Skipped, unit.Outcome));
-        Assert.Equal((1d, "0 applied, 2 refused."), Assert.Single(progress.Reports));
+        Assert.Equal("0 applied, 2 refused.", Assert.Single(progress.Summaries));
     }
 
     [Fact]

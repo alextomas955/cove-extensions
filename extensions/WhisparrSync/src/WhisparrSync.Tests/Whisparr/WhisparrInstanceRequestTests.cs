@@ -24,7 +24,7 @@ public sealed class WhisparrInstanceRequestTests
         using var http = new HttpClient(handler);
         var client = TestWhisparrClient.Over(http, handler);
 
-        await client.AddSceneAsync(SceneForeignId, Defaults, TestCt);
+        await client.AddSceneAsync(SceneForeignId, monitored: false, Defaults, TestCt);
         await client.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 11, TestCt);
 
         Assert.Equal(2, handler.Requests.Count);
@@ -36,6 +36,7 @@ public sealed class WhisparrInstanceRequestTests
         Assert.Equal(
             "sceneOnly",
             Assert.IsType<JsonObject>(add["addOptions"])["monitor"]!.GetValue<string>());
+        Assert.False(add["monitored"]!.GetValue<bool>());
 
         var refresh = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[1].Body));
         Assert.Equal("RefreshStudios", refresh["name"]!.GetValue<string>());

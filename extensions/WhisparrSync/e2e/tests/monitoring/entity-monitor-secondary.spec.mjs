@@ -6,8 +6,7 @@
 // What is left here that no other tier reaches:
 //
 // - Which of the three rows exist on each kind of entity. All three are ABSENT rather than disabled
-//   on one the instance does not hold. On a held entity nothing monitors, Reflect owned and Search
-//   all monitored are offered and Add all missing is absent. A monitored entity offers all three.
+//   on one the instance does not hold. A held entity offers all three, monitored or not.
 //   Three routes were mounted for them, and mounting a route is exactly the change that could make a
 //   row appear where the product says none should.
 // - Whether each of those routes reached the shipped wire document, which is where a row's
@@ -156,13 +155,9 @@ test("the rows an unheld, a held and a monitored studio offer, and the verb that
     "the fixture's studio is monitored on the instance, so its menu cannot show what a held, unmonitored entity offers",
   ).toBe(false);
   const heldMenu = await openQuietMenu(page, baseUrl, studio.id, "the held, unmonitored studio");
-  await expect(
-    heldMenu.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING, exact: true }),
-    `the held, unmonitored studio's menu carries an "${ACTION_ADD_ALL_MISSING}" row. It marks what it adds as wanted, so it must be ABSENT until the studio is monitored.`,
-  ).toHaveCount(0);
-  // Not pressed here: each changes the instance, and reflect-owned.spec.mjs and
-  // search-monitored.spec.mjs drive them.
-  for (const label of [ACTION_REFLECT_OWNED, ACTION_SEARCH_ALL_MONITORED]) {
+  // Not pressed here: each changes the instance. The registering verb is pressed further down, and
+  // reflect-owned.spec.mjs and search-monitored.spec.mjs drive the other two.
+  for (const label of SECONDARY_ROWS) {
     const row = heldMenu.getByRole("menuitem", { name: label, exact: true });
     await expect(
       row,

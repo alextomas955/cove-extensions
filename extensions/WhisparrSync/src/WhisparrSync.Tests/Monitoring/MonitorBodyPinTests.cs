@@ -69,7 +69,7 @@ public sealed class MonitorBodyPinTests
         Assert.Equal("NotEmptyValidator", refusal["errorCode"]!.GetValue<string>());
         Assert.Equal("'Title' must not be empty.", refusal["errorMessage"]!.GetValue<string>());
 
-        var composed = ComposedBody.Of(WhisparrBodyProjector.AddScene(RegisteredSceneForeignId, Defaults));
+        var composed = ComposedBody.Of(WhisparrBodyProjector.AddScene(RegisteredSceneForeignId, monitored: false, Defaults));
         Assert.False(
             string.IsNullOrWhiteSpace(composed["title"]?.GetValue<string>()),
             $"the scene registration omits the member {Build} refuses an empty one on");

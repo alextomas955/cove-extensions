@@ -91,10 +91,14 @@ describe("the item set is written down for every combination the wire enums allo
   });
 
   // A Track only add: Whisparr holds the catalogue and wants none of it.
-  it("offers reflect owned and search all monitored, and no unmonitor, on a held entity it does not monitor", () => {
+  it("offers all three secondary actions, and no unmonitor, on a held entity it does not monitor", () => {
     for (const kind of ENTITY_KINDS) {
       const menu = monitorMenu(view({ kind, present: true, monitored: false }), false, null);
-      expect(secondaries(menu.items), kind).toEqual(["reflectOwned", "searchAllMonitored"]);
+      expect(secondaries(menu.items), kind).toEqual([
+        "addAllMissing",
+        "reflectOwned",
+        "searchAllMonitored",
+      ]);
       expect(
         menu.items.some((item) => item.item === "unmonitor"),
         kind,

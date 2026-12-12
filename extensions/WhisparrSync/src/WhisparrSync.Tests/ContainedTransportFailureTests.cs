@@ -66,7 +66,7 @@ public sealed class ContainedTransportFailureTests
                     Disposed: true),
             ],
             progress.Units);
-        Assert.Contains(progress.Reports, report => report.Fraction >= 1d && report.SubTask is not null);
+        Assert.Single(progress.Summaries);
     }
 
     // One line per swallowed failure. The count is asserted, not merely a presence: a second line

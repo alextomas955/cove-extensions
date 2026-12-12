@@ -229,9 +229,8 @@ public sealed class BulkEndpointTests
         Assert.Single(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
-        var report = Assert.Single(progress.Reports);
-        Assert.Equal(1d, report.Fraction);
-        Assert.StartsWith("1 applied, 0 refused.", report.SubTask, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "1 applied, 0 refused.", Assert.Single(progress.Summaries), StringComparison.Ordinal);
     }
 
     // The instance declares one root and holds nothing under it, which is what a container with no
@@ -256,7 +255,7 @@ public sealed class BulkEndpointTests
         await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Equal((1d, "0 applied, 1 refused."), Assert.Single(progress.Reports));
+        Assert.Equal("0 applied, 1 refused.", Assert.Single(progress.Summaries));
         Assert.DoesNotContain(
             host.Client.Verbs,
             verb => verb is nameof(IWhisparrClient.AddMonitoredStudioAsync)

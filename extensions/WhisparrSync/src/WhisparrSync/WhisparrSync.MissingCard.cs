@@ -108,7 +108,7 @@ public sealed partial class WhisparrSync
 
         var added = await ContainedAsync(
             () => target.Instance.AddSceneAsync(
-                providerSceneId, composeWith, ct),
+                providerSceneId, monitored: true, composeWith, ct),
             target,
             log,
             ct).ConfigureAwait(false);

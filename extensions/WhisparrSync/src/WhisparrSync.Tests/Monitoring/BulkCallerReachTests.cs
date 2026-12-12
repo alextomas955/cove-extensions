@@ -62,7 +62,7 @@ public sealed class BulkCallerReachTests
             [nameof(MonitorRefusalKind.CallerMayNotReachThisEntity),
              nameof(MonitorRefusalKind.CallerMayNotReachThisEntity)],
             progress.Units.Select(unit => unit.Message));
-        Assert.Equal((1d, "0 applied, 2 refused."), Assert.Single(progress.Reports));
+        Assert.Equal("0 applied, 2 refused.", Assert.Single(progress.Summaries));
         Assert.Empty(host.Client.Verbs);
     }
 

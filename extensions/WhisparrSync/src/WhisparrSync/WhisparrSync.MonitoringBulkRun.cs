@@ -35,11 +35,9 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false);
         }
 
-        // The host's progress carries no summary field, so the run's one line rides the final
-        // report's sub-task. Cancellation is rethrown after that write, so the host classifies the
-        // run as cancelled and the reader still sees what it managed to do.
-        progress.Report(
-            1d,
+        // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
+        // and the reader still sees what it managed to do.
+        progress.SetSummary(
             acting.Linking.SetupRefusal is { } refused
                 ? MonitoringBulkJob.SummaryOf(run) + " No files were handed to Whisparr. " + refused
                 : MonitoringBulkJob.SummaryOf(run, acting.Linking.Summary));

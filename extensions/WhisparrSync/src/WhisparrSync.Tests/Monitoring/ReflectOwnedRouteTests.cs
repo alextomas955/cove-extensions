@@ -80,7 +80,7 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(
             "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
             + "The Whisparr Sync settings list each check and what to change.",
-            progress.Reports[^1].SubTask);
+            progress.Summaries[^1]);
     }
 
     // The route aims this extension's stored credential at a third party, so a caller who cannot
@@ -421,9 +421,7 @@ public sealed class ReflectOwnedRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
         Assert.Empty(host.Client.UnexpectedCalls);
 
-        var (fraction, line) = progress.Reports[^1];
-        Assert.Equal(1d, fraction);
-        return line!;
+        return progress.Summaries[^1];
     }
 
     private static IEnumerable<ActingCall> Calls(MonitorHost host, string verb)

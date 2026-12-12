@@ -141,8 +141,8 @@ public sealed class SafetyInvariantTests
     public async Task OfferingTheSameLibraryTwiceComposesTheSameRequestAndRegistersNothingAgain()
     {
         Assert.Equal(
-            ComposedBody.Of(WhisparrBodyProjector.AddScene(SyncScene, SyncDefaults)).ToJsonString(),
-            ComposedBody.Of(WhisparrBodyProjector.AddScene(SyncScene, SyncDefaults)).ToJsonString());
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SyncScene, monitored: false, SyncDefaults)).ToJsonString(),
+            ComposedBody.Of(WhisparrBodyProjector.AddScene(SyncScene, monitored: false, SyncDefaults)).ToJsonString());
 
         var held = new HashSet<string>(StringComparer.Ordinal);
         var offered = new List<string>();

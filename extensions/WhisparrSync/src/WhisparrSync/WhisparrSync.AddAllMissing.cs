@@ -119,7 +119,7 @@ public sealed partial class WhisparrSync
                 source,
                 (foreignId, registerCt) => ContainedAsync(
                     () => target.Instance.AddSceneAsync(
-                        foreignId, composeWith, registerCt),
+                        foreignId, monitored: false, composeWith, registerCt),
                     target,
                     _log,
                     registerCt),

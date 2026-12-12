@@ -300,10 +300,11 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         => RecordActing(Call(nameof(RemoveSceneExclusionAsync)) with { EntityId = exclusionId });
 
     public Task<WhisparrResponse> AddSceneAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct)
+        string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct)
         => RecordActing(Call(nameof(AddSceneAsync)) with
         {
             ForeignId = foreignId,
+            Monitored = monitored,
             Defaults = defaults,
         });
 

@@ -158,7 +158,7 @@ public sealed class SceneBatchJobTests
 
         // The whole line rather than a substring of it. A count's own digits can spell an id, so a
         // substring check cannot establish that no id is in the line, while an equality can.
-        Assert.Equal("1 applied, 0 already so, 0 refused.", progress.Reports[^1].SubTask);
+        Assert.Equal("1 applied, 0 already so, 0 refused.", progress.Summaries[^1]);
         Assert.DoesNotContain(SceneId, ReportedIn(progress), StringComparison.Ordinal);
     }
 
@@ -251,12 +251,11 @@ public sealed class SceneBatchJobTests
             Assert.Single(
                 progress.Units,
                 unit => unit.UnitId == hidden.ToString(CultureInfo.InvariantCulture)));
-        Assert.Equal(
-            [SceneId],
-            host.Client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
-                .Select(call => call.ForeignId));
-        Assert.Equal("1 applied, 0 already so, 1 refused.", progress.Reports[^1].SubTask);
+        var added = Assert.Single(
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
+        Assert.Equal(SceneId, added.ForeignId);
+        Assert.False(added.Monitored);
+        Assert.Equal("1 applied, 0 already so, 1 refused.", progress.Summaries[^1]);
     }
 
     // Read is the permission that decides whether Cove hides the scene from the account.
@@ -277,7 +276,7 @@ public sealed class SceneBatchJobTests
         => Task.FromResult(coveIds);
 
     private static string ReportedIn(RecordingJobProgress progress)
-        => string.Join('\n', progress.Reports.Select(report => report.SubTask));
+        => Assert.Single(progress.Summaries);
 
     private static Task<SceneBatchRun> RunOverAsync(
         int[] coveIds,

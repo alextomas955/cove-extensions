@@ -22,10 +22,10 @@ internal sealed partial class WhisparrInstance
                 WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct));
 
     public Task<WhisparrResponse> AddSceneAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct)
+        string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct)
         => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IMovieApi>().PostMovieAsync(
-                WhisparrBodyProjector.AddScene(foreignId, defaults), ct));
+                WhisparrBodyProjector.AddScene(foreignId, monitored, defaults), ct));
 
     public Task<WhisparrResponse> RefreshCatalogueAsync(
         WhisparrEntityKind kind, int entityId, CancellationToken ct)

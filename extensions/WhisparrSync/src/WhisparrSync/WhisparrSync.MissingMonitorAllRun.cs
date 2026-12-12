@@ -37,10 +37,8 @@ public sealed partial class WhisparrSync
             ForgetHeldCatalogue(scopes);
         }
 
-        // The host's progress carries no summary field, so the run's one line rides the final
-        // report's sub-task.
         var summary = MissingBulkJob.SummaryOf(run, MissingBulkVerb.Monitor);
-        progress.Report(1d, summary);
+        progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
 
         if (run.Outcome is MissingBulkRunOutcome.EverythingRefused
