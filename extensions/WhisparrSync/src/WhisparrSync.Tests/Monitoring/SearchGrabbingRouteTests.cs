@@ -10,7 +10,7 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Tests.Monitoring;
 
 // The guarantee is not that no grabbing verb is reachable. It is that exactly one named gesture
-// reaches one: only SearchMonitoredAsync and SearchSceneAsync send a search command, the route has
+// reaches one: only SearchMonitoredAsync and SearchScenesAsync send a search command, the route has
 // its own path segment, and no composed body can express it. Each is asserted here rather than read
 // off the source, and driven through the shipped registration rather than by calling the handler.
 // No search is issued against a real instance: what is asserted is that the command left the seam

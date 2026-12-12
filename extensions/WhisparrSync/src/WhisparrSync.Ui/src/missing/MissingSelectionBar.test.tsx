@@ -1,19 +1,22 @@
 // @vitest-environment jsdom
-// The bar's two verbs are the same verbs the entity menu and the batch overlay offer, so they draw
-// the shared table's marks.
+// The bar's verbs are the same verbs the entity menu and the batch overlay offer, so they draw the
+// shared table's marks.
 import { afterEach, expect, test, vi } from "vitest";
 import { useState } from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { SELECTION_MONITOR, SELECTION_UNMONITOR } from "../common/ui/copy";
+import { SELECTION_MONITOR, SELECTION_SEARCH, SELECTION_UNMONITOR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { MissingSelectionBar } from "./MissingSelectionBar";
 import type { SelectionOutcome } from "./missingSelectionLogic";
 
 afterEach(cleanup);
 
-vi.mock("@cove/runtime/components", () => ({ useKeySequence: () => undefined }));
+vi.mock("@cove/runtime/components", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useKeySequence: () => undefined,
+}));
 
 /** The `lucide-<name>` class the drawn svg carries. */
 function markIn(element: Element): string {
@@ -21,16 +24,22 @@ function markIn(element: Element): string {
   return classes.split(" ").find((one) => one.startsWith("lucide-")) ?? "no mark";
 }
 
-function barWithOneTicked(setupReason: string | null = null, onMonitor = () => undefined) {
+function barWithOneTicked(
+  setupReason: string | null = null,
+  onMonitor = () => undefined,
+  onSearch = () => undefined,
+  selected: ReadonlySet<string> = new Set(["s-1"]),
+) {
   render(
     <MissingSelectionBar
-      loadedPageIds={["s-1"]}
-      selected={new Set(["s-1"])}
+      loadedPageIds={["s-1", "s-2", "s-3"]}
+      selected={selected}
       outcome={{ kind: "atRest" }}
       runUnderWay={false}
       onSelect={() => undefined}
       onMonitorSelection={onMonitor}
       onUnmonitorSelection={() => undefined}
+      onSearchSelection={onSearch}
       setupReason={setupReason}
     />,
   );
@@ -82,6 +91,7 @@ test("focus returns to the verb a refused run was pressed from", async () => {
           setOutcome({ kind: "inFlight" });
         }}
         onUnmonitorSelection={() => undefined}
+        onSearchSelection={() => undefined}
         setupReason={null}
       />
     );
@@ -108,7 +118,54 @@ test("focus returns to the verb a refused run was pressed from", async () => {
   expect(document.activeElement).toBe(screen.getByRole("button", { name: SELECTION_MONITOR }));
 });
 
-test("both verbs are unavailable while a setup check fails, and name that reason", async () => {
+test("search states the count and what it costs, and sends only once confirmed", async () => {
+  const user = userEvent.setup();
+  let searched = 0;
+  barWithOneTicked(
+    null,
+    () => undefined,
+    () => {
+      searched++;
+    },
+    new Set(["s-1", "s-2", "s-3"]),
+  );
+
+  await user.click(screen.getByRole("button", { name: SELECTION_SEARCH }));
+
+  const dialog = screen.getByRole("dialog", { name: SELECTION_SEARCH });
+  expect(dialog.textContent).toContain(
+    "This covers 3 scenes. Whisparr searches every indexer for each selected scene it has an entry for and downloads what it finds. That uses indexer traffic and disk.",
+  );
+  expect(searched).toBe(0);
+
+  await user.click(within(dialog).getByRole("button", { name: SELECTION_SEARCH }));
+  expect(searched).toBe(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("cancelling the search confirmation sends nothing", async () => {
+  const user = userEvent.setup();
+  let searched = 0;
+  barWithOneTicked(
+    null,
+    () => undefined,
+    () => {
+      searched++;
+    },
+  );
+
+  await user.click(screen.getByRole("button", { name: SELECTION_SEARCH }));
+  await user.click(
+    within(screen.getByRole("dialog", { name: SELECTION_SEARCH })).getByRole("button", {
+      name: "Cancel",
+    }),
+  );
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(searched).toBe(0);
+});
+
+test("every verb is unavailable while a setup check fails, and names that reason", async () => {
   const user = userEvent.setup();
   const reason =
     "Whisparr Sync is not set up. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
@@ -117,7 +174,7 @@ test("both verbs are unavailable while a setup check fails, and name that reason
     pressed++;
   });
 
-  for (const verb of [SELECTION_MONITOR, SELECTION_UNMONITOR]) {
+  for (const verb of [SELECTION_MONITOR, SELECTION_UNMONITOR, SELECTION_SEARCH]) {
     const control = screen.getByRole<HTMLButtonElement>("button", { name: `${verb} ${reason}` });
     expect(control.disabled, verb).toBe(true);
     expect(control.title, verb).toBe(reason);

@@ -121,6 +121,6 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> SearchMonitoredAsync(WhisparrEntityKind kind, IReadOnlyList<int> entityIds, CancellationToken ct)
         => inner.SearchMonitoredAsync(kind, entityIds, ct);
 
-    public virtual Task<WhisparrResponse> SearchSceneAsync(int sceneId, CancellationToken ct)
-        => inner.SearchSceneAsync(sceneId, ct);
+    public virtual Task<WhisparrResponse> SearchScenesAsync(IReadOnlyList<int> sceneIds, CancellationToken ct)
+        => inner.SearchScenesAsync(sceneIds, ct);
 }

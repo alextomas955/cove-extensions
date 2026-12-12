@@ -9,7 +9,7 @@ namespace WhisparrSync.Whisparr;
 /// site can compose a request of its own.
 /// <para>
 /// Two members can make the instance download: <see cref="SearchMonitoredAsync"/> and
-/// <see cref="SearchSceneAsync"/>. No other member issues a search, and every add and refresh
+/// <see cref="SearchScenesAsync"/>. No other member issues a search, and every add and refresh
 /// composes its own acquisition-suppressing flags. The two search members are sent once and never
 /// re-issued, because a second search is a second download.
 /// </para>
@@ -385,10 +385,12 @@ public interface IWhisparrClient
     Task<WhisparrResponse> SearchMonitoredAsync(
         WhisparrEntityKind kind, IReadOnlyList<int> entityIds, CancellationToken ct);
 
-    /// <summary>Asks the instance to look for the scene <paramref name="sceneId"/> names.</summary>
+    /// <summary>Asks the instance to look for each scene <paramref name="sceneIds"/> names.</summary>
     /// <remarks>
-    /// Makes the instance download. The identifier is the instance's own scene id, not the
-    /// provider's, and is read off the instance's row for the scene rather than taken from a browser.
+    /// Makes the instance download. One command carries every id, so each scene is searched once.
+    /// Each identifier is the instance's own scene id, not the provider's, and is read off the
+    /// instance's row for the scene rather than taken from a browser.
     /// </remarks>
-    Task<WhisparrResponse> SearchSceneAsync(int sceneId, CancellationToken ct);
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="sceneIds"/> is empty.</exception>
+    Task<WhisparrResponse> SearchScenesAsync(IReadOnlyList<int> sceneIds, CancellationToken ct);
 }

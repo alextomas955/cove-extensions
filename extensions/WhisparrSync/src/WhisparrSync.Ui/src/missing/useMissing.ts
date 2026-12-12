@@ -78,9 +78,10 @@ export interface Missing {
    */
   readonly pressCard: (verb: CardVerb, providerSceneId: string) => void;
   /**
-   * Monitors or stops monitoring the ticked scenes, as one background run. Neither acquires
-   * anything, and `unmonitor` retracts nothing already downloaded: what it changes is whether the
-   * instance goes on looking.
+   * Monitors, stops monitoring or searches for the ticked scenes, as one background run. The first
+   * two acquire nothing, and `unmonitor` retracts nothing already downloaded: what it changes is
+   * whether the instance goes on looking. `search` sends one search naming every ticked scene
+   * Whisparr has an entry for, which downloads what it finds.
    */
   readonly pressSelection: (verb: MissingBulkVerb, providerSceneIds: readonly string[]) => void;
   /**

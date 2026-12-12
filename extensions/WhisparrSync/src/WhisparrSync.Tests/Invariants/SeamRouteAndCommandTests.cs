@@ -109,7 +109,7 @@ public sealed class SeamRouteAndCommandTests
         // The positive control: a drive that posted no command at all would leave the list empty.
         Assert.True(anyCommand);
         Assert.Equal(
-            [nameof(IWhisparrClient.SearchMonitoredAsync), nameof(IWhisparrClient.SearchSceneAsync)],
+            [nameof(IWhisparrClient.SearchMonitoredAsync), nameof(IWhisparrClient.SearchScenesAsync)],
             searching.Order());
     }
 
@@ -183,7 +183,7 @@ public sealed class SeamRouteAndCommandTests
             c => c.SetSceneMonitoredAsync(41, monitored: true, TestCt)),
         (nameof(IWhisparrClient.SearchMonitoredAsync),
             c => c.SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], TestCt)),
-        (nameof(IWhisparrClient.SearchSceneAsync), c => c.SearchSceneAsync(41, TestCt)),
+        (nameof(IWhisparrClient.SearchScenesAsync), c => c.SearchScenesAsync([41], TestCt)),
     ];
 
     // A list route answers a list and every other route an object. Neither carries rows, so each

@@ -49,7 +49,8 @@ public sealed partial class WhisparrSync
         }
 
         // Bounded to one page of scenes: a longer body is one no page of this surface can produce,
-        // and the run's cost grows with what it carries.
+        // and the run's cost grows with what it carries. A page is smaller than the bound a scene
+        // search takes, so a search is held inside both.
         if (!TryReadEntity(route, out var entityKind)
             || request is not { ProviderSceneIds.Count: > 0 }
             || request.ProviderSceneIds.Count > MissingPerPage
@@ -86,9 +87,17 @@ public sealed partial class WhisparrSync
 
         return jobs.Enqueue(
             OwnJobTypePrefix + MissingBulkJob.JobId,
-            $"[{Name}] {(batch.Verb == MissingBulkVerb.Monitor ? "Monitor" : "Unmonitor")} "
-                + $"selected scenes, {OneEntity(batch.Kind)}",
+            $"[{Name}] {VerbLabelOf(batch.Verb)} selected scenes, {OneEntity(batch.Kind)}",
             (progress, ct) => RunMissingBulkAsync(batch, scopes, progress, ct),
             exclusive: true);
     }
+
+    // Every verb but these two runs as an unmonitor, so it is labelled as one.
+    private static string VerbLabelOf(MissingBulkVerb verb)
+        => verb switch
+        {
+            MissingBulkVerb.Monitor => "Monitor",
+            MissingBulkVerb.Search => "Search",
+            _ => "Unmonitor",
+        };
 }

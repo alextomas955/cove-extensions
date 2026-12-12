@@ -480,6 +480,9 @@ export const SELECTION_MONITOR = "Monitor";
 /** @see SELECTION_MONITOR */
 export const SELECTION_UNMONITOR = "Unmonitor";
 
+/** The selection bar's one verb that downloads, so it is confirmed first. */
+export const SELECTION_SEARCH = "Search";
+
 /**
  * What a card's footer counts, or null where it counts nothing.
  *
@@ -683,6 +686,14 @@ export function sceneSearchConfirmation(count: number): string {
   return [
     ...entitiesCovered(count, "scene"),
     "Whisparr searches for each selected scene it monitors and downloads what it finds. That uses indexer traffic and disk.",
+  ].join(" ");
+}
+
+/** What the confirmation in front of a Missing-tab selection's search states. */
+export function missingSearchConfirmation(count: number): string {
+  return [
+    ...entitiesCovered(count, "scene"),
+    "Whisparr searches every indexer for each selected scene it has an entry for and downloads what it finds. That uses indexer traffic and disk.",
   ].join(" ");
 }
 

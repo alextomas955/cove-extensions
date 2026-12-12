@@ -161,6 +161,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         onMonitorSelection={() => {
           pressSelection("monitor", [...selectedIds]);
         }}
+        onSearchSelection={() => {
+          pressSelection("search", [...selectedIds]);
+        }}
         setupReason={setupReason}
       />
       <MissingGrid

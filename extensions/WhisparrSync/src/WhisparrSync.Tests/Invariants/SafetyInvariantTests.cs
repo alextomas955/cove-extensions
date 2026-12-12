@@ -58,7 +58,7 @@ public sealed class SafetyInvariantTests
         var grabbing = TestWhisparrClient.Over(handler);
 
         await Assert.ThrowsAsync<HttpRequestException>(
-            () => grabbing.SearchSceneAsync(41, TestCt));
+            () => grabbing.SearchScenesAsync([41], TestCt));
 
         Assert.Single(handler.Requests);
     }

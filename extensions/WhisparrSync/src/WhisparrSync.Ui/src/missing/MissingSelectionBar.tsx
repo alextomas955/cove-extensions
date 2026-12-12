@@ -10,18 +10,21 @@
  * `border` shorthand resets the colour. Focus uses `focus:ring-*`, because the host stylesheet
  * emits no `focus-visible` ring utility.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import {
   SELECTION_MONITOR,
+  SELECTION_SEARCH,
   SELECTION_UNMONITOR,
   WAITING_FOR_WHISPARR,
+  missingSearchConfirmation,
   selectionCount,
 } from "../common/ui/copy";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import { useKeySequence } from "@cove/runtime/components";
+import { ConfirmDialog, useKeySequence } from "@cove/runtime/components";
 import {
   selectionActionsFor,
   selectionOutcomeLine,
@@ -42,6 +45,7 @@ const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 // The glyphs the entity menu and the batch overlay already give these two verbs.
 const MonitorGlyph = VERB_GLYPH.monitor;
 const UnmonitorGlyph = VERB_GLYPH.unmonitor;
+const SearchGlyph = VERB_GLYPH.search;
 
 // The first gesture is tinted and the rest are not.
 const LEADING_GESTURE_CLASS = `rounded text-xs text-accent hover:underline ${FOCUS_RING}`;
@@ -61,6 +65,7 @@ export function MissingSelectionBar({
   onSelect,
   onMonitorSelection,
   onUnmonitorSelection,
+  onSearchSelection,
   setupReason,
 }: Readonly<{
   /** The scenes on screen, in the order they are drawn. */
@@ -73,6 +78,8 @@ export function MissingSelectionBar({
   onSelect: (ids: readonly string[]) => void;
   onMonitorSelection: () => void;
   onUnmonitorSelection: () => void;
+  /** Called once the reader has confirmed the search. */
+  onSearchSelection: () => void;
   /** Why neither verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
 }>) {
@@ -85,7 +92,9 @@ export function MissingSelectionBar({
 
   const monitorRef = useRef<HTMLButtonElement>(null);
   const unmonitorRef = useRef<HTMLButtonElement>(null);
-  const pressed = useRef<"monitor" | "unmonitor" | null>(null);
+  const searchRef = useRef<HTMLButtonElement>(null);
+  const pressed = useRef<"monitor" | "unmonitor" | "search" | null>(null);
+  const [confirmingSearch, setConfirmingSearch] = useState(false);
 
   // The browser blurs a control the moment it is disabled, so the press that starts a run takes
   // focus to the document body and nothing puts it back. A reader on the keyboard would have to
@@ -93,7 +102,8 @@ export function MissingSelectionBar({
   useEffect(() => {
     if (inFlight) return;
 
-    const control = pressed.current === "monitor" ? monitorRef.current : unmonitorRef.current;
+    const verbs = { monitor: monitorRef, unmonitor: unmonitorRef, search: searchRef };
+    const control = pressed.current === null ? null : verbs[pressed.current].current;
     const wasPressed = pressed.current !== null;
     pressed.current = null;
 
@@ -169,6 +179,20 @@ export function MissingSelectionBar({
               {SELECTION_UNMONITOR}
               {reason === null ? null : <span style={OFF_SCREEN}>{reason}</span>}
             </button>
+            <button
+              type="button"
+              ref={searchRef}
+              className={VERB_CLASS}
+              title={reason ?? undefined}
+              disabled={reason !== null}
+              onClick={() => {
+                setConfirmingSearch(true);
+              }}
+            >
+              {inFlight ? <Spinner className="h-3 w-3" /> : <SearchGlyph className="h-3 w-3" />}
+              {SELECTION_SEARCH}
+              {reason === null ? null : <span style={OFF_SCREEN}>{reason}</span>}
+            </button>
           </div>
           {/* The third column, which Cove's bar leaves empty so the gestures sit centred. */}
           <div className="hidden sm:block" aria-hidden="true" />
@@ -177,6 +201,28 @@ export function MissingSelectionBar({
       <p role="status" aria-live="polite" className="mt-1 text-sm text-muted">
         {refusal}
       </p>
+      {/* Portaled to the document, so no ancestor of this tab becomes the containing block of a
+          dialog that positions against the viewport. The host's red confirm button is kept: this
+          is the verb that downloads. */}
+      {!confirmingSearch
+        ? null
+        : createPortal(
+            <ConfirmDialog
+              open
+              title={SELECTION_SEARCH}
+              confirmLabel={SELECTION_SEARCH}
+              message={missingSearchConfirmation(selected.size)}
+              onConfirm={() => {
+                setConfirmingSearch(false);
+                pressed.current = "search";
+                onSearchSelection();
+              }}
+              onCancel={() => {
+                setConfirmingSearch(false);
+              }}
+            />,
+            document.body,
+          )}
     </div>
   );
 }

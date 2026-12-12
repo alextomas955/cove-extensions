@@ -373,8 +373,8 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
             EntityIds = [.. entityIds],
         });
 
-    public Task<WhisparrResponse> SearchSceneAsync(int sceneId, CancellationToken ct)
-        => RecordActing(Call(nameof(SearchSceneAsync)) with { EntityId = sceneId });
+    public Task<WhisparrResponse> SearchScenesAsync(IReadOnlyList<int> sceneIds, CancellationToken ct)
+        => RecordActing(Call(nameof(SearchScenesAsync)) with { EntityIds = [.. sceneIds] });
 
     public Task<WhisparrResponse> ReadSceneByRemoteIdAsync(string remoteId, CancellationToken ct)
     {

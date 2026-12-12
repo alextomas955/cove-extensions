@@ -3829,7 +3829,8 @@
       "MissingBulkVerb": {
         "enum": [
           "monitor",
-          "unmonitor"
+          "unmonitor",
+          "search"
         ],
         "default": "monitor"
       },

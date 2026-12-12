@@ -25,6 +25,20 @@ public sealed class MissingBulkRouteTests
     private static string TickingToUnmonitor(params string[] providerSceneIds)
         => JsonSerializer.Serialize(new { providerSceneIds, verb = "unmonitor" });
 
+    private static string TickingToSearch(params string[] providerSceneIds)
+        => JsonSerializer.Serialize(new { providerSceneIds, verb = "search" });
+
+    private const string ThirdScene = "7d1e5a0c-2b44-4f1a-9c3e-5b6a7c8d9e0f";
+
+    private const int CommandOnTheInstance = 9001;
+
+    private const string QueuedCommandRow =
+        """{"id":9001,"name":"MoviesSearch","commandName":"Movies Search","status":"queued","trigger":"manual"}""";
+
+    private static List<ActingCall> SearchesIn(MonitorHost host)
+        => [.. host.Client.Acting
+            .Where(call => call.Verb == nameof(IWhisparrClient.SearchScenesAsync))];
+
     private static List<int?> FlippedIn(MonitorHost host)
         => [.. host.Client.Acting
             .Where(call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync))
@@ -402,5 +416,105 @@ public sealed class MissingBulkRouteTests
         Assert.Contains("2 monitored", reported, StringComparison.Ordinal);
         Assert.DoesNotContain(FirstScene, reported, StringComparison.Ordinal);
         Assert.DoesNotContain(SecondScene, reported, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASearchSendsOneCommandNamingEveryHeldSceneAndCountsTheRest()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [
+                RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811),
+                RecordingWhisparrClient.CatalogueScene(SecondScene),
+                RecordingWhisparrClient.CatalogueScene(ThirdScene, monitored: true, instanceSceneId: 813),
+            ];
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.SearchScenesAsync), RecordingWhisparrClient.Json(201, QueuedCommandRow))
+            .Answering(
+                nameof(IWhisparrClient.ReadCommandAsync), RecordingWhisparrClient.Json(200, QueuedCommandRow));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio", studioId, BulkVerb, TickingToSearch(FirstScene, SecondScene, ThirdScene, FirstScene)));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        var searched = Assert.Single(SearchesIn(host));
+        Assert.Equal([811, 813], searched.EntityIds);
+        Assert.Empty(FlippedIn(host));
+        Assert.Empty(AddedIn(host));
+        Assert.Equal(
+            CommandOnTheInstance,
+            Assert.Single(
+                host.Client.IdAndBodyCalls,
+                call => call.Verb == nameof(IWhisparrClient.ReadCommandAsync)).Id);
+        Assert.Equal(
+            "Whisparr is searching for 2 scenes. 1 has no Whisparr entry and was not searched.",
+            Assert.Single(progress.Summaries));
+    }
+
+    // A command naming no scene would run over nothing, which reads like a search that found nothing.
+    [Fact]
+    public async Task ASearchOverScenesWhisparrHoldsNoEntryForSendsNoCommand()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(FirstScene)];
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, TickingToSearch(FirstScene, SecondScene)));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Empty(host.Client.Acting);
+        Assert.Equal(
+            "Nothing was searched: Whisparr has no entry for any selected scene.",
+            Assert.Single(progress.Summaries));
+    }
+
+    [Fact]
+    public async Task ASearchWhisparrDeclinedIsRecordedAsFailedAndIsNotSentAgain()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
+        host.Client.Answering(
+            nameof(IWhisparrClient.SearchScenesAsync), RecordingWhisparrClient.Json(400, "{}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, TickingToSearch(FirstScene)));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Single(SearchesIn(host));
+        Assert.Equal(
+            "Nothing was searched: Whisparr declined the search.",
+            Assert.Single(progress.Summaries));
+    }
+
+    [Fact]
+    public async Task ASearchWhoseCatalogueDidNotArriveSendsNoCommandAndIsRecordedAsFailed()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Unreachable.Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, TickingToSearch(FirstScene)));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Empty(host.Client.Acting);
+        Assert.Equal(
+            "Nothing was searched, because Whisparr could not be reached.",
+            Assert.Single(progress.Summaries));
     }
 }

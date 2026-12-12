@@ -160,9 +160,9 @@ acquires what it wants on its own schedule.
 On a card that reads **Monitored**, the same button reads **Unmonitor**. It stops Whisparr wanting
 that scene. It deletes nothing and leaves the scene in Whisparr.
 
-**Search** asks Whisparr to look for that one scene and to download what it finds. **This is the
-only action on the tab that downloads.** It acts on that scene alone and on nothing else the entity
-monitors.
+**Search** asks Whisparr to look for that one scene and to download what it finds. It acts on that
+scene alone and on nothing else the entity monitors. **This button and the selection bar's
+Search are the only actions on the tab that download.**
 
 A button whose request is still on its way is dimmed and says so. A press that did not take puts the
 card back as it was and states the reason beneath the buttons.
@@ -199,6 +199,12 @@ many were already monitored and how many Whisparr refused. A scene Whisparr alre
 as already monitored and is not written again. **Unmonitor** reads the same way, with "unmonitored".
 While it runs, each ticked card shows **Working** in place of its pill. When the job ends, the cards
 show what Whisparr now holds.
+
+The bar also carries **Search**. It asks Whisparr to search every indexer for the ticked scenes and
+to download what it finds. Cove asks you to confirm first, and the confirmation names how many
+scenes you ticked. Whisparr gets one search for all of them, in one background job. The job ends
+with how many scenes Whisparr is searching for. A ticked scene Whisparr has no entry for is not
+searched, and the job says how many those were.
 
 A started run clears the ticks. A run refused before it started keeps them and says why above the
 grid, so you can fix the cause and press again.
