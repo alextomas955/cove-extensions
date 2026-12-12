@@ -17,6 +17,7 @@ import {
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALSO_MONITOR,
   SYNC_COUNTING,
+  SYNC_COUNTS_AGAIN_WHEN_IT_ENDS,
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
@@ -27,6 +28,7 @@ import {
   SYNC_RUNS_IN_THE_JOB_DRAWER,
   SYNC_TITLE,
   syncCountedSentence,
+  syncLastSyncedSentence,
   syncSkippedLabel,
   syncSkippedReason,
 } from "./settingsCopy";
@@ -52,8 +54,12 @@ export interface SyncLibrarySectionProps {
   setupReason: string | null;
   /** The page's own reason nothing here can act on the stored connection, or null. */
   sharedReason: string | null;
+  /** Why Whisparr cannot be reached for a count, or null once the connection check passed. */
+  connectionReason: string | null;
   /** Whether a library sync is already in flight. */
   syncRunning: boolean;
+  /** When a library run last finished, or null where none has. */
+  lastSyncedAt: string | null;
   /** Whether the enqueue request itself is in flight. */
   starting: boolean;
   started: boolean;
@@ -72,7 +78,9 @@ export function SyncLibrarySection({
   onCount,
   setupReason,
   sharedReason,
+  connectionReason,
   syncRunning,
+  lastSyncedAt,
   starting,
   started,
   refused,
@@ -80,7 +88,13 @@ export function SyncLibrarySection({
   onMonitorAlso,
   onSync,
 }: Readonly<SyncLibrarySectionProps>) {
-  const control = countControl(counting, counts !== null);
+  const control = countControl({
+    counting,
+    hasResult: counts !== null,
+    syncRunning,
+    connectionReason,
+  });
+  const lastSynced = lastSyncedAt === null ? null : describeInstant(lastSyncedAt, now);
   const [confirming, setConfirming] = useState(false);
 
   const state: SyncControlState = {
@@ -108,7 +122,12 @@ export function SyncLibrarySection({
             </div>
           }
           content={counts === null ? null : <Counts counts={counts} now={now} />}
-          empty={<StatusText kind="muted">{SYNC_NOTHING_COUNTED_YET}</StatusText>}
+          empty={
+            <StatusText kind="muted">
+              {syncRunning ? SYNC_COUNTS_AGAIN_WHEN_IT_ENDS : SYNC_NOTHING_COUNTED_YET}
+            </StatusText>
+          }
+          outageNotice={<StatusText kind="error">{SYNC_COUNT_DID_NOT_FINISH}</StatusText>}
           failed={<StatusText kind="error">{SYNC_COUNT_DID_NOT_FINISH}</StatusText>}
         />
       </div>
@@ -150,6 +169,9 @@ export function SyncLibrarySection({
           {started && !refused ? (
             <StatusText kind="muted">{SYNC_RUNS_IN_THE_JOB_DRAWER}</StatusText>
           ) : null}
+          {lastSynced === null ? null : (
+            <StatusText kind="muted">{syncLastSyncedSentence(lastSynced)}</StatusText>
+          )}
         </div>
       </div>
 

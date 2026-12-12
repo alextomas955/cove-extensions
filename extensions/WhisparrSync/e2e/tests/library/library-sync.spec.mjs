@@ -56,10 +56,10 @@ import { hostJobs, visit } from "../../lib/steps.mjs";
 const COUNT = "Count what would sync";
 const RECOUNT = "Refresh";
 const SYNC_LIBRARY = "Sync library to Whisparr";
-const ALSO_MONITOR = "Also monitor what it syncs";
+const ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 const NOT_YET_THERE = "Not yet in Whisparr";
 const ALREADY_THERE = "Already in Whisparr";
-const SKIPPED = "Skipped, no StashDB link";
+const SKIPPED = "Skipped, no StashDB ID";
 
 /** How this extension's own library runs are typed on the host's job list. */
 const SYNC_JOB_TYPE = `ext:${EXTENSION_ID}:sync-library`;

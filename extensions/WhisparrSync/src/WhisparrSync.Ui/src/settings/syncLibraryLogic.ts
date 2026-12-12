@@ -28,16 +28,27 @@ export interface CountControl {
   readonly reason: string | null;
 }
 
+export interface CountControlState {
+  readonly counting: boolean;
+  readonly hasResult: boolean;
+  readonly syncRunning: boolean;
+  /** Why Whisparr cannot be reached for a count, or null once the connection check passed. */
+  readonly connectionReason: string | null;
+}
+
 /**
  * The name is one of two fixed constants and interpolates neither, so the control has no
  * variable-length text. A failed count leaves it pressable: the failure belongs in the preview
  * region, not on the control that would retry it.
+ *
+ * A run in flight holds it, because the run counts again when it ends and a count taken part way
+ * describes a library the run is still changing.
  */
-export function countControl(counting: boolean, hasResult: boolean): CountControl {
-  return {
-    name: hasResult ? ACTION_REFRESH : SYNC_COUNT,
-    reason: counting ? SYNC_IS_COUNTING : null,
-  };
+export function countControl(state: CountControlState): CountControl {
+  let reason = state.connectionReason;
+  if (state.syncRunning) reason = SYNC_ALREADY_RUNNING;
+  if (state.counting) reason = SYNC_IS_COUNTING;
+  return { name: state.hasResult ? ACTION_REFRESH : SYNC_COUNT, reason };
 }
 
 /**
@@ -59,11 +70,6 @@ export interface SyncControlState {
   readonly monitorAlso: boolean;
 }
 
-/** Every entry in the reader's library that carries a metadata id. */
-function offered(counts: SyncCounts): number {
-  return counts.notYetThere + counts.alreadyThere;
-}
-
 /**
  * What the confirmation states before the run starts.
  *
@@ -71,7 +77,7 @@ function offered(counts: SyncCounts): number {
  * at every size: a gesture reaching a whole library reads as a download of that size otherwise.
  */
 export function syncConfirmation(counts: SyncCounts, monitorAlso: boolean): string {
-  const covers = syncOffersScenes(offered(counts));
+  const covers = syncOffersScenes(counts.notYetThere, counts.alreadyThere);
   const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped);
 
   // Stated before what the run does, because it is the reason to press where everything is already

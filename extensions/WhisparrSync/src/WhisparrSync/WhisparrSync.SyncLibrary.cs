@@ -39,8 +39,9 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
         endpoints.MapPost(SyncRunRoute,
-            (SyncRunRequest? request, ICurrentPrincipalAccessor principal, BackgroundWork work)
-                => EnqueueSyncRun(request, principal, work))
+            (SyncRunRequest? request, ICurrentPrincipalAccessor principal, BackgroundWork work,
+             SyncPreviewCache counts)
+                => EnqueueSyncRun(request, principal, work, counts))
             .WithName("WhisparrSyncStartSyncRun")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -96,21 +97,28 @@ public sealed partial class WhisparrSync
             is not { } binding)
         {
             return TypedResults.Ok(
-                new SyncPreviewRead(null, SyncRefusalKind.NoInstanceConnected, running));
+                new SyncPreviewRead(null, SyncRefusalKind.NoInstanceConnected, running, null));
         }
 
+        var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
-            new SyncPreviewRead(counts.Held(binding.Instance), SyncRefusalKind.None, running));
+            new SyncPreviewRead(
+                counts.Held(binding.Instance),
+                SyncRefusalKind.None,
+                running,
+                stored.Connection?.LastLibrarySyncAtUtc));
     }
 
     // Non-exclusive: a run lasts as long as the library is large and would hold the reader's own
     // scans and refreshes behind it. A second is refused while the first is pending or running,
     // read from the host's job list, which answers false the moment a run ends and empties on a
-    // restart.
+    // restart. The held counts are forgotten here rather than when the run starts, so the read
+    // the page sends straight after the enqueue cannot answer the counts the run is about to change.
     internal Results<Ok<SyncEnqueued>, ForbiddenProblem> EnqueueSyncRun(
         SyncRunRequest? request,
         ICurrentPrincipalAccessor principal,
-        BackgroundWork work)
+        BackgroundWork work,
+        SyncPreviewCache counts)
     {
         var (jobs, scopes) = work;
 
@@ -131,6 +139,7 @@ public sealed partial class WhisparrSync
             $"[{Name}] Offer every identified entry to Whisparr",
             (progress, runCt) => RunSyncLibraryAsync(alsoMonitor, scopes, progress, runCt),
             exclusive: false);
+        counts.Forget();
 
         return TypedResults.Ok(new SyncEnqueued(started, SyncRefusalKind.None));
     }

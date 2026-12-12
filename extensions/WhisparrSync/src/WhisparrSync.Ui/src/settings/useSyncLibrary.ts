@@ -169,6 +169,10 @@ export function useSyncLibrary(): UseSyncLibrary {
   const sync = useCallback(() => {
     if (starting) return;
     setSyncJob(null);
+    // The run forgets the counts and takes them again when it ends, so a failed count before it no
+    // longer describes anything.
+    setCountJob(null);
+    setCountRefusedAt(null);
     enqueueRun(
       { body: { alsoMonitor: monitorAlso } },
       {
@@ -186,8 +190,9 @@ export function useSyncLibrary(): UseSyncLibrary {
   const read = previewQuery.data ?? null;
   const preview: AsyncRead = {
     reading: counting || previewQuery.isPending,
-    // A successful read of the counts after a failed count replaces it with what the server holds.
-    failed: countFailedAt !== null && countFailedAt > previewQuery.dataUpdatedAt,
+    // A failed count stands until the next count or run starts. The counts are read again whenever
+    // the window regains focus, and a later read of no counts would otherwise erase the failure.
+    failed: countFailedAt !== null,
     hasContent: read !== null && read.view !== null,
   };
 

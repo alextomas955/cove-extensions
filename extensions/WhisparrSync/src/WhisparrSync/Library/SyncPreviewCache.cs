@@ -10,13 +10,12 @@ namespace WhisparrSync.Library;
 // A singleton, bounded by construction: one entry per instance address, each four integers and an
 // instant. Nothing per scene joins it, and nothing here is written to IExtensionStore, where a
 // per-scene value would be serialized into the host's bulk data route and break the settings page.
-// The entry expires on its own rather than being invalidated by a writer. This extension is never
-// told what the instance holds, so a reading with no expiry could stay wrong until the host
-// restarted.
+// A library run forgets every entry when it is enqueued and counts again when it ends. Nothing
+// tells this extension when Whisparr or the library changes otherwise, so an entry also expires on
+// its own, and the page states the age of every count it shows.
 internal sealed class SyncPreviewCache(TimeProvider clock)
 {
-    // A count older than this is not answered, so no stale count is shown without its age.
-    internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromDays(1);
 
     private readonly ConcurrentDictionary<
         string, (DateTimeOffset HeldAt, SyncPreviewView Counts)> _entries =
@@ -30,4 +29,6 @@ internal sealed class SyncPreviewCache(TimeProvider clock)
 
     internal void Hold(string instance, SyncPreviewView counts)
         => _entries[instance] = (clock.GetUtcNow(), counts);
+
+    internal void Forget() => _entries.Clear();
 }
