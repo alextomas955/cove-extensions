@@ -18,13 +18,18 @@ public sealed record CallbackRegistrationOutcome(
     string? Refusal);
 
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
-internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<NotificationPort> log)
+/// <remarks>
+/// <c>callbackRoute</c> is this extension's own callback route relative to the host root. A webhook
+/// whose address ends in it is this extension's, whatever it is named.
+/// </remarks>
+internal sealed class NotificationPort(
+    WhisparrClientSource instances, string callbackRoute, ILogger<NotificationPort> log)
 {
     // The custom header the registration asks the instance to send the secret under, which is what
     // this product's own callbacks are recognised by.
     internal const string SecretHeaderName = "X-Cove-Whisparr-Sync-Secret";
 
-    // The registration is found again by this name alone, so changing it leaves the old registration
+    // The registration is found again by this name first, so changing it leaves the old registration
     // in place and delivering, and creates a second. The instance does not refuse a second entry
     // under this name when the address matches, so RegistrationGate serialises find-then-write.
     internal const string RegistrationName = "Cove Whisparr Sync";
@@ -142,10 +147,19 @@ internal sealed class NotificationPort(WhisparrClientSource instances, ILogger<N
         return Parsed(answered) is JsonArray list ? RegistrationIn(list) : null;
     }
 
-    private static JsonObject? RegistrationIn(JsonArray list)
-        => list
-            .OfType<JsonObject>()
-            .FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "name") == RegistrationName);
+    // A webhook added by hand carries whatever name the person gave it, so an entry is also this
+    // extension's when it is a Webhook calling this extension's route.
+    private JsonObject? RegistrationIn(JsonArray list)
+        => list.OfType<JsonObject>()
+                .FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "name") == RegistrationName)
+            ?? list.OfType<JsonObject>().FirstOrDefault(CallsThisRoute);
+
+    private bool CallsThisRoute(JsonObject entry)
+        => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation
+            && FieldValue(entry, UrlField) is JsonValue url
+            && url.TryGetValue<string>(out var text)
+            && Uri.TryCreate(text, UriKind.Absolute, out var parsed)
+            && parsed.AbsolutePath.TrimEnd('/').EndsWith(callbackRoute, StringComparison.OrdinalIgnoreCase);
 
     // The implementation identifiers and the trigger flags are echoed from the schema entry the
     // instance returned, never written as literals.

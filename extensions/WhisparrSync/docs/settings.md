@@ -182,6 +182,10 @@ request header.
 Registering twice leaves one entry: the second registration moves the existing one rather than adding
 a second.
 
+Cove also finds a Webhook connection you added in Whisparr yourself, whatever you named it, when its
+**Webhook URL** goes to Cove's callback address. It counts as registered, and **Register in Whisparr**
+updates that connection rather than adding a second.
+
 ### What the status line says
 
 | The page says                                              | What it means                                                                                                 |

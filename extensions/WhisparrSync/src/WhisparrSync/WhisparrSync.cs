@@ -81,7 +81,10 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped(services => new HostLockdownPort(
             services.GetService<CoveConfiguration>(), services.GetService<IUserService>()));
         services.AddScoped<CallbackSecretPort>();
-        services.AddScoped<NotificationPort>();
+        services.AddScoped(services => new NotificationPort(
+            services.GetRequiredService<WhisparrClientSource>(),
+            CallbackRoute,
+            services.GetRequiredService<ILogger<NotificationPort>>()));
         services.AddScoped(_ => NewOptionsStore());
         services.AddScoped<IEntityIdentityPort, EntityIdentityPort>();
         services.AddScoped<IEntityFolderPort, EntityFolderPort>();

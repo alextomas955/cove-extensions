@@ -409,7 +409,7 @@ public sealed class SetupCheckTests : IDisposable
                     _log),
                 _status.Tester(),
                 new LibraryPathCheck(roots, rootCache, _agreements, addressing, library, _links),
-                new NotificationPort(source, NullLogger<NotificationPort>.Instance),
+                new NotificationPort(source, "/api/extensions/com.alextomas955.whisparrsync/callback", NullLogger<NotificationPort>.Instance),
                 _gate,
                 TimeProvider.System)
             .RunAsync(TestCt);
