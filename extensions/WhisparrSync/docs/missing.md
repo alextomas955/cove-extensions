@@ -57,7 +57,7 @@ new-releases scope for a performer.
 
 **Monitor all scenes asks you to confirm.** The confirmation says that Whisparr monitors every scene
 it lists that you do not own and adds older scenes it has not excluded, which spends indexer traffic
-and disk. It says that older scenes rarely appear in Whisparr's RSS feeds, so they usually need
+and disk. It says that older scenes rarely appear in your indexers' RSS feeds, so they usually need
 **Search all monitored**. For a studio it also says that narrowing the scope back later does not
 undo it. Cancel and nothing is sent.
 

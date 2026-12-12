@@ -67,7 +67,7 @@ Each row draws a glyph and its own name and nothing else. Three things to know b
   scenes it has not excluded, and with its **Monitor New Items** setting on it monitors each one. On
   a studio Whisparr already lists scenes for, Cove also monitors every listed scene you do not own,
   after linking the files you do own. A monitored scene downloads when your indexers offer it, which
-  spends indexer traffic and disk. Older scenes rarely appear in Whisparr's RSS feeds, so use
+  spends indexer traffic and disk. Older scenes rarely appear in your indexers' RSS feeds, so use
   **Search all monitored** to look for them. A scene excluded while the studio was at Future Scenes
   stays out (see [Change the scope of a studio](#change-the-scope-of-a-studio)).
 - **All Scenes is a one-way door.** Changing the scope back to Future Scenes does not undo it: a
