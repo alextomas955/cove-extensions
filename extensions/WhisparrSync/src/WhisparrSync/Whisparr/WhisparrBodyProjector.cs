@@ -295,21 +295,19 @@ internal static class WhisparrBodyProjector
             });
     }
 
-    // Turning monitoring on also sets the member that makes the instance want what its catalogue
-    // sync brings in. Without it, an entity added by Track only stays one that wants nothing.
-    // Every other field of the editor resource is nullable and an omitted one is not applied, so
-    // the profile, root folder, tags and date gate the instance holds are left alone.
+    // The flip sets the member that makes the instance want what its catalogue sync brings in to the
+    // same value. Left out of a monitor, an entity added by Track only would still want nothing. Left
+    // out of an unmonitor, the entity would want new scenes again as soon as anything turns its flag
+    // back on. Every other field of the editor resource is nullable and an omitted one is not
+    // applied, so the profile, root folder, tags and date gate the instance holds are left alone.
     internal static StudioEditorResource SetStudioMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
         return new StudioEditorResource(
             studioIds: new List<int> { entityId },
             monitored: monitored,
-            whisparrMonitorNewItems: WantsNewItems(monitored));
+            whisparrMonitorNewItems: monitored);
     }
-
-    private static Option<bool?> WantsNewItems(bool monitored)
-        => monitored ? new Option<bool?>(true) : default;
 
     // The patch resource declares the flag and no other member, so everything else the instance
     // holds for that scene is left alone. The scene is named by the route's own segment.
@@ -336,7 +334,7 @@ internal static class WhisparrBodyProjector
         return new PerformerEditorResource(
             performerIds: new List<int> { entityId },
             monitored: monitored,
-            whisparrMonitorNewItems: WantsNewItems(monitored));
+            whisparrMonitorNewItems: monitored);
     }
 
     // The whole resource, not the editor one: widening the scope is the date gate's removal, and the

@@ -56,6 +56,10 @@ export const MENU_MONITOR = "Monitor";
 
 export const MENU_UNMONITOR = "Unmonitor";
 
+/** What unmonitoring a studio or performer leaves in place, stated where it is chosen. */
+export const UNMONITOR_KEEPS_MONITORED_SCENES =
+  "Whisparr stops adding new scenes. The scenes it already monitors stay monitored and can still download.";
+
 export const MENU_EXCLUDE = "Exclude";
 
 /** The scene tab's monitor control, while the instance is not monitoring the scene. */

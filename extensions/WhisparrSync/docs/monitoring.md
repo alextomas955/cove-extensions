@@ -97,9 +97,10 @@ because Whisparr then monitors the performer's whole catalogue.
 
 **Unmonitor**, in the same menu.
 
-It stops Whisparr wanting new scenes. **It does not retract a scene that is already wanted**: that
-scene stays wanted, and Whisparr will still acquire it. Unmonitoring deletes nothing, in Cove or in
-Whisparr.
+It turns off monitoring and Whisparr's **Monitor New Items** for the entity, so Whisparr stops
+adding and wanting new scenes. **It does not retract a scene that is already wanted**: that scene
+stays monitored, and Whisparr can still download it. The row says so under its name. Unmonitoring
+deletes nothing, in Cove or in Whisparr. A studio's date gate is left as it is.
 
 To stop acquisition of a back catalogue you already marked wanted, unmark those scenes in Whisparr
 itself. Whisparr Sync has no control that does it.
