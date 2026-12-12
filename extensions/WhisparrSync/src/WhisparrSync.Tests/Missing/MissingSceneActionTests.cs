@@ -581,7 +581,7 @@ public sealed class MissingSceneActionTests
     public async Task TheSearchVerbIsClassedGrabbingAndTheMonitorVerbIsNot()
     {
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SearchSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.SearchScenesAsync), RecordingWhisparrClient.Json(200, "{}"));
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
         host.Client.Answering(

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -15,6 +16,12 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
+        if (batch.Verb == MissingBulkVerb.Search)
+        {
+            await RunMissingBulkSearchAsync(batch, scopes, progress, ct).ConfigureAwait(false);
+            return;
+        }
+
         MissingBulkRun run;
         try
         {

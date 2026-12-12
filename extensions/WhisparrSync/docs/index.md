@@ -48,7 +48,8 @@ It also adds a **Missing** tab to studio and performer pages:
   status pill on each scene saying whether your Whisparr holds it and whether it is wanted.
 - **Search, sort, filter and page through that catalogue**, and share the link you end up with.
 - **Mark one scene or a page of scenes wanted**, downloading nothing.
-- **Ask Whisparr to search for one scene**, which is the only action on that tab that downloads.
+- **Ask Whisparr to search for one scene or a page of scenes**, the only actions on that tab that
+  download.
 
 It also adds a button to the videos, studios and performers list toolbars:
 

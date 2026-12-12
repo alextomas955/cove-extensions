@@ -255,9 +255,9 @@ internal static class WhisparrBodyProjector
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };
 
-    // This body makes an instance acquire, and only SearchSceneAsync composes it.
-    internal static (string Name, JsonObject Payload) SearchScene(int sceneId)
-        => Command(ScenesSearchCommand, SceneIdsProperty, sceneId);
+    // This body makes an instance acquire, and only SearchScenesAsync composes it.
+    internal static (string Name, JsonObject Payload) SearchScenes(IReadOnlyList<int> sceneIds)
+        => Command(ScenesSearchCommand, SceneIdsProperty, sceneIds);
 
     // The import mode is the one that links when it can, which the instance labels a copy. The only
     // other mode moves the file out of the library, and is never composed. Whether a link is

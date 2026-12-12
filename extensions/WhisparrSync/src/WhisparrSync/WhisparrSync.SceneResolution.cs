@@ -129,7 +129,7 @@ public sealed partial class WhisparrSync
         }
 
         return row.InstanceId is { } sceneId
-            ? await SearchSceneConfirmedAsync(target, sceneId, log, ct).ConfigureAwait(false)
+            ? await SearchScenesConfirmedAsync(target, [sceneId], log, ct).ConfigureAwait(false)
             : SceneSearchOutcome.Declined;
     }
 
@@ -137,11 +137,11 @@ public sealed partial class WhisparrSync
     // and no loop: nothing here says a release was taken. A body naming no command that can be read
     // is the instance declining, not an accepted search: nothing was named that could be asked about
     // afterwards.
-    private static async Task<SceneSearchOutcome> SearchSceneConfirmedAsync(
-        MonitoringTarget target, int sceneId, ILogger log, CancellationToken ct)
+    private static async Task<SceneSearchOutcome> SearchScenesConfirmedAsync(
+        MonitoringTarget target, IReadOnlyList<int> sceneIds, ILogger log, CancellationToken ct)
     {
         var posted = await ContainedAsync(
-            () => target.Instance.SearchSceneAsync(sceneId, ct), target, log, ct).ConfigureAwait(false);
+            () => target.Instance.SearchScenesAsync(sceneIds, ct), target, log, ct).ConfigureAwait(false);
         if (posted is null)
         {
             return SceneSearchOutcome.DidNotReach;

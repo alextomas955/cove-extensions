@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
@@ -73,28 +74,11 @@ public sealed partial class WhisparrSync
             return null;
         }
 
-        var identity = await services.GetRequiredService<IEntityIdentityPort>()
-            .ResolveAsync(owning, owningId, source, runCt).ConfigureAwait(false);
-        if (identity.ForeignId is not { Length: > 0 } foreignId)
-        {
-            return null;
-        }
-
-        var catalogue = await InstanceCatalogueCache
-            .ReadUnheldAsync(target.Instance, owning, foreignId, _log, runCt)
+        var (rows, _) = await ReadHeldRowsAsync(owning, owningId, source, target, services, runCt)
             .ConfigureAwait(false);
-        if (catalogue.Scenes is not { } scenes)
+        if (rows is null)
         {
             return null;
-        }
-
-        var rows = new Dictionary<string, WhisparrCatalogueScene>(StringComparer.Ordinal);
-        foreach (var scene in scenes)
-        {
-            if (scene.InstanceSceneId > 0)
-            {
-                rows[scene.ProviderSceneId] = scene;
-            }
         }
 
         var monitored = verb == MissingBulkVerb.Monitor;
@@ -125,6 +109,47 @@ public sealed partial class WhisparrSync
                         markCt)
                     .ConfigureAwait(false));
         };
+    }
+
+    // The rows the instance holds under one entity's catalogue, by provider id, as the instance
+    // holds them when the run starts rather than as the page was drawn. Null where no catalogue was
+    // read, and the refusal says why. An entity carrying no identifier in the instance's source has
+    // no catalogue there, so it answers as one the instance does not hold.
+    private async Task<(Dictionary<string, WhisparrCatalogueScene>? Rows,
+            WhisparrCatalogueRefusal Refusal)>
+        ReadHeldRowsAsync(
+            WhisparrEntityKind owning,
+            int owningId,
+            MetadataSource source,
+            MonitoringTarget target,
+            IServiceProvider services,
+            CancellationToken runCt)
+    {
+        var identity = await services.GetRequiredService<IEntityIdentityPort>()
+            .ResolveAsync(owning, owningId, source, runCt).ConfigureAwait(false);
+        if (identity.ForeignId is not { Length: > 0 } foreignId)
+        {
+            return (null, WhisparrCatalogueRefusal.EntityNotHeld);
+        }
+
+        var catalogue = await InstanceCatalogueCache
+            .ReadUnheldAsync(target.Instance, owning, foreignId, _log, runCt)
+            .ConfigureAwait(false);
+        if (catalogue.Scenes is not { } scenes)
+        {
+            return (null, catalogue.Refusal);
+        }
+
+        var rows = new Dictionary<string, WhisparrCatalogueScene>(StringComparer.Ordinal);
+        foreach (var scene in scenes)
+        {
+            if (scene.InstanceSceneId > 0)
+            {
+                rows[scene.ProviderSceneId] = scene;
+            }
+        }
+
+        return (rows, WhisparrCatalogueRefusal.None);
     }
 
     // A caller with one root for the whole run offers every scene against it.

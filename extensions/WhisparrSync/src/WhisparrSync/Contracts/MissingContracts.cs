@@ -332,6 +332,12 @@ public enum MissingBulkVerb
 
     /// <summary>Stop monitoring them. Nothing already downloaded is retracted.</summary>
     Unmonitor,
+
+    /// <summary>
+    /// Search for them. The instance looks for each one it holds an entry for on every indexer, and
+    /// downloads what it finds. One command names every such scene.
+    /// </summary>
+    Search,
 }
 
 /// <summary>One selection of scenes, and what to do with it.</summary>

@@ -1,0 +1,79 @@
+using Cove.Extensions.Shared;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
+using WhisparrSync.Missing;
+using WhisparrSync.Whisparr;
+using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+
+namespace WhisparrSync;
+
+public sealed partial class WhisparrSync
+{
+    // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
+    // anonymous reader with zero rows and no error. A run that sent nothing because Whisparr did not
+    // answer or declined throws after the summary is written, so the host records it as failed and
+    // the reader is told why. A stop propagates as a cancellation.
+    private async Task RunMissingBulkSearchAsync(
+        MissingBulkBatch batch,
+        IServiceScopeFactory scopes,
+        CoreJobProgress progress,
+        CancellationToken ct)
+    {
+        var run = await RunAsSystem
+            .RunInSystemScopeAsync(scopes, services => SearchSelectionAsync(batch, services, ct))
+            .ConfigureAwait(false);
+
+        var summary = MissingBulkSearch.SummaryOf(run);
+        progress.SetSummary(summary);
+
+        if (run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined)
+        {
+            throw new InvalidOperationException(summary);
+        }
+    }
+
+    // The command names the instance's own scene ids, and the selection carries the provider's, so
+    // the entity's catalogue is read once to translate them. One command carries every scene, so each
+    // is searched once. A scene the instance holds no row for has no id to name and is counted apart.
+    private async Task<MissingBulkSearchRun> SearchSelectionAsync(
+        MissingBulkBatch batch, IServiceProvider services, CancellationToken ct)
+    {
+        List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
+
+        if (await ResolveTargetAsync(services.GetRequiredService<WhisparrAccess>(), ct)
+                .ConfigureAwait(false) is not { Source: { } source } target)
+        {
+            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
+        }
+
+        var (rows, refusal) = await ReadHeldRowsAsync(
+                batch.Kind, batch.CoveId, source, target, services, ct)
+            .ConfigureAwait(false);
+        if (rows is null)
+        {
+            return refusal == WhisparrCatalogueRefusal.NotReached
+                ? new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0)
+                : new MissingBulkSearchRun(
+                    MissingBulkSearchOutcome.NothingToSearch, 0, selected.Count);
+        }
+
+        List<int> held = [.. selected
+            .Where(rows.ContainsKey)
+            .Select(providerSceneId => rows[providerSceneId].InstanceSceneId)];
+        var withoutAnEntry = selected.Count - held.Count;
+        if (held.Count == 0)
+        {
+            return new MissingBulkSearchRun(
+                MissingBulkSearchOutcome.NothingToSearch, 0, withoutAnEntry);
+        }
+
+        return await SearchScenesConfirmedAsync(target, held, _log, ct).ConfigureAwait(false) switch
+        {
+            SceneSearchOutcome.Confirmed => new MissingBulkSearchRun(
+                MissingBulkSearchOutcome.Searching, held.Count, withoutAnEntry),
+            SceneSearchOutcome.DidNotReach
+                => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0),
+            _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, 0, 0),
+        };
+    }
+}

@@ -36,7 +36,7 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.ReadNamingSettingsAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.AttachOwnedFilesAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.SearchMonitoredAsync)] = WhisparrVerbClass.Grab,
-            [nameof(IWhisparrClient.SearchSceneAsync)] = WhisparrVerbClass.Grab,
+            [nameof(IWhisparrClient.SearchScenesAsync)] = WhisparrVerbClass.Grab,
             [nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)] = WhisparrVerbClass.Read,
             // Lists what the instance already holds under one entity. It is the missing surface's
             // own source of scenes and registers nothing.

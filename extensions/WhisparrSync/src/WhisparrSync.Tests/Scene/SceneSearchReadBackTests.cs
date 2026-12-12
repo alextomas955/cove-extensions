@@ -50,8 +50,8 @@ public sealed class SceneSearchReadBackTests
         Assert.Equal(new SceneActionResult(SceneRefusalKind.None, true), result);
 
         var searched = Assert.Single(host.Client.Acting);
-        Assert.Equal(nameof(IWhisparrClient.SearchSceneAsync), searched.Verb);
-        Assert.Equal(SceneOnTheInstance, searched.EntityId);
+        Assert.Equal(nameof(IWhisparrClient.SearchScenesAsync), searched.Verb);
+        Assert.Equal([SceneOnTheInstance], searched.EntityIds);
 
         var asked = Assert.Single(
             host.Client.IdAndBodyCalls,
@@ -68,7 +68,7 @@ public sealed class SceneSearchReadBackTests
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
         host.Client
             .Answering(
-                nameof(IWhisparrClient.SearchSceneAsync),
+                nameof(IWhisparrClient.SearchScenesAsync),
                 RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
@@ -86,7 +86,7 @@ public sealed class SceneSearchReadBackTests
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
-            nameof(IWhisparrClient.SearchSceneAsync),
+            nameof(IWhisparrClient.SearchScenesAsync),
             RecordingWhisparrClient.Json(201, CommandRowWithNoReadableId));
 
         var result = await host.SceneActionAsync(coveId, Search);
@@ -102,7 +102,7 @@ public sealed class SceneSearchReadBackTests
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
-            nameof(IWhisparrClient.SearchSceneAsync),
+            nameof(IWhisparrClient.SearchScenesAsync),
             RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)));
         host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
 
@@ -128,7 +128,7 @@ public sealed class SceneSearchReadBackTests
                 nameof(IWhisparrClient.ReadMetadataSourceAsync),
                 nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
                 nameof(IWhisparrClient.FindSceneExclusionAsync),
-                nameof(IWhisparrClient.SearchSceneAsync),
+                nameof(IWhisparrClient.SearchScenesAsync),
                 nameof(IWhisparrClient.ReadCommandAsync),
             ],
             host.Client.Verbs);
@@ -160,7 +160,7 @@ public sealed class SceneSearchReadBackTests
         var studioId = await host.SeedIdentifiedStudioAsync();
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
-            nameof(IWhisparrClient.SearchSceneAsync),
+            nameof(IWhisparrClient.SearchScenesAsync),
             RecordingWhisparrClient.Json(201, CommandRowWithNoReadableId));
 
         var result = await MissingSearchAsync(host, studioId);
@@ -176,7 +176,7 @@ public sealed class SceneSearchReadBackTests
         var studioId = await host.SeedIdentifiedStudioAsync();
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client.Answering(
-            nameof(IWhisparrClient.SearchSceneAsync),
+            nameof(IWhisparrClient.SearchScenesAsync),
             RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)));
         host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
 
@@ -197,7 +197,7 @@ public sealed class SceneSearchReadBackTests
         SceneAnswering(host, HeldSceneRow(monitored: true));
         host.Client
             .Answering(
-                nameof(IWhisparrClient.SearchSceneAsync),
+                nameof(IWhisparrClient.SearchScenesAsync),
                 RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
@@ -215,7 +215,7 @@ public sealed class SceneSearchReadBackTests
     private static void Confirming(MonitorHost host, int commandId)
         => host.Client
             .Answering(
-                nameof(IWhisparrClient.SearchSceneAsync),
+                nameof(IWhisparrClient.SearchScenesAsync),
                 RecordingWhisparrClient.Json(201, CommandRow(commandId)))
             .Answering(
                 nameof(IWhisparrClient.ReadCommandAsync),
