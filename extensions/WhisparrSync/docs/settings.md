@@ -75,8 +75,9 @@ so it links nothing and keeps the monitoring it applied.
 
 ## Files that did not reach your library
 
-A red block under the setup check lists the files Whisparr imported that Cove did not take in. It
-appears only when there is something to list.
+A red block under the setup check lists the files Whisparr imported that Cove did not take in,
+headed _Some files Whisparr imported are not in your Cove library_. It appears only when there is
+something to list.
 
 The block has one line for each Whisparr root folder with a file that did not arrive. A line with no
 folder lists the files no root folder is at fault for. Each line shows the newest three files, and

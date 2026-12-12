@@ -44,9 +44,8 @@ import {
 // container stack this scenario starts.
 const BANNER_BUDGET_MS = 1_200_000;
 
-// Transcribed by hand from the bundle's own copy module. A fragment rather than the whole sentence:
-// the sentence carries a character this file would otherwise have to reproduce exactly to find it.
-const BANNER_HEADING = "Cove can't find imported files";
+// Transcribed by hand from the bundle's own copy module.
+const BANNER_HEADING = "Some files Whisparr imported are not in your Cove library";
 
 // A second root the instance declares for itself, beside the one the fixture's start declares. The
 // Whisparr spellings name content Cove reaches by another name, which is the deployment this surface
