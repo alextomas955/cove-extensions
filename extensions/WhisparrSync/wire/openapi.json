@@ -4101,6 +4101,7 @@
           "noQualityProfile",
           "noRootFolder",
           "noAgreedRootForThisEntity",
+          "didNotReachWhisparr",
           "instanceRefused",
           "answerTooLargeToRead",
           "instanceHoldsNoSuchEntity",

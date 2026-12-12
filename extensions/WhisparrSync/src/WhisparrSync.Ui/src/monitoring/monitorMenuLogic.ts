@@ -17,6 +17,7 @@ import {
   ACTION_DID_NOT_REACH_WHISPARR,
   ACTION_REFLECT_OWNED,
   ACTION_SEARCH_ALL_MONITORED,
+  COULD_NOT_REACH_WHISPARR,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_DID_NOT_REPORT_THE_CHANGE,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
@@ -131,6 +132,8 @@ const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
     sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY,
     leavesNothingToOffer: false,
   },
+  // Whether the entity is monitored is unknown, so no row can be offered against it.
+  didNotReachWhisparr: { sentence: COULD_NOT_REACH_WHISPARR, leavesNothingToOffer: true },
   instanceRefused: { sentence: INSTANCE_REFUSED, leavesNothingToOffer: false },
   answerTooLargeToRead: {
     sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,

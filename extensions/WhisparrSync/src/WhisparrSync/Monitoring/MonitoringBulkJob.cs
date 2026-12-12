@@ -207,6 +207,7 @@ public static class MonitoringBulkJob
         {
             MonitorRefusalKind.None => JobUnitOutcome.Succeeded,
             MonitorRefusalKind.InstanceRefused
+                or MonitorRefusalKind.DidNotReachWhisparr
                 or MonitorRefusalKind.AnswerTooLargeToRead
                 or MonitorRefusalKind.InstanceDidNotReportTheChange => JobUnitOutcome.Failed,
             MonitorRefusalKind.NotConfigured

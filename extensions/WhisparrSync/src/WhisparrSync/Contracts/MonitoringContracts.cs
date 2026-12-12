@@ -226,6 +226,14 @@ public enum MonitorRefusalKind
     /// </remarks>
     NoAgreedRootForThisEntity,
 
+    /// <summary>The instance was asked and no whole answer arrived.</summary>
+    /// <remarks>
+    /// Distinct from <see cref="InstanceRefused"/> because the instance declined nothing: it is down
+    /// or the address does not reach it, so the reader is sent to the instance rather than to the
+    /// entity.
+    /// </remarks>
+    DidNotReachWhisparr,
+
     /// <summary>The instance answered, and would not do it.</summary>
     InstanceRefused,
 

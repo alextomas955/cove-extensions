@@ -23,6 +23,9 @@ the button is an empty outline and cannot be pressed. Once Whisparr answers:
 - **Monitored:** an accent-coloured border, a faint accent tint behind the mark, and a tick in the
   bottom corner.
 
+When Whisparr answers the read with a reason instead of a state, the button names the status as
+unknown rather than as not monitored.
+
 A studio or performer added with **Add without monitoring** on the Missing tab looks not monitored,
 because Whisparr wants none of its scenes. Its name says _in Whisparr, not monitored_, so you can
 tell that the add took. Its menu offers to monitor it, **Add all missing**, **Reflect owned** and
@@ -223,6 +226,7 @@ Cove decides the reason in this order and shows one reason, not several.
 | Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.         | Your Whisparr looks entities up by one metadata source, StashDB or ThePornDB, and the message names it. Cove holds no link from that source for this entity. A link from the other source does not count. |
 | This studio has more than one StashDB link, naming different studios. Keep the right one and remove the others, on its page in Cove. | Cove holds two links from the source your Whisparr uses naming different entities, so neither can be chosen. The message names the source.                                                                |
 | Your account can't see this studio, so Cove left it alone.                                                                           | Your Cove account has no access to this entity, so nothing was sent to Whisparr for it.                                                                                                                   |
+| Couldn't reach Whisparr. Check that it is running.                                                                                   | No answer came from your Whisparr. Cove asks again by itself for some minutes, and the button returns when Whisparr answers.                                                                              |
 | Couldn't read this from Whisparr.                                                                                                    | The read failed. The button says so rather than falling back to its unmonitored appearance, because not knowing is a different fact from Whisparr monitoring nothing.                                     |
 | Waiting for Whisparr to answer the last thing you asked for.                                                                         | A gesture is still on its way. Every item is disabled until it settles.                                                                                                                                   |
 
@@ -233,7 +237,7 @@ can be monitored here at all. A reason that leaves nothing to offer disables the
 in the control's own name. A reason that leaves the menu open speaks in a sentence beneath the
 control.
 
-The five reasons above are the first kind. They are read when the page opens, so the control is
+The first six reasons above are the first kind. They are read when the page opens, so the control is
 already disabled and already carrying its reason before you press anything.
 
 Seven more reasons are the second kind. Each of them is one attempt not finishing rather than the
@@ -245,7 +249,7 @@ starts. The sixth is the one exception, and it says so.
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Whisparr offers no quality profile                        | Whisparr has no quality profile. Add one there and try again.                       |
 | Whisparr offers no root folder                            | Whisparr has no root folder. Add one there and try again.                           |
-| Whisparr answered and declined, or could not be reached   | Whisparr would not do this. Nothing here was changed.                               |
+| Whisparr declined, or a press did not reach it            | Whisparr would not do this. Nothing here was changed.                               |
 | Whisparr no longer holds the entry                        | Whisparr no longer holds this. Reload for its current state.                        |
 | Whisparr's answer was larger than the extension can read  | Whisparr's answer was too large to read. Reload for its current state.              |
 | Whisparr took the change and does not report it           | Whisparr took the change but doesn't report it. Reload for its current state.       |
@@ -255,9 +259,10 @@ Cove reads the quality profile before the root folder, so an instance offering n
 quality profile.
 
 The first two arrive only in answer to a press. No read asks Whisparr for a quality profile or a
-root folder, because only an action composes something to add. The third arrives on a press and also
-on the read the page opens with, where an unreachable instance produces it: there too the control
-stays pressable and the sentence appears beneath it, so a reload is one gesture away.
+root folder, because only an action composes something to add. The third arrives on a press, and on
+the read the page opens with when Whisparr answers that read with an error. On that read the control
+stays pressable and the sentence appears in the menu when you open it, not beneath the control,
+because you pressed nothing.
 
 The fourth arrives on Search all monitored and on Add all missing, both of which are offered only on
 an entry Whisparr was holding when the page opened. It is Whisparr answering that it holds nothing

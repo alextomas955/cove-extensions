@@ -193,6 +193,7 @@ public sealed partial class WhisparrSync
                 => MissingTrackOutcome.NoAgreedRootForThisEntity,
             MonitorRefusalKind.InstanceRefused => MissingTrackOutcome.Refused,
             MonitorRefusalKind.NotConfigured
+                or MonitorRefusalKind.DidNotReachWhisparr
                 or MonitorRefusalKind.AnswerTooLargeToRead
                 or MonitorRefusalKind.InstanceHoldsNoSuchEntity
                 or MonitorRefusalKind.InstanceDidNotReportTheChange

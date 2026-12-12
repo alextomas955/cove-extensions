@@ -14,10 +14,16 @@ internal delegate Task<SetupReading> SetupChecking(IServiceProvider services, Ca
 /// saved address misses it rather than waiting out its lifetime. Every writer of a setting a check
 /// reads drops it. A reading that was in flight while one was dropped is answered to its caller and
 /// not held, because it may describe the settings from before the drop.
+/// <para>
+/// A reading whose connection check failed is held for a shorter time. The instance coming back
+/// writes no setting, so nothing drops that reading, and every open page reads it until it expires.
+/// </para>
 /// </remarks>
 internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
+
+    internal static readonly TimeSpan FailedConnectionLifetime = TimeSpan.FromSeconds(10);
 
     private Held? _held;
     private int _generation;
@@ -33,6 +39,16 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
         return ReadingAsync(scopes, fresh: true, ct);
     }
 
+    /// <summary>
+    /// Whether the held reading of <paramref name="address"/> says the connection check failed.
+    /// </summary>
+    /// <remarks>Takes no reading and sends nothing: false where no live reading of that address is held.</remarks>
+    public bool ConnectionFailedAt(string address)
+        => Volatile.Read(ref _held) is { } held
+            && IsLive(held)
+            && ConnectionTester.IsSameAddress(held.Reading.Address, address)
+            && ConnectionFailedIn(held.Reading.View);
+
     public void Drop()
     {
         Interlocked.Increment(ref _generation);
@@ -43,8 +59,7 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
         IServiceScopeFactory scopes, bool fresh, CancellationToken ct)
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            if (!fresh && Volatile.Read(ref _held) is { } held
-                && clock.GetUtcNow() - held.At < Lifetime)
+            if (!fresh && Volatile.Read(ref _held) is { } held && IsLive(held))
             {
                 var stored = await OutboundPair
                     .ResolveAsync(services.GetRequiredService<CredentialPort>(), ct)
@@ -65,6 +80,14 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
 
             return reading.View;
         });
+
+    private bool IsLive(Held held)
+        => clock.GetUtcNow() - held.At
+            < (ConnectionFailedIn(held.Reading.View) ? FailedConnectionLifetime : Lifetime);
+
+    private static bool ConnectionFailedIn(SetupCheckView view)
+        => view.Items.Any(item => item.Kind is SetupCheckKind.Connection
+            && item.State is SetupCheckState.Failed);
 
     private sealed record Held(SetupReading Reading, DateTimeOffset At);
 }
