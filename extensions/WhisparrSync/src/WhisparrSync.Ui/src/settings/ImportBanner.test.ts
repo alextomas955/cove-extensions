@@ -15,7 +15,7 @@ import {
   IMPORT_CAUSE_UNREADABLE,
   IMPORT_DISMISS,
   IMPORT_REPORT_UNREADABLE,
-  IMPORTS_UNREADABLE,
+  IMPORT_BLOCK_HEADING,
   minutesAgo,
 } from "./settingsCopy";
 import { ImportBanner } from "./ImportBanner";
@@ -76,7 +76,7 @@ test("two roots produce ONE block holding one line each", () => {
 
   expect(view.blocks.length).toBe(1);
   expect(view.rootLines.length).toBe(2);
-  expect(view.text).toContain(IMPORTS_UNREADABLE);
+  expect(view.text).toContain(IMPORT_BLOCK_HEADING);
   expect(view.text).toContain("/whisparr-media");
   expect(view.text).toContain("/whisparr-elsewhere");
 });
@@ -118,7 +118,7 @@ test("a containment with no root refused at all still puts a block on the screen
   expect(view.text).toContain("3 files");
   expect(view.text).toContain(minutesAgo(30));
   // The heading belongs to the root list, and there is no root list here.
-  expect(view.text).not.toContain(IMPORTS_UNREADABLE);
+  expect(view.text).not.toContain(IMPORT_BLOCK_HEADING);
 });
 
 test("a containment and a refused root share ONE block", () => {
@@ -130,7 +130,7 @@ test("a containment and a refused root share ONE block", () => {
 
   expect(view.blocks.length).toBe(1);
   expect(view.rootLines.length).toBe(1);
-  expect(view.text).toContain(IMPORTS_UNREADABLE);
+  expect(view.text).toContain(IMPORT_BLOCK_HEADING);
   expect(view.text).toContain("2 files");
 });
 

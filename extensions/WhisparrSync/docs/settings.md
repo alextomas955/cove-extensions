@@ -83,18 +83,18 @@ The block has one line for each Whisparr root folder with a file that did not ar
 folder lists the files no root folder is at fault for. Each line shows the newest three files, and
 under each file the reason:
 
-| The page says                                                                                  | What to do                                                                                                                       |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| No Cove library folder holds this file.                                                        | Add the folder Whisparr imported into as a Cove library folder, with the same folders below it as Whisparr's root folder.        |
-| This name is under more than one of your library folders, so Cove did not choose between them. | Two of your library folders hold a file at this name. Remove the extra copy, or the library folder that sits inside another one. |
-| Cove found this file and would not take it in.                                                 | Cove's own import refused the file. Cove's log names the reason.                                                                 |
-| Cove couldn't place this file in your library, so it stayed where Whisparr put it.             | See [A file Cove did not put there](./linking.md#a-file-cove-did-not-put-there).                                                 |
-| Whisparr reported this file outside all of its root folders.                                   | In Whisparr, go to **Settings → Media Management**, select **Add Root Folder** and add the folder that holds the file.           |
-| Cove could not read any root folder from Whisparr when this file arrived.                      | Select **Test connection** and fix what it reports. Whisparr needs at least one root folder.                                     |
-| Cove had no library folder to look in when this file arrived.                                  | Add a library folder in Cove's settings.                                                                                         |
-| Cove's import was not available when this file arrived.                                        | The file is already in your library folder. Run a library scan in Cove to take it in.                                            |
-| More than one Cove scene has this scene's ID, so Cove did not choose between them.             | Merge the duplicate scenes in Cove.                                                                                              |
-| Cove holds this file without a scene, and Whisparr did not say which scene it belongs to.      | Make sure the scene has a StashDB or ThePornDB ID in Whisparr and that **Test connection** passes.                               |
+| The page says                                                                                  | What to do                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No Cove library folder holds this file.                                                        | Add the folder Whisparr imported into as a Cove library folder, with the same folders below it as Whisparr's root folder.                          |
+| This name is under more than one of your library folders, so Cove did not choose between them. | Two of your library folders hold a file at this name. Remove the extra copy, or the library folder that sits inside another one.                   |
+| Cove found this file and would not take it in.                                                 | Cove's own import refused the file. Cove's log names the reason.                                                                                   |
+| Cove couldn't place this file in your library, so it stayed where Whisparr put it.             | See [A file Cove did not put there](./linking.md#a-file-cove-did-not-put-there).                                                                   |
+| Whisparr reported this file outside all of its root folders.                                   | In Whisparr, go to **Settings → Media Management**, select **Add Root Folder** and add the folder that holds the file.                             |
+| Cove could not read any root folder from Whisparr when this file arrived.                      | Fix what the **Root folder** row of the setup check reports, then select **Check again**. Whisparr needs at least one root folder.                 |
+| Cove had no library folder to look in when this file arrived.                                  | Add a library folder in Cove's settings.                                                                                                           |
+| Cove's import was not available when this file arrived.                                        | The file is already in your library folder. Run a library scan in Cove to take it in.                                                              |
+| More than one Cove scene has this scene's ID, so Cove did not choose between them.             | Merge the duplicate scenes in Cove.                                                                                                                |
+| Cove could not tell which scene this file belongs to, so it did not take it in.                | Cove matches the file to a scene by its StashDB or ThePornDB ID. Make sure the scene has an ID in Whisparr, and that a Cove scene has the same ID. |
 
 A line clears by itself once its cause is gone:
 
