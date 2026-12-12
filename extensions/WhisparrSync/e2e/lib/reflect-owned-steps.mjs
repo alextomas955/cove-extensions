@@ -11,7 +11,7 @@ import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 import {
   ACTION_REFLECT_OWNED,
   SCOPE_FUTURE_SCENES,
-  WHISPARR_NOT_MONITORED,
+  WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { monitoredMenu, visit } from "./steps.mjs";
 import { changeMediaManagement, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
@@ -73,7 +73,7 @@ export async function renameOnImport(instance, on) {
 /** Monitors the seeded studio from its own page, and waits for the instance's row to say so. */
 export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   const control = page
-    .getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) })
+    .getByRole("button", { name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`) })
     .first();
   await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
   await expect(
@@ -82,7 +82,7 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
   await control.click();
 
-  const menu = page.getByRole("menu", { name: WHISPARR_NOT_MONITORED });
+  const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
   await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
   await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   await pollUntil(studioMonitored, (monitored) => monitored === true, {

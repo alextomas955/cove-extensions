@@ -35,6 +35,7 @@ import {
   ACTION_ADD_ALL_MISSING,
   ACTION_REFLECT_OWNED,
   ACTION_SEARCH_ALL_MONITORED,
+  WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
@@ -69,16 +70,19 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 const monitoredControl = (page) =>
   page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) }).first();
 
-/** Visits a studio nothing monitors, opens its menu and waits out the settle window. */
-async function openQuietMenu(page, baseUrl, studioId, what) {
+/**
+ * Visits a studio nothing monitors, opens its menu under the name that studio's state gives the
+ * control, and waits out the settle window.
+ */
+async function openQuietMenu(page, baseUrl, studioId, what, name) {
   await visit(page, baseUrl, `/studio/${String(studioId)}`, hostEditButton(page), `${what}'s page`);
-  const control = page.getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) });
+  const control = page.getByRole("button", { name: new RegExp(`^${name}`) });
   await expect(
     control,
     `${what}'s control never became pressable within ${String(CONTROL_BUDGET_MS)}ms`,
   ).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
   await control.click();
-  const menu = page.getByRole("menu", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) });
+  const menu = page.getByRole("menu", { name: new RegExp(`^${name}`) });
   await expect(menu, `${what}'s control opened no menu`).toBeVisible();
   // A row the menu has not rendered yet is indistinguishable from one it never will.
   await page.waitForTimeout(SETTLE_DWELL_MS);
@@ -140,7 +144,13 @@ test("the rows an unheld, a held and a monitored studio offer, and the verb that
     name: `Cove E2E Unheld Studio ${run}`,
     remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: `cove-e2e-unheld-studio-${randomUUID()}` }],
   });
-  const unheldMenu = await openQuietMenu(page, baseUrl, unheld.id, "the unheld studio");
+  const unheldMenu = await openQuietMenu(
+    page,
+    baseUrl,
+    unheld.id,
+    "the unheld studio",
+    WHISPARR_NOT_MONITORED,
+  );
   for (const label of SECONDARY_ROWS) {
     await expect(
       unheldMenu.getByRole("menuitem", { name: label, exact: true }),
@@ -154,7 +164,13 @@ test("the rows an unheld, a held and a monitored studio offer, and the verb that
     await connected.studioMonitored(),
     "the fixture's studio is monitored on the instance, so its menu cannot show what a held, unmonitored entity offers",
   ).toBe(false);
-  const heldMenu = await openQuietMenu(page, baseUrl, studio.id, "the held, unmonitored studio");
+  const heldMenu = await openQuietMenu(
+    page,
+    baseUrl,
+    studio.id,
+    "the held, unmonitored studio",
+    WHISPARR_IN_WHISPARR_NOT_MONITORED,
+  );
   // Not pressed here: each changes the instance. The registering verb is pressed further down, and
   // reflect-owned.spec.mjs and search-monitored.spec.mjs drive the other two.
   for (const label of SECONDARY_ROWS) {

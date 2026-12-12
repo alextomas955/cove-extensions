@@ -18,7 +18,7 @@ import {
   SETUP_READY,
   SETUP_STATE_LABEL,
   setupIncompleteReason,
-  WHISPARR_NOT_MONITORED,
+  WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute } from "../../lib/contract.mjs";
@@ -151,11 +151,11 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
 
   // The control that would change Whisparr is disabled and says why.
   const control = page
-    .getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) })
+    .getByRole("button", { name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`) })
     .first();
   await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
   await control.click();
-  const menu = page.getByRole("menu", { name: WHISPARR_NOT_MONITORED });
+  const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
   await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
   // A disabled row is named for its label followed by the reason.
   const monitorRow = menu.getByRole("menuitemradio", {
@@ -170,7 +170,7 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
 
   // The notice renders through a portal because the host clips its entity hero. Whether the
   // escape works is the hero's own geometry, which only a rendered page has.
-  const escape = await readNoticeEscape(page, blockSentence, WHISPARR_NOT_MONITORED);
+  const escape = await readNoticeEscape(page, blockSentence, WHISPARR_IN_WHISPARR_NOT_MONITORED);
   expect(escape, "neither the control nor its notice could be found in the page").not.toBeNull();
   expect(
     escape.clipping.length,

@@ -39,6 +39,7 @@ import {
   MENU_UNMONITOR,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
+  WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
@@ -85,11 +86,19 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 /** The extension's control, by the only name it has, in whichever state it is in. */
 const anyMonitorControl = (page) =>
   page
-    .getByRole("button", { name: new RegExp(`^(${WHISPARR_NOT_MONITORED}|${WHISPARR_MONITORED})`) })
+    .getByRole("button", {
+      name: new RegExp(
+        `^(${WHISPARR_NOT_MONITORED}|${WHISPARR_IN_WHISPARR_NOT_MONITORED}|${WHISPARR_MONITORED})`,
+      ),
+    })
     .first();
 
 const monitorControl = (page) =>
   page.getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) });
+
+/** The control on a studio the instance holds and does not monitor. */
+const heldControl = (page) =>
+  page.getByRole("button", { name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`) });
 
 const monitoredControl = (page) =>
   page.getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) });
@@ -232,15 +241,15 @@ test("the control renders and works on both real detail pages, and the instance 
     "the studio detail page",
   );
   await expect(
-    monitorControl(page),
+    heldControl(page),
     `the reachable studio's control never became pressable within ${READ_SETTLED_BUDGET_MS}ms`,
   ).toBeEnabled({ timeout: READ_SETTLED_BUDGET_MS });
 
   // The menu opens, the arrow keys move through it, and Escape closes it without the host page
   // reacting to the same key.
   const urlBeforeTheMenu = page.url();
-  await monitorControl(page).click();
-  const menu = page.getByRole("menu", { name: WHISPARR_NOT_MONITORED });
+  await heldControl(page).click();
+  const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
   await expect(menu, "the control did not open its menu on a click").toBeVisible();
 
   const futureScenes = menu.getByRole("menuitemradio", {
@@ -274,14 +283,14 @@ test("the control renders and works on both real detail pages, and the instance 
     "Escape closed the menu and the host page reacted to the same key, so it reached past the overlay",
   ).toBe(urlBeforeTheMenu);
   await expect(
-    monitorControl(page),
+    heldControl(page),
     "Escape closed the menu and left focus on the document, so a reader is told nothing about where they now are",
   ).toBeFocused();
 
   // The one-way-door sentence. A scope change is not retroactive, so what the wider scope makes
   // wanted stays wanted and the confirmation has to say so. Cancelled rather than confirmed: what is
   // under test is the sentence, and confirming would mark the instance's catalogue wanted.
-  await monitorControl(page).click();
+  await heldControl(page).click();
   await menu.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES, exact: true }).click();
   const confirm = page.getByRole("dialog", { name: SCOPE_ALL_SCENES });
   await expect(confirm, "the wider scope asked for no confirmation").toBeVisible({
@@ -298,7 +307,7 @@ test("the control renders and works on both real detail pages, and the instance 
   const before = await whisparrActivity(instance);
 
   // The gesture itself: the narrower scope, on an entity the instance already holds.
-  await monitorControl(page).click();
+  await heldControl(page).click();
   await expect(menu, "the control did not reopen its menu").toBeVisible();
   await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
 
@@ -383,7 +392,7 @@ test("the control renders and works on both real detail pages, and the instance 
     label: "the instance's own row after the unmonitor gesture",
   });
   await expect(
-    monitorControl(page),
+    heldControl(page),
     "the control still reports the studio as monitored after the instance stopped monitoring it",
   ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
 });

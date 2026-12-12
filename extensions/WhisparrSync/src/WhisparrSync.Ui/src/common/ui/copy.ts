@@ -67,6 +67,9 @@ export const WHISPARR_UNREAD = "Whisparr";
 /** The entity control's own name while the entity is not monitored in Whisparr. */
 export const WHISPARR_NOT_MONITORED = "Whisparr, not monitored";
 
+/** The same control's name while Whisparr has the entity and does not monitor it. */
+export const WHISPARR_IN_WHISPARR_NOT_MONITORED = "Whisparr, in Whisparr, not monitored";
+
 /** The same control's name once the connected instance monitors the entity. */
 export const WHISPARR_MONITORED = "Whisparr, monitored";
 
