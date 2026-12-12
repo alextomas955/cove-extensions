@@ -458,6 +458,9 @@ export const MISSING_SORT_MENU = "Sort";
 /** The control that marks everything the source lists for the entity. */
 export const MISSING_MONITOR_ALL = "Monitor all";
 
+/** The control beside it that stops Whisparr wanting everything the list holds. */
+export const MISSING_UNMONITOR_ALL = "Unmonitor all";
+
 /** The selection bar's three gestures, worded as Cove's own list selection bar words them. */
 export const SELECT_ALL = "Select all";
 
@@ -631,6 +634,21 @@ export function monitorAllConfirmation(count: number): string {
       : `This monitors all ${String(count)} scenes in this list, across every page.`;
 
   return `${covered} The scenes you already have and the ones you excluded in Whisparr are not in the list. ${MONITORING_STARTS_NO_SEARCH}`;
+}
+
+/**
+ * What the confirmation in front of unmonitoring the whole list states.
+ *
+ * @param count how many scenes the list holds, across every page, narrowed by the search and the
+ *   filters in force
+ */
+export function unmonitorAllConfirmation(count: number): string {
+  const covered =
+    count === 1
+      ? "This unmonitors the 1 scene in this list."
+      : `This unmonitors all ${String(count)} scenes in this list, across every page.`;
+
+  return `${covered} Whisparr stops looking for them. They stay in Whisparr, and nothing is deleted.`;
 }
 
 /** Why the whole-catalogue control is unavailable: the list it would mark is empty. */

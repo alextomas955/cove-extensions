@@ -71,7 +71,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     refresh,
     pressCard,
     pressSelection,
-    monitorAll,
+    markAll,
     readEntryOffer,
     entryOffer,
     trackEntity,
@@ -125,7 +125,12 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         view={view}
         onView={setView}
         onRefresh={refresh}
-        onMonitorAll={monitorAll}
+        onMonitorAll={() => {
+          markAll("monitor");
+        }}
+        onUnmonitorAll={() => {
+          markAll("unmonitor");
+        }}
         catalogue={page === null ? undefined : { kind, view: page }}
         setupReason={setupReason}
       />

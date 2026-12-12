@@ -304,6 +304,38 @@ public sealed class MissingMonitorAllTests
         Assert.Empty(offered);
     }
 
+    [Fact]
+    public async Task AnUnmonitorAllRunFlipsEveryMonitoredRowOffAndRegistersNothing()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await HostOverAsync(PagedCatalogue());
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+        [
+            .. CatalogueSceneIds().Select(
+                (id, at) => new WhisparrCatalogueScene(
+                    id, id, null, null, null, null, [], [], Monitored: at != 0, HasFile: false,
+                    900 + at)),
+        ];
+        AnsweringThePageReads(host);
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        (await host.Http.PostAsync(
+                host.RouteFor("studio", studioId, "missing/unmonitor-all"), content: null, TestCt))
+            .EnsureSuccessStatusCode();
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(Catalogue - 1, FlipsIn(host).Count);
+        Assert.All(FlipsIn(host), call => Assert.False(call.Monitored));
+        Assert.DoesNotContain(
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
+        Assert.Equal(
+            "84 unmonitored, 1 already unmonitored, 0 refused.",
+            Assert.Single(progress.Summaries));
+    }
+
     // Whisparr applies a studio's flag only to scenes it adds from then on, so monitoring a studio it
     // already lists scenes for leaves every one of them unmonitored unless each is marked.
     [Fact]

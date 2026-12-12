@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
@@ -24,7 +23,7 @@ public sealed partial class WhisparrSync
     {
         var run = await MarkListedScenesAsync(batch, scopes, ct).ConfigureAwait(false);
 
-        var summary = MissingBulkJob.SummaryOf(run, MissingBulkVerb.Monitor);
+        var summary = MissingBulkJob.SummaryOf(run, batch.Verb);
         progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
 
@@ -35,8 +34,8 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // Reached by the Monitor all run, and by monitoring an entity the instance already held, whose
-    // listed scenes the entity's own flag does not reach.
+    // Reached by the Monitor all and Unmonitor all runs, and by monitoring an entity the instance
+    // already held, whose listed scenes the entity's own flag does not reach.
     private async Task<MissingBulkRun> MarkListedScenesAsync(
         MissingMonitorAllBatch batch, IServiceScopeFactory scopes, CancellationToken ct)
     {
@@ -59,7 +58,7 @@ public sealed partial class WhisparrSync
         Task<Func<string, CancellationToken, Task<SceneRegistration>>?> AimAsync(
             IServiceProvider services, CancellationToken runCt)
             => ComposeSceneMarkAsync(
-                batch.Kind, batch.CoveId, MissingBulkVerb.Monitor, services, runCt);
+                batch.Kind, batch.CoveId, batch.Verb, services, runCt);
 
         Task<IReadOnlyList<string>?> ReadScenesAsync(
             IServiceProvider services, MissingMonitorAllBatch reading, CancellationToken runCt)

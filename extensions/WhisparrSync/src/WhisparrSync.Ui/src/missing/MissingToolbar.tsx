@@ -23,16 +23,19 @@ import {
   MISSING_SEARCH_PLACEHOLDER,
   MISSING_SORT_MENU,
   MISSING_TAB_HEADING,
+  MISSING_UNMONITOR_ALL,
   MONITOR_ALL_HAS_NOTHING_TO_MARK,
   countLine,
   facetCoversEverything,
   monitorAllConfirmation,
+  unmonitorAllConfirmation,
 } from "../common/ui/copy";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 
 const RefreshGlyph = VERB_GLYPH.refresh;
 const MonitorGlyph = VERB_GLYPH.monitor;
+const UnmonitorGlyph = VERB_GLYPH.unmonitor;
 import type {
   MissingFacetMenu as FacetMenuView,
   MissingPageView,
@@ -90,6 +93,7 @@ export function MissingToolbar({
   onView,
   onRefresh,
   onMonitorAll,
+  onUnmonitorAll,
   catalogue,
   setupReason,
 }: Readonly<{
@@ -100,12 +104,14 @@ export function MissingToolbar({
   onRefresh: () => void;
   /** Marks everything the narrowing in the address covers, once the reader has confirmed. */
   onMonitorAll: () => void;
+  /** Stops Whisparr wanting everything the same narrowing covers, once the reader has confirmed. */
+  onUnmonitorAll: () => void;
   catalogue?: MissingToolbarCatalogue;
   /** Why nothing can be marked while a setup check fails, or null once every check passed. */
   setupReason: string | null;
 }>) {
   const [text, setText] = useState(() => view.q);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<"monitor" | "unmonitor" | null>(null);
   const headingId = useId();
 
   // The last search this box wrote or adopted. It decides which of the two sides is behind: a
@@ -223,7 +229,7 @@ export function MissingToolbar({
           <button
             type="button"
             onClick={() => {
-              setConfirming(true);
+              setConfirming("monitor");
             }}
             disabled={monitorAllReason !== null}
             title={monitorAllReason ?? undefined}
@@ -236,28 +242,47 @@ export function MissingToolbar({
             {monitorAllReason === null ? null : <span style={OFF_SCREEN}>{monitorAllReason}</span>}
           </button>
         )}
+
+        {catalogue === undefined || catalogue.kind === "tag" ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              setConfirming("unmonitor");
+            }}
+            disabled={monitorAllReason !== null}
+            title={monitorAllReason ?? undefined}
+            className={ACTION_CLASS}
+          >
+            <UnmonitorGlyph className="h-3.5 w-3.5" />
+            {MISSING_UNMONITOR_ALL}
+            {monitorAllReason === null ? null : <span style={OFF_SCREEN}>{monitorAllReason}</span>}
+          </button>
+        )}
       </div>
 
-      {!confirming || catalogue === undefined
+      {confirming === null || catalogue === undefined
         ? null
         : // Portaled to the document, so no ancestor of this tab becomes the containing block of
           // a dialog that positions against the viewport and clips it to the grid.
           createPortal(
             <ConfirmDialog
               open
-              // The host defaults this to true and paints the confirm button red. This run marks
-              // scenes wanted and downloads nothing, so a red button would contradict the
+              // The host defaults this to true and paints the confirm button red. Either run flips
+              // a flag and deletes or downloads nothing, so a red button would contradict the
               // message.
               destructive={false}
-              title={MISSING_MONITOR_ALL}
-              confirmLabel={MISSING_MONITOR_ALL}
-              message={monitorAllConfirmation(catalogue.view.catalogueSize)}
+              title={confirming === "monitor" ? MISSING_MONITOR_ALL : MISSING_UNMONITOR_ALL}
+              confirmLabel={confirming === "monitor" ? MISSING_MONITOR_ALL : MISSING_UNMONITOR_ALL}
+              message={(confirming === "monitor"
+                ? monitorAllConfirmation
+                : unmonitorAllConfirmation)(catalogue.view.catalogueSize)}
               onConfirm={() => {
-                onMonitorAll();
-                setConfirming(false);
+                if (confirming === "monitor") onMonitorAll();
+                else onUnmonitorAll();
+                setConfirming(null);
               }}
               onCancel={() => {
-                setConfirming(false);
+                setConfirming(null);
               }}
             />,
             document.body,
