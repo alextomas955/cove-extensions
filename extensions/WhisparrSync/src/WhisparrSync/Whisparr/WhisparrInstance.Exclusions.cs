@@ -15,10 +15,11 @@ internal sealed partial class WhisparrInstance
     // addresses; the foreign id is the scene's.
     private sealed record ExclusionRow(int Id, string? ForeignId);
 
-    public Task<WhisparrResponse> AddSceneExclusionAsync(string foreignId, CancellationToken ct)
+    public Task<WhisparrResponse> AddSceneExclusionAsync(
+        string foreignId, string? title, CancellationToken ct)
         => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IImportListExclusionApi>().PostExclusionsAsync(
-                WhisparrBodyProjector.SceneExclusion(Named(foreignId)), ct));
+                WhisparrBodyProjector.SceneExclusion(Named(foreignId), title), ct));
 
     public Task<WhisparrResponse> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
     {

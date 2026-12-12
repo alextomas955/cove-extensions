@@ -41,11 +41,12 @@ public sealed class SceneExclusionRouteTests
     }
 
     [Fact]
-    public async Task ExcludingASceneTheListDoesNotNameSendsTheSceneIdentifier()
+    public async Task ExcludingASceneTheListDoesNotNameSendsTheSceneIdentifierAndItsCoveTitle()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneExclusionAsync), RecordingWhisparrClient.Json(200, "{}"));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneId, "Poolside Afternoon");
 
         var result = await host.SceneActionAsync(coveId, Exclude);
 
@@ -53,6 +54,7 @@ public sealed class SceneExclusionRouteTests
         var sent = Assert.Single(host.Client.Acting);
         Assert.Equal(nameof(IWhisparrClient.AddSceneExclusionAsync), sent.Verb);
         Assert.Equal(SceneId, sent.ForeignId);
+        Assert.Equal("Poolside Afternoon", sent.Title);
     }
 
     [Fact]

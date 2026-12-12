@@ -336,6 +336,9 @@ public sealed class EndpointPermissionTests : IDisposable
             Resolved.Add(coveId);
             return Task.FromResult(SceneCardIdentity.Unmatched);
         }
+
+        public Task<string?> TitleOfAsync(int coveId, CancellationToken ct)
+            => Task.FromResult<string?>(null);
     }
 
     // Every mounted route is driven, so a route added later is refused here rather than waiting for

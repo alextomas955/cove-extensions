@@ -316,15 +316,15 @@ internal static class WhisparrBodyProjector
 
     // The instance validates the display title as non-empty and binds it as movieTitle, so a body
     // carrying the identifier alone, or a plain title, is refused before anything is written. The
-    // title is composed from the identifier because the exclusion is offered for a scene the
-    // instance holds no row to take a name from, and the instance keeps what is sent. The type is
-    // stated rather than left to the instance's default, which is the instance's to change.
-    internal static ImportListExclusionResource SceneExclusion(string foreignId)
+    // instance keeps what is sent as the name its exclusion list shows, so a scene with no title of
+    // its own is named by its identifier. The type is stated rather than left to the instance's
+    // default, which is the instance's to change.
+    internal static ImportListExclusionResource SceneExclusion(string foreignId, string? title)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
         return new ImportListExclusionResource(
             foreignId: foreignId,
-            movieTitle: $"Scene {foreignId}",
+            movieTitle: string.IsNullOrWhiteSpace(title) ? $"Scene {foreignId}" : title.Trim(),
             type: ImportExclusionType.Scene);
     }
 

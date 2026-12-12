@@ -584,8 +584,9 @@ internal sealed class MonitorHost : IAsyncDisposable
         => SeedSceneAsync(studioId, null, endpoint, remoteId);
 
     // A scene under an identified studio, so the scene's own identity is the only one a case varies.
-    public async Task<int> SeedSceneUnderIdentifiedStudioAsync(string? endpoint, string? remoteId)
-        => await SeedStudioSceneAsync(await SeedIdentifiedStudioAsync(), endpoint, remoteId);
+    public async Task<int> SeedSceneUnderIdentifiedStudioAsync(
+        string? endpoint, string? remoteId, string? title = null)
+        => await SeedSceneAsync(await SeedIdentifiedStudioAsync(), null, endpoint, remoteId, title);
 
     // Linked through the join row rather than through the studio column, so a source reading the
     // studio column answers nothing here.
