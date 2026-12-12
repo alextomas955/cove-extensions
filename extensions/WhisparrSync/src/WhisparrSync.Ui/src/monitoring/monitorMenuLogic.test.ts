@@ -283,7 +283,8 @@ describe("one refusal, one sentence", () => {
 
 describe("which refusal speaks beneath the control, and which speaks at it", () => {
   it("gives a notice to every kind that leaves something to offer, and to no other", () => {
-    const noticeFor = (refusal: MonitorRefusalKind) => controlNotice({ failed: false, refusal });
+    const noticeFor = (refusal: MonitorRefusalKind) =>
+      controlNotice({ failed: false, refusal, run: null });
     for (const kind of MONITOR_REFUSAL_KINDS) {
       expect(noticeFor(kind), kind).toBe(EXPECTED_NOTICE[kind]);
     }
@@ -304,7 +305,7 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
     expect(
       monitorMenu(view({ kind: "studio", refusal: "answerTooLargeToRead" }), false, null).reason,
     ).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
-    expect(controlNotice({ failed: false, refusal: "answerTooLargeToRead" })).toBe(
+    expect(controlNotice({ failed: false, refusal: "answerTooLargeToRead", run: null })).toBe(
       INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
     );
   });
@@ -314,7 +315,7 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
       monitorMenu(view({ kind: "studio", refusal: "instanceHoldsNoSuchEntity" }), false, null)
         .reason,
     ).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
-    expect(controlNotice({ failed: false, refusal: "instanceHoldsNoSuchEntity" })).toBe(
+    expect(controlNotice({ failed: false, refusal: "instanceHoldsNoSuchEntity", run: null })).toBe(
       INSTANCE_HOLDS_NO_SUCH_ENTRY,
     );
   });
@@ -325,11 +326,37 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
         const notice = refusal === null ? null : EXPECTED_NOTICE[refusal];
         const expected = failed ? ACTION_DID_NOT_REACH_WHISPARR : notice;
 
-        expect(controlNotice({ failed, refusal }), `${String(failed)} ${String(refusal)}`).toBe(
-          expected,
-        );
+        expect(
+          controlNotice({ failed, refusal, run: null }),
+          `${String(failed)} ${String(refusal)}`,
+        ).toBe(expected);
       }
     }
+  });
+});
+
+describe("what the control says about a run the last action started", () => {
+  it.each([
+    [{ state: "running" } as const, "Started. Its progress is in Cove's job list."],
+    [{ state: "completed", summary: "3 linked, 0 refused." } as const, "3 linked, 0 refused."],
+    [{ state: "completed", summary: null } as const, "Finished. Cove's job list has the result."],
+    [
+      { state: "stopped" } as const,
+      "The run stopped before it finished. Cove's job list says why.",
+    ],
+  ])("states %o as its own line", (run, expected) => {
+    expect(controlNotice({ failed: false, refusal: "none", run })).toBe(expected);
+  });
+
+  it("lets a refusal and a failure speak ahead of the run", () => {
+    const run = { state: "running" } as const;
+
+    expect(controlNotice({ failed: true, refusal: "none", run })).toBe(
+      ACTION_DID_NOT_REACH_WHISPARR,
+    );
+    expect(controlNotice({ failed: false, refusal: "instanceRefused", run })).toBe(
+      EXPECTED_NOTICE.instanceRefused,
+    );
   });
 });
 

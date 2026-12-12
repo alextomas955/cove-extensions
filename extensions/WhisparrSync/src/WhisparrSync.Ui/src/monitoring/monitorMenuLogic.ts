@@ -31,6 +31,9 @@ import {
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  RUN_DID_NOT_FINISH,
+  RUN_FINISHED,
+  RUN_STARTED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   severalLinksFromTheInstanceSource,
@@ -186,8 +189,20 @@ export type MonitorActionRoute =
   | typeof REFLECT_OWNED_ROUTE
   | typeof ADD_ALL_MISSING_ROUTE;
 
-/** What the control reads off any of those routes' answers. */
-export type MonitorActionAnswer = Pick<EntityMonitoringView, "refusal">;
+/**
+ * What the control reads off any of those routes' answers. A route that starts a background run
+ * names it, and a route that carries the action out before answering names none.
+ */
+export interface MonitorActionAnswer {
+  readonly refusal: MonitorRefusalKind;
+  readonly jobId?: string | null;
+}
+
+/** The background run the last action started: still going, completed, or stopped short. */
+export type EntityRun =
+  | { readonly state: "running" }
+  | { readonly state: "completed"; readonly summary: string | null }
+  | { readonly state: "stopped" };
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
@@ -262,18 +277,32 @@ export function addsTheBackCatalogue(item: MenuRow): boolean {
  * same flag decides both surfaces, so the two cannot disagree about where a reason is given.
  *
  * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
+ * A run is reported only once neither applies, and a completed one states its own result line.
  */
 export function controlNotice({
   failed,
   refusal,
+  run,
 }: {
   failed: boolean;
   refusal: MonitorRefusalKind | null;
+  run: EntityRun | null;
 }): string | null {
   if (failed) return ACTION_DID_NOT_REACH_WHISPARR;
-  return refusal === null || REFUSALS[refusal].leavesNothingToOffer
-    ? null
-    : REFUSALS[refusal].sentence;
+  if (refusal !== null && refusal !== "none") {
+    return REFUSALS[refusal].leavesNothingToOffer ? null : REFUSALS[refusal].sentence;
+  }
+
+  switch (run?.state) {
+    case undefined:
+      return null;
+    case "running":
+      return RUN_STARTED;
+    case "completed":
+      return run.summary ?? RUN_FINISHED;
+    case "stopped":
+      return RUN_DID_NOT_FINISH;
+  }
 }
 
 /**

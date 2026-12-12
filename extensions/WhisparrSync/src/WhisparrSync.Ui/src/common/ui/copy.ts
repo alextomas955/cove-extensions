@@ -77,6 +77,15 @@ export const MONITORING_COULD_NOT_BE_READ = "Couldn't read this from Whisparr.";
 export const ACTION_DID_NOT_REACH_WHISPARR =
   "Cove could not carry that out. Nothing here was changed; try again shortly.";
 
+/** A background run the last action started, while it is still going. */
+export const RUN_STARTED = "Started. Its progress is in Cove's job list.";
+
+/** A run that completed and reported no result line of its own. */
+export const RUN_FINISHED = "Finished. Cove's job list has the result.";
+
+/** A run that failed or was cancelled. */
+export const RUN_DID_NOT_FINISH = "The run stopped before it finished. Cove's job list says why.";
+
 /** The narrower monitor scope. */
 export const SCOPE_FUTURE_SCENES = "New releases only";
 
