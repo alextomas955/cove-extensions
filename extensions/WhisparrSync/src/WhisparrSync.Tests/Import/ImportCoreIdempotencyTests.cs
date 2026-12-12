@@ -186,7 +186,7 @@ public sealed class ImportCoreIdempotencyTests
                         ImportRefusals = ImportRefusalProjector.Refuse(
                             stored.InstanceSettings.ImportRefusals,
                             root,
-                            ReportedPath,
+                            root + "/seeded.mp4",
                             ImportRefusalCause.NotFoundUnderAnyRoot),
                     },
                 },

@@ -29,14 +29,38 @@ export const IMPORT_CAUSE_UNREADABLE = "Cove found this file and would not take 
 export const IMPORT_CAUSE_NOT_PLACED =
   "Cove couldn't place this file in your library, so it stayed where Whisparr put it.";
 
+/** The reported path is under none of the root folders Whisparr declares. */
+export const IMPORT_CAUSE_OUTSIDE_ROOT_FOLDERS =
+  "Whisparr reported this file outside all of its root folders.";
+
+/** Whisparr could not be asked for its root folders, or has none. */
+export const IMPORT_CAUSE_NO_ROOT_FOLDERS =
+  "Cove could not read any root folder from Whisparr when this file arrived.";
+
+/** Cove had no library folder to look in. */
+export const IMPORT_CAUSE_NO_LIBRARY_FOLDERS =
+  "Cove had no library folder to look in when this file arrived.";
+
+/** Cove's own import could not be reached. */
+export const IMPORT_CAUSE_IMPORT_UNAVAILABLE =
+  "Cove's import was not available when this file arrived.";
+
+/** Two or more Cove scenes carry the identifier the delivery named. */
+export const IMPORT_CAUSE_AMBIGUOUS_IDENTITY =
+  "More than one Cove scene has this scene's ID, so Cove did not choose between them.";
+
+/** Cove holds the file with no scene, and the delivery named no scene for it. */
+export const IMPORT_CAUSE_HELD_WITHOUT_SCENE =
+  "Cove holds this file without a scene, and Whisparr did not say which scene it belongs to.";
+
 /** One Whisparr root folder's outstanding refusals. */
 export function importRefusalsUnderRootSentence(root: string, count: number): string {
   return `${String(count)} ${count === 1 ? "file" : "files"} under ${root} ${count === 1 ? "has" : "have"} not reached your library since an import from it last worked.`;
 }
 
-/** Refusals Whisparr reported under none of its own root folders. */
+/** Refusals no Whisparr root folder is at fault for. Each listed file names its own cause. */
 export function importRefusalsWithNoReportedRootSentence(count: number): string {
-  return `${String(count)} ${count === 1 ? "file" : "files"} ${count === 1 ? "has" : "have"} not reached your library, and Whisparr reported ${count === 1 ? "it" : "them"} under none of its own root folders.`;
+  return `${String(count)} ${count === 1 ? "file has" : "files have"} not reached your library.`;
 }
 
 /** Files Whisparr reported that Cove's catch-up could not take, and has already moved past. */

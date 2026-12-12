@@ -23,6 +23,12 @@ public sealed class ImportBannerEndpointTests
         (ImportRefusalCause.NotFoundUnderAnyRoot, "notFoundUnderAnyRoot"),
         (ImportRefusalCause.AmbiguousCandidates, "ambiguousCandidates"),
         (ImportRefusalCause.Unreadable, "unreadable"),
+        (ImportRefusalCause.OutsideWhisparrRootFolders, "outsideWhisparrRootFolders"),
+        (ImportRefusalCause.NoWhisparrRootFolders, "noWhisparrRootFolders"),
+        (ImportRefusalCause.NoLibraryFolders, "noLibraryFolders"),
+        (ImportRefusalCause.ImportUnavailable, "importUnavailable"),
+        (ImportRefusalCause.AmbiguousIdentity, "ambiguousIdentity"),
+        (ImportRefusalCause.HeldWithoutScene, "heldWithoutScene"),
     ];
 
     [Fact]

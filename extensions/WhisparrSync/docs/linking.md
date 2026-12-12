@@ -81,8 +81,9 @@ there by Cove, so they were left alone._
 That is a file Whisparr downloaded into one of these folders and Cove could not place in your
 library. It is still where Whisparr put it. Cove never removes it, however long it sits there, and
 never removes anything else it did not write. Move it into your library yourself, and Cove's next
-scan will pick it up. The **Whisparr Sync** settings tab reports these too, as _Cove could not give
-this downloaded file a place in your library, so it was left where Whisparr put it._
+scan will pick it up. The **Whisparr Sync** settings tab reports these too, as _Cove couldn't
+place this file in your library, so it stayed where Whisparr put it._ See
+[Files that did not reach your library](./settings.md#files-that-did-not-reach-your-library).
 
 ## What a run tells you
 

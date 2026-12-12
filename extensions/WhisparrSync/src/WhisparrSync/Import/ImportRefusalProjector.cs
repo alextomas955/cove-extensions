@@ -15,12 +15,21 @@ namespace WhisparrSync.Import;
 /// one root that differ only by a trailing separator are one entry.
 /// </para>
 /// <para>
-/// A success clears the root it came from and leaves every other entry as it was.
+/// A refusal no Whisparr root is at fault for is counted under <see cref="NoReportedRoot"/>
+/// whichever root reported the file, because a line under a root sends the reader to a folder with
+/// nothing to change.
+/// </para>
+/// <para>
+/// A success clears the root it came from, the same file wherever it is listed, and every listing
+/// whose cause any import that went through proves gone.
 /// </para>
 /// </remarks>
 public static class ImportRefusalProjector
 {
-    /// <summary>The key a refusal is counted under when no root contained the reported path.</summary>
+    /// <summary>
+    /// The key a refusal is counted under when no root contained the reported path, or when its
+    /// cause is not a root's fault.
+    /// </summary>
     /// <remarks>Blank, which no reported root normalises to.</remarks>
     public const string NoReportedRoot = "";
 
@@ -41,7 +50,7 @@ public static class ImportRefusalProjector
     {
         ArgumentNullException.ThrowIfNull(current);
 
-        var key = ImportRootRefusals.NormaliseRoot(root);
+        var key = CountsAgainstItsRoot(cause) ? ImportRootRefusals.NormaliseRoot(root) : NoReportedRoot;
 
         // Built before anything is compared, so both sides carry the entry's own length bound. A
         // path stored shortened would otherwise never match itself.
@@ -81,22 +90,66 @@ public static class ImportRefusalProjector
     }
 
     /// <summary>
-    /// <paramref name="current"/> with <paramref name="root"/>'s line cleared, blank for
-    /// <see cref="NoReportedRoot"/>.
+    /// <paramref name="current"/> after <paramref name="path"/> under <paramref name="root"/> was
+    /// imported or found already held.
     /// </summary>
     /// <remarks>
-    /// Answers with an aggregate equal to <paramref name="current"/> when that root has no line, so
-    /// a working setup never writes the blob to say nothing changed.
+    /// Clears the root's line, removes <paramref name="path"/> from every other line, and removes
+    /// every listing whose cause a working import rules out. Answers with an aggregate equal to
+    /// <paramref name="current"/> when none of that is listed, so a working setup never writes the
+    /// blob to say nothing changed.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="current"/> is null.</exception>
     public static List<ImportRootRefusals> Succeed(
-        IReadOnlyList<ImportRootRefusals> current, string? root)
+        IReadOnlyList<ImportRootRefusals> current, string? root, string? path)
     {
         ArgumentNullException.ThrowIfNull(current);
 
         var key = ImportRootRefusals.NormaliseRoot(root);
-        return [.. current.Where(entry => entry.Root != key)];
+
+        // Built so the path carries the stored entry's length bound, as in the refusal fold.
+        var taken = new ImportRefusalEntry { Path = path ?? "" }.Path;
+        List<ImportRootRefusals> kept = [];
+        foreach (var entry in current.Where(entry => entry.Root != key))
+        {
+            var remaining = entry.NewestPaths
+                .Where(listed => listed.Path != taken && !ClearedByAnyImport(listed.Cause))
+                .ToList();
+            var removed = entry.NewestPaths.Count - remaining.Count;
+            if (removed == 0)
+            {
+                kept.Add(entry);
+                continue;
+            }
+
+            // A line with no listed path left is dropped with its count. The count's unlisted
+            // refusals are older than every listed one and carry no cause to show or to clear by.
+            if (remaining.Count > 0)
+            {
+                kept.Add(entry with
+                {
+                    CountSinceLastSuccess = Math.Max(entry.CountSinceLastSuccess - removed, remaining.Count),
+                    NewestPaths = remaining,
+                });
+            }
+        }
+
+        return kept;
     }
+
+    // Whether the path came from a root the reader configured, so its line names that root.
+    private static bool CountsAgainstItsRoot(ImportRefusalCause cause)
+        => cause is ImportRefusalCause.NotFoundUnderAnyRoot
+            or ImportRefusalCause.AmbiguousCandidates
+            or ImportRefusalCause.Unreadable
+            or ImportRefusalCause.NotPlacedInLibrary;
+
+    // A cause that holds for every delivery while it lasts, so any import that went through shows
+    // it is gone.
+    private static bool ClearedByAnyImport(ImportRefusalCause cause)
+        => cause is ImportRefusalCause.NoWhisparrRootFolders
+            or ImportRefusalCause.NoLibraryFolders
+            or ImportRefusalCause.ImportUnavailable;
 
     // The accumulator is the size the entry holds and stops when full, so the older paths are never
     // gathered into a longer collection first.

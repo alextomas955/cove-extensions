@@ -93,19 +93,73 @@ public sealed class ImportCoreRefusalTests
         Assert.Equal(0, ingest.Store.SetCallCount);
     }
 
-    // Nothing about that state is a root the user misconfigured, and a line under one sends them to a
-    // folder where there is nothing to change. Asserted on the stored aggregate, because the outcome
-    // value alone says nothing about what the user is shown.
-    [Fact]
-    public async Task ADeliveryWhoseHostImportServiceIsAbsentCountsAgainstNoRoot()
+    public enum Refusal
     {
-        var ingest = new Ingest(hostImportReached: false);
-        ingest.Paths.Present["/data/scene.mp4"] = ReportedSize;
+        WhisparrDeclaresNoRootFolder,
+        PathOutsideEveryWhisparrRootFolder,
+        CoveDeclaresNoLibraryFolder,
+        CovesImportUnavailable,
+        TwoScenesCarryTheIdentifier,
+        HeldWithNoSceneAndNoIdentifier,
+    }
 
-        Assert.Equal(ImportOutcome.RefusedHostImportUnavailable, await ingest.DeliverAsync());
+    // Each of these is a fault of no Whisparr root, so each is listed on the line with no root,
+    // naming the file that did not arrive.
+    [Theory]
+    [InlineData(Refusal.WhisparrDeclaresNoRootFolder, ImportRefusalCause.NoWhisparrRootFolders)]
+    [InlineData(Refusal.PathOutsideEveryWhisparrRootFolder, ImportRefusalCause.OutsideWhisparrRootFolders)]
+    [InlineData(Refusal.CoveDeclaresNoLibraryFolder, ImportRefusalCause.NoLibraryFolders)]
+    [InlineData(Refusal.CovesImportUnavailable, ImportRefusalCause.ImportUnavailable)]
+    [InlineData(Refusal.TwoScenesCarryTheIdentifier, ImportRefusalCause.AmbiguousIdentity)]
+    [InlineData(Refusal.HeldWithNoSceneAndNoIdentifier, ImportRefusalCause.HeldWithoutScene)]
+    public async Task ARefusalNoRootIsAtFaultForIsListedWithItsCause(
+        Refusal refusal, ImportRefusalCause cause)
+    {
+        var ingest = Arranged(refusal);
+        var path = refusal == Refusal.PathOutsideEveryWhisparrRootFolder
+            ? "/elsewhere/scene.mp4"
+            : ReportedPath;
 
+        await ingest.DeliverAsync(
+            root: refusal == Refusal.WhisparrDeclaresNoRootFolder ? null : WhisparrRoot,
+            path: path,
+            remoteId: refusal == Refusal.TwoScenesCarryTheIdentifier ? "scene-1" : null);
+
+        var entry = Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
+        Assert.Equal("", entry.Root);
+        Assert.Equal(1, entry.CountSinceLastSuccess);
+        Assert.Equal((path, cause), (entry.NewestPaths[0].Path, entry.NewestPaths[0].Cause));
+    }
+
+    // The refusal and the import come from one root, so the root's own line would clear on the
+    // import anyway; the refusal is listed on the line with no root, which only the cause clears.
+    [Fact]
+    public async Task AnImportThatGoesThroughClearsARefusalForCovesImportBeingUnavailable()
+    {
+        var ingest = Arranged(Refusal.CovesImportUnavailable);
+        await ingest.DeliverAsync(path: "/whisparr-media/earlier.mp4");
+        Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
+
+        var reached = new RecordingLibrary(reached: true, ["/data", "/data2"]);
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(library: reached));
         Assert.Empty((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
-        Assert.Equal(0, ingest.Store.SetCallCount);
+    }
+
+    private static Ingest Arranged(Refusal refusal)
+    {
+        var ingest = new Ingest(
+            hostImportReached: refusal != Refusal.CovesImportUnavailable,
+            libraryRoots: refusal == Refusal.CoveDeclaresNoLibraryFolder ? [] : null);
+        ingest.Paths.Present["/data/scene.mp4"] = ReportedSize;
+        ingest.Paths.Present["/data/earlier.mp4"] = ReportedSize;
+        ingest.Library.IdentityIsAmbiguous = refusal == Refusal.TwoScenesCarryTheIdentifier;
+        if (refusal == Refusal.HeldWithNoSceneAndNoIdentifier)
+        {
+            ingest.Library.Held["/data/scene.mp4"] = new HeldFile(null);
+        }
+
+        return ingest;
     }
 
     // The control for the test above: the path the host declined came from that root, and it is the one
@@ -140,17 +194,6 @@ public sealed class ImportCoreRefusalTests
             Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals).Root);
     }
 
-    [Fact]
-    public async Task AHostDeclaringNoLibraryPathBlamesNoWhisparrRoot()
-    {
-        var ingest = new Ingest(libraryRoots: []);
-
-        Assert.Equal(ImportOutcome.RefusedNoLibraryRoots, await ingest.DeliverAsync());
-
-        Assert.Empty((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
-        Assert.Equal(0, ingest.Store.SetCallCount);
-    }
-
     private sealed class Ingest(bool hostImportReached = true, IReadOnlyList<string>? libraryRoots = null)
     {
         public FakeStore Store { get; } = new();
@@ -161,10 +204,13 @@ public sealed class ImportCoreRefusalTests
         public StubPaths Paths { get; } = new();
 
         public Task<ImportOutcome> DeliverAsync(
-            string root = WhisparrRoot, string path = ReportedPath)
-            => ImportCores.Over(root, Library, Paths, Store)
+            string? root = WhisparrRoot,
+            string path = ReportedPath,
+            string? remoteId = null,
+            RecordingLibrary? library = null)
+            => ImportCores.Over(root, library ?? Library, Paths, Store)
                 .IngestAsync(
-                    new ImportCandidate(MetadataSource.StashDb, path, ReportedSize, null),
+                    new ImportCandidate(MetadataSource.StashDb, path, ReportedSize, remoteId),
                     TestContext.Current.CancellationToken);
 
         public Task<WhisparrSyncOptions> StoredAsync()

@@ -59,6 +59,27 @@ public enum ImportRefusalCause
     /// be given a name in the library.
     /// </summary>
     NotPlacedInLibrary,
+
+    /// <summary>The reported path lies under none of the root folders the instance declares.</summary>
+    OutsideWhisparrRootFolders,
+
+    /// <summary>The instance could not be asked for its root folders, or declares none.</summary>
+    NoWhisparrRootFolders,
+
+    /// <summary>Cove declares no library folder to look under.</summary>
+    NoLibraryFolders,
+
+    /// <summary>Cove's own import could not be reached from this extension.</summary>
+    ImportUnavailable,
+
+    /// <summary>More than one library item carries the identifier the delivery named.</summary>
+    AmbiguousIdentity,
+
+    /// <summary>
+    /// The library holds the file with no item, and the delivery named no identifier to say which
+    /// item should claim it.
+    /// </summary>
+    HeldWithoutScene,
 }
 
 /// <summary>One offending path, and why it was not imported.</summary>
@@ -70,8 +91,8 @@ public sealed record ImportBannerPathLine(string Path, ImportRefusalCause Cause)
 
 /// <summary>One Whisparr root's outstanding refusals, as the settings page reads them.</summary>
 /// <remarks>
-/// The root is spelled as the reporting instance spells it, and is blank where no reporting root
-/// contained the path. The count is the stored one, since that root's last successful import. The
+/// The root is spelled as the reporting instance spells it, and is blank for the line that holds
+/// every refusal no Whisparr root is at fault for. The count is the stored one. The
 /// paths are newest first, at most <see cref="ImportRootRefusals.NewestPathsKept"/> of them.
 /// </remarks>
 public sealed record ImportBannerRootLine(
