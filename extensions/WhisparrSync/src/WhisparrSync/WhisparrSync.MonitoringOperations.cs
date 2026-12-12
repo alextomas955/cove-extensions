@@ -29,7 +29,7 @@ public sealed partial class WhisparrSync
 
         if (read is null)
         {
-            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
+            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.DidNotReachWhisparr);
         }
 
         var answer = MonitoringProjector.Classify(read);

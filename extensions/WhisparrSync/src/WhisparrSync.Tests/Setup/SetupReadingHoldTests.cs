@@ -14,6 +14,13 @@ public sealed class SetupReadingHoldTests : IDisposable
 
     private static readonly SetupCheckView Reading = new(true, DateTimeOffset.UnixEpoch, []);
 
+    private static readonly SetupCheckView Unreached = new(
+        false,
+        DateTimeOffset.UnixEpoch,
+        [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, null, null)]);
+
+    private SetupCheckView _answering = Reading;
+
     private readonly ExtensionTables _stored = new ExtensionTables().Holding(StoredAddress, "key");
 
     private readonly ExtensionTables _moved = new ExtensionTables().Holding("http://elsewhere:6969/", "key");
@@ -47,6 +54,47 @@ public sealed class SetupReadingHoldTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(2));
         await hold.ReadAsync(scopes, TestCt);
         Assert.Equal(2, _checks);
+    }
+
+    // Nothing drops a reading when the instance comes back, so a failed connection is read again
+    // well inside the minute an answered one is held for.
+    [Fact]
+    public async Task AReadingWhoseConnectionFailedIsHeldForTenSeconds()
+    {
+        _answering = Unreached;
+        var (hold, scopes) = Holding();
+
+        await hold.ReadAsync(scopes, TestCt);
+        _clock.Advance(TimeSpan.FromSeconds(9));
+        await hold.ReadAsync(scopes, TestCt);
+        Assert.Equal(1, _checks);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await hold.ReadAsync(scopes, TestCt);
+        Assert.Equal(2, _checks);
+    }
+
+    [Fact]
+    public async Task AHeldFailedConnectionIsReportedForItsOwnAddressWhileItIsHeld()
+    {
+        _answering = Unreached;
+        var (hold, scopes) = Holding();
+        await hold.ReadAsync(scopes, TestCt);
+
+        Assert.True(hold.ConnectionFailedAt(StoredAddress));
+        Assert.False(hold.ConnectionFailedAt("http://elsewhere:6969/"));
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        Assert.False(hold.ConnectionFailedAt(StoredAddress));
+    }
+
+    [Fact]
+    public async Task AHeldReadingWhoseConnectionPassedReportsNoFailedConnection()
+    {
+        var (hold, scopes) = Holding();
+        await hold.ReadAsync(scopes, TestCt);
+
+        Assert.False(hold.ConnectionFailedAt(StoredAddress));
     }
 
     // A saved address misses the held reading at once rather than after its lifetime, so a reading
@@ -154,7 +202,7 @@ public sealed class SetupReadingHoldTests : IDisposable
                     await during();
                 }
 
-                return new SetupReading(StoredAddress, Reading);
+                return new SetupReading(StoredAddress, _answering);
             },
             _clock);
         return (hold, services.GetRequiredService<IServiceScopeFactory>());

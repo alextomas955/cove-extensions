@@ -19,9 +19,9 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapGet(MonitoringReadRoute,
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
-             CancellationToken ct)
+             SetupReadingHold setup, CancellationToken ct)
                 => ReadEntityMonitoringAsync(
-                    route, principal, whisparr, identities, ct))
+                    route, principal, whisparr, identities, setup, ct))
             .WithName("WhisparrSyncGetMonitoring")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
@@ -71,12 +71,17 @@ public sealed partial class WhisparrSync
     // table growing with the library.
     //
     // The read tier, checked before the store, so a principal without it causes no read.
+    //
+    // Answered without a request while the held setup reading says the connection failed: every
+    // entity page asks on load, and each request to an instance that is down waits out the transport
+    // bound.
     internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         ReadEntityMonitoringAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             IEntityIdentityPort identities,
+            SetupReadingHold setup,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -92,6 +97,14 @@ public sealed partial class WhisparrSync
             || !MonitorsKind(entityKind))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
+                is { } binding
+            && setup.ConnectionFailedAt(binding.BaseAddress.ToString()))
+        {
+            return TypedResults.Ok(
+                EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.DidNotReachWhisparr));
         }
 
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)

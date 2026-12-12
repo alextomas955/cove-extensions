@@ -45,6 +45,7 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   noRootFolder: "Whisparr has no root folder. Add one there and try again.",
   noAgreedRootForThisEntity:
     "Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page.",
+  didNotReachWhisparr: null,
   instanceRefused: "Whisparr would not do this. Nothing here was changed.",
   answerTooLargeToRead: "Whisparr's answer was too large to read. Reload for its current state.",
   instanceHoldsNoSuchEntity: "Whisparr no longer holds this. Reload for its current state.",
@@ -228,6 +229,7 @@ describe("one refusal, one sentence", () => {
         "Cove has no link for this studio from the source your Whisparr uses. Link it to that source in Cove first.",
       severalIdentitiesInThisNamespace:
         "This studio has conflicting links from the source your Whisparr uses. Keep the right one and remove the others, on its page in Cove.",
+      didNotReachWhisparr: "Couldn't reach Whisparr. Check that it is running.",
     };
 
     for (const kind of MONITOR_REFUSAL_KINDS) {
@@ -280,6 +282,7 @@ describe("one refusal, one sentence", () => {
     for (const kind of [
       "notConfigured",
       "noIdentityInThisNamespace",
+      "didNotReachWhisparr",
     ] as const satisfies readonly MonitorRefusalKind[]) {
       const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null);
       expect(menu.available, kind).toBe(false);

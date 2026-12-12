@@ -5,13 +5,26 @@ import {
   whisparrSyncGetSetupCheck,
   whisparrSyncGetSetupCheckOptions,
   whisparrSyncGetSetupCheckQueryKey,
+  type SetupCheckView,
 } from "../../wire";
 import { setupBlockReason } from "./setupLogic";
+import { useReconnectPoll } from "./useReconnectPoll";
 import { ProblemError } from "./wireErrors";
 
-/** Why a control that changes Whisparr is unavailable, or null once every setup check passed. */
+/**
+ * Why a control that changes Whisparr is unavailable, or null once every setup check passed.
+ *
+ * Read again while the connection check fails or the read itself failed, so the reason clears once
+ * Whisparr is back.
+ */
 export function useSetupReadiness(): string | null {
-  const query = useQuery(whisparrSyncGetSetupCheckOptions());
+  const reconnectPoll = useReconnectPoll<SetupCheckView>(
+    (state) =>
+      state.status === "error" ||
+      (state.data?.items.some((item) => item.kind === "connection" && item.state === "failed") ??
+        false),
+  );
+  const query = useQuery({ ...whisparrSyncGetSetupCheckOptions(), refetchInterval: reconnectPoll });
   return setupBlockReason({ view: query.data ?? null, failed: query.isError });
 }
 

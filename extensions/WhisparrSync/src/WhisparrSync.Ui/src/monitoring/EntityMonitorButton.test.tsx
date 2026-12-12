@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { createSetupQueryClient, setupFailing } from "../common/lib/testSetup";
+import {
+  answerSetup,
+  createSetupQueryClient,
+  SETUP_READY,
+  setupFailing,
+} from "../common/lib/testSetup";
 import {
   ACTION_ADD_ALL_MISSING,
   ACTION_DID_NOT_REACH_WHISPARR,
@@ -19,6 +24,7 @@ import {
   MONITORING_COULD_NOT_BE_READ,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
+  WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
 } from "../common/ui/copy";
 import {
@@ -50,7 +56,7 @@ const VERBS = [
 beforeEach(() => {
   resetHost();
   readAnswer = () => jsonResponse(view());
-  actionAnswer = () => jsonResponse({});
+  actionAnswer = () => jsonResponse({ refusal: "none" });
   for (const entity of ENTITIES_MOUNTED) {
     onRoute("GET", `entity/${entity}/monitoring`, () => readAnswer());
     for (const verb of VERBS) onRoute("POST", `entity/${entity}/${verb}`, () => actionAnswer());
@@ -514,20 +520,122 @@ test("nothing pressed at all leaves no notice anywhere in the document", async (
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-// The menu is available, so nothing is stated in the control's own name and the reason the read
-// carried would otherwise reach nobody.
-test("a read answering that the instance declined states that beneath the control", async () => {
+// The menu is available, so nothing is stated in the control's own name. Beneath the control the
+// sentence would stand on the page with no gesture behind it.
+test("a read answering that the instance declined states that in the menu only", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ refusal: "instanceRefused" }));
   render(studio(1));
   await answered();
 
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(screen.getAllByRole("status")).toHaveLength(1);
-  expect(screen.getByRole("status").textContent).toBe(INSTANCE_REFUSED);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(control().getAttribute("aria-label")).toBe("Whisparr, status unknown");
 
   await user.click(control());
-  expect(screen.getByRole("menu")).toBeTruthy();
+  const notice = screen.getByRole("status");
+  expect(notice.textContent).toBe(INSTANCE_REFUSED);
+  expect(notice.parentElement).toBe(screen.getByRole("menu").parentElement);
+});
+
+test("a read that did not reach Whisparr names no state, cannot be pressed and says why", async () => {
+  readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+  render(studio(1));
+
+  const spoken = "Whisparr, status unknown, Couldn't reach Whisparr. Check that it is running.";
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: spoken });
+  expect(button.disabled).toBe(true);
+  expect(button.getAttribute("title")).toBe(spoken);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("a read that did not reach Whisparr is asked again until Whisparr answers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+    render(studio(1));
+    await screen.findByRole("button", {
+      name: (name) => name.startsWith("Whisparr, status unknown"),
+    });
+
+    readAnswer = () => jsonResponse(view());
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(
+      await screen.findByRole("button", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED }),
+    ).toBeTruthy();
+    expect(reads()).toBe(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a read that keeps not reaching Whisparr is asked a bounded number of times, then left", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+    render(studio(1));
+    await screen.findByRole("button", {
+      name: (name) => name.startsWith("Whisparr, status unknown"),
+    });
+
+    for (const [wait, expectedReads] of [
+      [4_900, 1],
+      [200, 2],
+      [10_000, 3],
+      [20_000, 4],
+      [40_000, 5],
+      [60_000, 6],
+    ] as const) {
+      await act(() => vi.advanceTimersByTimeAsync(wait));
+      await waitFor(() => {
+        expect(reads()).toBe(expectedReads);
+      });
+    }
+
+    await act(() => vi.advanceTimersByTimeAsync(7 * 60_000));
+    await waitFor(() => {
+      expect(reads()).toBe(13);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
+    expect(reads()).toBe(13);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a setup reading whose connection check failed is read again until it passes", async () => {
+  const newReleasesRow = () =>
+    screen.getByRole<HTMLButtonElement>("menuitemradio", {
+      name: (name) => name.startsWith(SCOPE_FUTURE_SCENES),
+    });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const unreached = setupFailing({
+      kind: "connection",
+      subject: null,
+      reason: "unreachable",
+      agreement: null,
+    });
+    render(
+      withQueryClient(
+        <WhisparrStudioActions studio={{ id: 1 }} />,
+        createSetupQueryClient(unreached),
+      ),
+    );
+    answerSetup(SETUP_READY);
+    await openMenu(user);
+    expect(newReleasesRow().disabled).toBe(true);
+
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    await waitFor(() => {
+      expect(newReleasesRow().disabled).toBe(false);
+    });
+    expect(callsTo("GET", "setup")).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a read back that fails keeps the state it had on screen", async () => {

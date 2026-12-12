@@ -17,6 +17,7 @@ import {
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
+  WHISPARR_STATUS_UNKNOWN,
   WHISPARR_UNREAD,
 } from "../common/ui/copy";
 import type { EntityMonitoringView, MonitorEntityRequest } from "../wire";
@@ -70,10 +71,12 @@ export function WhisparrPerformerActions({ performer }: Readonly<{ performer: { 
   return <EntityMonitorControl kind="performer" coveId={performer.id} />;
 }
 
-// A read that has not answered names no state, so the control claims neither. An entity Whisparr
-// has reads apart from one it does not, so an add without monitoring is heard to have taken.
+// A read that has not answered names no state, so the control claims neither. A read answering a
+// refusal carries a monitored flag of false that no instance stated. An entity Whisparr has reads
+// apart from one it does not, so an add without monitoring is heard to have taken.
 function controlName(view: EntityMonitoringView | null): string {
   if (view === null) return WHISPARR_UNREAD;
+  if (view.refusal !== "none") return WHISPARR_STATUS_UNKNOWN;
   if (view.monitored) return WHISPARR_MONITORED;
   return view.present === true ? WHISPARR_IN_WHISPARR_NOT_MONITORED : WHISPARR_NOT_MONITORED;
 }
@@ -113,13 +116,16 @@ function EntityMonitorControl({
 
   const cannotBePressed = unavailable !== null || region.status === "reading";
 
-  // A press refusal outranks the view's own. Which refusal speaks where is decided in
+  // What the reader's own last gesture did. Which refusal speaks where is decided in
   // `controlNotice` alone.
   const outcome = controlNotice({
     failed: monitoring.actionFailed,
-    refusal: monitoring.actionRefusal ?? view?.refusal ?? null,
+    refusal: monitoring.actionRefusal,
     run: monitoring.run,
   });
+  // The view's own refusal is stated in the menu only. Beneath the control it would stand on the
+  // page with no gesture behind it.
+  const readNotice = controlNotice({ failed: false, refusal: view?.refusal ?? null, run: null });
 
   // One representation of "the menu is on screen", so the notice's two homes cannot both render.
   const openMenu = open ? menu : null;
@@ -177,7 +183,7 @@ function EntityMonitorControl({
           // Inside the menu's own container, so it sits below the rows it reports on rather than
           // over them. The setup reason is stated here only, where the rows it disables are on
           // screen, rather than beside the control on every entity page.
-          notice={outcome ?? setupReason}
+          notice={outcome ?? readNotice ?? setupReason}
           // The menu stays open while the action runs and every item disables until the state has
           // been read back, so what the reader sees next is what the instance answered.
           onSelect={(item) => {

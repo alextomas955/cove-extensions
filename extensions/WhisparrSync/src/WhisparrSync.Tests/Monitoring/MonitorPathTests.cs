@@ -411,6 +411,34 @@ public sealed class MonitorPathTests
     }
 
     [Fact]
+    public async Task AMountReadThatGetsNoAnswerSaysWhisparrWasNotReached()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.TimingOut.Add(nameof(IWhisparrClient.ReadStudioAsync));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.ReadMonitoringAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.DidNotReachWhisparr, view.Refusal);
+    }
+
+    [Fact]
+    public async Task AMountReadWhileTheHeldSetupReadingSaysTheConnectionFailedSendsNothing()
+    {
+        await using var host = await MonitorHost.CreateAsync(setup: new SetupCheckView(
+            false,
+            DateTimeOffset.UnixEpoch,
+            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, null, null)]));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        await host.Http.GetAsync(host.SetupRoute, TestContext.Current.CancellationToken);
+
+        var view = await host.ReadMonitoringAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.DidNotReachWhisparr, view.Refusal);
+        Assert.Empty(host.Client.Verbs);
+    }
+
+    [Fact]
     public async Task AStudioTheInstanceDoesNotHoldReadsAsNotMonitored()
     {
         await using var host = await MonitorHost.CreateAsync();

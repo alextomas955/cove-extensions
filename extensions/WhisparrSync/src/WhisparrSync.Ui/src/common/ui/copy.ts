@@ -77,6 +77,9 @@ export const WHISPARR_IN_WHISPARR_NOT_MONITORED = "Whisparr, in Whisparr, not mo
 /** The same control's name once the connected instance monitors the entity. */
 export const WHISPARR_MONITORED = "Whisparr, monitored";
 
+/** The same control's name when the read answered a refusal, which states no monitored state. */
+export const WHISPARR_STATUS_UNKNOWN = "Whisparr, status unknown";
+
 /** The entity's monitored state could not be read. */
 export const MONITORING_COULD_NOT_BE_READ = "Couldn't read this from Whisparr.";
 
@@ -210,6 +213,9 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
 export const NO_AGREED_ROOT_FOR_THIS_ENTITY =
   "Cove doesn't know where Whisparr keeps this folder. Settle it on the settings page.";
+
+/** The instance was asked and no whole answer arrived. */
+export const COULD_NOT_REACH_WHISPARR = "Couldn't reach Whisparr. Check that it is running.";
 
 /** The instance answered and declined. */
 export const INSTANCE_REFUSED = "Whisparr would not do this. Nothing here was changed.";

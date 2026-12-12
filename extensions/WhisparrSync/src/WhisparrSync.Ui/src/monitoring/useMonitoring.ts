@@ -25,6 +25,7 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
+import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isSetupRefusal, useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type {
@@ -103,7 +104,13 @@ interface MonitorAction {
 
 export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring {
   const queryClient = useQueryClient();
-  const query = useQuery(whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }));
+  const reconnectPoll = useReconnectPoll<EntityMonitoringView>(
+    (state) => state.data?.refusal === "didNotReachWhisparr",
+  );
+  const query = useQuery({
+    ...whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }),
+    refetchInterval: reconnectPoll,
+  });
   const rereadSetup = useRereadSetupOnRefusal();
 
   const mutation = useMutation({
