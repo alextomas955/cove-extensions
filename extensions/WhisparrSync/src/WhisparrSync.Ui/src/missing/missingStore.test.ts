@@ -120,6 +120,17 @@ describe("what the selection's own verb leaves behind", () => {
     expect(store.getSnapshot().cardActions[scene].inFlight).toBe("monitor");
   });
 
+  it("draws an unmonitor press as unmonitored while it is in the air", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.landed(STUDIO, answerFor(1));
+
+    const scene = "scene-on-page-1";
+    store.beginCardAction(STUDIO, scene, "unmonitor");
+
+    expect(store.getSnapshot().cardActions[scene].optimistic).toBe("unmonitored");
+  });
+
   // The pill would otherwise go back to a state that says Whisparr holds the scene, beside a line
   // saying it holds no entry for it.
   it("draws a search that found no entry as not added", () => {

@@ -197,6 +197,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           onMonitor: (providerSceneId) => {
             pressCard("monitor", providerSceneId);
           },
+          onUnmonitor: (providerSceneId) => {
+            pressCard("unmonitor", providerSceneId);
+          },
           onSearch: (providerSceneId) => {
             pressCard("search", providerSceneId);
           },

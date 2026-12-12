@@ -20,12 +20,16 @@ import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import {
+  CARD_MONITOR,
+  CARD_SEARCH,
+  CARD_UNMONITOR,
   MISSING_DESELECT_SCENE,
   MISSING_SELECT_SCENE,
   monitorSceneName,
   nameWithReason,
   openSceneName,
   searchSceneName,
+  unmonitorSceneName,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import type { MissingCard as MissingCardView, MissingPerformerChip } from "../wire";
@@ -34,6 +38,7 @@ import {
   cardActionLine,
   deriveCardRows,
   displayedState,
+  monitorToggleVerb,
   overflowChipCount,
   visiblePerformerChips,
   type CardActionState,
@@ -67,7 +72,7 @@ const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
 // `focus:` and not `focus-visible:`, which is the spelling the host stylesheet emits.
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
-const ACTION_CLASS = `inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border text-secondary transition-colors hover:border-accent hover:text-foreground ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
+const ACTION_CLASS = `inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-xs text-secondary transition-colors hover:border-accent hover:text-foreground ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
 const GLYPH_CLASS = "h-3.5 w-3.5";
 
 // Inline because the host's Tailwind JIT never scans this bundle, so an arbitrary-value width
@@ -81,6 +86,7 @@ export function MissingCard({
   onToggleSelect,
   action = CARD_ACTION_AT_REST,
   onMonitor,
+  onUnmonitor,
   onSearch,
   inARun,
   setupReason,
@@ -96,6 +102,8 @@ export function MissingCard({
   inARun: boolean;
   /** Marks this scene wanted. */
   onMonitor: (providerSceneId: string) => void;
+  /** Stops Whisparr wanting this scene. */
+  onUnmonitor: (providerSceneId: string) => void;
   /** Asks Whisparr to look for this scene. */
   onSearch: (providerSceneId: string) => void;
   /** Why neither verb can be sent while a setup check fails, or null once every check passed. */
@@ -104,6 +112,7 @@ export function MissingCard({
   const rows = deriveCardRows(card);
   const pillState = displayedState(card.state, action);
   const line = cardActionLine(action);
+  const toggle = monitorToggleVerb(pillState, action);
 
   return (
     <article className={selected ? CARD_SELECTED_CLASS : CARD_CLASS}>
@@ -128,19 +137,34 @@ export function MissingCard({
           </AtTheSource>
         </h3>
         <CardBodyRows rows={rows} />
-        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           {inARun ? <WorkingChip /> : <StateChip state={pillState} />}
           <div className="flex shrink-0 items-center gap-1.5">
+            {toggle === "monitor" ? (
+              <CardAction
+                label={CARD_MONITOR}
+                name={monitorSceneName(card.title)}
+                glyph={VERB_GLYPH.monitor}
+                waiting={action.inFlight === "monitor"}
+                setupReason={setupReason}
+                onPress={() => {
+                  onMonitor(card.providerSceneId);
+                }}
+              />
+            ) : (
+              <CardAction
+                label={CARD_UNMONITOR}
+                name={unmonitorSceneName(card.title)}
+                glyph={VERB_GLYPH.unmonitor}
+                waiting={action.inFlight === "unmonitor"}
+                setupReason={setupReason}
+                onPress={() => {
+                  onUnmonitor(card.providerSceneId);
+                }}
+              />
+            )}
             <CardAction
-              name={monitorSceneName(card.title)}
-              glyph={VERB_GLYPH.monitor}
-              waiting={action.inFlight === "monitor"}
-              setupReason={setupReason}
-              onPress={() => {
-                onMonitor(card.providerSceneId);
-              }}
-            />
-            <CardAction
+              label={CARD_SEARCH}
               name={searchSceneName(card.title)}
               glyph={VERB_GLYPH.search}
               waiting={action.inFlight === "search"}
@@ -192,16 +216,19 @@ function AtTheSource({
   );
 }
 
-// A control with no text takes no accessible name from its contents, so the name is stated here.
-// While it is unavailable the name carries the reason, for a reader who cannot see the spinner or
-// the hover text.
+// The name is stated rather than taken from the label, so it carries the scene's title and tells
+// one card's control from the next. It starts with the label, so a reader who speaks the visible
+// word reaches it. While it is unavailable the name carries the reason, for a reader who cannot
+// see the spinner or the hover text.
 function CardAction({
+  label,
   name,
   glyph: Glyph,
   waiting,
   setupReason,
   onPress,
 }: Readonly<{
+  label: string;
   name: string;
   glyph: RowIcon;
   waiting: boolean;
@@ -219,6 +246,7 @@ function CardAction({
       className={ACTION_CLASS}
     >
       {waiting ? <Spinner className={GLYPH_CLASS} /> : <Glyph className={GLYPH_CLASS} />}
+      {label}
     </button>
   );
 }

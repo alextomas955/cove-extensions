@@ -5,7 +5,12 @@
  * Every settle names the entity it was started for, so a press answering after the reader has moved
  * to another entity paints nothing.
  */
-import type { MissingPageView, MissingSceneActionResult, WhisparrEntityKind } from "../wire";
+import type {
+  MissingPageView,
+  MissingSceneActionResult,
+  MissingSceneState,
+  WhisparrEntityKind,
+} from "../wire";
 import { watchArrival, type ArrivalWatch } from "./missingIngestLogic";
 import type { MissingRun } from "./missingRunLogic";
 import { CARD_ACTION_AT_REST, type CardActionState, type CardVerb } from "./missingCardLogic";
@@ -75,6 +80,12 @@ export interface MissingStore {
   bulkSettled: (entity: MissingEntity, outcome: SelectionOutcome) => void;
 }
 
+const OPTIMISTIC_FOR: Record<CardVerb, MissingSceneState | null> = {
+  monitor: "monitored",
+  unmonitor: "unmonitored",
+  search: null,
+};
+
 function sameEntity(a: MissingEntity | null, b: MissingEntity): boolean {
   return a !== null && a.kind === b.kind && a.coveId === b.coveId;
 }
@@ -124,8 +135,8 @@ export function createMissingStore(): MissingStore {
       settleCard(entity, providerSceneId, () => ({
         inFlight: verb,
 
-        // The one state this tab's Monitor can establish. A press that does not take clears it.
-        optimistic: verb === "monitor" ? "monitored" : null,
+        // The state a monitoring press establishes. A press that does not take clears it.
+        optimistic: OPTIMISTIC_FOR[verb],
         refusal: null,
         failed: false,
         searchSent: false,
