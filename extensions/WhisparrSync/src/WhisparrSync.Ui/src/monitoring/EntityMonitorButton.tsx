@@ -14,11 +14,12 @@ import { useSetupReadiness } from "../common/lib/useSetupReadiness";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   allScenesConfirmation,
+  WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
   WHISPARR_UNREAD,
 } from "../common/ui/copy";
-import type { MonitorEntityRequest } from "../wire";
+import type { EntityMonitoringView, MonitorEntityRequest } from "../wire";
 import { EntityMonitorMenu, NOTICE_SURFACE_CLASS } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "@cove/runtime/components";
 import {
@@ -69,10 +70,12 @@ export function WhisparrPerformerActions({ performer }: Readonly<{ performer: { 
   return <EntityMonitorControl kind="performer" coveId={performer.id} />;
 }
 
-// A read that has not answered names no state, so the control claims neither.
-function controlName(monitored: boolean | null): string {
-  if (monitored === null) return WHISPARR_UNREAD;
-  return monitored ? WHISPARR_MONITORED : WHISPARR_NOT_MONITORED;
+// A read that has not answered names no state, so the control claims neither. An entity Whisparr
+// has reads apart from one it does not, so an add without monitoring is heard to have taken.
+function controlName(view: EntityMonitoringView | null): string {
+  if (view === null) return WHISPARR_UNREAD;
+  if (view.monitored) return WHISPARR_MONITORED;
+  return view.present === true ? WHISPARR_IN_WHISPARR_NOT_MONITORED : WHISPARR_NOT_MONITORED;
 }
 
 function EntityMonitorControl({
@@ -91,7 +94,7 @@ function EntityMonitorControl({
 
   const view = monitoring.view;
   const monitored = view?.monitored === true;
-  const name = controlName(view === null ? null : monitored);
+  const name = controlName(view);
   const region = deriveAsyncRegionState(monitoring.read);
   // The tint and the tick wait for an answer. The mark is drawn whatever the read answers.
   const showsMonitored = region.status === "content" && monitored;

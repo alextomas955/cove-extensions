@@ -20,7 +20,6 @@ import {
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   WHISPARR_MONITORED,
-  WHISPARR_NOT_MONITORED,
 } from "../common/ui/copy";
 import {
   whisparrSyncGetMissingPageQueryKey,
@@ -147,12 +146,21 @@ test("the first frame draws the mark and no tick, and cannot be pressed", () => 
 });
 
 test("a read answering not-monitored paints the mark and no tick", async () => {
+  readAnswer = () => jsonResponse(view({ present: false }));
   render(studio(1));
   await answered();
 
   expect(glyphs()).toBe(1);
   expect(hasClass(control(), "border-accent")).toBe(false);
-  expect(control().getAttribute("aria-label")).toBe(WHISPARR_NOT_MONITORED);
+  expect(control().getAttribute("aria-label")).toBe("Whisparr, not monitored");
+});
+
+// After an add without monitoring, the name says the add took.
+test("an entity Whisparr has and does not monitor is named apart from one it does not have", async () => {
+  render(studio(1));
+  await answered();
+
+  expect(control().getAttribute("aria-label")).toBe("Whisparr, in Whisparr, not monitored");
 });
 
 test("the monitored state is a border and a tick, and no accent fill on the control itself", async () => {
@@ -239,7 +247,7 @@ test("a press opens the menu and posts nothing, because monitoring lives in the 
 
   await user.click(control());
 
-  expect(screen.getByRole("menu", { name: WHISPARR_NOT_MONITORED })).toBeTruthy();
+  expect(screen.getByRole("menu", { name: "Whisparr, in Whisparr, not monitored" })).toBeTruthy();
   expect(control().getAttribute("aria-expanded")).toBe("true");
   expect(posted()).toEqual([]);
 });

@@ -23,13 +23,14 @@ the button is an empty outline and cannot be pressed. Once Whisparr answers:
 - **Monitored:** an accent-coloured border, a faint accent tint behind the mark, and a tick in the
   bottom corner.
 
-A studio or performer added with **Add without monitoring** on the Missing tab reads as not monitored, because
-Whisparr wants none of its scenes. Its menu offers to monitor it, **Add all missing**, **Reflect
-owned** and **Search all monitored**. It does not offer **Unmonitor**.
+A studio or performer added with **Add without monitoring** on the Missing tab looks not monitored,
+because Whisparr wants none of its scenes. Its name says _in Whisparr, not monitored_, so you can
+tell that the add took. Its menu offers to monitor it, **Add all missing**, **Reflect owned** and
+**Search all monitored**. It does not offer **Unmonitor**.
 
 The button has no visible label, so its accessible name is the only name it has. That name says
-whether Whisparr monitors the entity, and it carries the reason when the button cannot be pressed.
-Hover the button to read the same text.
+whether Whisparr has the entity and whether it monitors it. It also carries the reason when the
+button cannot be pressed. Hover the button to read the same text.
 
 ## Turn monitoring on
 

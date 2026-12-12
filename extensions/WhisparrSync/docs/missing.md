@@ -65,9 +65,10 @@ After **Add without monitoring** you monitor what you choose, one scene at a tim
 monitor rows do the same thing as the Whisparr button beside the entity's name; see
 [Monitor a studio or a performer](./monitoring.md).
 
-After **Add without monitoring**, that Whisparr button reads not monitored, because Whisparr wants
-none of the entity's scenes. Monitoring the entity from the button makes Whisparr want the scenes its
-catalogue brings in from then on, and **All scenes** also monitors the scenes it already lists. Without monitoring it, the button's menu still offers **Reflect owned**, to
+After **Add without monitoring**, that Whisparr button reads _in Whisparr, not monitored_, because
+Whisparr has the entity and wants none of its scenes. Monitoring the entity from the button makes
+Whisparr want the scenes its catalogue brings in from then on, and **Monitor all scenes** also
+monitors the scenes it already lists. Without monitoring it, the button's menu still offers **Reflect owned**, to
 link the files you already own, and **Search all monitored**, to search for the scenes you
 monitored.
 
