@@ -275,6 +275,8 @@ public sealed class SyncLibraryRouteTests
         Assert.NotNull(read.View);
         Assert.Equal(1, read.View.NotYetThere);
         Assert.Equal(1, read.View.Skipped);
+        // The standard StashDB address, because the stored options name no other.
+        Assert.Equal("https://stashdb.org/graphql", read.View.Endpoint);
     }
 
     // The sync itself finished, so a count the instance stopped answering leaves the run's own

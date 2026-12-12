@@ -4449,7 +4449,8 @@
           "skipped",
           "withNoFileRecorded",
           "countedAt",
-          "source"
+          "source",
+          "endpoint"
         ],
         "type": "object",
         "properties": {
@@ -4475,6 +4476,9 @@
           },
           "source": {
             "$ref": "#/components/schemas/MetadataSource"
+          },
+          "endpoint": {
+            "type": "string"
           }
         }
       },

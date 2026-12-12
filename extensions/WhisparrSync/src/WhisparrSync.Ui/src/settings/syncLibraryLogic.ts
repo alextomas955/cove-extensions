@@ -52,10 +52,27 @@ export function countControl(state: CountControlState): CountControl {
 }
 
 /**
+ * Cove's Videos page in its Tagger view, filtered to the videos with no Remote ID under `endpoint`.
+ * The filter is the one Cove's own Remote ID criterion writes into the address, with the endpoint
+ * named and the value missing. Cove matches the endpoint by its exact spelling, so a video carrying
+ * a StashDB ID only under another spelling is listed although the count did not skip it.
+ *
+ * @param endpoint the Remote ID endpoint the count read the library's identifiers under
+ */
+export function skippedVideosHref(endpoint: string): string {
+  const filters = {
+    remoteIdCriterion: { value: endpoint, modifier: "EQUALS" },
+    remoteIdValueCriterion: { value: "", modifier: "IS_NULL" },
+  };
+  const query = new URLSearchParams({ filters: JSON.stringify(filters), view: "tagger" });
+  return `/videos?${query.toString()}`;
+}
+
+/**
  * The identified scenes the instance does not hold, the ones it does, the ones carrying no metadata
  * id, and how many of the held entries it records no file against.
  */
-export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "source">;
+export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "source" | "endpoint">;
 
 export interface SyncControlState {
   /** Why nothing can be sent while a setup check fails, or null once every check passed. */

@@ -10,10 +10,11 @@ namespace WhisparrSync.Library;
 
 // Resolved at run start, not at enqueue: which instance is connected is a setting a person edits.
 // Instance is the address the count is held under; Source is the metadata source the library's
-// identifiers are read in.
+// identifiers are read in, and Endpoint the Remote ID endpoint spelling that source is read under.
 internal sealed record SyncPreviewAiming(
     string Instance,
     MetadataSource Source,
+    string Endpoint,
     Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyDictionary<string, WhisparrHeldCard>>> Held);
 
 /// <summary>
@@ -113,7 +114,8 @@ public static class SyncPreviewJob
             await identities.CountUnidentifiedAsync(aimed.Source, ct).ConfigureAwait(false),
             withNoFileRecorded,
             DateTimeOffset.UtcNow,
-            aimed.Source);
+            aimed.Source,
+            aimed.Endpoint);
 
         async Task AskAsync()
         {

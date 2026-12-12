@@ -57,7 +57,8 @@ public sealed class SyncPreviewJobTests
         var counted = await SyncPreviewJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, reading.ReadHeldSceneCardsAsync)),
+                new SyncPreviewAiming(
+                    InstanceKey, MetadataSource.StashDb, IdentityEndpoint.StashDb, reading.ReadHeldSceneCardsAsync)),
             NullLogger.Instance,
             TestCt);
 
@@ -220,7 +221,8 @@ public sealed class SyncPreviewJobTests
             "1,200 not yet in Whisparr, 3,400 already there with no file recorded for 56 of them, "
                 + "7 carrying no metadata id.",
             SyncPreviewJob.SummaryOf(
-                new SyncPreviewView(1200, 3400, 7, 56, DateTimeOffset.UtcNow, MetadataSource.StashDb)));
+                new SyncPreviewView(
+                    1200, 3400, 7, 56, DateTimeOffset.UtcNow, MetadataSource.StashDb, IdentityEndpoint.StashDb)));
     }
 
     private const int CountDidNotFinishEventId = 2126;
@@ -255,7 +257,7 @@ public sealed class SyncPreviewJobTests
         return SyncPreviewJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, HeldAsync)),
+                new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, IdentityEndpoint.StashDb, HeldAsync)),
             log,
             stopping?.Token ?? TestCt);
     }
@@ -273,7 +275,7 @@ public sealed class SyncPreviewJobTests
         return SyncPreviewJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(InstanceKey, source, instance.AskAsync)),
+                new SyncPreviewAiming(InstanceKey, source, IdentityEndpoint.StashDb, instance.AskAsync)),
             NullLogger.Instance,
             TestCt);
     }

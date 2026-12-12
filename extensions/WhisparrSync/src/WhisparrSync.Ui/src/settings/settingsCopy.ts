@@ -564,6 +564,15 @@ export function syncSkippedReason(source: MetadataSource): string {
 }
 
 /**
+ * The name of the link from the skipped figure to the videos it counts.
+ *
+ * @param count the skipped figure
+ */
+export function syncShowSkippedVideos(count: number): string {
+  return `Show the ${groupThousands(count)} skipped ${count === 1 ? "video" : "videos"} in Cove`;
+}
+
+/**
  * When the figures above were taken, and what to do about the ones the run skips.
  *
  * @param when how long ago the count was taken, as the page words an age
