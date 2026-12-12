@@ -84,6 +84,7 @@ export function WhisparrSyncPage() {
         registering={registration.registering}
         registerError={registration.registerError}
         copyResult={registration.copyResult}
+        now={now}
         sharedReason={sharedReason}
         connectionReason={connectionBlockReason(setupRead)}
         onAddressChange={registration.editAddress}

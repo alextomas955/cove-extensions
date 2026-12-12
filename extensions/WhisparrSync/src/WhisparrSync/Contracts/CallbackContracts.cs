@@ -43,8 +43,9 @@ public enum CallbackSecretPosition
 /// pasted address has nowhere else to put it. <c>RegisteredAddress</c> does not, because the
 /// registration carries the secret in a request header.
 /// <para>
-/// <c>LastEventSecretPosition</c> is null when no callback has arrived, which is the "registered, no
-/// events received yet" tell. <c>Refusal</c> is present only after a registration whose read-back
+/// <c>LastEventSecretPosition</c> is null when no callback has arrived. <c>LastImportAtUtc</c> is null
+/// when no import has arrived, which is the "registered, no imports received yet" tell: Whisparr's
+/// check of the address moves the first and not the second. <c>Refusal</c> is present only after a registration whose read-back
 /// did not find the address that was sent, so it reports what the notification now says rather than
 /// what the write answered.
 /// </para>
@@ -66,6 +67,7 @@ public sealed record CallbackView(
     string CopyableAddress,
     string RegisteredAddress,
     CallbackSecretPosition? LastEventSecretPosition,
+    DateTimeOffset? LastImportAtUtc,
     string? Refusal,
     bool RegistrationIsSafe);
 

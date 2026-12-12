@@ -205,8 +205,8 @@ public sealed class StoredConnectionTestTests : IDisposable
         using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         var instance = StatusRecordingHandler.Reporting(
             "5.0.0.320",
-            ct => global::WhisparrSync.WhisparrSync.RecordSecretPositionAsync(
-                options, gate, CallbackSecretPosition.OutOfBand, ct));
+            ct => global::WhisparrSync.WhisparrSync.RecordDeliveryAsync(
+                options, gate, CallbackSecretPosition.OutOfBand, null, ct));
 
         var view = await new ConnectionTestRunner(
                 instance.Tester(),

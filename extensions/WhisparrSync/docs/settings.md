@@ -188,12 +188,12 @@ updates that connection rather than adding a second.
 
 ### What the status line says
 
-| The page says                                              | What it means                                                                                                 |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Cove has not checked this instance for its callback yet.   | Nothing has asked this instance. Not the same as absent.                                                      |
-| Cove's callback is not registered at this address.         | Cove looked, and Whisparr holds no callback at the address shown.                                             |
-| Registered, but no import has reached Cove through it yet. | The registration is there. Nothing has arrived through it, which is what a wrong callback address looks like. |
-| Registered, and imports are reaching Cove through it.      | Deliveries are arriving.                                                                                      |
+| The page says                                              | What it means                                                                                                     |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Cove has not checked this instance for its callback yet.   | Nothing has asked this instance. Not the same as absent.                                                          |
+| Cove's callback is not registered at this address.         | Cove looked, and Whisparr holds no callback at the address shown.                                                 |
+| Registered, but no import has reached Cove through it yet. | The registration is there. No import has arrived through it, which is what a wrong callback address looks like.   |
+| Registered. Last import: 10 min ago.                       | The last import arrived that long ago. Whisparr's **Test** of the connection is not an import and does not count. |
 
 The status line shows what Cove last found in Whisparr. Cove looks again when you select
 **Register in Whisparr**, when you test the saved connection, and each time the setup checks run.

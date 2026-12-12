@@ -242,8 +242,8 @@ public sealed class SettingsEndpointTests : IDisposable
                 new CreateInFlightClient(
                     new RecordingWhisparrClient().TakingARegistrationOf(
                         CoveOrigin + "/api/extensions/" + ExtensionId + "/callback"),
-                    ct => global::WhisparrSync.WhisparrSync.RecordSecretPositionAsync(
-                        options, gate, position, ct))),
+                    ct => global::WhisparrSync.WhisparrSync.RecordDeliveryAsync(
+                        options, gate, position, null, ct))),
             "/api/extensions/" + ExtensionId + "/callback",
             NullLogger<NotificationPort>.Instance);
 

@@ -46,6 +46,8 @@ export interface ImportWebhookSectionProps {
   registering: boolean;
   registerError: string | null;
   copyResult: CopyResult;
+  /** The instant the last import's age is measured from. */
+  now: number;
   /** The one reason several controls on this page share, stated once by the page's own notice. */
   sharedReason: string | null;
   /** Why nothing can be registered while the connection check fails, or null once it passed. */
@@ -62,6 +64,7 @@ export function ImportWebhookSection({
   registering,
   registerError,
   copyResult,
+  now,
   sharedReason,
   connectionReason,
   onAddressChange,
@@ -113,8 +116,8 @@ export function ImportWebhookSection({
                 state={deriveAsyncRegionState(registrationRead(view, readFailed))}
                 reading={<StatusText kind="muted">{WEBHOOK_READING_THE_STATUS}</StatusText>}
                 outageNotice={<StatusText kind="error">{READ_IS_STALE}</StatusText>}
-                content={<Status view={view} />}
-                empty={<Status view={view} />}
+                content={<Status view={view} now={now} />}
+                empty={<Status view={view} now={now} />}
                 failed={<StatusText kind="error">{WEBHOOK_STATUS_NOT_READ}</StatusText>}
               />
             </div>
@@ -129,12 +132,12 @@ export function ImportWebhookSection({
   );
 }
 
-function Status({ view }: Readonly<{ view: CallbackView | null }>) {
+function Status({ view, now }: Readonly<{ view: CallbackView | null; now: number }>) {
   if (view === null) {
     return null;
   }
 
-  const described = describeRegistration(view);
+  const described = describeRegistration(view, now);
 
   return (
     <div className="space-y-1">

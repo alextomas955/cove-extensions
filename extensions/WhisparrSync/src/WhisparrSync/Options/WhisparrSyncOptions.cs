@@ -79,11 +79,16 @@ public sealed record WhisparrSyncConnection
     public RegistrationStatus CallbackRegistration { get; init; } = RegistrationStatus.NotCheckedYet;
 
     /// <summary>Where the most recent inbound callback from this instance carried its secret.</summary>
-    /// <remarks>
-    /// Null until one arrives, which distinguishes "registered, no events received yet" from
-    /// "registered and delivering".
-    /// </remarks>
+    /// <remarks>Null until one arrives. Whisparr's check of the address counts as one.</remarks>
     public CallbackSecretPosition? LastCallbackSecretPosition { get; init; }
+
+    /// <summary>When the most recent import delivery from this instance arrived.</summary>
+    /// <remarks>
+    /// Null until one arrives, which distinguishes "registered, no imports received yet" from
+    /// "registered and delivering". An event this product ignores, Whisparr's check of the address
+    /// among them, leaves it unchanged.
+    /// </remarks>
+    public DateTimeOffset? LastImportAtUtc { get; init; }
 
     /// <summary>The date of the newest history record the last backstop pass saw.</summary>
     /// <remarks>
