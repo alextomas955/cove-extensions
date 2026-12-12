@@ -10,7 +10,7 @@ import type { ImportBannerView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { IMPORT_DISMISS, IMPORT_REPORT_UNREADABLE, IMPORTS_UNREADABLE } from "./settingsCopy";
+import { IMPORT_DISMISS, IMPORT_REPORT_UNREADABLE, IMPORT_BLOCK_HEADING } from "./settingsCopy";
 import {
   bannerLines,
   CAUSE_SENTENCES,
@@ -58,7 +58,7 @@ export function ImportBanner({
           <div role="alert" className="space-y-2">
             {lines.length === 0 ? null : (
               <>
-                <StatusText kind="error">{IMPORTS_UNREADABLE}</StatusText>
+                <StatusText kind="error">{IMPORT_BLOCK_HEADING}</StatusText>
                 <ul className="list-none space-y-2">
                   {lines.map((line) => (
                     <li key={line.root} className="space-y-1">

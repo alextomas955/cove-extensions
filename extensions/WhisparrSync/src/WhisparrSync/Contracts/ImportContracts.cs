@@ -76,8 +76,8 @@ public enum ImportRefusalCause
     AmbiguousIdentity,
 
     /// <summary>
-    /// The library holds the file with no item, and the delivery named no identifier to say which
-    /// item should claim it.
+    /// The library holds the file with no item, and no item carries an identifier the delivery
+    /// named, either because it named none or because none matches.
     /// </summary>
     HeldWithoutScene,
 }

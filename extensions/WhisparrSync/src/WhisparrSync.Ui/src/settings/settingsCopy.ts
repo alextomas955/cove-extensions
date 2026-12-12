@@ -9,7 +9,7 @@ function listWithAnd(items: readonly string[]): string {
 }
 
 /** Heads the lines of files Whisparr imported that Cove did not take in. */
-export const IMPORTS_UNREADABLE = "Some files Whisparr imported are not in your Cove library";
+export const IMPORT_BLOCK_HEADING = "Some files Whisparr imported are not in your Cove library";
 
 /** Clears every listed file and the passed-over count. Nothing is imported or tried again. */
 export const IMPORT_DISMISS = "Dismiss";
@@ -52,9 +52,9 @@ export const IMPORT_CAUSE_IMPORT_UNAVAILABLE =
 export const IMPORT_CAUSE_AMBIGUOUS_IDENTITY =
   "More than one Cove scene has this scene's ID, so Cove did not choose between them.";
 
-/** Cove holds the file with no scene, and the delivery named no scene for it. */
+/** Cove holds the file with no scene, and no Cove scene carries an identifier the delivery named. */
 export const IMPORT_CAUSE_HELD_WITHOUT_SCENE =
-  "Cove holds this file without a scene, and Whisparr did not say which scene it belongs to.";
+  "Cove could not tell which scene this file belongs to, so it did not take it in.";
 
 /** One Whisparr root folder's outstanding refusals. */
 export function importRefusalsUnderRootSentence(root: string, count: number): string {
