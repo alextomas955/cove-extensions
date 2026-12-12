@@ -11,6 +11,9 @@ function listWithAnd(items: readonly string[]): string {
 /** Heads the lines of files Whisparr imported that Cove did not take in. */
 export const IMPORTS_UNREADABLE = "Some files Whisparr imported are not in your Cove library";
 
+/** Clears every listed file and the passed-over count. Nothing is imported or tried again. */
+export const IMPORT_DISMISS = "Dismiss";
+
 /** The read behind the block failed, so whether any import was refused is not known. */
 export const IMPORT_REPORT_UNREADABLE =
   "Cove could not read what happened to the files Whisparr imported.";

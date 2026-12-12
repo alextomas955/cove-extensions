@@ -1,20 +1,27 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createElement } from "react";
-import { cleanup, render, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
+import { callsTo, onRoute, resetHost } from "../common/lib/testHost";
 import { lineFor, viewOf } from "../common/lib/testImportBanner";
+import { withQueryClient } from "../common/lib/testQueryClient";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { ImportBannerView } from "../wire";
 import {
   IMPORT_CAUSE_AMBIGUOUS,
   IMPORT_CAUSE_NOT_FOUND,
   IMPORT_CAUSE_UNREADABLE,
+  IMPORT_DISMISS,
   IMPORT_REPORT_UNREADABLE,
   IMPORTS_UNREADABLE,
   minutesAgo,
 } from "./settingsCopy";
 import { ImportBanner } from "./ImportBanner";
+import { useImportBanner } from "./useImportBanner";
+
+vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
 const STILL_READING: AsyncRead = { reading: true, failed: false, hasContent: false };
@@ -22,7 +29,15 @@ const STILL_READING: AsyncRead = { reading: true, failed: false, hasContent: fal
 const NOW_MS = Date.parse("2026-08-31T09:00:00Z");
 
 function show(read: AsyncRead, view: ImportBannerView | null) {
-  const { container } = render(createElement(ImportBanner, { read, view, now: NOW_MS }));
+  const { container } = render(
+    createElement(ImportBanner, {
+      read,
+      view,
+      now: NOW_MS,
+      onDismiss: () => undefined,
+      dismissing: false,
+    }),
+  );
   return {
     blocks: within(container).queryAllByRole("alert"),
     rootLines: container.querySelectorAll('[role="alert"] > ul > li'),
@@ -117,4 +132,30 @@ test("a containment and a refused root share ONE block", () => {
   expect(view.rootLines.length).toBe(1);
   expect(view.text).toContain(IMPORTS_UNREADABLE);
   expect(view.text).toContain("2 files");
+});
+
+function ConnectedBanner() {
+  const banner = useImportBanner();
+  return createElement(ImportBanner, {
+    read: banner.read,
+    view: banner.view,
+    now: NOW_MS,
+    onDismiss: banner.dismiss,
+    dismissing: banner.dismissing,
+  });
+}
+
+test("Dismiss clears what the server recorded and takes the block off the screen", async () => {
+  resetHost();
+  onRoute("GET", "import/banner", viewOf(lineFor("/whisparr-media", 2, 1)));
+  onRoute("DELETE", "import/banner", { roots: [], recordsContained: 0, lastContainedAtUtc: null });
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: IMPORT_DISMISS }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  expect(callsTo("DELETE", "import/banner")).toHaveLength(1);
 });

@@ -4,13 +4,13 @@
  * Nothing to report renders nothing. The root list and the passed-over line each appear on their
  * own.
  */
-import { SectionCard, StatusText } from "@cove-extensions/ui-shared";
+import { Button, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
 import type { ImportBannerView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { IMPORT_REPORT_UNREADABLE, IMPORTS_UNREADABLE } from "./settingsCopy";
+import { IMPORT_DISMISS, IMPORT_REPORT_UNREADABLE, IMPORTS_UNREADABLE } from "./settingsCopy";
 import {
   bannerLines,
   CAUSE_SENTENCES,
@@ -24,9 +24,17 @@ export interface ImportBannerProps {
   view: ImportBannerView | null;
   /** The instant the recorded ages are measured against, in epoch milliseconds. */
   now: number;
+  onDismiss: () => void;
+  dismissing: boolean;
 }
 
-export function ImportBanner({ read, view, now }: Readonly<ImportBannerProps>) {
+export function ImportBanner({
+  read,
+  view,
+  now,
+  onDismiss,
+  dismissing,
+}: Readonly<ImportBannerProps>) {
   const lines = bannerLines(view);
   const passedOver = passedOverLine(view, now);
 
@@ -72,6 +80,11 @@ export function ImportBanner({ read, view, now }: Readonly<ImportBannerProps>) {
             )}
 
             {passedOver === null ? null : <p className="text-sm text-red-400">{passedOver}</p>}
+          </div>
+          <div className="mt-3">
+            <Button variant="ghost" onClick={onDismiss} disabled={dismissing}>
+              {IMPORT_DISMISS}
+            </Button>
           </div>
         </SectionCard>
       }
