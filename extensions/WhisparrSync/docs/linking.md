@@ -130,6 +130,11 @@ hands those files over.
 Whisparr's catalogue read takes as long as it takes, so a second run may still find some
 outstanding. Count again later and run again.
 
+**A file you add to Cove later is not linked until a run reaches it.** Cove does not link after its
+own scan. Until a run does, Whisparr lists that scene as missing, and a monitored missing scene
+downloads again. A scene's **Whisparr** tab warns about this and offers **Link my file**, which links
+that one scene. See [Control one scene](./scenes.md#when-whisparr-has-no-file-for-a-scene-cove-has).
+
 ## Where it stops short
 
 **A studio whose files sit on two drives is registered on one of them.** Whisparr holds one folder

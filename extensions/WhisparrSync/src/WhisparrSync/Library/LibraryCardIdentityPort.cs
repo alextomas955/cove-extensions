@@ -64,6 +64,12 @@ public interface ILibraryCardIdentityPort
     /// <summary>The title the library gives the scene <paramref name="coveId"/>, or null.</summary>
     /// <remarks>Null where the library holds no title for it, or no such scene.</remarks>
     Task<string?> TitleOfAsync(int coveId, CancellationToken ct);
+
+    /// <summary>
+    /// The folder the first of <paramref name="coveId"/>'s files sits in, in path order, or null
+    /// where the library holds no file for it.
+    /// </summary>
+    Task<string?> FolderOfAsync(int coveId, CancellationToken ct);
 }
 
 // Binds the base DbContext: this extension compiles against the host's entity assembly but not
@@ -123,6 +129,14 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
             .AsNoTracking()
             .Where(video => video.Id == coveId)
             .Select(video => video.Title)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<string?> FolderOfAsync(int coveId, CancellationToken ct)
+        => db.Set<VideoFile>()
+            .AsNoTracking()
+            .Where(file => file.VideoId == coveId)
+            .OrderBy(file => file.Path)
+            .Select(file => file.ParentFolder!.Path)
             .FirstOrDefaultAsync(ct);
 
     // The distinct identifiers each video carries in the namespace, so a caller can tell a video

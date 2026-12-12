@@ -339,6 +339,10 @@ public sealed class EndpointPermissionTests : IDisposable
 
         public Task<string?> TitleOfAsync(int coveId, CancellationToken ct)
             => Task.FromResult<string?>(null);
+
+        public Task<string?> FolderOfAsync(int coveId, CancellationToken ct)
+            => throw new InvalidOperationException(
+                "An unmatched scene must reach no read of its files.");
     }
 
     // Every mounted route is driven, so a route added later is refused here rather than waiting for

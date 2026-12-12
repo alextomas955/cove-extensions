@@ -49,6 +49,7 @@ public sealed partial class WhisparrSync
     private string SceneExcludeRoute => RouteBase + "/scene/{coveId}/exclude";
     private string SceneRemoveExclusionRoute => RouteBase + "/scene/{coveId}/remove-exclusion";
     private string SceneSearchRoute => RouteBase + "/scene/{coveId}/search";
+    private string SceneLinkFileRoute => RouteBase + "/scene/{coveId}/link-file";
     private string SceneBatchRoute => RouteBase + "/scenes/batch";
     private string LibraryStatusRoute => RouteBase + "/library/{kind}/status";
     private string BulkMonitorRoute => RouteBase + "/entities/bulk-monitor";
@@ -84,6 +85,7 @@ public sealed partial class WhisparrSync
         MapMissingMonitorAllEndpoints(endpoints);
         MapMissingCardEndpoints(endpoints);
         MapSceneEndpoints(endpoints);
+        MapSceneLinkEndpoints(endpoints);
         MapSceneBatchEndpoints(endpoints);
         MapLibraryStatusEndpoints(endpoints);
         MapSyncLibraryEndpoints(endpoints);

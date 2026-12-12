@@ -1,11 +1,14 @@
 /** One scene's data layer: the only place that reads what Whisparr holds for a video. */
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
   whisparrSyncExcludeScene,
+  whisparrSyncGetJobStatusOptions,
   whisparrSyncGetSceneDetailOptions,
   whisparrSyncGetSceneDetailQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
+  whisparrSyncLinkSceneFile,
   whisparrSyncMonitorScene,
   whisparrSyncRemoveSceneExclusion,
   whisparrSyncSearchScene,
@@ -15,9 +18,10 @@ import {
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
 import { isSetupRefusal, useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { SceneVerb } from "./sceneControlLogic";
+import type { SceneLinkRun, SceneVerb } from "./sceneControlLogic";
 
 export interface SceneDetail {
   readonly read: AsyncRead;
@@ -37,6 +41,15 @@ export interface SceneDetail {
   readonly act: (verb: SceneVerb) => void;
   /** Reads the scene and the setup again, after a read that did not reach Whisparr. */
   readonly retry: () => void;
+  /** A Link my file press is on its way. */
+  readonly linking: boolean;
+  /** The last Link my file press produced no answer at all. */
+  readonly linkFailed: boolean;
+  readonly linkRefusal: SceneRefusalKind | null;
+  /** The run the last Link my file press started, or null where none was started. */
+  readonly linkRun: SceneLinkRun | null;
+  /** Starts the run that gives Whisparr the file Cove holds for this scene. */
+  readonly linkFile: () => void;
 }
 
 // No body on any of them: which scene a verb touches is a path segment.
@@ -77,10 +90,50 @@ export function useSceneDetail(coveId: number): SceneDetail {
     onError: rereadSetup,
   });
 
+  const link = useMutation({
+    mutationFn: async (id: number) =>
+      (await whisparrSyncLinkSceneFile({ path: { coveId: id }, throwOnError: true })).data,
+    meta: OWN_FEEDBACK,
+    onError: rereadSetup,
+  });
+
   // The host keeps this tab across a navigation between two video pages, so a verb started on the
   // first can settle after the second has mounted. Its outcome is not this video's.
   const own = mutation.variables?.coveId === coveId;
   const answer = own && mutation.isSuccess ? mutation.data : null;
+  const ownLink = link.variables === coveId;
+  const linked = ownLink && link.isSuccess ? link.data : null;
+  const jobId = linked?.jobId ?? null;
+
+  const status = useQuery({
+    ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
+    enabled: jobId !== null,
+    retry: false,
+    staleTime: Infinity,
+    refetchInterval: (polled) =>
+      polled.state.status === "error" ||
+      (polled.state.data !== undefined && runHasStopped(polled.state.data.status))
+        ? false
+        : pollDelayMs(polled.state.dataUpdateCount),
+  });
+  const linkRun: SceneLinkRun | null =
+    jobId === null || status.isError
+      ? null
+      : status.data === undefined || !runHasStopped(status.data.status)
+        ? { state: "running" }
+        : status.data.status === "completed"
+          ? { state: "completed", summary: status.data.summary }
+          : { state: "stopped" };
+
+  // The run ends long after the answer that started it, and what it changes is the scene's file.
+  const runEnded = linkRun !== null && linkRun.state !== "running";
+  useEffect(() => {
+    if (!runEnded) return;
+    void queryClient.invalidateQueries({
+      queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
+    });
+    announceCardsChanged("video", [coveId]);
+  }, [runEnded, queryClient, coveId]);
 
   return {
     read: asyncReadOf(query),
@@ -96,6 +149,13 @@ export function useSceneDetail(coveId: number): SceneDetail {
     retry: () => {
       void query.refetch();
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+    },
+    linking: ownLink && link.isPending,
+    linkFailed: ownLink && link.isError && !isSetupRefusal(link.error),
+    linkRefusal: linked === null ? null : linked.refusal,
+    linkRun,
+    linkFile: () => {
+      link.mutate(coveId);
     },
   };
 }

@@ -158,6 +158,11 @@ public sealed record SceneActionResult(
 /// refusal about the scene's own links, so the sentence can name the source a link is missing from,
 /// and is null on every other answer.
 /// </para>
+/// <para>
+/// <c>CoveFileNotInWhisparr</c> says the library holds a file for the scene while the instance
+/// holds the scene's entry with no file. A monitored entry in that state is one the instance
+/// downloads again.
+/// </para>
 /// </remarks>
 public sealed record SceneDetailView(
     SceneRefusalKind Refusal,
@@ -166,4 +171,13 @@ public sealed record SceneDetailView(
     string? QualityProfileName,
     string? CutoffName,
     bool ProfileReadDidNotComplete,
-    MetadataSource? Source);
+    MetadataSource? Source,
+    bool CoveFileNotInWhisparr);
+
+/// <summary>What starting the scene's file link produced.</summary>
+/// <remarks>
+/// <c>JobId</c> names the background run the press started, and is null where it was refused. The
+/// run reads the scene's entry itself, so an instance holding no entry for the scene is reported
+/// in the run's own line rather than here.
+/// </remarks>
+public sealed record SceneLinkEnqueued(string? JobId, SceneRefusalKind Refusal);

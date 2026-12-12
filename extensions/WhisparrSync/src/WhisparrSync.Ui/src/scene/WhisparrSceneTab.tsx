@@ -21,11 +21,12 @@ import {
   SCENE_FACT_PROFILE,
   SCENE_FACT_QUALITY,
   SCENE_HEADER_WHISPARR,
+  SCENE_LINK_MY_FILE,
   THE_STATUS_READ_DID_NOT_COMPLETE,
   TRY_AGAIN,
   WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
-import { deriveSceneControls, sceneReadRefusal } from "./sceneControlLogic";
+import { deriveFileLink, deriveSceneControls, sceneReadRefusal } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
@@ -102,12 +103,21 @@ function SceneSurface({
     );
   }
 
+  const acting = scene.acting || scene.linking;
   const panel = deriveSceneControls({
     view,
-    acting: scene.acting,
+    acting,
     actionFailed: scene.actionFailed,
     actionRefusal: scene.actionRefusal,
     searchIsWithWhisparr: scene.searchIsWithWhisparr,
+    setupReason,
+  });
+  const fileLink = deriveFileLink({
+    view,
+    acting,
+    failed: scene.linkFailed,
+    refusal: scene.linkRefusal,
+    run: scene.linkRun,
     setupReason,
   });
 
@@ -130,6 +140,23 @@ function SceneSurface({
         <StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>
       ) : null}
       <SceneFacts view={view} />
+      {fileLink.warning === null ? null : (
+        <div className="space-y-2">
+          <StatusText kind="warning">{fileLink.warning}</StatusText>
+          <DisabledControl
+            name={SCENE_LINK_MY_FILE}
+            onClick={scene.linkFile}
+            variant="ghost"
+            fill
+            reason={fileLink.reason}
+          />
+        </div>
+      )}
+      {fileLink.statusLine === null ? null : (
+        <StatusText kind={fileLink.statusLine.failed ? "error" : "success"}>
+          {fileLink.statusLine.sentence}
+        </StatusText>
+      )}
       {panel.sharedReason === null ? null : (
         <RefusalNotice reason={panel.sharedReason} affectedControls={panel.affectedControls} />
       )}
