@@ -260,7 +260,7 @@ quality profile.
 
 The first two arrive only in answer to a press. No read asks Whisparr for a quality profile or a
 root folder, because only an action composes something to add. The third arrives on a press, and on
-the read the page opens with when Whisparr answers that read with an error. On that read the control
+the read the page opens with when Whisparr answers that read without a state. On that read the control
 stays pressable and the sentence appears in the menu when you open it, not beneath the control,
 because you pressed nothing.
 

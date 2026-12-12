@@ -15,6 +15,11 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
+        if (!target.SourceAnswered)
+        {
+            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.DidNotReachWhisparr);
+        }
+
         var identity = await IdentityOfAsync(identities, kind, coveId, target, ct)
             .ConfigureAwait(false);
 

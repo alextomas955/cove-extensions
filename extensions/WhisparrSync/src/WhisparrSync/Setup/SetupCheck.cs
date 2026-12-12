@@ -62,8 +62,8 @@ internal sealed class SetupCheck(
 
         items.Add(Item(
             SetupCheckKind.MetadataSource,
-            await whisparr.Sources.ReadAsync(whisparr.Instances, connected, ct)
-                .ConfigureAwait(false) is null
+            (await whisparr.Sources.ReadAsync(whisparr.Instances, connected, ct)
+                .ConfigureAwait(false)).Source is null
                 ? SetupFailureReason.SourceUnread
                 : null));
 

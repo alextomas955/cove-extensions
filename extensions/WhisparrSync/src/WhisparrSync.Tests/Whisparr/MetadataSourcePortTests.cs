@@ -24,8 +24,8 @@ public sealed class MetadataSourcePortTests
         var first = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
         var second = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
 
-        Assert.Equal(MetadataSource.StashDb, first);
-        Assert.Equal(MetadataSource.StashDb, second);
+        Assert.Equal(MetadataSource.StashDb, first.Source);
+        Assert.Equal(MetadataSource.StashDb, second.Source);
         Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], client.Verbs);
     }
 
@@ -41,8 +41,8 @@ public sealed class MetadataSourcePortTests
         var first = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
         var second = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
 
-        Assert.Equal(MetadataSource.StashDb, first);
-        Assert.Equal(MetadataSource.ThePornDb, second);
+        Assert.Equal(MetadataSource.StashDb, first.Source);
+        Assert.Equal(MetadataSource.ThePornDb, second.Source);
         Assert.Equal(2, client.Verbs.Count);
     }
 
@@ -60,7 +60,7 @@ public sealed class MetadataSourcePortTests
             new WhisparrBinding(new Uri("http://another-whisparr:6969/"), "a-key"),
             TestCt);
 
-        Assert.Equal(MetadataSource.ThePornDb, elsewhere);
+        Assert.Equal(MetadataSource.ThePornDb, elsewhere.Source);
     }
 
     private static RecordingWhisparrClient Answering(string first, string second)
