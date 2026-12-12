@@ -32,6 +32,10 @@ artwork.
 | ⊘ Excluded    | The scene is on your Whisparr's exclusion list. Scene cards only.  |
 | Working       | A run you started in this browser tab is still working through it. |
 
+A scene card whose file Whisparr has also carries a drive mark beside its state. Hover over the mark
+to see its name: **Downloaded**, Whisparr's own word for it. On a videos page the count row adds a
+**Downloaded** figure: how many of the cards on the page Whisparr has the file for.
+
 A card reads **Working** while a run you started from the selection bar in this tab covers it. When
 the run ends, the badges and the count row are read again and show the new state. With the badges
 off, nothing on the page changes.
@@ -126,10 +130,8 @@ on screen and says so on hover. A tally that summed to the whole library would m
 matching entity from Cove and asking Whisparr about all of them on every press, at a cost that grows
 with your library.
 
-**A card does not say whether Whisparr has the file.** A scene card says whether Whisparr holds
-and monitors the scene. On a videos page the count row adds an **In library** figure beside the
-states: how many of the cards on the page Whisparr holds a file for. Studio and performer pages have
-no such figure.
+**Only a scene card says whether Whisparr has the file.** Studio and performer cards and pages carry
+no **Downloaded** mark or figure, because a file belongs to one scene.
 
 ## Permissions
 
