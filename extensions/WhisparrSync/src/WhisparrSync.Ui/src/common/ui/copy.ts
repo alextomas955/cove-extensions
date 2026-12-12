@@ -409,8 +409,11 @@ export const STATE_EXCLUDED = "Excluded";
 /** @see STATE_MONITORED */
 export const STATE_STATUS_UNKNOWN = "Unknown";
 
-/** The marker saying the instance holds a file, which is drawn beside a state and never instead. */
-export const MARKER_IN_LIBRARY = "In library";
+/**
+ * The marker saying the instance holds a file, which is drawn beside a state and never instead.
+ * Whisparr's own word for a scene it has the file for.
+ */
+export const MARKER_DOWNLOADED = "Downloaded";
 
 /** The marker for an entity the instance could not be told which one it is, so was never asked. */
 export const MARKER_NOT_LINKED = "Not linked";

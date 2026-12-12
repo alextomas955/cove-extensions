@@ -5,7 +5,7 @@
  * changes what the product means by a state.
  */
 import {
-  MARKER_IN_LIBRARY,
+  MARKER_DOWNLOADED,
   MARKER_NOT_LINKED,
   STATE_EXCLUDED,
   STATE_MONITORED,
@@ -58,7 +58,7 @@ export const STATE_VOCABULARY: Record<WhisparrEntityState, StateDescription> = {
  */
 export const FILE_MARKER: StateDescription = {
   iconKey: "hardDrive",
-  label: MARKER_IN_LIBRARY,
+  label: MARKER_DOWNLOADED,
   variant: "accent",
 };
 

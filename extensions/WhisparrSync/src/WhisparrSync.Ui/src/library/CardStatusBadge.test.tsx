@@ -123,6 +123,22 @@ test("the answered reading is drawn on the card, and a row with none says it is 
   ).toBeDefined();
 });
 
+test("a scene Whisparr has the file for carries the Downloaded mark beside its state", async () => {
+  answering([
+    { coveId: 7, reading: { state: "monitored", inLibrary: true } },
+    { coveId: 8, reading: { state: "monitored", inLibrary: false } },
+  ]);
+  showBadges();
+
+  render(<WhisparrVideoCardBadge video={HOST_OBJECT} />);
+  render(<WhisparrVideoCardBadge video={{ ...HOST_OBJECT, id: 8 }} />);
+
+  expect(await screen.findAllByText(STATE_MONITORED)).toHaveLength(2);
+  const marks = screen.getAllByRole("img", { name: "Downloaded" });
+  expect(marks).toHaveLength(1);
+  expect(marks[0].title).toBe("Downloaded");
+});
+
 test("a card whose status could not be read claims nothing at all", async () => {
   // What the server sends for a card whose batch was dropped or whose read failed: it is on the
   // list, and neither presence nor the monitored flag was established.

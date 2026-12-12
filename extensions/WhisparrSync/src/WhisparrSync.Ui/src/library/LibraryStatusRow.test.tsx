@@ -317,7 +317,7 @@ test("the figures account for every card on the page", async () => {
   ]);
 
   const text = rowText();
-  // `In library` is left out because it cross-cuts the states rather than partitioning them.
+  // `Downloaded` is left out because it cross-cuts the states rather than partitioning them.
   const figure = (label: string) => Number(new RegExp(`(\\d+)${label}`).exec(text)?.[1] ?? NaN);
   const drawn = [
     figure(STATE_MONITORED),

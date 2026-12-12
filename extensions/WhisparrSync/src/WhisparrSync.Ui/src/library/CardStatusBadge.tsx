@@ -4,7 +4,11 @@
  * The host clips this box, so the badge is one row and never wraps. A card with no reading draws
  * nothing; the reason is stated once for the page on the toolbar control.
  */
+import { StatusPill } from "@cove-extensions/ui-shared";
+
 import { StateChip } from "../common/ui/StateChip";
+import { StateGlyph } from "../common/ui/StateGlyph";
+import { FILE_MARKER } from "../common/ui/stateVocabularyLogic";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import type { LibraryCardKind } from "../wire";
 import { badgeChipFor } from "./badgeChipLogic";
@@ -32,9 +36,29 @@ function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; cov
       ) : chip === "notLinked" ? (
         <NotLinkedChip kind={kind} source={source} />
       ) : state === null ? null : (
-        <StateChip state={state} />
+        <>
+          <StateChip state={state} />
+          {reading?.inLibrary === true ? <DownloadedMark /> : null}
+        </>
       )}
     </div>
+  );
+}
+
+// The mark alone, named on hover and to assistive technology: a narrow card has no room for a
+// second worded pill in a row the host clips.
+function DownloadedMark() {
+  return (
+    <span
+      role="img"
+      aria-label={FILE_MARKER.label}
+      title={FILE_MARKER.label}
+      className="inline-flex"
+    >
+      <StatusPill variant={FILE_MARKER.variant} icon={<StateGlyph iconKey={FILE_MARKER.iconKey} />}>
+        {null}
+      </StatusPill>
+    </span>
   );
 }
 
