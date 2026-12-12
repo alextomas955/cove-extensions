@@ -105,13 +105,14 @@ public static class MissingBulkJob
     {
         ArgumentNullException.ThrowIfNull(run);
 
+        var did = verb == MissingBulkVerb.Monitor ? "monitored" : "unmonitored";
+
         if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
         {
-            return "Nothing was marked, because the selection reached no scene this Whisparr can hold.";
+            return $"Nothing was {did}: Cove found no scene to send to Whisparr.";
         }
 
         var ending = run.Outcome == MissingBulkRunOutcome.Cancelled ? ", then stopped" : string.Empty;
-        var did = verb == MissingBulkVerb.Monitor ? "monitored" : "unmonitored";
 
         if (run.Outcome == MissingBulkRunOutcome.ScenesNotRead)
         {

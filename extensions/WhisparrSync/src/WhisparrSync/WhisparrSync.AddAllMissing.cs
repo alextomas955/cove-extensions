@@ -144,7 +144,7 @@ public sealed partial class WhisparrSync
 
         return jobs.Enqueue(
             OwnJobTypePrefix + AddAllMissingJob.JobId,
-            $"[{Name}] Add all missing, one {kind}",
+            $"[{Name}] Add all missing, {OneEntity(kind)}",
             (progress, ct) => RunAddAllMissingAsync(kind, coveId, scopes, progress, ct),
             exclusive: true);
     }
