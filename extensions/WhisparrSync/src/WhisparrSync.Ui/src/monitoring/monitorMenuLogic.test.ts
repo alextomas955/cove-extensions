@@ -169,10 +169,17 @@ describe("the scope pair", () => {
     }
   });
 
-  it("pre-selects the narrower scope while the entity is not monitored", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: false, scope: null }), false, null);
+  // A held entity can carry a date gate while unmonitored, so the read's scope is not enough.
+  it("marks no scope while the entity is not monitored, whatever scope the read reported", () => {
+    for (const scope of [null, "futureScenes", "allScenes"] as const) {
+      const menu = monitorMenu(
+        view({ kind: "studio", present: true, monitored: false, scope }),
+        false,
+        null,
+      );
 
-    expect(selectedScopes(menu.items)).toEqual([SCOPE_FUTURE_SCENES]);
+      expect(selectedScopes(menu.items), String(scope)).toEqual([]);
+    }
   });
 
   it("marks the scope the read reported once the entity is monitored", () => {

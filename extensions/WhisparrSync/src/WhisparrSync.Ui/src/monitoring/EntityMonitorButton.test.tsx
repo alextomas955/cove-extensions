@@ -274,7 +274,7 @@ test("the new-releases row says Whisparr excludes older scenes for good", async 
     screen.getByRole("menuitemradio", {
       name: SCOPE_FUTURE_SCENES,
       description:
-        "Whisparr excludes every scene released before now. Switching to All scenes later does not bring them back.",
+        "Whisparr excludes every scene released before now. Choosing Monitor all scenes later does not bring them back.",
     }),
   ).toBeTruthy();
 });

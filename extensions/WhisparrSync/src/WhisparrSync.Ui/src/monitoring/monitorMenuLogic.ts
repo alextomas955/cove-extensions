@@ -230,9 +230,6 @@ const SCOPE_DETAIL: Record<MonitorScopeChoice, string | null> = {
  */
 const SCOPE_ORDER: readonly MonitorScopeChoice[] = membersOf(SCOPE_LABEL);
 
-/** The scope taken when the reader takes none. */
-const DEFAULT_SCOPE: MonitorScopeChoice = "futureScenes";
-
 /** The secondary actions, in the order they render. */
 const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
 
@@ -353,15 +350,15 @@ export function monitorMenu(
   });
 
   // The same two rows mean two different things. On an unmonitored entity they are the monitor
-  // gesture and the mark is the choice this menu will carry out. On a monitored entity they report
-  // what Whisparr holds, so an answer that named no scope must leave every row unmarked.
+  // gesture, and no row is marked because nothing is monitored yet. On a monitored entity they
+  // report what Whisparr holds, so an answer that named no scope must leave every row unmarked.
   const offersAScopePair = OFFERS_A_SCOPE_PAIR[view.kind];
   const scopes: MonitorMenuItem[] = offersAScopePair
     ? SCOPE_ORDER.map((scope) => ({
         ...face(SCOPE_LABEL[scope]),
         item: "scope" as const,
         scope,
-        selected: view.monitored ? scope === view.scope : scope === DEFAULT_SCOPE,
+        selected: view.monitored && scope === view.scope,
         detail: SCOPE_DETAIL[scope],
       }))
     : [];

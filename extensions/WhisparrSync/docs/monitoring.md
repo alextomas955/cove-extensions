@@ -43,22 +43,22 @@ straight away, as adding one does.
 The menu offers Whisparr's own two scopes. Each row is named for what it does to you rather than for
 the setting it carries.
 
-| Row                   | Whisparr's scope | What the request carries                    |
-| --------------------- | ---------------- | ------------------------------------------- |
-| **New releases only** | Future Scenes    | A date gate set to the moment you press it. |
-| **All scenes**        | All Scenes       | No date gate.                               |
+| Row                      | Whisparr's scope | What the request carries                    |
+| ------------------------ | ---------------- | ------------------------------------------- |
+| **Monitor new releases** | Future Scenes    | A date gate set to the moment you press it. |
+| **Monitor all scenes**   | All Scenes       | No date gate.                               |
 
-**New releases only excludes the back catalogue for good.** Whisparr adds an exclusion for every
+**Monitor new releases excludes the back catalogue for good.** Whisparr adds an exclusion for every
 scene released before the date gate instead of adding the scene, and switching to all scenes later
 does not remove those exclusions. The row says so under its name.
 
 Whisparr's own two names are what the **Default monitor scope** setting is spelled with.
 
-**Future Scenes is the default.** It is the option the menu marks, and it is what a request naming
-no scope is treated as.
+**Future Scenes is the default.** It is what a request naming no scope is treated as. The menu marks
+no row until Whisparr monitors the studio.
 
 On a studio your Whisparr already holds, the row you choose sets its scope before monitoring is
-turned on. A date gate the studio already has is kept when you choose **New releases only**.
+turned on. A date gate the studio already has is kept when you choose **Monitor new releases**.
 
 Each row draws a glyph and its own name and nothing else. Three things to know before you press one:
 
@@ -66,14 +66,17 @@ Each row draws a glyph and its own name and nothing else. Three things to know b
   scenes it has not excluded, and with its **Monitor New Items** setting on it monitors each one. On
   a studio Whisparr already lists scenes for, Cove also monitors every listed scene you do not own,
   after linking the files you do own. A monitored scene downloads when your indexers offer it, which
-  spends indexer traffic and disk. A scene excluded while the studio was at Future Scenes stays out
-  (see [Change the scope of a studio](#change-the-scope-of-a-studio)).
+  spends indexer traffic and disk. Older scenes rarely appear in Whisparr's RSS feeds, so use
+  **Search all monitored** to look for them. A scene excluded while the studio was at Future Scenes
+  stays out (see [Change the scope of a studio](#change-the-scope-of-a-studio)).
 - **All Scenes is a one-way door.** Changing the scope back to Future Scenes does not undo it: a
   scene that is already wanted stays wanted.
 
 **All Scenes asks you to confirm.** Choosing it opens a confirmation that states how many entities
 the choice covers and what it costs: that Whisparr monitors every scene it lists that you do not
-own and adds older scenes it has not excluded, and that changing the scope back does not undo it. Nothing is sent until you confirm, and cancelling changes nothing.
+own and adds older scenes it has not excluded, that older scenes usually need **Search all
+monitored**, and that changing the scope back does not undo it. Nothing is sent until you confirm,
+and cancelling changes nothing.
 
 Neither scope starts a search. Whisparr acquires what it wants on its own schedule, which is why
 what you mark wanted is the cost to think about.
@@ -86,7 +89,7 @@ They carry out the same gesture as the rows here, confirmation included. See
 ### A performer
 
 The menu offers one item, **Monitor**, and no scope. Monitoring a performer covers every scene
-Whisparr lists for it, the same as **All scenes** for a studio. That item asks you to confirm,
+Whisparr lists for it, the same as **Monitor all scenes** for a studio. That item asks you to confirm,
 because Whisparr then monitors the performer's whole catalogue.
 
 ## Turn monitoring off
@@ -114,8 +117,8 @@ instead, with the reason "studio after date". Those exclusions stay when you cha
 Scenes, so the older scenes stay out. To get them, remove those exclusions in Whisparr and refresh
 the studio there.
 
-While the studio is not monitored yet, the rows are the monitor gesture rather than a report, and
-Future Scenes is pre-selected as the cheaper of the two.
+While the studio is not monitored yet, the rows are the monitor gesture rather than a report, and no
+row is marked.
 
 ## The three items that appear once Whisparr holds the entity
 
@@ -289,8 +292,8 @@ passes.
 A small popover opens, headed by the Whisparr mark, the product's name and how many entities you
 selected. Each row draws a glyph and its own name:
 
-- A studio selection is offered **New releases only**, **All scenes**, **Unmonitor** and **Search
-  all monitored**.
+- A studio selection is offered **Monitor new releases**, **Monitor all scenes**, **Unmonitor** and
+  **Search all monitored**.
 - A performer selection is offered **Monitor**, **Unmonitor** and **Search all monitored**.
 
 **Add all missing** and **Reflect owned** are not offered for a selection. Add all missing is left
@@ -333,8 +336,9 @@ counts as succeeded whether or not its files were linked. To see whether linking
 
 **Unmonitor** over a selection leaves behind exactly what it leaves behind for one entity: it does not retract a scene that is already wanted.
 
-**All Scenes over a selection asks you to confirm**, the same way it does for one entity, and the
-confirmation names how many entities you selected. **New releases only** over a selection asks too,
+**Monitor all scenes over a selection asks you to confirm**, the same way it does for one entity,
+and the confirmation names how many entities you selected. **Monitor new releases** over a selection
+asks too,
 because it adds any studio your Whisparr does not have yet and excludes every older scene. **Monitor** over a performer selection asks the
 same way, without the sentence about narrowing the scope, because a performer has no scope.
 Cancelling any of them sends nothing.

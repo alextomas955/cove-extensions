@@ -86,23 +86,23 @@ export const RUN_FINISHED = "Finished. Cove's job list has the result.";
 /** A run that failed or was cancelled. */
 export const RUN_DID_NOT_FINISH = "The run stopped before it finished. Cove's job list says why.";
 
-/** The narrower monitor scope. */
-export const SCOPE_FUTURE_SCENES = "New releases only";
+/** The monitor verb at the narrower scope. */
+export const SCOPE_FUTURE_SCENES = "Monitor new releases";
 
 /** What the narrower scope does to the older scenes, stated where the scope is chosen. */
 export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
-  "Whisparr excludes every scene released before now. Switching to All scenes later does not bring them back.";
+  "Whisparr excludes every scene released before now. Choosing Monitor all scenes later does not bring them back.";
 
-/** The wider monitor scope, named for what it does with what Whisparr already lists. */
-export const SCOPE_ALL_SCENES = "All scenes";
+/** The monitor verb at the wider scope, named for what it does with what Whisparr already lists. */
+export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
 /** What the wider scope costs, stated where the scope is chosen rather than after it is taken. */
 export const ALL_SCENES_ADDS_THE_BACK_CATALOGUE =
-  "Whisparr monitors every scene it lists that you do not own, and adds older scenes it has not excluded. A monitored scene downloads when your indexers offer it, so this uses indexer traffic and disk.";
+  "Whisparr monitors every scene it lists that you do not own, and adds older scenes it has not excluded. A monitored scene downloads when your indexers offer it, so this uses indexer traffic and disk. Older scenes rarely appear in Whisparr's RSS feeds, so use Search all monitored to look for them.";
 
 /** That the wider scope is a one-way door, stated where the scope is chosen. */
 export const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =
-  "Narrowing the scope back to new releases only does not undo this: a scene already monitored stays monitored.";
+  "Choosing Monitor new releases later does not undo this: a scene already monitored stays monitored.";
 
 /** What the search costs, stated where it is chosen rather than after it is taken. */
 export const SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK =
