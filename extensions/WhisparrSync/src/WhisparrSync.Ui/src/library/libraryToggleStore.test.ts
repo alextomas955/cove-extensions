@@ -1,9 +1,12 @@
+// @vitest-environment jsdom
+// The choice is kept in local storage, which needs a DOM.
+//
 // Off by default keeps a card identical to a card with no extension registered. One shared value
 // is what lets a toolbar control reach the badges below it, which are separate host slot instances
 // with no React tree in common.
 //
 // The store is at module scope, so each test leaves the boolean as it found it.
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { libraryStatusOn, subscribeLibraryStatus, toggleLibraryStatus } from "./libraryToggleStore";
 
@@ -48,4 +51,18 @@ test("unsubscribing one leaves the other observing", () => {
   expect(leaving.seen(), "an unsubscribed listener was told anyway").toBe(0);
 
   staying.unsubscribe();
+});
+
+// A reload is a fresh module reading what the page before it left in storage.
+async function reloaded(): Promise<typeof import("./libraryToggleStore")> {
+  vi.resetModules();
+  return import("./libraryToggleStore");
+}
+
+test("a reload starts with the badges as the reader left them", async () => {
+  toggleLibraryStatus();
+  expect((await reloaded()).libraryStatusOn()).toBe(true);
+
+  toggleLibraryStatus();
+  expect((await reloaded()).libraryStatusOn()).toBe(false);
 });
