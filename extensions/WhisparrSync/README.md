@@ -19,11 +19,10 @@ what the connected instance holds for it, reading only and asking the instance o
 Whisparr tab on a scene's own page that states what the instance holds for that scene and adds,
 monitors, searches for or excludes it, with a Whisparr button in the videos selection bar that
 applies one of those actions, or removes an exclusion, to a whole selection of scenes as one
-background job. So this
-extension changes your library, changes what a third party monitors, and has four actions that spend
-the user's bandwidth and disk. Each is separately named. Three of the four act on a single entity or
-a single scene; the fourth is the selection's own search row, which is bounded at 100 scenes in one
-run while the other selection rows are bounded at 1000.
+background job. So this extension changes your library, changes what a third party monitors, and
+has four actions that spend the user's bandwidth and disk. Each is separately named. Three of the
+four act on a single entity or a single scene; the fourth is the selection's own search row, which
+is bounded at 100 scenes in one run while the other selection rows are bounded at 1000.
 
 Every action that changes Whisparr stays unavailable until each setup check passes. The checks
 are the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
