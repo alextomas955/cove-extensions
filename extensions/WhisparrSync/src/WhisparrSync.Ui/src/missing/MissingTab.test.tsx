@@ -128,7 +128,7 @@ test("Refresh reads the setup and the entity's monitoring again", async () => {
     expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
   });
   expect(screen.getByRole("note").textContent).toBe(
-    "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.",
+    "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
   );
 
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));

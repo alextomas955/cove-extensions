@@ -164,7 +164,7 @@ test("a refusal the selection states holds back the reads Whisparr's arriving sc
   });
 
   act(() => {
-    result.current.monitorAll();
+    result.current.markAll("monitor");
   });
   await waitFor(() => {
     expect(result.current.state.bulk).toEqual({ kind: "refused", refusal: "notStarted" });
