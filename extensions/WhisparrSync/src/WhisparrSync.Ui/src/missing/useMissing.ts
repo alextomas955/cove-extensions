@@ -128,7 +128,7 @@ function narrowingOf(q: string, filters: string): Narrowing {
 
 // The verbs are separate routes rather than one route taking a flag, so which of them can
 // make an instance download is a fact about the address.
-export type MarkAllVerb = "monitor" | "unmonitor";
+type MarkAllVerb = "monitor" | "unmonitor";
 
 const MARK_ALL_VERBS = {
   monitor: whisparrSyncMonitorAllMissing,
