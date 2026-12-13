@@ -88,7 +88,7 @@ const HELD_COUNTS: SyncPreviewRead = { ...NO_COUNTS, view: COUNTS };
 
 // Copied from the page, which states it while the connection check fails.
 const CONNECTION_FAILED =
-  "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.";
+  "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.";
 
 function section(overrides: {
   counts?: SyncPreviewView | null;
