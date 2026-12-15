@@ -102,7 +102,7 @@ internal sealed class MissingPagePlanner(
             {
                 Download = downloads.GetValueOrDefault(scene.InstanceSceneId),
                 WhisparrUrl = scene.InstanceSceneId > 0
-                    ? WhisparrWebPage.Scene(context.PageAddress, scene.InstanceSceneId)
+                    ? WhisparrWebPage.Scene(context.PageAddress, scene.ProviderSceneId)
                     : null,
             }),
         ];
