@@ -219,9 +219,8 @@ its settings, and its own screens are where the result appears.
 ## Open the entity in Whisparr
 
 Once Whisparr holds the studio or performer, the last item in the menu is **Open in Whisparr**.
-Select it to open the entity's own page in Whisparr, in a new tab. The link is built on the
-**Whisparr address** in the [settings](./settings.md#connection), so it opens only where your
-browser can reach that address.
+Select it to open the entity's own page in Whisparr, in a new tab. The link uses the **Whisparr web
+address** from the [settings](./settings.md#connection).
 
 ## Why the button or an item is unavailable
 

@@ -22,6 +22,7 @@ const { useSetupCheck } = await import("./useSetupCheck");
 
 const STORED: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
+  webAddress: "",
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,
@@ -33,6 +34,7 @@ const STORED: WhisparrSyncSettingsView = {
 
 const NOTHING_STORED: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
+  webAddress: "",
   connection: {
     address: "",
     keyIsSet: false,
@@ -434,6 +436,23 @@ test("asking for a removal drops a typed key", async () => {
   expect(hook.result.current.draft).toMatchObject({ apiKey: "", keyCleared: true });
 });
 
+test("a typed web address is the one a save sends", async () => {
+  const hook = await mount();
+  onRoute("PUT", "settings", { ...STORED, webAddress: "http://localhost:6969" });
+
+  act(() => {
+    hook.result.current.editWebAddress("http://localhost:6969");
+  });
+  act(() => {
+    hook.result.current.saveDraft();
+  });
+
+  await waitFor(() => {
+    expect(hook.result.current.save).toEqual({ status: "saved" });
+  });
+  expect(callsTo("PUT", "settings")[0].body).toMatchObject({ webAddress: "http://localhost:6969" });
+});
+
 // A control that returned to idle with nothing said would read as a click that never registered.
 test("a save that failed says why", async () => {
   const hook = await mount();
@@ -558,6 +577,7 @@ test("discarding returns every member of the draft to what is stored", async () 
     address: "http://whisparr:6969",
     apiKey: "",
     keyCleared: false,
+    webAddress: "",
     upgradeBehavior: "add",
   });
 });

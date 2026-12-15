@@ -399,6 +399,13 @@ export const CONNECT_API_KEY = "API key";
 /** What leaving the key field blank does. */
 export const CONNECT_API_KEY_HELPER = "Leave blank to keep the stored key.";
 
+/** What the reader types: where a browser opens Whisparr's own pages. */
+export const CONNECT_WEB_ADDRESS = "Whisparr web address";
+
+/** What the web address is for, and what leaving it blank does. */
+export const CONNECT_WEB_ADDRESS_HELPER =
+  "Where your browser opens Whisparr, for the Open in Whisparr links. Leave blank to use the Whisparr address.";
+
 /** The control that drops the stored key at the next save. */
 export const CONNECT_CLEAR_STORED_KEY = "Clear stored key";
 
@@ -490,6 +497,9 @@ export const FIELD_NAME_ADDRESS = "the Whisparr address";
 
 /** @see FIELD_NAME_ADDRESS */
 export const FIELD_NAME_API_KEY = "the API key";
+
+/** @see FIELD_NAME_ADDRESS */
+export const FIELD_NAME_WEB_ADDRESS = "the Whisparr web address";
 
 /** @see FIELD_NAME_ADDRESS */
 export const FIELD_NAME_UPGRADE_BEHAVIOR = "the replacement-file behaviour";

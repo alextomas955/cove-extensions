@@ -3,11 +3,13 @@ import { afterEach, expect, test } from "vitest";
 import { createElement } from "react";
 
 import { cleanup, render, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {
   CONNECT_ADDRESS,
   CONNECT_API_KEY,
   CONNECT_TEST,
   CONNECT_TESTING,
+  CONNECT_WEB_ADDRESS,
   KEY_IS_SET,
   KEY_NOT_STORED,
   KEY_WILL_BE_REMOVED_ON_SAVE,
@@ -35,7 +37,7 @@ const VERIFIED: WhisparrSyncConnectionSettingsView = {
 };
 
 function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrSyncSettingsView {
-  return { upgradeBehavior: "add", connection };
+  return { upgradeBehavior: "add", webAddress: "", connection };
 }
 
 const NOW = Date.parse("2026-06-24T12:00:00Z");
@@ -44,6 +46,7 @@ const NO_DRAFT: SettingsDraft = {
   address: "http://whisparr:6969",
   apiKey: "",
   keyCleared: false,
+  webAddress: "",
   upgradeBehavior: "add",
 };
 
@@ -52,6 +55,7 @@ function section(overrides: {
   draft?: SettingsDraft;
   test?: TransientTest;
   sharedReason?: string;
+  onWebAddressChange?: (next: string) => void;
 }) {
   const stored = overrides.stored === undefined ? NEVER_VERIFIED : overrides.stored;
   return createElement(ConnectionSection, {
@@ -65,6 +69,7 @@ function section(overrides: {
     onAddressChange: () => undefined,
     onKeyChange: () => undefined,
     onClearStoredKey: () => undefined,
+    onWebAddressChange: overrides.onWebAddressChange ?? (() => undefined),
     onTest: () => undefined,
   });
 }
@@ -74,7 +79,7 @@ afterEach(cleanup);
 test("every field label in the section is an uppercase mono micro-label", () => {
   const { container: host } = render(section({}));
 
-  for (const text of [CONNECT_ADDRESS, CONNECT_API_KEY]) {
+  for (const text of [CONNECT_ADDRESS, CONNECT_API_KEY, CONNECT_WEB_ADDRESS]) {
     const label = [...host.querySelectorAll("label, span")].find(
       (element) => element.textContent === text,
     );
@@ -83,6 +88,22 @@ test("every field label in the section is an uppercase mono micro-label", () => 
       expect.arrayContaining(["uppercase", "font-mono", "text-xs", "tracking-wide"]),
     );
   }
+});
+
+test("typing in the web address field hands the caller what was typed", async () => {
+  const user = userEvent.setup();
+  const typed: string[] = [];
+  const { container: host } = render(
+    section({
+      onWebAddressChange: (next) => {
+        typed.push(next);
+      },
+    }),
+  );
+
+  await user.type(within(host).getByLabelText(CONNECT_WEB_ADDRESS), "h");
+
+  expect(typed).toEqual(["h"]);
 });
 
 test("a connected test names the version Whisparr reported, and nothing else", () => {

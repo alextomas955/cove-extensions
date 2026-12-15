@@ -1,5 +1,6 @@
 /**
- * The connection form: an address, a key, and the recorded lines from the instance's own answers.
+ * The connection form: an address, a key, the address a browser opens Whisparr at, and the recorded
+ * lines from the instance's own answers.
  *
  * The API key travels in only. No prop can carry a stored key, so the pill reports presence and
  * never a value.
@@ -34,6 +35,8 @@ import {
   CONNECT_TEST,
   CONNECT_TESTING,
   CONNECT_TITLE,
+  CONNECT_WEB_ADDRESS,
+  CONNECT_WEB_ADDRESS_HELPER,
   connectedSentence,
   connectTestDidNotRunSentence,
   connectTestingSentence,
@@ -65,6 +68,7 @@ export interface ConnectionSectionProps {
   onAddressChange: (next: string) => void;
   onKeyChange: (next: string) => void;
   onClearStoredKey: (cleared: boolean) => void;
+  onWebAddressChange: (next: string) => void;
   onTest: () => void;
 }
 
@@ -79,6 +83,7 @@ export function ConnectionSection({
   onAddressChange,
   onKeyChange,
   onClearStoredKey,
+  onWebAddressChange,
   onTest,
 }: Readonly<ConnectionSectionProps>) {
   const testing = test.phase === "running";
@@ -149,6 +154,10 @@ export function ConnectionSection({
             />
           ) : null}
         </div>
+
+        <Field label={CONNECT_WEB_ADDRESS} labelStyle="mono" helper={CONNECT_WEB_ADDRESS_HELPER}>
+          {(id) => <TextInput id={id} value={draft.webAddress} onChange={onWebAddressChange} />}
+        </Field>
 
         {/* Checking the connection is a different subject from setting it, so a hairline closes
             the fields above rather than spacing alone. */}

@@ -165,8 +165,7 @@ new tab. The checkbox and the two buttons act on the card where they are.
 
 A card your Whisparr holds an entry for also carries a small link button before its two buttons.
 Select it to open the scene's own page in Whisparr, in a new tab. Its name is _Open \<title\> in
-Whisparr_. It is built on the **Whisparr address** in the [settings](./settings.md#connection), so
-it opens only where your browser can reach that address.
+Whisparr_. It uses the **Whisparr web address** from the [settings](./settings.md#connection).
 
 This works on both sources. Each one shows its scenes only to a reader signed in to it, so follow a
 link without an account there and you land on that site's sign-in page instead of the scene.
