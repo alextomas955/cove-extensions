@@ -143,41 +143,13 @@ list the row reads the title the video has in Cove. A video with no title in Cov
 ## Why a control is unavailable
 
 A control that cannot act is disabled and carries its own reason. Hover it, or read it with a screen
-reader, and the reason is the second half of the control's name. Cove gives one reason, not several.
+reader, and the reason is the second half of the control's name. A press that fails states its
+reason beneath the controls, and the controls return to pressable. Some reasons cover the whole tab,
+which then shows only the reason. Both link reasons name the source, StashDB or ThePornDB, so you
+know which link to look at.
 
-| What you read                                                                                                   | When                                                                      |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| A sentence naming a setup check that failed.                                                                    | On all four, until every [setup check](./settings.md#setup-check) passes. |
-| Whisparr already holds this scene.                                                                              | On Add, once your Whisparr holds the scene.                               |
-| Add this to Whisparr before monitoring it.                                                                      | On Monitor, while your Whisparr has no entry.                             |
-| Add this to Whisparr before searching for it.                                                                   | On Search now, while your Whisparr has no entry.                          |
-| This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene.                     |
-| Couldn't read this from Whisparr.                                                                               | On all four, while the state is unknown.                                  |
-| Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.                           |
-
-A press that fails states its reason beneath the controls. The controls return to pressable, so you
-can fix the instance and press again. After a refused Add, Add stays unavailable with the same reason
-until you press another control or open the scene again.
-
-| What you read                                                                                                                                          | What it means                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Whisparr would not do this. Nothing here was changed.                                                                                                  | Your Whisparr answered and declined.                                                                                         |
-| Cove could not carry that out. Nothing here was changed; try again shortly.                                                                            | The request did not reach your Whisparr.                                                                                     |
-| Whisparr has no quality profile. Add one there and try again.                                                                                          | On Add. Your Whisparr offers no profile to add the scene under.                                                              |
-| Whisparr has no root folder. Add one there and try again.                                                                                              | On Add. Your Whisparr offers no library root.                                                                                |
-| Cove doesn't know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync. | On Add. The scene's file is in a Cove library folder that is not matched to one of your Whisparr's root folders in settings. |
-
-Some reasons cover the whole tab rather than one control. The tab then shows only the reason, with
-no header, no state, no facts and no controls: no Whisparr instance is connected, Cove has no link
-for the scene from the metadata source your Whisparr uses, Cove holds more than one link from that
-source naming different scenes, or your Whisparr could not be reached or declined the read. Both
-link reasons name the source, StashDB or ThePornDB, so you know which link to look at. They are
-stated apart because they ask different things of you: the first needs a link added, the second
-needs the links that do not belong on the scene's page in Cove removed.
-
-**Nothing is said about your Whisparr's indexers.** Cove does not read your indexer list and disables
-no control for it. With no indexer configured, a search reaches your Whisparr and finds nothing, and
-Cove does not explain why. Your Whisparr's own screens do.
+[A scene tab control is unavailable](./troubleshooting#a-scene-tab-control-is-unavailable) lists
+every reason and what to do.
 
 ## What one tab open costs
 

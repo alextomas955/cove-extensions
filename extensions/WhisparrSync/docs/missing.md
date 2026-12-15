@@ -97,25 +97,12 @@ The tab reads the list again every 15 seconds while it grows, so you do not need
 **Refresh**. The line goes once Whisparr lists as many scenes as your source counts, and the tab is
 then listing the whole catalogue.
 
-Whisparr never adds a scene on its Import List Exclusions, so its count can stop short of your
-source's. When the count has not changed for two minutes, the tab stops reading and the line
-changes, such as **Whisparr lists 1,204 of about 1,205. Scenes on its Import List Exclusions are
-not listed.** Select **Refresh** to read the list again later.
+When the count has not changed for two minutes, the tab stops reading and the line changes. Select
+**Refresh** to read the list again later. A count that stops short of your source's is explained in
+[The Missing tab count stops short of the source's count](./troubleshooting#the-missing-tab-count-stops-short-of-the-sources-count).
 
-A studio added with **Monitor new releases** never catches up. As Whisparr reads the catalogue, it
-excludes every scene the studio released before that date, so the tab lists only what came out
-since, and shows no progress line. Choosing **Monitor new releases** for a studio Whisparr already lists
-removes none of the scenes it holds. See [A studio](./monitoring.md#a-studio).
-
-To get the older scenes of a studio that shows nothing under **New releases only**:
-
-1. Beside the studio's name, switch the studio to **All scenes**.
-2. In Whisparr, go to **Settings** → **Import Lists** → **Import List Exclusions** and remove the
-   studio's scenes.
-3. In Whisparr, open the studio and select **Refresh & Scan**. Whisparr then reads the studio's
-   catalogue again and adds the older scenes. Without this step it adds them only at its next daily
-   refresh.
-4. Back on the tab, select **Refresh**.
+A studio added with **Monitor new releases** never catches up, and shows no progress line. See
+[Older scenes of a studio do not appear](./troubleshooting#older-scenes-of-a-studio-do-not-appear).
 
 ## What each card says
 
@@ -250,7 +237,7 @@ Whisparr are not in it, and the search and filters in force narrow it. Cancel an
 
 **Monitor all** is unavailable while the list is empty: when a search or the filters match nothing,
 or when the tab states a reason in place of the cards. See
-[What the tab says when it cannot answer](#what-the-tab-says-when-it-cannot-answer). Where the cards
+[When the tab shows a message](#when-the-tab-shows-a-message). Where the cards
 stay on screen under a reason, **Monitor all** stays available.
 
 The run works from the search and the facet values in force, not from the page you are on, so it
@@ -297,48 +284,12 @@ looking at. Changing any of them takes you back to the first page.
 A page past the end of the list opens the last page instead. This happens when the last page's only
 scene leaves the list, or a link names a page the list no longer has.
 
-## Why a control you expected is not there
+## When the tab shows a message
 
-**The tab leaves out a dropdown it has no values for. It does not show one greyed out.** If no
-missing scene names a performer, there is no **Performers** dropdown. If no missing scene carries
-a tag, there is no **Tags** dropdown. If every missing scene is monitored, or none is, there is
-no **Statuses** dropdown. The orderings are the same whichever metadata source your
-Whisparr uses.
-
-## When a studio page shows nothing
-
-A studio's tab lists only the scenes Whisparr files under that studio. Whisparr files each scene
-under the one studio its metadata names, so a parent studio does not get the scenes of its
-sub-studios. Some metadata sources list all of a network's scenes under its sub-studios. The parent
-studio's tab then has no scenes and says the source lists no scenes for it.
-
-To see those scenes, open the sub-studio's page in Cove. Cove's **Include sub-studio content**
-toggle does not change this tab.
-
-The tab says the same when the studio's id in Cove names the wrong studio at the source. If the
-studio is not a parent studio, check its id on its page in Cove and correct it. Then press
-**Refresh**.
-
-## What the tab says when it cannot answer
-
-The tab always says which of these it is in. Only the first four clear on a **Refresh**; the rest
-need something changed. The sentences below are as a studio page that uses StashDB shows them. The
-tab names the source your Whisparr uses, and a performer page says "this performer".
-
-| What you see                                                                                                     | What to do                                                                                                           |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Couldn't reach StashDB to check what's missing. Try again shortly.                                               | Press **Refresh**.                                                                                                   |
-| Couldn't read what Whisparr lists for this studio. Try again shortly.                                            | Press **Refresh**.                                                                                                   |
-| Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. Try again shortly. | Press **Refresh**. The cards stay on screen.                                                                         |
-| Cove couldn't check this just now. These are the last values it read.                                            | Press **Refresh**. The cards stay on screen.                                                                         |
-| No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.                      | Connect one. See the [Settings reference](./settings.md).                                                            |
-| Set up a StashDB source under Settings → Data Sources & Data → Metadata Servers.                                 | Add the source there.                                                                                                |
-| No StashDB id for this studio. Identify it in Cove first.                                                        | Give the studio an id from the source your Whisparr uses, on its page in Cove. An exact name match is tried as well. |
-| No titles match that search.                                                                                     | Clear the search.                                                                                                    |
-| No scenes match these filters. Clear them to see the whole catalogue.                                            | Clear the filters.                                                                                                   |
-| StashDB lists no scenes for this studio. The StashDB link on this studio may be wrong.                           | Open a sub-studio, or correct the id. See [When a studio page shows nothing](#when-a-studio-page-shows-nothing).     |
-| You own every scene Whisparr lists for this studio.                                                              | Nothing. Whisparr lists fewer scenes than StashDB counts, and the line under the bar says why.                       |
-| You own every scene StashDB lists for this studio.                                                               | Nothing.                                                                                                             |
+When the tab cannot list scenes, or a control you expected is absent, it says why.
+[The Missing tab shows a message instead of scenes](./troubleshooting#the-missing-tab-shows-a-message-instead-of-scenes)
+lists every message and what to do. A studio's tab that shows nothing is explained in
+[A studio's Missing tab shows nothing](./troubleshooting#a-studios-missing-tab-shows-nothing).
 
 ## Hide a scene for good
 

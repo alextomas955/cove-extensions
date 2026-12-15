@@ -33,7 +33,9 @@ settings, Cove's write access to the library folders, and the registered import 
 checks only warn and block nothing: whether Cove has a metadata server for Whisparr's metadata
 source, and whether Whisparr's Monitor New Items setting is on. The
 [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#setup-check)
-says what each check means and how to fix it.
+says what each check means, and
+[Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting#a-setup-check-fails)
+says how to fix each one.
 
 It also calls a second third party: it reads catalogue listings from the metadata source the
 connected Whisparr uses, StashDB or ThePornDB, using the key Cove already holds for it, and the
@@ -49,6 +51,7 @@ browser fetches cover images straight from that source.
 - **[Browse what you do not own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/missing)** - the Missing tab and what its number counts
 - **[Show Whisparr status on library cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/library-status)** - the toolbar button, the card badge and what one press costs
 - **[Control one scene, or a selection of scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/scenes)** - the scene tab, its four controls and the selection bar's six rows
+- **[Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting)** - what each message means, and the fix
 - **[Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings)** - the setup check and every setting on the tab
 
 The rest of this file is for contributors working on the extension itself.
