@@ -35,7 +35,7 @@ const VERIFIED: WhisparrSyncConnectionSettingsView = {
 };
 
 function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrSyncSettingsView {
-  return { upgradeBehavior: "add", connection };
+  return { upgradeBehavior: "add", linkAfterScan: false, connection };
 }
 
 const NOW = Date.parse("2026-06-24T12:00:00Z");
@@ -45,6 +45,7 @@ const NO_DRAFT: SettingsDraft = {
   apiKey: "",
   keyCleared: false,
   upgradeBehavior: "add",
+  linkAfterScan: false,
 };
 
 function section(overrides: {

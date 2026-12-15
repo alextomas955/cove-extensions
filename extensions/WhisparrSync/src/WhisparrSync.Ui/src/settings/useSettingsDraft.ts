@@ -70,6 +70,7 @@ export interface UseSettingsDraft {
   /** Marks the stored key for removal by the next save, or takes that mark back. */
   readonly clearStoredKey: (cleared: boolean) => void;
   readonly editBehavior: (next: UpgradeBehavior) => void;
+  readonly editLinkAfterScan: (next: boolean) => void;
   /** Returns every member of the draft to what is stored. */
   readonly discard: () => void;
   /** Tests the address and key the form holds. A test started while another is in flight supersedes it. */
@@ -141,6 +142,10 @@ export function useSettingsDraft(): UseSettingsDraft {
     change({ ...draft, upgradeBehavior: next });
   };
 
+  const editLinkAfterScan = (next: boolean) => {
+    change({ ...draft, linkAfterScan: next });
+  };
+
   const discard = () => {
     if (settings === null) return;
     setEdit(null);
@@ -198,6 +203,7 @@ export function useSettingsDraft(): UseSettingsDraft {
     editKey,
     clearStoredKey,
     editBehavior,
+    editLinkAfterScan,
     discard,
     runTest,
     saveDraft,
