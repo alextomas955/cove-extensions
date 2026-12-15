@@ -49,7 +49,10 @@ public sealed partial class WhisparrSync
     }
 
     // Enqueued non-exclusive. The count creates nothing and changes nothing, and it must not queue
-    // behind an unrelated run this extension made exclusive.
+    // behind an unrelated run this extension made exclusive. It is refused while a library run is
+    // in flight: the run counts again when it ends, and a count taken part way describes a library
+    // the run is still changing. The refusal carries no job id, because the running job is not a
+    // count the page could wait on.
     internal async Task<Results<Ok<SyncEnqueued>, ForbiddenProblem>> EnqueueSyncPreviewAsync(
         ICurrentPrincipalAccessor principal,
         BackgroundWork work,
@@ -61,6 +64,11 @@ public sealed partial class WhisparrSync
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
+        }
+
+        if (SyncRunInFlight(jobs) is not null)
+        {
+            return TypedResults.Ok(new SyncEnqueued(null, SyncRefusalKind.AlreadyRunning));
         }
 
         var refused = await SyncRefusalFor(whisparr, ct).ConfigureAwait(false);

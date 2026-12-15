@@ -72,6 +72,22 @@ public sealed class SyncLibraryRouteTests
         Assert.Single(host.Jobs.Enqueued);
     }
 
+    // A count taken while a run is in flight would describe a library the run is still changing.
+    [Fact]
+    public async Task ACountIsRefusedByNameWhileARunIsInFlight()
+    {
+        await using var host = await HoldingHost();
+        await RunAsync(host);
+
+        var answered = await host.Http.PostAsync(PreviewRoute(host), content: null, TestCt);
+        answered.EnsureSuccessStatusCode();
+        var count = (await answered.Content.ReadFromJsonAsync<SyncEnqueued>(TestCt))!;
+
+        Assert.Equal(SyncRefusalKind.AlreadyRunning, count.Refusal);
+        Assert.Null(count.JobId);
+        Assert.Single(host.Jobs.Enqueued);
+    }
+
     // The route declares the configure tier and the handler re-checks it.
     [Fact]
     public async Task ACallerWithoutTheConfigureTierIsRefusedBeforeAnythingIsEnqueued()
