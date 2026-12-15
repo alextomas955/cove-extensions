@@ -697,11 +697,11 @@ export const SYNC_MONITORS_NOTHING = "Nothing is monitored.";
 export const SYNC_LINK_AFTER_SCAN = "Link new files after each Cove scan";
 
 /**
- * What that choice does. A scan adds a file before anyone identifies its scene, and the run adds no
- * scene to Whisparr, so the second sentence names both conditions.
+ * What that choice does. A scan adds a file before anyone identifies its scene, and the job runs once
+ * after the scan, so a file identified later is never reached by it and the copy names what links it.
  */
 export const SYNC_LINK_AFTER_SCAN_HELPER =
-  "Files Cove adds from now on are linked to their scenes in Whisparr. A file is linked only if Cove has identified its scene and Whisparr has that scene.";
+  "After each Cove scan, new files are linked to their scene in Whisparr if Cove has already identified the scene and Whisparr has it. A file you identify later is not linked here. Use Link my file or sync the library for it.";
 
 /** What monitoring a scene Whisparr has a file for can still download. */
 export const SYNC_MONITORED_MAY_UPGRADE =

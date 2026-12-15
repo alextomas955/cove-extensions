@@ -328,8 +328,10 @@ run it again.
 ### Link new files after each Cove scan
 
 Off by default. When on, each Cove library scan starts a background job that links the files the
-scan added to the scenes Whisparr already holds. Turn it on or off, then select **Save changes** in
-the bar at the foot of the page. Only files Cove adds after that save are linked. See
+scan added to the scenes Whisparr already holds. A file is linked only if Cove has already
+identified its scene when the job runs. A file you identify later is not linked by the job: press
+**Link my file** or sync the library for it. Turn the setting on or off, then select **Save
+changes** in the bar at the foot of the page. Only files Cove adds after that save are linked. See
 [Link new files after each Cove scan](./linking.md#link-new-files-after-each-cove-scan).
 
 ## Options with no control in the page
