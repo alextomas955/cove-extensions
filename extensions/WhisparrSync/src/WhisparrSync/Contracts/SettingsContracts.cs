@@ -29,11 +29,13 @@ public sealed record WhisparrSyncConnectionSettingsView(
 /// stored key would have nowhere to put it.
 /// <para>
 /// <c>UpgradeBehavior</c> is what a redelivery naming a different file does to the item.
+/// <c>LinkAfterScan</c> is whether the files each Cove library scan adds are linked to Whisparr.
 /// </para>
 /// </remarks>
 public sealed record WhisparrSyncSettingsView(
     WhisparrSyncConnectionSettingsView Connection,
-    UpgradeBehavior UpgradeBehavior);
+    UpgradeBehavior UpgradeBehavior,
+    bool LinkAfterScan);
 
 /// <summary>What one save says about the API key.</summary>
 /// <remarks>
@@ -66,8 +68,10 @@ public sealed record WhisparrSyncConnectionSaveRequest(
 /// <summary>One settings save.</summary>
 /// <remarks>
 /// The key travels in and never back out: nothing on the response side has a member that could
-/// carry it. A null <c>Connection</c>, or a null <c>UpgradeBehavior</c>, leaves that value alone.
+/// carry it. A null <c>Connection</c>, <c>UpgradeBehavior</c> or <c>LinkAfterScan</c> leaves that
+/// value alone.
 /// </remarks>
 public sealed record WhisparrSyncSettingsSaveRequest(
     WhisparrSyncConnectionSaveRequest? Connection,
-    UpgradeBehavior? UpgradeBehavior = null);
+    UpgradeBehavior? UpgradeBehavior = null,
+    bool? LinkAfterScan = null);

@@ -10,6 +10,7 @@ using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -37,6 +38,12 @@ internal sealed record EntityLinkAiming(
 public static class ReflectOwnedJob
 {
     public const string JobId = "reflect-owned";
+
+    /// <summary>The job that links the files a Cove library scan added.</summary>
+    public const string AddedFilesJobId = "link-added-files";
+
+    internal const string MoreAddedFilesLeftSentence =
+        "Cove added more files than one run takes. The rest are linked after the next scan.";
 
     // Names no file, folder or site: the line is durable and must not grow with the library.
     internal const string LeftUnderAnotherRootSentence =
@@ -224,6 +231,117 @@ public static class ReflectOwnedJob
             return tally.Total;
         });
     }
+
+    // Runs as System for the reason an entity's run does. Each scene whose file Cove added after the
+    // stored mark goes through the hand-over one scene's run gives it. The mark moves after each
+    // page, so a stop or a failure keeps what was linked and the next run starts after it. A save
+    // that turned the setting off while the run went is not undone: the mark only moves where one
+    // is stored. MoreLeft is a run that reached its page limit with files still after the mark.
+    internal static Task<(ReflectOwnedRun Run, bool MoreLeft)> RunAddedFilesAsync(
+        IServiceScopeFactory scopes,
+        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+        int pageSize,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(aiming);
+
+        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        {
+            var options = services.GetRequiredService<OptionsWriting>();
+            if ((await options.Store.LoadAsync(ct).ConfigureAwait(false)).LinkFilesAddedAfterUtc
+                    is not { } after
+                || await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
+            {
+                return (Untaken, false);
+            }
+
+            var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
+                .ReadAsync(ct).ConfigureAwait(false);
+            if (instanceRoots is null)
+            {
+                return (RootsUnread, false);
+            }
+
+            var cards = services.GetRequiredService<ILibraryCardIdentityPort>();
+            var tally = new LinkTally();
+            var scenes = new SceneTreeLinking(
+                aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+            var anyUnidentified = false;
+
+            try
+            {
+                for (var page = 0; page < AddedFilePagesPerRun; page++)
+                {
+                    var added = await cards.FilesAddedAfterAsync(after, pageSize, ct)
+                        .ConfigureAwait(false);
+                    if (added.Count == 0)
+                    {
+                        return (Total(), false);
+                    }
+
+                    anyUnidentified |= !await HandOverPageAsync(cards, aimed, scenes, tally, added, ct)
+                        .ConfigureAwait(false);
+
+                    after = added[^1].AddedAtUtc;
+                    await AdvanceMarkAsync(options, after, ct).ConfigureAwait(false);
+
+                    if (added.Count < pageSize)
+                    {
+                        return (Total(), false);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return (Total() with { Outcome = ReflectOwnedRunOutcome.Cancelled }, false);
+            }
+
+            return (Total(), true);
+
+            ReflectOwnedRun Total() => tally.Total with { NoIdentifiedScene = anyUnidentified };
+        });
+    }
+
+    // Whether every video the page names carries an identifier Whisparr can be asked about.
+    private static async Task<bool> HandOverPageAsync(
+        ILibraryCardIdentityPort cards,
+        EntityLinkAiming aimed,
+        SceneTreeLinking scenes,
+        LinkTally tally,
+        IReadOnlyList<AddedVideoFile> added,
+        CancellationToken ct)
+    {
+        int[] videos = [.. added
+            .Where(file => file.VideoId is not null)
+            .Select(file => file.VideoId!.Value)
+            .Distinct()];
+        var identified = await cards.ResolveAsync(videos, aimed.Source, ct).ConfigureAwait(false);
+
+        foreach (var scene in identified)
+        {
+            if (await cards.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false) is { } folder)
+            {
+                tally.Add(await HandOverAsync(aimed, scenes, folder, scene.RemoteId, ct)
+                    .ConfigureAwait(false));
+            }
+        }
+
+        return identified.Count == videos.Length;
+    }
+
+    private static async Task AdvanceMarkAsync(
+        OptionsWriting options, DateTimeOffset reached, CancellationToken ct)
+        => await options.Gate.MutateAsync(
+            options.Store,
+            stored => stored.LinkFilesAddedAfterUtc is { } mark && mark < reached
+                ? stored with { LinkFilesAddedAfterUtc = reached }
+                : stored,
+            ct).ConfigureAwait(false);
+
+    // One run reads at most this many pages, so a scan that added a large share of the library
+    // leaves the rest to the runs after the scans that follow it.
+    internal const int AddedFilePagesPerRun = 10;
 
     // What one scene's hand-over adds to the run beyond what the tree linking tallies itself.
     private static async Task<ReflectOwnedRun> HandOverAsync(

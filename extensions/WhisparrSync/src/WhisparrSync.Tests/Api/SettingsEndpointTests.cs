@@ -120,6 +120,25 @@ public sealed class SettingsEndpointTests : IDisposable
             new WhisparrStoredConnection(StoredAddress, "a-new-key"), _tables.StoredConnection());
     }
 
+    [Fact]
+    public async Task TurningLinkingAfterAScanOnStampsTheSaveAndTurningItOffForgetsIt()
+    {
+        var (_, options) = await SeededAsync();
+
+        var on = await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));
+        Assert.True(on.LinkAfterScan);
+        Assert.Equal(Now, (await options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+
+        await options.SaveAsync(
+            await options.LoadAsync(TestCt) with { LinkFilesAddedAfterUtc = Verified }, TestCt);
+        await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));
+        Assert.Equal(Verified, (await options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+
+        var off = await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: false));
+        Assert.False(off.LinkAfterScan);
+        Assert.Null((await options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+    }
+
     // The competing writer is the production secret-position write, which a delivery arriving
     // during a registration performs. It lands on the connection record this handler read before
     // its outbound call.

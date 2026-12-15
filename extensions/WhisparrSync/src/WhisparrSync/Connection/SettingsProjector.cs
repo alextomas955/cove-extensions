@@ -24,7 +24,8 @@ public static class SettingsProjector
 
         return new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
-            options.UpgradeBehavior);
+            options.UpgradeBehavior,
+            options.LinkFilesAddedAfterUtc is not null);
     }
 
     /// <summary>
@@ -35,11 +36,15 @@ public static class SettingsProjector
     /// verified, and the instant it last answered, because all three described a different instance.
     /// A save that leaves the address where it points keeps them. An omitted upgrade behaviour leaves
     /// the stored one, so the connection form can save without restating a setting it does not show.
+    /// Turning linking after a scan on stamps <paramref name="now"/>, so only files Cove adds from
+    /// then on are linked. A save that leaves it on keeps the stored instant, and turning it off
+    /// forgets it.
     /// </remarks>
     public static WhisparrSyncOptions Apply(
         WhisparrSyncOptions stored,
         WhisparrSyncSettingsSaveRequest request,
-        string? addressBefore)
+        string? addressBefore,
+        DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(request);
@@ -48,6 +53,12 @@ public static class SettingsProjector
         {
             Connection = ApplyToConnection(stored.Connection, request.Connection, addressBefore),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
+            LinkFilesAddedAfterUtc = request.LinkAfterScan switch
+            {
+                true => stored.LinkFilesAddedAfterUtc ?? now,
+                false => null,
+                null => stored.LinkFilesAddedAfterUtc,
+            },
         };
     }
 
