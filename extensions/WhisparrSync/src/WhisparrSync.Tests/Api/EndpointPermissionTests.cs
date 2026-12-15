@@ -343,6 +343,10 @@ public sealed class EndpointPermissionTests : IDisposable
         public Task<string?> FolderOfAsync(int coveId, CancellationToken ct)
             => throw new InvalidOperationException(
                 "An unmatched scene must reach no read of its files.");
+
+        public Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
+            DateTimeOffset after, int take, CancellationToken ct)
+            => throw new InvalidOperationException("No route reads the files a scan added.");
     }
 
     // Every mounted route is driven, so a route added later is refused here rather than waiting for

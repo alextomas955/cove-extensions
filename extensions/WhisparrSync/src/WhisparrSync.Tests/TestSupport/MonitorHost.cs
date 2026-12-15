@@ -163,6 +163,12 @@ internal sealed class MonitorHost : IAsyncDisposable
     // Every job type is prefixed with this id.
     public string ExtensionId { get; private set; } = null!;
 
+    // The instance whose routes are mounted, so a case can drive a host call that is not a route.
+    public global::WhisparrSync.WhisparrSync Extension { get; private set; } = null!;
+
+    // What the host hands a scan participant: the services the routes resolve from.
+    public IServiceProvider Services => _app.Services;
+
     private string RouteBase { get; set; } = null!;
 
     private string FolderMappingsRoute => RouteBase + "/addressing/folder-mappings";
@@ -381,6 +387,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         host._app = builder.Build();
         var extension = WhisparrSyncFixture.Create();
         extension.MapEndpoints(host._app);
+        host.Extension = extension;
         host.ExtensionId = extension.Id;
         host.RouteBase = "/api/extensions/" + extension.Id;
         await host._app.StartAsync(TestCt);
@@ -810,9 +817,17 @@ internal sealed class MonitorHost : IAsyncDisposable
         return videoId;
     }
 
-    public async Task<string> SeedSceneFileAsync(int videoId, string folderPath)
+    // A case that names an instant states when Cove added the file. Without one the host stamps
+    // the instant of the save.
+    public async Task<string> SeedSceneFileAsync(
+        int videoId, string folderPath, DateTime? addedAtUtc = null)
     {
         var file = await SceneFileAsync(videoId, folderPath);
+        if (addedAtUtc is { } added)
+        {
+            file.CreatedAt = added;
+        }
+
         _db.Add(file);
         await _db.SaveChangesAsync(TestCt);
         return file.Path;

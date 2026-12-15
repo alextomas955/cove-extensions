@@ -81,6 +81,29 @@ public sealed partial class WhisparrSync
         ct.ThrowIfCancellationRequested();
     }
 
+    private async Task RunAddedFilesLinkAsync(
+        IServiceScopeFactory scopes,
+        CoreJobProgress progress,
+        CancellationToken ct)
+    {
+        if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+        {
+            progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
+            return;
+        }
+
+        var (run, moreLeft) = await ReflectOwnedJob.RunAddedFilesAsync(
+                scopes, LinkAimAsync, AddedFilesPageSize, ct)
+            .ConfigureAwait(false);
+
+        await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
+
+        var summary = ReflectOwnedJob.SummaryOf(run);
+        progress.SetSummary(
+            moreLeft ? summary + " " + ReflectOwnedJob.MoreAddedFilesLeftSentence : summary);
+        ct.ThrowIfCancellationRequested();
+    }
+
     private async Task<EntityLinkAiming?> LinkAimAsync(IServiceProvider services, CancellationToken ct)
         => await ResolveTargetAsync(
                 services.GetRequiredService<WhisparrAccess>(),

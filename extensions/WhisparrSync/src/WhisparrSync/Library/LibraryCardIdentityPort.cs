@@ -9,6 +9,10 @@ namespace WhisparrSync.Library;
 /// <summary>One card's Cove id beside the identifier the connected instance is given for it.</summary>
 public readonly record struct LibraryCardIdentity(int CoveId, string RemoteId);
 
+/// <summary>One file Cove added, the video it belongs to, and when Cove added it.</summary>
+/// <remarks>A null <c>VideoId</c> is a file that belongs to no video.</remarks>
+public readonly record struct AddedVideoFile(int? VideoId, DateTimeOffset AddedAtUtc);
+
 /// <summary>What one scene is known by on the connected instance, or why it is known by nothing.</summary>
 /// <remarks>
 /// A scene the library names no identifier for and a scene it names several different ones for are
@@ -70,6 +74,18 @@ public interface ILibraryCardIdentityPort
     /// where the library holds no file for it.
     /// </summary>
     Task<string?> FolderOfAsync(int coveId, CancellationToken ct);
+
+    /// <summary>
+    /// At most <paramref name="take"/> of the video files Cove added after <paramref name="after"/>,
+    /// oldest first.
+    /// </summary>
+    /// <remarks>
+    /// One page, so what it materializes is bounded by <paramref name="take"/> whatever the library
+    /// holds. A caller reads the next page after the last answered instant. A file added at the same
+    /// instant as the last one of a page is therefore not answered on the next page.
+    /// </remarks>
+    Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
+        DateTimeOffset after, int take, CancellationToken ct);
 }
 
 // Binds the base DbContext: this extension compiles against the host's entity assembly but not
@@ -138,6 +154,27 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
             .OrderBy(file => file.Path)
             .Select(file => file.ParentFolder!.Path)
             .FirstOrDefaultAsync(ct);
+
+    // Cove stamps the instant in UTC. A provider that reads it back with no kind gets it marked as
+    // UTC rather than shifted by the server's local offset.
+    public async Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
+        DateTimeOffset after, int take, CancellationToken ct)
+    {
+        var since = after.UtcDateTime;
+        var added = await db.Set<VideoFile>()
+            .AsNoTracking()
+            .Where(file => file.CreatedAt > since)
+            .OrderBy(file => file.CreatedAt)
+            .ThenBy(file => file.Id)
+            .Take(take)
+            .Select(file => new { file.VideoId, file.CreatedAt })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return [.. added.Select(file => new AddedVideoFile(
+            file.VideoId,
+            new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc))))];
+    }
 
     // The distinct identifiers each video carries in the namespace, so a caller can tell a video
     // named by nothing from one named by several.
