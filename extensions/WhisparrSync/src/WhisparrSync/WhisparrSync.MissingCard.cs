@@ -65,7 +65,7 @@ public sealed partial class WhisparrSync
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
         var (_, cache, work) = entry;
-        var (_, scopes) = work;
+        var (_, scopes, _) = work;
 
         var log = whisparr.Log;
 

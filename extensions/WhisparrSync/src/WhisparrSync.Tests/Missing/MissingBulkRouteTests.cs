@@ -85,6 +85,40 @@ public sealed class MissingBulkRouteTests
         Assert.True(job.Exclusive);
     }
 
+    // Cove's job list shows only the description, so it names the verb, the ticked count and the
+    // entity whose tab they were ticked on.
+    [Theory]
+    [InlineData("monitor", 2, "[Whisparr Sync] Monitor 2 scenes, Studio 1")]
+    [InlineData("unmonitor", 1, "[Whisparr Sync] Unmonitor 1 scene, Studio 1")]
+    [InlineData("search", 2, "[Whisparr Sync] Search 2 scenes, Studio 1")]
+    public async Task TheJobDescriptionNamesTheVerbTheTickedCountAndTheEntity(
+        string verb, int ticked, string description)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var body = JsonSerializer.Serialize(new
+        {
+            providerSceneIds = new[] { FirstScene, SecondScene }.Take(ticked),
+            verb,
+        });
+
+        await ReadEnqueuedAsync(await host.PostRawAsync("studio", studioId, BulkVerb, body));
+
+        Assert.Equal(description, Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
+    // A tab left open on a studio since removed from the library still names the run by its kind.
+    [Fact]
+    public async Task AnEntityTheLibraryNoLongerHoldsIsNamedByItsKind()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+
+        await ReadEnqueuedAsync(await host.PostRawAsync("studio", 404, BulkVerb, Ticking(FirstScene)));
+
+        Assert.Equal(
+            "[Whisparr Sync] Monitor 1 scene, one studio", Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
     [Fact]
     public async Task AWholePageOfTicksIsOneJob()
     {

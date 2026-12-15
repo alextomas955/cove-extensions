@@ -62,6 +62,20 @@ public sealed class SceneLinkRouteTests
         Assert.Equal(31, attached["movieId"]!.GetValue<int>());
     }
 
+    [Fact]
+    public async Task TheRunIsNamedForItsSceneInCovesJobList()
+    {
+        await using var host = await LinkingHost();
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneId, title: "Poolside Afternoon");
+
+        await LinkAsync(host, coveId);
+
+        Assert.Equal(
+            "[Whisparr Sync] Link my file, Poolside Afternoon",
+            Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
     // The run never adds an entry, so a scene left out of Whisparr stays out.
     [Fact]
     public async Task ASceneWhisparrHoldsNoEntryForIsLinkedNowhereAndTheRunSaysWhy()

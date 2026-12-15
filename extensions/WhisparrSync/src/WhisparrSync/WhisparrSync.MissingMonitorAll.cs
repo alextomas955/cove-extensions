@@ -82,23 +82,26 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             new MissingBulkEnqueued(
-                EnqueueMissingMonitorAll(
+                await EnqueueMissingMonitorAllAsync(
                     work,
                     new MissingMonitorAllBatch(
-                        entityKind, coveId, Blank(q), Blank(filters), verb)),
+                        entityKind, coveId, Blank(q), Blank(filters), verb),
+                    ct).ConfigureAwait(false),
                 MissingRefusalKind.None));
     }
 
     // Exclusive because one scene can be reached from two entities, a video carrying a studio and
     // its performers at once, so overlapping runs would offer the same scene twice.
-    private string EnqueueMissingMonitorAll(BackgroundWork work, MissingMonitorAllBatch batch)
+    private async Task<string> EnqueueMissingMonitorAllAsync(
+        BackgroundWork work, MissingMonitorAllBatch batch, CancellationToken ct)
     {
-        var (jobs, scopes) = work;
+        var (jobs, scopes, names) = work;
+        var entity = await OneEntityAsync(names, batch.Kind, batch.CoveId, ct).ConfigureAwait(false);
 
         return jobs.Enqueue(
             OwnJobTypePrefix + MissingMonitorAllJob.JobId,
             $"[{Name}] {(batch.Verb == MissingBulkVerb.Monitor ? "Monitor" : "Unmonitor")} "
-                + $"every listed scene, {OneEntity(batch.Kind)}",
+                + $"every listed scene, {entity}",
             (progress, ct) => RunMissingMonitorAllAsync(batch, scopes, progress, ct),
             exclusive: true);
     }

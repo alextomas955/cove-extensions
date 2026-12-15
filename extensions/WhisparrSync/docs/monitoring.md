@@ -165,9 +165,10 @@ a newly registered scene reaches Whisparr's own lists.
 Then the same job does what **Reflect owned** does: it links the files you own to Whisparr's
 entries, the new ones and the ones Whisparr already held.
 
-The work runs in the background. Its progress and its result appear in Cove's job list. The result
-says how many scenes were registered, how many Whisparr already held and how many it refused, then
-gives the linking counts. While it runs, the menu says it started. When it ends, the menu shows the
+The work runs in the background. Its progress and its result appear in Cove's job list, under the
+entity's name, such as **[Whisparr Sync] Add all missing, Vixen**. The result says how many scenes
+were registered, how many Whisparr already held and how many it refused, then gives the linking
+counts. While it runs, the menu says it started. When it ends, the menu shows the
 same result line, and the entity page reads Whisparr again.
 
 ### Reflect owned
@@ -188,9 +189,10 @@ or leaves files out.
 dialog. Press the item to run it again at any time. Monitoring a whole selection runs it too, once
 per entity, inside the selection's own background job.
 
-The work runs in the background. Its progress and its result appear in Cove's job list. While it
-runs, the menu says it started, and when it ends, the menu shows the result line. Whisparr is asked
-to take the files in one scene at a time.
+The work runs in the background. Its progress and its result appear in Cove's job list, under the
+entity's name, such as **[Whisparr Sync] Reflect owned, Vixen**. While it runs, the menu says it
+started, and when it ends, the menu shows the result line. Whisparr is asked to take the files in
+one scene at a time.
 
 Before anything is sent, the run checks the [setup](./settings.md#setup-check) again, because
 Whisparr's settings can change after you press the item. If a check fails, nothing is sent, and the
@@ -316,7 +318,7 @@ already monitors.
 
 What you choose runs as one background job. Its progress and its result for each entity appear in
 Cove's job list, and it ends with Cove's own count of those results. The job list names the row you
-chose and how many entities you selected, such as **[Whisparr Sync] Unmonitor, 12 selected**. An
+chose and how many entities you selected, such as **[Whisparr Sync] Unmonitor, 12 studios**. An
 entity Whisparr now monitors counts as succeeded. An entity Whisparr declined counts as failed, and
 so does one whose answer was larger than the extension reads at once, and so does one whose change
 Whisparr accepted and does not report. An entity passed over for a stated reason counts as skipped:

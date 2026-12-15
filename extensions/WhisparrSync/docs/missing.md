@@ -216,11 +216,11 @@ The keys work without clicking in the grid first.
 
 The bar carries **Monitor** and **Unmonitor**. **Monitor** marks every ticked scene wanted and
 **Unmonitor** stops Whisparr wanting them, each in one background job. Nothing is downloaded. The
-job's progress and its result appear in Cove's job area, and it ends with how many it monitored, how
-many were already monitored and how many Whisparr refused. A scene Whisparr already monitored counts
-as already monitored and is not written again. **Unmonitor** reads the same way, with "unmonitored".
-While it runs, each ticked card shows **Working** in place of its pill. When the job ends, the cards
-show what Whisparr now holds.
+job's progress and its result appear in Cove's job area, under a name such as **[Whisparr Sync]
+Monitor 3 scenes, Vixen**. It ends with how many it monitored, how many were already monitored and
+how many Whisparr refused. A scene Whisparr already monitored counts as already monitored and is not
+written again. **Unmonitor** reads the same way, with "unmonitored". While it runs, each ticked card
+shows **Working** in place of its pill. When the job ends, the cards show what Whisparr now holds.
 
 The bar also carries **Search**. It asks Whisparr to search every indexer for the ticked scenes and
 to download what it finds. Cove asks you to confirm first, and the confirmation names how many
@@ -257,8 +257,9 @@ The run works from the search and the facet values in force, not from the page y
 covers every page of the narrowed list. Your browser sends no list of scenes: Cove works out the same
 set on the server that it drew for you.
 
-It runs in the background, one job, and reports the same three counts a selection's run reports. While
-it runs, every card on screen shows **Working** in place of its pill. When the job ends, the cards
+It runs in the background, one job, named such as **[Whisparr Sync] Monitor every listed scene,
+Vixen**. It reports the same three counts a selection's run reports. While it runs, every card on
+screen shows **Working** in place of its pill. When the job ends, the cards
 show what Whisparr now holds. It needs permission to configure extensions, as each card's own
 **Monitor** does.
 

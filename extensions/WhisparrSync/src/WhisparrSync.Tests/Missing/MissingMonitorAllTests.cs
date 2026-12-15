@@ -154,6 +154,20 @@ public sealed class MissingMonitorAllTests
     }
 
     [Fact]
+    public async Task TheRunIsNamedForItsEntityInCovesJobList()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+
+        Assert.Equal(
+            "[Whisparr Sync] Monitor every listed scene, Studio 1",
+            Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
+    [Fact]
     public async Task APerformerIsOfferedTheRunAsWell()
     {
         await using var host = await HostOverAsync(PagedCatalogue());
