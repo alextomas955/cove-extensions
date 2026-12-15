@@ -291,6 +291,15 @@ test("the cover and the title lead to the address the source named, in a new tab
   expect(links[1]?.textContent).toBe(TITLE);
 });
 
+test("a scene Whisparr holds an entry for offers its Whisparr page in a new tab", () => {
+  const container = mountCard({ whisparrUrl: "http://whisparr:6969/movie/11" });
+
+  const link = within(container).getByRole("link", { name: `Open ${TITLE} in Whisparr` });
+  expect(link.getAttribute("href")).toBe("http://whisparr:6969/movie/11");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noreferrer");
+});
+
 test("a card whose source named no address is not a link", () => {
   const container = mountCard({ sceneUrl: null });
 
