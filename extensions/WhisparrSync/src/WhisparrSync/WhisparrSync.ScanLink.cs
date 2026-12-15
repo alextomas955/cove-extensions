@@ -1,6 +1,8 @@
 using Cove.Core.Interfaces;
+using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 
@@ -18,6 +20,8 @@ public sealed partial class WhisparrSync
     /// logs a throw as the participant failing. Nothing here reaches Whisparr: the run is a job of
     /// its own, exclusive, so it starts once the scan has ended. A run still waiting to start reads
     /// the stored mark when it does, so it covers this scan's files and no second one is enqueued.
+    /// A scan that left no file after the mark enqueues nothing. That check reads as System, as the
+    /// run does, so it sees the files the run would read.
     /// </remarks>
     public override async Task ScanAsync(ScanContext context, CancellationToken ct = default)
     {
@@ -26,7 +30,7 @@ public sealed partial class WhisparrSync
         var services = context.Services;
         var stored = await services.GetRequiredService<OptionsStore>().LoadAsync(ct)
             .ConfigureAwait(false);
-        if (stored.LinkFilesAddedAfterUtc is null)
+        if (stored.LinkFilesAddedAfterUtc is not { } mark)
         {
             return;
         }
@@ -36,6 +40,15 @@ public sealed partial class WhisparrSync
         if (jobs.GetAllJobs().Any(job =>
                 string.Equals(job.Type, type, StringComparison.Ordinal)
                 && job.Status is JobStatus.Pending))
+        {
+            return;
+        }
+
+        var anyAdded = await RunAsSystem.RunInSystemScopeAsync(scopes, async scoped
+                => (await scoped.GetRequiredService<ILibraryCardIdentityPort>()
+                    .FilesAddedAfterAsync(mark, 1, ct).ConfigureAwait(false)).Count > 0)
+            .ConfigureAwait(false);
+        if (!anyAdded)
         {
             return;
         }

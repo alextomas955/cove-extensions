@@ -143,9 +143,9 @@ To link new files as Cove finds them:
 2. In **Sync your library to Whisparr**, turn on **Link new files after each Cove scan**.
 3. Select **Save changes** in the bar at the foot of the page.
 
-After each Cove library scan, Cove now starts a background job named **Link the files a Cove scan
-added**. It links each new file the way **Link my file** links one scene. Follow it with the **Jobs**
-button in Cove's top bar.
+After each Cove library scan that added files, Cove now starts a background job named **Link the
+files a Cove scan added**. It links each new file the way **Link my file** links one scene. Follow
+it with the **Jobs** button in Cove's top bar.
 
 - The job links only files Cove adds after you save the setting. Sync the library once for the files
   you already had.
@@ -155,7 +155,10 @@ button in Cove's top bar.
   identify the scene, press **Link my file** on its **Whisparr** tab, or sync the library.
 - The job adds no scene to Whisparr and downloads nothing.
 - One job links at most 1,000 new files. If a scan added more, the job says _Cove added more files
-  than one run takes. The rest are linked after the next scan._
+  than one run takes. The run after each later scan takes the next ones._
+- If Whisparr's answer about a scene cannot be read, the job stops and says _Whisparr's answer
+  about some scenes could not be read, so the job stopped. The run after the next scan tries their
+  files again._
 - While a [setup check](./settings.md#setup-check) fails, the job sends nothing to Whisparr. It
   tries the same files again after the next scan.
 
