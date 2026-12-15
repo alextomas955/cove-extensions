@@ -215,7 +215,7 @@ public sealed partial class WhisparrSync
     }
 
     // The exclusion is addressed by the exclusion row's own identifier, so the list is read first.
-    // A list naming no exclusion for the scene is the instance stating an absence.
+    // A list naming no exclusion for the scene leaves it in the state asked for, so nothing is sent.
     internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         RemoveSceneExclusionAsync(
             int coveId,
@@ -259,7 +259,7 @@ public sealed partial class WhisparrSync
 
         if (ground.Held.ExclusionId is not { } exclusionId)
         {
-            return ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene);
+            return ActionRefused(SceneRefusalKind.SceneIsNotExcluded);
         }
 
         var removed = await ContainedAsync(

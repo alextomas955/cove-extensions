@@ -228,8 +228,11 @@ list. With **Show Whisparr status** on, each selected card's badge reads **Worki
 ends, then shows the scene's new state. The job list names the row
 you chose and how many scenes you selected, such as **[Whisparr Sync] Search now, 3 selected**.
 
-The entry counts every scene in the selection, and Cove computes the entry's own line from those
-counts:
+When the run ends, the entry's line counts the selection, such as _1 applied, 1 already so, 0
+refused._ A scene already in the state you asked for counts as already so: a scene your Whisparr
+already holds, for Add, and a scene not on its exclusion list, for Remove exclusion.
+
+The entry also counts every scene in the selection by outcome:
 
 - **Succeeded** is a scene the verb was applied to.
 - **Failed** is a scene your Whisparr declined, or one the request did not reach it for.

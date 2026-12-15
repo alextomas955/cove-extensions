@@ -102,6 +102,7 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   whisparrAlreadyHoldsThisScene: null,
   whisparrIsNotMonitoringThisScene: null,
   sceneIsExcluded: null,
+  sceneIsNotExcluded: null,
 };
 
 type VerbRefusalPlace = "sharedNotice" | "add" | "search" | "statusLine" | "theFactsSayIt";
@@ -123,6 +124,7 @@ const PLACE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, VerbRefusalPlace> = {
   whisparrAlreadyHoldsThisScene: "theFactsSayIt",
   whisparrIsNotMonitoringThisScene: "theFactsSayIt",
   sceneIsExcluded: "theFactsSayIt",
+  sceneIsNotExcluded: "theFactsSayIt",
 };
 
 // Held apart from the read's own table: a read that never arrived cannot state a status, and a
@@ -142,6 +144,7 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   whisparrAlreadyHoldsThisScene: null,
   whisparrIsNotMonitoringThisScene: null,
   sceneIsExcluded: null,
+  sceneIsNotExcluded: null,
 };
 
 // Total by type, so a sixth state fails this build. Never search and never the excluding half: a

@@ -332,6 +332,7 @@ const EVERY_REFUSAL: readonly SceneRefusalKind[] = [
   "whisparrAlreadyHoldsThisScene",
   "whisparrIsNotMonitoringThisScene",
   "sceneIsExcluded",
+  "sceneIsNotExcluded",
 ];
 
 describe("every refusal the server can answer reaches somewhere", () => {
@@ -353,6 +354,7 @@ describe("every refusal the server can answer reaches somewhere", () => {
         "whisparrAlreadyHoldsThisScene",
         "whisparrIsNotMonitoringThisScene",
         "sceneIsExcluded",
+        "sceneIsNotExcluded",
       ].includes(kind);
 
       expect(stated, kind).toBe(!theFactsSayIt);
