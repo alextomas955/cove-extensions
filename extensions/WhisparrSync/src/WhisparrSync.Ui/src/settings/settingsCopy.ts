@@ -763,7 +763,7 @@ export const WIDGET_SET_UP = "Whisparr Sync is set up.";
 /**
  * How many downloads Whisparr's queue holds, in Whisparr's own words for its queue.
  *
- * @param count the number Whisparr's own queue badge shows
+ * @param count the number Whisparr's own queue badge shows by default
  */
 export function widgetQueueSentence(count: number): string {
   if (count === 0) return "Queue is empty";

@@ -105,7 +105,8 @@ The widget shows:
 
 - Whether Whisparr Sync is set up. When a setup check fails, it names the first check that failed.
 - How many items Whisparr's download queue holds, in Whisparr's own words, such as **3 queue
-  items** or **Queue is empty**. It counts what Whisparr's own queue badge counts.
+  items** or **Queue is empty**. It counts every item in Whisparr's queue, as Whisparr's queue badge
+  does by default.
 - When the last import reached Cove through the import webhook, or **No import has reached Cove
   yet.**
 
