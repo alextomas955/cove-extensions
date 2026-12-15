@@ -49,7 +49,8 @@ tells Cove each time it imports a file.
 3. Select **Check again**.
 
 When every check passes, the section reads _Every check passed. Whisparr Sync is set up._ A
-**Warning** row blocks nothing. Until every check passes, nothing in Whisparr Sync changes Whisparr.
+**Warning** row blocks nothing. Until every check passes, Whisparr Sync changes nothing in Whisparr
+except the webhook registration in step 3, which is how the webhook check passes.
 [A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
 ## 5. Add your library to Whisparr
@@ -80,14 +81,17 @@ catalogue too, or a performer, see [Monitor a studio or a performer](./monitorin
 ## 7. Download one scene
 
 A studio monitored with **Monitor new releases** has no older scenes to download. To see a download
-now, use a studio Whisparr does not hold yet.
+now, use a studio Whisparr does not hold yet. The library sync in step 5 adds the studio of each
+scene it syncs to Whisparr, so choose a studio none of your synced scenes belong to.
 
-1. Open another studio's page in Cove, and select its **Missing** tab.
-2. Select **Add to Whisparr...**.
-3. Select **Add without monitoring**.
-4. Wait while Whisparr reads the studio's catalogue. The line under the bar says how far it has got.
-5. On a scene card, select **Monitor**.
-6. On the same card, select **Search**.
+1. Open that studio's page in Cove, and select its **Missing** tab.
+2. Check that the tab says _Whisparr does not have this studio yet, so it lists no scenes to compare
+   against your library._ If it shows anything else, open another studio.
+3. Select **Add to Whisparr...**.
+4. Select **Add without monitoring**.
+5. Wait while Whisparr reads the studio's catalogue. The line under the bar says how far it has got.
+6. On a scene card, select **Monitor**.
+7. On the same card, select **Search**.
 
 The card says _Whisparr is searching for this scene. What it downloads appears in Cove after the
 import._ When Whisparr grabs a release, the card shows where it is, such as **Downloading 45%**.
