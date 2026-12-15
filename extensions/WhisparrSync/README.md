@@ -23,7 +23,7 @@ monitors, searches for or excludes it, or gives Whisparr a file Cove holds that 
 Whisparr button in the videos selection bar applies one of those actions, or removes an exclusion,
 to a whole selection of scenes as one background job. With **Link new files after each Cove scan**
 turned on, each Cove library scan also starts a background job that links the files the scan added
-to the scenes Whisparr already holds. So this extension changes your library,
+to scenes Cove has already identified and Whisparr already holds. So this extension changes your library,
 changes what a third party monitors, and has four actions that spend the user's bandwidth and disk.
 Each is separately named. Three of the four act on a single entity or a single scene; the fourth is
 the selection's own search row, which is bounded at 100 scenes in one run while the other selection
