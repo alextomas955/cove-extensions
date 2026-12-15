@@ -46,6 +46,7 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.ReadHeldSceneCardsAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadDownloadsAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadHealthAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadQueueStatusAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReduceExclusionsAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.FindSceneExclusionAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.SetSceneMonitoredAsync)] = WhisparrVerbClass.Act,
