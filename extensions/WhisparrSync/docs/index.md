@@ -60,6 +60,11 @@ It also adds a button to the videos, studios and performers list toolbars:
   cards](./library-status.md) for where the badges cannot appear and what they deliberately leave
   out.
 
+It also offers a **Whisparr** widget for Cove's home dashboard:
+
+- **See at a glance** whether Whisparr Sync is set up, how many items Whisparr's queue holds, and
+  when the last import arrived. See [Whisparr on your dashboard](./settings.md#whisparr-on-your-dashboard).
+
 Read [Monitor a studio or a performer](./monitoring.md) before the first time you press it: the
 wider scope makes Whisparr add and want the back catalogue, and narrowing the scope again does not
 undo it.

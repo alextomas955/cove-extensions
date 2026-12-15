@@ -753,3 +753,38 @@ export const HEALTH_UNREADABLE = "Cove can't read Whisparr's health messages. Tr
 
 /** The link beside a message to the page Whisparr names for it, in Whisparr's word. */
 export const HEALTH_WIKI = "Wiki";
+
+/** The dashboard widget's heading, and the name it is offered under. */
+export const WIDGET_TITLE = "Whisparr";
+
+/** Every setup check passed or only warned. */
+export const WIDGET_SET_UP = "Whisparr Sync is set up.";
+
+/**
+ * How many downloads Whisparr's queue holds, in Whisparr's own words for its queue.
+ *
+ * @param count the number Whisparr's own queue badge shows
+ */
+export function widgetQueueSentence(count: number): string {
+  if (count === 0) return "Queue is empty";
+  if (count === 1) return "1 queue item";
+  return `${groupThousands(count)} queue items`;
+}
+
+/** Whisparr is set up and its queue did not answer. */
+export const WIDGET_QUEUE_UNREADABLE = "Cove can't read Whisparr's queue. Try again shortly.";
+
+/**
+ * When the last import reached Cove.
+ *
+ * @param when how long ago it arrived, as the page words an age
+ */
+export function widgetLastImportSentence(when: string): string {
+  return `Last import: ${when}.`;
+}
+
+/** No import has reached Cove through the webhook. */
+export const WIDGET_NO_IMPORT_YET = "No import has reached Cove yet.";
+
+/** Opens this extension's settings page, where each problem is stated and fixed. */
+export const WIDGET_OPEN_SETTINGS = "Open Whisparr Sync settings";

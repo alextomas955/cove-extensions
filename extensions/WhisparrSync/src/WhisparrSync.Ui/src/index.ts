@@ -31,6 +31,7 @@ import {
 } from "./library/LibraryStatusRow";
 import { WhisparrSceneTab } from "./scene/WhisparrSceneTab";
 import { sceneBatchSelected } from "./batch/whisparrBatchSelected";
+import { WhisparrDashboardWidget } from "./settings/WhisparrDashboardWidget";
 
 /**
  * What the host loader reads off an extension bundle, as the host declares it. Naming what this one
@@ -57,6 +58,7 @@ export default {
     WhisparrStudioLibraryRow,
     WhisparrPerformerLibraryRow,
     WhisparrSceneTab,
+    WhisparrDashboardWidget,
   },
   actionHandlers: {
     whisparrMonitorSelected: monitorSelected,

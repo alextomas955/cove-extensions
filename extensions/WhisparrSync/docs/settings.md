@@ -92,6 +92,28 @@ the same messages Whisparr shows under **System** > **Status**.
 
 Cove reads the messages when the tab opens. When you open the tab again within 30 seconds, it shows the messages it already read. They do not block any action. Fix them in Whisparr.
 
+## Whisparr on your dashboard
+
+The **Whisparr** widget puts three facts on Cove's home dashboard. To add it:
+
+1. On Cove's home page, select **Customize**.
+2. Select **Add Widget**.
+3. Select **Whisparr**.
+4. Select **Done**.
+
+The widget shows:
+
+- Whether Whisparr Sync is set up. When a setup check fails, it names the first check that failed.
+- How many items Whisparr's download queue holds, in Whisparr's own words, such as **3 queue
+  items** or **Queue is empty**. It counts what Whisparr's own queue badge counts.
+- When the last import reached Cove through the import webhook, or **No import has reached Cove
+  yet.**
+
+**Open Whisparr Sync settings** opens this tab, where each problem is stated and fixed. When the
+setup is incomplete, the widget leaves out the queue. When Cove cannot read the queue, it says so.
+It never shows that as an empty queue. The widget changes nothing in Whisparr. A person who cannot
+view videos in Cove is not offered it.
+
 ## Files that did not reach your library
 
 A red block under the setup check lists the files Whisparr imported that Cove did not take in,
