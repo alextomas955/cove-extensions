@@ -23,11 +23,13 @@ internal sealed record MissingPageRequest(
     bool Fresh = false);
 
 // Source is the metadata source the instance identifies scenes by, read once for the operation.
+// PageAddress is where the Open in Whisparr links are built.
 internal sealed record MissingPageContext(
     WhisparrBinding Binding,
     MetadataSource Source,
     ResolvedProvider? Provider,
-    IWhisparrClient Instance);
+    IWhisparrClient Instance,
+    Uri PageAddress);
 
 // The owned scenes and the exclusions are subtracted over the instance's whole catalogue before it
 // is paged, so a page inside the range is full and nothing is fetched to fill one.
@@ -100,7 +102,7 @@ internal sealed class MissingPagePlanner(
             {
                 Download = downloads.GetValueOrDefault(scene.InstanceSceneId),
                 WhisparrUrl = scene.InstanceSceneId > 0
-                    ? WhisparrWebPage.Scene(context.Binding.BaseAddress, scene.InstanceSceneId)
+                    ? WhisparrWebPage.Scene(context.PageAddress, scene.InstanceSceneId)
                     : null,
             }),
         ];

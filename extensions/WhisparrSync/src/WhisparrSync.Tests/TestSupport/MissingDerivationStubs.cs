@@ -111,5 +111,6 @@ internal static class MissingPlanning
             new WhisparrBinding(new Uri(address), "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e"),
             MetadataSource.StashDb,
             withProvider ? new ResolvedProvider("https://stashdb.org/graphql", "a-key", 240) : null,
-            instance);
+            instance,
+            new Uri(address));
 }

@@ -55,7 +55,7 @@ public sealed partial class WhisparrSync
                 kind, present: true, monitored, MonitoringProjector.ScopeIn(kind, monitored, body))
                 with
             {
-                WhisparrUrl = WhisparrWebPage.Entity(target.Binding.BaseAddress, kind, foreignId),
+                WhisparrUrl = WhisparrWebPage.Entity(target.PageAddress, kind, foreignId),
             };
         }
     }

@@ -131,6 +131,7 @@ function section(overrides: {
 
 const STORED_SETTINGS: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
+  webAddress: "",
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,

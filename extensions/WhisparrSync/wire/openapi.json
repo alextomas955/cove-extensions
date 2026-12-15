@@ -5071,13 +5071,20 @@
                 "$ref": "#/components/schemas/UpgradeBehavior"
               }
             ]
+          },
+          "webAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
       "WhisparrSyncSettingsView": {
         "required": [
           "connection",
-          "upgradeBehavior"
+          "upgradeBehavior",
+          "webAddress"
         ],
         "type": "object",
         "properties": {
@@ -5086,6 +5093,9 @@
           },
           "upgradeBehavior": {
             "$ref": "#/components/schemas/UpgradeBehavior"
+          },
+          "webAddress": {
+            "type": "string"
           }
         }
       }

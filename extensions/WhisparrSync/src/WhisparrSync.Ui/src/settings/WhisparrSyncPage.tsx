@@ -83,6 +83,7 @@ export function WhisparrSyncPage() {
         onAddressChange={settings.editAddress}
         onKeyChange={settings.editKey}
         onClearStoredKey={settings.clearStoredKey}
+        onWebAddressChange={settings.editWebAddress}
         onTest={settings.runTest}
       />
 
