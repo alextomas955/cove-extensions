@@ -8,7 +8,7 @@ Whisparr Sync puts one Whisparr button on a studio page and a performer page in 
 ask your Whisparr to monitor that studio or performer, to stop, and to change how much of its
 catalogue the monitor covers.
 
-Connect an instance and pass the setup checks first. See the [Quick start](./quick-start.mdx).
+Connect an instance and pass the setup checks first. See the [Quick start](./quick-start).
 
 ## Monitor a studio
 
@@ -41,8 +41,8 @@ own, after linking the files you do own. A monitored scene downloads when your i
 which spends indexer traffic and disk. Older scenes rarely appear in your indexers' RSS feeds, so
 use [Search all monitored](#search-all-monitored) to look for them. Changing the scope back to
 **Monitor new releases** does not undo it: a scene that is already wanted stays wanted. The
-confirmation states all of this and how many entities the choice covers. Cancelling changes
-nothing.
+confirmation states all of this, and for a selection how many entities the choice covers.
+Cancelling changes nothing.
 
 Neither scope starts a search. Whisparr acquires what it wants on its own schedule.
 
@@ -51,7 +51,7 @@ straight away, as adding one does. The row you choose sets its scope before moni
 on. A date gate the studio already has is kept when you choose **Monitor new releases**.
 
 The same two rows are on the studio's **Missing** tab, under **Add to Whisparr...**, for a studio
-your Whisparr does not hold yet. See [Browse what you do not own](./missing.md).
+your Whisparr does not hold yet. See [Browse what you do not own](./missing).
 
 ## Monitor a performer
 
@@ -75,7 +75,7 @@ deletes nothing, in Cove or in Whisparr. A studio's date gate is left as it is.
 
 To stop acquisition of a back catalogue you already marked wanted, open the entity's **Missing**
 tab and select **Unmonitor all**. See
-[Mark the whole list at once](./missing.md#mark-the-whole-list-at-once).
+[Mark the whole list at once](./missing#mark-the-whole-list-at-once).
 
 ## Change the scope of a studio
 
@@ -141,7 +141,7 @@ reads Whisparr again.
 
 Cove gives each file you already own a second name in a folder it keeps for that entry, inside your
 own library folders, and tells Whisparr the entry lives there. Nothing is copied, nothing of yours
-is renamed, and none of your files move. [Link the files you already own](./linking.md) has what
+is renamed, and none of your files move. [Link the files you already own](./linking) has what
 appears in those folders and what a run tells you.
 
 It hands over only the scenes Whisparr already holds, and never adds one, so the scope you chose
@@ -205,7 +205,7 @@ such as **[Whisparr Sync] Unmonitor, 12 selected**. It ends with Cove's count of
   holding the entry.
 
 With **Show Whisparr status** on, the selected cards read **Working** while the job runs, and the
-badges and count row are read again when it ends.
+badges and count row are read again when it ends. With the badges off, nothing on the page changes.
 
 Cove monitors every entity in the selection first, then links them one at a time. Linking an entity
 waits while Whisparr is still reading its catalogue, so a selection of studios or performers new to
