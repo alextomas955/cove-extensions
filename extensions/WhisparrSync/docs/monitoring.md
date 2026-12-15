@@ -8,7 +8,7 @@ Whisparr Sync puts one Whisparr button on a studio page and a performer page in 
 ask your Whisparr to monitor that studio or performer, to stop, and to change how much of its
 catalogue the monitor covers.
 
-Connect an instance and pass the setup checks first. See the [Settings reference](./settings.md).
+Connect an instance and pass the setup checks first. See the [Quick start](./quick-start.mdx).
 
 ## Monitor a studio
 

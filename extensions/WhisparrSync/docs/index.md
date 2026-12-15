@@ -7,6 +7,8 @@ slug: /
 Whisparr Sync connects Cove to the Whisparr v5 instance you run, so the two agree about what your
 library holds.
 
+To set it up, follow the [Quick start](./quick-start.mdx).
+
 ## What you can do today
 
 Installing this release adds a **Whisparr Sync** tab under Settings → Extensions. From it you can:
@@ -102,6 +104,8 @@ below, so on an older Cove this extension is not offered to you in the first pla
 
 ## In this section
 
+- [Quick start](./quick-start.mdx) - install, connect Whisparr, add your library, monitor a studio
+  and see a download arrive in Cove.
 - [Monitor a studio or a performer](./monitoring.md) - the button, the two scopes and what each
   costs, and the same actions in bulk.
 - [Link the files you already own](./linking.md) - what Cove creates in your library folders, what
