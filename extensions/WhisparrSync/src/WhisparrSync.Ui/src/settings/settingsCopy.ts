@@ -404,7 +404,7 @@ export const CONNECT_WEB_ADDRESS = "Whisparr web address";
 
 /** What the web address is for, and what leaving it blank does. */
 export const CONNECT_WEB_ADDRESS_HELPER =
-  "Where your browser opens Whisparr, for the Open in Whisparr links. Leave blank to use the Whisparr address.";
+  "Where your browser opens Whisparr, for the Open in Whisparr links. Include http:// or https://. Leave blank to use the Whisparr address.";
 
 /** The control that drops the stored key at the next save. */
 export const CONNECT_CLEAR_STORED_KEY = "Clear stored key";
