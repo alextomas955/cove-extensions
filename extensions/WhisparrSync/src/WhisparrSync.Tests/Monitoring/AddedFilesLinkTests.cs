@@ -23,11 +23,21 @@ public sealed class AddedFilesLinkTests
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData(false, 0)]
-    [InlineData(true, 1)]
-    public async Task ScansEnqueueOneRunOnlyWhileTheSettingIsOn(bool on, int enqueued)
+    [InlineData(false, true, 0)]
+    [InlineData(true, false, 0)]
+    [InlineData(true, true, 1)]
+    public async Task ScansEnqueueOneRunOnlyWhileTheSettingIsOnAndAFileFollowsTheMark(
+        bool on, bool fileAfterMark, int enqueued)
     {
         await using var host = await LinkingHost();
+        var scene = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneAfter);
+        await host.SeedSceneFileAsync(
+            scene,
+            CoveRoot + "/vixen",
+            fileAfterMark
+                ? new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc)
+                : new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         if (on)
         {
             await MarkAsync(host, Mark);
@@ -65,12 +75,44 @@ public sealed class AddedFilesLinkTests
             (await host.Options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
     }
 
-    [Fact]
-    public async Task ARunStopsAtItsPageLimitAndTheMarkStaysAtTheLastPageItRead()
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync))]
+    [InlineData(nameof(IWhisparrClient.MoveEntityFolderAsync))]
+    public async Task AnAnswerThatCouldNotBeReadStopsTheRunAndLeavesTheMark(string failing)
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(failing, RecordingWhisparrClient.Json(500, "{}"));
+        var scene = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneAfter);
+        await host.SeedSceneFileAsync(
+            scene, CoveRoot + "/vixen", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        await MarkAsync(host, Mark);
+
+        var line = await RunAsync(host);
+
+        Assert.EndsWith(
+            " 1 refused. Whisparr's answer about some scenes could not be read, so the job "
+                + "stopped. The run after the next scan tries their files again.",
+            line);
+        Assert.Equal(Mark, (await host.Options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+    }
+
+    [Theory]
+    [InlineData(
+        10,
+        "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
+            + "handed to Whisparr.")]
+    [InlineData(
+        11,
+        "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
+            + "handed to Whisparr. Cove added more files than one run takes. The run after each "
+            + "later scan takes the next ones.")]
+    public async Task ARunStopsAtItsPageLimitAndTheMarkStaysAtTheLastPageItRead(
+        int files, string expected)
     {
         await using var host = await LinkingHost();
         host.Extension.AddedFilesPageSize = 1;
-        for (var minute = 1; minute <= 11; minute++)
+        for (var minute = 1; minute <= files; minute++)
         {
             var scene = await host.SeedSceneUnderIdentifiedStudioAsync(null, null);
             await host.SeedSceneFileAsync(
@@ -83,11 +125,7 @@ public sealed class AddedFilesLinkTests
 
         var line = await RunAsync(host);
 
-        Assert.Equal(
-            "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
-                + "handed to Whisparr. Cove added more files than one run takes. The rest are linked "
-                + "after the next scan.",
-            line);
+        Assert.Equal(expected, line);
         Assert.Equal(
             new DateTimeOffset(2026, 3, 1, 0, 10, 0, TimeSpan.Zero),
             (await host.Options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);

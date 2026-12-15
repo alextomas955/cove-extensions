@@ -92,15 +92,14 @@ public sealed partial class WhisparrSync
             return;
         }
 
-        var (run, moreLeft) = await ReflectOwnedJob.RunAddedFilesAsync(
+        var (run, left) = await ReflectOwnedJob.RunAddedFilesAsync(
                 scopes, LinkAimAsync, AddedFilesPageSize, ct)
             .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
         var summary = ReflectOwnedJob.SummaryOf(run);
-        progress.SetSummary(
-            moreLeft ? summary + " " + ReflectOwnedJob.MoreAddedFilesLeftSentence : summary);
+        progress.SetSummary(left is null ? summary : summary + " " + left);
         ct.ThrowIfCancellationRequested();
     }
 

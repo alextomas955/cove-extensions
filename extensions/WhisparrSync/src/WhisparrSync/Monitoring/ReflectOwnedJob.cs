@@ -43,7 +43,14 @@ public static class ReflectOwnedJob
     public const string AddedFilesJobId = "link-added-files";
 
     internal const string MoreAddedFilesLeftSentence =
-        "Cove added more files than one run takes. The rest are linked after the next scan.";
+        "Cove added more files than one run takes. The run after each later scan takes the next "
+        + "ones.";
+
+    // Names no scene: the line is durable. The mark stays before the page, so the files are not
+    // lost to a Whisparr that did not answer.
+    internal const string AddedFilesUnreadSentence =
+        "Whisparr's answer about some scenes could not be read, so the job stopped. The run after "
+        + "the next scan tries their files again.";
 
     // Names no file, folder or site: the line is durable and must not grow with the library.
     internal const string LeftUnderAnotherRootSentence =
@@ -169,8 +176,8 @@ public static class ReflectOwnedJob
                 }
 
                 anyScene = true;
-                tally.Add(await HandOverAsync(aimed, scenes, folder, remoteId, ct)
-                    .ConfigureAwait(false));
+                tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                    .ConfigureAwait(false)).Run);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -220,8 +227,8 @@ public static class ReflectOwnedJob
                 aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
             try
             {
-                tally.Add(await HandOverAsync(aimed, scenes, folder, remoteId, ct)
-                    .ConfigureAwait(false));
+                tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                    .ConfigureAwait(false)).Run);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -234,10 +241,12 @@ public static class ReflectOwnedJob
 
     // Runs as System for the reason an entity's run does. Each scene whose file Cove added after the
     // stored mark goes through the hand-over one scene's run gives it. The mark moves after each
-    // page, so a stop or a failure keeps what was linked and the next run starts after it. A save
-    // that turned the setting off while the run went is not undone: the mark only moves where one
-    // is stored. MoreLeft is a run that reached its page limit with files still after the mark.
-    internal static Task<(ReflectOwnedRun Run, bool MoreLeft)> RunAddedFilesAsync(
+    // page Whisparr answered for in full, so a stop keeps what was linked and the next run starts
+    // after it. A page with an answer that could not be read stops the run with the mark before
+    // it, so the next run tries those files again. A save that turned the setting off while the
+    // run went is not undone: the mark only moves where one is stored. Left is the sentence that
+    // says why files after the mark remain, null where none do.
+    internal static Task<(ReflectOwnedRun Run, string? Left)> RunAddedFilesAsync(
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
         int pageSize,
@@ -253,57 +262,74 @@ public static class ReflectOwnedJob
                     is not { } after
                 || await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
             {
-                return (Untaken, false);
+                return (Untaken, null);
             }
 
             var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
                 .ReadAsync(ct).ConfigureAwait(false);
             if (instanceRoots is null)
             {
-                return (RootsUnread, false);
+                return (RootsUnread, null);
             }
 
-            var cards = services.GetRequiredService<ILibraryCardIdentityPort>();
             var tally = new LinkTally();
             var scenes = new SceneTreeLinking(
                 aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
-            var anyUnidentified = false;
 
             try
             {
-                for (var page = 0; page < AddedFilePagesPerRun; page++)
-                {
-                    var added = await cards.FilesAddedAfterAsync(after, pageSize, ct)
-                        .ConfigureAwait(false);
-                    if (added.Count == 0)
-                    {
-                        return (Total(), false);
-                    }
+                var left = await LinkAddedPagesAsync(services, aimed, scenes, tally, after, pageSize, ct)
+                    .ConfigureAwait(false);
 
-                    anyUnidentified |= !await HandOverPageAsync(cards, aimed, scenes, tally, added, ct)
-                        .ConfigureAwait(false);
-
-                    after = added[^1].AddedAtUtc;
-                    await AdvanceMarkAsync(options, after, ct).ConfigureAwait(false);
-
-                    if (added.Count < pageSize)
-                    {
-                        return (Total(), false);
-                    }
-                }
+                return (tally.Total, left);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                return (Total() with { Outcome = ReflectOwnedRunOutcome.Cancelled }, false);
+                return (tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled }, null);
             }
-
-            return (Total(), true);
-
-            ReflectOwnedRun Total() => tally.Total with { NoIdentifiedScene = anyUnidentified };
         });
     }
 
-    // Whether every video the page names carries an identifier Whisparr can be asked about.
+    private static async Task<string?> LinkAddedPagesAsync(
+        IServiceProvider services,
+        EntityLinkAiming aimed,
+        SceneTreeLinking scenes,
+        LinkTally tally,
+        DateTimeOffset after,
+        int pageSize,
+        CancellationToken ct)
+    {
+        var cards = services.GetRequiredService<ILibraryCardIdentityPort>();
+        var options = services.GetRequiredService<OptionsWriting>();
+
+        for (var page = 0; page < AddedFilePagesPerRun; page++)
+        {
+            var added = await cards.FilesAddedAfterAsync(after, pageSize, ct).ConfigureAwait(false);
+            if (added.Count == 0)
+            {
+                return null;
+            }
+
+            if (await HandOverPageAsync(cards, aimed, scenes, tally, added, ct).ConfigureAwait(false))
+            {
+                return AddedFilesUnreadSentence;
+            }
+
+            after = added[^1].AddedAtUtc;
+            await AdvanceMarkAsync(options, after, ct).ConfigureAwait(false);
+
+            if (added.Count < pageSize)
+            {
+                return null;
+            }
+        }
+
+        return (await cards.FilesAddedAfterAsync(after, 1, ct).ConfigureAwait(false)).Count > 0
+            ? MoreAddedFilesLeftSentence
+            : null;
+    }
+
+    // Whether any scene's hand-over stopped on an answer that could not be read.
     private static async Task<bool> HandOverPageAsync(
         ILibraryCardIdentityPort cards,
         EntityLinkAiming aimed,
@@ -317,17 +343,25 @@ public static class ReflectOwnedJob
             .Select(file => file.VideoId!.Value)
             .Distinct()];
         var identified = await cards.ResolveAsync(videos, aimed.Source, ct).ConfigureAwait(false);
+        if (identified.Count < videos.Length)
+        {
+            tally.Add(Untaken with { NoIdentifiedScene = true });
+        }
+
+        var anyUnread = false;
 
         foreach (var scene in identified)
         {
             if (await cards.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false) is { } folder)
             {
-                tally.Add(await HandOverAsync(aimed, scenes, folder, scene.RemoteId, ct)
-                    .ConfigureAwait(false));
+                var (run, unread) = await HandOverAsync(aimed, scenes, folder, scene.RemoteId, ct)
+                    .ConfigureAwait(false);
+                tally.Add(run);
+                anyUnread |= unread;
             }
         }
 
-        return identified.Count == videos.Length;
+        return anyUnread;
     }
 
     private static async Task AdvanceMarkAsync(
@@ -344,7 +378,9 @@ public static class ReflectOwnedJob
     internal const int AddedFilePagesPerRun = 10;
 
     // What one scene's hand-over adds to the run beyond what the tree linking tallies itself.
-    private static async Task<ReflectOwnedRun> HandOverAsync(
+    // Unread is a hand-over that stopped because Whisparr's answer about the entry, or about the
+    // move, could not be read, which a later try may get past. A refusal Whisparr stated is not.
+    private static async Task<(ReflectOwnedRun Run, bool Unread)> HandOverAsync(
         EntityLinkAiming aimed,
         SceneTreeLinking scenes,
         string folder,
@@ -354,29 +390,33 @@ public static class ReflectOwnedJob
         var held = await aimed.ReadHeld(remoteId, ct).ConfigureAwait(false);
         if (held.State is MissingSceneState.NotAdded)
         {
-            return Untaken with { ScenesWithoutAnEntry = 1 };
+            return (Untaken with { ScenesWithoutAnEntry = 1 }, false);
         }
 
         if (held.InstanceId is not { } entityId)
         {
-            return Untaken with { FoldersRefused = 1 };
+            return (
+                Untaken with { FoldersRefused = 1 },
+                held.State is MissingSceneState.StatusUnknown);
         }
 
         var placed = await scenes.PlaceAsync(folder, remoteId, ct).ConfigureAwait(false);
         if (placed.Addressed is not { } addressed)
         {
-            return Untaken;
+            return (Untaken, false);
         }
 
         var relocated = await aimed.Relocate(held, placed.Placement, ct).ConfigureAwait(false);
         if (relocated.Act is not (RelocationAct.AlreadyThere or RelocationAct.Moved))
         {
-            return Untaken with { FoldersRefused = 1 };
+            return (
+                Untaken with { FoldersRefused = 1 },
+                relocated is { Act: RelocationAct.Declined, Answer: null or { StatusCode: >= 500 } });
         }
 
         await scenes.AttachInTreeAsync(addressed, entityId, ct).ConfigureAwait(false);
 
-        return Untaken;
+        return (Untaken, false);
     }
 
     // Counts, never a list of folders: the line must not grow with the entity, and it would put
