@@ -320,8 +320,7 @@ internal sealed class ImportCore(
 
         if (cause is { } recorded)
         {
-            await RecordAsync(reading.RefusalRoot, candidate.ReportedPath, recorded, ct)
-                .ConfigureAwait(false);
+            await RecordAsync(reading.RefusalRoot, candidate, recorded, ct).ConfigureAwait(false);
         }
 
         return outcome;
@@ -329,7 +328,7 @@ internal sealed class ImportCore(
 
     private async Task RecordAsync(
         string root,
-        string path,
+        ImportCandidate candidate,
         ImportRefusalCause cause,
         CancellationToken ct)
         => await writing.Gate.MutateAsync(
@@ -337,8 +336,25 @@ internal sealed class ImportCore(
             stored => WithRefusals(
                 stored,
                 ImportRefusalProjector.Refuse(
-                    stored.InstanceSettings.ImportRefusals, root, path, cause)),
+                    stored.InstanceSettings.ImportRefusals,
+                    root,
+                    candidate.ReportedPath,
+                    cause,
+                    KeptDeliveryOf(candidate))),
             ct).ConfigureAwait(false);
+
+    // Null where the path or the identifier is past its stored bound: run again from a shortened
+    // value, the import would look for a different file or scene.
+    private static ImportRefusalDelivery? KeptDeliveryOf(ImportCandidate candidate)
+        => candidate.ReportedPath.Length > ImportRefusalEntry.PathMaxLength
+            || candidate.RemoteId?.Length > ImportRefusalDelivery.RemoteIdMaxLength
+                ? null
+                : new ImportRefusalDelivery
+                {
+                    Source = candidate.Source,
+                    RemoteId = candidate.RemoteId,
+                    ReportedSize = candidate.ReportedSize,
+                };
 
     // A file that is now taken, by an import or because it was already there.
     private async Task ClearAsync(

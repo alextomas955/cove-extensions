@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Options;
 
@@ -196,6 +197,30 @@ public sealed record ImportRefusalEntry
     }
 
     public ImportRefusalCause Cause { get; init; }
+
+    /// <summary>What the refused delivery handed the import, so the import can run again.</summary>
+    /// <remarks>
+    /// Null for an entry stored before deliveries were kept, and for a delivery whose path or
+    /// identifier did not fit its bound. Such an entry cannot be run again.
+    /// </remarks>
+    public ImportRefusalDelivery? Delivery { get; init; }
+}
+
+/// <summary>The members of one delivery the import reads, besides its path.</summary>
+/// <remarks>
+/// A null source, identifier or size is what the delivery carried, not an absence of the record.
+/// </remarks>
+public sealed record ImportRefusalDelivery
+{
+    /// <summary>The longest identifier kept. A longer one is not kept at all.</summary>
+    /// <remarks>A shortened identifier would name a different scene.</remarks>
+    public const int RemoteIdMaxLength = 128;
+
+    public MetadataSource? Source { get; init; }
+
+    public string? RemoteId { get; init; }
+
+    public long? ReportedSize { get; init; }
 }
 
 /// <summary>One Whisparr root's refusals since that root's last successful import.</summary>
