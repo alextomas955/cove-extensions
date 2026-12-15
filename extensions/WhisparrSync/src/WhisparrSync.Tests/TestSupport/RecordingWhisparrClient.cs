@@ -443,6 +443,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     public Task<WhisparrResponse> ReadHealthAsync(CancellationToken ct)
         => Record(nameof(ReadHealthAsync), null, null);
 
+    public Task<WhisparrResponse> ReadQueueStatusAsync(CancellationToken ct)
+        => Record(nameof(ReadQueueStatusAsync), null, null);
+
     public Task<WhisparrResponse> TrackStudioCatalogueAsync(
         string foreignId, AddDefaults defaults, CancellationToken ct)
         => RecordActing(Call(nameof(TrackStudioCatalogueAsync)) with

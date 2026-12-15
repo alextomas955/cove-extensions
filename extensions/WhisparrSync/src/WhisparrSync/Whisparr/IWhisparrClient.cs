@@ -366,6 +366,9 @@ public interface IWhisparrClient
     /// <summary>Reads the instance's own health check messages.</summary>
     Task<WhisparrResponse> ReadHealthAsync(CancellationToken ct);
 
+    /// <summary>Reads the instance's queue counts, one object however long the queue is.</summary>
+    Task<WhisparrResponse> ReadQueueStatusAsync(CancellationToken ct);
+
     /// <summary>The scenes the instance lists under <paramref name="foreignId"/>.</summary>
     /// <remarks>
     /// This is the catalogue the missing surface is composed from, so the metadata source is asked for

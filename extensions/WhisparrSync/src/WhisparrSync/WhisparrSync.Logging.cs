@@ -278,6 +278,14 @@ internal static partial class WhisparrSyncLog
         string host);
 
     [LoggerMessage(
+        EventId = 2147, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the queue status read from Whisparr at {Host} was contained ({Failure}); no queue count is shown")]
+    internal static partial void QueueStatusReadContained(
+        ILogger logger,
+        string failure,
+        string host);
+
+    [LoggerMessage(
         EventId = 2143, Level = LogLevel.Information,
         Message = "[WhisparrSync] Reflect owned for one {Kind} ended: {Linked} linked, {FilesAttached} recorded by Whisparr, {FilesRefused} not recorded, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
     internal static partial void ReflectOwnedEnded(

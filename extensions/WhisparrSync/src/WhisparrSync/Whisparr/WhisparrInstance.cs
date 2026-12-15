@@ -48,6 +48,9 @@ internal sealed partial class WhisparrInstance(
     public Task<WhisparrResponse> ReadHealthAsync(CancellationToken ct)
         => GeneratedReadAsync(api => api.Api<WhisparrApi.IHealthApi>().GetHealthAsync(ct));
 
+    public Task<WhisparrResponse> ReadQueueStatusAsync(CancellationToken ct)
+        => GeneratedReadAsync(api => api.Api<WhisparrApi.IQueueStatusApi>().GetQueueStatusAsync(ct));
+
     public Task<WhisparrResponse> ReadHistoryAsync(int page, int pageSize, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
