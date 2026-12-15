@@ -133,6 +133,32 @@ test("only a file listed with its delivery offers Try again", () => {
   expect(within(older).queryByRole("button", { name: IMPORT_TRY_AGAIN })).toBeNull();
 });
 
+test("while one file runs again, no file offers Try again", () => {
+  render(
+    createElement(ImportBanner, {
+      read: ANSWERED,
+      view: viewOf({
+        root: "/whisparr-media",
+        countSinceLastSuccess: 2,
+        newestPaths: [
+          { path: "/whisparr-media/a.mp4", cause: "notFoundUnderAnyRoot", canRetry: true },
+          { path: "/whisparr-media/b.mp4", cause: "notFoundUnderAnyRoot", canRetry: true },
+        ],
+      }),
+      now: NOW_MS,
+      onDismiss: () => undefined,
+      dismissing: false,
+      onRetry: () => undefined,
+      retrying: { root: "/whisparr-media", path: "/whisparr-media/a.mp4" },
+      refusedAgain: null,
+    }),
+  );
+
+  const buttons = screen.getAllByRole("button", { name: IMPORT_TRY_AGAIN });
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) expect(button).toHaveProperty("disabled", true);
+});
+
 test("the count is the stored integer rather than the number of paths listed", () => {
   const view = show(ANSWERED, viewOf(lineFor("/whisparr-media", 412, 3)));
 
