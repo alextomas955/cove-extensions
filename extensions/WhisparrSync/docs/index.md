@@ -110,6 +110,8 @@ below, so on an older Cove this extension is not offered to you in the first pla
   control you expected may be absent.
 - [Show Whisparr status on library cards](./library-status.md) - the toolbar button, the badge on
   each card, what one press costs, and where no badge can appear.
+- [Troubleshooting](./troubleshooting.md) - what each message means when something does not work, and
+  the fix.
 - [Settings reference](./settings.md) - every setting on the tab, its default and its valid values.
 - [Changelog](./changelog.mdx) - user-facing changes, newest first.
 
