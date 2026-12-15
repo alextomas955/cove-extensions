@@ -221,9 +221,9 @@ public sealed class SceneBatchJobTests
     }
 
     // The removing route names the exclusion row's own identifier, not the scene's. A scene the list
-    // does not name is answered as the single-scene route answers it, with nothing sent.
+    // does not name is already in the state asked for, so it is counted apart from a refusal.
     [Fact]
-    public async Task RemovingExclusionsTakesEachListedSceneOffByItsRowAndRefusesAnUnlistedOne()
+    public async Task RemovingExclusionsTakesEachListedSceneOffByItsRowAndCountsAnUnlistedOneAsAlreadySo()
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
@@ -240,12 +240,12 @@ public sealed class SceneBatchJobTests
         var sent = Assert.Single(host.Client.Acting);
         Assert.Equal(nameof(IWhisparrClient.RemoveSceneExclusionAsync), sent.Verb);
         Assert.Equal(57, sent.EntityId);
-        Assert.Equal("1 applied, 0 already so, 1 refused.", progress.Summaries[^1]);
+        Assert.Equal("1 applied, 1 already so, 0 refused.", progress.Summaries[^1]);
         Assert.Equal(
             new ReportedUnit(
                 notExcluded.ToString(CultureInfo.InvariantCulture),
                 JobUnitOutcome.Skipped,
-                nameof(SceneRefusalKind.WhisparrHasNoEntryForScene),
+                nameof(SceneRefusalKind.SceneIsNotExcluded),
                 Disposed: true),
             Assert.Single(
                 progress.Units,
