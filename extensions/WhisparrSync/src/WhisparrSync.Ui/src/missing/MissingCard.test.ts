@@ -249,6 +249,18 @@ test("a refused press states the reason beneath the verbs, in the tone the reaso
   expect(stated.className).toContain("text-secondary");
 });
 
+test("a refusal that names the settings path links to the settings page", () => {
+  const container = mountCard({}, { action: { ...AT_REST, refusal: "noAgreedRootForThisEntity" } });
+
+  const link = within(container).getByRole("link", {
+    name: "Settings → Extensions → Whisparr Sync",
+  });
+  expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
+  expect(link.parentElement?.textContent).toBe(
+    'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.',
+  );
+});
+
 test("a search Whisparr took is confirmed beneath the verbs", () => {
   const container = mountCard({}, { action: { ...AT_REST, searchSent: true } });
 

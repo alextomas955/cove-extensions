@@ -17,7 +17,8 @@ what to change. A warning names a setting you may want to change, and blocks not
 **While a check fails, every action that changes Whisparr is unavailable.** This includes
 monitoring, **Reflect owned**, **Search all monitored**, **Add all missing**, the scene tab and
 Missing tab controls, the selection bar rows and **Sync library to Whisparr**. Each one states the
-first check that failed. These stay available:
+first check that failed. Outside this tab, the path Settings → Extensions → Whisparr Sync in that
+message is a link to this tab. These stay available:
 
 - Everything that only reads, such as the card badges, the Missing tab list and the scene tab's
   state.

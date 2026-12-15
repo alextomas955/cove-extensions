@@ -386,6 +386,11 @@ test("a failed setup check disables every row and states the reason beneath them
     expect(row.getAttribute("title"), row.textContent).toContain(reason);
   }
   expect(screen.getByRole("status").textContent).toBe(reason);
+  expect(
+    within(screen.getByRole("status"))
+      .getByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
+      .getAttribute("href"),
+  ).toBe("/settings/whisparr-sync");
 
   await user.click(rows[0]);
   expect(posted()).toEqual([]);
