@@ -156,9 +156,11 @@ export const ACTION_SEARCH_ALL_MONITORED = "Search all monitored";
 /** Why a control is unavailable while the last thing asked for is still on its way. */
 export const WAITING_FOR_WHISPARR = "Waiting for Whisparr to answer the last thing you asked for.";
 
+/** Where the settings page sits in Cove's menus. A sentence outside that page draws it as a link. */
+export const SETTINGS_PATH = "Settings → Extensions → Whisparr Sync";
+
 /** Nothing is connected, said on a page that is not the settings page. */
-export const NO_INSTANCE_CONNECTED =
-  "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.";
+export const NO_INSTANCE_CONNECTED = `No Whisparr instance is connected. Connect one under ${SETTINGS_PATH}.`;
 
 /**
  * The account that asked holds no read over the entity, so nothing was sent for it.
@@ -216,8 +218,7 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
   "Whisparr has no root folder. Add one there and try again.";
 
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
-export const NO_AGREED_ROOT_FOR_THIS_ENTITY =
-  'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.';
+export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove doesn't know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in ${SETTINGS_PATH}.`;
 
 /** The instance was asked and no whole answer arrived. */
 export const COULD_NOT_REACH_WHISPARR = "Couldn't reach Whisparr. Check that it is running.";
@@ -875,9 +876,8 @@ export const SETUP_CHECK_AGAIN_FAILED =
  */
 export function setupIncompleteReason(kind: SetupCheckKind | undefined): string {
   const failed = kind === undefined ? "" : ` This check failed: ${SETUP_CHECK_NAME[kind]}.`;
-  return `Whisparr Sync is not set up.${failed} Settings → Extensions → Whisparr Sync says what to change.`;
+  return `Whisparr Sync is not set up.${failed} ${SETTINGS_PATH} says what to change.`;
 }
 
 /** Why the server refused a run: a setup check failed when it was asked. */
-export const SETUP_INCOMPLETE_REFUSED =
-  "Whisparr Sync is not set up, so nothing was sent to Whisparr. Settings → Extensions → Whisparr Sync says what to change.";
+export const SETUP_INCOMPLETE_REFUSED = `Whisparr Sync is not set up, so nothing was sent to Whisparr. ${SETTINGS_PATH} says what to change.`;

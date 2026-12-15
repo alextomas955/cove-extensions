@@ -17,6 +17,7 @@ import { Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
+import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import {
@@ -181,7 +182,9 @@ export function MissingCard({
         )}
         {line === null ? null : (
           <p className="mt-1">
-            <StatusText kind={line.kind}>{line.sentence}</StatusText>
+            <StatusText kind={line.kind}>
+              <SettingsPathSentence sentence={line.sentence} />
+            </StatusText>
           </p>
         )}
       </div>
