@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { answerSetup, setupFailing } from "../common/lib/testSetup";
+import { SETUP_READY, answerSetup, setupFailing } from "../common/lib/testSetup";
 import type { SetupCheckView, WhisparrActivityView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -71,6 +71,50 @@ test("an instance not set up names the failed check and no queue", async () => {
     "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
     "No import has reached Cove yet.",
   ]);
+});
+
+test("an instance whose webhook check failed still states the queue it read", async () => {
+  mount(
+    { queueCount: 3, lastImportAtUtc: null },
+    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  );
+
+  expect(await lines("3 queue items")).toEqual([
+    "Whisparr Sync is not set up. This check failed: Import webhook. Settings → Extensions → Whisparr Sync says what to change.",
+    "3 queue items",
+    "No import has reached Cove yet.",
+  ]);
+});
+
+test("a failed read while the setup is incomplete adds no queue line", async () => {
+  mount(() => jsonResponse({}, 500), NOT_CONNECTED);
+
+  await screen.findByText((text) => text.startsWith("Whisparr Sync is not set up."));
+  await act(() => Promise.resolve());
+
+  expect(callsTo("GET", "activity")).toHaveLength(1);
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+});
+
+test("a queue not read while Whisparr was unreachable is read again once the setup passes", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    mount(
+      { queueCount: null, lastImportAtUtc: null },
+      setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
+    );
+    await screen.findByText("No import has reached Cove yet.");
+
+    answerSetup(SETUP_READY);
+    onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    await screen.findByText("Whisparr Sync is set up.");
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(await screen.findByText("3 queue items")).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test.each([

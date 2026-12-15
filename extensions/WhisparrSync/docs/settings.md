@@ -110,9 +110,10 @@ The widget shows:
 - When the last import reached Cove through the import webhook, or **No import has reached Cove
   yet.**
 
-**Open Whisparr Sync settings** opens this tab, where each problem is stated and fixed. When the
-setup is incomplete, the widget leaves out the queue. When Cove cannot read the queue, it says so.
-It never shows that as an empty queue. The widget changes nothing in Whisparr. A person who cannot
+**Open Whisparr Sync settings** opens this tab, where each problem is stated and fixed. When Cove
+cannot read the queue and a setup check fails, the widget leaves out the queue. When Cove cannot
+read the queue and every check passes, it says so and reads the queue again. It never shows an
+unread queue as an empty queue. The widget changes nothing in Whisparr. A person who cannot
 view videos in Cove is not offered it.
 
 ## Files that did not reach your library
