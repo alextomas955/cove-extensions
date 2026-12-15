@@ -25,6 +25,7 @@ import {
   RUN_FINISHED,
   RUN_STARTED,
   SCENE_ADD,
+  SCENE_COULD_NOT_REACH_WHISPARR,
   SCENE_EXCLUDE,
   SCENE_FILE_NOT_IN_WHISPARR,
   SCENE_IS_ALREADY_IN_WHISPARR,
@@ -37,7 +38,6 @@ import {
   severalLinksFromTheInstanceSource,
   UNMONITOR_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
-  WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
 
 const CALLER_MAY_NOT_REACH_THIS_SCENE = callerMayNotReach("scene");
@@ -93,7 +93,7 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   callerMayNotReachThisScene: null,
   noIdentityInThisNamespace: null,
   severalIdentitiesInThisNamespace: null,
-  didNotReachWhisparr: WHISPARR_STATUS_COULD_NOT_BE_READ,
+  didNotReachWhisparr: SCENE_COULD_NOT_REACH_WHISPARR,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: null,
   instanceOffersNoRootFolder: null,
