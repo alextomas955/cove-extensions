@@ -5,7 +5,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
-import { whisparrSyncGetActivityOptions } from "../wire";
+import { whisparrSyncGetActivityOptions, type WhisparrActivityView } from "../wire";
+import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
 import { describeInstant } from "./relativeTimeLogic";
 import { useNow } from "./useNow";
@@ -27,7 +28,15 @@ export function WhisparrDashboardWidget({
   onNavigate,
 }: Readonly<{ onNavigate: (route: typeof SETTINGS_ROUTE) => void }>) {
   const setupReason = useSetupReadiness();
-  const activity = useQuery(whisparrSyncGetActivityOptions());
+  // An unread queue is shown only once every setup check passes, so only then is it read again.
+  const reconnectPoll = useReconnectPoll<WhisparrActivityView>(
+    (state) =>
+      setupReason === null && (state.status === "error" || state.data?.queueCount === null),
+  );
+  const activity = useQuery({
+    ...whisparrSyncGetActivityOptions(),
+    refetchInterval: reconnectPoll,
+  });
   const now = useNow();
   const view = activity.data;
 
@@ -44,7 +53,7 @@ export function WhisparrDashboardWidget({
         : widgetLastImportSentence(
             describeInstant(view.lastImportAtUtc, now) ?? view.lastImportAtUtc,
           );
-  } else if (activity.isError) {
+  } else if (activity.isError && setupReason === null) {
     queue = WIDGET_QUEUE_UNREADABLE;
   }
 
