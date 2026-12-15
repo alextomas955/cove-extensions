@@ -14,6 +14,7 @@ import {
   RUN_FINISHED,
   RUN_STARTED,
   SCENE_ADD,
+  SCENE_COULD_NOT_REACH_WHISPARR,
   SCENE_EXCLUDE,
   SCENE_IS_ALREADY_IN_WHISPARR,
   SCENE_IS_ON_THE_EXCLUSION_LIST,
@@ -24,7 +25,6 @@ import {
   SCENE_SEARCH_NEEDS_AN_ENTRY,
   UNMONITOR_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
-  WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
 import {
   deriveFileLink,
@@ -293,7 +293,7 @@ describe("the control set covers the vocabulary and fills at most one control", 
 describe("what a read's own refusal states", () => {
   it("states the read sentence for a refusal a read can answer, over all four surfaces", () => {
     expect(sceneReadRefusal("didNotReachWhisparr", null)).toEqual({
-      sentence: WHISPARR_STATUS_COULD_NOT_BE_READ,
+      sentence: SCENE_COULD_NOT_REACH_WHISPARR,
       affectedControls: 4,
     });
   });
