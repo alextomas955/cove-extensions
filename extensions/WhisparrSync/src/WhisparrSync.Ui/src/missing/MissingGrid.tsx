@@ -174,7 +174,7 @@ function StatedReason({
       </p>
       {add.refusal === null ? null : (
         <p role="status" aria-live="polite" className="text-xs text-red-400">
-          {add.refusal}
+          <SettingsPathSentence sentence={add.refusal} />
         </p>
       )}
       <div className="flex items-center gap-2">

@@ -156,7 +156,8 @@ library, then select **Check again** under **Setup checks**.
 
 Until a folder has a path, adding a studio, performer or scene whose files are in it is refused
 with _Cove doesn't know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds
-your folders" in Settings → Extensions → Whisparr Sync._ See
+your folders" in Settings → Extensions → Whisparr Sync._ The path in that message is a link to
+this tab. See
 [Link the files you already own](./linking.md) for what Cove builds inside those folders.
 
 ## Connection

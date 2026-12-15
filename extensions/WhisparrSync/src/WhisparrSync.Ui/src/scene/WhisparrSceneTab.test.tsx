@@ -284,7 +284,7 @@ test.each([
   expect(control(copy.SCENE_EXCLUDE).disabled).toBe(false);
 });
 
-test("an add the instance cannot place is stated on screen, not only inside the control", async () => {
+test("an add the instance cannot place is stated on screen with the settings path as a link", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/add", () =>
     jsonResponse(answer({ refusal: "noAgreedRootForThisEntity" })),
@@ -293,8 +293,12 @@ test("an add the instance cannot place is stated on screen, not only inside the 
 
   await user.click(control(copy.SCENE_ADD));
 
-  const stated = await screen.findAllByText(copy.NO_AGREED_ROOT_FOR_THIS_ENTITY);
-  expect(stated.filter((one) => one.closest("button") === null)).toHaveLength(1);
+  const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
+  expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
+  expect(link.closest("button")).toBeNull();
+  expect(link.parentElement?.textContent).toBe(
+    'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.',
+  );
 });
 
 test("a confirmed search is stated only until the next verb starts", async () => {
