@@ -176,7 +176,7 @@ public sealed partial class WhisparrSync
         return TypedResults.Ok(view with
         {
             Download = downloads.GetValueOrDefault(sceneId),
-            WhisparrUrl = WhisparrWebPage.Scene(target.PageAddress, sceneId),
+            WhisparrUrl = WhisparrWebPage.Scene(target.PageAddress, remoteId),
         });
     }
 }

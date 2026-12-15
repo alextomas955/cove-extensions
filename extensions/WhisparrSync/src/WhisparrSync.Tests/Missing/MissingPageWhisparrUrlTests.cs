@@ -34,7 +34,7 @@ public sealed class MissingPageWhisparrUrlTests
             TestCt);
 
         Assert.Equal(
-            [("held", "http://whisparr.invalid:6969/whisparr/movie/11"), ("listed-only", null)],
+            [("held", "http://whisparr.invalid:6969/whisparr/movie/held"), ("listed-only", null)],
             view.Cards.Select(card => (card.ProviderSceneId, card.WhisparrUrl)));
     }
 
@@ -66,6 +66,6 @@ public sealed class MissingPageWhisparrUrlTests
         var page = Assert.IsType<Ok<MissingPageView>>(answered.Result).Value!;
         Assert.Equal(MissingRefusalKind.None, page.Refusal);
         var card = Assert.Single(page.Cards);
-        Assert.Equal("https://whisparr.example.net/movie/11", card.WhisparrUrl);
+        Assert.Equal("https://whisparr.example.net/movie/held", card.WhisparrUrl);
     }
 }
