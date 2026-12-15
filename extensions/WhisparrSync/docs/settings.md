@@ -172,6 +172,8 @@ v5 has no release channel yet, so use a develop build.
 
 The address is the one **Cove** reaches Whisparr on, which is not always the one your browser uses.
 If Cove runs in a container, that is usually the container name and port rather than `localhost`.
+The **Open in Whisparr** links are built on this address, so they open only where your browser can
+reach it too.
 
 ### What the section tells you
 

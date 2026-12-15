@@ -281,6 +281,10 @@ public enum MonitorRefusalKind
 /// refusal about the entity's own links, so the sentence can name the source a link is missing from,
 /// and is null on every other answer.
 /// </para>
+/// <para>
+/// <c>WhisparrUrl</c> is the entity's page in Whisparr's own web interface. Only the read carries
+/// it, and only where the instance holds the entity.
+/// </para>
 /// </remarks>
 public sealed record EntityMonitoringView(
     WhisparrEntityKind Kind,
@@ -288,7 +292,8 @@ public sealed record EntityMonitoringView(
     bool Monitored,
     MonitorRefusalKind Refusal,
     MonitorScope? Scope,
-    MetadataSource? Source)
+    MetadataSource? Source,
+    string? WhisparrUrl = null)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)

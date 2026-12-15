@@ -258,6 +258,35 @@ test("a press opens the menu and posts nothing, because monitoring lives in the 
   expect(posted()).toEqual([]);
 });
 
+test("the menu of an entity Whisparr holds offers its Whisparr page as a link in a new tab", async () => {
+  const user = userEvent.setup();
+  readAnswer = () =>
+    jsonResponse(view({ whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4" }));
+  render(studio(42));
+  await answered();
+
+  await user.click(control());
+
+  const link = within(screen.getByRole("menu")).getByRole("menuitem", { name: "Open in Whisparr" });
+  expect(link.tagName).toBe("A");
+  expect(link.getAttribute("href")).toBe("http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noreferrer");
+});
+
+test("the menu of an entity Whisparr does not hold offers no Whisparr page", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ present: false, whisparrUrl: null }));
+  render(studio(42));
+  await answered();
+
+  await user.click(control());
+
+  expect(
+    within(screen.getByRole("menu")).queryByRole("menuitem", { name: "Open in Whisparr" }),
+  ).toBeNull();
+});
+
 test("choosing a scope posts it, with no identifier of any kind, and reads the state back", async () => {
   const user = userEvent.setup();
   render(studio(42));

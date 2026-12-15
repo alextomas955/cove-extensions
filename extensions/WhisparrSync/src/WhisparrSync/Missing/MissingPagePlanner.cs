@@ -99,6 +99,9 @@ internal sealed class MissingPagePlanner(
             .. page.Scenes.Select(scene => CardFor(scene, catalogue) with
             {
                 Download = downloads.GetValueOrDefault(scene.InstanceSceneId),
+                WhisparrUrl = scene.InstanceSceneId > 0
+                    ? WhisparrWebPage.Scene(context.Binding.BaseAddress, scene.InstanceSceneId)
+                    : null,
             }),
         ];
         await FillCoversAsync(cards, catalogue, ct).ConfigureAwait(false);

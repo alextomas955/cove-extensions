@@ -224,6 +224,10 @@ public sealed record MissingPerformerChip(string ProviderPerformerId, string Nam
 /// <c>Download</c> is where the scene stands in the instance's queue, read when the page was, and
 /// null where the queue names no stage for it or did not answer.
 /// </para>
+/// <para>
+/// <c>WhisparrUrl</c> is the scene's page in Whisparr's own web interface, and null where the
+/// instance lists the scene in the entity's catalogue without holding an entry for it.
+/// </para>
 /// </remarks>
 public sealed record MissingCard(
     string ProviderSceneId,
@@ -238,7 +242,8 @@ public sealed record MissingCard(
     int PerformerCount,
     int TagCount,
     MissingSceneState State,
-    SceneDownload? Download = null);
+    SceneDownload? Download = null,
+    string? WhisparrUrl = null);
 
 /// <summary>One value a facet menu offers.</summary>
 /// <remarks>

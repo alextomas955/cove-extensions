@@ -3479,6 +3479,12 @@
                 "$ref": "#/components/schemas/MetadataSource"
               }
             ]
+          },
+          "whisparrUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4050,6 +4056,12 @@
                 "$ref": "#/components/schemas/SceneDownload"
               }
             ]
+          },
+          "whisparrUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4595,6 +4607,12 @@
               {
                 "$ref": "#/components/schemas/SceneDownload"
               }
+            ]
+          },
+          "whisparrUrl": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
