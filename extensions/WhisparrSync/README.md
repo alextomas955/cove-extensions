@@ -27,7 +27,7 @@ Each is separately named. Three of the four act on a single entity or a single s
 the selection's own search row, which is bounded at 100 scenes in one run while the other selection
 rows are bounded at 1000.
 
-The settings tab also lists the files Whisparr imported that Cove did not take in. Each file has a
+The settings tab also lists the files Whisparr imported that Cove did not take in. Most files have a
 **Try again** button that runs the import for that file again.
 
 Every action that changes Whisparr stays unavailable while a setup check fails. The checks are
