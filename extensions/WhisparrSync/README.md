@@ -46,6 +46,7 @@ browser fetches cover images straight from that source.
 **Start with the user documentation:**
 
 - **[Whisparr Sync docs](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync)** - overview and index
+- **[Quick start](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/quick-start)** - from install to a first download that arrives in Cove
 - **[Monitor a studio or a performer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/monitoring)** - the entity control, the two scopes and what each costs
 - **[Link the files you already own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/linking)** - what appears in the library folders and what Whisparr's file list shows
 - **[Browse what you do not own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/missing)** - the Missing tab and what its number counts
