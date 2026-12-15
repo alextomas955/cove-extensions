@@ -27,6 +27,9 @@ Each is separately named. Three of the four act on a single entity or a single s
 the selection's own search row, which is bounded at 100 scenes in one run while the other selection
 rows are bounded at 1000.
 
+A Whisparr widget for Cove's home dashboard states whether the setup is complete, how many items
+Whisparr's download queue holds, and when the last import arrived. It changes nothing.
+
 Every action that changes Whisparr stays unavailable while a setup check fails. The checks are
 the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
 settings, Cove's write access to the library folders, and the registered import callback. Two more
