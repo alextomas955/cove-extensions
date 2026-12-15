@@ -82,6 +82,26 @@ public sealed class ImportRetryEndpointTests
         Assert.Empty(retry.Library.Imported);
     }
 
+    // A setup refusal is listed on the line no root is at fault for. Refused again for a cause a
+    // root is at fault for, the file moves to that root's line rather than being listed twice.
+    [Fact]
+    public async Task TryAgainRefusedForACauseOnAnotherLineListsTheFileOnceUnderTheNewCause()
+    {
+        var retry = new Retry { WhisparrRootFolder = null };
+        await retry.DeliverAsync();
+        retry.WhisparrRootFolder = WhisparrRoot;
+
+        var answered = ValueOf<ImportRetryResult>(await retry.RunAsync(Configure(), root: ""));
+
+        Assert.Equal(ImportRetryOutcome.Refused, answered.Outcome);
+        var line = Assert.Single(answered.Banner.Roots);
+        Assert.Equal(WhisparrRoot, line.Root);
+        Assert.Equal(1, line.CountSinceLastSuccess);
+        Assert.Equal(
+            new ImportBannerPathLine(ReportedPath, ImportRefusalCause.NotFoundUnderAnyRoot, CanRetry: true),
+            Assert.Single(line.NewestPaths));
+    }
+
     // An entry written before deliveries were kept binds with no delivery, the way an older blob
     // loads.
     [Fact]
@@ -153,6 +173,8 @@ public sealed class ImportRetryEndpointTests
 
         public CovePrincipal? PrincipalAtIngest { get; private set; }
 
+        public string? WhisparrRootFolder { get; set; } = WhisparrRoot;
+
         public Task<ImportOutcome> DeliverAsync()
             => Core().IngestAsync(
                 new ImportCandidate(MetadataSource.StashDb, ReportedPath, 10, RemoteId), TestCt);
@@ -180,6 +202,6 @@ public sealed class ImportRetryEndpointTests
         public Task<WhisparrSyncOptions> StoredAsync()
             => new OptionsStore(Store, NullLogger.Instance).LoadAsync(TestCt);
 
-        private ImportCore Core() => ImportCores.Over(WhisparrRoot, Library, Paths, Store);
+        private ImportCore Core() => ImportCores.Over(WhisparrRootFolder, Library, Paths, Store);
     }
 }

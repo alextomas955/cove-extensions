@@ -217,6 +217,29 @@ test("Try again names the file, and a file still refused says so on its line", a
   ]);
 });
 
+test("a file refused again for a cause on another line shows the note on its new line", async () => {
+  resetHost();
+  onRoute(
+    "GET",
+    "import/banner",
+    viewOf({
+      root: "",
+      countSinceLastSuccess: 1,
+      newestPaths: [
+        { path: "/whisparr-media/a.mp4", cause: "noWhisparrRootFolders", canRetry: true },
+      ],
+    }),
+  );
+  onRoute("POST", "import/banner/retry", { outcome: "refused", banner: RETRYABLE });
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+
+  const line = (await screen.findByText(IMPORT_TRIED_AGAIN_REFUSED)).closest("li");
+  expect(line?.textContent).toContain(IMPORT_CAUSE_NOT_FOUND);
+});
+
 test("Try again that takes the file in takes its line off the screen", async () => {
   resetHost();
   onRoute("GET", "import/banner", RETRYABLE);

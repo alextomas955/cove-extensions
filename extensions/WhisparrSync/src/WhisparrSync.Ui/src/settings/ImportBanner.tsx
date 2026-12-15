@@ -39,10 +39,6 @@ export interface ImportBannerProps {
   refusedAgain: ImportRetryRequest | null;
 }
 
-function names(target: ImportRetryRequest | null, root: string, path: string): boolean {
-  return target !== null && target.root === root && target.path === path;
-}
-
 export function ImportBanner({
   read,
   view,
@@ -88,7 +84,8 @@ export function ImportBanner({
                                 space does not read as a boundary between it and the cause. */}
                             <p className="break-all font-mono">{path.path}</p>
                             <p className="pl-4">{CAUSE_SENTENCES[path.cause]}</p>
-                            {names(refusedAgain, line.root, path.path) ? (
+                            {/* By path alone: a refusal can move the file to another line. */}
+                            {refusedAgain?.path === path.path ? (
                               <p className="pl-4">{IMPORT_TRIED_AGAIN_REFUSED}</p>
                             ) : null}
                             {path.canRetry ? (

@@ -22,7 +22,7 @@ export interface ImportBannerRead {
   readonly retry: (target: ImportRetryRequest) => void;
   /** The file whose import is running again, or null. */
   readonly retrying: ImportRetryRequest | null;
-  /** The file the last run refused again, or null. */
+  /** The file the last run refused again, or null. It may now be listed on another line. */
   readonly refusedAgain: ImportRetryRequest | null;
 }
 
