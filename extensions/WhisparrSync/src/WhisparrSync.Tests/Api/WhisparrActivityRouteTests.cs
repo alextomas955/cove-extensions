@@ -30,8 +30,8 @@ public sealed class WhisparrActivityRouteTests
             TestCt);
     }
 
-    // The body is the instance's queue status resource. Its count leaves out the downloads that
-    // name no scene, as the instance's own queue badge does by default.
+    // The body is the instance's queue status resource. Its total counts the downloads that name no
+    // scene, as the instance's own queue badge does by default.
     [Fact]
     public async Task TheQueueCountIsTheOneTheInstanceBadgeShowsBesideTheLastImport()
     {
@@ -45,7 +45,7 @@ public sealed class WhisparrActivityRouteTests
 
         var view = await ReadAsync(host);
 
-        Assert.Equal(new WhisparrActivityView(3, LastImport), view);
+        Assert.Equal(new WhisparrActivityView(5, LastImport), view);
     }
 
     [Fact]
@@ -62,10 +62,10 @@ public sealed class WhisparrActivityRouteTests
 
     // A count of zero states an empty queue, which an answer that did not arrive never said.
     [Theory]
-    [InlineData(true, 200, """{"count":0}""")]
-    [InlineData(false, 500, """{"count":0}""")]
+    [InlineData(true, 200, """{"totalCount":0}""")]
+    [InlineData(false, 500, """{"totalCount":0}""")]
     [InlineData(false, 200, "[]")]
-    [InlineData(false, 200, """{"totalCount":0}""")]
+    [InlineData(false, 200, """{"count":0}""")]
     public async Task AReadThatProducedNoCountIsNotReportedAsAnEmptyQueue(
         bool unreachable, int status, string body)
     {

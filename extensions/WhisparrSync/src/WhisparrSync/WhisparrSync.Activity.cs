@@ -57,7 +57,7 @@ public sealed partial class WhisparrSync
         }
 
         int? count = answered.Outcome() is MonitorRefusalKind.None
-            && ObjectIn(answered.Body)?["count"] is JsonValue value
+            && ObjectIn(answered.Body)?["totalCount"] is JsonValue value
             && value.TryGetValue<int>(out var read)
             && read >= 0
                 ? read
