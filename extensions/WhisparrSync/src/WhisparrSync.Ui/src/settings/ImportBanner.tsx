@@ -6,11 +6,17 @@
  */
 import { Button, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
-import type { ImportBannerView } from "../wire";
+import type { ImportBannerView, ImportRetryRequest } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { IMPORT_DISMISS, IMPORT_REPORT_UNREADABLE, IMPORT_BLOCK_HEADING } from "./settingsCopy";
+import {
+  IMPORT_DISMISS,
+  IMPORT_REPORT_UNREADABLE,
+  IMPORT_BLOCK_HEADING,
+  IMPORT_TRIED_AGAIN_REFUSED,
+  IMPORT_TRY_AGAIN,
+} from "./settingsCopy";
 import {
   bannerLines,
   CAUSE_SENTENCES,
@@ -26,6 +32,15 @@ export interface ImportBannerProps {
   now: number;
   onDismiss: () => void;
   dismissing: boolean;
+  onRetry: (target: ImportRetryRequest) => void;
+  /** The file whose import is running again, or null. */
+  retrying: ImportRetryRequest | null;
+  /** The file the last run refused again, or null. */
+  refusedAgain: ImportRetryRequest | null;
+}
+
+function names(target: ImportRetryRequest | null, root: string, path: string): boolean {
+  return target !== null && target.root === root && target.path === path;
 }
 
 export function ImportBanner({
@@ -34,6 +49,9 @@ export function ImportBanner({
   now,
   onDismiss,
   dismissing,
+  onRetry,
+  retrying,
+  refusedAgain,
 }: Readonly<ImportBannerProps>) {
   const lines = bannerLines(view);
   const passedOver = passedOverLine(view, now);
@@ -70,6 +88,22 @@ export function ImportBanner({
                                 space does not read as a boundary between it and the cause. */}
                             <p className="break-all font-mono">{path.path}</p>
                             <p className="pl-4">{CAUSE_SENTENCES[path.cause]}</p>
+                            {names(refusedAgain, line.root, path.path) ? (
+                              <p className="pl-4">{IMPORT_TRIED_AGAIN_REFUSED}</p>
+                            ) : null}
+                            {path.canRetry ? (
+                              <div className="pl-4">
+                                <Button
+                                  variant="ghost"
+                                  onClick={() => {
+                                    onRetry({ root: line.root, path: path.path });
+                                  }}
+                                  disabled={retrying !== null}
+                                >
+                                  {IMPORT_TRY_AGAIN}
+                                </Button>
+                              </div>
+                            ) : null}
                           </li>
                         ))}
                       </ul>

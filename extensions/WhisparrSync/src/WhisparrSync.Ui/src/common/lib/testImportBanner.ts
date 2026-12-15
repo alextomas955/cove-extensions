@@ -1,7 +1,7 @@
 /** Import banner answers for tests. */
 import type { ImportBannerRootLine, ImportBannerView } from "../../wire";
 
-/** A root's line, with `paths` of its newest paths, each one no root folder holds. */
+/** A root's line, with `paths` of its newest paths, each one no root folder holds and none retryable. */
 export function lineFor(root: string, count: number, paths: number): ImportBannerRootLine {
   return {
     root,
@@ -9,6 +9,7 @@ export function lineFor(root: string, count: number, paths: number): ImportBanne
     newestPaths: Array.from({ length: paths }, (_, index) => ({
       path: `${root}/${String(index)}.mp4`,
       cause: "notFoundUnderAnyRoot" as const,
+      canRetry: false,
     })),
   };
 }

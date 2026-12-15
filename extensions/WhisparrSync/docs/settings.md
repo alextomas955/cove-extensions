@@ -122,7 +122,8 @@ A file leaves the block by itself in two cases:
 
 A file a library scan takes in stays listed. So do the three reasons about setup - no root folder
 from Whisparr, no library folder, and import not available - after you fix the setup, because the
-fix takes no file in. Take the files in, then select **Dismiss**.
+fix takes no file in. Select **Try again** on each file, or take the files in and select
+**Dismiss**.
 
 A line shows only its newest three files. When those leave the block, the line still counts the
 older files it no longer lists.
@@ -132,6 +133,26 @@ later import clears that count.
 
 **Dismiss** clears every line and the count. It takes nothing in and tries nothing again. Select it
 once you have fixed the cause, or have taken the files in yourself.
+
+### Try a file again
+
+Fix the reason first. Then select **Try again** under the file. Cove runs its import for that one
+file again, with what Whisparr reported when the file arrived.
+
+- If Cove takes the file in, the file leaves the block. Like any import, this clears the whole line
+  of its root folder.
+- If Cove still cannot take the file in, the file stays listed under the reason Cove found this
+  time. The page adds _Cove tried again and still could not take this file in._
+- Cove uses the scene ID that Whisparr sent with the file. If you add an ID to the scene in
+  Whisparr later, **Try again** does not see it.
+
+Some files have no **Try again**:
+
+- A file that was listed before you updated Whisparr Sync.
+- A file whose path is longer than 512 characters, or whose scene ID is longer than 128
+  characters.
+
+Take such a file in yourself, then select **Dismiss**.
 
 ## Where Whisparr holds your folders
 
