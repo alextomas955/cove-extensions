@@ -46,7 +46,8 @@ public static class ImportRefusalProjector
         IReadOnlyList<ImportRootRefusals> current,
         string? root,
         string? path,
-        ImportRefusalCause cause)
+        ImportRefusalCause cause,
+        ImportRefusalDelivery? delivery = null)
     {
         ArgumentNullException.ThrowIfNull(current);
 
@@ -54,7 +55,7 @@ public static class ImportRefusalProjector
 
         // Built before anything is compared, so both sides carry the entry's own length bound. A
         // path stored shortened would otherwise never match itself.
-        var refusal = new ImportRefusalEntry { Path = path ?? "", Cause = cause };
+        var refusal = new ImportRefusalEntry { Path = path ?? "", Cause = cause, Delivery = delivery };
         var existing = current.FirstOrDefault(entry => entry.Root == key);
 
         if (existing is null)
@@ -71,13 +72,13 @@ public static class ImportRefusalProjector
         if (listed is not null)
         {
             // A path this root already lists neither lengthens the list nor counts again. Only its
-            // cause can still change.
-            return listed.Cause == cause
+            // cause and the delivery it is run again from can still change.
+            return listed == refusal
                 ? [.. current]
                 : Replacing(current, existing with
                 {
                     NewestPaths = [.. existing.NewestPaths.Select(entry => entry.Path == refusal.Path
-                        ? entry with { Cause = cause }
+                        ? refusal
                         : entry)],
                 });
         }

@@ -14,6 +14,7 @@ public sealed partial class WhisparrSync
     private string ConnectionTestRoute => RouteBase + "/connection/test";
     private string SettingsRoute => RouteBase + "/settings";
     private string ImportBannerRoute => RouteBase + "/import/banner";
+    private string ImportRetryRoute => RouteBase + "/import/banner/retry";
     private string FolderMappingsRoute => RouteBase + "/addressing/folder-mappings";
     private string MonitoringReadRoute => RouteBase + "/entity/{kind}/{coveId}/monitoring";
 
