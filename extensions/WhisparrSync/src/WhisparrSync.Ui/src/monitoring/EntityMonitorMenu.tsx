@@ -185,6 +185,7 @@ export function EntityMonitorMenu({
               href={whisparrUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={onClose}
               className="flex w-full items-center gap-2 text-left text-sm text-foreground"
             >
               <ExternalLink className="h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
