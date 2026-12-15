@@ -56,7 +56,7 @@ public sealed partial class WhisparrSync
         WhisparrAccess whisparr,
         CancellationToken ct)
     {
-        var (jobs, scopes) = work;
+        var (jobs, scopes, _) = work;
 
         if (!HasConfigurePermission(principal))
         {
@@ -122,7 +122,7 @@ public sealed partial class WhisparrSync
         BackgroundWork work,
         SyncPreviewCache counts)
     {
-        var (jobs, scopes) = work;
+        var (jobs, scopes, _) = work;
 
         if (!HasConfigurePermission(principal))
         {

@@ -40,7 +40,7 @@ public sealed partial class WhisparrSync
             BackgroundWork work,
             CancellationToken ct)
     {
-        var (_, scopes) = work;
+        var (_, scopes, _) = work;
 
         var (_, coveId) = route;
 
@@ -76,7 +76,8 @@ public sealed partial class WhisparrSync
         return TypedResults.Accepted(
             (string?)null,
             new AddAllMissingEnqueued(
-                EnqueueAddAllMissing(work, entityKind, coveId), MonitorRefusalKind.None));
+                await EnqueueAddAllMissingAsync(work, entityKind, coveId, ct).ConfigureAwait(false),
+                MonitorRefusalKind.None));
     }
 
     // Aiming is null on a refusal, and Refusal then says why.
@@ -137,14 +138,15 @@ public sealed partial class WhisparrSync
 
     // Exclusive because two entities can name one scene, a video carrying a studio and its
     // performers at once, so overlapping runs would offer the same scene twice.
-    private string EnqueueAddAllMissing(
-        BackgroundWork work, WhisparrEntityKind kind, int coveId)
+    private async Task<string> EnqueueAddAllMissingAsync(
+        BackgroundWork work, WhisparrEntityKind kind, int coveId, CancellationToken ct)
     {
-        var (jobs, scopes) = work;
+        var (jobs, scopes, names) = work;
+        var entity = await OneEntityAsync(names, kind, coveId, ct).ConfigureAwait(false);
 
         return jobs.Enqueue(
             OwnJobTypePrefix + AddAllMissingJob.JobId,
-            $"[{Name}] Add all missing, {OneEntity(kind)}",
+            $"[{Name}] Add all missing, {entity}",
             (progress, ct) => RunAddAllMissingAsync(kind, coveId, scopes, progress, ct),
             exclusive: true);
     }

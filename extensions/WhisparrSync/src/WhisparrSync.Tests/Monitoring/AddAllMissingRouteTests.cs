@@ -62,6 +62,20 @@ public sealed class AddAllMissingRouteTests
     }
 
     [Fact]
+    public async Task TheRunIsNamedForItsEntityInCovesJobList()
+    {
+        await using var host = await HoldingHost();
+        var performerId = await host.SeedPerformerAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
+
+        await host.AddAllMissingViewAsync("performer", performerId);
+
+        Assert.Equal(
+            "[Whisparr Sync] Add all missing, Performer 1",
+            Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
+    [Fact]
     public async Task AnEntityCarryingNoIdentityIsRefusedHavingReadOnlyTheSource()
     {
         await using var host = await HoldingHost();
