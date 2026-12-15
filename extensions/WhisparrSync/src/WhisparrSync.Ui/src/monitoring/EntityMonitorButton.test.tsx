@@ -274,6 +274,20 @@ test("the menu of an entity Whisparr holds offers its Whisparr page as a link in
   expect(link.getAttribute("rel")).toBe("noreferrer");
 });
 
+test("choosing Open in Whisparr closes the menu", async () => {
+  const user = userEvent.setup();
+  readAnswer = () =>
+    jsonResponse(view({ whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4" }));
+  render(studio(42));
+  await answered();
+  await user.click(control());
+
+  await user.click(screen.getByRole("menuitem", { name: "Open in Whisparr" }));
+
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(control().getAttribute("aria-expanded")).toBe("false");
+});
+
 test("the menu of an entity Whisparr does not hold offers no Whisparr page", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ present: false, whisparrUrl: null }));
