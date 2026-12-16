@@ -602,10 +602,13 @@ internal sealed class MonitorHost : IAsyncDisposable
 
     // Exists so a case can hold two rows the host's same-source rule treats as one source, which is
     // the shape a database-side distinct on the raw pair cannot collapse.
-    public async Task AddSceneIdentityAsync(int videoId, string endpoint, string remoteId)
+    // A case about the order rows are saved in states the row's number. Without one the database
+    // numbers it.
+    public async Task AddSceneIdentityAsync(int videoId, string endpoint, string remoteId, int row = 0)
     {
         _db.Add(new VideoRemoteId
         {
+            Id = row,
             VideoId = videoId,
             Endpoint = endpoint,
             RemoteId = remoteId,

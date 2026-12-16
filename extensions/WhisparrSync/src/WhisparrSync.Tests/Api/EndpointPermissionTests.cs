@@ -347,6 +347,16 @@ public sealed class EndpointPermissionTests : IDisposable
         public Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
             LinkAfterScanMark after, int take, CancellationToken ct)
             => throw new InvalidOperationException("No route reads the files a scan added.");
+
+        public Task<int> LastIdentifierRowAsync(CancellationToken ct)
+            => throw new InvalidOperationException("No route reads the identifier rows.");
+
+        public Task<IReadOnlyList<IdentifierRow>> IdentifierRowsAfterAsync(
+            LinkAfterScanMark mark, int throughRow, int take, CancellationToken ct)
+            => throw new InvalidOperationException("No route reads the identifier rows.");
+
+        public Task<bool> IdentifiedAfterAsync(LinkAfterScanMark mark, int coveId, CancellationToken ct)
+            => throw new InvalidOperationException("No route reads the identifier rows.");
     }
 
     // Every mounted route is driven, so a route added later is refused here rather than waiting for

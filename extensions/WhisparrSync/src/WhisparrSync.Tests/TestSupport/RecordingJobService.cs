@@ -7,10 +7,12 @@ public sealed record EnqueuedJob(
     string Type, string Description, bool Exclusive, Func<IJobProgress, CancellationToken, Task> Work);
 
 // Keeps the work rather than starting it, so a case can assert a request was refused before
-// anything was enqueued, and a case that wants the batch runs the delegate by hand.
+// anything was enqueued, and a case that wants the batch runs the delegate by hand. A job is pending
+// until a case runs it.
 internal sealed class RecordingJobService : IJobService
 {
     private readonly Dictionary<string, JobInfo> _jobs = new(StringComparer.Ordinal);
+    private readonly List<string> _enqueuedIds = [];
     private int _minted;
 
     public List<EnqueuedJob> Enqueued { get; } = [];
@@ -23,6 +25,7 @@ internal sealed class RecordingJobService : IJobService
     {
         var jobId = "job-" + (++_minted).ToString(CultureInfo.InvariantCulture);
         Enqueued.Add(new EnqueuedJob(type, description, exclusive, work));
+        _enqueuedIds.Add(jobId);
         _jobs[jobId] = Holding(jobId, type);
         return jobId;
     }
@@ -36,8 +39,13 @@ internal sealed class RecordingJobService : IJobService
         return job;
     }
 
-    public Task RunLastAsync(IJobProgress progress, CancellationToken ct)
-        => Enqueued[^1].Work(progress, ct);
+    public async Task RunLastAsync(IJobProgress progress, CancellationToken ct)
+    {
+        var jobId = _enqueuedIds[^1];
+        _jobs[jobId] = _jobs[jobId] with { Status = JobStatus.Running };
+        await Enqueued[^1].Work(progress, ct);
+        _jobs[jobId] = _jobs[jobId] with { Status = JobStatus.Completed };
+    }
 
     public bool Cancel(string jobId) => false;
 

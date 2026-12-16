@@ -13,6 +13,9 @@ public readonly record struct LibraryCardIdentity(int CoveId, string RemoteId);
 /// <remarks>A null <c>VideoId</c> is a file that belongs to no video.</remarks>
 public readonly record struct AddedVideoFile(int FileId, int? VideoId, DateTimeOffset AddedAtUtc);
 
+/// <summary>One of Cove's video identifier rows, and the video it names.</summary>
+public readonly record struct IdentifierRow(int RowId, int VideoId);
+
 /// <summary>What one scene is known by on the connected instance, or why it is known by nothing.</summary>
 /// <remarks>
 /// A scene the library names no identifier for and a scene it names several different ones for are
@@ -86,6 +89,26 @@ public interface ILibraryCardIdentityPort
     /// </remarks>
     Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
         LinkAfterScanMark after, int take, CancellationToken ct);
+
+    /// <summary>The last of Cove's video identifier rows, 0 where it holds none.</summary>
+    Task<int> LastIdentifierRowAsync(CancellationToken ct);
+
+    /// <summary>
+    /// At most <paramref name="take"/> of the video identifier rows after <paramref name="mark"/>'s
+    /// row and up to <paramref name="throughRow"/>, of any metadata source, whose video holds a file
+    /// Cove added after the setting was turned on. In the order Cove numbered them.
+    /// </summary>
+    /// <remarks>
+    /// One page, bounded by <paramref name="take"/>. Empty where the mark holds no row yet.
+    /// </remarks>
+    Task<IReadOnlyList<IdentifierRow>> IdentifierRowsAfterAsync(
+        LinkAfterScanMark mark, int throughRow, int take, CancellationToken ct);
+
+    /// <summary>
+    /// Whether one of those rows after <paramref name="mark"/>'s row names the video
+    /// <paramref name="coveId"/>.
+    /// </summary>
+    Task<bool> IdentifiedAfterAsync(LinkAfterScanMark mark, int coveId, CancellationToken ct);
 }
 
 // Binds the base DbContext: this extension compiles against the host's entity assembly but not
@@ -178,6 +201,44 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
             file.Id,
             file.VideoId,
             new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc))))];
+    }
+
+    public async Task<int> LastIdentifierRowAsync(CancellationToken ct)
+        => await db.Set<VideoRemoteId>()
+            .MaxAsync(row => (int?)row.Id, ct)
+            .ConfigureAwait(false) ?? 0;
+
+    public async Task<IReadOnlyList<IdentifierRow>> IdentifierRowsAfterAsync(
+        LinkAfterScanMark mark, int throughRow, int take, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+
+        return await IdentifiedAfter(mark)
+            .Where(row => row.Id <= throughRow)
+            .OrderBy(row => row.Id)
+            .Take(take)
+            .Select(row => new IdentifierRow(row.Id, row.VideoId))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+    }
+
+    public Task<bool> IdentifiedAfterAsync(LinkAfterScanMark mark, int coveId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+
+        return IdentifiedAfter(mark).AnyAsync(row => row.VideoId == coveId, ct);
+    }
+
+    private IQueryable<VideoRemoteId> IdentifiedAfter(LinkAfterScanMark mark)
+    {
+        var afterRow = mark.IdentifiedAfterRow;
+        var since = mark.SinceUtc.UtcDateTime;
+        var files = db.Set<VideoFile>();
+
+        return db.Set<VideoRemoteId>()
+            .AsNoTracking()
+            .Where(row => row.Id > afterRow
+                && files.Any(file => file.VideoId == row.VideoId && file.CreatedAt > since));
     }
 
     // The distinct identifiers each video carries in the namespace, so a caller can tell a video

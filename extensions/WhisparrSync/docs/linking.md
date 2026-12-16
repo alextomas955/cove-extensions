@@ -151,16 +151,21 @@ it with the **Jobs** button in Cove's top bar.
   you already had.
 - The job links a file only if Cove has identified its scene and Whisparr already holds that scene.
   A scan adds a file before you identify it, so the job often skips it and says _Files whose scene
-  carries no identifier in the metadata source Whisparr uses were not handed to Whisparr._ After you
-  identify the scene, press **Link my file** on its **Whisparr** tab, or sync the library.
+  carries no identifier in the metadata source Whisparr uses were not handed to Whisparr._
+- When you identify that scene in Cove later, the same job starts again and links the file. If you
+  correct an identifier the scene already had, the job can miss the change. Press **Link my file**
+  on the scene's **Whisparr** tab instead.
 - The job adds no scene to Whisparr and downloads nothing.
-- One job links at most 1,000 new files. If a scan added more, the job says _Cove added more files
-  than one run takes. The run after each later scan takes the next ones._
+- One job takes at most 1,000 new files, and at most 1,000 scenes you identified later. If more are
+  left, the job says _Cove added more files than one run takes. The run after each later scan takes
+  the next ones._
 - If Whisparr's answer about a scene cannot be read, the job stops and says _Whisparr's answer
   about some scenes could not be read, so the job stopped. The run after the next scan tries their
   files again._ If three jobs in a row stop at the same file, the third one skips that file and
   goes on with the files after it. Cove's log then names the skipped file. Press **Link my file**
-  on its scene's **Whisparr** tab to link it later.
+  on its scene's **Whisparr** tab to link it later. For a scene you identified after its file was
+  skipped, the job counts it as refused and goes on, and no later job tries it again. Press **Link
+  my file** for it.
 - While a [setup check](./settings.md#setup-check) fails, the job sends nothing to Whisparr. It
   tries the same files again after the next scan.
 

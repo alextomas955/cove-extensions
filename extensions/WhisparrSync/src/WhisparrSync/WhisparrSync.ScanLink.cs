@@ -14,14 +14,16 @@ public sealed partial class WhisparrSync
     // limit without seeding a thousand files.
     internal int AddedFilesPageSize { get; set; } = 100;
 
+    private readonly Lock _addedFilesLinkGate = new();
+
     /// <summary>Enqueues the run that links the files this scan added, where that setting is on.</summary>
     /// <remarks>
     /// The host calls this inside its own scan job, after the scan has saved what it found, and
     /// logs a throw as the participant failing. Nothing here reaches Whisparr: the run is a job of
     /// its own, exclusive, so it starts once the scan has ended. A run still waiting to start reads
     /// the stored mark when it does, so it covers this scan's files and no second one is enqueued.
-    /// A scan that left no file after the mark enqueues nothing. That check reads as System, as the
-    /// run does, so it sees the files the run would read.
+    /// A scan that left no file after the mark, and no scene identified since the last run, enqueues
+    /// nothing. That check reads as System, as the run does, so it sees what the run would read.
     /// </remarks>
     public override async Task ScanAsync(ScanContext context, CancellationToken ct = default)
     {
@@ -35,28 +37,73 @@ public sealed partial class WhisparrSync
             return;
         }
 
-        var (jobs, scopes) = services.GetRequiredService<BackgroundWork>();
-        var type = OwnJobTypePrefix + ReflectOwnedJob.AddedFilesJobId;
-        if (jobs.GetAllJobs().Any(job =>
-                string.Equals(job.Type, type, StringComparison.Ordinal)
-                && job.Status is JobStatus.Pending))
+        var work = services.GetRequiredService<BackgroundWork>();
+        if (AddedFilesLinkPending(work))
         {
             return;
         }
 
-        var anyAdded = await RunAsSystem.RunInSystemScopeAsync(scopes, async scoped
-                => (await scoped.GetRequiredService<ILibraryCardIdentityPort>()
-                    .FilesAddedAfterAsync(mark, 1, ct).ConfigureAwait(false)).Count > 0)
+        var anyLeft = await RunAsSystem.RunInSystemScopeAsync(work.Scopes, async scoped =>
+            {
+                var cards = scoped.GetRequiredService<ILibraryCardIdentityPort>();
+                return (await cards.FilesAddedAfterAsync(mark, 1, ct).ConfigureAwait(false)).Count > 0
+                    || (await cards.IdentifierRowsAfterAsync(mark, int.MaxValue, 1, ct)
+                        .ConfigureAwait(false)).Count > 0;
+            })
             .ConfigureAwait(false);
-        if (!anyAdded)
+        if (anyLeft)
         {
-            return;
+            EnqueueAddedFilesLink(work);
         }
+    }
 
-        jobs.Enqueue(
-            type,
-            $"[{Name}] Link the files a Cove scan added",
-            (progress, runCt) => RunAddedFilesLinkAsync(scopes, progress, runCt),
-            exclusive: true);
+    // The host raises video.updated after the identify job or the Tagger saves a scene's identifier,
+    // and after any other save of a video. Only a video with an identifier row the run has not read,
+    // and a file added since the setting was turned on, enqueues the run. A run already waiting to
+    // start reads that row, so a bulk identify costs one run and each of its later events one look at
+    // the job list. The host logs a throw as this extension failing to handle the event.
+    protected override void DefineEventHandlers()
+        => OnUpdated("video", (updated, ct) => LinkIdentifiedSceneAsync(updated.EntityId, ct));
+
+    private Task LinkIdentifiedSceneAsync(int coveId, CancellationToken ct)
+        => RunAsSystem.RunInSystemScopeAsync(_scopes!, async services =>
+        {
+            if ((await services.GetRequiredService<OptionsStore>().LoadAsync(ct).ConfigureAwait(false))
+                .LinkAfterScan is not { } mark)
+            {
+                return;
+            }
+
+            var work = services.GetRequiredService<BackgroundWork>();
+            if (!AddedFilesLinkPending(work)
+                && await services.GetRequiredService<ILibraryCardIdentityPort>()
+                    .IdentifiedAfterAsync(mark, coveId, ct).ConfigureAwait(false))
+            {
+                EnqueueAddedFilesLink(work);
+            }
+        });
+
+    private bool AddedFilesLinkPending(BackgroundWork work)
+        => work.Jobs.GetAllJobs().Any(job =>
+            string.Equals(job.Type, OwnJobTypePrefix + ReflectOwnedJob.AddedFilesJobId, StringComparison.Ordinal)
+            && job.Status is JobStatus.Pending);
+
+    // The host dispatches events at the same time as each other, so the check and the enqueue are one
+    // step here.
+    private void EnqueueAddedFilesLink(BackgroundWork work)
+    {
+        lock (_addedFilesLinkGate)
+        {
+            if (AddedFilesLinkPending(work))
+            {
+                return;
+            }
+
+            work.Jobs.Enqueue(
+                OwnJobTypePrefix + ReflectOwnedJob.AddedFilesJobId,
+                $"[{Name}] Link the files a Cove scan added",
+                (progress, runCt) => RunAddedFilesLinkAsync(work.Scopes, progress, runCt),
+                exclusive: true);
+        }
     }
 }
