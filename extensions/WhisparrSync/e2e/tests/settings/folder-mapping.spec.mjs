@@ -25,7 +25,7 @@ import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import {
   SETUP_CHECK_NAME,
-  SETUP_FAILURE,
+  SETUP_ROOT_NEEDS_A_STATED_PATH,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   FOLDER_AGREEMENT_CHANGE,
@@ -146,7 +146,7 @@ test("a root no library path agrees with fails the setup check, a path stated fo
   const rootRow = page.getByRole("listitem").filter({ hasText: SETUP_CHECK_NAME.rootFolders });
   for (const said of [
     WHISPARR_MEDIA_ROOT,
-    SETUP_FAILURE.rootNotInCoveLibrary,
+    SETUP_ROOT_NEEDS_A_STATED_PATH,
     FOLDER_NOTHING_RESOLVED,
   ]) {
     await expect(
