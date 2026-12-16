@@ -15,6 +15,8 @@ import {
   IMPORT_CAUSE_UNREADABLE,
   IMPORT_DISMISS,
   IMPORT_REPORT_UNREADABLE,
+  IMPORT_TRIED_AGAIN_REFUSED,
+  IMPORT_TRY_AGAIN,
   IMPORT_BLOCK_HEADING,
   minutesAgo,
 } from "./settingsCopy";
@@ -36,6 +38,9 @@ function show(read: AsyncRead, view: ImportBannerView | null) {
       now: NOW_MS,
       onDismiss: () => undefined,
       dismissing: false,
+      onRetry: () => undefined,
+      retrying: null,
+      refusedAgain: null,
     }),
   );
   return {
@@ -88,9 +93,9 @@ test("each path names its own cause", () => {
       root: "/whisparr-media",
       countSinceLastSuccess: 3,
       newestPaths: [
-        { path: "/whisparr-media/a.mp4", cause: "notFoundUnderAnyRoot" },
-        { path: "/whisparr-media/b.mp4", cause: "ambiguousCandidates" },
-        { path: "/whisparr-media/c.mp4", cause: "unreadable" },
+        { path: "/whisparr-media/a.mp4", cause: "notFoundUnderAnyRoot", canRetry: false },
+        { path: "/whisparr-media/b.mp4", cause: "ambiguousCandidates", canRetry: false },
+        { path: "/whisparr-media/c.mp4", cause: "unreadable", canRetry: false },
       ],
     }),
   );
@@ -98,6 +103,60 @@ test("each path names its own cause", () => {
   expect(view.text).toContain(IMPORT_CAUSE_NOT_FOUND);
   expect(view.text).toContain(IMPORT_CAUSE_AMBIGUOUS);
   expect(view.text).toContain(IMPORT_CAUSE_UNREADABLE);
+});
+
+test("only a file listed with its delivery offers Try again", () => {
+  render(
+    createElement(ImportBanner, {
+      read: ANSWERED,
+      view: viewOf({
+        root: "/whisparr-media",
+        countSinceLastSuccess: 2,
+        newestPaths: [
+          { path: "/whisparr-media/kept.mp4", cause: "notFoundUnderAnyRoot", canRetry: true },
+          { path: "/whisparr-media/older.mp4", cause: "notFoundUnderAnyRoot", canRetry: false },
+        ],
+      }),
+      now: NOW_MS,
+      onDismiss: () => undefined,
+      dismissing: false,
+      onRetry: () => undefined,
+      retrying: null,
+      refusedAgain: null,
+    }),
+  );
+
+  const [kept, older] = screen
+    .getAllByRole("listitem")
+    .filter((item) => item.textContent.startsWith("/whisparr-media/"));
+  expect(within(kept).getByRole("button", { name: IMPORT_TRY_AGAIN })).toBeTruthy();
+  expect(within(older).queryByRole("button", { name: IMPORT_TRY_AGAIN })).toBeNull();
+});
+
+test("while one file runs again, no file offers Try again", () => {
+  render(
+    createElement(ImportBanner, {
+      read: ANSWERED,
+      view: viewOf({
+        root: "/whisparr-media",
+        countSinceLastSuccess: 2,
+        newestPaths: [
+          { path: "/whisparr-media/a.mp4", cause: "notFoundUnderAnyRoot", canRetry: true },
+          { path: "/whisparr-media/b.mp4", cause: "notFoundUnderAnyRoot", canRetry: true },
+        ],
+      }),
+      now: NOW_MS,
+      onDismiss: () => undefined,
+      dismissing: false,
+      onRetry: () => undefined,
+      retrying: { root: "/whisparr-media", path: "/whisparr-media/a.mp4" },
+      refusedAgain: null,
+    }),
+  );
+
+  const buttons = screen.getAllByRole("button", { name: IMPORT_TRY_AGAIN });
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) expect(button).toHaveProperty("disabled", true);
 });
 
 test("the count is the stored integer rather than the number of paths listed", () => {
@@ -142,6 +201,9 @@ function ConnectedBanner() {
     now: NOW_MS,
     onDismiss: banner.dismiss,
     dismissing: banner.dismissing,
+    onRetry: banner.retry,
+    retrying: banner.retrying,
+    refusedAgain: banner.refusedAgain,
   });
 }
 
@@ -158,4 +220,66 @@ test("Dismiss clears what the server recorded and takes the block off the screen
     expect(screen.queryByRole("alert")).toBeNull();
   });
   expect(callsTo("DELETE", "import/banner")).toHaveLength(1);
+});
+
+const RETRYABLE: ImportBannerView = viewOf({
+  root: "/whisparr-media",
+  countSinceLastSuccess: 1,
+  newestPaths: [{ path: "/whisparr-media/a.mp4", cause: "notFoundUnderAnyRoot", canRetry: true }],
+});
+
+test("Try again names the file, and a file still refused says so on its line", async () => {
+  resetHost();
+  onRoute("GET", "import/banner", RETRYABLE);
+  onRoute("POST", "import/banner/retry", { outcome: "refused", banner: RETRYABLE });
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+
+  expect(await screen.findByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeTruthy();
+  expect(callsTo("POST", "import/banner/retry").map((call) => call.body)).toEqual([
+    { root: "/whisparr-media", path: "/whisparr-media/a.mp4" },
+  ]);
+});
+
+test("a file refused again for a cause on another line shows the note on its new line", async () => {
+  resetHost();
+  onRoute(
+    "GET",
+    "import/banner",
+    viewOf({
+      root: "",
+      countSinceLastSuccess: 1,
+      newestPaths: [
+        { path: "/whisparr-media/a.mp4", cause: "noWhisparrRootFolders", canRetry: true },
+      ],
+    }),
+  );
+  onRoute("POST", "import/banner/retry", { outcome: "refused", banner: RETRYABLE });
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+
+  const line = (await screen.findByText(IMPORT_TRIED_AGAIN_REFUSED)).closest("li");
+  expect(line?.textContent).toContain(IMPORT_CAUSE_NOT_FOUND);
+});
+
+test("Try again that takes the file in takes its line off the screen", async () => {
+  resetHost();
+  onRoute("GET", "import/banner", RETRYABLE);
+  onRoute("POST", "import/banner/retry", {
+    outcome: "inLibrary",
+    banner: { roots: [], recordsContained: 0, lastContainedAtUtc: null },
+  });
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  expect(screen.queryByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeNull();
 });

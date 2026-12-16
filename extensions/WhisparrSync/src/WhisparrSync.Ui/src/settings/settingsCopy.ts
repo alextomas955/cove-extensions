@@ -14,6 +14,12 @@ export const IMPORT_BLOCK_HEADING = "Some files Whisparr imported are not in you
 /** Clears every listed file and the passed-over count. Nothing is imported or tried again. */
 export const IMPORT_DISMISS = "Dismiss";
 
+/** Runs the import again for one listed file. */
+export const IMPORT_TRY_AGAIN = "Try again";
+
+/** The import ran again for this file and refused it again. The cause line above says why. */
+export const IMPORT_TRIED_AGAIN_REFUSED = "Cove tried again and still could not take this file in.";
+
 /** The read behind the block failed, so whether any import was refused is not known. */
 export const IMPORT_REPORT_UNREADABLE =
   "Cove could not read what happened to the files Whisparr imported.";

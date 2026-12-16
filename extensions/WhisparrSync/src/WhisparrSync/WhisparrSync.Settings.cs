@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -63,6 +64,14 @@ public sealed partial class WhisparrSync
              CancellationToken ct)
                 => DismissImportBannerAsync(principal, options, gate, ct))
             .WithName("WhisparrSyncDismissImportBanner")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+
+        endpoints.MapPost(ImportRetryRoute,
+            (ImportRetryRequest request, ICurrentPrincipalAccessor principal,
+             IServiceScopeFactory scopes, CancellationToken ct)
+                => RetryImportAsync(request, principal, scopes, ct))
+            .WithName("WhisparrSyncRetryImport")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
@@ -225,6 +234,57 @@ public sealed partial class WhisparrSync
             ct).ConfigureAwait(false);
         return TypedResults.Ok(
             ImportBannerView.From(persisted.InstanceSettings.ImportRefusals, persisted.ImportHealth));
+    }
+
+    // Runs the stored delivery through the same ingest the callback and the catch-up use, as System
+    // like they do: the caller names a listed refusal, not a library item, and the ingest's dedupe
+    // has to read the whole library whatever the caller may read.
+    internal static async Task<Results<Ok<ImportRetryResult>, ForbiddenProblem>> RetryImportAsync(
+        ImportRetryRequest request,
+        ICurrentPrincipalAccessor principal,
+        IServiceScopeFactory scopes,
+        CancellationToken ct)
+    {
+        if (!HasConfigurePermission(principal))
+        {
+            return new ForbiddenProblem();
+        }
+
+        ArgumentNullException.ThrowIfNull(request);
+
+        return TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        {
+            var options = services.GetRequiredService<OptionsStore>();
+            var stored = await options.LoadAsync(ct).ConfigureAwait(false);
+            var root = ImportRootRefusals.NormaliseRoot(request.Root);
+            var listed = stored.InstanceSettings.ImportRefusals
+                .FirstOrDefault(line => line.Root == root)
+                ?.NewestPaths.FirstOrDefault(entry => entry.Path == request.Path);
+            if (listed is not { Delivery: { } delivery })
+            {
+                return Answering(ImportRetryOutcome.NotRetryable, stored);
+            }
+
+            var outcome = await services.GetRequiredService<ImportCore>()
+                .IngestAsync(
+                    new ImportCandidate(
+                        delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId),
+                    ct)
+                .ConfigureAwait(false);
+
+            return Answering(
+                outcome is ImportOutcome.Imported
+                    or ImportOutcome.AlreadyHeld
+                    or ImportOutcome.AlreadyHeldUnderTheReadersOwnName
+                    ? ImportRetryOutcome.InLibrary
+                    : ImportRetryOutcome.Refused,
+                await options.LoadAsync(ct).ConfigureAwait(false));
+        }).ConfigureAwait(false));
+
+        static ImportRetryResult Answering(ImportRetryOutcome outcome, WhisparrSyncOptions after)
+            => new(
+                outcome,
+                ImportBannerView.From(after.InstanceSettings.ImportRefusals, after.ImportHealth));
     }
 
     // The configure tier, for the reason above. The answer's size is the stored aggregate's, not

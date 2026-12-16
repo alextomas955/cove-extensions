@@ -85,9 +85,36 @@ public enum ImportRefusalCause
 /// <summary>One offending path, and why it was not imported.</summary>
 /// <remarks>
 /// The cause is named per path rather than per root, so a misconfigured root and one unreadable
-/// file do not read identically.
+/// file do not read identically. Whether the import can run again is false for a path recorded
+/// before its delivery was kept.
 /// </remarks>
-public sealed record ImportBannerPathLine(string Path, ImportRefusalCause Cause);
+public sealed record ImportBannerPathLine(string Path, ImportRefusalCause Cause, bool CanRetry);
+
+/// <summary>Names one listed path to run the import for again.</summary>
+/// <remarks>
+/// The root is the line's root as the banner spells it, blank for the line no root is at fault
+/// for. The path is spelled as the banner lists it.
+/// </remarks>
+public sealed record ImportRetryRequest(string Root, string Path);
+
+/// <summary>What running the import again for one listed path did.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum ImportRetryOutcome
+{
+    /// <summary>The file is in the library now, imported or found already there.</summary>
+    InLibrary,
+
+    /// <summary>The import refused the file again. The banner names the cause.</summary>
+    Refused,
+
+    /// <summary>
+    /// The banner lists no such path, or lists it with no delivery to run again. Nothing was run.
+    /// </summary>
+    NotRetryable,
+}
+
+/// <summary>What running the import again did, and the banner as it reads afterwards.</summary>
+public sealed record ImportRetryResult(ImportRetryOutcome Outcome, ImportBannerView Banner);
 
 /// <summary>One Whisparr root's outstanding refusals, as the settings page reads them.</summary>
 /// <remarks>
@@ -135,7 +162,7 @@ public sealed record ImportBannerView(
                 .. refusals.Select(entry => new ImportBannerRootLine(
                     entry.Root,
                     entry.CountSinceLastSuccess,
-                    [.. entry.NewestPaths.Select(path => new ImportBannerPathLine(path.Path, path.Cause))])),
+                    [.. entry.NewestPaths.Select(path => new ImportBannerPathLine(path.Path, path.Cause, path.Delivery is not null))])),
             ],
             health.RecordsContained,
             health.LastContainedAtUtc);

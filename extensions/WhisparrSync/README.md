@@ -33,6 +33,9 @@ rows are bounded at 1000.
 The scene tab, the Whisparr control's menu and each Missing card that Whisparr holds an entry for
 link to that item's own page in Whisparr's web interface, opened in a new tab.
 
+The settings tab also lists the files Whisparr imported that Cove did not take in. Most files have a
+**Try again** button that runs the import for that file again.
+
 Every action that changes Whisparr stays unavailable while a setup check fails. The message links
 to the settings tab, which shows which check failed. The checks are
 the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link

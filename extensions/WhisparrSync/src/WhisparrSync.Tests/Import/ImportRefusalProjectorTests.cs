@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 
@@ -82,6 +83,29 @@ public sealed class ImportRefusalProjectorTests
         Assert.Equal(
             ImportRefusalCause.AmbiguousCandidates,
             Assert.Single(entry.NewestPaths).Cause);
+    }
+
+    // A redelivery may name the scene where the first delivery named none, and Try again has to run
+    // the newer one.
+    [Fact]
+    public void ARepeatedPathWithTheSameCauseCarriesTheNewerDelivery()
+    {
+        var once = ImportRefusalProjector.Refuse(
+            [],
+            Root,
+            "/whisparr-media/one.mp4",
+            ImportRefusalCause.NotFoundUnderAnyRoot,
+            new ImportRefusalDelivery { ReportedSize = 10 });
+        var again = ImportRefusalProjector.Refuse(
+            once,
+            Root,
+            "/whisparr-media/one.mp4",
+            ImportRefusalCause.NotFoundUnderAnyRoot,
+            new ImportRefusalDelivery { RemoteId = "scene-1", ReportedSize = 10 });
+
+        var entry = Assert.Single(again);
+        Assert.Equal(1, entry.CountSinceLastSuccess);
+        Assert.Equal("scene-1", Assert.Single(entry.NewestPaths).Delivery?.RemoteId);
     }
 
     [Fact]
@@ -266,14 +290,23 @@ public sealed class ImportRefusalProjectorTests
                 InstanceSettings = new()
                 {
                     ImportRefusals = ImportRefusalProjector.Refuse(
-                        [], Root, "/whisparr-media/one.mp4", ImportRefusalCause.NotFoundUnderAnyRoot),
+                        [],
+                        Root,
+                        "/whisparr-media/one.mp4",
+                        ImportRefusalCause.NotFoundUnderAnyRoot,
+                        new ImportRefusalDelivery
+                        {
+                            Source = MetadataSource.StashDb,
+                            RemoteId = "scene-1",
+                            ReportedSize = 10,
+                        }),
                 },
             },
             WhisparrSyncOptions.JsonOptions);
 
         Assert.Contains(
             """
-            "ImportRefusals":[{"Root":"/whisparr-media","CountSinceLastSuccess":1,"NewestPaths":[{"Path":"/whisparr-media/one.mp4","Cause":"notFoundUnderAnyRoot"}]}]
+            "ImportRefusals":[{"Root":"/whisparr-media","CountSinceLastSuccess":1,"NewestPaths":[{"Path":"/whisparr-media/one.mp4","Cause":"notFoundUnderAnyRoot","Delivery":{"Source":"stashDb","RemoteId":"scene-1","ReportedSize":10}}]}]
             """,
             stored,
             StringComparison.Ordinal);
