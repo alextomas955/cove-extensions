@@ -51,6 +51,10 @@
       routing middleware is built at start.
     -->
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <!--
+      TEST-ONLY version pin on a package Cove.Data already brings in. Directory.Packages.props says why.
+    -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup>

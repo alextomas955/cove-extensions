@@ -47,6 +47,13 @@
       the ASP.NET Core integration is compiled against 2.x.
     -->
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.1" />
+    <!--
+      Cove.Data's System.IdentityModel.Tokens.Jwt resolves Microsoft.Bcl.Cryptography 10.0.2, which
+      carries a HIGH advisory (GHSA-jhxf-6qff-p2jg) that NuGetAudit fails the restore on. Only the two
+      extension test projects reach it, so they name the patched version. Remove it once Cove resolves
+      a patched version by itself.
+    -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
