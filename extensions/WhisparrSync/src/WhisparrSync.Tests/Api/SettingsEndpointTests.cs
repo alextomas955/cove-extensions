@@ -128,10 +128,10 @@ public sealed class SettingsEndpointTests : IDisposable
         var on = await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));
         Assert.True(on.LinkAfterScan);
         Assert.Equal(
-            new LinkAfterScanMark(Now, int.MaxValue),
+            new LinkAfterScanMark { AddedAtUtc = Now, FileId = int.MaxValue },
             (await options.LoadAsync(TestCt)).LinkAfterScan);
 
-        var reached = new LinkAfterScanMark(Verified, 7);
+        var reached = new LinkAfterScanMark { AddedAtUtc = Verified, FileId = 7 };
         await options.SaveAsync(
             await options.LoadAsync(TestCt) with { LinkAfterScan = reached }, TestCt);
         await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));

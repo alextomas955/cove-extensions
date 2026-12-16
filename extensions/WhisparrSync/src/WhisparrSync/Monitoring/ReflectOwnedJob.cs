@@ -340,7 +340,8 @@ public static class ReflectOwnedJob
             : null;
     }
 
-    private static LinkAfterScanMark MarkOf(AddedVideoFile file) => new(file.AddedAtUtc, file.FileId);
+    private static LinkAfterScanMark MarkOf(AddedVideoFile file)
+        => new() { AddedAtUtc = file.AddedAtUtc, FileId = file.FileId };
 
     // Stores the mark just before the failing file and answers null, or, on the run that reaches
     // the limit at the same file, logs the file and answers the mark just after it.
