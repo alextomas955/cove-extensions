@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ChoiceOverlay, type ChoiceRow } from "./ChoiceOverlay";
-import { selectionMenuHeader } from "./copy";
+import { SETUP_INCOMPLETE_REFUSED, selectionMenuHeader } from "./copy";
+
+const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
+vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
 
 afterEach(cleanup);
 
@@ -80,3 +83,30 @@ test("answers the absent value on the way out and on Escape", async () => {
 
   expect(answers).toEqual([null, null]);
 });
+
+test.each([
+  [true, [null]],
+  [false, []],
+])(
+  "following the settings link in the refusal closes the panel when the page changed: %s",
+  async (pageChanged, expected) => {
+    const user = userEvent.setup();
+    navigateToUrl.mockReturnValueOnce(pageChanged);
+    const answers: (ChoiceRow | null)[] = [];
+    render(
+      <ChoiceOverlay<ChoiceRow>
+        header={selectionMenuHeader(1)}
+        reason={SETUP_INCOMPLETE_REFUSED}
+        rows={[]}
+        cancelLabel="Cancel"
+        closeLabel="Close"
+        onChoose={(row) => answers.push(row)}
+      />,
+    );
+
+    await user.click(screen.getByRole("link", { name: "Settings → Extensions → Whisparr Sync" }));
+
+    expect(navigateToUrl).toHaveBeenLastCalledWith("/settings/whisparr-sync");
+    expect(answers).toEqual(expected);
+  },
+);

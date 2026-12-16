@@ -18,6 +18,7 @@ import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { OPEN_IN_WHISPARR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { OFF_SCREEN } from "../common/ui/offScreen";
+import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { monitorMenuItemKey } from "./monitorMenuLogic";
 import type { MonitorMenu, MonitorMenuItem, MonitorMenuItemKey } from "./monitorMenuLogic";
 import { useAnchoredTo } from "./useAnchoredTo";
@@ -200,7 +201,7 @@ export function EntityMonitorMenu({
           one. `shrink-0` so the column takes its height out of the panel, which scrolls. */}
       {notice === null || notice === undefined ? null : (
         <p role="status" className={`mt-1 shrink-0 ${NOTICE_SURFACE_CLASS}`}>
-          {notice}
+          <SettingsPathSentence sentence={notice} />
         </p>
       )}
     </div>,

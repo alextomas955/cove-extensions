@@ -8,6 +8,7 @@ import { useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useOverlayKeys } from "@cove-extensions/ui-shared";
 
+import { SettingsPathSentence } from "./SettingsPathSentence";
 import { WhisparrLogo } from "./WhisparrLogo";
 
 export type RowIcon = (props: Readonly<{ className?: string }>) => ReactNode;
@@ -81,7 +82,16 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
         </span>
       </div>
 
-      {reason === null ? null : <p className="px-3 py-2 text-xs text-secondary">{reason}</p>}
+      {reason === null ? null : (
+        <p className="px-3 py-2 text-xs text-secondary">
+          <SettingsPathSentence
+            sentence={reason}
+            onFollow={() => {
+              onChoose(null);
+            }}
+          />
+        </p>
+      )}
 
       {rows.map((row) => (
         <button
