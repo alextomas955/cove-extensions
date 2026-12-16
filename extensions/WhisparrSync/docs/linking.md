@@ -158,7 +158,9 @@ it with the **Jobs** button in Cove's top bar.
   than one run takes. The run after each later scan takes the next ones._
 - If Whisparr's answer about a scene cannot be read, the job stops and says _Whisparr's answer
   about some scenes could not be read, so the job stopped. The run after the next scan tries their
-  files again._
+  files again._ If three jobs in a row stop at the same file, the third one skips that file and
+  goes on with the files after it. Cove's log then names the skipped file. Press **Link my file**
+  on its scene's **Whisparr** tab to link it later.
 - While a [setup check](./settings.md#setup-check) fails, the job sends nothing to Whisparr. It
   tries the same files again after the next scan.
 

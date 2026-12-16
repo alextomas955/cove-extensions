@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -240,10 +241,12 @@ public static class ReflectOwnedJob
     }
 
     // Runs as System for the reason an entity's run does. Each scene whose file Cove added after the
-    // stored mark goes through the hand-over one scene's run gives it. The mark moves after each
-    // page Whisparr answered for in full, so a stop keeps what was linked and the next run starts
-    // after it. A page with an answer that could not be read stops the run with the mark before
-    // it, so the next run tries those files again. A save that turned the setting off while the
+    // stored mark goes through the hand-over one scene's run gives it, in the order Cove added the
+    // files. The mark moves after each page Whisparr answered for in full, so a stop keeps what was
+    // linked and the next run starts after it. A file whose scene's answer could not be read stops
+    // the run with the mark just before that file, so the next run tries it again. The third run in a
+    // row to stop at the same file steps past it with one log line, so one scene Whisparr always
+    // fails on does not hold back every file after it. A save that turned the setting off while the
     // run went is not undone: the mark only moves where one is stored. Left is the sentence that
     // says why files after the mark remain, null where none do.
     internal static Task<(ReflectOwnedRun Run, string? Left)> RunAddedFilesAsync(
@@ -310,12 +313,20 @@ public static class ReflectOwnedJob
                 return null;
             }
 
-            if (await HandOverPageAsync(cards, aimed, scenes, tally, added, ct).ConfigureAwait(false))
+            if (await HandOverPageAsync(cards, aimed, scenes, tally, added, ct).ConfigureAwait(false)
+                is { } failing)
             {
-                return AddedFilesUnreadSentence;
+                if (await StopOrStepPastAsync(services, after, added, failing, ct).ConfigureAwait(false)
+                    is not { } steppedPast)
+                {
+                    return AddedFilesUnreadSentence;
+                }
+
+                after = steppedPast;
+                continue;
             }
 
-            after = new LinkAfterScanMark(added[^1].AddedAtUtc, added[^1].FileId);
+            after = MarkOf(added[^1]);
             await AdvanceMarkAsync(options, after, ct).ConfigureAwait(false);
 
             if (added.Count < pageSize)
@@ -329,8 +340,42 @@ public static class ReflectOwnedJob
             : null;
     }
 
-    // Whether any scene's hand-over stopped on an answer that could not be read.
-    private static async Task<bool> HandOverPageAsync(
+    private static LinkAfterScanMark MarkOf(AddedVideoFile file) => new(file.AddedAtUtc, file.FileId);
+
+    // Stores the mark just before the failing file and answers null, or, on the run that reaches
+    // the limit at the same file, logs the file and answers the mark just after it.
+    private static async Task<LinkAfterScanMark?> StopOrStepPastAsync(
+        IServiceProvider services,
+        LinkAfterScanMark after,
+        IReadOnlyList<AddedVideoFile> added,
+        FailingFile failing,
+        CancellationToken ct)
+    {
+        var options = services.GetRequiredService<OptionsWriting>();
+        var before = failing.Index == 0 ? after : MarkOf(added[failing.Index - 1]);
+        var failedRuns = before == after ? after.FailedRuns + 1 : 1;
+        if (failedRuns < FailedRunsBeforeSteppingPast)
+        {
+            await AdvanceMarkAsync(options, before with { FailedRuns = failedRuns }, ct)
+                .ConfigureAwait(false);
+            return null;
+        }
+
+        var file = added[failing.Index];
+        WhisparrSyncLog.AddedFileSteppedPast(
+            services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(ReflectOwnedJob)),
+            file.FileId, file.VideoId!.Value, failing.RemoteId, failedRuns);
+        var past = MarkOf(file);
+        await AdvanceMarkAsync(options, past, ct).ConfigureAwait(false);
+        return past;
+    }
+
+    private readonly record struct FailingFile(int Index, string RemoteId);
+
+    // The first file, in the order Cove added them, whose scene's hand-over stopped on an answer
+    // that could not be read, with that scene's identifier. No file after it is handed over. A
+    // scene with several files on the page is handed over once.
+    private static async Task<FailingFile?> HandOverPageAsync(
         ILibraryCardIdentityPort cards,
         EntityLinkAiming aimed,
         SceneTreeLinking scenes,
@@ -342,37 +387,49 @@ public static class ReflectOwnedJob
             .Where(file => file.VideoId is not null)
             .Select(file => file.VideoId!.Value)
             .Distinct()];
-        var identified = await cards.ResolveAsync(videos, aimed.Source, ct).ConfigureAwait(false);
+        var identified = (await cards.ResolveAsync(videos, aimed.Source, ct).ConfigureAwait(false))
+            .ToDictionary(scene => scene.CoveId, scene => scene.RemoteId);
         if (identified.Count < videos.Length)
         {
             tally.Add(Untaken with { NoIdentifiedScene = true });
         }
 
-        var anyUnread = false;
+        var handedOver = new HashSet<int>();
 
-        foreach (var scene in identified)
+        for (var index = 0; index < added.Count; index++)
         {
-            if (await cards.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false) is { } folder)
+            if (added[index].VideoId is not { } videoId
+                || !identified.TryGetValue(videoId, out var remoteId)
+                || !handedOver.Add(videoId)
+                || await cards.FolderOfAsync(videoId, ct).ConfigureAwait(false) is not { } folder)
             {
-                var (run, unread) = await HandOverAsync(aimed, scenes, folder, scene.RemoteId, ct)
-                    .ConfigureAwait(false);
-                tally.Add(run);
-                anyUnread |= unread;
+                continue;
+            }
+
+            var (run, unread) = await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                .ConfigureAwait(false);
+            tally.Add(run);
+            if (unread)
+            {
+                return new FailingFile(index, remoteId);
             }
         }
 
-        return anyUnread;
+        return null;
     }
 
+    // A move to the same file keeps a stored count of failed runs, so each failing run can record it.
     private static async Task AdvanceMarkAsync(
         OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
         => await options.Gate.MutateAsync(
             options.Store,
             stored => stored.LinkAfterScan is { } mark
-                && (mark.AddedAtUtc, mark.FileId).CompareTo((reached.AddedAtUtc, reached.FileId)) < 0
+                && (mark.AddedAtUtc, mark.FileId).CompareTo((reached.AddedAtUtc, reached.FileId)) <= 0
                 ? stored with { LinkAfterScan = reached }
                 : stored,
             ct).ConfigureAwait(false);
+
+    internal const int FailedRunsBeforeSteppingPast = 3;
 
     // One run reads at most this many pages, so a scan that added a large share of the library
     // leaves the rest to the runs after the scans that follow it.

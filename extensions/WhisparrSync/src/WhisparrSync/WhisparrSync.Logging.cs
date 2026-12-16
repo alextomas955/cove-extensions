@@ -288,6 +288,16 @@ internal static partial class WhisparrSyncLog
         int filesRefused,
         int scenesWithoutAnEntry);
 
+    [LoggerMessage(
+        EventId = 2147, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] file {FileId} of video {VideoId} was not linked after a scan: Whisparr's answer about scene {RemoteId} could not be read in {FailedRuns} runs in a row, so the job moved past it")]
+    internal static partial void AddedFileSteppedPast(
+        ILogger logger,
+        int fileId,
+        int videoId,
+        string remoteId,
+        int failedRuns);
+
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
     // caller or from a remote instance.

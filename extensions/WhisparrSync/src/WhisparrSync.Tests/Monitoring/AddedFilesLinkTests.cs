@@ -116,7 +116,43 @@ public sealed class AddedFilesLinkTests
                 + "stopped. The run after the next scan tries their files again.",
             line);
         Assert.Equal(
-            new LinkAfterScanMark(Mark, 0), (await host.Options.LoadAsync(TestCt)).LinkAfterScan);
+            new LinkAfterScanMark(Mark, 0, FailedRuns: 1),
+            (await host.Options.LoadAsync(TestCt)).LinkAfterScan);
+    }
+
+    [Fact]
+    public async Task TheThirdRunInARowToFailAtOneFileStepsPastItAndLinksTheFilesAfterIt()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+            RecordingWhisparrClient.Json(500, "{}"),
+            RecordingWhisparrClient.Json(500, "{}"),
+            RecordingWhisparrClient.Json(500, "{}"),
+            RecordingWhisparrClient.Json(200, HeldWithNoFile));
+        var failing = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneBefore);
+        await host.SeedSceneFileAsync(
+            failing, CoveRoot + "/blacked", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        var later = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneAfter);
+        await host.SeedSceneFileAsync(
+            later, CoveRoot + "/vixen", new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc));
+        await MarkAsync(host, Mark);
+
+        await RunAsync(host);
+        await RerunAsync(host);
+        Assert.Equal(
+            new LinkAfterScanMark(Mark, 0, FailedRuns: 2),
+            (await host.Options.LoadAsync(TestCt)).LinkAfterScan);
+
+        var third = await RerunAsync(host);
+
+        Assert.Equal("1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 1 refused.", third);
+        Assert.Equal([SceneBefore, SceneBefore, SceneBefore, SceneAfter], host.Client.SceneStatuses);
+        Assert.Equal(
+            new DateTimeOffset(2026, 3, 2, 0, 0, 0, TimeSpan.Zero),
+            (await host.Options.LoadAsync(TestCt)).LinkAfterScan!.AddedAtUtc);
     }
 
     [Theory]
@@ -168,6 +204,12 @@ public sealed class AddedFilesLinkTests
         await ScanAsync(host);
         Assert.Single(host.Jobs.Enqueued);
 
+        return await RerunAsync(host);
+    }
+
+    // The job a scan enqueued, run again, as the run after a later scan would be.
+    private static async Task<string> RerunAsync(MonitorHost host)
+    {
         var progress = new RecordingJobProgress();
         await host.Jobs.RunLastAsync(progress, TestCt);
         Assert.Empty(host.Client.UnexpectedCalls);
