@@ -29,8 +29,11 @@ export interface SettingsDraft {
   readonly apiKey: string;
   /** The stored key is to be removed by the next save. */
   readonly keyCleared: boolean;
-  /** Where a browser opens Whisparr. Blank means the address above. */
-  readonly webAddress: string;
+  /**
+   * Where a browser opens Whisparr. Blank means the address above, and null that the settings read
+   * has not answered.
+   */
+  readonly webAddress: string | null;
   /** Null until the settings read answers, which is not a choice anyone made. */
   readonly upgradeBehavior: UpgradeBehavior | null;
   /** Null until the settings read answers, for the same reason. */
@@ -75,7 +78,7 @@ const EMPTY_DRAFT: SettingsDraft = {
   address: "",
   apiKey: "",
   keyCleared: false,
-  webAddress: "",
+  webAddress: null,
   upgradeBehavior: null,
   linkAfterScan: null,
 };
@@ -83,9 +86,9 @@ const EMPTY_DRAFT: SettingsDraft = {
 /**
  * The draft the form shows: the edit when there is one, else what is stored, else an empty form.
  *
- * An edit made before the stored values arrived still takes the stored replacement behaviour and
- * linking choice. Null there means not read yet, not chosen, and the control stays disabled while
- * it is null.
+ * An edit made before the stored values arrived still takes the stored web address, replacement
+ * behaviour and linking choice. Null there means not read yet, not chosen. The behaviour and linking
+ * controls stay disabled while it is null, and the web address field is drawn empty.
  */
 export function shownDraft(
   edit: SettingsDraft | null,
@@ -99,6 +102,7 @@ export function shownDraft(
   }
   return {
     ...edit,
+    webAddress: edit.webAddress ?? view.webAddress,
     upgradeBehavior: edit.upgradeBehavior ?? view.upgradeBehavior,
     linkAfterScan: edit.linkAfterScan ?? view.linkAfterScan,
   };
@@ -119,7 +123,7 @@ export function unsavedFields(
   const differs: Record<UnsavedField, boolean> = {
     address: isAddressEdit(view.connection.address, draft.address),
     apiKey: draft.keyCleared || draft.apiKey !== "",
-    webAddress: isAddressEdit(view.webAddress, draft.webAddress),
+    webAddress: draft.webAddress !== null && isAddressEdit(view.webAddress, draft.webAddress),
     upgradeBehavior:
       draft.upgradeBehavior !== null && draft.upgradeBehavior !== view.upgradeBehavior,
     linkAfterScan: draft.linkAfterScan !== null && draft.linkAfterScan !== view.linkAfterScan,

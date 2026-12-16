@@ -162,7 +162,7 @@ export function ConnectionSection({
             <TextInput
               id={id}
               describedBy={describedBy}
-              value={draft.webAddress}
+              value={draft.webAddress ?? ""}
               onChange={onWebAddressChange}
             />
           )}
