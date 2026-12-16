@@ -216,7 +216,7 @@ describe("the draft the form shows", () => {
     address: "http://half-typed",
     apiKey: "",
     keyCleared: false,
-    webAddress: "",
+    webAddress: null,
     linkAfterScan: null,
   };
 
@@ -244,6 +244,23 @@ describe("the draft the form shows", () => {
     const stored = { ...STORED, linkAfterScan: true };
 
     expect(shownDraft({ ...typed, upgradeBehavior: null }, stored).linkAfterScan).toBe(true);
+  });
+
+  // A blank web address asks the server to remove the stored one, so an edit made before the read
+  // answered must not carry one.
+  it("leaves the stored web address alone when the edit was made before it arrived", () => {
+    const stored = { ...STORED, webAddress: "https://whisparr.example.net" };
+    const shown = shownDraft({ ...typed, upgradeBehavior: null }, stored);
+
+    expect(shown.webAddress).toBe("https://whisparr.example.net");
+    expect(writeRequestFor(stored, shown).webAddress).toBeNull();
+  });
+
+  it("removes the stored web address for a field someone emptied", () => {
+    const stored = { ...STORED, webAddress: "https://whisparr.example.net" };
+    const shown = shownDraft({ ...typed, webAddress: "", upgradeBehavior: null }, stored);
+
+    expect(writeRequestFor(stored, shown).webAddress).toBe("");
   });
 
   it("keeps a replacement behaviour once one has been chosen", () => {
