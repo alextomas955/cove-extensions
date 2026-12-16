@@ -47,17 +47,17 @@ async function lines(waitFor: string): Promise<(string | null)[]> {
 test("a set up instance states its queue and the last import", async () => {
   mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT });
 
-  expect(await lines("3 queue items")).toEqual([
+  expect(await lines("3 queue items.")).toEqual([
     "Whisparr Sync is set up.",
-    "3 queue items",
+    "3 queue items.",
     "Last import: 14 Mar 2026.",
   ]);
 });
 
 test.each([
-  [0, "Queue is empty"],
-  [1, "1 queue item"],
-  [1234, "1,234 queue items"],
+  [0, "Queue is empty."],
+  [1, "1 queue item."],
+  [1234, "1,234 queue items."],
 ])("a queue of %i reads in Whisparr's words: %s", async (queueCount, sentence) => {
   mount({ queueCount, lastImportAtUtc: null });
 
@@ -79,9 +79,9 @@ test("an instance whose webhook check failed still states the queue it read", as
     setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
   );
 
-  expect(await lines("3 queue items")).toEqual([
+  expect(await lines("3 queue items.")).toEqual([
     "Whisparr Sync is not set up. This check failed: Import webhook. Settings → Extensions → Whisparr Sync says what to change.",
-    "3 queue items",
+    "3 queue items.",
     "No import has reached Cove yet.",
   ]);
 });
@@ -111,7 +111,7 @@ test("a queue not read while Whisparr was unreachable is read again once the set
     await screen.findByText("Whisparr Sync is set up.");
     await act(() => vi.advanceTimersByTimeAsync(5_000));
 
-    expect(await screen.findByText("3 queue items")).not.toBeNull();
+    expect(await screen.findByText("3 queue items.")).not.toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -126,7 +126,7 @@ test.each([
   expect(
     await screen.findByText("Cove can't read Whisparr's queue. Try again shortly."),
   ).not.toBeNull();
-  expect(screen.queryByText("Queue is empty")).toBeNull();
+  expect(screen.queryByText("Queue is empty.")).toBeNull();
 });
 
 test("the settings link opens this extension's settings tab", async () => {
