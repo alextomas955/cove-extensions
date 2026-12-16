@@ -69,20 +69,28 @@ public sealed partial class WhisparrSync
         return TypedResults.Accepted(
             (string?)null,
             new SceneLinkEnqueued(
-                EnqueueSceneLink(work, coveId, remoteId), SceneRefusalKind.None));
+                await EnqueueSceneLinkAsync(work, sceneCards, coveId, remoteId, ct)
+                    .ConfigureAwait(false),
+                SceneRefusalKind.None));
 
         static SceneLinkEnqueued Refusing(SceneRefusalKind refusal) => new(null, refusal);
     }
 
     // Exclusive for the reason an entity's run is: the scene's folder can also be built by a run
     // for its studio or one of its performers.
-    private string EnqueueSceneLink(BackgroundWork work, int coveId, string remoteId)
+    private async Task<string> EnqueueSceneLinkAsync(
+        BackgroundWork work, ILibraryCardIdentityPort sceneCards, int coveId, string remoteId,
+        CancellationToken ct)
     {
-        var (jobs, scopes) = work;
+        var (jobs, scopes, _) = work;
+        var scene = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false)
+            is { Length: > 0 } title
+            ? title
+            : "one scene";
 
         return jobs.Enqueue(
             OwnJobTypePrefix + ReflectOwnedJob.JobId,
-            $"[{Name}] Link my file, one scene",
+            $"[{Name}] Link my file, {scene}",
             (progress, ct) => RunSceneLinkAsync(coveId, remoteId, scopes, progress, ct),
             exclusive: true);
     }

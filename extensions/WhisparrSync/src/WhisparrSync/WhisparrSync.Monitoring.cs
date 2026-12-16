@@ -136,7 +136,7 @@ public sealed partial class WhisparrSync
             BackgroundWork work,
             CancellationToken ct)
     {
-        var (_, scopes) = work;
+        var (_, scopes, _) = work;
 
         var (_, coveId) = route;
 
@@ -180,7 +180,8 @@ public sealed partial class WhisparrSync
         // thousand entities must not become a thousand background runs.
         if (monitoring is { Refusal: MonitorRefusalKind.None, Monitored: true })
         {
-            EnqueueReflectOwned(work, entityKind, coveId, listedScenesUnmarked);
+            await EnqueueReflectOwnedAsync(work, entityKind, coveId, listedScenesUnmarked, ct)
+                .ConfigureAwait(false);
         }
 
         return TypedResults.Ok(monitoring);

@@ -80,9 +80,9 @@ To link it:
    the file. Whisparr imports on its own schedule, so open the tab again later if it is still there.
 
 The run links this one scene the way [Reflect owned](./linking.md) links each scene of a studio or
-performer. It never adds the scene to Whisparr and downloads nothing. Cove's job list names it
-**[Whisparr Sync] Link my file, one scene**. When the run cannot link the file, its line says why,
-in the same words a Reflect owned run uses.
+performer. It never adds the scene to Whisparr and downloads nothing. Cove's job list names it by
+the scene's title, such as **[Whisparr Sync] Link my file, Poolside Afternoon**. When the run cannot
+link the file, its line says why, in the same words a Reflect owned run uses.
 
 ## The four controls
 
@@ -230,7 +230,7 @@ selected and says what the row does. Cancelling sends nothing.
 What you choose runs as one background job. Its progress and its result appear in Cove's own job
 list. With **Show Whisparr status** on, each selected card's badge reads **Working** until the job
 ends, then shows the scene's new state. The job list names the row
-you chose and how many scenes you selected, such as **[Whisparr Sync] Search now, 3 selected**.
+you chose and how many scenes you selected, such as **[Whisparr Sync] Search now, 3 scenes**.
 
 When the run ends, the entry's line counts the selection, such as _1 applied, 1 already so, 0
 refused._ Three cases count as already so. For Add, it is a scene your Whisparr already holds. For

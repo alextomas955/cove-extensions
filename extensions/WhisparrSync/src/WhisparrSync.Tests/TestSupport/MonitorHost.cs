@@ -364,7 +364,8 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton(
             services => new BackgroundWork(
                 services.GetRequiredService<IJobService>(),
-                services.GetRequiredService<IServiceScopeFactory>()));
+                services.GetRequiredService<IServiceScopeFactory>(),
+                new EntityNamePort(host._db)));
         builder.Services.AddSingleton(
             services => new MissingEntryAccess(
                 services.GetRequiredService<IEntityIdentityPort>(),
