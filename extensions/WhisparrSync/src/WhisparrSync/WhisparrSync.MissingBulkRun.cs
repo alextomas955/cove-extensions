@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
                     batch,
                     scopes,
                     (services, runCt) => ComposeSceneMarkAsync(
-                        batch.Kind, batch.CoveId, batch.Verb, services, runCt),
+                        batch.Kind, batch.CoveId, batch.Verb, checkedAddress: null, services, runCt),
                     ct)
                 .ConfigureAwait(false);
         }

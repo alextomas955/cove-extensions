@@ -75,7 +75,7 @@ public static class SyncLibraryJob
     // factory, never a collection: the planner walks it twice and libraries reach millions of
     // files. The host's batching helper materializes its unit sequence before the first request, so
     // it is not used.
-    internal static Task<SyncLibraryRun> RunAsync(
+    internal static Task<SyncLibraryRun?> RunAsync(
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<SyncLibraryAiming?>> aiming,
         IJobProgress progress,
@@ -85,12 +85,12 @@ public static class SyncLibraryJob
         ArgumentNullException.ThrowIfNull(aiming);
         ArgumentNullException.ThrowIfNull(progress);
 
-        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        return RunAsSystem.RunInSystemScopeAsync<SyncLibraryRun?>(scopes, async services =>
         {
             if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
             {
                 progress.SetSummary(NoInstanceLine);
-                return SyncLibraryPlanner.Nothing;
+                return null;
             }
 
             var identities = services.GetRequiredService<ILibrarySceneIdentityPort>();

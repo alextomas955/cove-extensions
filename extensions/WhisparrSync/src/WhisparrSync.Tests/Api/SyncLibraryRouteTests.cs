@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
@@ -230,6 +231,21 @@ public sealed class SyncLibraryRouteTests
             "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
                 + "Settings → Extensions → Whisparr Sync shows each check and what to change.",
             Assert.Single(progress.Summaries));
+    }
+
+    // The run acts through a connection it resolves after its own checks, so a save between the two
+    // would offer the library to an instance nothing checked.
+    [Fact]
+    public async Task ARunWhoseConnectionMovedAfterItsChecksSendsNothing()
+    {
+        await using var host = await LinkingHost();
+
+        await RunAsync(host);
+        host.SetupAddress = "http://before-the-save:6969";
+
+        await Assert.ThrowsAsync<ConnectionChangedException>(
+            () => host.RunEnqueuedBatchAsync(new RecordingJobProgress()));
+        Assert.Empty(host.Client.Verbs);
     }
 
     // The linking follows the walk out of each folder rather than the whole registration pass, so

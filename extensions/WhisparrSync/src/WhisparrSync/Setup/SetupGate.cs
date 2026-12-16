@@ -2,6 +2,7 @@ using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Setup;
@@ -15,6 +16,8 @@ namespace WhisparrSync.Setup;
 internal static class SetupGate
 {
     internal const string ProblemCode = "SETUP_INCOMPLETE";
+
+    internal const string ConnectionChangedCode = "CONNECTION_CHANGED";
 
     /// <summary>Refuses with a <c>409</c> unless every setup check passed.</summary>
     internal static RouteHandlerBuilder RequiresSetup(this RouteHandlerBuilder route)
@@ -63,16 +66,28 @@ internal static class SetupGate
             .AddEndpointFilter(async (context, next) =>
             {
                 var services = context.HttpContext.RequestServices;
-                var view = await services.GetRequiredService<SetupReadingHold>()
+                var reading = await services.GetRequiredService<SetupReadingHold>()
                     .ReadAsync(
                         services.GetRequiredService<IServiceScopeFactory>(),
                         context.HttpContext.RequestAborted)
                     .ConfigureAwait(false);
 
-                return refusing(view) is null
-                    ? await next(context).ConfigureAwait(false)
-                    : new ConflictProblem(
-                        ProblemCode, NothingSentSentence + " " + IncompleteSentence(view));
+                if (refusing(reading.View) is not null)
+                {
+                    return new ConflictProblem(
+                        ProblemCode,
+                        NothingSentSentence + " " + IncompleteSentence(reading.View));
+                }
+
+                services.GetRequiredService<WhisparrAccess>().CheckedAddress = reading.Address;
+                try
+                {
+                    return await next(context).ConfigureAwait(false);
+                }
+                catch (ConnectionChangedException changed)
+                {
+                    return new ConflictProblem(ConnectionChangedCode, changed.Message);
+                }
             })
             .Produces<ExtensionProblemDetails>(StatusCodes.Status409Conflict, Problems.MediaType);
 

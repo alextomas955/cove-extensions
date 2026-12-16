@@ -99,6 +99,10 @@ A selection run checks again before it links files. It has already applied the m
 so it links nothing and keeps the monitoring it applied. Its line in the job list does not name the
 check. See [The job list does not say whether files were linked](#the-job-list-does-not-say-whether-files-were-linked).
 
+If you save a different Whisparr address while an action is starting, the action stops instead of
+reaching a Whisparr that was not checked. A run then reads _The Whisparr address changed after its
+setup checks passed, so nothing more was sent to Whisparr. Try again._ Start it again.
+
 ## Import webhook
 
 ### Whisparr refuses the registration

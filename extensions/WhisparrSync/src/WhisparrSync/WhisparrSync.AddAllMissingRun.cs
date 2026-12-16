@@ -33,12 +33,13 @@ public sealed partial class WhisparrSync
 
         async Task<string> LinkAddedAsync()
         {
-            if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+            var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+            if (refused is not null)
             {
                 return "No files were linked. " + refused;
             }
 
-            var linked = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAsync, progress, ct)
+            var linked = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(checkedAddress), progress, ct)
                 .ConfigureAwait(false);
             await RecordRootReadingsAsync(scopes, linked.AddressRefusals).ConfigureAwait(false);
 

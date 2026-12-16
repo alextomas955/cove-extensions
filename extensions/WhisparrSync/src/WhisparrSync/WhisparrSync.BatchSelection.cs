@@ -34,7 +34,7 @@ public sealed partial class WhisparrSync
 
     // Resolved once for the whole batch: it is one stored read and one credential read, and taking
     // them per entity would be one pair per entity.
-    private sealed class BatchTarget
+    private sealed class BatchTarget(string? checkedAddress = null)
     {
         private bool _read;
 
@@ -50,7 +50,8 @@ public sealed partial class WhisparrSync
 
             _read = true;
             Resolved = await ResolveTargetAsync(
-                services.GetRequiredService<WhisparrAccess>(), ct).ConfigureAwait(false);
+                services.GetRequiredService<WhisparrAccess>() with { CheckedAddress = checkedAddress },
+                ct).ConfigureAwait(false);
             return Resolved;
         }
     }

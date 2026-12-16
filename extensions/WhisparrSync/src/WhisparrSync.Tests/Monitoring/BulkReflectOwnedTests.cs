@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cove.Core.Interfaces;
+using WhisparrSync.Connection;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -49,6 +50,23 @@ public sealed class BulkReflectOwnedTests
             "3 applied, 0 refused. No files were handed to Whisparr. Whisparr Sync is not set up. "
                 + "This check failed: Hard links. Settings → Extensions → Whisparr Sync shows each check "
                 + "and what to change.",
+            Assert.Single(progress.Summaries));
+    }
+
+    [Fact]
+    public async Task WithTheConnectionMovedByTheLinkStepNothingIsLinked()
+    {
+        await using var host = await LinkingHost();
+        var seeded = await SeedAsync(host, 2);
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
+        host.SetupAddress = "http://after-the-save:6969";
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Empty(host.Client.SceneStatuses);
+        Assert.Equal(
+            "2 applied, 0 refused. No files were handed to Whisparr. " + ConnectionChangedException.Reason,
             Assert.Single(progress.Summaries));
     }
 
