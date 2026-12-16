@@ -35,49 +35,24 @@ select **Test connection**.
 The checks run in this order. A check that needs an earlier check to pass shows as not run until
 that check passes. When the connection check fails, no other check runs.
 
-| Check                                            | Passes when                                                                                                    | How to fix a failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Whisparr connection                              | An address and an API key are stored, Whisparr answers at that address, accepts the key and is Whisparr v5.    | Under [Connection](#connection), enter the address and the key, then select **Save changes**. [What a failed test says](#what-a-failed-test-says) explains each answer.                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Metadata source                                  | Whisparr reports StashDB or ThePornDB as its scene metadata source.                                            | Whisparr asks for the source during its first-time setup. Finish that setup in Whisparr, then select **Check again**.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Cove metadata server (warns only)                | Cove has a metadata server, with an API key, for the source Whisparr uses.                                     | In Cove, go to **Settings → Data Sources & Data → Metadata Servers** and add the server with its API key, then select **Check again**. Without it, scenes Whisparr imports reach Cove without their details, and the Missing tab cannot list scenes.                                                                                                                                                                                                                                                                                                                    |
-| Root folder, one row per Whisparr root folder    | The root folder is one of Cove's library folders, or a folder inside one, at the path Whisparr reaches it at.  | When Whisparr has no root folder, add one in Whisparr under **Settings → Media Management**, in **Root Folders**. When a root folder matches no Cove library folder, add the folder that holds it as a library path in Cove, or remove the root folder from Whisparr. If Cove cannot work out the path Whisparr uses, enter it under [Where Whisparr holds your folders](#where-whisparr-holds-your-folders). A library folder Cove has scanned no video in yet gives Cove nothing to compare with: put one video in it, scan the library, then select **Check again**. |
-| File renaming                                    | Whisparr's **Rename Movies** and **Rename Scenes** are both off.                                               | In Whisparr, go to **Settings → Media Management**. In **Movie Naming**, turn both off, then save. With renaming on, Whisparr moves the files Cove gives it out of the folders Cove made for them.                                                                                                                                                                                                                                                                                                                                                                      |
-| Hard links                                       | Whisparr's **Use Hardlinks instead of Copy** is on.                                                            | In Whisparr, go to **Settings → Media Management**. In **Importing**, turn **Use Hardlinks instead of Copy** on, then save. With it off, Whisparr copies every file in full and your library uses twice the disk.                                                                                                                                                                                                                                                                                                                                                       |
-| Library write access, one row per library folder | Cove can make its `.wsync` folder in the library folder, write a file in it, and give that file a second name. | See [When the library write access check fails](#when-the-library-write-access-check-fails).                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Import webhook                                   | Whisparr holds Cove's import webhook.                                                                          | Under [Import webhook](#import-webhook), select **Register in Whisparr**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Monitor New Items (warns only)                   | Whisparr's **Monitor New Items** is on.                                                                        | In Whisparr, go to **Settings → General** and turn **Monitor New Items** on, then save. With it off, Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them.                                                                                                                                                                                                                                                                                                                              |
+| Check                                            | Passes when                                                                                                    |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Whisparr connection                              | An address and an API key are stored, Whisparr answers at that address, accepts the key and is Whisparr v5.    |
+| Metadata source                                  | Whisparr reports StashDB or ThePornDB as its scene metadata source.                                            |
+| Cove metadata server (warns only)                | Cove has a metadata server, with an API key, for the source Whisparr uses.                                     |
+| Root folder, one row per Whisparr root folder    | The root folder is one of Cove's library folders, or a folder inside one, at the path Whisparr reaches it at.  |
+| File renaming                                    | Whisparr's **Rename Movies** and **Rename Scenes** are both off.                                               |
+| Hard links                                       | Whisparr's **Use Hardlinks instead of Copy** is on.                                                            |
+| Library write access, one row per library folder | Cove can make its `.wsync` folder in the library folder, write a file in it, and give that file a second name. |
+| Import webhook                                   | Whisparr holds Cove's import webhook.                                                                          |
+| Monitor New Items (warns only)                   | Whisparr's **Monitor New Items** is on.                                                                        |
 
-When Cove cannot read a Whisparr setting, the check fails and says so. Cove does not assume a
-value. Make sure Whisparr is running, then select **Check again**. The two warning checks warn
-instead of failing.
+[A setup check fails](./troubleshooting#a-setup-check-fails) says how to fix each check. The two
+warning checks warn instead of failing.
 
 The library write access check runs only on library folders that match a Whisparr root folder. It leaves
 the `.wsync` folder and its `.coveignore` file in place. See
 [What appears in your library folders](./linking.md#what-appears-in-your-library-folders).
-
-### When the library write access check fails
-
-The row names the library folder. Cove either could not write in it, or could not give a file a
-second name there.
-
-- **Cove cannot write in the folder.** Give the user that Cove runs as write access to the library
-  folder. If Cove runs in Docker, check two things in Cove's container settings. The library mount
-  must not end in `:ro`, which makes it read-only. The user the container runs as must own the
-  folder, or belong to a group that can write it. Many images set that user with `PUID` and `PGID`.
-- **The storage refuses a second name.** Hard links work only on storage that supports them. Drives
-  formatted as FAT32 or exFAT do not, and some network shares do not. Move the library folder to
-  storage that supports hard links.
-
-### A run that finds setup incomplete
-
-A run that you start, or that starts when you turn monitoring on, checks the setup again when it
-begins. If a check fails then, the run sends nothing to Whisparr, and its line in Cove's job list
-says which check failed, for example: _Nothing was sent to Whisparr. Whisparr Sync is not set up.
-This check failed: Hard links. Settings → Extensions → Whisparr Sync shows each check and what to
-change._
-
-A selection run checks again before it links files. It has already applied the monitoring by then,
-so it links nothing and keeps the monitoring it applied.
 
 ## Whisparr health
 
@@ -121,43 +96,10 @@ view videos in Cove is not offered it.
 
 A red block under the setup check lists the files Whisparr imported that Cove did not take in,
 headed _Some files Whisparr imported are not in your Cove library_. It appears only when there is
-something to list.
-
-The block has one line for each Whisparr root folder with a file that did not arrive. A line with no
-folder lists the files no root folder is at fault for. Each line shows the newest three files, and
-under each file the reason:
-
-| The page says                                                                                  | What to do                                                                                                                                                                              |
-| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No Cove library folder holds this file.                                                        | Add the folder Whisparr imported into as a Cove library folder, with the same folders below it as Whisparr's root folder.                                                               |
-| This name is under more than one of your library folders, so Cove did not choose between them. | Two of your library folders hold a file at this name. Remove the extra copy, or the library folder that sits inside another one.                                                        |
-| Cove found this file and would not take it in.                                                 | Cove's own import refused the file. Cove's log names the reason.                                                                                                                        |
-| Cove couldn't place this file in your library, so it stayed where Whisparr put it.             | See [A file Cove did not put there](./linking.md#a-file-cove-did-not-put-there).                                                                                                        |
-| Whisparr reported this file outside all of its root folders.                                   | In Whisparr, go to **Settings → Media Management**, select **Add Root Folder** and add the folder that holds the file.                                                                  |
-| Cove could not read any root folder from Whisparr when this file arrived.                      | Fix what the **Root folder** row of the setup check reports, then select **Check again**. Whisparr needs at least one root folder. Then run a library scan in Cove to take the file in. |
-| Cove had no library folder to look in when this file arrived.                                  | Add a library folder in Cove's settings, then run a library scan in Cove to take the file in.                                                                                           |
-| Cove's import was not available when this file arrived.                                        | The file is already in your library folder. Run a library scan in Cove to take it in.                                                                                                   |
-| More than one Cove scene has this scene's ID, so Cove did not choose between them.             | Merge the duplicate scenes in Cove.                                                                                                                                                     |
-| Cove could not tell which scene this file belongs to, so it did not take it in.                | Cove matches the file to a scene by its StashDB or ThePornDB ID. Make sure the scene has an ID in Whisparr, and that a Cove scene has the same ID.                                      |
-
-A file leaves the block by itself in two cases:
-
-- Whisparr delivers the file again and Cove takes it in.
-- Cove takes in any later file from the same root folder. That clears the root folder's whole line.
-
-A file a library scan takes in stays listed. So do the three reasons about setup - no root folder
-from Whisparr, no library folder, and import not available - after you fix the setup, because the
-fix takes no file in. Select **Try again** on each file, or take the files in and select
-**Dismiss**.
-
-A line shows only its newest three files. When those leave the block, the line still counts the
-older files it no longer lists.
-
-A separate line counts the files Cove's regular catch-up could not take in and has moved past. No
-later import clears that count.
-
-**Dismiss** clears every line and the count. It takes nothing in and tries nothing again. Select it
-once you have fixed the cause, or have taken the files in yourself.
+something to list. Each file states the reason. **Try again** runs the import for one file
+again, and **Dismiss** clears the block.
+[Files that did not reach your library](./troubleshooting#files-that-did-not-reach-your-library)
+says what to do for each reason.
 
 ### Try a file again
 
@@ -257,17 +199,8 @@ field when it ran. Trailing slashes and letter case do not count as an edit. Wit
 and the key field blank, **Test connection** is unavailable and says _Enter the Whisparr API key to
 test this address._
 
-### What a failed test says
-
-Five answers, kept apart on purpose, because each sends you somewhere different:
-
-| The page says                                                                                                                           | What it means                                                                                                            |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Enter the Whisparr address and API key above…                                                                                           | Nothing was entered, so nothing was tried.                                                                               |
-| Nothing answered at \<address\>…                                                                                                        | The request left Cove and got no answer. Check the address and port, and that Whisparr is running.                       |
-| Whisparr turned that API key down…                                                                                                      | Something answered and refused the key. Check the key, not the address.                                                  |
-| \<address\> answered, but not as a Whisparr API…                                                                                        | Something is at that address, but it is not Whisparr's API.                                                              |
-| That instance is \<app\> \<version\>, not Whisparr… / That instance is Whisparr \<version\>. Whisparr Sync works only with Whisparr v5… | Whisparr's API answered on a version this extension does not manage, or another \*arr application answered in its place. |
+A failed test gives one of five answers. [Test connection fails](./troubleshooting#test-connection-fails)
+says what each one means.
 
 ## Import webhook
 
@@ -319,21 +252,16 @@ updates that connection rather than adding a second.
 The status line shows what Cove last found in Whisparr. Cove looks again when you select
 **Register in Whisparr**, when you test the saved connection, and each time the setup checks run.
 
-When Whisparr refuses a registration, the status line adds what Whisparr answered, such as
-_Connection refused (localhost:5073)_, and names the address an earlier registration still points
-at. Whisparr tests the address before it saves it, so it refuses
-an address it cannot reach itself. A Whisparr that runs in Docker reaches Cove at
-`host.docker.internal`, not at `localhost`.
+When Whisparr refuses a registration, the status line adds what Whisparr answered. See
+[Whisparr refuses the registration](./troubleshooting#whisparr-refuses-the-registration).
 
 A delivery that lands in one of the folders Cove keeps for Whisparr is given a place in your own
 library first, and it is that place Cove records. Where Cove can find no place for it, the delivery
-is refused and the page says _Cove couldn't place this file in your library, so it stayed where
-Whisparr put it._ The file itself is left untouched where Whisparr put it. See
-[Link the files you already own](./linking.md) for what those folders are.
+is refused. See [A file Cove did not put there](./troubleshooting#a-file-cove-did-not-put-there).
 
-A standing note appears while deliveries carry the secret in the address, where proxies and load
-balancers record it. Registering again from the page moves it out of the address, and the note clears
-itself once a delivery arrives that way. There is no dismiss control: it goes when the fact goes.
+A standing note appears while deliveries carry the secret in the address. It has no dismiss control.
+See
+[The page says the callback secret is travelling in the address](./troubleshooting#the-page-says-the-callback-secret-is-travelling-in-the-address).
 
 ## When Whisparr replaces a file
 
