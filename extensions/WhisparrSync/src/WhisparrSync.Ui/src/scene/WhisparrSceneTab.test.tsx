@@ -258,7 +258,9 @@ test("a read that does not reach Whisparr while it imports is followed by one th
     );
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(
-      await screen.findByText("Couldn't reach Whisparr, so no card can show a status."),
+      await screen.findByText(
+        "Couldn't reach Whisparr to read this scene. Check that it is running, then select Try again.",
+      ),
     ).toBeTruthy();
 
     onRoute("GET", "scene/1", view());
