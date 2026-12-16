@@ -97,6 +97,20 @@ public enum SceneRefusalKind
     /// the exclusion holds only because Cove refuses them.
     /// </remarks>
     SceneIsExcluded,
+
+    /// <summary>The scene is not on the instance's exclusion list, so nothing was sent.</summary>
+    /// <remarks>
+    /// Answered for a remove exclusion. Not a failure: the scene is already in the state the reader
+    /// asked for.
+    /// </remarks>
+    SceneIsNotExcluded,
+
+    /// <summary>The scene is already on the instance's exclusion list, so nothing was sent.</summary>
+    /// <remarks>
+    /// Answered for an exclude. Not a failure: the scene is already in the state the reader asked
+    /// for. Held apart from <see cref="SceneIsExcluded"/>, which refuses a verb the exclusion stops.
+    /// </remarks>
+    SceneIsAlreadyExcluded,
 }
 
 /// <summary>What one selection of scenes is asked to do.</summary>
