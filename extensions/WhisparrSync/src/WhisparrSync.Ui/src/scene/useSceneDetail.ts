@@ -62,6 +62,12 @@ const SCENE_VERBS = {
   removeExclusion: whisparrSyncRemoveSceneExclusion,
 } satisfies Record<SceneVerb, unknown>;
 
+const FILE_IMPORT_REREAD_MS = 2_000;
+
+// After this the warning stays until the tab is opened again, so an import Whisparr refused does
+// not keep the tab asking.
+const FILE_IMPORT_WAIT_MS = 120_000;
+
 interface SceneAction {
   readonly coveId: number;
   readonly verb: SceneVerb;
@@ -69,8 +75,6 @@ interface SceneAction {
 
 export function useSceneDetail(coveId: number): SceneDetail {
   const queryClient = useQueryClient();
-
-  const query = useQuery(whisparrSyncGetSceneDetailOptions({ path: { coveId } }));
   const rereadSetup = useRereadSetupOnRefusal();
 
   const mutation = useMutation({
@@ -127,6 +131,22 @@ export function useSceneDetail(coveId: number): SceneDetail {
 
   // The run ends long after the answer that started it, and what it changes is the scene's file.
   const runEnded = linkRun !== null && linkRun.state !== "running";
+  const linkEndedAt = runEnded ? status.dataUpdatedAt : null;
+
+  const query = useQuery({
+    ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),
+    // The run queues a ManualImport command and ends without waiting for it. Whisparr runs the
+    // command later, so a read made as the run ends can still find no file. A read that did not
+    // reach Whisparr names no missing file, and does not show that the import is over.
+    refetchInterval: (read) =>
+      linkEndedAt !== null &&
+      (read.state.data?.coveFileNotInWhisparr === true ||
+        read.state.data?.refusal === "didNotReachWhisparr") &&
+      Date.now() + FILE_IMPORT_REREAD_MS <= linkEndedAt + FILE_IMPORT_WAIT_MS
+        ? FILE_IMPORT_REREAD_MS
+        : false,
+  });
+
   useEffect(() => {
     if (!runEnded) return;
     void queryClient.invalidateQueries({
