@@ -4667,7 +4667,8 @@
           "whisparrAlreadyHoldsThisScene",
           "whisparrIsNotMonitoringThisScene",
           "sceneIsExcluded",
-          "sceneIsNotExcluded"
+          "sceneIsNotExcluded",
+          "sceneIsAlreadyExcluded"
         ]
       },
       "SetupCheckItem": {
