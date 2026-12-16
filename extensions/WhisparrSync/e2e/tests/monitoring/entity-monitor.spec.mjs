@@ -42,6 +42,7 @@ import {
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
+  WHISPARR_STATUS_UNKNOWN,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   extensionRoute,
@@ -93,8 +94,9 @@ const anyMonitorControl = (page) =>
     })
     .first();
 
-const monitorControl = (page) =>
-  page.getByRole("button", { name: new RegExp(`^${WHISPARR_NOT_MONITORED}`) });
+/** The control on an entity whose read answered a reason instead of a state. */
+const unknownControl = (page) =>
+  page.getByRole("button", { name: new RegExp(`^${WHISPARR_STATUS_UNKNOWN}`) });
 
 /** The control on a studio the instance holds and does not monitor. */
 const heldControl = (page) =>
@@ -216,8 +218,8 @@ test("the control renders and works on both real detail pages, and the instance 
     hostEditButton(page),
     "the unreachable studio's detail page",
   );
-  const refused = monitorControl(page);
-  const spoken = `Whisparr, not monitored, ${NO_STASHDB_LINK_FOR_THIS_STUDIO}`;
+  const refused = unknownControl(page);
+  const spoken = `Whisparr, status unknown, ${NO_STASHDB_LINK_FOR_THIS_STUDIO}`;
   await expect(
     refused,
     `the unreachable studio's control never named its reason within ${READ_SETTLED_BUDGET_MS}ms; the control carries no visible label, so its accessible name is the only name it has`,
