@@ -1,6 +1,5 @@
 using Cove.Core.Interfaces;
 using Cove.Plugins;
-using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -115,9 +114,7 @@ public sealed class AddedFilesLinkTests
             " 1 refused. Whisparr's answer about some scenes could not be read, so the job "
                 + "stopped. The run after the next scan tries their files again.",
             line);
-        Assert.Equal(
-            new LinkAfterScanMark { AddedAtUtc = Mark, FailedRuns = 1 },
-            (await host.Options.LoadAsync(TestCt)).LinkAfterScan);
+        Assert.Equal((Mark, 0, 1), await StoredPositionAsync(host));
     }
 
     [Fact]
@@ -142,9 +139,7 @@ public sealed class AddedFilesLinkTests
 
         await RunAsync(host);
         await RerunAsync(host);
-        Assert.Equal(
-            new LinkAfterScanMark { AddedAtUtc = Mark, FailedRuns = 2 },
-            (await host.Options.LoadAsync(TestCt)).LinkAfterScan);
+        Assert.Equal((Mark, 0, 2), await StoredPositionAsync(host));
 
         var third = await RerunAsync(host);
 
@@ -153,6 +148,161 @@ public sealed class AddedFilesLinkTests
         Assert.Equal(
             new DateTimeOffset(2026, 3, 2, 0, 0, 0, TimeSpan.Zero),
             (await host.Options.LoadAsync(TestCt)).LinkAfterScan!.AddedAtUtc);
+    }
+
+    [Fact]
+    public async Task ASceneIdentifiedAfterTheRunPassedItsFileIsLinkedOnceByTheRunItsUpdateStarts()
+    {
+        await using var host = await LinkingHost();
+        var (fresh, _) = await PassedUnidentifiedAsync(host);
+
+        await host.AddSceneIdentityAsync(fresh, MonitorHost.StoredEndpoint, SceneAfter);
+        await UpdatedAsync(host, fresh);
+
+        Assert.Equal(2, host.Jobs.Enqueued.Count);
+        var line = await RerunAsync(host);
+        Assert.Equal("1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.", line);
+
+        await UpdatedAsync(host, fresh);
+
+        Assert.Equal(2, host.Jobs.Enqueued.Count);
+        Assert.Equal([SceneAfter], host.Client.SceneStatuses);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task AnUpdateStartsNoRunForAFileBeforeTheSettingOrWhileTheSettingIsOff(
+        bool fileBeforeSetting, bool off)
+    {
+        await using var host = await LinkingHost();
+        var (fresh, old) = await PassedUnidentifiedAsync(host);
+        if (off)
+        {
+            await host.Options.SaveAsync(
+                await host.Options.LoadAsync(TestCt) with { LinkAfterScan = null }, TestCt);
+        }
+
+        var identified = fileBeforeSetting ? old : fresh;
+        await host.AddSceneIdentityAsync(identified, MonitorHost.StoredEndpoint, SceneBefore);
+        await UpdatedAsync(host, identified);
+
+        Assert.Single(host.Jobs.Enqueued);
+    }
+
+    [Fact]
+    public async Task ManyScenesIdentifiedAtOnceStartOneRunAndTheRunAfterALaterScanTakesTheRest()
+    {
+        await using var host = await LinkingHost();
+        var (fresh, _) = await PassedUnidentifiedAsync(host);
+        List<int> scenes = [fresh];
+        for (var minute = 1; minute <= 10; minute++)
+        {
+            var scene = await host.SeedSceneUnderIdentifiedStudioAsync(null, null);
+            await host.SeedSceneFileAsync(
+                scene, CoveRoot + "/vixen", new DateTime(2026, 3, 1, 0, minute, 0, DateTimeKind.Utc));
+            scenes.Add(scene);
+        }
+
+        await ScanAsync(host);
+        await RerunAsync(host);
+        Assert.Equal(2, host.Jobs.Enqueued.Count);
+
+        host.Extension.AddedFilesPageSize = 1;
+        foreach (var scene in scenes)
+        {
+            await host.AddSceneIdentityAsync(
+                scene,
+                MonitorHost.StoredEndpoint,
+                $"00000000-0000-4000-8000-0000000000{scenes.IndexOf(scene):x2}");
+        }
+
+        foreach (var scene in scenes)
+        {
+            await UpdatedAsync(host, scene);
+        }
+
+        Assert.Equal(3, host.Jobs.Enqueued.Count);
+        Assert.EndsWith(
+            " Cove added more files than one run takes. The run after each later scan takes the "
+                + "next ones.",
+            await RerunAsync(host));
+        Assert.Equal(10, host.Client.SceneStatuses.Count);
+
+        await ScanAsync(host);
+        Assert.Equal(4, host.Jobs.Enqueued.Count);
+        await RerunAsync(host);
+        Assert.Equal(11, host.Client.SceneStatuses.Distinct().Count());
+        Assert.Equal(11, host.Client.SceneStatuses.Count);
+    }
+
+    // The scan's own file is identified before its run, so that run has a row to wait at and both of
+    // its passes reach that scene.
+    [Fact]
+    public async Task ASceneIdentifiedWhileARunGoesIsLinkedByTheRunItsUpdateStarts()
+    {
+        var clock = new WaitingClock();
+        await using var host = await LinkingHost(clock);
+        var (fresh, _) = await PassedUnidentifiedAsync(host);
+        await host.SeedSceneFileAsync(
+            await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneBefore),
+            CoveRoot + "/blacked",
+            new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc));
+        await ScanAsync(host);
+        clock.OnWait = async () =>
+        {
+            await host.AddSceneIdentityAsync(fresh, MonitorHost.StoredEndpoint, SceneAfter);
+            await UpdatedAsync(host, fresh);
+        };
+
+        await RerunAsync(host);
+
+        Assert.Equal([SceneBefore], host.Client.SceneStatuses);
+        Assert.Equal(3, host.Jobs.Enqueued.Count);
+        await RerunAsync(host);
+        Assert.Equal([SceneBefore, SceneAfter], host.Client.SceneStatuses);
+    }
+
+    [Fact]
+    public async Task ARunCancelledBeforeItLinksAnIdentifiedSceneEndsCancelledAndTheNextScanStartsItAgain()
+    {
+        var clock = new WaitingClock();
+        await using var host = await LinkingHost(clock);
+        var (fresh, _) = await PassedUnidentifiedAsync(host);
+        await host.AddSceneIdentityAsync(fresh, MonitorHost.StoredEndpoint, SceneAfter);
+        await UpdatedAsync(host, fresh);
+        using var cancelling = CancellationTokenSource.CreateLinkedTokenSource(TestCt);
+        clock.OnWait = cancelling.CancelAsync;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), cancelling.Token));
+
+        await ScanAsync(host);
+        Assert.Equal(3, host.Jobs.Enqueued.Count);
+        await RerunAsync(host);
+        Assert.Equal([SceneAfter], host.Client.SceneStatuses);
+    }
+
+    [Fact]
+    public async Task AnIdentifierSavedAfterOneWithAHigherRowNumberIsStillLinked()
+    {
+        var clock = new WaitingClock();
+        await using var host = await LinkingHost(clock);
+        var (fresh, _) = await PassedUnidentifiedAsync(host);
+        var other = await host.SeedSceneUnderIdentifiedStudioAsync(null, null);
+        await host.SeedSceneFileAsync(
+            other, CoveRoot + "/blacked", new DateTime(2026, 2, 15, 0, 0, 0, DateTimeKind.Utc));
+        await host.AddSceneIdentityAsync(other, MonitorHost.StoredEndpoint, SceneBefore, row: 900);
+        await UpdatedAsync(host, other);
+        clock.OnWait = async () =>
+        {
+            await host.AddSceneIdentityAsync(fresh, MonitorHost.StoredEndpoint, SceneAfter, row: 899);
+            await UpdatedAsync(host, fresh);
+        };
+
+        await RerunAsync(host);
+
+        Assert.Equal([SceneAfter, SceneBefore], host.Client.SceneStatuses);
     }
 
     [Theory]
@@ -194,6 +344,37 @@ public sealed class AddedFilesLinkTests
             await host.Options.LoadAsync(TestCt) with { LinkAfterScan = new() { AddedAtUtc = mark } },
             TestCt);
 
+    private static async Task<(DateTimeOffset AddedAtUtc, int FileId, int FailedRuns)> StoredPositionAsync(
+        MonitorHost host)
+    {
+        var mark = (await host.Options.LoadAsync(TestCt)).LinkAfterScan!;
+        return (mark.AddedAtUtc, mark.FileId, mark.FailedRuns);
+    }
+
+    // Two scenes with no identifier: one whose file Cove added before the setting was turned on,
+    // and one whose file a run then passed.
+    private static async Task<(int Fresh, int Old)> PassedUnidentifiedAsync(MonitorHost host)
+    {
+        var old = await host.SeedSceneUnderIdentifiedStudioAsync(null, null);
+        await host.SeedSceneFileAsync(
+            old, CoveRoot + "/blacked", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var fresh = await host.SeedSceneUnderIdentifiedStudioAsync(null, null);
+        await host.SeedSceneFileAsync(
+            fresh, CoveRoot + "/vixen", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        await MarkAsync(host, Mark);
+
+        Assert.Equal(
+            "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
+                + "handed to Whisparr.",
+            await RunAsync(host));
+        await host.Extension.InitializeAsync(host.Services, TestCt);
+        return (fresh, old);
+    }
+
+    // What the host dispatches after the identify job or the Tagger saves a video.
+    private static Task UpdatedAsync(MonitorHost host, int videoId)
+        => host.Extension.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId), TestCt);
+
     private static Task ScanAsync(MonitorHost host)
         => host.Extension.ScanAsync(
             new ScanContext([], new NoProgress(), host.Services), TestCt);
@@ -217,16 +398,39 @@ public sealed class AddedFilesLinkTests
         return progress.Summaries[^1];
     }
 
-    private static async Task<MonitorHost> LinkingHost()
+    private static async Task<MonitorHost> LinkingHost(TimeProvider? clock = null)
     {
         var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] },
+            clock: clock ?? new WaitingClock());
         host.Client
             .AnsweringThatScenesAreHeldElsewhere()
             .Answering(
                 nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
                 RecordingWhisparrClient.Json(200, HeldWithNoFile));
         return host;
+    }
+
+    // Ends every wait at once, after what a case says happens during it.
+    private sealed class WaitingClock : TimeProvider
+    {
+        public Func<Task>? OnWait { get; set; }
+
+        public override ITimer CreateTimer(
+            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => base.CreateTimer(
+                state => _ = EndAsync(callback, state), state, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+
+        private async Task EndAsync(TimerCallback callback, object? state)
+        {
+            if (OnWait is { } onWait)
+            {
+                OnWait = null;
+                await onWait();
+            }
+
+            callback(state);
+        }
     }
 
     // The hook reports no progress of its own, so nothing reads what it was handed.
