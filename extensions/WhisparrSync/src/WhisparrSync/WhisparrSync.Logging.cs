@@ -262,7 +262,7 @@ internal static partial class WhisparrSyncLog
         string host);
 
     [LoggerMessage(
-        EventId = 2145, Level = LogLevel.Warning,
+        EventId = 2149, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the queue read from Whisparr at {Host} was contained ({Failure}); no download stage is shown")]
     internal static partial void QueueReadContained(
         ILogger logger,
