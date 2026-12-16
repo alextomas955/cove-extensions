@@ -142,7 +142,9 @@ file again, with what Whisparr reported when the file arrived.
 - If Cove takes the file in, the file leaves the block. Like any import, this clears the whole line
   of its root folder.
 - If Cove still cannot take the file in, the file stays listed under the reason Cove found this
-  time. The page adds _Cove tried again and still could not take this file in._
+  time. Under the file, the page shows _Cove tried again and still could not take this file in._
+  The sentence shows until you leave or reload the page, or select **Try again** on another file.
+  The file stays listed after that.
 - Cove uses the scene ID that Whisparr sent with the file. If you add an ID to the scene in
   Whisparr later, **Try again** does not see it.
 
