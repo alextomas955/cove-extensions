@@ -232,16 +232,20 @@ list. With **Show Whisparr status** on, each selected card's badge reads **Worki
 ends, then shows the scene's new state. The job list names the row
 you chose and how many scenes you selected, such as **[Whisparr Sync] Search now, 3 selected**.
 
-The entry counts every scene in the selection, and Cove computes the entry's own line from those
-counts:
+When the run ends, the entry's line counts the selection, such as _1 applied, 1 already so, 0
+refused._ Three cases count as already so. For Add, it is a scene your Whisparr already holds. For
+Exclude, it is a scene already on its exclusion list, and nothing is sent for it. For Remove
+exclusion, it is a scene not on that list.
+
+The entry also counts every scene in the selection by outcome:
 
 - **Succeeded** is a scene the verb was applied to.
 - **Failed** is a scene your Whisparr declined, or one the request did not reach it for.
 - **Skipped** is a scene passed over for a stated reason: no instance connected, a scene your Cove
   account cannot see, no usable link, your Whisparr offering no quality profile or no library root, a
   scene it already holds, a scene it has no entry for, a scene it is not monitoring, a scene on its
-  exclusion list (for Add, Monitor and Search now), or a scene not on that list (for Remove
-  exclusion).
+  exclusion list (for Add, Monitor, Search now and Exclude), or a scene not on that list (for
+  Remove exclusion).
 
 Nothing is sent to Whisparr for a scene your Cove account cannot see.
 
