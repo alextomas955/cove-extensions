@@ -31,6 +31,9 @@ Whisparr Sync then appears under **Extensions** in the settings menu.
    including the port, such as `http://whisparr:6969`.
 3. In **API key**, paste the key from Whisparr's **Settings → General**.
 4. Select **Test connection**. The page says _Connected to Whisparr_ and the version.
+
+   ![The Connection section after a test, with the address, the hidden API key and Connected to Whisparr 5.0.0.320.](./img/connection.jpg)
+
 5. In the bar at the foot of the page, select **Save changes**.
 
 If the test fails, see [Test connection fails](./troubleshooting#test-connection-fails).
@@ -47,6 +50,8 @@ tells Cove each time it imports a file.
 1. At the top of the tab, under **Setup checks**, read each row.
 2. For each **Failed** row, make the change the row names.
 3. Select **Check again**.
+
+![The Setup checks section, with every check marked Passed and the line Every check passed. Whisparr Sync is set up.](./img/setup-checks.jpg)
 
 When every check passes, the section reads _Every check passed. Whisparr Sync is set up._ A
 **Warning** row blocks nothing. Until every check passes, Whisparr Sync changes nothing in Whisparr
@@ -70,8 +75,10 @@ no ID from the source your Whisparr uses is skipped. See
 ## 6. Monitor a studio
 
 1. Open a studio's page in Cove.
-2. In the row of buttons beside the studio's name, select the Whisparr button. It carries
-   Whisparr's mark.
+2. In the row of buttons beside **Edit**, select the Whisparr button. It carries Whisparr's mark.
+
+   ![The Whisparr button's menu open on a studio page, with Monitor new releases at the top.](./img/whisparr-menu.jpg)
+
 3. Select **Monitor new releases**.
 
 The button gains a tick. With Whisparr's **Monitor New Items** on, Whisparr now downloads each new
@@ -87,9 +94,15 @@ scene it syncs to Whisparr, so choose a studio none of your synced scenes belong
 1. Open that studio's page in Cove, and select its **Missing** tab.
 2. Check that the tab says _Whisparr does not have this studio yet, so it lists no scenes to compare
    against your library._ If it shows anything else, open another studio.
+
+   ![The Missing tab of a studio Whisparr does not hold, with the Add to Whisparr button.](./img/missing-not-in-whisparr.jpg)
+
 3. Select **Add to Whisparr...**.
 4. Select **Add without monitoring**.
 5. Wait while Whisparr reads the studio's catalogue. The line under the bar says how far it has got.
+
+   ![The Missing tab listing the studio's scenes, each marked Unmonitored, with a Monitor and a Search button.](./img/missing-scenes.jpg)
+
 6. On a scene card, select **Monitor**.
 7. On the same card, select **Search**.
 
@@ -101,7 +114,10 @@ Select **Refresh** to read it again. See [Browse what you do not own](./missing)
 
 When Whisparr finishes the import, it calls Cove's webhook and Cove takes the file into your
 library. The scene appears in Cove's Videos list. On the **Whisparr Sync** settings tab, the
-**Import webhook** status line reads _Registered. Last import:_ and the time.
+**Import webhook** status line reads _Registered. Last import:_ and when the import arrived. For a
+day it gives an age, such as _5 min ago_. After that it gives the date.
+
+![The Import webhook section, with the status line Registered. Last import: 5 min ago. The secret is blurred.](./img/import-webhook.jpg)
 
 If the scene does not appear, see
 [A download does not appear in Cove](./troubleshooting#a-download-does-not-appear-in-cove).
