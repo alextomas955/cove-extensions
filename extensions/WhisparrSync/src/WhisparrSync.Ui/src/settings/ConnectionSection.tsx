@@ -110,9 +110,10 @@ export function ConnectionSection({
         />
 
         <Field label={CONNECT_ADDRESS} labelStyle="mono" helper={CONNECT_ADDRESS_HELPER}>
-          {(id) => (
+          {(id, describedBy) => (
             <TextInput
               id={id}
+              describedBy={describedBy}
               value={draft.address}
               onChange={onAddressChange}
               placeholder={CONNECT_ADDRESS_PLACEHOLDER}
@@ -121,9 +122,10 @@ export function ConnectionSection({
         </Field>
 
         <Field label={CONNECT_API_KEY} labelStyle="mono" helper={CONNECT_API_KEY_HELPER}>
-          {(id) => (
+          {(id, describedBy) => (
             <KeyStateField
               id={id}
+              describedBy={describedBy}
               value={draft.apiKey}
               storedKeyIsSet={stored === null ? null : stored.keyIsSet}
               onChange={onKeyChange}
@@ -156,7 +158,14 @@ export function ConnectionSection({
         </div>
 
         <Field label={CONNECT_WEB_ADDRESS} labelStyle="mono" helper={CONNECT_WEB_ADDRESS_HELPER}>
-          {(id) => <TextInput id={id} value={draft.webAddress} onChange={onWebAddressChange} />}
+          {(id, describedBy) => (
+            <TextInput
+              id={id}
+              describedBy={describedBy}
+              value={draft.webAddress}
+              onChange={onWebAddressChange}
+            />
+          )}
         </Field>
 
         {/* Checking the connection is a different subject from setting it, so a hairline closes
@@ -212,12 +221,14 @@ const KEY_FIELD_PADDING_RIGHT_PX = KEY_PILL_WIDTH_PX + KEY_PILL_OFFSET_PX + 8;
 // The API key field, with whether a key is stored drawn on the field's own right edge.
 function KeyStateField({
   id,
+  describedBy,
   value,
   storedKeyIsSet,
   onChange,
 }: Readonly<{
   /** The id the enclosing `Field` owns, so the label names this input. */
   id: string;
+  describedBy: string | undefined;
   value: string;
   /** Whether a key is stored, or null while that has not been read. */
   storedKeyIsSet: boolean | null;
@@ -227,6 +238,7 @@ function KeyStateField({
     <div className="relative">
       <input
         id={id}
+        aria-describedby={describedBy}
         type="password"
         value={value}
         onChange={(e) => {

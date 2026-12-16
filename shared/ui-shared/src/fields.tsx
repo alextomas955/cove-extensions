@@ -110,11 +110,12 @@ export function FieldGroup({
   children: ReactNode;
 }) {
   const labelId = useId();
+  const helperId = useId();
   return (
     <fieldset
       className="block min-w-0 text-sm"
-      title={helper}
       aria-labelledby={label ? labelId : undefined}
+      aria-describedby={helper ? helperId : undefined}
     >
       {label ? (
         <span id={labelId} className={LABEL_CLASS[labelStyle]}>
@@ -122,7 +123,11 @@ export function FieldGroup({
         </span>
       ) : null}
       {children}
-      {helper ? <span className="mt-1 block text-xs text-secondary">{helper}</span> : null}
+      {helper ? (
+        <span id={helperId} className="mt-1 block text-xs text-secondary">
+          {helper}
+        </span>
+      ) : null}
     </fieldset>
   );
 }
@@ -343,6 +348,7 @@ export function Toggle({
   disabled?: boolean;
 }) {
   const id = useId();
+  const helperId = useId();
   return (
     <div>
       <label
@@ -359,6 +365,7 @@ export function Toggle({
           role="switch"
           aria-checked={checked}
           aria-label={label ? undefined : ariaLabel}
+          aria-describedby={helper ? helperId : undefined}
           disabled={disabled}
           onClick={() => {
             onChange(!checked);
@@ -384,7 +391,11 @@ export function Toggle({
         </button>
         {label ? <span>{label}</span> : null}
       </label>
-      {helper ? <p className="mt-1 text-xs text-secondary">{helper}</p> : null}
+      {helper ? (
+        <p id={helperId} className="mt-1 text-xs text-secondary">
+          {helper}
+        </p>
+      ) : null}
     </div>
   );
 }

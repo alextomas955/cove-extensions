@@ -10,6 +10,7 @@ import {
   CONNECT_TEST,
   CONNECT_TESTING,
   CONNECT_WEB_ADDRESS,
+  CONNECT_WEB_ADDRESS_HELPER,
   KEY_IS_SET,
   KEY_NOT_STORED,
   KEY_WILL_BE_REMOVED_ON_SAVE,
@@ -105,6 +106,16 @@ test("typing in the web address field hands the caller what was typed", async ()
   await user.type(within(host).getByLabelText(CONNECT_WEB_ADDRESS), "h");
 
   expect(typed).toEqual(["h"]);
+});
+
+test.each([
+  [CONNECT_ADDRESS, "Where Cove itself reaches Whisparr, including the port."],
+  [CONNECT_WEB_ADDRESS, CONNECT_WEB_ADDRESS_HELPER],
+])("the field named %s is described by its helper text", (name, description) => {
+  const { container: host } = render(section({}));
+
+  const field = within(host).getByRole("textbox", { name });
+  expect(within(host).queryByRole("textbox", { description })).toBe(field);
 });
 
 test("a connected test names the version Whisparr reported, and nothing else", () => {
