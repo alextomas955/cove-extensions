@@ -63,6 +63,27 @@ public sealed class SetupGateTests
         Assert.Empty(host.Jobs.Enqueued);
     }
 
+    // The checks describe the instance they read, so a connection saved between them and the send
+    // leaves the one about to be acted on unchecked.
+    [Theory]
+    [InlineData("/entity/studio/{0}/monitor", "{}")]
+    [InlineData("/scene/{0}/add", null)]
+    public async Task AnActionCheckedAgainstAnotherAddressIsRefusedAndSendsNothing(
+        string tail, string? body)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.SetupAddress = "http://before-the-save:6969";
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var answered = await PostAsync(host, Formatted(tail, studioId), BodyFor(studioId, body));
+
+        Assert.Equal(HttpStatusCode.Conflict, answered.StatusCode);
+        var problem = (await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt))!;
+        Assert.Equal("CONNECTION_CHANGED", problem.Code);
+        Assert.Empty(host.Client.Verbs);
+        Assert.Empty(host.Jobs.Enqueued);
+    }
+
     // Registering is how the callback check is made to pass, so a failing callback check cannot
     // refuse it.
     [Fact]

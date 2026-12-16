@@ -21,7 +21,7 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var run = await MarkListedScenesAsync(batch, scopes, ct).ConfigureAwait(false);
+        var run = await MarkListedScenesAsync(batch, checkedAddress: null, scopes, ct).ConfigureAwait(false);
 
         var summary = MissingBulkJob.SummaryOf(run, batch.Verb);
         progress.SetSummary(summary);
@@ -37,7 +37,10 @@ public sealed partial class WhisparrSync
     // Reached by the Monitor all and Unmonitor all runs, and by monitoring an entity the instance
     // already held, whose listed scenes the entity's own flag does not reach.
     private async Task<MissingBulkRun> MarkListedScenesAsync(
-        MissingMonitorAllBatch batch, IServiceScopeFactory scopes, CancellationToken ct)
+        MissingMonitorAllBatch batch,
+        string? checkedAddress,
+        IServiceScopeFactory scopes,
+        CancellationToken ct)
     {
         try
         {
@@ -58,7 +61,7 @@ public sealed partial class WhisparrSync
         Task<Func<string, CancellationToken, Task<SceneRegistration>>?> AimAsync(
             IServiceProvider services, CancellationToken runCt)
             => ComposeSceneMarkAsync(
-                batch.Kind, batch.CoveId, batch.Verb, services, runCt);
+                batch.Kind, batch.CoveId, batch.Verb, checkedAddress, services, runCt);
 
         Task<IReadOnlyList<string>?> ReadScenesAsync(
             IServiceProvider services, MissingMonitorAllBatch reading, CancellationToken runCt)

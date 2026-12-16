@@ -167,7 +167,7 @@ public sealed class SetupReadingHoldTests : IDisposable
         hold.Drop();
         release.SetResult();
 
-        Assert.Same(Reading, await inFlight);
+        Assert.Same(Reading, (await inFlight).View);
         await hold.ReadAsync(scopes, TestCt);
         Assert.Equal(2, _checks);
     }

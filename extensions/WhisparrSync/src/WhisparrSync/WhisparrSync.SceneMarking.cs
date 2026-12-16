@@ -26,11 +26,12 @@ public sealed partial class WhisparrSync
             WhisparrEntityKind? owningKind,
             int owningId,
             MissingBulkVerb verb,
+            string? checkedAddress,
             IServiceProvider services,
             CancellationToken runCt)
     {
         if (await ResolveTargetAsync(
-                services.GetRequiredService<WhisparrAccess>(),
+                services.GetRequiredService<WhisparrAccess>() with { CheckedAddress = checkedAddress },
                 runCt).ConfigureAwait(false) is not { } target)
         {
             return null;

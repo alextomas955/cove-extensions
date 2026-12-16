@@ -108,6 +108,10 @@ internal sealed class MonitorHost : IAsyncDisposable
     // about a run's own re-check changes it after the route has answered.
     public SetupCheckView Setup { get; set; } = Ready;
 
+    // The address every setup reading describes. A case about a connection saved after the checks
+    // names another one, because the stored connection is then not the one they read.
+    public string SetupAddress { get; set; } = StoredAddress;
+
     // How many setup readings were taken, so a case can tell a held reading from a fresh one.
     public int SetupReadings { get; private set; }
 
@@ -347,14 +351,14 @@ internal sealed class MonitorHost : IAsyncDisposable
             (_, _) =>
             {
                 host.SetupReadings++;
-                return Task.FromResult(new SetupReading(StoredAddress, host.Setup));
+                return Task.FromResult(new SetupReading(host.SetupAddress, host.Setup));
             },
             clock ?? TimeProvider.System);
         builder.Services.AddSingleton(setupHold);
 
         // The bundles the route lambdas take. Built from the same instances registered above, so a
         // case that seeds one reaches it through either shape.
-        builder.Services.AddSingleton(
+        builder.Services.AddScoped(
             services => new WhisparrAccess(
                 options,
                 host._tables.NewCredentials(),

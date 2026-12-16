@@ -23,13 +23,14 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+        if (refused is not null)
         {
             progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
             return;
         }
 
-        var run = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAsync, progress, ct)
+        var run = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(checkedAddress), progress, ct)
             .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
@@ -48,7 +49,10 @@ public sealed partial class WhisparrSync
         if (markListed && !ct.IsCancellationRequested)
         {
             var marked = await MarkListedScenesAsync(
-                    new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null), scopes, ct)
+                    new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
+                    checkedAddress,
+                    scopes,
+                    ct)
                 .ConfigureAwait(false);
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
         }
@@ -66,13 +70,14 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+        if (refused is not null)
         {
             progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
             return;
         }
 
-        var run = await ReflectOwnedJob.RunSceneAsync(coveId, remoteId, scopes, LinkAimAsync, ct)
+        var run = await ReflectOwnedJob.RunSceneAsync(coveId, remoteId, scopes, LinkAimAt(checkedAddress), ct)
             .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
@@ -87,7 +92,8 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
     {
         var afterScan = Interlocked.Exchange(ref _addedFilesLinkAfterScan, false);
-        if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+        if (refused is not null)
         {
             progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
             return;
@@ -99,7 +105,7 @@ public sealed partial class WhisparrSync
         {
             (run, left) = await ReflectOwnedJob.RunAddedFilesAsync(
                     scopes,
-                    LinkAimAsync,
+                    LinkAimAt(checkedAddress),
                     AddedFilesPageSize,
                     afterScan,
                     row => _addedFilesLinkReadsThrough = row,
@@ -118,9 +124,10 @@ public sealed partial class WhisparrSync
         ct.ThrowIfCancellationRequested();
     }
 
-    private async Task<EntityLinkAiming?> LinkAimAsync(IServiceProvider services, CancellationToken ct)
-        => await ResolveTargetAsync(
-                services.GetRequiredService<WhisparrAccess>(),
+    private Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> LinkAimAt(
+        string? checkedAddress)
+        => async (services, ct) => await ResolveTargetAsync(
+                services.GetRequiredService<WhisparrAccess>() with { CheckedAddress = checkedAddress },
                 ct).ConfigureAwait(false) is { } target
             ? LinkAimingFor(target, services)
             : null;

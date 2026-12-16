@@ -87,8 +87,7 @@ public sealed class SyncLibraryJobTests
             progress,
             TestCt);
 
-        Assert.Equal(SyncLibraryRunOutcome.NothingToRegister, run.Outcome);
-        Assert.Equal(0, run.Offered);
+        Assert.Null(run);
         Assert.Empty(progress.Units);
         Assert.Empty(progress.DeclaredUnitCounts);
         Assert.Equal(SyncLibraryJob.NoInstanceLine, Assert.Single(progress.Summaries));
@@ -160,7 +159,7 @@ public sealed class SyncLibraryJobTests
         await using var provider = Scopes(StubLibraryIdentities.OfScenes(identifiers));
         var links = new InMemoryTreeLinks();
 
-        return await SyncLibraryJob.RunAsync(
+        var run = await SyncLibraryJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
             (_, _) => Task.FromResult<SyncLibraryAiming?>(
                 new SyncLibraryAiming(
@@ -182,6 +181,7 @@ public sealed class SyncLibraryJobTests
                     ReadFile: (_, _) => throw new InvalidOperationException("Nothing links here."))),
             progress,
             TestCt);
+        return run!;
     }
 
     private static ServiceProvider Scopes(ILibrarySceneIdentityPort identities)

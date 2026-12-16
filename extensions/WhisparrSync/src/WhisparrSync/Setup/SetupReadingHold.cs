@@ -30,11 +30,11 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
     private int _generation;
 
     /// <summary>The held reading for the stored address, or a fresh one where none is held.</summary>
-    public Task<SetupCheckView> ReadAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    public Task<SetupReading> ReadAsync(IServiceScopeFactory scopes, CancellationToken ct)
         => ReadingAsync(scopes, fresh: false, ct);
 
     /// <summary>A fresh reading, which replaces the held one.</summary>
-    public Task<SetupCheckView> FreshAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    public Task<SetupReading> FreshAsync(IServiceScopeFactory scopes, CancellationToken ct)
     {
         Drop();
         return ReadingAsync(scopes, fresh: true, ct);
@@ -56,7 +56,7 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
         Volatile.Write(ref _held, null);
     }
 
-    private Task<SetupCheckView> ReadingAsync(
+    private Task<SetupReading> ReadingAsync(
         IServiceScopeFactory scopes, bool fresh, CancellationToken ct)
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
@@ -68,7 +68,7 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
                 if (ConnectionTester.IsSameAddress(
                         held.Reading.Address, stored.Address?.ToString()))
                 {
-                    return held.Reading.View;
+                    return held.Reading;
                 }
             }
 
@@ -79,7 +79,7 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
                 Volatile.Write(ref _held, new Held(reading, clock.GetUtcNow()));
             }
 
-            return reading.View;
+            return reading;
         });
 
     private bool IsLive(Held held)

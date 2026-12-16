@@ -27,20 +27,20 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
+        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+        if (refused is not null)
         {
             progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
             return;
         }
 
-        // Set only once the run is able to offer a scene, so a run that reached no instance records
-        // no sync and takes no count.
-        WhisparrBinding? aimedAt = null;
-        await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
+        var target = new BatchTarget(checkedAddress);
+        var run = await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
 
         ct.ThrowIfCancellationRequested();
 
-        if (aimedAt is not null)
+        // A run that could offer no scene records no sync and takes no count.
+        if (run is not null && target.Resolved is { Binding: var aimedAt })
         {
             await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
                 .ConfigureAwait(false);
@@ -53,17 +53,12 @@ public sealed partial class WhisparrSync
         async Task<SyncLibraryAiming?> AimAsync(
             IServiceProvider services, CancellationToken runCt)
         {
-            var target = await ResolveTargetAsync(
-                    services.GetRequiredService<WhisparrAccess>(),
-                    runCt)
-                .ConfigureAwait(false);
-
-            if (target is null)
+            if (await target.OfAsync(services, runCt).ConfigureAwait(false) is not { } reached)
             {
                 return null;
             }
 
-            if (target.Source is not { } source)
+            if (reached.Source is not { } source)
             {
                 throw new InvalidOperationException(SourceNotRead);
             }
@@ -71,26 +66,25 @@ public sealed partial class WhisparrSync
             // Which library roots this instance can reach, worked out once per run. Asked through
             // the root overload: a root is not a folder beneath itself, so the folder overload puts
             // every root under none and the ranking collapses.
-            var ranked = await RankedRootsAsync(target, services, runCt).ConfigureAwait(false);
+            var ranked = await RankedRootsAsync(reached, services, runCt).ConfigureAwait(false);
 
             // Added unmonitored: these are scenes the library already holds. The reader's monitor
             // choice is applied afterwards, to added and already-held scenes alike.
             if (await ComposeSceneAddAsync(
-                        owningKind: null, owningId: 0, monitored: false, target, services, runCt)
+                        owningKind: null, owningId: 0, monitored: false, reached, services, runCt)
                     .ConfigureAwait(false) is not { } register)
             {
                 return null;
             }
 
-            aimedAt = target.Binding;
             return new SyncLibraryAiming(
                 source,
                 // The add's own refusal is what tells a scene the instance already holds from one it
                 // declines.
                 async (identity, placement, sceneCt) => SyncRegistration.Offered(
                     await register(identity, placement, sceneCt).ConfigureAwait(false)),
-                MonitorFor(alsoMonitor, target),
-                Link: AimedAt(target, services),
+                MonitorFor(alsoMonitor, reached),
+                Link: AimedAt(reached, services),
                 RootOrder: ranked.Order,
                 OutOfReach: ranked.OutOfReach,
                 Tree: TreeFor(services, source),
@@ -98,9 +92,9 @@ public sealed partial class WhisparrSync
                     services.GetRequiredService<ITreeLinkPort>(),
                     services.GetRequiredService<TimeProvider>()),
                 Tally: new LinkTally(),
-                Relocate: RelocatingScenesThrough(target),
+                Relocate: RelocatingScenesThrough(reached),
                 IdentifyFiles: IdentifyingFilesIn(services, source),
-                ReadFile: ReadingFilesThrough(target));
+                ReadFile: ReadingFilesThrough(reached));
         }
     }
 

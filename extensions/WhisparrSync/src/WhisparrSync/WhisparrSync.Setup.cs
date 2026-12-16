@@ -39,7 +39,7 @@ public sealed partial class WhisparrSync
         IServiceScopeFactory scopes,
         CancellationToken ct)
         => HasReadPermission(principal)
-            ? TypedResults.Ok(await hold.ReadAsync(scopes, ct).ConfigureAwait(false))
+            ? TypedResults.Ok((await hold.ReadAsync(scopes, ct).ConfigureAwait(false)).View)
             : new ForbiddenProblem();
 
     internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> CheckSetupAsync(
@@ -48,20 +48,23 @@ public sealed partial class WhisparrSync
         IServiceScopeFactory scopes,
         CancellationToken ct)
         => HasConfigurePermission(principal)
-            ? TypedResults.Ok(await hold.FreshAsync(scopes, ct).ConfigureAwait(false))
+            ? TypedResults.Ok((await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View)
             : new ForbiddenProblem();
 
     // A fresh reading rather than the held one. A linking run starts minutes after the request
     // that queued it, and with the hard-link setting turned off in between every attached file is
-    // copied in full and the run reports success.
-    private static async Task<string?> SetupRefusalAsync(
+    // copied in full and the run reports success. The address is the one the reading describes, which
+    // the run passes on so that it acts on no other instance.
+    private static async Task<(string? Refused, string? CheckedAddress)> RecheckSetupAsync(
         IServiceScopeFactory scopes, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
-        var view = await scope.ServiceProvider.GetRequiredService<SetupReadingHold>()
+        var reading = await scope.ServiceProvider.GetRequiredService<SetupReadingHold>()
             .FreshAsync(scopes, ct)
             .ConfigureAwait(false);
 
-        return view.Ready ? null : SetupGate.IncompleteSentence(view);
+        return (
+            reading.View.Ready ? null : SetupGate.IncompleteSentence(reading.View),
+            reading.Address);
     }
 }

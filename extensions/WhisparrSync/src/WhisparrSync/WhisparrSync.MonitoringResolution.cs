@@ -80,6 +80,12 @@ public sealed partial class WhisparrSync
             return null;
         }
 
+        if (whisparr.CheckedAddress is { } checkedAddress
+            && !ConnectionTester.IsSameAddress(checkedAddress, binding.BaseAddress.ToString()))
+        {
+            throw new ConnectionChangedException();
+        }
+
         var (source, answered) = await whisparr.Sources.ReadAsync(instances, binding, ct)
             .ConfigureAwait(false);
         return new MonitoringTarget(

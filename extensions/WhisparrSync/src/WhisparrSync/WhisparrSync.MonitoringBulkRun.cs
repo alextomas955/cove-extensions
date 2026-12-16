@@ -2,6 +2,7 @@ using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
@@ -226,7 +227,15 @@ public sealed partial class WhisparrSync
                 {
                     // The instance's settings are read again here, once for the batch: monitoring
                     // every entity can take long enough for one of them to change.
-                    SetupRefusal = await SetupRefusalAsync(scopes, ct).ConfigureAwait(false);
+                    (SetupRefusal, var checkedAddress) =
+                        await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+                    if (SetupRefusal is null
+                        && !ConnectionTester.IsSameAddress(
+                            checkedAddress, resolved.Binding.BaseAddress.ToString()))
+                    {
+                        SetupRefusal = ConnectionChangedException.Reason;
+                    }
+
                     if (SetupRefusal is not null)
                     {
                         return;
@@ -251,12 +260,14 @@ public sealed partial class WhisparrSync
 
             if (SetupRefusal is null)
             {
-                await MarkUnmarkedAsync(scopes, ct).ConfigureAwait(false);
+                await MarkUnmarkedAsync(
+                    resolved.Binding.BaseAddress.ToString(), scopes, ct).ConfigureAwait(false);
             }
         }
 
         // After every entity is linked, for the reason linking waits for every monitor.
-        private async Task MarkUnmarkedAsync(IServiceScopeFactory scopes, CancellationToken ct)
+        private async Task MarkUnmarkedAsync(
+            string checkedAddress, IServiceScopeFactory scopes, CancellationToken ct)
         {
             foreach (var coveId in _unmarked)
             {
@@ -267,7 +278,10 @@ public sealed partial class WhisparrSync
 
                 var run = await owner
                     .MarkListedScenesAsync(
-                        new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null), scopes, ct)
+                        new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
+                        checkedAddress,
+                        scopes,
+                        ct)
                     .ConfigureAwait(false);
                 if (Marking is not { } before)
                 {
