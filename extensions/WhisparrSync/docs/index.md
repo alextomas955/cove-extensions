@@ -23,8 +23,11 @@ Installing this release adds a **Whisparr Sync** tab under Settings → Extensio
   you can copy the address and paste it into Whisparr yourself. The status line below it says whether
   the callback is registered, and whether anything has arrived through it.
 - **Take in what Whisparr imports.** A delivery through that callback is matched against your Cove
-  library folders and the file is brought into your library. A delivery Cove cannot place is refused
-  and counted, and the tab reports the outstanding refusals.
+  library folders and the file is brought into your library. The tab lists each file Cove did not
+  take in, with the reason. Most have a **Try again** button.
+- **Sync your library to Whisparr.** A sync adds the scenes you already have to Whisparr and links
+  your files to them. Cove can also link new files after each of its library scans. See
+  [Link the files you already own](./whisparr-sync/linking).
 
 It also adds a Whisparr button to studio and performer pages, and one to those lists' selection bars:
 
@@ -38,27 +41,38 @@ It also adds a Whisparr button to studio and performer pages, and one to those l
   for that entry inside your own library folders, so nothing is copied and none of your files move.
   Read [Link the files you already own](./whisparr-sync/linking) for what appears in those folders, what
   Whisparr's file list shows afterwards, and the setup it depends on.
-- **Ask Whisparr to search for what it monitors**, from that same menu. This is the one action in
-  Whisparr Sync that downloads, it is named on its own row, and nothing else here reaches it.
+- **Ask Whisparr to search for what it monitors**, from that same menu. This is the one action on
+  this menu that downloads.
 - **Unmonitor from the same menu.** It stops Whisparr wanting new scenes and retracts nothing that
   is already wanted.
 - **Do the same for a whole selection**, as one background job that reports in Cove's job list.
 
 It also adds a **Missing** tab to studio and performer pages:
 
-- **Browse what your Whisparr's metadata source lists and your library does not hold**, with a
-  status pill on each scene saying whether your Whisparr holds it and whether it is wanted.
+- **Browse the scenes your Whisparr lists for the studio or performer and your library does not
+  hold**, with a status pill on each scene saying whether it is wanted.
 - **Search, sort, filter and page through that catalogue**, and share the link you end up with.
-- **Mark one scene or a page of scenes wanted**, downloading nothing.
-- **Ask Whisparr to search for one scene or a page of scenes**, the only actions on that tab that
-  download.
+- **Mark one scene, a selection or the whole list wanted**, downloading nothing.
+- **Ask Whisparr to search for one scene or a selection of scenes**, the only actions on that tab
+  that download.
+
+It also adds a **Whisparr** tab to a scene's own page, and a Whisparr button to the videos selection
+bar:
+
+- **See what Whisparr holds for one scene**, and add, monitor, search for or exclude it. When
+  Whisparr lacks a file Cove has, **Link my file** gives it that file.
+- **Do the same for a selection of scenes**, as one background job. See
+  [Control one scene, or a selection of scenes](./whisparr-sync/scenes).
+
+On a studio, performer or scene that Whisparr holds, **Open in Whisparr** opens its own page in
+Whisparr. Each scene card on the Missing tab has the same link.
 
 It also adds a button to the videos, studios and performers list toolbars:
 
 - **See what Whisparr holds for every card on the page**, as one small badge per card reading
   Monitored, Unmonitored, Not added or Excluded. Your browser remembers whether the badges are on,
-  and turning them on changes nothing in either system. A full page costs up to forty requests to
-  your instance, so it takes a moment. Read [Show Whisparr status on library
+  and turning them on changes nothing in either system. Each card costs one request to your
+  instance, so a full page takes a moment. Read [Show Whisparr status on library
   cards](./whisparr-sync/library-status) for where the badges cannot appear and what they deliberately leave
   out.
 
@@ -77,8 +91,10 @@ For every setting on the tab, see the [Settings reference](./whisparr-sync/setti
 
 - **It calls outward to Whisparr, with the key you supply.** The instance it talks to is the one you
   configure, and it authenticates with your Whisparr API key.
-- **It also reads catalogue listings from the metadata source your Whisparr uses**, StashDB or
-  ThePornDB, using the key Cove already holds for that source. It asks you for no key of its own.
+- **It also calls the metadata source your Whisparr uses**, StashDB or ThePornDB, using the key Cove
+  already holds for that source. It asks that source how many scenes it lists for a studio or
+  performer, looks up a studio or performer by name, and gets covers Whisparr does not have and the
+  details of scenes Whisparr imports. It asks you for no key of its own.
   Your browser loads each cover image on the Missing tab straight from that source. Those two are
   the only hosts it reaches.
 - **Your Whisparr API key stays on the server.** Cove holds it in a table this extension owns and
@@ -117,6 +133,8 @@ below, so on an older Cove this extension is not offered to you in the first pla
   Whisparr's file list shows afterwards, and the setup it depends on.
 - [Browse what you do not own](./whisparr-sync/missing) - the Missing tab, what its number counts, and why a
   control you expected may be absent.
+- [Control one scene, or a selection of scenes](./whisparr-sync/scenes) - the scene tab, its four
+  controls and the videos selection bar.
 - [Show Whisparr status on library cards](./whisparr-sync/library-status) - the toolbar button, the badge on
   each card, what one press costs, and where no badge can appear.
 - [Troubleshooting](./whisparr-sync/troubleshooting) - what each message means when something does not work, and

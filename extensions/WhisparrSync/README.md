@@ -12,9 +12,9 @@ unmonitors an entity on the connected instance, registers the scenes Cove holds 
 catalogue does not, links the files Cove already holds for it into place by giving each one a second
 name in a folder this extension owns inside the user's own library folders and registering the entity
 there, and asks Whisparr to search for what a monitored entity wants; and a Missing tab on studio and performer
-pages that lists what the configured metadata source knows about and the library does not hold, says
-whether Whisparr holds each scene and where it is in Whisparr's download queue, and marks one scene
-or a page of scenes wanted; and a button in
+pages that lists the scenes the instance lists for the entity and the library does not hold, says
+whether Whisparr holds each scene and where it is in Whisparr's download queue, and marks one scene,
+a selection or the whole list wanted; and a button in
 the videos, studios and performers list toolbars that puts a badge on every card on the page saying
 what the connected instance holds for it, reading only and asking the instance once per card; and a
 Whisparr tab on a scene's own page that states what the instance holds for that scene, including
@@ -24,11 +24,10 @@ Whisparr button in the videos selection bar applies one of those actions, or rem
 to a whole selection of scenes as one background job. With **Link new files after each Cove scan**
 turned on, each Cove library scan also starts a background job that links the files the scan added
 to the scenes Whisparr already holds. The same job starts when you identify the scene of a new file
-after its scan. So this extension changes your library,
-changes what a third party monitors, and has four actions that spend the user's bandwidth and disk.
-Each is separately named. Three of the four act on a single entity or a single scene; the fourth is
-the selection's own search row, which is bounded at 100 scenes in one run while the other selection
-rows are bounded at 1000.
+after its scan. So this extension changes your library
+and changes what a third party monitors. Only its separately named search actions ask Whisparr to
+search and download: on a studio, performer or scene, on a Missing card, and on a selection of any
+of these.
 
 The scene tab, the Whisparr control's menu and each Missing card that Whisparr holds an entry for
 link to that item's own page in Whisparr's web interface, opened in a new tab.
@@ -50,9 +49,10 @@ says what each check means, and
 [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting#a-setup-check-fails)
 says how to fix each one.
 
-It also calls a second third party: it reads catalogue listings from the metadata source the
-connected Whisparr uses, StashDB or ThePornDB, using the key Cove already holds for it, and the
-browser fetches cover images straight from that source.
+It also calls a second third party: the metadata source the connected Whisparr uses, StashDB or
+ThePornDB, using the key Cove already holds for it. It asks for a scene count, a name lookup, covers
+the instance does not have, and the details of imported scenes. The browser fetches cover images
+straight from that source.
 
 ## Documentation
 
