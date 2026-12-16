@@ -23,6 +23,7 @@ const { useSetupCheck } = await import("./useSetupCheck");
 const STORED: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   webAddress: "",
+  linkAfterScan: false,
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,
@@ -35,6 +36,7 @@ const STORED: WhisparrSyncSettingsView = {
 const NOTHING_STORED: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   webAddress: "",
+  linkAfterScan: false,
   connection: {
     address: "",
     keyIsSet: false,
@@ -579,6 +581,7 @@ test("discarding returns every member of the draft to what is stored", async () 
     keyCleared: false,
     webAddress: "",
     upgradeBehavior: "add",
+    linkAfterScan: false,
   });
 });
 

@@ -199,7 +199,7 @@ _Key will be removed when you save_.
 | Control          | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Test connection  | Asks the instance who it is and reports the answer. When a key is already stored and you have changed nothing, it tests the **stored** connection, and that is the only test that updates the version line. When you have edited the address or typed a key, it tests that pair and records no version, because the instance it reaches may not be the stored one. Any test of the stored address that gets an answer updates the reachable line. |
-| Save changes     | In the bar at the foot of the page, present only while something is unsaved. Stores the address, the key if you typed one or cleared it, the web address, and the replacement-file behaviour. **Discard** beside it returns every field to what is stored.                                                                                                                                                                                        |
+| Save changes     | In the bar at the foot of the page, present only while something is unsaved. Stores every unsaved setting on this tab, and the key only if you typed one or cleared it. **Discard** beside it returns every field to what is stored.                                                                                                                                                                                                              |
 | Clear stored key | Marks the stored key for removal. It is removed when you save, not when you press this.                                                                                                                                                                                                                                                                                                                                                           |
 | Keep stored key  | Undoes **Clear stored key** before you save.                                                                                                                                                                                                                                                                                                                                                                                                      |
 
@@ -304,7 +304,8 @@ What happens to the scene Cove already holds when Whisparr delivers a better fil
 ## Sync your library to Whisparr
 
 Adds the scenes you already have to Whisparr and links your files to them, so Whisparr knows you
-have them and does not treat them as missing. Nothing here is stored as a setting.
+have them and does not treat them as missing. Only **Link new files after each Cove scan** is stored
+as a setting.
 
 | Control                              | What it does                                                                                                                                                                                                                                                               |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -326,6 +327,14 @@ stored under a different spelling of the StashDB address, which the count did no
 
 [Link the files you already own](./linking.md#starting-the-run-that-finishes-the-job) says when to
 run it again.
+
+### Link new files after each Cove scan
+
+Off by default. When on, each Cove library scan starts a background job that links the files the
+scan added to the scenes Whisparr already holds. A file whose scene you identify after the scan is
+linked when you identify it. Turn the setting on or off, then select **Save changes** in the bar at
+the foot of the page. Only files Cove adds after that save are linked. See
+[Link new files after each Cove scan](./linking.md#link-new-files-after-each-cove-scan).
 
 ## Options with no control in the page
 

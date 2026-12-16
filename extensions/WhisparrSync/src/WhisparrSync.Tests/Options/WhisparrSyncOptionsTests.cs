@@ -81,14 +81,16 @@ public sealed class WhisparrSyncOptionsTests
             new WhisparrSyncSettingsSaveRequest(
                 new WhisparrSyncConnectionSaveRequest(
                     "http://whisparr-host:6969", KeyWriteSignal.Replace, "a-new-value")),
-            StoredAddress);
+            StoredAddress,
+            DateTimeOffset.UnixEpoch);
 
         var moved = SettingsProjector.Apply(
             stored,
             new WhisparrSyncSettingsSaveRequest(
                 new WhisparrSyncConnectionSaveRequest(
                     "http://somewhere-else:6969", KeyWriteSignal.Keep, null)),
-            StoredAddress);
+            StoredAddress,
+            DateTimeOffset.UnixEpoch);
 
         Assert.Equal(Watermark, rotated.Connection?.BackstopWatermarkUtc);
         Assert.Null(moved.Connection?.BackstopWatermarkUtc);
@@ -100,7 +102,8 @@ public sealed class WhisparrSyncOptionsTests
         var stored = SettingsProjector.Apply(
             new WhisparrSyncOptions(),
             new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace),
-            null);
+            null,
+            DateTimeOffset.UnixEpoch);
 
         Assert.Equal(UpgradeBehavior.Replace, stored.UpgradeBehavior);
         Assert.Equal(
@@ -114,11 +117,12 @@ public sealed class WhisparrSyncOptionsTests
         var saved = SettingsProjector.Apply(
             new WhisparrSyncOptions(),
             new WhisparrSyncSettingsSaveRequest(null, WebAddress: " https://whisparr.example.net/ "),
-            null);
+            null,
+            DateTimeOffset.UnixEpoch);
         var untouched = SettingsProjector.Apply(
-            saved, new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace), null);
+            saved, new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace), null, DateTimeOffset.UnixEpoch);
         var cleared = SettingsProjector.Apply(
-            untouched, new WhisparrSyncSettingsSaveRequest(null, WebAddress: ""), null);
+            untouched, new WhisparrSyncSettingsSaveRequest(null, WebAddress: ""), null, DateTimeOffset.UnixEpoch);
 
         Assert.Equal("https://whisparr.example.net", SettingsProjector.ToView(saved, null).WebAddress);
         Assert.Equal("https://whisparr.example.net", untouched.WhisparrWebAddress);

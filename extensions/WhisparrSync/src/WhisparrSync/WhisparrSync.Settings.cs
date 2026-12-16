@@ -177,7 +177,7 @@ public sealed partial class WhisparrSync
                         now,
                         writeCt).ConfigureAwait(false);
                 },
-                stored => SettingsProjector.Apply(stored, request, addressBefore),
+                stored => SettingsProjector.Apply(stored, request, addressBefore, now),
                 ct)
             .ConfigureAwait(false);
 

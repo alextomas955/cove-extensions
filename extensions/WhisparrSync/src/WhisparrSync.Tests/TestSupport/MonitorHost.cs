@@ -163,6 +163,12 @@ internal sealed class MonitorHost : IAsyncDisposable
     // Every job type is prefixed with this id.
     public string ExtensionId { get; private set; } = null!;
 
+    // The instance whose routes are mounted, so a case can drive a host call that is not a route.
+    public global::WhisparrSync.WhisparrSync Extension { get; private set; } = null!;
+
+    // What the host hands a scan participant: the services the routes resolve from.
+    public IServiceProvider Services => _app.Services;
+
     private string RouteBase { get; set; } = null!;
 
     private string FolderMappingsRoute => RouteBase + "/addressing/folder-mappings";
@@ -381,6 +387,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         host._app = builder.Build();
         var extension = WhisparrSyncFixture.Create();
         extension.MapEndpoints(host._app);
+        host.Extension = extension;
         host.ExtensionId = extension.Id;
         host.RouteBase = "/api/extensions/" + extension.Id;
         await host._app.StartAsync(TestCt);
@@ -595,14 +602,25 @@ internal sealed class MonitorHost : IAsyncDisposable
 
     // Exists so a case can hold two rows the host's same-source rule treats as one source, which is
     // the shape a database-side distinct on the raw pair cannot collapse.
-    public async Task AddSceneIdentityAsync(int videoId, string endpoint, string remoteId)
+    // A case about the order rows are saved in states the row's number. Without one the database
+    // numbers it.
+    public async Task AddSceneIdentityAsync(int videoId, string endpoint, string remoteId, int row = 0)
     {
         _db.Add(new VideoRemoteId
         {
+            Id = row,
             VideoId = videoId,
             Endpoint = endpoint,
             RemoteId = remoteId,
         });
+        await _db.SaveChangesAsync(TestCt);
+    }
+
+    // Cove's edit form replaces a video's identifier rows rather than changing one in place.
+    public async Task RemoveSceneIdentitiesAsync(int videoId)
+    {
+        _db.RemoveRange(await _db.Set<VideoRemoteId>()
+            .Where(row => row.VideoId == videoId).ToListAsync(TestCt));
         await _db.SaveChangesAsync(TestCt);
     }
 
@@ -810,9 +828,17 @@ internal sealed class MonitorHost : IAsyncDisposable
         return videoId;
     }
 
-    public async Task<string> SeedSceneFileAsync(int videoId, string folderPath)
+    // A case that names an instant states when Cove added the file. Without one the host stamps
+    // the instant of the save.
+    public async Task<string> SeedSceneFileAsync(
+        int videoId, string folderPath, DateTime? addedAtUtc = null)
     {
         var file = await SceneFileAsync(videoId, folderPath);
+        if (addedAtUtc is { } added)
+        {
+            file.CreatedAt = added;
+        }
+
         _db.Add(file);
         await _db.SaveChangesAsync(TestCt);
         return file.Path;

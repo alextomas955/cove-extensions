@@ -29,6 +29,9 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
     private CoveConfiguration? _coveConfig;
 
+    // Null until InitializeAsync, which the host calls before it dispatches any event.
+    private IServiceScopeFactory? _scopes;
+
     // Defaults to a no-op logger so the generated [LoggerMessage] methods never dereference null.
     // The generator binds to this field by its ILogger type.
     private ILogger _log = NullLogger.Instance;
@@ -155,6 +158,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // extension, and what is missing is reported rather than thrown on.
         _log = services.GetService<ILogger<WhisparrSync>>() ?? _log;
         _coveConfig = services.GetService<CoveConfiguration>();
+        _scopes = services.GetRequiredService<IServiceScopeFactory>();
         if (_coveConfig is null)
         {
             LogNoCoveConfiguration();

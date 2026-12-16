@@ -492,7 +492,7 @@ export function lastReachableSentence(when: string): string {
 /** What the bar at the foot of the settings page heads its summary of the edits with. */
 export const UNSAVED_CHANGES = "Unsaved changes";
 
-/** The three names the save bar calls an unsaved field by, each named as its own control is. */
+/** The names the save bar calls an unsaved field by, each named as its own control is. */
 export const FIELD_NAME_ADDRESS = "the Whisparr address";
 
 /** @see FIELD_NAME_ADDRESS */
@@ -503,6 +503,9 @@ export const FIELD_NAME_WEB_ADDRESS = "the Whisparr web address";
 
 /** @see FIELD_NAME_ADDRESS */
 export const FIELD_NAME_UPGRADE_BEHAVIOR = "the replacement-file behaviour";
+
+/** @see FIELD_NAME_ADDRESS */
+export const FIELD_NAME_LINK_AFTER_SCAN = "linking new files after a scan";
 
 /**
  * Which fields the save bar reports unsaved.
@@ -699,6 +702,16 @@ export const SYNC_ALSO_MONITORS_EACH = "Each is marked monitored.";
 
 /** What the run does about monitoring with the choice off. */
 export const SYNC_MONITORS_NOTHING = "Nothing is monitored.";
+
+/** The stored choice to link the files each Cove library scan adds. */
+export const SYNC_LINK_AFTER_SCAN = "Link new files after each Cove scan";
+
+/**
+ * What that choice does. A scan adds a file before anyone identifies its scene, so the copy says that
+ * identifying the scene afterwards also links the file.
+ */
+export const SYNC_LINK_AFTER_SCAN_HELPER =
+  "After each Cove scan, new files are linked to their scene in Whisparr if Whisparr has that scene. A new file whose scene you identify after the scan is linked when you identify it.";
 
 /** What monitoring a scene Whisparr has a file for can still download. */
 export const SYNC_MONITORED_MAY_UPGRADE =

@@ -127,6 +127,8 @@ export function WhisparrSyncPage() {
         monitorAlso={sync.monitorAlso}
         onMonitorAlso={sync.chooseMonitorAlso}
         onSync={sync.sync}
+        linkAfterScan={settings.draft.linkAfterScan}
+        onLinkAfterScan={settings.editLinkAfterScan}
       />
 
       <SaveBar
@@ -157,11 +159,12 @@ function saveOutcome(save: SaveState): SaveOutcome {
   return save.status === "saved" ? { kind: "saved", message: SETTINGS_SAVED } : { kind: "none" };
 }
 
-// The connection test, the callback registration, the replacement-file choice and the library sync.
+// The connection test, the callback registration, the replacement-file choice, the library sync
+// and the choice to link what each scan adds.
 // The bar's save control is not among them: nothing can be unsaved before the settings have
 // arrived, so the bar is not drawn while the reason stands. Nor are the key controls, which are
 // drawn only for a stored key the same unread settings withhold.
-const SHARED_REASON_CONTROLS = 4;
+const SHARED_REASON_CONTROLS = 5;
 
 function reasonNothingIsReadable(readFailed: boolean): string {
   return readFailed ? NOTHING_CAN_ACT_ON_AN_UNREAD_CONNECTION : CONNECTION_IS_STILL_BEING_READ;

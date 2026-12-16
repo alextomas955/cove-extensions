@@ -25,6 +25,8 @@ import {
   SYNC_ALSO_MONITOR,
   SYNC_IS_STARTING,
   SYNC_LIBRARY,
+  SYNC_LINK_AFTER_SCAN,
+  SYNC_LINK_AFTER_SCAN_HELPER,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NO_FILE_RECORDED,
   SYNC_NEEDS_A_COUNT_FIRST,
@@ -107,6 +109,8 @@ function section(overrides: {
   monitorAlso?: boolean;
   onMonitorAlso?: (checked: boolean) => void;
   onSync?: () => void;
+  linkAfterScan?: boolean | null;
+  onLinkAfterScan?: (checked: boolean) => void;
 }) {
   return createElement(SyncLibrarySection, {
     counts: overrides.counts ?? null,
@@ -126,12 +130,15 @@ function section(overrides: {
     monitorAlso: overrides.monitorAlso ?? false,
     onMonitorAlso: overrides.onMonitorAlso ?? (() => undefined),
     onSync: overrides.onSync ?? (() => undefined),
+    linkAfterScan: overrides.linkAfterScan ?? false,
+    onLinkAfterScan: overrides.onLinkAfterScan ?? (() => undefined),
   });
 }
 
 const STORED_SETTINGS: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   webAddress: "",
+  linkAfterScan: false,
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,
@@ -485,7 +492,9 @@ describe("the monitor choice", () => {
   test("it is off on every render, and nothing was read to answer that", () => {
     render(section({ counts: COUNTS, preview: CONTENT }));
 
-    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+    expect(
+      screen.getByRole("switch", { name: SYNC_ALSO_MONITOR }).getAttribute("aria-checked"),
+    ).toBe("false");
     expect(hostCalls).toEqual([]);
   });
 
@@ -493,7 +502,7 @@ describe("the monitor choice", () => {
     const chosen = vi.fn();
     render(section({ counts: COUNTS, preview: CONTENT, onMonitorAlso: chosen }));
 
-    await userEvent.click(screen.getByRole("switch"));
+    await userEvent.click(screen.getByRole("switch", { name: SYNC_ALSO_MONITOR }));
 
     expect(chosen).toHaveBeenCalledExactlyOnceWith(true);
     expect(hostCalls).toEqual([]);
@@ -514,6 +523,43 @@ describe("the monitor choice", () => {
 
     const choice = screen.getByRole<HTMLButtonElement>("switch", {
       name: (name) => name.startsWith(SYNC_ALSO_MONITOR) && name.endsWith(SYNC_ALREADY_RUNNING),
+    });
+    expect(choice.disabled).toBe(true);
+
+    await userEvent.click(choice);
+    expect(chosen).not.toHaveBeenCalled();
+  });
+});
+
+describe("the choice to link what each scan adds", () => {
+  test("it shows the stored choice, and flipping it reports the new state and sends nothing", async () => {
+    const chosen = vi.fn();
+    render(section({ linkAfterScan: true, onLinkAfterScan: chosen }));
+
+    const choice = screen.getByRole<HTMLButtonElement>("switch", { name: SYNC_LINK_AFTER_SCAN });
+    expect(choice.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText(SYNC_LINK_AFTER_SCAN_HELPER)).toBeDefined();
+
+    await userEvent.click(choice);
+
+    expect(chosen).toHaveBeenCalledExactlyOnceWith(false);
+    expect(hostCalls).toEqual([]);
+  });
+
+  test("before the settings have arrived it cannot be changed, and says why", async () => {
+    const chosen = vi.fn();
+    render(
+      section({
+        linkAfterScan: null,
+        sharedReason: "The settings are still being read.",
+        onLinkAfterScan: chosen,
+      }),
+    );
+
+    const choice = screen.getByRole<HTMLButtonElement>("switch", {
+      name: (name) =>
+        name.startsWith(SYNC_LINK_AFTER_SCAN) &&
+        name.endsWith("The settings are still being read."),
     });
     expect(choice.disabled).toBe(true);
 
