@@ -71,6 +71,11 @@ test("an instance not set up names the failed check and no queue", async () => {
     "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
     "No import has reached Cove yet.",
   ]);
+  expect(
+    screen
+      .getByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
+      .getAttribute("href"),
+  ).toBe("/settings/whisparr-sync");
 });
 
 test("an instance whose webhook check failed still states the queue it read", async () => {
