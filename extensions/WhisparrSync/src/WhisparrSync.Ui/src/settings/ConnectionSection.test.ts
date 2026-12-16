@@ -85,6 +85,17 @@ test("every field label in the section is an uppercase mono micro-label", () => 
   }
 });
 
+test("the address field is described by its helper text", () => {
+  const { container: host } = render(section({}));
+
+  const address = within(host).getByRole("textbox", { name: CONNECT_ADDRESS });
+  expect(
+    within(host).queryByRole("textbox", {
+      description: "Where Cove itself reaches Whisparr, including the port.",
+    }),
+  ).toBe(address);
+});
+
 test("a connected test names the version Whisparr reported, and nothing else", () => {
   const { container: host } = render(
     section({

@@ -88,7 +88,15 @@ export function ImportWebhookSection({
     <SectionCard title={WEBHOOK_TITLE} description={WEBHOOK_DESCRIPTION}>
       <div className="space-y-4">
         <Field label={WEBHOOK_ADDRESS} labelStyle="mono" helper={WEBHOOK_ADDRESS_HELPER}>
-          {(id) => <TextInput id={id} value={address} onChange={onAddressChange} mono />}
+          {(id, describedBy) => (
+            <TextInput
+              id={id}
+              describedBy={describedBy}
+              value={address}
+              onChange={onAddressChange}
+              mono
+            />
+          )}
         </Field>
 
         {callbackAddressIsLocal(address) ? (
