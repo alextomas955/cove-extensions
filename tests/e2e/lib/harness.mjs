@@ -4,7 +4,7 @@
 // killed rather than exiting gracefully, and it owns port resolution and health-check waiting.
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { DockerComposeEnvironment, Wait } from "testcontainers";
+import { DockerComposeEnvironment, getContainerRuntimeClient, Wait } from "testcontainers";
 import { createSharedVolume } from "./shared-volume.mjs";
 
 /**
@@ -79,6 +79,15 @@ function highestDeclaredFloor() {
   return highest.tag;
 }
 
+/** Removes a stack whose bring-up threw, so there is no started environment to take down. */
+async function takeDown(projectName, environment) {
+  const client = await getContainerRuntimeClient();
+  await client.compose.down(
+    { filePath: COMPOSE_DIR, files: COMPOSE_FILE, projectName, environment },
+    { removeVolumes: true, timeout: 0 },
+  );
+}
+
 /**
  * Brings up an isolated Cove instance. Every instance gets a random compose project name and a
  * random host port, so parallel test runs never collide.
@@ -93,8 +102,10 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
   // without it. Every harness gets one; only a spec that starts a sibling container mounts it
   // anywhere else. See lib/shared-volume.mjs.
   const sharedVolume = await createSharedVolume();
+  const projectName = `testcontainers-${randomUUID()}`;
 
   let environment = new DockerComposeEnvironment(COMPOSE_DIR, COMPOSE_FILE)
+    .withProjectName(projectName)
     .withStartupTimeout(timeoutMs)
     // Keyed on container names (`<service>-<index>`, the same names getContainer takes below), never
     // service names: Testcontainers drops a key matching no container with only a log warning, and
@@ -116,17 +127,22 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
   environment = environment.withEnvironment(composeEnv);
 
   let started;
+  let coveContainer;
+  let dbContainer;
   try {
     started = await environment.up();
+    coveContainer = started.getContainer("cove-1");
+    dbContainer = started.getContainer("db-1");
   } catch (failure) {
     // The volume outlives a failed bring-up otherwise, and nothing later in this call will run to
-    // remove it. The bring-up failure is the one worth raising, so a failure to clean up behind it
-    // does not displace it.
+    // remove it. Testcontainers leaves the stack behind on most failures, such as a container with no
+    // host port, and Docker removes no volume a container still holds, so the stack goes first. The
+    // bring-up failure is the one worth raising, so a failure to clean up behind it does not displace
+    // it.
+    await takeDown(projectName, composeEnv).catch(() => {});
     await sharedVolume.remove();
     throw failure;
   }
-  const coveContainer = started.getContainer("cove-1");
-  const dbContainer = started.getContainer("db-1");
 
   let credentials = null;
 
