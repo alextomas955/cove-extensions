@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import { Toggle } from "./fields";
+import { FieldGroup, Toggle } from "./fields";
 
 afterEach(cleanup);
 
@@ -20,4 +20,17 @@ test("a switch's helper text is its accessible description", () => {
   expect(
     screen.queryByRole("switch", { description: "Applies to files Cove imports from now on." }),
   ).toBe(toggle);
+});
+
+test("a field group's helper text is its accessible description", () => {
+  render(
+    <FieldGroup label="Ignore genders" helper="Removed before the max-count cap.">
+      <button type="button">Female</button>
+    </FieldGroup>,
+  );
+
+  const group = screen.getByRole("group", { name: "Ignore genders" });
+  expect(screen.queryByRole("group", { description: "Removed before the max-count cap." })).toBe(
+    group,
+  );
 });
