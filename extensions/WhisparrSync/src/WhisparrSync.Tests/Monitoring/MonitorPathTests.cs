@@ -411,6 +411,47 @@ public sealed class MonitorPathTests
     }
 
     [Fact]
+    public async Task TheMountReadOfAHeldStudioCarriesItsPageInWhisparr()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.ReadMonitoringAsync(studioId);
+
+        Assert.Equal("http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e", view.WhisparrUrl);
+    }
+
+    [Fact]
+    public async Task TheMountReadOfAHeldPerformerCarriesItsPageInWhisparr()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadPerformerAsync),
+            RecordingWhisparrClient.Json(200, """{"id":2,"monitored":false}"""));
+        var performerId = await host.SeedPerformerAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
+
+        var view = await MonitorHost.ReadViewAsync(
+            await host.Http.GetAsync(host.RouteFor("performer", performerId, "monitoring"), TestCt));
+
+        Assert.Equal("http://whisparr:6969/performer/9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10", view.WhisparrUrl);
+    }
+
+    [Fact]
+    public async Task TheMountReadOfAStudioWhisparrDoesNotHoldCarriesNoPage()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(404, ""));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.ReadMonitoringAsync(studioId);
+
+        Assert.False(view.Present);
+        Assert.Null(view.WhisparrUrl);
+    }
+
+    [Fact]
     public async Task AMountReadThatGetsNoAnswerSaysWhisparrWasNotReached()
     {
         await using var host = await MonitorHost.CreateAsync();

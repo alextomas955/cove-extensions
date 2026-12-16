@@ -52,7 +52,11 @@ public sealed partial class WhisparrSync
         {
             var monitored = MonitoringProjector.MonitoredIn(body);
             return EntityMonitoringView.State(
-                kind, present: true, monitored, MonitoringProjector.ScopeIn(kind, monitored, body));
+                kind, present: true, monitored, MonitoringProjector.ScopeIn(kind, monitored, body))
+                with
+            {
+                WhisparrUrl = WhisparrWebPage.Entity(target.PageAddress, kind, foreignId),
+            };
         }
     }
 

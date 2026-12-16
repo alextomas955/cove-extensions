@@ -167,6 +167,10 @@ public sealed record SceneActionResult(
 /// <c>Download</c> is where the scene stands in the instance's queue, and null where the queue names
 /// no stage for it, the instance holds no entry for it, or the queue did not answer.
 /// </para>
+/// <para>
+/// <c>WhisparrUrl</c> is the scene's page in Whisparr's own web interface, and null where the
+/// instance holds no entry for it.
+/// </para>
 /// </remarks>
 public sealed record SceneDetailView(
     SceneRefusalKind Refusal,
@@ -177,7 +181,8 @@ public sealed record SceneDetailView(
     bool ProfileReadDidNotComplete,
     MetadataSource? Source,
     bool CoveFileNotInWhisparr,
-    SceneDownload? Download = null);
+    SceneDownload? Download = null,
+    string? WhisparrUrl = null);
 
 /// <summary>What starting the scene's file link produced.</summary>
 /// <remarks>

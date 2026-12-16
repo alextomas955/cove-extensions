@@ -71,6 +71,21 @@ test("a scene the instance does not hold draws no fact rows and still states its
   expect(labels()).toEqual([]);
 });
 
+test("the scene's page in Whisparr is a link that opens in a new tab", async () => {
+  await mount(view({ whisparrUrl: "http://whisparr:6969/movie/41" }));
+
+  const link = screen.getByRole("link", { name: "Open in Whisparr" });
+  expect(link.getAttribute("href")).toBe("http://whisparr:6969/movie/41");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noreferrer");
+});
+
+test("a scene the server names no Whisparr page for draws no link to one", async () => {
+  await mount(view({ state: "notAdded", whisparrUrl: null }));
+
+  expect(screen.queryByRole("link", { name: "Open in Whisparr" })).toBeNull();
+});
+
 test("the instance's own names are drawn verbatim, with the full text reachable", async () => {
   await mount(
     view({

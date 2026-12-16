@@ -6,6 +6,7 @@
  * onto every host page.
  */
 import type { ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 import { Button, StatusText } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView } from "../wire";
@@ -18,6 +19,7 @@ import { StateChip } from "../common/ui/StateChip";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import {
   downloadLine,
+  OPEN_IN_WHISPARR,
   SCENE_FACT_CUTOFF,
   SCENE_FACT_DOWNLOAD,
   SCENE_FACT_PROFILE,
@@ -142,6 +144,19 @@ function SceneSurface({
         <StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>
       ) : null}
       <SceneFacts view={view} />
+      {view.whisparrUrl == null ? null : (
+        <div>
+          <a
+            href={view.whisparrUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            {OPEN_IN_WHISPARR}
+          </a>
+        </div>
+      )}
       {fileLink.warning === null ? null : (
         <div className="space-y-2">
           <StatusText kind="warning">{fileLink.warning}</StatusText>

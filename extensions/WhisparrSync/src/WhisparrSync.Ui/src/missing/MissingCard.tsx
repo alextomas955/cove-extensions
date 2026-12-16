@@ -12,7 +12,7 @@
  * and nothing is stored.
  */
 import type { ReactNode } from "react";
-import { Check, ImageOff, User } from "lucide-react";
+import { Check, ExternalLink, ImageOff, User } from "lucide-react";
 import { Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
@@ -28,6 +28,7 @@ import {
   MISSING_SELECT_SCENE,
   monitorSceneName,
   nameWithReason,
+  openInWhisparrName,
   openSceneName,
   searchSceneName,
   unmonitorSceneName,
@@ -141,6 +142,18 @@ export function MissingCard({
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           {inARun ? <WorkingChip /> : <StateChip state={pillState} />}
           <div className="flex shrink-0 items-center gap-1.5">
+            {card.whisparrUrl == null ? null : (
+              <a
+                href={card.whisparrUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={openInWhisparrName(card.title)}
+                title={openInWhisparrName(card.title)}
+                className={ACTION_CLASS}
+              >
+                <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
+              </a>
+            )}
             {toggle === "monitor" ? (
               <CardAction
                 label={CARD_MONITOR}

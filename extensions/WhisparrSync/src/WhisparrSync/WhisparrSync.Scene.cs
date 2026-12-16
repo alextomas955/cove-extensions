@@ -173,6 +173,10 @@ public sealed partial class WhisparrSync
         var downloads = await SceneDownloadReading.ReadAsync(
             target.Instance, target.Binding, [sceneId], log, ct).ConfigureAwait(false);
 
-        return TypedResults.Ok(view with { Download = downloads.GetValueOrDefault(sceneId) });
+        return TypedResults.Ok(view with
+        {
+            Download = downloads.GetValueOrDefault(sceneId),
+            WhisparrUrl = WhisparrWebPage.Scene(target.PageAddress, remoteId),
+        });
     }
 }

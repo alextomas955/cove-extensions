@@ -24,7 +24,8 @@ public static class SettingsProjector
 
         return new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
-            options.UpgradeBehavior);
+            options.UpgradeBehavior,
+            options.WhisparrWebAddress);
     }
 
     /// <summary>
@@ -48,6 +49,9 @@ public static class SettingsProjector
         {
             Connection = ApplyToConnection(stored.Connection, request.Connection, addressBefore),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
+            WhisparrWebAddress = request.WebAddress is { } web
+                ? ConnectionTester.NormaliseAddress(web)
+                : stored.WhisparrWebAddress,
         };
     }
 

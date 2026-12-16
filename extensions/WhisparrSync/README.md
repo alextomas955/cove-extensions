@@ -27,6 +27,9 @@ Each is separately named. Three of the four act on a single entity or a single s
 the selection's own search row, which is bounded at 100 scenes in one run while the other selection
 rows are bounded at 1000.
 
+The scene tab, the Whisparr control's menu and each Missing card that Whisparr holds an entry for
+link to that item's own page in Whisparr's web interface, opened in a new tab.
+
 Every action that changes Whisparr stays unavailable while a setup check fails. The checks are
 the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
 settings, Cove's write access to the library folders, and the registered import callback. Two more

@@ -9,11 +9,13 @@
  */
 import { useId, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { ExternalLink } from "lucide-react";
 // From the subpath rather than the barrel, so drawing a menu does not pull the whole primitives
 // module - and its host-only imports - into this slice.
 import { useOverlayKeys } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
+import { OPEN_IN_WHISPARR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { monitorMenuItemKey } from "./monitorMenuLogic";
@@ -108,6 +110,7 @@ export function EntityMonitorMenu({
   label,
   triggerRef,
   notice,
+  whisparrUrl = null,
   onSelect,
   onClose,
 }: Readonly<{
@@ -120,6 +123,8 @@ export function EntityMonitorMenu({
    * menu stays open while an action runs, so this is where a refusal or a skip is read.
    */
   notice?: string | null;
+  /** The entity's page in Whisparr's web interface, or null where Whisparr holds no page for it. */
+  whisparrUrl?: string | null;
   onSelect: (item: MonitorMenuItem) => void;
   onClose: () => void;
 }>) {
@@ -173,6 +178,21 @@ export function EntityMonitorMenu({
             }}
           />
         ))}
+        {whisparrUrl === null ? null : (
+          <div className="mt-1 border-t border-border px-3 pt-2 pb-1 hover:bg-surface">
+            <a
+              role="menuitem"
+              href={whisparrUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={onClose}
+              className="flex w-full items-center gap-2 text-left text-sm text-foreground"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
+              <span className="flex-1">{OPEN_IN_WHISPARR}</span>
+            </a>
+          </div>
+        )}
       </div>
 
       {/* A sibling of the menu element, never a child: a `menu` role admits `menuitem`, `group`
