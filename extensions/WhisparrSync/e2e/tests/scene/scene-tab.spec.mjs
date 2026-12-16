@@ -353,6 +353,15 @@ async function factBlockAt(page, viewport, what) {
     sceneFacts(page).first(),
     `${what}: the tab drew no fact block, so there is no layout to measure`,
   ).toBeVisible({ timeout: REGION_BUDGET_MS });
+  // The host animates its sidebar's width when the viewport crosses its breakpoint.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((transition) => transition.finished),
+    ),
+  );
   return sceneFacts(page).first().evaluate(FACT_BLOCK_GEOMETRY);
 }
 
