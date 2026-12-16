@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, test, expect, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // First, because the generated client it reaches binds the host module this file mocks.
@@ -180,41 +180,116 @@ test.each([
   expect(labels()).toEqual([]);
 });
 
-test("a file Whisparr lacks is warned of, linked, and the run's own line stated", async () => {
-  const user = userEvent.setup();
+const FILE_WARNING =
+  "Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.";
+
+const LINK_RESULT = "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.";
+
+// The run completes at once, and the read made as it ends still finds no file, because Whisparr
+// has not yet run its import. Answers when the run was reported ended.
+async function linkBeforeWhisparrImports(): Promise<number> {
+  let runEndedAt = 0;
   onRoute("POST", "scene/1/link-file", () =>
     jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
   );
-  onRoute("GET", "job-status/job-1", {
-    id: "job-1",
-    status: "completed",
-    progress: 1,
-    subTask: null,
-    error: null,
-    summary: "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
-    entitiesTotal: null,
-    entitiesApplied: null,
-    entitiesRefused: null,
-    entitiesPassedOver: null,
+  onRoute("GET", "job-status/job-1", () => {
+    runEndedAt = Date.now();
+    return jsonResponse({
+      id: "job-1",
+      status: "completed",
+      progress: 1,
+      subTask: null,
+      error: null,
+      summary: LINK_RESULT,
+      entitiesTotal: null,
+      entitiesApplied: null,
+      entitiesRefused: null,
+      entitiesPassedOver: null,
+    });
   });
   await mount(view({ coveFileNotInWhisparr: true }));
+  expect(screen.getByText(FILE_WARNING)).toBeTruthy();
 
-  expect(
-    screen.getByText(
-      "Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.",
-    ),
-  ).toBeTruthy();
+  await userEvent.setup().click(control("Link my file"));
 
-  await user.click(control("Link my file"));
-
-  expect(
-    await screen.findByText(
-      "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
-    ),
-  ).toBeTruthy();
+  expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
   await waitFor(() => {
     expect(callsTo("GET", "scene/1")).toHaveLength(2);
   });
+  expect(screen.getByText(FILE_WARNING)).toBeTruthy();
+  return runEndedAt;
+}
+
+test("a file Whisparr lacks is warned of, linked, and read again until Whisparr records it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await linkBeforeWhisparrImports();
+
+    onRoute("GET", "scene/1", view());
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+
+    await waitFor(() => {
+      expect(screen.queryByText(FILE_WARNING)).toBeNull();
+    });
+    expect(screen.queryByRole("button", { name: "Link my file" })).toBeNull();
+    expect(screen.getByText(LINK_RESULT)).toBeTruthy();
+
+    const reads = callsTo("GET", "scene/1").length;
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(callsTo("GET", "scene/1")).toHaveLength(reads);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a read that does not reach Whisparr while it imports is followed by one that finds the file", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await linkBeforeWhisparrImports();
+
+    onRoute(
+      "GET",
+      "scene/1",
+      view({
+        refusal: "didNotReachWhisparr",
+        state: "statusUnknown",
+        coveFileNotInWhisparr: false,
+      }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(
+      await screen.findByText("Couldn't reach Whisparr, so no card can show a status."),
+    ).toBeTruthy();
+
+    onRoute("GET", "scene/1", view());
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+
+    expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
+    expect(screen.queryByText(FILE_WARNING)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a file Whisparr never records is read again for two minutes after the run, then left", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const runEndedAt = await linkBeforeWhisparrImports();
+    let lastReadAfterMs = 0;
+    onRoute("GET", "scene/1", () => {
+      lastReadAfterMs = Date.now() - runEndedAt;
+      return jsonResponse(view({ coveFileNotInWhisparr: true }));
+    });
+
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+
+    // The reads are two seconds apart, so the last one inside the two minutes falls in this span.
+    expect(lastReadAfterMs).toBeGreaterThan(118_000);
+    expect(lastReadAfterMs).toBeLessThanOrEqual(120_000);
+    expect(screen.getByText(FILE_WARNING)).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a failed first read says so rather than drawing an empty scene, and reads again on Try again", async () => {
