@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
         var services = context.Services;
         var stored = await services.GetRequiredService<OptionsStore>().LoadAsync(ct)
             .ConfigureAwait(false);
-        if (stored.LinkFilesAddedAfterUtc is not { } mark)
+        if (stored.LinkAfterScan is not { } mark)
         {
             return;
         }

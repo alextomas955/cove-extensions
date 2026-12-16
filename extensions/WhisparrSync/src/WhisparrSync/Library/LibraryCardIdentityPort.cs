@@ -11,7 +11,7 @@ public readonly record struct LibraryCardIdentity(int CoveId, string RemoteId);
 
 /// <summary>One file Cove added, the video it belongs to, and when Cove added it.</summary>
 /// <remarks>A null <c>VideoId</c> is a file that belongs to no video.</remarks>
-public readonly record struct AddedVideoFile(int? VideoId, DateTimeOffset AddedAtUtc);
+public readonly record struct AddedVideoFile(int FileId, int? VideoId, DateTimeOffset AddedAtUtc);
 
 /// <summary>What one scene is known by on the connected instance, or why it is known by nothing.</summary>
 /// <remarks>
@@ -77,15 +77,15 @@ public interface ILibraryCardIdentityPort
 
     /// <summary>
     /// At most <paramref name="take"/> of the video files Cove added after <paramref name="after"/>,
-    /// oldest first.
+    /// oldest first, and by file id among files added at the same instant.
     /// </summary>
     /// <remarks>
     /// One page, so what it materializes is bounded by <paramref name="take"/> whatever the library
-    /// holds. A caller reads the next page after the last answered instant. A file added at the same
-    /// instant as the last one of a page is therefore not answered on the next page.
+    /// holds. A caller reads the next page after the last answered file, which answers each file
+    /// once even where files added at one instant straddle two pages.
     /// </remarks>
     Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
-        DateTimeOffset after, int take, CancellationToken ct);
+        LinkAfterScanMark after, int take, CancellationToken ct);
 }
 
 // Binds the base DbContext: this extension compiles against the host's entity assembly but not
@@ -158,20 +158,24 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
     // Cove stamps the instant in UTC. A provider that reads it back with no kind gets it marked as
     // UTC rather than shifted by the server's local offset.
     public async Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
-        DateTimeOffset after, int take, CancellationToken ct)
+        LinkAfterScanMark after, int take, CancellationToken ct)
     {
-        var since = after.UtcDateTime;
+        ArgumentNullException.ThrowIfNull(after);
+
+        var since = after.AddedAtUtc.UtcDateTime;
+        var afterId = after.FileId;
         var added = await db.Set<VideoFile>()
             .AsNoTracking()
-            .Where(file => file.CreatedAt > since)
+            .Where(file => file.CreatedAt > since || (file.CreatedAt == since && file.Id > afterId))
             .OrderBy(file => file.CreatedAt)
             .ThenBy(file => file.Id)
             .Take(take)
-            .Select(file => new { file.VideoId, file.CreatedAt })
+            .Select(file => new { file.Id, file.VideoId, file.CreatedAt })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
         return [.. added.Select(file => new AddedVideoFile(
+            file.Id,
             file.VideoId,
             new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc))))];
     }

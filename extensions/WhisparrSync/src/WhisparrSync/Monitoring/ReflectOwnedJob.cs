@@ -258,7 +258,7 @@ public static class ReflectOwnedJob
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             var options = services.GetRequiredService<OptionsWriting>();
-            if ((await options.Store.LoadAsync(ct).ConfigureAwait(false)).LinkFilesAddedAfterUtc
+            if ((await options.Store.LoadAsync(ct).ConfigureAwait(false)).LinkAfterScan
                     is not { } after
                 || await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
             {
@@ -295,7 +295,7 @@ public static class ReflectOwnedJob
         EntityLinkAiming aimed,
         SceneTreeLinking scenes,
         LinkTally tally,
-        DateTimeOffset after,
+        LinkAfterScanMark after,
         int pageSize,
         CancellationToken ct)
     {
@@ -315,7 +315,7 @@ public static class ReflectOwnedJob
                 return AddedFilesUnreadSentence;
             }
 
-            after = added[^1].AddedAtUtc;
+            after = new LinkAfterScanMark(added[^1].AddedAtUtc, added[^1].FileId);
             await AdvanceMarkAsync(options, after, ct).ConfigureAwait(false);
 
             if (added.Count < pageSize)
@@ -365,11 +365,12 @@ public static class ReflectOwnedJob
     }
 
     private static async Task AdvanceMarkAsync(
-        OptionsWriting options, DateTimeOffset reached, CancellationToken ct)
+        OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
         => await options.Gate.MutateAsync(
             options.Store,
-            stored => stored.LinkFilesAddedAfterUtc is { } mark && mark < reached
-                ? stored with { LinkFilesAddedAfterUtc = reached }
+            stored => stored.LinkAfterScan is { } mark
+                && (mark.AddedAtUtc, mark.FileId).CompareTo((reached.AddedAtUtc, reached.FileId)) < 0
+                ? stored with { LinkAfterScan = reached }
                 : stored,
             ct).ConfigureAwait(false);
 
