@@ -52,7 +52,10 @@ export function sentenceForKind(
  * one, so it is refused and named rather than guessed at.
  */
 function normaliseAddress(raw: string): string {
-  return raw.trim().replace(/\/+$/, "");
+  const trimmed = raw.trim();
+  let end = trimmed.length;
+  while (trimmed.endsWith("/", end)) end -= 1;
+  return trimmed.slice(0, end);
 }
 
 /**
