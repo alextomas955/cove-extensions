@@ -15,6 +15,7 @@ import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
+import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { StateChip } from "../common/ui/StateChip";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import {
@@ -171,7 +172,7 @@ function SceneSurface({
       )}
       {fileLink.statusLine === null ? null : (
         <StatusText kind={fileLink.statusLine.failed ? "error" : "success"}>
-          {fileLink.statusLine.sentence}
+          <SettingsPathSentence sentence={fileLink.statusLine.sentence} />
         </StatusText>
       )}
       {panel.sharedReason === null ? null : (
@@ -198,7 +199,7 @@ function SceneSurface({
         </div>
         {panel.statusLine === null ? null : (
           <StatusText kind={panel.statusLine.failed ? "error" : "success"}>
-            {panel.statusLine.sentence}
+            <SettingsPathSentence sentence={panel.statusLine.sentence} />
           </StatusText>
         )}
       </div>

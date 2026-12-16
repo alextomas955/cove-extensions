@@ -33,7 +33,8 @@ rows are bounded at 1000.
 The scene tab, the Whisparr control's menu and each Missing card that Whisparr holds an entry for
 link to that item's own page in Whisparr's web interface, opened in a new tab.
 
-Every action that changes Whisparr stays unavailable while a setup check fails. The checks are
+Every action that changes Whisparr stays unavailable while a setup check fails. The message links
+to the settings tab, which shows which check failed. The checks are
 the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
 settings, Cove's write access to the library folders, and the registered import callback. Two more
 checks only warn and block nothing: whether Cove has a metadata server for Whisparr's metadata

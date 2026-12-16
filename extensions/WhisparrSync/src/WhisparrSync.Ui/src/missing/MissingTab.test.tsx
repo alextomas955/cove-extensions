@@ -274,6 +274,22 @@ test("a page read without the exclusions shows its cards and warns they may incl
   ).toBeDefined();
 });
 
+test("an add Whisparr cannot place links the settings path in the sentence beneath the reason", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
+  onRoute("POST", "entity/studio/7/missing/track", { outcome: "noAgreedRootForThisEntity" });
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr..." }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
+  expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
+  expect(link.parentElement?.textContent).toBe(
+    'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.',
+  );
+});
+
 test("a search that matches nothing offers Clear search, which reads the list without it", async () => {
   tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=nothing");
   onRoute("GET", "entity/studio/7/missing", (call) =>

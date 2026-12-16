@@ -15,6 +15,7 @@ import {
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
+import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView, MonitorScope } from "../wire";
 import type { MultiSelectToggleHandler } from "@cove/runtime/components";
@@ -168,10 +169,12 @@ function StatedReason({
   const { add } = surroundings;
   return (
     <div className="mt-8 flex flex-col items-center justify-center gap-3 p-8 text-center">
-      <p className="text-sm text-muted">{sentence}</p>
+      <p className="text-sm text-muted">
+        <SettingsPathSentence sentence={sentence} />
+      </p>
       {add.refusal === null ? null : (
         <p role="status" aria-live="polite" className="text-xs text-red-400">
-          {add.refusal}
+          <SettingsPathSentence sentence={add.refusal} />
         </p>
       )}
       <div className="flex items-center gap-2">

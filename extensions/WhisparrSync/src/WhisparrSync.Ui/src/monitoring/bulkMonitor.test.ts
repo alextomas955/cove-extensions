@@ -410,11 +410,10 @@ test("a failed setup check is stated, and nothing is offered", async () => {
 
   const { running } = await open("performers", [7]);
 
-  expect(
-    await screen.findByText(
-      "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
-    ),
-  ).toBeTruthy();
+  const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
+  expect(link.parentElement?.textContent).toBe(
+    "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
+  );
   expect(labels()).toEqual([BULK_CLOSE]);
   await choose(BULK_CLOSE);
 

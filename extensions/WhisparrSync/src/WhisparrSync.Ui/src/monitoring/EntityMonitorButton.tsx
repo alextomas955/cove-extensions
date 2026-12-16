@@ -21,6 +21,7 @@ import {
   WHISPARR_UNREAD,
 } from "../common/ui/copy";
 import type { EntityMonitoringView, MonitorEntityRequest } from "../wire";
+import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { EntityMonitorMenu, NOTICE_SURFACE_CLASS } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "@cove/runtime/components";
 import {
@@ -236,7 +237,7 @@ function EntityMonitorControl({
               style={placement.at}
               className={`fixed z-50 w-72 ${NOTICE_SURFACE_CLASS}`}
             >
-              {outcome}
+              <SettingsPathSentence sentence={outcome} />
             </p>,
             document.body,
           )}
