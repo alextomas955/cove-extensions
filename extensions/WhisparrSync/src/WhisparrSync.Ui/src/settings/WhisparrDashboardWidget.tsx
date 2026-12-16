@@ -8,6 +8,7 @@ import { Button, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 import { whisparrSyncGetActivityOptions, type WhisparrActivityView } from "../wire";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { describeInstant } from "./relativeTimeLogic";
 import { useNow } from "./useNow";
 import {
@@ -64,7 +65,9 @@ export function WhisparrDashboardWidget({
           {setupReason === null ? (
             <StatusText kind="success">{WIDGET_SET_UP}</StatusText>
           ) : (
-            <StatusText kind="warning">{setupReason}</StatusText>
+            <StatusText kind="warning">
+              <SettingsPathSentence sentence={setupReason} />
+            </StatusText>
           )}
         </li>
         {queue === null ? null : <li>{queue}</li>}
