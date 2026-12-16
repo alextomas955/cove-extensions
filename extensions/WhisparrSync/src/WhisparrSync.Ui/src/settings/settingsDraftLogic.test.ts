@@ -19,6 +19,7 @@ const STORED: WhisparrSyncSettingsView = {
     lastReachableAtUtc: "2026-06-24T11:56:00Z",
   },
   upgradeBehavior: "add",
+  webAddress: "",
 };
 
 const SAVED_DRAFT = draftFor(STORED);
@@ -141,6 +142,21 @@ describe("what one save writes", () => {
     expect(request.connection).toBeNull();
   });
 
+  it("writes the web address alone for a save of it alone, and names it in the bar", () => {
+    const draft = { ...SAVED_DRAFT, webAddress: "http://localhost:6969" };
+
+    expect(writeRequestFor(STORED, draft)).toEqual({
+      connection: null,
+      upgradeBehavior: null,
+      webAddress: "http://localhost:6969",
+    });
+    expect(unsavedSummary(unsavedFields(STORED, draft))).toContain("Whisparr web address");
+  });
+
+  it("leaves the web address alone while it is not unsaved", () => {
+    expect(writeRequestFor(STORED, { ...SAVED_DRAFT, apiKey: "typed" }).webAddress).toBeNull();
+  });
+
   it("leaves the replacement behaviour alone while it is not unsaved", () => {
     expect(writeRequestFor(STORED, { ...SAVED_DRAFT, apiKey: "typed" }).upgradeBehavior).toBeNull();
   });
@@ -178,7 +194,7 @@ describe("whether Test asks about the stored connection", () => {
 });
 
 describe("the draft the form shows", () => {
-  const typed = { address: "http://half-typed", apiKey: "", keyCleared: false };
+  const typed = { address: "http://half-typed", apiKey: "", keyCleared: false, webAddress: "" };
 
   it("is the stored values when nothing has been entered", () => {
     expect(shownDraft(null, STORED).address).toBe("http://whisparr:6969");

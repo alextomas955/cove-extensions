@@ -55,6 +55,10 @@ The **Download** row uses Whisparr's own queue words, such as **Queued**, **Down
 scene that is not in the queue draws no Download row. When the queue read does not finish, the tab
 also draws no Download row and says nothing about it, because the other facts are still correct.
 
+When your Whisparr holds the scene, **Open in Whisparr** appears beneath the facts. Select it to
+open the scene's own page in Whisparr, in a new tab. The link uses the **Whisparr web address**
+from the [settings](./settings.md#connection).
+
 ## When Whisparr has no file for a scene Cove has
 
 Whisparr lists a scene as missing when it holds the scene but no file for it. When Cove has a file

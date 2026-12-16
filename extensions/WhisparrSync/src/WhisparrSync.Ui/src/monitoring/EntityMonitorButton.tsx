@@ -184,6 +184,7 @@ function EntityMonitorControl({
           // over them. The setup reason is stated here only, where the rows it disables are on
           // screen, rather than beside the control on every entity page.
           notice={outcome ?? readNotice ?? setupReason}
+          whisparrUrl={view?.whisparrUrl ?? null}
           // The menu stays open while the action runs and every item disables until the state has
           // been read back, so what the reader sees next is what the instance answered.
           onSelect={(item) => {

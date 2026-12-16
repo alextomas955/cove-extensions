@@ -406,6 +406,13 @@ public sealed record WhisparrSyncOptions
 
     public UpgradeBehavior UpgradeBehavior { get; init; } = UpgradeBehavior.Add;
 
+    /// <summary>Where a browser opens Whisparr's web interface, as the person typed it.</summary>
+    /// <remarks>
+    /// Read only by the Open in Whisparr links. Blank, or a value that is not an absolute http or
+    /// https URL, means the address Cove reaches Whisparr on.
+    /// </remarks>
+    public string WhisparrWebAddress { get; init; } = "";
+
     /// <summary>How long a backstop pass waits before the next one, in seconds.</summary>
     /// <remarks>
     /// Settable so the containerized end-to-end suite can drive the whole backstop path in a real

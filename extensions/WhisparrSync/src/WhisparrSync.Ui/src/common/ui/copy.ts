@@ -576,6 +576,14 @@ export function openSceneName(title: string): string {
   return `Open ${title} at your metadata source`;
 }
 
+/** The link that opens an item's own page in Whisparr's web interface, in a new tab. */
+export const OPEN_IN_WHISPARR = "Open in Whisparr";
+
+/** The name of the card link that opens one scene's page in Whisparr. */
+export function openInWhisparrName(title: string): string {
+  return `Open ${title} in Whisparr`;
+}
+
 /** A control's name while it is unavailable: the name first, then the reason. */
 export function nameWithReason(name: string, reason: string): string {
   return `${name}. ${reason}`;

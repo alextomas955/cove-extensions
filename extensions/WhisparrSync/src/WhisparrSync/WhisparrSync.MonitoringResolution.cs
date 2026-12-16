@@ -18,13 +18,14 @@ public sealed partial class WhisparrSync
     // that same binding. Source is the metadata source that instance identifies scenes by, read once
     // when the target is resolved, and null where the instance did not say: a verb resolving an
     // identity refuses on it rather than guessing a namespace. SourceAnswered is false where that
-    // read got no answer at all.
+    // read got no answer at all. PageAddress is where the Open in Whisparr links are built.
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
         IWhisparrClient Instance,
         MonitorScope DefaultMonitorScope,
         MetadataSource? Source,
-        bool SourceAnswered);
+        bool SourceAnswered,
+        Uri PageAddress);
 
     // Whisparr keeps studios and performers and no tag, so a tag is refused at the route before any
     // of the verbs below can be reached for one.
@@ -82,7 +83,12 @@ public sealed partial class WhisparrSync
         var (source, answered) = await whisparr.Sources.ReadAsync(instances, binding, ct)
             .ConfigureAwait(false);
         return new MonitoringTarget(
-            binding, instances(binding), stored.DefaultMonitorScope, source, answered);
+            binding,
+            instances(binding),
+            stored.DefaultMonitorScope,
+            source,
+            answered,
+            WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding));
     }
 
     private sealed record KindActing(

@@ -69,6 +69,7 @@ export interface UseSettingsDraft {
   readonly editKey: (next: string) => void;
   /** Marks the stored key for removal by the next save, or takes that mark back. */
   readonly clearStoredKey: (cleared: boolean) => void;
+  readonly editWebAddress: (next: string) => void;
   readonly editBehavior: (next: UpgradeBehavior) => void;
   /** Returns every member of the draft to what is stored. */
   readonly discard: () => void;
@@ -137,6 +138,10 @@ export function useSettingsDraft(): UseSettingsDraft {
     change({ ...draft, keyCleared: cleared, apiKey: "" });
   };
 
+  const editWebAddress = (next: string) => {
+    change({ ...draft, webAddress: next });
+  };
+
   const editBehavior = (next: UpgradeBehavior) => {
     change({ ...draft, upgradeBehavior: next });
   };
@@ -197,6 +202,7 @@ export function useSettingsDraft(): UseSettingsDraft {
     editAddress,
     editKey,
     clearStoredKey,
+    editWebAddress,
     editBehavior,
     discard,
     runTest,

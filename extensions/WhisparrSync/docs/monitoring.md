@@ -216,6 +216,12 @@ Cove learns only that Whisparr accepted the request, and shows nothing further. 
 does with it is Whisparr's own: which indexers it asks, what it accepts and how long it takes are
 its settings, and its own screens are where the result appears.
 
+## Open the entity in Whisparr
+
+Once Whisparr holds the studio or performer, the last item in the menu is **Open in Whisparr**.
+Select it to open the entity's own page in Whisparr, in a new tab. The link uses the **Whisparr web
+address** from the [settings](./settings.md#connection).
+
 ## Why the button or an item is unavailable
 
 Cove decides the reason in this order and shows one reason, not several.

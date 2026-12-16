@@ -109,6 +109,23 @@ public sealed class WhisparrSyncOptionsTests
     }
 
     [Fact]
+    public void ASavedWebAddressIsReadBackKeptByASaveThatOmitsItAndClearedByABlank()
+    {
+        var saved = SettingsProjector.Apply(
+            new WhisparrSyncOptions(),
+            new WhisparrSyncSettingsSaveRequest(null, WebAddress: " https://whisparr.example.net/ "),
+            null);
+        var untouched = SettingsProjector.Apply(
+            saved, new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace), null);
+        var cleared = SettingsProjector.Apply(
+            untouched, new WhisparrSyncSettingsSaveRequest(null, WebAddress: ""), null);
+
+        Assert.Equal("https://whisparr.example.net", SettingsProjector.ToView(saved, null).WebAddress);
+        Assert.Equal("https://whisparr.example.net", untouched.WhisparrWebAddress);
+        Assert.Equal("", cleared.WhisparrWebAddress);
+    }
+
+    [Fact]
     public async Task AnEmptyStoreLoadsTheDefaults()
         => Assert.Equal(
             WhisparrSyncOptions.Persisted(new WhisparrSyncOptions()),

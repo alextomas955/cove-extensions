@@ -16,6 +16,7 @@ import {
   FIELD_NAME_ADDRESS,
   FIELD_NAME_API_KEY,
   FIELD_NAME_UPGRADE_BEHAVIOR,
+  FIELD_NAME_WEB_ADDRESS,
   unsavedFieldsSentence,
 } from "./settingsCopy";
 import { isAddressEdit } from "./connectLogic";
@@ -27,19 +28,22 @@ export interface SettingsDraft {
   readonly apiKey: string;
   /** The stored key is to be removed by the next save. */
   readonly keyCleared: boolean;
+  /** Where a browser opens Whisparr. Blank means the address above. */
+  readonly webAddress: string;
   /** Null until the settings read answers, which is not a choice anyone made. */
   readonly upgradeBehavior: UpgradeBehavior | null;
 }
 
 /** A draft member that differs from what is stored. */
-export type UnsavedField = "address" | "apiKey" | "upgradeBehavior";
+export type UnsavedField = "address" | "apiKey" | "webAddress" | "upgradeBehavior";
 
 /** In the order the page draws the controls that hold them. */
-const FIELD_ORDER: readonly UnsavedField[] = ["address", "apiKey", "upgradeBehavior"];
+const FIELD_ORDER: readonly UnsavedField[] = ["address", "apiKey", "webAddress", "upgradeBehavior"];
 
 const FIELD_NAMES: Record<UnsavedField, string> = {
   address: FIELD_NAME_ADDRESS,
   apiKey: FIELD_NAME_API_KEY,
+  webAddress: FIELD_NAME_WEB_ADDRESS,
   upgradeBehavior: FIELD_NAME_UPGRADE_BEHAVIOR,
 };
 
@@ -49,6 +53,7 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
     address: view.connection.address,
     apiKey: "",
     keyCleared: false,
+    webAddress: view.webAddress,
     upgradeBehavior: view.upgradeBehavior,
   };
 }
@@ -58,6 +63,7 @@ const EMPTY_DRAFT: SettingsDraft = {
   address: "",
   apiKey: "",
   keyCleared: false,
+  webAddress: "",
   upgradeBehavior: null,
 };
 
@@ -82,7 +88,7 @@ export function shownDraft(
 /**
  * The members a save would write, or none at all while no settings have arrived. An address that
  * differs from the stored one only by case or a trailing separator is not one of them, as the
- * server's own same-address rule is not moved by either.
+ * server's own same-address rule is not moved by either. The web address follows the same rule.
  */
 export function unsavedFields(
   view: WhisparrSyncSettingsView | null,
@@ -94,6 +100,7 @@ export function unsavedFields(
   const differs: Record<UnsavedField, boolean> = {
     address: isAddressEdit(view.connection.address, draft.address),
     apiKey: draft.keyCleared || draft.apiKey !== "",
+    webAddress: isAddressEdit(view.webAddress, draft.webAddress),
     upgradeBehavior:
       draft.upgradeBehavior !== null && draft.upgradeBehavior !== view.upgradeBehavior,
   };
@@ -129,6 +136,7 @@ export function writeRequestFor(
   return {
     connection,
     upgradeBehavior: unsaved.includes("upgradeBehavior") ? draft.upgradeBehavior : null,
+    webAddress: unsaved.includes("webAddress") ? draft.webAddress : null,
   };
 }
 
