@@ -151,6 +151,25 @@ internal static class WhisparrBodyProjector
             moviesMonitored: false);
     }
 
+    // The same pair of flags the tracking add sends, for an entity the instance already holds.
+    internal static StudioEditorResource TrackHeldStudio(int entityId)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+        return new StudioEditorResource(
+            studioIds: new List<int> { entityId },
+            monitored: true,
+            whisparrMonitorNewItems: false);
+    }
+
+    internal static PerformerEditorResource TrackHeldPerformer(int entityId)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+        return new PerformerEditorResource(
+            performerIds: new List<int> { entityId },
+            monitored: true,
+            whisparrMonitorNewItems: false);
+    }
+
     // The monitor type covers the scene alone; the other types the instance declares widen what is
     // monitored beyond the item being registered. No profile is read off the parent entity: a scene the instance's own catalogue
     // refresh creates inherits its parent's profile from the instance.

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 
@@ -207,7 +208,23 @@ internal sealed class MissingPagePlanner(
         var derived = await RemainingForAsync(request, context, NullLogger.Instance, ct)
             .ConfigureAwait(false);
 
-        return new MissingCountView(derived.Remaining?.Count);
+        // Zero claims the reader is missing nothing, which an entity the instance never read the list of
+        // cannot support.
+        return derived is { Remaining.Count: 0, ProviderEntityId: { } providerEntityId }
+            && await LeavesCatalogueUnreadAsync(context, request.Kind, providerEntityId, ct)
+                .ConfigureAwait(false)
+                ? new MissingCountView(null)
+                : new MissingCountView(derived.Remaining?.Count);
+    }
+
+    private static async Task<bool> LeavesCatalogueUnreadAsync(
+        MissingPageContext context, WhisparrEntityKind kind, string foreignId, CancellationToken ct)
+    {
+        var entity = kind == WhisparrEntityKind.Studio
+            ? await context.Instance.ReadStudioAsync(foreignId, ct).ConfigureAwait(false)
+            : await context.Instance.ReadPerformerAsync(foreignId, ct).ConfigureAwait(false);
+
+        return MonitoringProjector.ReadsCatalogueIn(entity.Body) == false;
     }
 
     // Every scene the grid draws for the request's narrowing, in the grid's order, derived once

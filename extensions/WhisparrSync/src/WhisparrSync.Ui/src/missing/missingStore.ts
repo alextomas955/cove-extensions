@@ -57,6 +57,11 @@ export interface MissingStore {
   mounted: (entity: MissingEntity) => void;
   /** A read of the page landed. What the presses claimed about the cards gives way to it. */
   landed: (entity: MissingEntity, page: MissingPageView) => void;
+  /**
+   * Whisparr has only now been asked to read the entity's list, so how long its count held before
+   * that says nothing about whether it has finished.
+   */
+  arrivalRestarted: (entity: MissingEntity) => void;
   beginCardAction: (entity: MissingEntity, providerSceneId: string, verb: CardVerb) => void;
   /**
    * The instance answered. A refusal puts the card back as it was before the press, except one
@@ -129,6 +134,11 @@ export function createMissingStore(): MissingStore {
         bulk: SELECTION_AT_REST,
         arrival: watchArrival(state.arrival, landedPage.instanceCatalogueCount, Date.now()),
       });
+    },
+
+    arrivalRestarted(entity) {
+      if (!sameEntity(onScreen, entity)) return;
+      emit({ ...state, arrival: null });
     },
 
     beginCardAction(entity, providerSceneId, verb) {

@@ -3591,6 +3591,12 @@
               "null",
               "string"
             ]
+          },
+          "readsCatalogue": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

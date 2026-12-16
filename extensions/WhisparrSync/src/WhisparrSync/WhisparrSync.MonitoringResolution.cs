@@ -105,6 +105,7 @@ public sealed partial class WhisparrSync
     private sealed record HeldActing(
         Func<CancellationToken, Task<WhisparrResponse>> ReadEntity,
         Func<int, bool, CancellationToken, Task<WhisparrResponse>> SetMonitored,
+        Func<int, CancellationToken, Task<WhisparrResponse>> Track,
         Func<int, MonitorScope, CancellationToken, Task<WhisparrResponse>>? SetScope);
 
     private static HeldActing StudioHeldOn(IWhisparrClient acting, string foreignId)
@@ -112,6 +113,7 @@ public sealed partial class WhisparrSync
             readCt => acting.ReadStudioAsync(foreignId, readCt),
             (entityId, monitored, flipCt) => acting.SetStudioMonitoredAsync(
                 entityId, monitored, flipCt),
+            acting.TrackHeldStudioAsync,
             (entityId, scope, scopeCt) => acting.SetStudioScopeAsync(entityId, scope, scopeCt));
 
     private static HeldActing PerformerHeldOn(IWhisparrClient acting, string foreignId)
@@ -119,6 +121,7 @@ public sealed partial class WhisparrSync
             readCt => acting.ReadPerformerAsync(foreignId, readCt),
             (entityId, monitored, flipCt) => acting.SetPerformerMonitoredAsync(
                 entityId, monitored, flipCt),
+            acting.TrackHeldPerformerAsync,
             SetScope: null);
 
     private static Func<IEntityFolderPort, string, CancellationToken, Task<int>> FilesOfEntity(

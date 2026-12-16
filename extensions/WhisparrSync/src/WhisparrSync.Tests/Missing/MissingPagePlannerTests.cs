@@ -614,6 +614,26 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(2, count.Count);
     }
 
+    // Whisparr lists only the scenes added one by one for a studio it was never asked to read, so
+    // owning all of those says nothing about what is missing.
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, 0)]
+    public async Task OwningEveryListedSceneIsCountedAsZeroOnlyWhereTheWholeListIsRead(
+        bool reads, int? expected)
+    {
+        var instance = InstanceListing(ScenesNamed("a"));
+        instance.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync),
+            RecordingWhisparrClient.Json(
+                200, $$"""{"id":4,"monitored":{{(reads ? "true" : "false")}}}"""));
+
+        var count = await PlannerOver(owned: new RecordingOwnedScenes("a"))
+            .CountAsync(Request(), Context(instance), TestCt);
+
+        Assert.Equal(expected, count.Count);
+    }
+
     // An exclusion list that did not arrive whole leaves the scenes this reader excluded in the set.
     // The catalogue was read and only the subtraction was lost, so the list is still answered, under
     // the refusal naming what could not be read. The figure counts what the list carries, so the two

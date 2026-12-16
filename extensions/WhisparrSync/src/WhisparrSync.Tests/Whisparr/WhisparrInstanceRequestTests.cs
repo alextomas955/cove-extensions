@@ -69,6 +69,27 @@ public sealed class WhisparrInstanceRequestTests
             });
     }
 
+    [Fact]
+    public async Task TrackingAHeldEntityNamesItAndWantsNoSceneTheSyncBringsIn()
+    {
+        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Accepted, "[]");
+        using var http = new HttpClient(handler);
+        var client = TestWhisparrClient.Over(http, handler);
+
+        await client.TrackHeldStudioAsync(4, TestCt);
+        await client.TrackHeldPerformerAsync(11, TestCt);
+
+        Assert.Equal(
+            ["/api/v5/studio/editor", "/api/v5/performer/editor"],
+            handler.Requests.Select(request => request.Path));
+        Assert.Equal(
+            [
+                """{"studioIds":[4],"monitored":true,"whisparrMonitorNewItems":false}""",
+                """{"performerIds":[11],"monitored":true,"whisparrMonitorNewItems":false}""",
+            ],
+            handler.Requests.Select(request => request.Body));
+    }
+
     // A tracked studio's card agrees with its monitor button.
     [Fact]
     public async Task ATrackedStudioRowIsAHeldCardThatIsNotMonitored()

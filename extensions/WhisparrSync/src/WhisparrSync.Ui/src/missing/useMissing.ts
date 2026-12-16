@@ -22,14 +22,17 @@ import {
   type MissingEntryOffer,
   type MissingPageView,
   type MissingTrackOutcome,
-  type MonitorScope,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import { ARRIVAL_REREAD_MS, keepsRereading } from "./missingIngestLogic";
+import {
+  ARRIVAL_REREAD_MS,
+  keepsRereading,
+  type EntityCatalogueReading,
+} from "./missingIngestLogic";
 import { runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
 import type { CardVerb } from "./missingCardLogic";
 import { selectionOutcomeIn } from "./missingSelectionLogic";
@@ -63,8 +66,8 @@ interface MissingState extends MissingPresses {
   readonly read: AsyncRead;
   /** Null before any read has answered. */
   readonly view: MissingPageView | null;
-  /** The entity's monitor scope; null where it has none, undefined before the read answers. */
-  readonly scope: MonitorScope | null | undefined;
+  /** What the entity's monitoring read answered, or undefined before it has. */
+  readonly entity: EntityCatalogueReading | undefined;
 }
 
 export interface Missing {
@@ -154,7 +157,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
 
   // The same read the header's monitor control makes, so the two share one answer.
   const monitoringQuery = useQuery(whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }));
-  const scope = monitoringQuery.data?.scope;
+  const entity = monitoringQuery.data;
 
   // The server holds the instance's catalogue between page reads. Refresh is the one read that asks
   // it to read the instance again. Its request for a fresh read stands until a read answers, so the
@@ -202,7 +205,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       rereading.current =
         shown !== undefined &&
         presses.bulk.kind === "atRest" &&
-        keepsRereading(shown, scope, presses.arrival);
+        keepsRereading(shown, entity, presses.arrival);
       return rereading.current ? ARRIVAL_REREAD_MS : false;
     },
   });
@@ -210,6 +213,14 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   useEffect(() => {
     store.mounted({ kind, coveId });
   }, [store, kind, coveId]);
+
+  const neverRead = entity?.readsCatalogue === false;
+  useEffect(() => {
+    if (!neverRead) return;
+    return () => {
+      store.arrivalRestarted({ kind, coveId });
+    };
+  }, [neverRead, store, kind, coveId]);
 
   const { data: landedPage, isPlaceholderData, dataUpdatedAt } = pageQuery;
   useEffect(() => {
@@ -422,7 +433,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       ...presses,
       read: asyncReadOf(pageQuery),
       view: pageQuery.data ?? null,
-      scope,
+      entity,
     },
     refresh,
     pressCard,

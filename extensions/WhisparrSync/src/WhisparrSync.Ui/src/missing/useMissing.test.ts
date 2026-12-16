@@ -160,7 +160,7 @@ test("a refusal the selection states holds back the reads Whisparr's arriving sc
   onRoute("POST", `${MISSING}/monitor-all`, { jobId: null, refusal: "noInstanceConnected" });
   const { result } = await mounted();
   await waitFor(() => {
-    expect(result.current.state.scope).toBe("allScenes");
+    expect(result.current.state.entity?.scope).toBe("allScenes");
   });
 
   act(() => {
@@ -200,7 +200,7 @@ test("once the count stops moving, a page turn reads the held list", async () =>
   );
   const hook = await mounted();
   await waitFor(() => {
-    expect(hook.result.current.state.scope).toBe("allScenes");
+    expect(hook.result.current.state.entity?.scope).toBe("allScenes");
   });
   for (let read = 0; read < 9; read++) await act(() => vi.advanceTimersByTimeAsync(15_000));
   expect(hook.result.current.state.arrival?.settled).toBe(true);

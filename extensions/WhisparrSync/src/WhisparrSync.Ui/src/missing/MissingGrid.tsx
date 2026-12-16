@@ -17,10 +17,10 @@ import { OFF_SCREEN } from "../common/ui/offScreen";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MissingPageView, MonitorScope } from "../wire";
+import type { MissingPageView } from "../wire";
 import type { MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
-import type { ArrivalWatch } from "./missingIngestLogic";
+import type { ArrivalWatch, EntityCatalogueReading } from "./missingIngestLogic";
 import { runCovers, type MissingRun } from "./missingRunLogic";
 import type { CardActionState } from "./missingCardLogic";
 import {
@@ -45,7 +45,7 @@ interface MissingGridSurroundings {
   readonly entityName: string;
   readonly filtersActive: boolean;
   readonly searchActive: boolean;
-  readonly scope: MonitorScope | null | undefined;
+  readonly entity: EntityCatalogueReading | undefined;
   readonly arrival: ArrivalWatch | null;
   readonly onRefresh: (() => void) | null;
   readonly onClearFilters: (() => void) | null;
@@ -172,7 +172,7 @@ function StatedReason({
       <p className="text-sm text-muted">
         <SettingsPathSentence sentence={sentence} />
       </p>
-      {add.refusal === null ? null : (
+      {!state.addIsOffered || add.refusal === null ? null : (
         <p role="status" aria-live="polite" className="text-xs text-red-400">
           <SettingsPathSentence sentence={add.refusal} />
         </p>

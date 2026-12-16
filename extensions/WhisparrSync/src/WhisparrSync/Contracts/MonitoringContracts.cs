@@ -285,6 +285,12 @@ public enum MonitorRefusalKind
 /// <c>WhisparrUrl</c> is the entity's page in Whisparr's own web interface. Only the read carries
 /// it, and only where the instance holds the entity.
 /// </para>
+/// <para>
+/// <c>ReadsCatalogue</c> says whether the instance reads in every scene its source lists for the
+/// entity. False is an entity it holds and never reads the list of, which is what it creates when one
+/// of the entity's scenes is added. True with <c>Monitored</c> false is an entity added for its
+/// catalogue alone. Only the read carries it, and it is null on every other answer.
+/// </para>
 /// </remarks>
 public sealed record EntityMonitoringView(
     WhisparrEntityKind Kind,
@@ -293,7 +299,8 @@ public sealed record EntityMonitoringView(
     MonitorRefusalKind Refusal,
     MonitorScope? Scope,
     MetadataSource? Source,
-    string? WhisparrUrl = null)
+    string? WhisparrUrl = null,
+    bool? ReadsCatalogue = null)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)

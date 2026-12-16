@@ -55,6 +55,8 @@ internal static class OutboundSeam
             // Adds the entity with searching off. Its body is asserted in NonGrabbingBodyTests.
             [nameof(IWhisparrClient.TrackStudioCatalogueAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.TrackPerformerCatalogueAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.TrackHeldStudioAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.TrackHeldPerformerAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.ReadInstanceFolderAsync)] = WhisparrVerbClass.Read,
         };
 }

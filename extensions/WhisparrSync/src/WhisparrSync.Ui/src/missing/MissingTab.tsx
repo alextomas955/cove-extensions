@@ -11,8 +11,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
+  ASKING_FOR_EVERY_SCENE,
+  catalogueNeverRead,
   catalogueStillArriving,
   catalogueStoppedShort,
+  LIST_EVERY_SCENE,
+  LIST_EVERY_SCENE_DID_NOT_TAKE,
   MISSING_PAGES,
   MONITORING_COULD_NOT_BE_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
@@ -20,7 +24,7 @@ import {
   THE_METADATA_SOURCE,
   WHISPARR_HOLDS_NO_ADD_DEFAULTS,
 } from "../common/ui/copy";
-import { catalogueGap } from "./missingIngestLogic";
+import { catalogueGap, type CatalogueGap } from "./missingIngestLogic";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { missingEntryChoice, type MissingEntryChoice } from "./missingEntryLogic";
 import { fillNames } from "./missingStatesLogic";
@@ -28,6 +32,7 @@ import type { MissingTrackOutcome, WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { OFF_SCREEN } from "../common/ui/offScreen";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { MissingGrid } from "./MissingGrid";
 import { clampToReachable, pagerTotalFor } from "./missingPageLogic";
@@ -51,6 +56,12 @@ const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   refused: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
+};
+
+const GAP_SENTENCE: Record<CatalogueGap["cause"], (listed: number, counted: number) => string> = {
+  arriving: catalogueStillArriving,
+  stopped: catalogueStoppedShort,
+  neverRead: catalogueNeverRead,
 };
 
 export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>) {
@@ -102,7 +113,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // The ticks are dropped once the run has finished, not when it starts: while it is under way the
   // cards it covers say so, and a reader who could not see which ones were picked would have no
   // idea what the run was working through.
-  const gap = page === null ? null : catalogueGap(page, state.scope, state.arrival);
+  const gap = page === null ? null : catalogueGap(page, state.entity, state.arrival);
 
   // The last page's only scene left the list, or the address named a page the list no longer has.
   const lastPageInstead =
@@ -143,11 +154,21 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       {/* Under the bar carrying the range, because it qualifies that figure: the list is short
           while Whisparr is still reading the entity's catalogue in, or for good once it stopped. */}
       {gap === null ? null : (
-        <p role="status" aria-live="polite" className="mb-3 text-xs text-muted">
-          {gap.settled
-            ? catalogueStoppedShort(gap.listed, gap.counted)
-            : catalogueStillArriving(gap.listed, gap.counted)}
-        </p>
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+          <p role="status" aria-live="polite">
+            {GAP_SENTENCE[gap.cause](gap.listed, gap.counted)}
+          </p>
+          {gap.cause === "neverRead" ? (
+            <ListEveryScene
+              inFlight={track.kind === "inFlight"}
+              refused={track.kind === "refused"}
+              setupReason={setupReason}
+              onPress={() => {
+                trackEntity("trackOnly");
+              }}
+            />
+          ) : null}
+        </div>
       )}
       <MissingSelectionBar
         loadedPageIds={loadedPageIds}
@@ -174,7 +195,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           entityName,
           filtersActive: Object.keys(view.filters).length > 0,
           searchActive: view.q !== "",
-          scope: state.scope,
+          entity: state.entity,
           arrival: state.arrival,
           onRefresh: refresh,
           add: {
@@ -241,5 +262,38 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         </div>
       )}
     </div>
+  );
+}
+
+function ListEveryScene({
+  inFlight,
+  refused,
+  setupReason,
+  onPress,
+}: Readonly<{
+  inFlight: boolean;
+  refused: boolean;
+  /** Why nothing can be sent while a setup check fails, or null once every check passed. */
+  setupReason: string | null;
+  onPress: () => void;
+}>) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onPress}
+        disabled={inFlight || setupReason !== null}
+        title={setupReason ?? undefined}
+        className="rounded border border-border px-2.5 py-1.5 text-sm text-foreground hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60"
+      >
+        {inFlight ? ASKING_FOR_EVERY_SCENE : LIST_EVERY_SCENE}
+        {setupReason === null ? null : <span style={OFF_SCREEN}>{setupReason}</span>}
+      </button>
+      {refused ? (
+        <p role="status" aria-live="polite" className="text-red-400">
+          {LIST_EVERY_SCENE_DID_NOT_TAKE}
+        </p>
+      ) : null}
+    </>
   );
 }

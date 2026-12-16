@@ -56,6 +56,7 @@ public sealed partial class WhisparrSync
                 with
             {
                 WhisparrUrl = WhisparrWebPage.Entity(target.PageAddress, kind, foreignId),
+                ReadsCatalogue = MonitoringProjector.ReadsCatalogueIn(body),
             };
         }
     }

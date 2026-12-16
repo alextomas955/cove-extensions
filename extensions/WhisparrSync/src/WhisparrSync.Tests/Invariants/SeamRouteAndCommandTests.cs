@@ -187,6 +187,8 @@ public sealed class SeamRouteAndCommandTests
             c => c.TrackStudioCatalogueAsync("studio-1", Defaults, TestCt)),
         (nameof(IWhisparrClient.TrackPerformerCatalogueAsync),
             c => c.TrackPerformerCatalogueAsync("performer-1", Defaults, TestCt)),
+        (nameof(IWhisparrClient.TrackHeldStudioAsync), c => c.TrackHeldStudioAsync(4, TestCt)),
+        (nameof(IWhisparrClient.TrackHeldPerformerAsync), c => c.TrackHeldPerformerAsync(11, TestCt)),
         (nameof(IWhisparrClient.SetSceneMonitoredAsync),
             c => c.SetSceneMonitoredAsync(41, monitored: true, TestCt)),
         (nameof(IWhisparrClient.SearchMonitoredAsync),
