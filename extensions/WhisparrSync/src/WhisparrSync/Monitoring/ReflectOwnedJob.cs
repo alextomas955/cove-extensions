@@ -47,8 +47,8 @@ public static class ReflectOwnedJob
         "Cove added more files than one run takes. The run after each later scan takes the next "
         + "ones.";
 
-    // Names no scene: the line is durable. The mark stays before the page, so the files are not
-    // lost to a Whisparr that did not answer.
+    // Names no scene: the line is durable. The mark stays before the file, so the file is not lost
+    // to a Whisparr that did not answer.
     internal const string AddedFilesUnreadSentence =
         "Whisparr's answer about some scenes could not be read, so the job stopped. The run after "
         + "the next scan tries their files again.";
@@ -244,17 +244,21 @@ public static class ReflectOwnedJob
     // stored mark goes through the hand-over one scene's run gives it, in the order Cove added the
     // files. The mark moves after each page Whisparr answered for in full, so a stop keeps what was
     // linked and the next run starts after it. A file whose scene's answer could not be read stops
-    // the run with the mark just before that file, so the next run tries it again. The third run in a
-    // row to stop at the same file steps past it with one log line, so one scene Whisparr always
-    // fails on does not hold back every file after it. A save that turned the setting off while the
-    // run went is not undone: the mark only moves where one is stored. Left is the sentence that
-    // says why files after the mark remain, null where none do.
+    // the run with the mark just before that file, so the next run tries it again. The run after the
+    // third scan to stop at the same scene steps past it with one log line, so one scene Whisparr
+    // always fails on does not hold back every file after it. afterScan is false for a run that only
+    // a video's update started, and such a run adds nothing to that count: many of them can fail
+    // within one short outage. A save that turned the setting off while the run went is not undone:
+    // the mark only moves where one is stored. Left is the sentence that says why files after the
+    // mark remain, null where none do.
     //
     // After the files, the run hands over the scenes Cove identified since it last read Cove's
     // identifier rows, so a file an earlier run passed with no identifier is linked. It reads up to
     // the last row Cove held at the start of the run. A row added later is left to the run its own
     // video.updated event starts. The first run only records that last row, because its file pass
-    // reaches every file added since the setting was turned on.
+    // reaches every file added since the setting was turned on. A scene whose answer could not be
+    // read stops this pass before its row, and is stepped past on the same count, as a file is.
+    // readingThrough is told the last row the run reads, before it reads any.
     //
     // Two saves at once can commit their rows out of number order. So where Cove holds rows the run
     // has not read, it waits after reading the last one, and a lower row still being saved at that
@@ -263,10 +267,13 @@ public static class ReflectOwnedJob
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
         int pageSize,
+        bool afterScan,
+        Action<int> readingThrough,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(aiming);
+        ArgumentNullException.ThrowIfNull(readingThrough);
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
@@ -280,6 +287,7 @@ public static class ReflectOwnedJob
 
             var lastRow = await services.GetRequiredService<ILibraryCardIdentityPort>()
                 .LastIdentifierRowAsync(ct).ConfigureAwait(false);
+            readingThrough(lastRow);
             if (after.IdentifiedAfterRow is null)
             {
                 await StartIdentifiedAtAsync(options, lastRow, ct).ConfigureAwait(false);
@@ -296,7 +304,12 @@ public static class ReflectOwnedJob
             var scenes = new SceneTreeLinking(
                 aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
             var linking = new AddedFilesLinking(
-                services.GetRequiredService<ILibraryCardIdentityPort>(), aimed, scenes, tally, []);
+                services.GetRequiredService<ILibraryCardIdentityPort>(),
+                aimed,
+                scenes,
+                tally,
+                [],
+                afterScan);
 
             try
             {
@@ -312,7 +325,7 @@ public static class ReflectOwnedJob
                 if (left is not AddedFilesUnreadSentence)
                 {
                     left = await LinkIdentifiedPagesAsync(
-                            options, linking, after, lastRow, pageSize, ct)
+                            services, linking, after, lastRow, pageSize, ct)
                         .ConfigureAwait(false) ?? left;
                 }
 
@@ -331,7 +344,12 @@ public static class ReflectOwnedJob
         EntityLinkAiming Aimed,
         SceneTreeLinking Scenes,
         LinkTally Tally,
-        HashSet<int> HandedOver);
+        HashSet<int> HandedOver,
+        bool AfterScan)
+    {
+        public int FailedRunsAt(FailingScene failing, string? storedRemoteId, int storedRuns)
+            => (failing.RemoteId == storedRemoteId ? storedRuns : 0) + (AfterScan ? 1 : 0);
+    }
 
     private static async Task<string?> LinkAddedPagesAsync(
         IServiceProvider services,
@@ -350,15 +368,23 @@ public static class ReflectOwnedJob
                 return null;
             }
 
-            if (await HandOverPageAsync(linking, added, ct).ConfigureAwait(false) is { } failing)
+            if (await HandOverPageAsync(linking, [.. added.Select(file => file.VideoId)], ct)
+                .ConfigureAwait(false) is { } failing)
             {
-                if (await StopOrStepPastAsync(services, after, added, failing, ct).ConfigureAwait(false)
-                    is not { } steppedPast)
+                var before = failing.Index == 0 ? after : MarkOf(added[failing.Index - 1]);
+                var failedRuns = linking.FailedRunsAt(failing, after.FailedRemoteId, after.FailedRuns);
+                if (!StepsPast(services, failing, failedRuns))
                 {
+                    await AdvanceMarkAsync(
+                            options,
+                            before with { FailedRuns = failedRuns, FailedRemoteId = failing.RemoteId },
+                            ct)
+                        .ConfigureAwait(false);
                     return AddedFilesUnreadSentence;
                 }
 
-                after = steppedPast;
+                after = MarkOf(added[failing.Index]);
+                await AdvanceMarkAsync(options, after, ct).ConfigureAwait(false);
                 continue;
             }
 
@@ -376,45 +402,67 @@ public static class ReflectOwnedJob
             : null;
     }
 
-    // A scene whose answer could not be read counts as refused, and this pass does not try it again.
     private static async Task<string?> LinkIdentifiedPagesAsync(
-        OptionsWriting options,
+        IServiceProvider services,
         AddedFilesLinking linking,
         LinkAfterScanMark after,
         int lastRow,
         int pageSize,
         CancellationToken ct)
     {
-        var (cards, aimed, scenes, tally, handedOver) = linking;
+        var options = services.GetRequiredService<OptionsWriting>();
 
         for (var page = 0; page < AddedFilePagesPerRun; page++)
         {
-            var rows = await cards.IdentifierRowsAfterAsync(after, lastRow, pageSize, ct)
+            var rows = await linking.Cards.IdentifierRowsAfterAsync(after, lastRow, pageSize, ct)
                 .ConfigureAwait(false);
-            int[] videos = [.. rows.Select(row => row.VideoId).Where(handedOver.Add)];
-            foreach (var scene in await cards.ResolveAsync(videos, aimed.Source, ct).ConfigureAwait(false))
+            if (await HandOverPageAsync(linking, [.. rows.Select(row => (int?)row.VideoId)], ct)
+                .ConfigureAwait(false) is { } failing)
             {
-                if (await cards.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false) is { } folder)
+                var before = failing.Index == 0 ? after : ReadThrough(after, rows[failing.Index - 1].RowId);
+                var failedRuns = linking.FailedRunsAt(
+                    failing, after.IdentifiedFailedRemoteId, after.IdentifiedFailedRuns);
+                if (!StepsPast(services, failing, failedRuns))
                 {
-                    tally.Add((await HandOverAsync(aimed, scenes, folder, scene.RemoteId, ct)
-                        .ConfigureAwait(false)).Run);
+                    await AdvanceIdentifiedAsync(
+                            options,
+                            before with
+                            {
+                                IdentifiedFailedRuns = failedRuns,
+                                IdentifiedFailedRemoteId = failing.RemoteId,
+                            },
+                            ct)
+                        .ConfigureAwait(false);
+                    return AddedFilesUnreadSentence;
                 }
+
+                after = ReadThrough(after, rows[failing.Index].RowId);
+                await AdvanceIdentifiedAsync(options, after, ct).ConfigureAwait(false);
+                continue;
             }
+
+            after = ReadThrough(after, rows.Count < pageSize ? lastRow : rows[^1].RowId);
+            await AdvanceIdentifiedAsync(options, after, ct).ConfigureAwait(false);
 
             if (rows.Count < pageSize)
             {
-                await AdvanceIdentifiedAsync(options, lastRow, ct).ConfigureAwait(false);
                 return null;
             }
-
-            after = after with { IdentifiedAfterRow = rows[^1].RowId };
-            await AdvanceIdentifiedAsync(options, rows[^1].RowId, ct).ConfigureAwait(false);
         }
 
-        return (await cards.IdentifierRowsAfterAsync(after, lastRow, 1, ct).ConfigureAwait(false)).Count > 0
+        return (await linking.Cards.IdentifierRowsAfterAsync(after, lastRow, 1, ct).ConfigureAwait(false))
+            .Count > 0
             ? MoreAddedFilesLeftSentence
             : null;
     }
+
+    private static LinkAfterScanMark ReadThrough(LinkAfterScanMark mark, int row)
+        => mark with
+        {
+            IdentifiedAfterRow = row,
+            IdentifiedFailedRuns = 0,
+            IdentifiedFailedRemoteId = null,
+        };
 
     // Before the first run the file position is still the moment the setting was turned on.
     private static async Task StartIdentifiedAtAsync(
@@ -429,62 +477,55 @@ public static class ReflectOwnedJob
                 : stored,
             ct).ConfigureAwait(false);
 
-    // A setting turned off and on again while the run went holds no row, and keeps none.
+    // Moves the row position and its count of failed runs, and keeps the rest of the stored mark. A
+    // setting turned off and on again while the run went holds no row, and keeps none.
     private static async Task AdvanceIdentifiedAsync(
-        OptionsWriting options, int reachedRow, CancellationToken ct)
+        OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
         => await options.Gate.MutateAsync(
             options.Store,
-            stored => stored.LinkAfterScan is { } mark && mark.IdentifiedAfterRow < reachedRow
-                ? stored with { LinkAfterScan = mark with { IdentifiedAfterRow = reachedRow } }
+            stored => stored.LinkAfterScan is { } mark
+                && mark.IdentifiedAfterRow <= reached.IdentifiedAfterRow
+                ? stored with
+                {
+                    LinkAfterScan = mark with
+                    {
+                        IdentifiedAfterRow = reached.IdentifiedAfterRow,
+                        IdentifiedFailedRuns = reached.IdentifiedFailedRuns,
+                        IdentifiedFailedRemoteId = reached.IdentifiedFailedRemoteId,
+                    },
+                }
                 : stored,
             ct).ConfigureAwait(false);
 
     private static LinkAfterScanMark MarkOf(AddedVideoFile file)
         => new() { AddedAtUtc = file.AddedAtUtc, FileId = file.FileId };
 
-    // Stores the mark just before the failing file and answers null, or, on the run that reaches
-    // the limit at the same file, logs the file and answers the mark just after it.
-    private static async Task<LinkAfterScanMark?> StopOrStepPastAsync(
-        IServiceProvider services,
-        LinkAfterScanMark after,
-        IReadOnlyList<AddedVideoFile> added,
-        FailingFile failing,
-        CancellationToken ct)
+    // Logs the scene and answers true on the run that reaches the limit at it.
+    private static bool StepsPast(IServiceProvider services, FailingScene failing, int failedRuns)
     {
-        var options = services.GetRequiredService<OptionsWriting>();
-        var before = failing.Index == 0 ? after : MarkOf(added[failing.Index - 1]);
-        var failedRuns = before == after ? after.FailedRuns + 1 : 1;
         if (failedRuns < FailedRunsBeforeSteppingPast)
         {
-            await AdvanceMarkAsync(options, before with { FailedRuns = failedRuns }, ct)
-                .ConfigureAwait(false);
-            return null;
+            return false;
         }
 
-        var file = added[failing.Index];
         WhisparrSyncLog.AddedFileSteppedPast(
             services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(ReflectOwnedJob)),
-            file.FileId, file.VideoId!.Value, failing.RemoteId, failedRuns);
-        var past = MarkOf(file);
-        await AdvanceMarkAsync(options, past, ct).ConfigureAwait(false);
-        return past;
+            failing.VideoId, failing.RemoteId, failedRuns);
+        return true;
     }
 
-    private readonly record struct FailingFile(int Index, string RemoteId);
+    private readonly record struct FailingScene(int Index, int VideoId, string RemoteId);
 
-    // The first file, in the order Cove added them, whose scene's hand-over stopped on an answer
-    // that could not be read, with that scene's identifier. No file after it is handed over. A
-    // scene with several files is handed over once in a run.
-    private static async Task<FailingFile?> HandOverPageAsync(
+    // The first entry of the page, in the page's order, whose scene's hand-over stopped on an answer
+    // that could not be read. No entry after it is handed over. An entry is the video a file or an
+    // identifier row belongs to, so one scene can fill several, and is handed over once in a run.
+    private static async Task<FailingScene?> HandOverPageAsync(
         AddedFilesLinking linking,
-        IReadOnlyList<AddedVideoFile> added,
+        IReadOnlyList<int?> page,
         CancellationToken ct)
     {
-        var (cards, aimed, scenes, tally, handedOver) = linking;
-        int[] videos = [.. added
-            .Where(file => file.VideoId is not null)
-            .Select(file => file.VideoId!.Value)
-            .Distinct()];
+        var (cards, aimed, scenes, tally, handedOver, _) = linking;
+        int[] videos = [.. page.OfType<int>().Distinct()];
         var identified = (await cards.ResolveAsync(videos, aimed.Source, ct).ConfigureAwait(false))
             .ToDictionary(scene => scene.CoveId, scene => scene.RemoteId);
         if (identified.Count < videos.Length)
@@ -492,9 +533,9 @@ public static class ReflectOwnedJob
             tally.Add(Untaken with { NoIdentifiedScene = true });
         }
 
-        for (var index = 0; index < added.Count; index++)
+        for (var index = 0; index < page.Count; index++)
         {
-            if (added[index].VideoId is not { } videoId
+            if (page[index] is not { } videoId
                 || !identified.TryGetValue(videoId, out var remoteId)
                 || !handedOver.Add(videoId)
                 || await cards.FolderOfAsync(videoId, ct).ConfigureAwait(false) is not { } folder)
@@ -507,7 +548,7 @@ public static class ReflectOwnedJob
             tally.Add(run);
             if (unread)
             {
-                return new FailingFile(index, remoteId);
+                return new FailingScene(index, videoId, remoteId);
             }
         }
 
@@ -529,6 +570,7 @@ public static class ReflectOwnedJob
                         AddedAtUtc = reached.AddedAtUtc,
                         FileId = reached.FileId,
                         FailedRuns = reached.FailedRuns,
+                        FailedRemoteId = reached.FailedRemoteId,
                     },
                 }
                 : stored,

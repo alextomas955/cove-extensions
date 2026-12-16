@@ -290,10 +290,9 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2147, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] file {FileId} of video {VideoId} was not linked after a scan: Whisparr's answer about scene {RemoteId} could not be read in {FailedRuns} runs in a row, so the job moved past it")]
+        Message = "[WhisparrSync] the file of video {VideoId} was not linked: Whisparr's answer about scene {RemoteId} could not be read in the jobs after {FailedRuns} Cove scans, so the job moved past it")]
     internal static partial void AddedFileSteppedPast(
         ILogger logger,
-        int fileId,
         int videoId,
         string remoteId,
         int failedRuns);

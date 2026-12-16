@@ -430,8 +430,9 @@ public sealed record WhisparrSyncOptions
     /// Null while that setting is off, which is the default, so a stored blob without this member
     /// reads as off. The save that turns the setting on stamps the instant of the save, so files
     /// already in the library are left to the library sync. Each page of a run moves it to the
-    /// newest file the page reached, so a run that stops or fails leaves it at the last page it
-    /// finished.
+    /// newest file the page reached, so a cancelled run leaves it at the last page it finished. A
+    /// run that stops because Whisparr's answer about a file's scene could not be read leaves it
+    /// just before that file.
     /// </remarks>
     public LinkAfterScanMark? LinkAfterScan { get; init; }
 
