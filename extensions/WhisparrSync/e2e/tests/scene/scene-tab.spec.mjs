@@ -35,6 +35,7 @@ import {
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
 import { SETTLE_DWELL_MS, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { fileRowsAfter } from "../../lib/reflect-owned-steps.mjs";
 import { hostDetailTabs, visit, watchBundleErrors } from "../../lib/steps.mjs";
 
 // The tab's label, transcribed by hand from the manifest that advertises it. A spec importing the
@@ -90,11 +91,17 @@ const SEARCH = "Search now";
 const EXCLUDE = "Exclude from Whisparr";
 const REMOVE_EXCLUSION = "Remove exclusion";
 const SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
+const LINK_MY_FILE = "Link my file";
+const FILE_NOT_IN_WHISPARR =
+  "Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.";
+const LINK_RESULT = "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.";
 
 // Each budget names the operation it bounds, so a failure says which one blew it rather than
 // reporting the whole test as a timeout naming nothing.
 const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
+const LINK_RUN_BUDGET_MS = 60_000;
+const REREAD_BUDGET_MS = 30_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -483,6 +490,33 @@ function differingPaths(before, after, path = "") {
   return before === after ? [] : [here];
 }
 
+/**
+ * Keeps the instance busy with another file until the answered function is called.
+ *
+ * The instance runs one command that needs the disk at a time, so an import queued behind this scan
+ * waits for it. The file scanned is a named pipe, and opening one blocks until something writes to
+ * it. The pipe is named for a scene of its own, because the scan opens only a file it can match.
+ */
+async function occupyDiskQueue(whisparr) {
+  const title = "Harbour";
+  await whisparr.seedEntity({ kind: "scene", foreignId: randomUUID(), title });
+
+  const pipe = `/tmp/${title}.mp4`;
+  const run = async (line) => {
+    const ran = await whisparr.container.exec(["sh", "-c", line], { user: "root" });
+    expect(ran.exitCode, `\`${line}\` failed in the instance: ${ran.output}`).toBe(0);
+  };
+  await run(`mkfifo -m 666 '${pipe}'`);
+  const scan = await whisparr.api.post("/api/v5/command", {
+    name: "DownloadedMoviesScan",
+    path: pipe,
+  });
+  expect(scan.status, `the instance took no scan: ${scan.text}`).toBe(201);
+
+  // Moved before it is opened, so the scan finds no file to go on with and ends.
+  return () => run(`mv '${pipe}' '${pipe}.done' && : <> '${pipe}.done'`);
+}
+
 test.describe("scene tab", () => {
   test("states the state Whisparr holds for the scene", async ({ page, baseUrl, connected }) => {
     const { api: coveApi, whisparr } = connected;
@@ -762,5 +796,65 @@ test.describe("scene tab", () => {
       dialogs,
       `a native browser dialog opened during a press: ${dialogs.join(", ")}. No control on this tab asks for confirmation.`,
     ).toEqual([]);
+  });
+
+  test.describe("for a scene whose file only Cove has", () => {
+    test.use({ ownedMedia: true });
+
+    test("the missing-file warning clears after Link my file, with no reload", async ({
+      page,
+      baseUrl,
+      connected,
+    }) => {
+      const { instance, owned, whisparr } = connected;
+      const releaseDiskQueue = await occupyDiskQueue(whisparr);
+
+      await visit(
+        page,
+        baseUrl,
+        `/video/${String(owned.video.id)}`,
+        hostDetailTabs(page),
+        "the video detail page for a scene whose file Whisparr lacks",
+      );
+      await whisparrTab(page).click();
+
+      const warning = page.getByText(FILE_NOT_IN_WHISPARR, { exact: true });
+      await expect(
+        warning,
+        "the tab does not warn about a scene the instance holds with no file",
+      ).toBeVisible({ timeout: REGION_BUDGET_MS });
+
+      const readAfterRun = page.waitForResponse((response) =>
+        new URL(response.url()).pathname.endsWith(`/scene/${String(owned.video.id)}`),
+      );
+      await sceneControl(page, LINK_MY_FILE).click();
+      const result = page.getByText(LINK_RESULT, { exact: true });
+      await expect(result, "the run did not report that it linked the one file").toBeVisible({
+        timeout: LINK_RUN_BUDGET_MS,
+      });
+
+      // The run queues the import and ends without waiting for it. The instance has imported nothing
+      // when the tab reads the scene at the end of the run, so only a later read can find the file.
+      await readAfterRun;
+      await expect(
+        warning,
+        "the warning cleared while the instance's import was still waiting",
+      ).toBeVisible();
+
+      await releaseDiskQueue();
+      const imported = await fileRowsAfter(instance, owned.entryId);
+      expect(
+        imported.settled,
+        `the instance never imported the file; its file rows last read ${imported.note}`,
+      ).toBe(true);
+      await expect(
+        warning,
+        "the instance holds the file and the tab still warns that it has none",
+      ).toHaveCount(0, { timeout: REREAD_BUDGET_MS });
+      await expect(sceneControl(page, LINK_MY_FILE)).toHaveCount(0);
+
+      // The line belongs to the press, so a page that reloaded would have lost it.
+      await expect(result, "the run's result line went away with the warning").toBeVisible();
+    });
   });
 });
