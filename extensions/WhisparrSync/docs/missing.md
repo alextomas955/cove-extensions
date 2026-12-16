@@ -81,7 +81,7 @@ instead: Whisparr cannot be told which entity it is, so there is nothing to add.
 **The number is how many scenes you are missing**: what Whisparr lists for the entity, minus what
 your library already holds. A studio whose scenes you all own reads zero.
 
-The range at the left of the bar above the grid, such as `41-80 of 1,205`, is your position in that
+The range at the left of the bar above the grid, such as `41-80 of 205`, is your position in that
 same set, so the cards on screen and the figure beside them always agree.
 
 A page holds at most forty scenes.
