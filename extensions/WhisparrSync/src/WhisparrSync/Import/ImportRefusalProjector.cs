@@ -23,6 +23,10 @@ namespace WhisparrSync.Import;
 /// A success clears the root it came from and the same file wherever it is listed. A refusal for
 /// a setup cause stays listed after the setup is fixed, because fixing it takes no file in.
 /// </para>
+/// <para>
+/// A file is listed on one line, under the cause found last. A refusal takes the file off any
+/// other line, so a file whose cause moves it to another line is not listed or counted twice.
+/// </para>
 /// </remarks>
 public static class ImportRefusalProjector
 {
@@ -46,7 +50,8 @@ public static class ImportRefusalProjector
         IReadOnlyList<ImportRootRefusals> current,
         string? root,
         string? path,
-        ImportRefusalCause cause)
+        ImportRefusalCause cause,
+        ImportRefusalDelivery? delivery = null)
     {
         ArgumentNullException.ThrowIfNull(current);
 
@@ -54,12 +59,13 @@ public static class ImportRefusalProjector
 
         // Built before anything is compared, so both sides carry the entry's own length bound. A
         // path stored shortened would otherwise never match itself.
-        var refusal = new ImportRefusalEntry { Path = path ?? "", Cause = cause };
-        var existing = current.FirstOrDefault(entry => entry.Root == key);
+        var refusal = new ImportRefusalEntry { Path = path ?? "", Cause = cause, Delivery = delivery };
+        var others = OffOtherLines(current, key, refusal.Path);
+        var existing = others.FirstOrDefault(entry => entry.Root == key);
 
         if (existing is null)
         {
-            return [.. current, new ImportRootRefusals
+            return [.. others, new ImportRootRefusals
             {
                 Root = key,
                 CountSinceLastSuccess = 1,
@@ -71,18 +77,18 @@ public static class ImportRefusalProjector
         if (listed is not null)
         {
             // A path this root already lists neither lengthens the list nor counts again. Only its
-            // cause can still change.
-            return listed.Cause == cause
-                ? [.. current]
-                : Replacing(current, existing with
+            // cause and the delivery it is run again from can still change.
+            return listed == refusal
+                ? others
+                : Replacing(others, existing with
                 {
                     NewestPaths = [.. existing.NewestPaths.Select(entry => entry.Path == refusal.Path
-                        ? entry with { Cause = cause }
+                        ? refusal
                         : entry)],
                 });
         }
 
-        return Replacing(current, existing with
+        return Replacing(others, existing with
         {
             CountSinceLastSuccess = Incremented(existing.CountSinceLastSuccess),
             NewestPaths = NewestFirst(refusal, existing),
@@ -108,10 +114,21 @@ public static class ImportRefusalProjector
 
         // Built so the path carries the stored entry's length bound, as in the refusal fold.
         var taken = new ImportRefusalEntry { Path = path ?? "" }.Path;
+        return [.. OffOtherLines(current, key, taken).Where(entry => entry.Root != key)];
+    }
+
+    // current with path off every line but key's. A line whose listed paths are all gone keeps the
+    // count of its older, unlisted refusals. Their causes were not kept, so only a success from its
+    // root or a dismiss clears them.
+    private static List<ImportRootRefusals> OffOtherLines(
+        IReadOnlyList<ImportRootRefusals> current, string key, string path)
+    {
         List<ImportRootRefusals> kept = [];
-        foreach (var entry in current.Where(entry => entry.Root != key))
+        foreach (var entry in current)
         {
-            var remaining = entry.NewestPaths.Where(listed => listed.Path != taken).ToList();
+            var remaining = entry.Root == key
+                ? entry.NewestPaths
+                : [.. entry.NewestPaths.Where(listed => listed.Path != path)];
             var removed = entry.NewestPaths.Count - remaining.Count;
             if (removed == 0)
             {
@@ -119,9 +136,6 @@ public static class ImportRefusalProjector
                 continue;
             }
 
-            // A line whose listed paths are all gone keeps the count of its older, unlisted
-            // refusals. Their causes were not kept, so only a success from its root or a dismiss
-            // clears them.
             var count = Math.Max(entry.CountSinceLastSuccess - removed, remaining.Count);
             if (count > 0)
             {

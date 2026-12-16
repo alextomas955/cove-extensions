@@ -64,6 +64,9 @@ export function WhisparrSyncPage() {
         now={now}
         onDismiss={banner.dismiss}
         dismissing={banner.dismissing}
+        onRetry={banner.retry}
+        retrying={banner.retrying}
+        refusedAgain={banner.refusedAgain}
       />
 
       <FolderAgreementSection />

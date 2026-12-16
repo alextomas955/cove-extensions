@@ -30,6 +30,40 @@ public sealed class ImportCoreRefusalTests
         Assert.Equal(ReportedPath, entry.NewestPaths[0].Path);
     }
 
+    // A path or identifier past its stored bound would be run again shortened, naming another file
+    // or scene, so its refusal is listed with no delivery.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ARefusalKeepsTheDeliveryOnlyWhereEveryMemberFitsItsBound(
+        bool pathOverLong, bool remoteIdOverLong)
+    {
+        var ingest = new Ingest();
+        var path = pathOverLong ? WhisparrRoot + "/" + new string('a', 512) + ".mp4" : ReportedPath;
+        var remoteId = remoteIdOverLong ? new string('1', 129) : "scene-1";
+
+        await ingest.DeliverAsync(path: path, remoteId: remoteId);
+
+        var kept = Assert.Single(
+            Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals).NewestPaths).Delivery;
+        if (pathOverLong || remoteIdOverLong)
+        {
+            Assert.Null(kept);
+        }
+        else
+        {
+            Assert.Equal(
+                new ImportRefusalDelivery
+                {
+                    Source = MetadataSource.StashDb,
+                    RemoteId = "scene-1",
+                    ReportedSize = ReportedSize,
+                },
+                kept);
+        }
+    }
+
     [Fact]
     public async Task AnAmbiguousResolutionReachesNoHostImportAndNamesItsOwnCause()
     {

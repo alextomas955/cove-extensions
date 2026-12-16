@@ -255,7 +255,7 @@ public sealed class ImportBannerEndpointTests
         Assert.Equal(
             "{\"roots\":[{\"root\":\"/whisparr-media\",\"countSinceLastSuccess\":2,"
                 + "\"newestPaths\":[{\"path\":\"/whisparr-media/a.mp4\","
-                + "\"cause\":\"notFoundUnderAnyRoot\"}]}],"
+                + "\"cause\":\"notFoundUnderAnyRoot\",\"canRetry\":false}]}],"
                 + "\"recordsContained\":41,\"lastContainedAtUtc\":\"2026-08-31T09:00:00+00:00\"}",
             body);
     }
