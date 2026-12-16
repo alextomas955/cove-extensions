@@ -425,7 +425,7 @@ public sealed record WhisparrSyncOptions
 
     public ImportHealthAggregate ImportHealth { get; init; } = new();
 
-    /// <summary>Files Cove adds after this instant are linked to Whisparr after each library scan.</summary>
+    /// <summary>Files Cove adds after this mark are linked to Whisparr after each library scan.</summary>
     /// <remarks>
     /// Null while that setting is off, which is the default, so a stored blob without this member
     /// reads as off. The save that turns the setting on stamps the instant of the save, so files
@@ -433,7 +433,7 @@ public sealed record WhisparrSyncOptions
     /// newest file the page reached, so a run that stops or fails leaves it at the last page it
     /// finished.
     /// </remarks>
-    public DateTimeOffset? LinkFilesAddedAfterUtc { get; init; }
+    public LinkAfterScanMark? LinkAfterScan { get; init; }
 
     /// <summary>What the instance answered about its folders, empty where it never has.</summary>
     /// <remarks>A stored blob carrying a null here reads as empty.</remarks>

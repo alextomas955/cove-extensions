@@ -345,7 +345,7 @@ public sealed class EndpointPermissionTests : IDisposable
                 "An unmatched scene must reach no read of its files.");
 
         public Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
-            DateTimeOffset after, int take, CancellationToken ct)
+            LinkAfterScanMark after, int take, CancellationToken ct)
             => throw new InvalidOperationException("No route reads the files a scan added.");
     }
 

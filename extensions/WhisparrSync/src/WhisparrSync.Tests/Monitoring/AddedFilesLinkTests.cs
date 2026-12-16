@@ -1,5 +1,6 @@
 using Cove.Core.Interfaces;
 using Cove.Plugins;
+using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -72,7 +73,27 @@ public sealed class AddedFilesLinkTests
         Assert.Equal([SceneAfter], host.Client.SceneStatuses);
         Assert.Equal(
             new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
-            (await host.Options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+            (await host.Options.LoadAsync(TestCt)).LinkAfterScan!.AddedAtUtc);
+    }
+
+    [Fact]
+    public async Task FilesCoveAddedAtOneInstantAcrossTwoPagesAreEachHandedOverOnce()
+    {
+        await using var host = await LinkingHost();
+        host.Extension.AddedFilesPageSize = 1;
+        var added = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        foreach (var remoteId in new[] { SceneBefore, SceneAfter })
+        {
+            var scene = await host.SeedSceneUnderIdentifiedStudioAsync(
+                MonitorHost.StoredEndpoint, remoteId);
+            await host.SeedSceneFileAsync(scene, CoveRoot + "/vixen", added);
+        }
+
+        await MarkAsync(host, Mark);
+
+        await RunAsync(host);
+
+        Assert.Equal([SceneBefore, SceneAfter], host.Client.SceneStatuses);
     }
 
     [Theory]
@@ -94,7 +115,8 @@ public sealed class AddedFilesLinkTests
             " 1 refused. Whisparr's answer about some scenes could not be read, so the job "
                 + "stopped. The run after the next scan tries their files again.",
             line);
-        Assert.Equal(Mark, (await host.Options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+        Assert.Equal(
+            new LinkAfterScanMark(Mark, 0), (await host.Options.LoadAsync(TestCt)).LinkAfterScan);
     }
 
     [Theory]
@@ -128,12 +150,12 @@ public sealed class AddedFilesLinkTests
         Assert.Equal(expected, line);
         Assert.Equal(
             new DateTimeOffset(2026, 3, 1, 0, 10, 0, TimeSpan.Zero),
-            (await host.Options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+            (await host.Options.LoadAsync(TestCt)).LinkAfterScan!.AddedAtUtc);
     }
 
     private static async Task MarkAsync(MonitorHost host, DateTimeOffset mark)
         => await host.Options.SaveAsync(
-            await host.Options.LoadAsync(TestCt) with { LinkFilesAddedAfterUtc = mark },
+            await host.Options.LoadAsync(TestCt) with { LinkAfterScan = new(mark, 0) },
             TestCt);
 
     private static Task ScanAsync(MonitorHost host)

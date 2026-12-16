@@ -127,16 +127,19 @@ public sealed class SettingsEndpointTests : IDisposable
 
         var on = await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));
         Assert.True(on.LinkAfterScan);
-        Assert.Equal(Now, (await options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+        Assert.Equal(
+            new LinkAfterScanMark(Now, int.MaxValue),
+            (await options.LoadAsync(TestCt)).LinkAfterScan);
 
+        var reached = new LinkAfterScanMark(Verified, 7);
         await options.SaveAsync(
-            await options.LoadAsync(TestCt) with { LinkFilesAddedAfterUtc = Verified }, TestCt);
+            await options.LoadAsync(TestCt) with { LinkAfterScan = reached }, TestCt);
         await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));
-        Assert.Equal(Verified, (await options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+        Assert.Equal(reached, (await options.LoadAsync(TestCt)).LinkAfterScan);
 
         var off = await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: false));
         Assert.False(off.LinkAfterScan);
-        Assert.Null((await options.LoadAsync(TestCt)).LinkFilesAddedAfterUtc);
+        Assert.Null((await options.LoadAsync(TestCt)).LinkAfterScan);
     }
 
     // The competing writer is the production secret-position write, which a delivery arriving

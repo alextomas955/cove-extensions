@@ -25,7 +25,7 @@ public static class SettingsProjector
         return new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
-            options.LinkFilesAddedAfterUtc is not null);
+            options.LinkAfterScan is not null);
     }
 
     /// <summary>
@@ -53,11 +53,11 @@ public static class SettingsProjector
         {
             Connection = ApplyToConnection(stored.Connection, request.Connection, addressBefore),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
-            LinkFilesAddedAfterUtc = request.LinkAfterScan switch
+            LinkAfterScan = request.LinkAfterScan switch
             {
-                true => stored.LinkFilesAddedAfterUtc ?? now,
+                true => stored.LinkAfterScan ?? new LinkAfterScanMark(now, int.MaxValue),
                 false => null,
-                null => stored.LinkFilesAddedAfterUtc,
+                null => stored.LinkAfterScan,
             },
         };
     }
