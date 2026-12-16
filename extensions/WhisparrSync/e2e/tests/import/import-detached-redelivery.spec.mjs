@@ -165,12 +165,18 @@ test("a redelivery naming a path the extension detached answers inside its contr
   ).toEqual([second.covePath]);
   expect(await videosIn(api), "the unidentified redelivery created a second item").toHaveLength(1);
 
-  // The user has nothing to fix at a Whisparr root - the file is in the library already - so
-  // nothing is said about one.
+  // The file is listed with its cause, and under no root: the user has nothing to fix at a Whisparr
+  // root, so the line must not name one.
   expect(
-    (await bannerRoots(api)).map((line) => line.root),
-    "the refusal opened a banner line against a root the user did not misconfigure",
-  ).toEqual([]);
+    await bannerRoots(api),
+    "the banner does not list the refused file alone, under no root, as held without a scene",
+  ).toEqual([
+    {
+      root: "",
+      countSinceLastSuccess: 1,
+      newestPaths: [{ path: first.reportedPath, cause: "heldWithoutScene" }],
+    },
+  ]);
 
   // The same path again, this time named by its identifier. That is the one argument that turns
   // the host's refusal into a re-attachment, so it separates "detached rows are never taken" from
@@ -198,10 +204,10 @@ test("a redelivery naming a path the extension detached answers inside its contr
     "the redelivery created a second item",
   ).toEqual([itemId]);
 
-  // The user has nothing to fix at a Whisparr root, so nothing is said about one.
+  // The library now holds the file under its scene, so its line is gone and no other has opened.
   expect(
-    (await bannerRoots(api)).map((line) => line.root),
-    "the redelivery opened a banner line against a root the user did not misconfigure",
+    await bannerRoots(api),
+    "the banner still has a line after the identified redelivery was taken in",
   ).toEqual([]);
 
   // ACT FOUR. The other channel, over the row the redelivery has just detached in turn. A history
