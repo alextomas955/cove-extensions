@@ -766,9 +766,9 @@ export const WIDGET_SET_UP = "Whisparr Sync is set up.";
  * @param count the number Whisparr's own queue badge shows by default
  */
 export function widgetQueueSentence(count: number): string {
-  if (count === 0) return "Queue is empty";
-  if (count === 1) return "1 queue item";
-  return `${groupThousands(count)} queue items`;
+  if (count === 0) return "Queue is empty.";
+  if (count === 1) return "1 queue item.";
+  return `${groupThousands(count)} queue items.`;
 }
 
 /** Whisparr is set up and its queue did not answer. */
