@@ -343,6 +343,7 @@ export function Toggle({
   disabled?: boolean;
 }) {
   const id = useId();
+  const helperId = useId();
   return (
     <div>
       <label
@@ -359,6 +360,7 @@ export function Toggle({
           role="switch"
           aria-checked={checked}
           aria-label={label ? undefined : ariaLabel}
+          aria-describedby={helper ? helperId : undefined}
           disabled={disabled}
           onClick={() => {
             onChange(!checked);
@@ -384,7 +386,11 @@ export function Toggle({
         </button>
         {label ? <span>{label}</span> : null}
       </label>
-      {helper ? <p className="mt-1 text-xs text-secondary">{helper}</p> : null}
+      {helper ? (
+        <p id={helperId} className="mt-1 text-xs text-secondary">
+          {helper}
+        </p>
+      ) : null}
     </div>
   );
 }
