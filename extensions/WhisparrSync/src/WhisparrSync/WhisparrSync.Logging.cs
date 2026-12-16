@@ -297,7 +297,7 @@ internal static partial class WhisparrSyncLog
         int scenesWithoutAnEntry);
 
     [LoggerMessage(
-        EventId = 2147, Level = LogLevel.Warning,
+        EventId = 2148, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the file of video {VideoId} was not linked: Whisparr's answer about scene {RemoteId} could not be read in the jobs after {FailedRuns} Cove scans, so the job moved past it")]
     internal static partial void AddedFileSteppedPast(
         ILogger logger,
