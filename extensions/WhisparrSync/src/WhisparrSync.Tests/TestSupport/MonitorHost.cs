@@ -616,6 +616,14 @@ internal sealed class MonitorHost : IAsyncDisposable
         await _db.SaveChangesAsync(TestCt);
     }
 
+    // Cove's edit form replaces a video's identifier rows rather than changing one in place.
+    public async Task RemoveSceneIdentitiesAsync(int videoId)
+    {
+        _db.RemoveRange(await _db.Set<VideoRemoteId>()
+            .Where(row => row.VideoId == videoId).ToListAsync(TestCt));
+        await _db.SaveChangesAsync(TestCt);
+    }
+
     public Task<EntityMonitoringView> MonitorAsync(int studioId)
         => MonitorAsync("studio", studioId);
 

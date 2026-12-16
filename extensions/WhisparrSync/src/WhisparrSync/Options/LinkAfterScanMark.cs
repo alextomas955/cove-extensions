@@ -13,10 +13,16 @@ public sealed record LinkAfterScanMark
     public int FileId { get; init; }
 
     /// <summary>
-    /// The runs in a row that stopped at the first file after the mark because Whisparr's answer
-    /// about its scene could not be read. Any move of the mark resets it.
+    /// The Cove scans whose run stopped at <see cref="FailedRemoteId"/>, the scene of the first file
+    /// after the mark, because Whisparr's answer about it could not be read.
     /// </summary>
+    /// <remarks>
+    /// A run that only a video's update started counts nothing. Any move of the mark resets the
+    /// count, and so does another scene at the same position.
+    /// </remarks>
     public int FailedRuns { get; init; }
+
+    public string? FailedRemoteId { get; init; }
 
     /// <summary>
     /// The last of Cove's video identifier rows the job has read, null before its first run.
@@ -26,6 +32,14 @@ public sealed record LinkAfterScanMark
     /// set later. Through it the job reaches a file it passed while its scene had no identifier.
     /// </remarks>
     public int? IdentifiedAfterRow { get; init; }
+
+    /// <summary>
+    /// What <see cref="FailedRuns"/> is to the file position, for the first row after
+    /// <see cref="IdentifiedAfterRow"/>.
+    /// </summary>
+    public int IdentifiedFailedRuns { get; init; }
+
+    public string? IdentifiedFailedRemoteId { get; init; }
 
     /// <summary>
     /// When the setting was turned on, stored together with <see cref="IdentifiedAfterRow"/>. Only

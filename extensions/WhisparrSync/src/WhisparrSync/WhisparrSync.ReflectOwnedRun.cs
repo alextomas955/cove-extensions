@@ -86,15 +86,30 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
+        var afterScan = Interlocked.Exchange(ref _addedFilesLinkAfterScan, false);
         if (await SetupRefusalAsync(scopes, ct).ConfigureAwait(false) is { } refused)
         {
             progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
             return;
         }
 
-        var (run, left) = await ReflectOwnedJob.RunAddedFilesAsync(
-                scopes, LinkAimAsync, AddedFilesPageSize, ct)
-            .ConfigureAwait(false);
+        ReflectOwnedRun run;
+        string? left;
+        try
+        {
+            (run, left) = await ReflectOwnedJob.RunAddedFilesAsync(
+                    scopes,
+                    LinkAimAsync,
+                    AddedFilesPageSize,
+                    afterScan,
+                    row => _addedFilesLinkReadsThrough = row,
+                    ct)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _addedFilesLinkReadsThrough = 0;
+        }
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 

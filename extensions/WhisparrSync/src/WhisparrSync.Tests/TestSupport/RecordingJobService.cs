@@ -17,12 +17,19 @@ internal sealed class RecordingJobService : IJobService
 
     public List<EnqueuedJob> Enqueued { get; } = [];
 
+    // Runs once, before the next job is listed.
+    public Action? OnEnqueue { get; set; }
+
     public string Enqueue(
         string type,
         string description,
         Func<IJobProgress, CancellationToken, Task> work,
         bool exclusive = true)
     {
+        var onEnqueue = OnEnqueue;
+        OnEnqueue = null;
+        onEnqueue?.Invoke();
+
         var jobId = "job-" + (++_minted).ToString(CultureInfo.InvariantCulture);
         Enqueued.Add(new EnqueuedJob(type, description, exclusive, work));
         _enqueuedIds.Add(jobId);

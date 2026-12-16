@@ -16,6 +16,13 @@ public sealed partial class WhisparrSync
 
     private readonly Lock _addedFilesLinkGate = new();
 
+    // The last of Cove's identifier rows the run going now reads, 0 while none goes.
+    private volatile int _addedFilesLinkReadsThrough;
+
+    // Whether a scan asked for the next run. A run an update enqueued counts as the scan's where the
+    // scan found it still waiting to start.
+    private bool _addedFilesLinkAfterScan;
+
     /// <summary>Enqueues the run that links the files this scan added, where that setting is on.</summary>
     /// <remarks>
     /// The host calls this inside its own scan job, after the scan has saved what it found, and
@@ -40,6 +47,7 @@ public sealed partial class WhisparrSync
         var work = services.GetRequiredService<BackgroundWork>();
         if (AddedFilesLinkPending(work))
         {
+            Volatile.Write(ref _addedFilesLinkAfterScan, true);
             return;
         }
 
@@ -53,6 +61,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (anyLeft)
         {
+            Volatile.Write(ref _addedFilesLinkAfterScan, true);
             EnqueueAddedFilesLink(work);
         }
     }
@@ -61,17 +70,26 @@ public sealed partial class WhisparrSync
     // and after any other save of a video. Only a video with an identifier row the run has not read,
     // and a file added since the setting was turned on, enqueues the run. A run already waiting to
     // start reads that row, so a bulk identify costs one run and each of its later events one look at
-    // the job list. The host logs a throw as this extension failing to handle the event.
+    // the job list. A run already going reads the rows up to the one it took as its last, so another
+    // save of a video it is linking enqueues nothing. The host logs a throw as this extension
+    // failing to handle the event.
     protected override void DefineEventHandlers()
         => OnUpdated("video", (updated, ct) => LinkIdentifiedSceneAsync(updated.EntityId, ct));
 
     private Task LinkIdentifiedSceneAsync(int coveId, CancellationToken ct)
         => RunAsSystem.RunInSystemScopeAsync(_scopes!, async services =>
         {
+            // Read before the stored mark: a run that ends in between has stored the rows it read.
+            var readsThrough = _addedFilesLinkReadsThrough;
             if ((await services.GetRequiredService<OptionsStore>().LoadAsync(ct).ConfigureAwait(false))
                 .LinkAfterScan is not { } mark)
             {
                 return;
+            }
+
+            if (mark.IdentifiedAfterRow < readsThrough)
+            {
+                mark = mark with { IdentifiedAfterRow = readsThrough };
             }
 
             var work = services.GetRequiredService<BackgroundWork>();
