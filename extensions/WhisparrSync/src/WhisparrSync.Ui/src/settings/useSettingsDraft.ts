@@ -22,7 +22,6 @@ import {
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { afterAddressEdit, NO_TRANSIENT_TEST, type TransientTest } from "./connectLogic";
 import {
-  draftFor,
   shownDraft,
   testsStoredConnection,
   writeRequestFor,
@@ -124,9 +123,12 @@ export function useSettingsDraft(): UseSettingsDraft {
     if (!saving.isPending) saving.reset();
   };
 
+  // What the address field shows, which is empty until the settings read answers.
+  const addressInField = draft.address ?? "";
+
   const editAddress = (next: string) => {
     change({ ...draft, address: next });
-    setTest((held) => afterAddressEdit(held, draft.address, next));
+    setTest((held) => afterAddressEdit(held, addressInField, next));
   };
 
   // Typing a key takes back a pending removal. The two requests contradict each other, so the later
@@ -154,7 +156,7 @@ export function useSettingsDraft(): UseSettingsDraft {
   const discard = () => {
     if (settings === null) return;
     setEdit(null);
-    setTest((held) => afterAddressEdit(held, draft.address, draftFor(settings).address));
+    setTest((held) => afterAddressEdit(held, addressInField, settings.connection.address));
     if (!saving.isPending) saving.reset();
   };
 
@@ -162,7 +164,7 @@ export function useSettingsDraft(): UseSettingsDraft {
     const asksAboutStored = testsStoredConnection(settings, draft);
     // Captured now rather than when the answer lands, so the result names the address that was in
     // the field when the test ran.
-    const address = draft.address;
+    const address = addressInField;
     setTest({ phase: "running", address });
 
     // Sending both as null asks about the stored connection. A pair is sent only when the form holds

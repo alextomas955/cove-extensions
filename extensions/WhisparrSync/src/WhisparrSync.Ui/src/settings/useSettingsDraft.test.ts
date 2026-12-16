@@ -11,6 +11,7 @@ import {
   type ConnectionTestView,
   type WhisparrSyncSettingsView,
 } from "../wire";
+import { writeRequestFor } from "./settingsDraftLogic";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -297,6 +298,29 @@ test("a read that answers after typing started leaves what was typed alone", asy
     expect(hook.result.current.settings?.connection.address).toBe("http://whisparr:6969");
   });
   expect(hook.result.current.draft.address).toBe("http://half-typed");
+});
+
+// A blank address sent with a typed key would take the stored address away.
+test("a key typed before the read answered leaves the stored address alone", async () => {
+  const read = held();
+  onRoute("GET", "settings", read.reply);
+  const hook = renderHook(() => useSettingsDraft(), {
+    wrapper: ({ children }) => withQueryClient(children),
+  });
+
+  act(() => {
+    hook.result.current.editKey("typed-key");
+  });
+  read.release(STORED);
+
+  await waitFor(() => {
+    expect(hook.result.current.settings).toEqual(STORED);
+  });
+  expect(writeRequestFor(STORED, hook.result.current.draft).connection).toEqual({
+    address: "http://whisparr:6969",
+    keyWrite: "replace",
+    apiKey: "typed-key",
+  });
 });
 
 test("a re-read that failed keeps the settings on screen and raises the failure beside them", async () => {

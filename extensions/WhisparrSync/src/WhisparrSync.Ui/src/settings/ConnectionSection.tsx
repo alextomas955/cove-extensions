@@ -92,7 +92,7 @@ export function ConnectionSection({
   const testReason = testUnavailability({
     shared: sharedReason,
     running: testing,
-    address: draft.address,
+    address: draft.address ?? "",
     apiKey: draft.apiKey,
     testsStored,
   });
@@ -114,7 +114,7 @@ export function ConnectionSection({
             <TextInput
               id={id}
               describedBy={describedBy}
-              value={draft.address}
+              value={draft.address ?? ""}
               onChange={onAddressChange}
               placeholder={CONNECT_ADDRESS_PLACEHOLDER}
             />

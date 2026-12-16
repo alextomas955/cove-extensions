@@ -24,7 +24,8 @@ import { isAddressEdit } from "./connectLogic";
 
 /** Everything the page's plain settings controls hold, and everything one save writes. */
 export interface SettingsDraft {
-  readonly address: string;
+  /** Null until the settings read answers, so an edit made before it cannot blank the stored one. */
+  readonly address: string | null;
   /** The key typed this session. Blank leaves the stored key alone. */
   readonly apiKey: string;
   /** The stored key is to be removed by the next save. */
@@ -75,7 +76,7 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
 
 /** What the form holds before anything has arrived to seed it. */
 const EMPTY_DRAFT: SettingsDraft = {
-  address: "",
+  address: null,
   apiKey: "",
   keyCleared: false,
   webAddress: null,
@@ -86,9 +87,9 @@ const EMPTY_DRAFT: SettingsDraft = {
 /**
  * The draft the form shows: the edit when there is one, else what is stored, else an empty form.
  *
- * An edit made before the stored values arrived still takes the stored web address, replacement
- * behaviour and linking choice. Null there means not read yet, not chosen. The behaviour and linking
- * controls stay disabled while it is null, and the web address field is drawn empty.
+ * An edit made before the stored values arrived still takes every stored value it does not hold
+ * itself. Null there means not read yet, not chosen. The behaviour and linking controls stay disabled
+ * while it is null, and the two address fields are drawn empty.
  */
 export function shownDraft(
   edit: SettingsDraft | null,
@@ -102,6 +103,7 @@ export function shownDraft(
   }
   return {
     ...edit,
+    address: edit.address ?? view.connection.address,
     webAddress: edit.webAddress ?? view.webAddress,
     upgradeBehavior: edit.upgradeBehavior ?? view.upgradeBehavior,
     linkAfterScan: edit.linkAfterScan ?? view.linkAfterScan,
@@ -121,7 +123,7 @@ export function unsavedFields(
     return [];
   }
   const differs: Record<UnsavedField, boolean> = {
-    address: isAddressEdit(view.connection.address, draft.address),
+    address: draft.address !== null && isAddressEdit(view.connection.address, draft.address),
     apiKey: draft.keyCleared || draft.apiKey !== "",
     webAddress: draft.webAddress !== null && isAddressEdit(view.webAddress, draft.webAddress),
     upgradeBehavior:
@@ -154,7 +156,11 @@ export function writeRequestFor(
   const keyWrite = keyWriteFor(draft);
   const connection: WhisparrSyncConnectionSaveRequest | null =
     unsaved.includes("address") || unsaved.includes("apiKey")
-      ? { address: draft.address, keyWrite, apiKey: keyWrite === "replace" ? draft.apiKey : null }
+      ? {
+          address: draft.address ?? "",
+          keyWrite,
+          apiKey: keyWrite === "replace" ? draft.apiKey : null,
+        }
       : null;
 
   return {
