@@ -11,7 +11,7 @@ monitoring each one, and lets you mark them wanted.
 A tag page carries no Missing tab. A tag names no entity Whisparr holds a catalogue under, so there
 is nothing to list it against.
 
-Connect an instance first. See the [Settings reference](./settings.md).
+Connect an instance first. See the [Settings reference](./settings).
 
 ## Where the tab is
 
@@ -64,7 +64,7 @@ undo it. Cancel and nothing is sent.
 
 After **Add without monitoring** you monitor what you choose, one scene at a time or as a selection. The two
 monitor rows do the same thing as the Whisparr button beside **Edit**; see
-[Monitor a studio or a performer](./monitoring.md).
+[Monitor a studio or a performer](./monitoring).
 
 After **Add without monitoring**, that Whisparr button reads _in Whisparr, not monitored_, because
 Whisparr has the entity and wants none of its scenes. Monitoring the entity from the button makes
@@ -152,7 +152,7 @@ new tab. The checkbox and the two buttons act on the card where they are.
 
 A card your Whisparr holds an entry for also carries a small link button before its two buttons.
 Select it to open the scene's own page in Whisparr, in a new tab. Its name is _Open \<title\> in
-Whisparr_. It uses the **Whisparr web address** from the [settings](./settings.md#connection).
+Whisparr_. It uses the **Whisparr web address** from the [settings](./settings#connection).
 
 This works on both sources. Each one shows its scenes only to a reader signed in to it, so follow a
 link without an account there and you land on that site's sign-in page instead of the scene.
@@ -164,7 +164,7 @@ scene neither your Whisparr nor your metadata source holds a picture for keeps t
 ## What each card's two buttons do
 
 Every control on this tab that changes Whisparr is unavailable until every
-[setup check](./settings.md#setup-check) passes. It names the check that failed.
+[setup check](./settings#setup-check) passes. It names the check that failed.
 
 **Monitor** registers the scene in Whisparr and marks it wanted. It downloads nothing. Whisparr
 acquires what it wants on its own schedule.
@@ -227,7 +227,7 @@ for the whole list.
 
 The scenes Cove already holds are a separate list, and registering those in Whisparr lives on the
 Whisparr button beside **Edit**. See
-[Add all missing](./monitoring.md#add-all-missing).
+[Add all missing](./monitoring#add-all-missing).
 
 ## Mark the whole list at once
 

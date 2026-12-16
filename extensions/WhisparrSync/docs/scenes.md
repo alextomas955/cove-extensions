@@ -9,7 +9,7 @@ holds for that one scene and gives you four controls over it. A second surface, 
 the videos selection bar, applies one of six actions to every scene you selected.
 
 Connect an instance first. See the
-[Settings reference](./settings.md).
+[Settings reference](./settings).
 
 ## Where the tab is
 
@@ -51,13 +51,13 @@ When the scene read succeeds and the profile read does not, the tab keeps the fa
 and says the read did not complete.
 
 The **Download** row uses Whisparr's own queue words, such as **Queued**, **Downloading 45%** or
-**Waiting to import**. The [Missing tab](./missing.md#what-each-card-says) lists every one. A
+**Waiting to import**. The [Missing tab](./missing#what-each-card-says) lists every one. A
 scene that is not in the queue draws no Download row. When the queue read does not finish, the tab
 also draws no Download row and says nothing about it, because the other facts are still correct.
 
 When your Whisparr holds the scene, **Open in Whisparr** appears beneath the facts. Select it to
 open the scene's own page in Whisparr, in a new tab. The link uses the **Whisparr web address**
-from the [settings](./settings.md#connection).
+from the [settings](./settings#connection).
 
 ## When Whisparr has no file for a scene Cove has
 
@@ -81,7 +81,7 @@ To link it:
    file. The result line stays. If the warning is still there after two minutes, open the tab again
    later.
 
-The run links this one scene the way [Reflect owned](./linking.md) links each scene of a studio or
+The run links this one scene the way [Reflect owned](./linking) links each scene of a studio or
 performer. It never adds the scene to Whisparr and downloads nothing. Cove's job list names it by
 the scene's title, such as **[Whisparr Sync] Link my file, Poolside Afternoon**. When the run cannot
 link the file, its line says why, in the same words a Reflect owned run uses.
@@ -172,7 +172,7 @@ qualities to become a name.
 ## Act on a selection of scenes
 
 Select scenes in Cove's videos list, then press **Whisparr** in the selection bar. Its rows are
-unavailable until every [setup check](./settings.md#setup-check) passes.
+unavailable until every [setup check](./settings#setup-check) passes.
 
 A small popover opens, headed by the Whisparr mark, the product's name and how many scenes you
 selected. It offers six rows, each drawing a glyph and its own name, in one fixed order that never
