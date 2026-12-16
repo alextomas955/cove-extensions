@@ -201,7 +201,7 @@ test("says only new releases are followed and how to get the older scenes, under
 
   expect(
     await screen.findByText(
-      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists. To get them, switch this studio to All scenes. Then, in Whisparr, remove those scenes under Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.",
+      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists. To get them, select the Whisparr button beside this studio's name and select Monitor all scenes. Then, in Whisparr, remove those scenes under Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.",
     ),
   ).toBeDefined();
   expect(screen.queryByText(copy.catalogueStillArriving(0, 3806))).toBeNull();

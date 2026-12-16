@@ -107,15 +107,16 @@ excludes every scene the studio released before that date, so the tab lists only
 since, and shows no progress line. Choosing **Monitor new releases** for a studio Whisparr already lists
 removes none of the scenes it holds. See [A studio](./monitoring.md#a-studio).
 
-To get the older scenes of a studio that shows nothing under **New releases only**:
+To get the older scenes of a studio at **Monitor new releases** that shows nothing:
 
-1. Beside the studio's name, switch the studio to **All scenes**.
-2. In Whisparr, go to **Settings** → **Import Lists** → **Import List Exclusions** and remove the
+1. Beside the studio's name, select the Whisparr button.
+2. Select **Monitor all scenes**, then select **Monitor all scenes** in the confirmation.
+3. In Whisparr, go to **Settings** → **Import Lists** → **Import List Exclusions** and remove the
    studio's scenes.
-3. In Whisparr, open the studio and select **Refresh & Scan**. Whisparr then reads the studio's
+4. In Whisparr, open the studio and select **Refresh & Scan**. Whisparr then reads the studio's
    catalogue again and adds the older scenes. Without this step it adds them only at its next daily
    refresh.
-4. Back on the tab, select **Refresh**.
+5. Back on the tab, select **Refresh**.
 
 ## What each card says
 
