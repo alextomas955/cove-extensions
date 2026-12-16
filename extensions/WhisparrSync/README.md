@@ -36,6 +36,9 @@ link to that item's own page in Whisparr's web interface, opened in a new tab.
 The settings tab also lists the files Whisparr imported that Cove did not take in. Most files have a
 **Try again** button that runs the import for that file again.
 
+A Whisparr widget for Cove's home dashboard states whether the setup is complete, how many items
+Whisparr's download queue holds, and when the last import arrived. It changes nothing.
+
 Every action that changes Whisparr stays unavailable while a setup check fails. The message links
 to the settings tab, which shows which check failed. The checks are
 the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link

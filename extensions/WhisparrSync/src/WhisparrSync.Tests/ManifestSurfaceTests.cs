@@ -46,6 +46,13 @@ public sealed class ManifestSurfaceTests
         "whisparr-scene-batch|bulk|video|whisparrSceneBatch|no endpoint|100",
     ];
 
+    // The host hides a widget from a person missing its permission, and draws one whose presentation
+    // it does not declare as unavailable.
+    private static readonly string[] Widgets =
+    [
+        "whisparr-status|Whisparr|WhisparrDashboardWidget|Flow|Flow|videos.read|one per dashboard",
+    ];
+
     // Equality rather than containment, so a second registration is reported as well as an absent
     // one.
     [Fact]
@@ -56,6 +63,7 @@ public sealed class ManifestSurfaceTests
         Assert.Equal(Slots.Order(), manifest.Slots.Select(slot => slot.Slot).Order());
         Assert.Equal(Tabs.Order(), TabsOf(manifest).Order());
         Assert.Equal(Actions.Order(), ActionsOf(manifest).Order());
+        Assert.Equal(Widgets, WidgetsOf(manifest));
     }
 
     // A row registered where no badge is counts nothing, and a page of badges with no row leaves
@@ -99,4 +107,15 @@ public sealed class ManifestSurfaceTests
             action.HandlerName ?? "no handler",
             action.ApiEndpoint ?? "no endpoint",
             action.Order.ToString(CultureInfo.InvariantCulture)));
+
+    private static IEnumerable<string> WidgetsOf(global::Cove.Plugins.UIManifest manifest)
+        => manifest.DashboardWidgets.Select(widget => string.Join(
+            '|',
+            widget.Id,
+            widget.Label,
+            widget.ComponentName,
+            string.Join(',', widget.SupportedPresentations),
+            widget.DefaultPresentation,
+            widget.RequiredPermission ?? "no permission",
+            widget.AllowMultiple ? "many per dashboard" : "one per dashboard"));
 }

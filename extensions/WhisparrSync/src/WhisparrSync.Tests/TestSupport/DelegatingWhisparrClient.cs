@@ -116,6 +116,9 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> ReadHealthAsync(CancellationToken ct)
         => inner.ReadHealthAsync(ct);
 
+    public virtual Task<WhisparrResponse> ReadQueueStatusAsync(CancellationToken ct)
+        => inner.ReadQueueStatusAsync(ct);
+
     public virtual Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(WhisparrEntityKind kind, string foreignId, CancellationToken ct)
         => inner.ReadEntityCatalogueAsync(kind, foreignId, ct);
 

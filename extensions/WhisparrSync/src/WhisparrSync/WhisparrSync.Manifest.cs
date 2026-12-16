@@ -51,8 +51,8 @@ public sealed partial class WhisparrSync
 
     /// <summary>
     /// The surfaces the host mounts: a settings tab, a control in the studio and performer action
-    /// rows, a catalogue tab per entity page type, a scene tab on the video detail page, and one
-    /// bulk action per selection bar.
+    /// rows, a catalogue tab per entity page type, a scene tab on the video detail page, one
+    /// bulk action per selection bar, and a dashboard widget.
     /// </summary>
     /// <remarks>
     /// Every <c>componentName</c> and <c>handlerName</c> must be byte-identical to the key in the
@@ -170,7 +170,21 @@ public sealed partial class WhisparrSync
                     handlerName: SceneBatchHandlerName,
                     order: 100,
                     requiredPermission: Permissions.ExtensionsConfigure,
-                    suppressSuccessAlert: true);
+                    suppressSuccessAlert: true)
+
+                // Gated on the tier of the two routes it reads, so a person who would see only
+                // refusals is not offered it.
+                .AddDashboardWidget(
+                    new UIDashboardWidgetContribution(
+                        Id: "whisparr-status",
+                        Label: "Whisparr",
+                        ExtensionId: Id,
+                        ComponentName: "WhisparrDashboardWidget",
+                        Description: "Whether Whisparr is connected, its queue, and the last import.",
+                        AllowMultiple: false)
+                    {
+                        RequiredPermission = Permissions.VideosRead,
+                    });
 
         return manifest.Build();
     }
