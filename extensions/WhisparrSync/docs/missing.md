@@ -11,7 +11,7 @@ monitoring each one, and lets you mark them wanted.
 A tag page carries no Missing tab. A tag names no entity Whisparr holds a catalogue under, so there
 is nothing to list it against.
 
-Connect an instance first. See the [Settings reference](./settings.md).
+Connect an instance first. See the [Settings reference](./settings).
 
 ## Where the tab is
 
@@ -64,7 +64,7 @@ undo it. Cancel and nothing is sent.
 
 After **Add without monitoring** you monitor what you choose, one scene at a time or as a selection. The two
 monitor rows do the same thing as the Whisparr button beside the entity's name; see
-[Monitor a studio or a performer](./monitoring.md).
+[Monitor a studio or a performer](./monitoring).
 
 After **Add without monitoring**, that Whisparr button reads _in Whisparr, not monitored_, because
 Whisparr has the entity and wants none of its scenes. Monitoring the entity from the button makes
@@ -105,7 +105,7 @@ not listed.** Select **Refresh** to read the list again later.
 A studio added with **Monitor new releases** never catches up. As Whisparr reads the catalogue, it
 excludes every scene the studio released before that date, so the tab lists only what came out
 since, and shows no progress line. Choosing **Monitor new releases** for a studio Whisparr already lists
-removes none of the scenes it holds. See [A studio](./monitoring.md#a-studio).
+removes none of the scenes it holds. See [A studio](./monitoring#a-studio).
 
 To get the older scenes of a studio that shows nothing under **New releases only**:
 
@@ -174,7 +174,7 @@ scene neither your Whisparr nor your metadata source holds a picture for keeps t
 ## What each card's two buttons do
 
 Every control on this tab that changes Whisparr is unavailable until every
-[setup check](./settings.md#setup-check) passes. It names the check that failed.
+[setup check](./settings#setup-check) passes. It names the check that failed.
 
 **Monitor** registers the scene in Whisparr and marks it wanted. It downloads nothing. Whisparr
 acquires what it wants on its own schedule.
@@ -237,7 +237,7 @@ for the whole list.
 
 The scenes Cove already holds are a separate list, and registering those in Whisparr lives on the
 Whisparr button beside the entity's name. See
-[Add all missing](./monitoring.md#add-all-missing).
+[Add all missing](./monitoring#add-all-missing).
 
 ## Mark the whole list at once
 
@@ -331,7 +331,7 @@ tab names the source your Whisparr uses, and a performer page says "this perform
 | Couldn't read what Whisparr lists for this studio. Try again shortly.                                            | Press **Refresh**.                                                                                                   |
 | Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. Try again shortly. | Press **Refresh**. The cards stay on screen.                                                                         |
 | Cove couldn't check this just now. These are the last values it read.                                            | Press **Refresh**. The cards stay on screen.                                                                         |
-| No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.                      | Connect one. See the [Settings reference](./settings.md).                                                            |
+| No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.                      | Connect one. See the [Settings reference](./settings).                                                               |
 | Set up a StashDB source under Settings → Data Sources & Data → Metadata Servers.                                 | Add the source there.                                                                                                |
 | No StashDB id for this studio. Identify it in Cove first.                                                        | Give the studio an id from the source your Whisparr uses, on its page in Cove. An exact name match is tried as well. |
 | No titles match that search.                                                                                     | Clear the search.                                                                                                    |

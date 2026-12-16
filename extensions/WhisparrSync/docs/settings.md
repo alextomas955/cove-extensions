@@ -52,7 +52,7 @@ instead of failing.
 
 The library write access check runs only on library folders that match a Whisparr root folder. It leaves
 the `.wsync` folder and its `.coveignore` file in place. See
-[What appears in your library folders](./linking.md#what-appears-in-your-library-folders).
+[What appears in your library folders](./linking#what-appears-in-your-library-folders).
 
 ### When the library write access check fails
 
@@ -107,7 +107,7 @@ under each file the reason:
 | No Cove library folder holds this file.                                                        | Add the folder Whisparr imported into as a Cove library folder, with the same folders below it as Whisparr's root folder.                                                               |
 | This name is under more than one of your library folders, so Cove did not choose between them. | Two of your library folders hold a file at this name. Remove the extra copy, or the library folder that sits inside another one.                                                        |
 | Cove found this file and would not take it in.                                                 | Cove's own import refused the file. Cove's log names the reason.                                                                                                                        |
-| Cove couldn't place this file in your library, so it stayed where Whisparr put it.             | See [A file Cove did not put there](./linking.md#a-file-cove-did-not-put-there).                                                                                                        |
+| Cove couldn't place this file in your library, so it stayed where Whisparr put it.             | See [A file Cove did not put there](./linking#a-file-cove-did-not-put-there).                                                                                                           |
 | Whisparr reported this file outside all of its root folders.                                   | In Whisparr, go to **Settings → Media Management**, select **Add Root Folder** and add the folder that holds the file.                                                                  |
 | Cove could not read any root folder from Whisparr when this file arrived.                      | Fix what the **Root folder** row of the setup check reports, then select **Check again**. Whisparr needs at least one root folder. Then run a library scan in Cove to take the file in. |
 | Cove had no library folder to look in when this file arrived.                                  | Add a library folder in Cove's settings, then run a library scan in Cove to take the file in.                                                                                           |
@@ -156,7 +156,7 @@ library, then select **Check again** under **Setup checks**.
 Until a folder has a path, adding a studio, performer or scene whose files are in it is refused
 with _Cove doesn't know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds
 your folders" in Settings → Extensions → Whisparr Sync._ See
-[Link the files you already own](./linking.md) for what Cove builds inside those folders.
+[Link the files you already own](./linking) for what Cove builds inside those folders.
 
 ## Connection
 
@@ -277,7 +277,7 @@ A delivery that lands in one of the folders Cove keeps for Whisparr is given a p
 library first, and it is that place Cove records. Where Cove can find no place for it, the delivery
 is refused and the page says _Cove couldn't place this file in your library, so it stayed where
 Whisparr put it._ The file itself is left untouched where Whisparr put it. See
-[Link the files you already own](./linking.md) for what those folders are.
+[Link the files you already own](./linking) for what those folders are.
 
 A standing note appears while deliveries carry the secret in the address, where proxies and load
 balancers record it. Registering again from the page moves it out of the address, and the note clears
@@ -321,7 +321,7 @@ that ID. Select the skipped figure to open those videos in the **Tagger** view o
 Match them to StashDB there, then count again. The list also shows a video whose StashDB ID is
 stored under a different spelling of the StashDB address, which the count did not skip.
 
-[Link the files you already own](./linking.md#starting-the-run-that-finishes-the-job) says when to
+[Link the files you already own](./linking#starting-the-run-that-finishes-the-job) says when to
 run it again.
 
 ## Options with no control in the page
