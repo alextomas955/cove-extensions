@@ -365,6 +365,13 @@ export const SOURCE_LISTS_NO_SCENES =
 export const SCENES_STILL_ARRIVING =
   "Whisparr is still adding the scenes {provider} lists for {entity}. Refresh in a while.";
 
+/**
+ * An empty list for an entity Whisparr holds and never read the scene list of. The line under the bar
+ * states the two counts and carries the control that asks for the rest.
+ */
+export const FULL_LIST_NOT_READ =
+  "Whisparr has not read in every scene {provider} lists for {entity}, so this tab can't say what you are missing.";
+
 /** An empty list for an entity Whisparr follows for new releases only. */
 export const ONLY_NEW_RELEASES_FOLLOWED =
   "Whisparr follows only new releases for {entity}, so it excludes the older scenes {provider} lists. To get them, select the Whisparr button beside Edit and select Monitor all scenes. Then, in Whisparr, remove those scenes under Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.";
@@ -633,6 +640,27 @@ export function groupThousands(n: number): string {
 export function catalogueStillArriving(listed: number, counted: number): string {
   return `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} so far.`;
 }
+
+/**
+ * What the tab states for an entity Whisparr holds and never read the scene list of, beside the
+ * control that asks for the rest.
+ *
+ * @param listed how many scenes Whisparr lists for the entity
+ * @param counted how many the metadata source counts in the same catalogue
+ */
+export function catalogueNeverRead(listed: number, counted: number): string {
+  return `Whisparr lists ${groupThousands(listed)} of about ${groupThousands(counted)}, because it was never asked for the rest. Listing them monitors and downloads nothing.`;
+}
+
+/** Asks Whisparr to read in the entity's whole scene list. */
+export const LIST_EVERY_SCENE = "List every scene";
+
+/** The same control while the request is in flight. */
+export const ASKING_FOR_EVERY_SCENE = "Asking...";
+
+/** The request did not take, said beside the control that sent it. */
+export const LIST_EVERY_SCENE_DID_NOT_TAKE =
+  "Whisparr did not take the request. Try again shortly.";
 
 /**
  * What the tab states once Whisparr has stopped adding scenes short of the source's count.

@@ -2,7 +2,7 @@
 // A DOM is needed because what is under test is whether the notice reaches the screen, which the
 // pure module cannot show.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
@@ -173,6 +173,50 @@ test("reads the list again on its own, from the instance, while Whisparr is stil
   await advance(15_000);
 
   expect(await screen.findByText(copy.catalogueStillArriving(600, 1205))).toBeDefined();
+});
+
+// Whisparr creates a studio by itself when one of its scenes is added, and never reads in the rest of
+// its list. The count then holds still for as long as the tab is open before the reader asks.
+test("offers to list every scene of a studio Whisparr never read, then follows the list as it grows", async () => {
+  fakeClock();
+  const listing = (instanceCatalogueCount: number) =>
+    missingPage({ instanceCatalogueCount, providerCatalogueCount: 1231 });
+  tabOver(listing(2));
+  let asked = false;
+  onRoute("GET", "entity/studio/7/monitoring", () =>
+    jsonResponse({
+      kind: "studio",
+      present: true,
+      monitored: false,
+      refusal: "none",
+      scope: null,
+      readsCatalogue: asked,
+    }),
+  );
+  onRoute("POST", "entity/studio/7/missing/track", () => {
+    asked = true;
+    return jsonResponse({ outcome: "added" });
+  });
+
+  expect(
+    await screen.findByText(
+      "Whisparr lists 2 of about 1,231, because it was never asked for the rest. Listing them monitors and downloads nothing.",
+    ),
+  ).toBeDefined();
+  expect(
+    screen.getByText(
+      "Whisparr has not read in every scene a source lists for this studio, so this tab can't say what you are missing.",
+    ),
+  ).toBeDefined();
+  await advance(180_000);
+
+  fireEvent.click(screen.getByRole("button", { name: "List every scene" }));
+
+  expect(await screen.findByText(copy.catalogueStillArriving(2, 1231))).toBeDefined();
+  expect(callsTo("POST", "entity/studio/7/missing/track")[0].body).toEqual({ mode: "trackOnly" });
+  onRoute("GET", MISSING, listing(600));
+  await advance(15_000);
+  expect(await screen.findByText(copy.catalogueStillArriving(600, 1231))).toBeDefined();
 });
 
 // One exclusion in Whisparr keeps its list short of the source's count for good, so a count that

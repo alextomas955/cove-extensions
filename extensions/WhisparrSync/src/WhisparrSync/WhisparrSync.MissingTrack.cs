@@ -204,7 +204,8 @@ public sealed partial class WhisparrSync
         };
 
     // Adds the entity so the instance tracks its catalogue, wanting none of it. It is registered at
-    // the root that holds most of its files, as every other add is.
+    // the root that holds most of its files, as every other add is. An entity the instance already
+    // holds is turned into a tracked one where it stands.
     private static async Task<MissingTrackResult>
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
@@ -224,6 +225,29 @@ public sealed partial class WhisparrSync
         if (identity.ForeignId is not { Length: > 0 } foreignId)
         {
             return new MissingTrackResult(MissingTrackOutcome.NoIdentifier);
+        }
+
+        var acting = HeldActingFor(entityKind, target)(foreignId);
+        var held = await ContainedAsync(() => acting.ReadEntity(ct), target, log, ct)
+            .ConfigureAwait(false);
+        if (held is null)
+        {
+            return new MissingTrackResult(MissingTrackOutcome.NotStarted);
+        }
+
+        var answer = MonitoringProjector.Classify(held);
+        switch (answer.Reading)
+        {
+            case MonitoringProjector.EntityReading.Held:
+                var outcome = await TrackHeldEntityAsync(
+                        entityKind, held.Body, target, acting, log, ct)
+                    .ConfigureAwait(false);
+                cache.Forget();
+                return new MissingTrackResult(outcome);
+            case MonitoringProjector.EntityReading.NotHeld:
+                break;
+            default:
+                return new MissingTrackResult(OutcomeOf(RefusalIn(answer)));
         }
 
         var read = await ReadAddDefaultsAsync(
@@ -266,5 +290,57 @@ public sealed partial class WhisparrSync
         // answering that it still holds nothing.
         cache.Forget();
         return new MissingTrackResult(MissingTrackOutcome.Added);
+    }
+
+    // A date gate left on a studio would keep its older scenes out of the list this asks for, so the
+    // gate is removed first. The instance reads a held entity's catalogue unprompted only on its daily
+    // refresh, so it is asked to read it now.
+    private static async Task<MissingTrackOutcome> TrackHeldEntityAsync(
+        WhisparrEntityKind kind,
+        string body,
+        MonitoringTarget target,
+        HeldActing acting,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (MonitoringProjector.ReadsCatalogueIn(body) == true)
+        {
+            return MissingTrackOutcome.Added;
+        }
+
+        if (MonitoringProjector.EntityIdIn(body) is not { } entityId)
+        {
+            return MissingTrackOutcome.Refused;
+        }
+
+        if (acting.SetScope is { } setScope
+            && MonitoringProjector.ScopeIn(kind, monitored: true, body) != MonitorScope.AllScenes)
+        {
+            var widened = await SentAsync(() => setScope(entityId, MonitorScope.AllScenes, ct))
+                .ConfigureAwait(false);
+            if (widened is not MissingTrackOutcome.Added)
+            {
+                return widened;
+            }
+        }
+
+        var tracked = await SentAsync(() => acting.Track(entityId, ct)).ConfigureAwait(false);
+        if (tracked is MissingTrackOutcome.Added)
+        {
+            // Its answer is not read: the instance's daily refresh reads the catalogue anyway.
+            await ContainedAsync(
+                () => target.Instance.RefreshCatalogueAsync(kind, entityId, ct), target, log, ct)
+                .ConfigureAwait(false);
+        }
+
+        return tracked;
+
+        async Task<MissingTrackOutcome> SentAsync(Func<Task<WhisparrResponse>> request)
+            => (await ContainedAsync(request, target, log, ct).ConfigureAwait(false))?.Outcome() switch
+            {
+                null => MissingTrackOutcome.NotStarted,
+                MonitorRefusalKind.None => MissingTrackOutcome.Added,
+                _ => MissingTrackOutcome.Refused,
+            };
     }
 }

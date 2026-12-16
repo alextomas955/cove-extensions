@@ -7,8 +7,14 @@
  * saying so. Whisparr never adds a scene on its Import List Exclusions, so the list can also stay
  * short for good. Neither figure tells the two apart, so a count that stops moving is read as
  * Whisparr having finished.
+ *
+ * An entity Whisparr created by itself, when one of its scenes was added, is never read at all until
+ * something asks for it.
  */
-import type { MonitorScope } from "../wire";
+import type { EntityMonitoringView } from "../wire";
+
+/** What the entity's own monitoring read says about how Whisparr treats its catalogue. */
+export type EntityCatalogueReading = Pick<EntityMonitoringView, "scope" | "readsCatalogue">;
 
 /** How often the tab reads the page again while Whisparr may still be adding scenes. */
 export const ARRIVAL_REREAD_MS = 15_000;
@@ -51,11 +57,12 @@ export interface CatalogueGap {
   /** How many the metadata source counts in the same catalogue. */
   readonly counted: number;
   /**
-   * Whisparr's count stopped moving, so the gap is scenes it will not list rather than scenes still
-   * on their way. Never true at zero: Whisparr excluding every scene is far less likely than an
-   * add that has not started yet.
+   * Why the list is short. `neverRead` is an entity Whisparr was never asked to read the list of.
+   * `stopped` is a count that stopped moving, so the gap is scenes Whisparr will not list. It is
+   * never answered at zero: Whisparr excluding every scene is far less likely than an add that has
+   * not started yet.
    */
-  readonly settled: boolean;
+  readonly cause: "arriving" | "stopped" | "neverRead";
 }
 
 interface CatalogueFigures {
@@ -73,28 +80,30 @@ interface CatalogueFigures {
  * such an entity released before its date, so its list never reaches the source's count.
  *
  * @param view the page's own counts of the whole catalogue, before any subtraction or narrowing
- * @param scope the entity's monitor scope; null where it has none, undefined before it is read
+ * @param entity what the entity's monitoring read answered, or undefined before it has
  * @param watch how the count moved over the reads so far
  */
 export function catalogueGap(
   view: CatalogueFigures,
-  scope: MonitorScope | null | undefined,
+  entity: EntityCatalogueReading | undefined,
   watch: ArrivalWatch | null,
 ): CatalogueGap | null {
   const counted = view.providerCatalogueCount;
-  if (scope === undefined || scope === "futureScenes") return null;
+  if (entity === undefined || entity.scope === "futureScenes") return null;
   if (counted === null || view.instanceCatalogueCount >= counted) return null;
   const listed = view.instanceCatalogueCount;
-  return { listed, counted, settled: listed > 0 && countHasSettled(watch) };
+  if (entity.readsCatalogue === false) return { listed, counted, cause: "neverRead" };
+  return { listed, counted, cause: listed > 0 && countHasSettled(watch) ? "stopped" : "arriving" };
 }
 
 /** Whether the page is worth reading again on its own: a gap is open and the count still moves. */
 export function keepsRereading(
   view: CatalogueFigures,
-  scope: MonitorScope | null | undefined,
+  entity: EntityCatalogueReading | undefined,
   watch: ArrivalWatch | null,
 ): boolean {
-  return catalogueGap(view, scope, watch) !== null && !countHasSettled(watch);
+  const gap = catalogueGap(view, entity, watch);
+  return gap !== null && gap.cause !== "neverRead" && !countHasSettled(watch);
 }
 
 function countHasSettled(watch: ArrivalWatch | null): boolean {

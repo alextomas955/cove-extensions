@@ -455,6 +455,20 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
             Defaults = defaults,
         });
 
+    public Task<WhisparrResponse> TrackHeldStudioAsync(int entityId, CancellationToken ct)
+        => RecordActing(Call(nameof(TrackHeldStudioAsync)) with
+        {
+            Kind = WhisparrEntityKind.Studio,
+            EntityId = entityId,
+        });
+
+    public Task<WhisparrResponse> TrackHeldPerformerAsync(int entityId, CancellationToken ct)
+        => RecordActing(Call(nameof(TrackHeldPerformerAsync)) with
+        {
+            Kind = WhisparrEntityKind.Performer,
+            EntityId = entityId,
+        });
+
     public Task<WhisparrResponse> TrackPerformerCatalogueAsync(
         string foreignId, AddDefaults defaults, CancellationToken ct)
         => RecordActing(Call(nameof(TrackPerformerCatalogueAsync)) with

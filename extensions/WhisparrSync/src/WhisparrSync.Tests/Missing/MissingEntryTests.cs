@@ -168,6 +168,65 @@ public sealed class MissingEntryTests
             acting => acting.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
     }
 
+    // Whisparr creates a studio by itself when one of its scenes is added, and never reads in the rest
+    // of its list. Adding it for its catalogue turns that studio into one whose list is read.
+    [Fact]
+    public async Task AStudioWhisparrCreatedItselfIsTrackedWhereItStandsAndItsListIsAskedFor()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, """{"id":4,"monitored":false,"whisparrMonitorNewItems":true}"""))
+            .Answering(nameof(IWhisparrClient.TrackHeldStudioAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var result = await AddAsync(
+            host, "studio", studioId, JsonContent.Create(new MissingEntryRequest(MissingEntryMode.TrackOnly)));
+
+        Assert.Equal(MissingTrackOutcome.Added, result.Outcome);
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.TrackHeldStudioAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
+            ],
+            host.Client.Acting.Select(call => call.Verb));
+        Assert.All(host.Client.Acting.Skip(1), call => Assert.Equal(4, call.EntityId));
+    }
+
+    // A studio once monitored for new releases keeps its date gate after it is unmonitored, and the
+    // gate would keep every older scene out of the list.
+    [Fact]
+    public async Task ADateGateLeftOnAHeldStudioIsRemovedBeforeItsListIsAskedFor()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, """{"id":4,"monitored":false,"afterDate":"2026-09-03"}"""))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.TrackHeldStudioAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await AddAsync(
+            host, "studio", studioId, JsonContent.Create(new MissingEntryRequest(MissingEntryMode.TrackOnly)));
+
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadStudioAsync),
+                nameof(IWhisparrClient.SetStudioScopeAsync),
+                nameof(IWhisparrClient.TrackHeldStudioAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
+            ],
+            host.Client.Acting.Select(call => call.Verb));
+        Assert.Equal(MonitorScope.AllScenes, host.Client.Acting[1].Scope);
+    }
+
     // The instance first holds no entry, then reads back the studio at the scope the mode added it
     // at, which for All Scenes is one carrying no date gate.
     private static void AnsweringTheAddAt(MonitorHost host, MissingEntryMode mode)

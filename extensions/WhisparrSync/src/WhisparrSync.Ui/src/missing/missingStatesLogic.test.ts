@@ -22,7 +22,7 @@ function situation(over: Partial<MissingGridSituation> = {}): MissingGridSituati
     view: pageOf([], "none"),
     filtersActive: false,
     searchActive: false,
-    scope: "allScenes",
+    entity: { scope: "allScenes", readsCatalogue: true },
     arrival: null,
     ...over,
   };
@@ -76,9 +76,11 @@ describe("every situation the grid cannot show cards in says which one it is", (
     };
 
     expect(deriveGridState(situation({ view: wrongLink }))).toBe("sourceListsNoScenes");
-    expect(deriveGridState(situation({ view: wrongLink, scope: "futureScenes" }))).toBe(
-      "sourceListsNoScenes",
-    );
+    expect(
+      deriveGridState(
+        situation({ view: wrongLink, entity: { scope: "futureScenes", readsCatalogue: true } }),
+      ),
+    ).toBe("sourceListsNoScenes");
   });
 
   it("says only new releases are followed, not that scenes are still arriving, under that scope", () => {
@@ -88,7 +90,12 @@ describe("every situation the grid cannot show cards in says which one it is", (
       providerCatalogueCount: 3806,
     };
 
-    const kind = deriveGridState(situation({ view: excludedBackCatalogue, scope: "futureScenes" }));
+    const kind = deriveGridState(
+      situation({
+        view: excludedBackCatalogue,
+        entity: { scope: "futureScenes", readsCatalogue: true },
+      }),
+    );
 
     expect(kind).toBe("onlyNewReleasesFollowed");
   });

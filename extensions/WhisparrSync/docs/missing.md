@@ -76,10 +76,22 @@ monitored.
 If Cove holds no id for the entity from the metadata source your Whisparr uses, the tab says that
 instead: Whisparr cannot be told which entity it is, so there is nothing to add.
 
+## A studio or performer Whisparr added by itself
+
+Whisparr adds a studio and its performers by itself when one of their scenes is added, for example
+by **Sync library to Whisparr**. It does not read in the rest of their scenes. The line under the
+bar then reads, for example, **Whisparr lists 2 of about 1,231, because it was never asked for the
+rest.**
+
+Select **List every scene** beside that line. Whisparr reads in the whole list, as it does after
+**Add without monitoring**. Nothing is monitored or downloaded. Monitoring the studio or performer
+from the Whisparr button reads in the list too.
+
 ## What the number means
 
 **The number is how many scenes you are missing**: what Whisparr lists for the entity, minus what
-your library already holds. A studio whose scenes you all own reads zero.
+your library already holds. A studio whose scenes you all own reads zero. There is no number when you
+own every scene Whisparr lists but Whisparr was never asked for the whole list.
 
 The range at the left of the bar above the grid, such as `41-80 of 205`, is your position in that
 same set, so the cards on screen and the figure beside them always agree.

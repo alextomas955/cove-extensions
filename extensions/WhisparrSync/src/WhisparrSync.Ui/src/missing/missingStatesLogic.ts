@@ -5,6 +5,7 @@
  */
 import {
   ENTITY_NOT_IN_WHISPARR,
+  FULL_LIST_NOT_READ,
   NOTHING_MISSING,
   NOTHING_WHISPARR_LISTS_IS_MISSING,
   NO_INSTANCE_CONNECTED,
@@ -21,14 +22,15 @@ import {
   WHISPARR_EXCLUSIONS_NOT_READ,
 } from "../common/ui/copy";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MissingPageView, MonitorScope } from "../wire";
-import { catalogueGap, type ArrivalWatch } from "./missingIngestLogic";
+import type { MissingPageView } from "../wire";
+import { catalogueGap, type ArrivalWatch, type EntityCatalogueReading } from "./missingIngestLogic";
 
 export type MissingGridStateKind =
   | "nothingMissing"
   | "nothingWhisparrListsIsMissing"
   | "sourceListsNoScenes"
   | "scenesStillArriving"
+  | "fullListNotRead"
   | "onlyNewReleasesFollowed"
   | "noScenesMatchTheseFilters"
   | "noTitlesMatch"
@@ -94,6 +96,14 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   scenesStillArriving: {
     sentence: SCENES_STILL_ARRIVING,
     refreshIsOffered: true,
+    replacesTheGrid: true,
+    noAnswerIsPossible: false,
+    ...NEITHER_ESCAPE,
+  },
+  // Offers no Refresh, which would answer the same until the line under the bar asks for the rest.
+  fullListNotRead: {
+    sentence: FULL_LIST_NOT_READ,
+    refreshIsOffered: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
@@ -195,8 +205,8 @@ export interface MissingGridSituation {
   readonly view: MissingPageView | null;
   readonly filtersActive: boolean;
   readonly searchActive: boolean;
-  /** The entity's monitor scope; null where it has none, undefined before it is read. */
-  readonly scope: MonitorScope | null | undefined;
+  /** What the entity's monitoring read answered, or undefined before it has. */
+  readonly entity: EntityCatalogueReading | undefined;
   /** How Whisparr's count moved over the reads so far, or null before one landed. */
   readonly arrival: ArrivalWatch | null;
 }
@@ -261,16 +271,21 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
   }
   // Whisparr excludes every scene a new-releases-only entity released before its date, so the list
   // holds only what came out since.
-  if (situation.scope === "futureScenes") {
+  if (situation.entity?.scope === "futureScenes") {
     return "onlyNewReleasesFollowed";
   }
   // Whisparr adds a newly monitored entity's scenes over the following minutes, so an empty list
   // before it catches up says nothing about ownership.
-  const gap = catalogueGap(view, situation.scope, situation.arrival);
-  if (gap !== null) {
-    return gap.settled ? "nothingWhisparrListsIsMissing" : "scenesStillArriving";
+  switch (catalogueGap(view, situation.entity, situation.arrival)?.cause) {
+    case "neverRead":
+      return "fullListNotRead";
+    case "stopped":
+      return "nothingWhisparrListsIsMissing";
+    case "arriving":
+      return "scenesStillArriving";
+    case undefined:
+      return "nothingMissing";
   }
-  return "nothingMissing";
 }
 
 export function describeGridState(kind: MissingGridStateKind): MissingGridState {

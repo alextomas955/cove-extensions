@@ -400,6 +400,24 @@ public interface IWhisparrClient
     Task<WhisparrResponse> TrackPerformerCatalogueAsync(
         string foreignId, AddDefaults defaults, CancellationToken ct);
 
+    /// <summary>
+    /// Turns the studio <paramref name="entityId"/> names, which the instance already holds, into one
+    /// whose catalogue is tracked and wanted by nothing.
+    /// </summary>
+    /// <remarks>
+    /// The instance creates a studio by itself when one of its scenes is added, and reads in no other
+    /// scene of it. Every other field it holds for the studio is left alone, the date gate included,
+    /// and the catalogue is read on the next refresh rather than by this write.
+    /// </remarks>
+    Task<WhisparrResponse> TrackHeldStudioAsync(int entityId, CancellationToken ct);
+
+    /// <summary>
+    /// Turns the performer <paramref name="entityId"/> names, which the instance already holds, into
+    /// one whose catalogue is tracked and wanted by nothing.
+    /// </summary>
+    /// <inheritdoc cref="TrackHeldStudioAsync" path="/remarks"/>
+    Task<WhisparrResponse> TrackHeldPerformerAsync(int entityId, CancellationToken ct);
+
     /// <summary>Sets only the monitored flag on the scene <paramref name="sceneId"/> names.</summary>
     /// <remarks>
     /// Every other field the instance holds for that scene is left unset, and an unset field is not

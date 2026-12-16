@@ -56,6 +56,13 @@ internal static class MonitoringProjector
         => WhisparrPayloadReader.ObjectIn(body) is { } entity
             && WhisparrPayloadReader.Monitored(entity) == true;
 
+    // The instance syncs a catalogue only for an entity whose own monitored flag is set, whatever it
+    // then wants of what arrives. Null where the answer carried no flag.
+    internal static bool? ReadsCatalogueIn(string? body)
+        => WhisparrPayloadReader.ObjectIn(body) is { } entity
+            ? WhisparrPayloadReader.Flag(entity, "monitored")
+            : null;
+
     // The instance-side row id, the only identifier the editor resource takes. It exists only for
     // an entity the instance holds, so a caller refuses on an absent one rather than substituting.
     internal static int? EntityIdIn(string? body)

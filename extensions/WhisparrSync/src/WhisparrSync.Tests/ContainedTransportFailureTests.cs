@@ -125,11 +125,13 @@ public sealed class ContainedTransportFailureTests
         Assert.Null(Assert.Single(host.Log.Entries).Error);
     }
 
-    // The reads an add composes its defaults from, answered so a case reaches the call it is about.
+    // The instance holds no studio yet, and the reads an add composes its defaults from are answered, so a case reaches the call it is about.
     private static BodyRecordingHandler Composed(Func<HttpMethod, string, bool> stopsPartWay)
         => BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
-            (_, path) => path switch
+            (sent, path) => path switch
             {
+                var route when sent == HttpMethod.Get && route.Contains("/studio/", StringComparison.Ordinal)
+                    => (HttpStatusCode.NotFound, ""),
                 var route when route.EndsWith("/qualityprofile", StringComparison.Ordinal)
                     => (HttpStatusCode.OK, """[{"id":4,"name":"Any"}]"""),
                 var route when route.EndsWith("/rootfolder", StringComparison.Ordinal)
