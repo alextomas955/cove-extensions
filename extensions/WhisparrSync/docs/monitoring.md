@@ -8,7 +8,7 @@ Whisparr Sync puts one Whisparr button on a studio page and a performer page in 
 ask the Whisparr instance you connected to start monitoring that studio or performer, to stop, and
 to change how much of its catalogue the monitor covers.
 
-Connect an instance first. See the [Settings reference](./settings.md).
+Connect an instance first. See the [Settings reference](./settings).
 
 ## Where the button is
 
@@ -88,7 +88,7 @@ what you mark wanted is the cost to think about.
 **The same two scopes are reachable from the Missing tab.** On a studio your Whisparr does not hold
 yet, the tab's **Add to Whisparr...** panel offers them beside a row that only lists the catalogue.
 They carry out the same gesture as the rows here, confirmation included. See
-[Browse what you do not own](./missing.md).
+[Browse what you do not own](./missing).
 
 ### A performer
 
@@ -107,7 +107,7 @@ deletes nothing, in Cove or in Whisparr. A studio's date gate is left as it is.
 
 To stop acquisition of a back catalogue you already marked wanted, open the entity's **Missing**
 tab and select **Unmonitor all**. See
-[Mark the whole list at once](./missing.md#mark-the-whole-list-at-once).
+[Mark the whole list at once](./missing#mark-the-whole-list-at-once).
 
 ## Change the scope of a studio
 
@@ -174,14 +174,14 @@ same result line, and the entity page reads Whisparr again.
 
 Cove gives each file you already own a second name in a folder it keeps for that entry, inside your
 own library folders, and tells Whisparr the entry lives there. Nothing is copied, nothing of yours
-is renamed, and none of your files move. [Link the files you already own](./linking.md) has what
+is renamed, and none of your files move. [Link the files you already own](./linking) has what
 appears in those folders and what Whisparr's own file list shows afterwards.
 
 It hands over only the scenes Whisparr already holds, and never adds one, so the scope you chose
 stays in force. Cove finds each scene by its identifier in the metadata source Whisparr uses, moves
 Whisparr's entry into that scene's folder, and records the files there against that entry. While
 Whisparr is still reading the entity's catalogue, the run waits for that read to finish first.
-[What a run tells you](./linking.md#what-a-run-tells-you) has the lines a run states when it waits
+[What a run tells you](./linking#what-a-run-tells-you) has the lines a run states when it waits
 or leaves files out.
 
 **It runs by itself when you turn monitoring on**, so turning monitoring on is one press and no
@@ -192,7 +192,7 @@ The work runs in the background. Its progress and its result appear in Cove's jo
 runs, the menu says it started, and when it ends, the menu shows the result line. Whisparr is asked
 to take the files in one scene at a time.
 
-Before anything is sent, the run checks the [setup](./settings.md#setup-check) again, because
+Before anything is sent, the run checks the [setup](./settings#setup-check) again, because
 Whisparr's settings can change after you press the item. If a check fails, nothing is sent, and the
 run's line in Cove's job list names the check that failed. Over a selection that line does not
 appear, for the reason [Monitor a whole selection](#monitor-a-whole-selection) gives.
@@ -222,7 +222,7 @@ Cove decides the reason in this order and shows one reason, not several.
 
 | What you see                                                                                                                         | What it means                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A sentence naming a setup check that failed.                                                                                         | A [setup check](./settings.md#setup-check) on the Whisparr Sync settings tab fails. The checklist there says what to change.                                                                              |
+| A sentence naming a setup check that failed.                                                                                         | A [setup check](./settings#setup-check) on the Whisparr Sync settings tab fails. The checklist there says what to change.                                                                                 |
 | No Whisparr instance is connected.                                                                                                   | Nothing is configured. Connect an instance on the Whisparr Sync settings tab.                                                                                                                             |
 | Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.         | Your Whisparr looks entities up by one metadata source, StashDB or ThePornDB, and the message names it. Cove holds no link from that source for this entity. A link from the other source does not count. |
 | This studio has more than one StashDB link, naming different studios. Keep the right one and remove the others, on its page in Cove. | Cove holds two links from the source your Whisparr uses naming different entities, so neither can be chosen. The message names the source.                                                                |
@@ -290,12 +290,12 @@ This applies to monitoring, unmonitoring and changing a scope as much as to the 
 choose in Whisparr. So which link an entity needs depends on the source your Whisparr uses. Studio
 and performer pages already show the entity's link chips, so you can see there which links Cove
 holds. If you run your own metadata provider address, set it under **Metadata provider endpoints**
-in the [Settings reference](./settings.md).
+in the [Settings reference](./settings).
 
 ## Monitor a whole selection
 
 Select studios or performers in Cove's own lists, then press **Whisparr** in the
-selection bar. Its rows are unavailable until every [setup check](./settings.md#setup-check)
+selection bar. Its rows are unavailable until every [setup check](./settings#setup-check)
 passes.
 
 A small popover opens, headed by the Whisparr mark, the product's name and how many entities you
@@ -330,7 +330,7 @@ and for a studio, at the scope you chose. An accepted request that left the enti
 a studio at another scope, counts as failed.
 
 **Monitoring a selection also links the files Cove already holds**, for every entity in it. Before
-it links, Cove checks the [setup](./settings.md#setup-check) again, once for the whole run, and
+it links, Cove checks the [setup](./settings#setup-check) again, once for the whole run, and
 links nothing if a check fails. The monitoring already applied stays. Cove monitors every entity in the
 selection first, then links them one at a time. Linking an entity waits, as Reflect owned does,
 while Whisparr is still reading its catalogue. Every entity is already in Whisparr by then, so

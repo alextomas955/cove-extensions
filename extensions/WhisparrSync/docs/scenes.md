@@ -9,7 +9,7 @@ holds for that one scene and gives you four controls over it. A second surface, 
 the videos selection bar, applies one of six actions to every scene you selected.
 
 Connect an instance first. See the
-[Settings reference](./settings.md).
+[Settings reference](./settings).
 
 ## Where the tab is
 
@@ -51,7 +51,7 @@ When the scene read succeeds and the profile read does not, the tab keeps the fa
 and says the read did not complete.
 
 The **Download** row uses Whisparr's own queue words, such as **Queued**, **Downloading 45%** or
-**Waiting to import**. The [Missing tab](./missing.md#what-each-card-says) lists every one. A
+**Waiting to import**. The [Missing tab](./missing#what-each-card-says) lists every one. A
 scene that is not in the queue draws no Download row. When the queue read does not finish, the tab
 also draws no Download row and says nothing about it, because the other facts are still correct.
 
@@ -75,7 +75,7 @@ To link it:
 3. When the run ends, the tab reads the scene again. The warning is gone once Whisparr has imported
    the file. Whisparr imports on its own schedule, so open the tab again later if it is still there.
 
-The run links this one scene the way [Reflect owned](./linking.md) links each scene of a studio or
+The run links this one scene the way [Reflect owned](./linking) links each scene of a studio or
 performer. It never adds the scene to Whisparr and downloads nothing. Cove's job list names it
 **[Whisparr Sync] Link my file, one scene**. When the run cannot link the file, its line says why,
 in the same words a Reflect owned run uses.
@@ -145,15 +145,15 @@ list the row reads the title the video has in Cove. A video with no title in Cov
 A control that cannot act is disabled and carries its own reason. Hover it, or read it with a screen
 reader, and the reason is the second half of the control's name. Cove gives one reason, not several.
 
-| What you read                                                                                                   | When                                                                      |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| A sentence naming a setup check that failed.                                                                    | On all four, until every [setup check](./settings.md#setup-check) passes. |
-| Whisparr already holds this scene.                                                                              | On Add, once your Whisparr holds the scene.                               |
-| Add this to Whisparr before monitoring it.                                                                      | On Monitor, while your Whisparr has no entry.                             |
-| Add this to Whisparr before searching for it.                                                                   | On Search now, while your Whisparr has no entry.                          |
-| This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene.                     |
-| Couldn't read this from Whisparr.                                                                               | On all four, while the state is unknown.                                  |
-| Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.                           |
+| What you read                                                                                                   | When                                                                   |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| A sentence naming a setup check that failed.                                                                    | On all four, until every [setup check](./settings#setup-check) passes. |
+| Whisparr already holds this scene.                                                                              | On Add, once your Whisparr holds the scene.                            |
+| Add this to Whisparr before monitoring it.                                                                      | On Monitor, while your Whisparr has no entry.                          |
+| Add this to Whisparr before searching for it.                                                                   | On Search now, while your Whisparr has no entry.                       |
+| This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first. | On Add, Monitor and Search now, on an excluded scene.                  |
+| Couldn't read this from Whisparr.                                                                               | On all four, while the state is unknown.                               |
+| Waiting for Whisparr to answer the last thing you asked for.                                                    | On all four, while any one press is on its way.                        |
 
 A press that fails states its reason beneath the controls. The controls return to pressable, so you
 can fix the instance and press again. After a refused Add, Add stays unavailable with the same reason
@@ -194,7 +194,7 @@ qualities to become a name.
 ## Act on a selection of scenes
 
 Select scenes in Cove's videos list, then press **Whisparr** in the selection bar. Its rows are
-unavailable until every [setup check](./settings.md#setup-check) passes.
+unavailable until every [setup check](./settings#setup-check) passes.
 
 A small popover opens, headed by the Whisparr mark, the product's name and how many scenes you
 selected. It offers six rows, each drawing a glyph and its own name, in one fixed order that never

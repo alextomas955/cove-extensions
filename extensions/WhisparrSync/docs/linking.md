@@ -20,7 +20,7 @@ library run also registers the scenes Whisparr does not hold yet.
 ## Pass the setup check first
 
 **Reflect owned**, turning monitoring on and a library run are unavailable while a check in the
-[setup check](./settings.md#setup-check) fails. The checklist is at the top of the **Whisparr Sync**
+[setup check](./settings#setup-check) fails. The checklist is at the top of the **Whisparr Sync**
 settings tab. Three of its checks govern linking:
 
 - **File renaming**: Whisparr's **Rename Movies** and **Rename Scenes** must be off. With renaming
@@ -83,7 +83,7 @@ library. It is still where Whisparr put it. Cove never removes it, however long 
 never removes anything else it did not write. Move it into your library yourself, and Cove's next
 scan will pick it up. The **Whisparr Sync** settings tab reports these too, as _Cove couldn't
 place this file in your library, so it stayed where Whisparr put it._ See
-[Files that did not reach your library](./settings.md#files-that-did-not-reach-your-library).
+[Files that did not reach your library](./settings#files-that-did-not-reach-your-library).
 
 ## What a run tells you
 
@@ -133,7 +133,7 @@ outstanding. Count again later and run again.
 **A file you add to Cove later is not linked until a run reaches it.** Cove does not link after its
 own scan. Until a run does, Whisparr lists that scene as missing, and a monitored missing scene
 downloads again. A scene's **Whisparr** tab warns about this and offers **Link my file**, which links
-that one scene. See [Control one scene](./scenes.md#when-whisparr-has-no-file-for-a-scene-cove-has).
+that one scene. See [Control one scene](./scenes#when-whisparr-has-no-file-for-a-scene-cove-has).
 
 ## Where it stops short
 
