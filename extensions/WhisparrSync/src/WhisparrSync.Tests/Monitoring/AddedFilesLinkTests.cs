@@ -116,7 +116,7 @@ public sealed class AddedFilesLinkTests
                 + "stopped. The run after the next scan tries their files again.",
             line);
         Assert.Equal(
-            new LinkAfterScanMark(Mark, 0, FailedRuns: 1),
+            new LinkAfterScanMark { AddedAtUtc = Mark, FailedRuns = 1 },
             (await host.Options.LoadAsync(TestCt)).LinkAfterScan);
     }
 
@@ -143,7 +143,7 @@ public sealed class AddedFilesLinkTests
         await RunAsync(host);
         await RerunAsync(host);
         Assert.Equal(
-            new LinkAfterScanMark(Mark, 0, FailedRuns: 2),
+            new LinkAfterScanMark { AddedAtUtc = Mark, FailedRuns = 2 },
             (await host.Options.LoadAsync(TestCt)).LinkAfterScan);
 
         var third = await RerunAsync(host);
@@ -191,7 +191,7 @@ public sealed class AddedFilesLinkTests
 
     private static async Task MarkAsync(MonitorHost host, DateTimeOffset mark)
         => await host.Options.SaveAsync(
-            await host.Options.LoadAsync(TestCt) with { LinkAfterScan = new(mark, 0) },
+            await host.Options.LoadAsync(TestCt) with { LinkAfterScan = new() { AddedAtUtc = mark } },
             TestCt);
 
     private static Task ScanAsync(MonitorHost host)

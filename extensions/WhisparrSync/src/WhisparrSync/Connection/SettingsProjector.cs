@@ -55,7 +55,7 @@ public static class SettingsProjector
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
             LinkAfterScan = request.LinkAfterScan switch
             {
-                true => stored.LinkAfterScan ?? new LinkAfterScanMark(now, int.MaxValue),
+                true => stored.LinkAfterScan ?? new LinkAfterScanMark { AddedAtUtc = now, FileId = int.MaxValue },
                 false => null,
                 null => stored.LinkAfterScan,
             },
