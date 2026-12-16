@@ -27,9 +27,9 @@ settings tab. Three of its checks govern linking:
 
 - **File renaming**: Whisparr's **Rename Movies** and **Rename Scenes** must be off. With renaming
   on, Whisparr moves what it takes in out of the folder Cove made for it.
-- **Hard link**: Whisparr's **Use Hardlinks instead of Copy** must be on. With it off, Whisparr
+- **Hard links**: Whisparr's **Use Hardlinks instead of Copy** must be on. With it off, Whisparr
   copies every file in full and your library uses twice the disk.
-- **Library write**: Cove must be able to write in each library folder that matches a Whisparr root
+- **Library write access**: Cove must be able to write in each library folder that matches a Whisparr root
   folder, and give a file a second name there.
 
 A run checks the setup again when it starts. If a check fails then, the run sends nothing to
@@ -120,9 +120,9 @@ To link new files as Cove finds them:
 2. In **Sync your library to Whisparr**, turn on **Link new files after each Cove scan**.
 3. Select **Save changes** in the bar at the foot of the page.
 
-After each Cove library scan that added files, Cove now starts a background job named **Link the
-files a Cove scan added**. It links each new file the way **Link my file** links one scene. Follow
-it with the **Jobs** button in Cove's top bar.
+After each Cove library scan that added files, Cove now starts a background job named
+**[Whisparr Sync] Link the files a Cove scan added**. It links each new file the way **Link my
+file** links one scene. Follow it with the **Jobs** button in Cove's top bar.
 
 - The job links only files Cove adds after you save the setting. Sync the library once for the files
   you already had.
