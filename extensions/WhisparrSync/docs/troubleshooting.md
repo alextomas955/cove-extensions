@@ -50,6 +50,8 @@ While a check fails, every action that changes Whisparr is unavailable. The chec
 of the settings tab, and each failed row says what is wrong. After you change something, select
 **Check again**.
 
+![The Setup checks section at the top of the settings tab, with one row per check and the Check again button.](./img/setup-checks.jpg)
+
 | Check                | How to fix a failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Whisparr connection  | Under **Connection**, enter the address and the key, then select **Save changes**. [Test connection fails](#test-connection-fails) explains each answer.                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -355,6 +357,8 @@ studio is not a parent studio, check its id on its page in Cove and correct it. 
 The tab always says which of these it is in. Only the first five clear on a **Refresh**; the rest
 need something changed. The sentences below are as a studio page that uses StashDB shows them. The
 tab names the source your Whisparr uses, and a performer page says "this performer".
+
+![The Missing tab showing a message in place of scenes: Whisparr does not have this studio yet.](./img/missing-not-in-whisparr.jpg)
 
 | What you see                                                                                                     | What to do                                                                                                              |
 | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |

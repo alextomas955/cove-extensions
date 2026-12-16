@@ -63,7 +63,7 @@ and disk. It says that older scenes rarely appear in your indexers' RSS feeds, s
 undo it. Cancel and nothing is sent.
 
 After **Add without monitoring** you monitor what you choose, one scene at a time or as a selection. The two
-monitor rows do the same thing as the Whisparr button beside the entity's name; see
+monitor rows do the same thing as the Whisparr button beside **Edit**; see
 [Monitor a studio or a performer](./monitoring.md).
 
 After **Add without monitoring**, that Whisparr button reads _in Whisparr, not monitored_, because
@@ -223,7 +223,7 @@ There is no select-everything-that-matches gesture. Use **Monitor all** or **Unm
 for the whole list.
 
 The scenes Cove already holds are a separate list, and registering those in Whisparr lives on the
-Whisparr button beside the entity's name. See
+Whisparr button beside **Edit**. See
 [Add all missing](./monitoring.md#add-all-missing).
 
 ## Mark the whole list at once

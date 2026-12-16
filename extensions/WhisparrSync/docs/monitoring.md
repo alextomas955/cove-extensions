@@ -13,8 +13,7 @@ Connect an instance and pass the setup checks first. See the [Quick start](./qui
 ## Monitor a studio
 
 1. Open the studio's page in Cove.
-2. In the row of buttons beside the studio's name, select the Whisparr button. It is the first
-   button in the row and carries Whisparr's mark.
+2. In the row of buttons beside **Edit**, select the Whisparr button. It carries Whisparr's mark.
 3. Select **Monitor new releases** or **Monitor all scenes**.
 4. If you chose **Monitor all scenes**, read the confirmation, then select **Monitor all scenes**.
 
@@ -56,7 +55,7 @@ your Whisparr does not hold yet. See [Browse what you do not own](./missing).
 ## Monitor a performer
 
 1. Open the performer's page in Cove.
-2. Beside the performer's name, select the Whisparr button.
+2. In the row of buttons beside **Edit**, select the Whisparr button.
 3. Select **Monitor**.
 4. Read the confirmation, then select **Monitor**.
 
