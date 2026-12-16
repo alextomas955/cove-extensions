@@ -76,8 +76,10 @@ To link it:
 2. Read the line beneath it. It says _Started. Its progress is in Cove's job list._ while the run
    goes, then the run's own result, such as _1 given a folder of their own, 1 linked, 1 recorded by
    Whisparr, 0 refused._
-3. When the run ends, the tab reads the scene again. The warning is gone once Whisparr has imported
-   the file. Whisparr imports on its own schedule, so open the tab again later if it is still there.
+3. When the run ends, Whisparr imports the file on its own schedule. The tab reads the scene again
+   every two seconds for two minutes, and the warning and the button go away once Whisparr has the
+   file. The result line stays. If the warning is still there after two minutes, open the tab again
+   later.
 
 The run links this one scene the way [Reflect owned](./linking.md) links each scene of a studio or
 performer. It never adds the scene to Whisparr and downloads nothing. Cove's job list names it by
