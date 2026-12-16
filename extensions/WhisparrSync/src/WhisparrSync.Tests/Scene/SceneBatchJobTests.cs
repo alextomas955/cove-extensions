@@ -220,6 +220,38 @@ public sealed class SceneBatchJobTests
             progress.Units);
     }
 
+    // A scene the list already names is already in the state asked for, so no second exclusion is
+    // sent for it and it is counted apart from an applied one.
+    [Fact]
+    public async Task ExcludingSendsOnlyTheUnlistedSceneAndCountsAListedOneAsAlreadySo()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AddSceneExclusionAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var excluded = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        var notExcluded = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, HiddenSceneId);
+        host.Client.Excluded[SceneId] = 57;
+
+        await EnqueueAsync(host, "exclude", excluded, notExcluded);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        var sent = Assert.Single(host.Client.Acting);
+        Assert.Equal(nameof(IWhisparrClient.AddSceneExclusionAsync), sent.Verb);
+        Assert.Equal(HiddenSceneId, sent.ForeignId);
+        Assert.Equal("1 applied, 1 already so, 0 refused.", progress.Summaries[^1]);
+        Assert.Equal(
+            new ReportedUnit(
+                excluded.ToString(CultureInfo.InvariantCulture),
+                JobUnitOutcome.Skipped,
+                nameof(SceneRefusalKind.SceneIsAlreadyExcluded),
+                Disposed: true),
+            Assert.Single(
+                progress.Units,
+                unit => unit.UnitId == excluded.ToString(CultureInfo.InvariantCulture)));
+    }
+
     // The removing route names the exclusion row's own identifier, not the scene's. A scene the list
     // does not name is already in the state asked for, so it is counted apart from a refusal.
     [Fact]

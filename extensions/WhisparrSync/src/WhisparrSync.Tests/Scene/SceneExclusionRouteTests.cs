@@ -26,7 +26,7 @@ public sealed class SceneExclusionRouteTests
         """;
 
     [Fact]
-    public async Task ExcludingASceneTheListAlreadyNamesIsTakenAndSendsNothing()
+    public async Task ExcludingASceneTheListAlreadyNamesAnswersAlreadyExcludedAndSendsNothing()
     {
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
@@ -34,7 +34,7 @@ public sealed class SceneExclusionRouteTests
 
         var result = await host.SceneActionAsync(coveId, Exclude);
 
-        Assert.Equal(SceneRefusalKind.None, result.Refusal);
+        Assert.Equal(SceneRefusalKind.SceneIsAlreadyExcluded, result.Refusal);
         Assert.False(result.SearchIsWithWhisparr);
         Assert.Equal([SceneId], host.Client.ExclusionLookups);
         Assert.Empty(host.Client.Acting);

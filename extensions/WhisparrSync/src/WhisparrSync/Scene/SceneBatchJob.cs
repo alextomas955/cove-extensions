@@ -119,14 +119,15 @@ public static class SceneBatchJob
 
     // Every member is named, so a refusal kind added without an arm throws rather than arriving
     // under whichever count a fallthrough chose.
-    // Two outcomes are neither applied nor refused: an add the instance already holds, and a remove
-    // exclusion the list does not name. An instance holding no entry, one it is not monitoring, or
-    // one it excludes, is refused: the verb was not applied.
+    // Three outcomes are neither applied nor refused: an add the instance already holds, an exclude
+    // the list already names, and a remove exclusion the list does not name. An instance holding no
+    // entry, one it is not monitoring, or one it excludes, is refused: the verb was not applied.
     private static SceneBatchTally TallyFor(SceneRefusalKind refusal)
         => refusal switch
         {
             SceneRefusalKind.None => SceneBatchTally.Applied,
             SceneRefusalKind.WhisparrAlreadyHoldsThisScene
+                or SceneRefusalKind.SceneIsAlreadyExcluded
                 or SceneRefusalKind.SceneIsNotExcluded => SceneBatchTally.AlreadyInThatState,
             SceneRefusalKind.NoInstanceConnected
                 or SceneRefusalKind.CallerMayNotReachThisScene
@@ -163,6 +164,7 @@ public static class SceneBatchJob
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
                 or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
                 or SceneRefusalKind.SceneIsExcluded
+                or SceneRefusalKind.SceneIsAlreadyExcluded
                 or SceneRefusalKind.SceneIsNotExcluded => JobUnitOutcome.Skipped,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),

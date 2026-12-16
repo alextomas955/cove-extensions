@@ -229,8 +229,9 @@ ends, then shows the scene's new state. The job list names the row
 you chose and how many scenes you selected, such as **[Whisparr Sync] Search now, 3 selected**.
 
 When the run ends, the entry's line counts the selection, such as _1 applied, 1 already so, 0
-refused._ Two cases count as already so. For Add, it is a scene your Whisparr already holds. For
-Remove exclusion, it is a scene not on its exclusion list.
+refused._ Three cases count as already so. For Add, it is a scene your Whisparr already holds. For
+Exclude, it is a scene already on its exclusion list, and nothing is sent for it. For Remove
+exclusion, it is a scene not on that list.
 
 The entry also counts every scene in the selection by outcome:
 
@@ -239,8 +240,8 @@ The entry also counts every scene in the selection by outcome:
 - **Skipped** is a scene passed over for a stated reason: no instance connected, a scene your Cove
   account cannot see, no usable link, your Whisparr offering no quality profile or no library root, a
   scene it already holds, a scene it has no entry for, a scene it is not monitoring, a scene on its
-  exclusion list (for Add, Monitor and Search now), or a scene not on that list (for Remove
-  exclusion).
+  exclusion list (for Add, Monitor, Search now and Exclude), or a scene not on that list (for
+  Remove exclusion).
 
 Nothing is sent to Whisparr for a scene your Cove account cannot see.
 

@@ -152,8 +152,7 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false));
     }
 
-    // A scene the list already names is answered as taken rather than refused, because one control
-    // carries both labels and the label a reader sees has to agree with the instance.
+    // A scene the list already names is in the state asked for, so nothing is sent.
     // Governs what a later catalogue addition takes and retracts nothing already downloaded.
     internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         ExcludeSceneAsync(
@@ -197,7 +196,7 @@ public sealed partial class WhisparrSync
 
         if (ground.Held.ExclusionId is not null)
         {
-            return Took();
+            return ActionRefused(SceneRefusalKind.SceneIsAlreadyExcluded);
         }
 
         var title = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false);
