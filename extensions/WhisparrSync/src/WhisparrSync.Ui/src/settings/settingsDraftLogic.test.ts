@@ -20,6 +20,7 @@ const STORED: WhisparrSyncSettingsView = {
   },
   upgradeBehavior: "add",
   webAddress: "",
+  linkAfterScan: false,
 };
 
 const SAVED_DRAFT = draftFor(STORED);
@@ -53,6 +54,15 @@ describe("which members of a draft are unsaved", () => {
     expect(unsavedFields(STORED, { ...SAVED_DRAFT, upgradeBehavior: "replace" })).toEqual([
       "upgradeBehavior",
     ]);
+  });
+
+  it("is linking after a scan for a choice other than the stored one", () => {
+    expect(unsavedFields(STORED, { ...SAVED_DRAFT, linkAfterScan: true })).toEqual([
+      "linkAfterScan",
+    ]);
+    expect(unsavedSummary(["linkAfterScan"])).toBe(
+      "Linking new files after a scan is not saved yet.",
+    );
   });
 
   it("is not the replacement behaviour before the settings have said what is stored", () => {
@@ -149,12 +159,20 @@ describe("what one save writes", () => {
       connection: null,
       upgradeBehavior: null,
       webAddress: "http://localhost:6969",
+      linkAfterScan: null,
     });
     expect(unsavedSummary(unsavedFields(STORED, draft))).toContain("Whisparr web address");
   });
 
   it("leaves the web address alone while it is not unsaved", () => {
     expect(writeRequestFor(STORED, { ...SAVED_DRAFT, apiKey: "typed" }).webAddress).toBeNull();
+  });
+
+  it("writes linking after a scan only while it is unsaved", () => {
+    expect(writeRequestFor(STORED, { ...SAVED_DRAFT, linkAfterScan: true }).linkAfterScan).toBe(
+      true,
+    );
+    expect(writeRequestFor(STORED, { ...SAVED_DRAFT, apiKey: "typed" }).linkAfterScan).toBeNull();
   });
 
   it("leaves the replacement behaviour alone while it is not unsaved", () => {
@@ -194,7 +212,13 @@ describe("whether Test asks about the stored connection", () => {
 });
 
 describe("the draft the form shows", () => {
-  const typed = { address: "http://half-typed", apiKey: "", keyCleared: false, webAddress: "" };
+  const typed = {
+    address: "http://half-typed",
+    apiKey: "",
+    keyCleared: false,
+    webAddress: "",
+    linkAfterScan: null,
+  };
 
   it("is the stored values when nothing has been entered", () => {
     expect(shownDraft(null, STORED).address).toBe("http://whisparr:6969");
@@ -214,6 +238,12 @@ describe("the draft the form shows", () => {
     const stored = { ...STORED, upgradeBehavior: "replace" as const };
 
     expect(shownDraft({ ...typed, upgradeBehavior: null }, stored).upgradeBehavior).toBe("replace");
+  });
+
+  it("takes the stored choice to link after a scan when the edit has none", () => {
+    const stored = { ...STORED, linkAfterScan: true };
+
+    expect(shownDraft({ ...typed, upgradeBehavior: null }, stored).linkAfterScan).toBe(true);
   });
 
   it("keeps a replacement behaviour once one has been chosen", () => {

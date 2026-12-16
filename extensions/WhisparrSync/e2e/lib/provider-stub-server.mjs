@@ -39,6 +39,12 @@ function answer(body) {
   if (query.includes("MissingPage")) {
     return { queryScenes: { count: PAGE.count, scenes: scenesFor(page) } };
   }
+  // Cove's own query, which its Tagger sends for the scene a reader chose. Cove requires the lists
+  // the captured page was not asked for.
+  if (query.includes("FindVideoByID")) {
+    const scene = PAGE.scenes.find((held) => held.id === body.variables.id);
+    return { findVideo: { urls: [], fingerprints: [], ...scene } };
+  }
   // A query this stub was given no answer for. An empty object is what the real service returns for
   // a collection it holds nothing in, and it is what keeps a caller from reading a stub gap as data.
   return {};
@@ -50,7 +56,9 @@ createServer((request, response) => {
   request.on("end", () => {
     let body;
     try {
-      body = JSON.parse(raw || "{}");
+      // Cove itself spells the members Query and Variables, which the real service accepts.
+      const { Query, Variables, ...sent } = JSON.parse(raw || "{}");
+      body = { query: Query, variables: Variables, ...sent };
     } catch {
       body = null;
     }

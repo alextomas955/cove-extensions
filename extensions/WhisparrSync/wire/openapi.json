@@ -5077,6 +5077,12 @@
               "null",
               "string"
             ]
+          },
+          "linkAfterScan": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -5084,7 +5090,8 @@
         "required": [
           "connection",
           "upgradeBehavior",
-          "webAddress"
+          "webAddress",
+          "linkAfterScan"
         ],
         "type": "object",
         "properties": {
@@ -5096,6 +5103,9 @@
           },
           "webAddress": {
             "type": "string"
+          },
+          "linkAfterScan": {
+            "type": "boolean"
           }
         }
       }

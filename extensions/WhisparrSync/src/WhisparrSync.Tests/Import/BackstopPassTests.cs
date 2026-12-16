@@ -716,7 +716,7 @@ public sealed class BackstopPassTests
                         Now,
                         writeCt);
                 },
-                stored => SettingsProjector.Apply(stored, save, before),
+                stored => SettingsProjector.Apply(stored, save, before, Now),
                 ct);
         }
     }

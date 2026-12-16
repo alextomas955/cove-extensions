@@ -15,6 +15,7 @@ import type {
 import {
   FIELD_NAME_ADDRESS,
   FIELD_NAME_API_KEY,
+  FIELD_NAME_LINK_AFTER_SCAN,
   FIELD_NAME_UPGRADE_BEHAVIOR,
   FIELD_NAME_WEB_ADDRESS,
   unsavedFieldsSentence,
@@ -32,19 +33,29 @@ export interface SettingsDraft {
   readonly webAddress: string;
   /** Null until the settings read answers, which is not a choice anyone made. */
   readonly upgradeBehavior: UpgradeBehavior | null;
+  /** Null until the settings read answers, for the same reason. */
+  readonly linkAfterScan: boolean | null;
 }
 
 /** A draft member that differs from what is stored. */
-export type UnsavedField = "address" | "apiKey" | "webAddress" | "upgradeBehavior";
+export type UnsavedField =
+  "address" | "apiKey" | "webAddress" | "upgradeBehavior" | "linkAfterScan";
 
 /** In the order the page draws the controls that hold them. */
-const FIELD_ORDER: readonly UnsavedField[] = ["address", "apiKey", "webAddress", "upgradeBehavior"];
+const FIELD_ORDER: readonly UnsavedField[] = [
+  "address",
+  "apiKey",
+  "webAddress",
+  "upgradeBehavior",
+  "linkAfterScan",
+];
 
 const FIELD_NAMES: Record<UnsavedField, string> = {
   address: FIELD_NAME_ADDRESS,
   apiKey: FIELD_NAME_API_KEY,
   webAddress: FIELD_NAME_WEB_ADDRESS,
   upgradeBehavior: FIELD_NAME_UPGRADE_BEHAVIOR,
+  linkAfterScan: FIELD_NAME_LINK_AFTER_SCAN,
 };
 
 /** The draft the stored values seed. */
@@ -55,6 +66,7 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
     keyCleared: false,
     webAddress: view.webAddress,
     upgradeBehavior: view.upgradeBehavior,
+    linkAfterScan: view.linkAfterScan,
   };
 }
 
@@ -65,13 +77,15 @@ const EMPTY_DRAFT: SettingsDraft = {
   keyCleared: false,
   webAddress: "",
   upgradeBehavior: null,
+  linkAfterScan: null,
 };
 
 /**
  * The draft the form shows: the edit when there is one, else what is stored, else an empty form.
  *
- * An edit made before the stored values arrived still takes the stored replacement behaviour. Null
- * there means not read yet, not chosen, and the control stays disabled while it is null.
+ * An edit made before the stored values arrived still takes the stored replacement behaviour and
+ * linking choice. Null there means not read yet, not chosen, and the control stays disabled while
+ * it is null.
  */
 export function shownDraft(
   edit: SettingsDraft | null,
@@ -80,9 +94,14 @@ export function shownDraft(
   if (edit === null) {
     return view === null ? EMPTY_DRAFT : draftFor(view);
   }
-  return edit.upgradeBehavior === null && view !== null
-    ? { ...edit, upgradeBehavior: view.upgradeBehavior }
-    : edit;
+  if (view === null) {
+    return edit;
+  }
+  return {
+    ...edit,
+    upgradeBehavior: edit.upgradeBehavior ?? view.upgradeBehavior,
+    linkAfterScan: edit.linkAfterScan ?? view.linkAfterScan,
+  };
 }
 
 /**
@@ -103,6 +122,7 @@ export function unsavedFields(
     webAddress: isAddressEdit(view.webAddress, draft.webAddress),
     upgradeBehavior:
       draft.upgradeBehavior !== null && draft.upgradeBehavior !== view.upgradeBehavior,
+    linkAfterScan: draft.linkAfterScan !== null && draft.linkAfterScan !== view.linkAfterScan,
   };
   return FIELD_ORDER.filter((field) => differs[field]);
 }
@@ -137,6 +157,7 @@ export function writeRequestFor(
     connection,
     upgradeBehavior: unsaved.includes("upgradeBehavior") ? draft.upgradeBehavior : null,
     webAddress: unsaved.includes("webAddress") ? draft.webAddress : null,
+    linkAfterScan: unsaved.includes("linkAfterScan") ? draft.linkAfterScan : null,
   };
 }
 

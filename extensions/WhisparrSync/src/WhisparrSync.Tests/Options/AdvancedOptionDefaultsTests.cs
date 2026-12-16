@@ -100,8 +100,8 @@ public sealed class AdvancedOptionDefaultsTests
             },
         };
 
-        AssertTheyMatch(defaults, SettingsProjector.Apply(defaults, save, null));
-        AssertTheyMatch(configured, SettingsProjector.Apply(configured, save, null));
+        AssertTheyMatch(defaults, SettingsProjector.Apply(defaults, save, null, DateTimeOffset.UnixEpoch));
+        AssertTheyMatch(configured, SettingsProjector.Apply(configured, save, null, DateTimeOffset.UnixEpoch));
     }
 
     public static TheoryData<WhisparrSyncSettingsSaveRequest> SavesThePageCanSubmit()

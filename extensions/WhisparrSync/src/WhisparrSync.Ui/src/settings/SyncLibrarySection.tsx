@@ -20,6 +20,8 @@ import {
   SYNC_COUNTS_AGAIN_WHEN_IT_ENDS,
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_LIBRARY,
+  SYNC_LINK_AFTER_SCAN,
+  SYNC_LINK_AFTER_SCAN_HELPER,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NO_FILE_RECORDED,
   SYNC_NOTHING_COUNTED_YET,
@@ -73,6 +75,9 @@ export interface SyncLibrarySectionProps {
   monitorAlso: boolean;
   onMonitorAlso: (checked: boolean) => void;
   onSync: () => void;
+  /** The stored choice to link what each Cove scan adds, null until the settings have arrived. */
+  linkAfterScan: boolean | null;
+  onLinkAfterScan: (checked: boolean) => void;
 }
 
 export function SyncLibrarySection({
@@ -93,6 +98,8 @@ export function SyncLibrarySection({
   monitorAlso,
   onMonitorAlso,
   onSync,
+  linkAfterScan,
+  onLinkAfterScan,
 }: Readonly<SyncLibrarySectionProps>) {
   const control = countControl({
     counting,
@@ -181,6 +188,17 @@ export function SyncLibrarySection({
             <StatusText kind="muted">{syncLastSyncedSentence(lastSynced)}</StatusText>
           )}
         </div>
+      </div>
+
+      {/* A stored setting the save bar writes, unlike the run above, so it stands apart. */}
+      <div className="border-t border-border pt-4">
+        <DisabledToggle
+          label={SYNC_LINK_AFTER_SCAN}
+          helper={SYNC_LINK_AFTER_SCAN_HELPER}
+          checked={linkAfterScan ?? false}
+          onChange={onLinkAfterScan}
+          reason={sharedReason}
+        />
       </div>
 
       {!confirming || counts === null
