@@ -1,0 +1,130 @@
+---
+id: quick-start
+title: Quick start
+sidebar_position: 1
+description: Install Whisparr Sync, connect your Whisparr, add your library, monitor a studio and see a download arrive in Cove.
+---
+
+This guide takes you from installing Whisparr Sync to a scene that Whisparr downloads and Cove takes
+into your library.
+
+## Before you start
+
+- Cove 1.8.0 or newer.
+- Whisparr v5, with its first-time setup finished. Whisparr v5 has no release channel yet, so use a
+  develop build.
+- A Whisparr root folder that is one of your Cove library folders, or a folder inside one.
+- In Cove, a metadata server for the source your Whisparr uses, StashDB or ThePornDB, with its API
+  key. Add it under **Settings → Data Sources & Data → Metadata Servers**.
+
+## 1. Install Whisparr Sync
+
+1. In Cove, open **Settings**, and under **Extensions** select **Discover**.
+2. Search for **Whisparr Sync**, then select **Install**.
+
+Whisparr Sync then appears under **Extensions** in the settings menu.
+
+## 2. Connect Whisparr
+
+1. In **Settings**, under **Extensions**, select **Whisparr Sync**.
+2. Under **Connection**, in **Whisparr address**, enter the address Cove reaches Whisparr on,
+   including the port, such as `http://whisparr:6969`.
+3. In **API key**, paste the key from Whisparr's **Settings → General**.
+4. Select **Test connection**. The page says _Connected to Whisparr_ and the version.
+
+   ![The Connection section after a test, with the address, the hidden API key and Connected to Whisparr 5.0.0.320.](./img/connection.jpg)
+
+5. In the bar at the foot of the page, select **Save changes**.
+
+If the test fails, see [Test connection fails](./troubleshooting#test-connection-fails).
+
+## 3. Add the import webhook
+
+Under **Import webhook**, select **Register in Whisparr**.
+
+The status line reads _Registered, but no import has reached Cove through it yet._ Whisparr now
+tells Cove each time it imports a file.
+
+## 4. Pass the setup checks
+
+1. At the top of the tab, under **Setup checks**, read each row.
+2. For each **Failed** row, make the change the row names.
+3. Select **Check again**.
+
+![The Setup checks section, with every check marked Passed and the line Every check passed. Whisparr Sync is set up.](./img/setup-checks.jpg)
+
+When every check passes, the section reads _Every check passed. Whisparr Sync is set up._ A
+**Warning** row blocks nothing. Until every check passes, Whisparr Sync changes nothing in Whisparr
+except the webhook registration in step 3, which is how the webhook check passes.
+[A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
+
+## 5. Add your library to Whisparr
+
+This tells Whisparr which scenes you already own, so it does not treat them as missing. It
+downloads nothing.
+
+1. Under **Sync your library to Whisparr**, select **Count what would sync**.
+2. Leave **Also monitor your scenes in Whisparr** off.
+3. Select **Sync library to Whisparr**.
+4. In the confirmation, select **Sync library to Whisparr**.
+
+The sync runs in the background. Follow it with the **Jobs** button in Cove's top bar. A video with
+no ID from the source your Whisparr uses is skipped. See
+[Sync your library to Whisparr](./settings#sync-your-library-to-whisparr).
+
+## 6. Monitor a studio
+
+1. Open a studio's page in Cove.
+2. In the row of buttons beside **Edit**, select the Whisparr button. It carries Whisparr's mark.
+
+   ![The Whisparr button's menu open on a studio page, with Monitor new releases at the top.](./img/whisparr-menu.jpg)
+
+3. Select **Monitor new releases**.
+
+The button gains a tick. With Whisparr's **Monitor New Items** on, Whisparr now downloads each new
+scene from this studio when your indexers offer it. Cove also links the files you own for the studio into Whisparr. To monitor the back
+catalogue too, or a performer, see [Monitor a studio or a performer](./monitoring).
+
+## 7. Download one scene
+
+A studio monitored with **Monitor new releases** has no older scenes to download. To see a download
+now, use a studio Whisparr does not hold yet. The library sync in step 5 adds the studio of each
+scene it syncs to Whisparr, so choose a studio none of your synced scenes belong to.
+
+1. Open that studio's page in Cove, and select its **Missing** tab.
+2. Check that the tab says _Whisparr does not have this studio yet, so it lists no scenes to compare
+   against your library._ If it shows anything else, open another studio.
+
+   ![The Missing tab of a studio Whisparr does not hold, with the Add to Whisparr button.](./img/missing-not-in-whisparr.jpg)
+
+3. Select **Add to Whisparr...**.
+4. Select **Add without monitoring**.
+5. Wait while Whisparr reads the studio's catalogue. The line under the bar says how far it has got.
+
+   ![The Missing tab listing the studio's scenes, each marked Unmonitored, with a Monitor and a Search button.](./img/missing-scenes.jpg)
+
+6. On a scene card, select **Monitor**.
+7. On the same card, select **Search**.
+
+The card says _Whisparr is searching for this scene. What it downloads appears in Cove after the
+import._ When Whisparr grabs a release, the card shows where it is, such as **Downloading 45%**.
+Select **Refresh** to read it again. See [Browse what you do not own](./missing).
+
+## 8. See it in Cove
+
+When Whisparr finishes the import, it calls Cove's webhook and Cove takes the file into your
+library. The scene appears in Cove's Videos list. On the **Whisparr Sync** settings tab, the
+**Import webhook** status line reads _Registered. Last import:_ and when the import arrived. For a
+day it gives an age, such as _5 min ago_. After that it gives the date.
+
+![The Import webhook section, with the status line Registered. Last import: 5 min ago. The secret is blurred.](./img/import-webhook.jpg)
+
+If the scene does not appear, see
+[A download does not appear in Cove](./troubleshooting#a-download-does-not-appear-in-cove).
+
+## Next steps
+
+- [Link the files you already own](./linking)
+- [Show Whisparr status on library cards](./library-status)
+- [Control one scene, or a selection of scenes](./scenes)
+- [Troubleshooting](./troubleshooting)

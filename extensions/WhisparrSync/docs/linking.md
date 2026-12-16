@@ -75,18 +75,6 @@ named its own way. So folders will appear in there that Cove did not make.
   the old drive back, which frees the bytes it was still holding.
 - **You delete it.** The next run takes the second name back, and the space comes back with it.
 
-## A file Cove did not put there
-
-A run's closing line sometimes says: _Some files in the folders Whisparr was given were not put
-there by Cove, so they were left alone._
-
-That is a file Whisparr downloaded into one of these folders and Cove could not place in your
-library. It is still where Whisparr put it. Cove never removes it, however long it sits there, and
-never removes anything else it did not write. Move it into your library yourself, and Cove's next
-scan will pick it up. The **Whisparr Sync** settings tab reports these too, as _Cove couldn't
-place this file in your library, so it stayed where Whisparr put it._ See
-[Files that did not reach your library](./settings.md#files-that-did-not-reach-your-library).
-
 ## What a run tells you
 
 A finished run states two figures, and they count different things:
@@ -105,21 +93,10 @@ says _Waiting for Whisparr to finish reading this studio's catalogue._ or _Waiti
 finish reading this performer's catalogue._ A library run does not wait, so the first library run
 after you register a studio usually records less than it linked.
 
-Files of a scene Whisparr holds no entry for are not handed over, and the run says: _Some files were
-not handed to Whisparr: it holds no entry for the scenes they belong to._ That is usually a scene
-the scope you chose leaves out, such as an older scene under **Monitor new releases**. Cove does not add
-the scene, so your choice stands.
-
-Files whose scene Cove cannot name to Whisparr are not handed over either. Where none of a studio's
-or performer's files can be named, the run says: _Files whose scene carries no identifier in the
-metadata source Whisparr uses were not handed to Whisparr._ Give the scene a StashDB or ThePornDB
-identifier in Cove, whichever one your Whisparr uses, and run **Reflect owned** again.
-
-Files Cove holds outside every one of its library paths are not handed over either. The run says:
-_Nothing could be handed to Whisparr: Cove holds these folders under none of its library paths._
-Where it handed other files over, the sentence starts _Some folders were not handed to Whisparr_
-instead. Add the folder that holds those files as a library path in Cove, and run **Reflect owned**
-again.
+A run also names each kind of file it left out, such as files on a second drive or files whose scene
+carries no identifier.
+[A run says some files were not handed to Whisparr](./troubleshooting#a-run-says-some-files-were-not-handed-to-whisparr)
+says what each line means and what to do.
 
 ## Starting the run that finishes the job
 
@@ -171,21 +148,3 @@ it with the **Jobs** button in Cove's top bar.
 A scene's **Whisparr** tab warns about a file Whisparr does not have and offers **Link my file**,
 which links that one scene. See
 [Control one scene](./scenes.md#when-whisparr-has-no-file-for-a-scene-cove-has).
-
-## Where it stops short
-
-**A studio whose files sit on two drives is registered on one of them.** Whisparr holds one folder
-per entry and a folder is on one drive. Cove registers the entry on the drive most of that studio's
-files are on, leaves the files on the other drive where they are, and says so: _Some files were not
-linked: they are not on the drive Cove keeps their entity's folder on, and nothing was copied._
-
-**Cove has to be able to write inside your library folders.** Where it cannot, it builds no folder
-and links nothing there, and the run says which library folder it was: _Nothing under \<folder\> was
-given a folder of its own: Cove could not write inside that library path._
-
-**On Linux, Cove also has to be able to write the file it is linking.** The kernel refuses a second
-name for a file the linking user neither owns nor may write. Your own library files are Cove's to
-write, so this does not touch them. A file Whisparr downloaded belongs to Whisparr's user, which is
-the ordinary arrangement when Cove and Whisparr run in separate containers, and Cove can only give
-it a second name if the two share a user or a group with write access to it. Sharing the folder is
-not enough.
