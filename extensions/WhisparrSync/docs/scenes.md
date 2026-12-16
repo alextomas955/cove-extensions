@@ -67,8 +67,9 @@ for that scene, the tab warns you beneath the facts:
 > Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it
 > monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.
 
-This happens to a file you add to Cove after the last run that linked its scenes. Cove does not
-link a new file on its own.
+This happens to a file you add to Cove after the last run that linked its scenes. To link new files
+by themselves from now on, turn on
+[Link new files after each Cove scan](./linking#link-new-files-after-each-cove-scan).
 
 To link it:
 
