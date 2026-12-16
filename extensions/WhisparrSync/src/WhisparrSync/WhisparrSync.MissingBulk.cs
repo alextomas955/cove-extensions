@@ -72,22 +72,26 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             new MissingBulkEnqueued(
-                EnqueueMissingBulk(
+                await EnqueueMissingBulkAsync(
                     work,
-                    new MissingBulkBatch(entityKind, coveId, request.ProviderSceneIds, request.Verb)),
+                    new MissingBulkBatch(entityKind, coveId, request.ProviderSceneIds, request.Verb),
+                    ct).ConfigureAwait(false),
                 MissingRefusalKind.None));
     }
 
     // One job for the whole selection: a job per scene would put a page of rows in the host's job
     // list for one gesture. Exclusive because one scene can be reached from two entities, a video
     // carrying a studio and its performers at once, so overlapping runs would offer it twice.
-    private string EnqueueMissingBulk(BackgroundWork work, MissingBulkBatch batch)
+    private async Task<string> EnqueueMissingBulkAsync(
+        BackgroundWork work, MissingBulkBatch batch, CancellationToken ct)
     {
-        var (jobs, scopes) = work;
+        var (jobs, scopes, names) = work;
+        var entity = await OneEntityAsync(names, batch.Kind, batch.CoveId, ct).ConfigureAwait(false);
+        var scenes = Selected(batch.ProviderSceneIds.Count, "scene", "scenes");
 
         return jobs.Enqueue(
             OwnJobTypePrefix + MissingBulkJob.JobId,
-            $"[{Name}] {VerbLabelOf(batch.Verb)} selected scenes, {OneEntity(batch.Kind)}",
+            $"[{Name}] {VerbLabelOf(batch.Verb)} {scenes}, {entity}",
             (progress, ct) => RunMissingBulkAsync(batch, scopes, progress, ct),
             exclusive: true);
     }

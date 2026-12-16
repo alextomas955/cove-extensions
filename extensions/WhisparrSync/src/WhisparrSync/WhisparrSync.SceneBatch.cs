@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
         ICurrentPrincipalAccessor principal,
         BackgroundWork work)
     {
-        var (jobs, scopes) = work;
+        var (jobs, scopes, _) = work;
 
         if (!HasConfigurePermission(principal))
         {
@@ -81,7 +81,7 @@ public sealed partial class WhisparrSync
 
         var jobId = jobs.Enqueue(
             OwnJobTypePrefix + SceneBatchJob.JobId,
-            $"[{Name}] {verbLabel}, {coveIds.Length} selected",
+            $"[{Name}] {verbLabel}, {Selected(coveIds.Length, "scene", "scenes")}",
             (progress, ct) => RunSceneBatchAsync(verb, coveIds, caller, scopes, progress, ct),
             exclusive: true);
 

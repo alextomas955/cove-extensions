@@ -168,17 +168,19 @@ public sealed class SceneBatchBoundTests
 
     // The job list shows only the description, so it names the row the reader chose.
     [Theory]
-    [InlineData("add", "[Whisparr Sync] Add, 3 selected")]
-    [InlineData("monitor", "[Whisparr Sync] Monitor, 3 selected")]
-    [InlineData("unmonitor", "[Whisparr Sync] Unmonitor, 3 selected")]
-    [InlineData("search", "[Whisparr Sync] Search now, 3 selected")]
-    [InlineData("exclude", "[Whisparr Sync] Exclude, 3 selected")]
-    [InlineData("removeExclusion", "[Whisparr Sync] Remove exclusion, 3 selected")]
-    public async Task TheJobDescriptionNamesTheVerbAndTheSelectionSize(string verb, string description)
+    [InlineData("add", 3, "[Whisparr Sync] Add, 3 scenes")]
+    [InlineData("monitor", 3, "[Whisparr Sync] Monitor, 3 scenes")]
+    [InlineData("unmonitor", 3, "[Whisparr Sync] Unmonitor, 3 scenes")]
+    [InlineData("search", 3, "[Whisparr Sync] Search now, 3 scenes")]
+    [InlineData("search", 1, "[Whisparr Sync] Search now, 1 scene")]
+    [InlineData("exclude", 3, "[Whisparr Sync] Exclude, 3 scenes")]
+    [InlineData("removeExclusion", 3, "[Whisparr Sync] Remove exclusion, 3 scenes")]
+    public async Task TheJobDescriptionNamesTheVerbAndTheSelectionSize(
+        string verb, int ids, string description)
     {
         await using var host = await MonitorHost.CreateAsync();
 
-        var answered = await host.PostSceneBatchAsync(BodyFor(verb, 3));
+        var answered = await host.PostSceneBatchAsync(BodyFor(verb, ids));
 
         Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
         Assert.Equal(description, Assert.Single(host.Jobs.Enqueued).Description);

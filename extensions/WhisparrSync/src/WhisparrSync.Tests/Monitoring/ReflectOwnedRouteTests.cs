@@ -48,6 +48,19 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(MonitorRefusalKind.None, enqueued.Refusal);
     }
 
+    // Cove's job list shows only the description, so a run over one entity carries its name.
+    [Fact]
+    public async Task TheRunIsNamedForItsEntityInCovesJobList()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await host.ReflectOwnedAsync("studio", studioId);
+
+        Assert.Equal(
+            "[Whisparr Sync] Reflect owned, Studio 1", Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
     [Fact]
     public async Task AnEntityCarryingNoIdentityIsRefusedHavingReadOnlyTheSource()
     {
@@ -115,6 +128,20 @@ public sealed class ReflectOwnedRouteTests
         await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
 
         Assert.Equal([Scene], host.Client.SceneStatuses);
+    }
+
+    [Fact]
+    public async Task TheRunAMonitorStartsIsNamedForItsEntity()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+        await host.ShareTheLibraryMountAsync();
+
+        Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
+
+        Assert.Equal(
+            "[Whisparr Sync] Reflect owned, Studio 1", Assert.Single(host.Jobs.Enqueued).Description);
     }
 
     [Fact]

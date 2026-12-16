@@ -143,7 +143,7 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
     {
         var (identities, cache, work) = entry;
-        var (_, scopes) = work;
+        var (_, scopes, _) = work;
 
         var (monitoring, listedScenesUnmarked) = await MonitorResolvedAsync(
             new MonitoredEntity(kind, coveId),
@@ -161,7 +161,8 @@ public sealed partial class WhisparrSync
 
         if (monitoring.Monitored)
         {
-            EnqueueReflectOwned(work, kind, coveId, listedScenesUnmarked);
+            await EnqueueReflectOwnedAsync(work, kind, coveId, listedScenesUnmarked, ct)
+                .ConfigureAwait(false);
         }
 
         cache.Forget();
@@ -215,7 +216,7 @@ public sealed partial class WhisparrSync
             CancellationToken ct)
     {
         var (identities, cache, work) = entry;
-        var (_, scopes) = work;
+        var (_, scopes, _) = work;
 
         var identity = await identities
             .ResolveAsync(entityKind, coveId, source, ct)

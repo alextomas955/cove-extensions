@@ -198,18 +198,19 @@ public sealed class BulkEndpointTests
 
     // The job list shows only the description, so it names the row the reader chose.
     [Theory]
-    [InlineData("studios", "monitor", "\"futureScenes\"", "[Whisparr Sync] Monitor new releases, 2 selected")]
-    [InlineData("studios", "monitor", "\"allScenes\"", "[Whisparr Sync] Monitor all scenes, 2 selected")]
-    [InlineData("performers", "monitor", "null", "[Whisparr Sync] Monitor, 2 selected")]
-    [InlineData("studios", "unmonitor", "null", "[Whisparr Sync] Unmonitor, 2 selected")]
-    [InlineData("studios", "searchAllMonitored", "null", "[Whisparr Sync] Search all monitored, 2 selected")]
+    [InlineData("studios", "monitor", "\"futureScenes\"", "[1,2]", "[Whisparr Sync] Monitor new releases, 2 studios")]
+    [InlineData("studios", "monitor", "\"allScenes\"", "[1,2]", "[Whisparr Sync] Monitor all scenes, 2 studios")]
+    [InlineData("performers", "monitor", "null", "[1,2]", "[Whisparr Sync] Monitor, 2 performers")]
+    [InlineData("performers", "unmonitor", "null", "[1]", "[Whisparr Sync] Unmonitor, 1 performer")]
+    [InlineData("studios", "unmonitor", "null", "[1]", "[Whisparr Sync] Unmonitor, 1 studio")]
+    [InlineData("studios", "searchAllMonitored", "null", "[1,2]", "[Whisparr Sync] Search all monitored, 2 studios")]
     public async Task TheJobDescriptionNamesTheRowAndTheSelectionSize(
-        string entityType, string verb, string scope, string description)
+        string entityType, string verb, string scope, string ids, string description)
     {
         await using var host = await MonitorHost.CreateAsync();
 
         await host.PostBulkAsync(
-            $$"""{"entityType":"{{entityType}}","verb":"{{verb}}","scope":{{scope}},"entityIds":[1,2]}""");
+            $$"""{"entityType":"{{entityType}}","verb":"{{verb}}","scope":{{scope}},"entityIds":{{ids}}}""");
 
         Assert.Equal(description, Assert.Single(host.Jobs.Enqueued).Description);
     }
