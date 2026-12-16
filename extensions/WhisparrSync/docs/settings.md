@@ -52,7 +52,7 @@ warning checks warn instead of failing.
 
 The library write access check runs only on library folders that match a Whisparr root folder. It leaves
 the `.wsync` folder and its `.coveignore` file in place. See
-[What appears in your library folders](./linking.md#what-appears-in-your-library-folders).
+[What appears in your library folders](./linking#what-appears-in-your-library-folders).
 
 ## Whisparr health
 
@@ -147,7 +147,7 @@ Until a folder has a path, adding a studio, performer or scene whose files are i
 with _Cove doesn't know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds
 your folders" in Settings → Extensions → Whisparr Sync._ The path in that message is a link to
 this tab. See
-[Link the files you already own](./linking.md) for what Cove builds inside those folders.
+[Link the files you already own](./linking) for what Cove builds inside those folders.
 
 ## Connection
 
@@ -302,7 +302,7 @@ that ID. Select the skipped figure to open those videos in the **Tagger** view o
 Match them to StashDB there, then count again. The list also shows a video whose StashDB ID is
 stored under a different spelling of the StashDB address, which the count did not skip.
 
-[Link the files you already own](./linking.md#starting-the-run-that-finishes-the-job) says when to
+[Link the files you already own](./linking#starting-the-run-that-finishes-the-job) says when to
 run it again.
 
 ### Link new files after each Cove scan
@@ -311,7 +311,7 @@ Off by default. When on, each Cove library scan starts a background job that lin
 scan added to the scenes Whisparr already holds. A file whose scene you identify after the scan is
 linked when you identify it. Turn the setting on or off, then select **Save changes** in the bar at
 the foot of the page. Only files Cove adds after that save are linked. See
-[Link new files after each Cove scan](./linking.md#link-new-files-after-each-cove-scan).
+[Link new files after each Cove scan](./linking#link-new-files-after-each-cove-scan).
 
 ## Options with no control in the page
 

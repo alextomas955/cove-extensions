@@ -8,7 +8,7 @@ Whisparr Sync adds a button to the toolbar of Cove's videos, studios and perform
 and every card on the page gains a small badge saying what your Whisparr holds for that scene,
 studio or performer.
 
-Connect an instance first. See the [Settings reference](./settings.md).
+Connect an instance first. See the [Settings reference](./settings).
 
 ## Where the button is
 
@@ -93,7 +93,7 @@ rather than on every card. Which reason the button gives says what happened:
 
 | On the button                                                 | What happened                                                                          |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| No Whisparr is connected, so no card can show a status.       | No connection is configured. See the [Settings reference](./settings.md).              |
+| No Whisparr is connected, so no card can show a status.       | No connection is configured. See the [Settings reference](./settings).                 |
 | Couldn't reach Whisparr, so no card can show a status.        | Cove asked your instance and no answer came back.                                      |
 | The status check didn't finish, so no card can show a status. | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
 

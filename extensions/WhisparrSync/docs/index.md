@@ -7,7 +7,7 @@ slug: /
 Whisparr Sync connects Cove to the Whisparr v5 instance you run, so the two agree about what your
 library holds.
 
-To set it up, follow the [Quick start](./quick-start.mdx).
+To set it up, follow the [Quick start](./whisparr-sync/quick-start).
 
 ## What you can do today
 
@@ -15,7 +15,7 @@ Installing this release adds a **Whisparr Sync** tab under Settings → Extensio
 
 - **Check the setup.** A checklist at the top of the tab says which checks pass and how to fix each
   one that fails. Every action that changes Whisparr stays unavailable while a check fails.
-  See [Setup check](./settings.md#setup-check).
+  See [Setup check](./whisparr-sync/settings#setup-check).
 - **Connect to your Whisparr instance.** Enter its address and API key, then test the connection.
   The result names the version the instance reported. The test refuses an instance that is not
   Whisparr v5.
@@ -36,7 +36,7 @@ It also adds a Whisparr button to studio and performer pages, and one to those l
 - **Ask Whisparr to link the files you already own into place**, from that same menu. It also runs
   by itself when you turn monitoring on. Cove gives each file a second name in a folder it keeps
   for that entry inside your own library folders, so nothing is copied and none of your files move.
-  Read [Link the files you already own](./linking.md) for what appears in those folders, what
+  Read [Link the files you already own](./whisparr-sync/linking) for what appears in those folders, what
   Whisparr's file list shows afterwards, and the setup it depends on.
 - **Ask Whisparr to search for what it monitors**, from that same menu. This is the one action in
   Whisparr Sync that downloads, it is named on its own row, and nothing else here reaches it.
@@ -59,19 +59,19 @@ It also adds a button to the videos, studios and performers list toolbars:
   Monitored, Unmonitored, Not added or Excluded. Your browser remembers whether the badges are on,
   and turning them on changes nothing in either system. A full page costs up to forty requests to
   your instance, so it takes a moment. Read [Show Whisparr status on library
-  cards](./library-status.md) for where the badges cannot appear and what they deliberately leave
+  cards](./whisparr-sync/library-status) for where the badges cannot appear and what they deliberately leave
   out.
 
 It also offers a **Whisparr** widget for Cove's home dashboard:
 
 - **See at a glance** whether Whisparr Sync is set up, how many items Whisparr's queue holds, and
-  when the last import arrived. See [Whisparr on your dashboard](./settings.md#whisparr-on-your-dashboard).
+  when the last import arrived. See [Whisparr on your dashboard](./whisparr-sync/settings#whisparr-on-your-dashboard).
 
-Read [Monitor a studio or a performer](./monitoring.md) before the first time you press it: the
+Read [Monitor a studio or a performer](./whisparr-sync/monitoring) before the first time you press it: the
 wider scope makes Whisparr add and want the back catalogue, and narrowing the scope again does not
 undo it.
 
-For every setting on the tab, see the [Settings reference](./settings.md).
+For every setting on the tab, see the [Settings reference](./whisparr-sync/settings).
 
 ## Network access and credentials
 
@@ -109,20 +109,20 @@ below, so on an older Cove this extension is not offered to you in the first pla
 
 ## In this section
 
-- [Quick start](./quick-start.mdx) - install, connect Whisparr, add your library, monitor a studio
+- [Quick start](./whisparr-sync/quick-start) - install, connect Whisparr, add your library, monitor a studio
   and see a download arrive in Cove.
-- [Monitor a studio or a performer](./monitoring.md) - the button, the two scopes and what each
+- [Monitor a studio or a performer](./whisparr-sync/monitoring) - the button, the two scopes and what each
   costs, and the same actions in bulk.
-- [Link the files you already own](./linking.md) - what Cove creates in your library folders, what
+- [Link the files you already own](./whisparr-sync/linking) - what Cove creates in your library folders, what
   Whisparr's file list shows afterwards, and the setup it depends on.
-- [Browse what you do not own](./missing.md) - the Missing tab, what its number counts, and why a
+- [Browse what you do not own](./whisparr-sync/missing) - the Missing tab, what its number counts, and why a
   control you expected may be absent.
-- [Show Whisparr status on library cards](./library-status.md) - the toolbar button, the badge on
+- [Show Whisparr status on library cards](./whisparr-sync/library-status) - the toolbar button, the badge on
   each card, what one press costs, and where no badge can appear.
-- [Troubleshooting](./troubleshooting.md) - what each message means when something does not work, and
+- [Troubleshooting](./whisparr-sync/troubleshooting) - what each message means when something does not work, and
   the fix.
-- [Settings reference](./settings.md) - every setting on the tab, its default and its valid values.
-- [Changelog](./changelog.mdx) - user-facing changes, newest first.
+- [Settings reference](./whisparr-sync/settings) - every setting on the tab, its default and its valid values.
+- [Changelog](./whisparr-sync/changelog) - user-facing changes, newest first.
 
 ## Install and build
 

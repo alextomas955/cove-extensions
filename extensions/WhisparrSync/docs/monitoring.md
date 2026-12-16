@@ -167,7 +167,7 @@ settings, and its own screens show the result.
 
 Once Whisparr holds the studio or performer, the last item in the menu is **Open in Whisparr**.
 Select it to open the entity's own page in Whisparr, in a new tab. The link uses the **Whisparr web
-address** from the [settings](./settings.md#connection).
+address** from the [settings](./settings#connection).
 
 ## Monitor a whole selection
 
