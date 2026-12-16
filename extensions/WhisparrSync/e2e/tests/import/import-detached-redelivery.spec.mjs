@@ -174,7 +174,7 @@ test("a redelivery naming a path the extension detached answers inside its contr
     {
       root: "",
       countSinceLastSuccess: 1,
-      newestPaths: [{ path: first.reportedPath, cause: "heldWithoutScene" }],
+      newestPaths: [{ path: first.reportedPath, cause: "heldWithoutScene", canRetry: true }],
     },
   ]);
 
