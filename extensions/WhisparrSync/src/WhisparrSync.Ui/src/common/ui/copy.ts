@@ -247,6 +247,9 @@ export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
  */
 export const SEARCH_WITH_NO_ENTRY = "Add this to Whisparr and monitor it before searching.";
 
+/** The scene tab's read did not reach the instance. The tab draws Try again beneath it. */
+export const SCENE_COULD_NOT_REACH_WHISPARR = `Couldn't reach Whisparr to read this scene. Check that it is running, then select ${TRY_AGAIN}.`;
+
 /** The product's own name, drawn beside the state chip in the scene tab's header. */
 export const SCENE_HEADER_WHISPARR = "Whisparr";
 

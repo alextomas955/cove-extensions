@@ -234,7 +234,9 @@ test("a read that did not reach Whisparr offers Try again, which reads the scene
   answerSetup();
   onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr", state: "statusUnknown" }));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
-  await screen.findByRole("note");
+  expect((await screen.findByRole("note")).textContent).toBe(
+    "Couldn't reach Whisparr to read this scene. Check that it is running, then select Try again.",
+  );
 
   onRoute("GET", "scene/1", view());
   await userEvent.setup().click(control("Try again"));
