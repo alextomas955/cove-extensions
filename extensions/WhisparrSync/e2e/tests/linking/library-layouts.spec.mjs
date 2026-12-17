@@ -4,7 +4,6 @@
 //
 // The tree is read through a shell, because the ignore file at its root hides it from Cove.
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { registerRootFolder } from "@cove-extensions/e2e/whisparr";
 
 import {
   expect,
@@ -39,7 +38,7 @@ import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
 const COVE_SHARED = "/shared";
 const TREE_ROOT = `${COVE_SHARED}/${TREE_FOLDER}`;
 
-/** The one folder every file below sits in, which is also Whisparr's root folder. */
+/** The one folder every file below sits in. It is Whisparr's only root folder, so the tree is outside it. */
 const FOLDER = `${COVE_SHARED}/media`;
 
 /** The names of each scene's files. Neither a studio nor a date can be parsed out of any of them. */
@@ -90,15 +89,11 @@ test("each scene sharing one folder gets a folder of linked names, which neither
   connected,
   isolatedCove,
 }) => {
-  const { instance, whisparr } = connected;
+  const { instance } = connected;
   const cove = isolatedCove.container;
 
   const scenes = await seedLayout({ api, connected, isolatedCove });
   await setUpForSync(api, isolatedCove);
-
-  // Whisparr reports a file only under a root it declares. Declared before the run, which reads the
-  // roots and leaves them cached for the delivery below.
-  await registerRootFolder(whisparr.container, instance, COVE_SHARED);
 
   expect((await namesIn(cove, FOLDER)).toSorted()).toEqual(FILES_PER_SCENE.flat().toSorted());
   expect(await namesIn(cove, TREE_ROOT), "the tree was built before the run").toEqual([

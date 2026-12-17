@@ -126,6 +126,21 @@ public static class TreePathGuard
     public static bool IsInsideATree(string path, IReadOnlyList<string> coveRoots)
         => RootOfTreeHolding(path, coveRoots) is not null;
 
+    /// <summary>The folder holding the tree <paramref name="reportedPath"/> names, as the reporter spells it.</summary>
+    /// <remarks>
+    /// Read from the path alone, so it answers for another system's view of a library root this
+    /// process cannot see. Null where the path names no tree.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="reportedPath"/> is null.</exception>
+    public static string? FolderHoldingTheTreeIn(string reportedPath)
+    {
+        ArgumentNullException.ThrowIfNull(reportedPath);
+
+        var normalized = PathCandidateGuard.Normalize(reportedPath);
+        var tree = normalized.IndexOf("/" + TreeFolder + "/", StringComparison.OrdinalIgnoreCase);
+        return tree > 0 ? normalized[..tree] : null;
+    }
+
     /// <summary>Where the file keeping the host's own scan out of <paramref name="treeRoot"/> sits.</summary>
     /// <remarks>Null where the composition would leave the tree.</remarks>
     /// <exception cref="ArgumentException"><paramref name="treeRoot"/> is blank.</exception>
