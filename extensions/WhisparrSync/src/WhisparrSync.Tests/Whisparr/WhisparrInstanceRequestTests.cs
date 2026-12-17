@@ -84,7 +84,7 @@ public sealed class WhisparrInstanceRequestTests
             handler.Requests.Select(request => request.Path));
         Assert.Equal(
             [
-                """{"studioIds":[4],"monitored":true,"whisparrMonitorNewItems":false}""",
+                """{"studioIds":[4],"monitored":true,"whisparrMonitorNewItems":false,"searchOnAdd":false,"afterDate":""}""",
                 """{"performerIds":[11],"monitored":true,"whisparrMonitorNewItems":false}""",
             ],
             handler.Requests.Select(request => request.Body));

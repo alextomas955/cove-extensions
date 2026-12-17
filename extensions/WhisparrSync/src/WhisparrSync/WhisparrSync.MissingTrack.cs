@@ -292,9 +292,8 @@ public sealed partial class WhisparrSync
         return new MissingTrackResult(MissingTrackOutcome.Added);
     }
 
-    // A date gate left on a studio would keep its older scenes out of the list this asks for, so the
-    // gate is removed first. The instance reads a held entity's catalogue unprompted only on its daily
-    // refresh, so it is asked to read it now.
+    // The instance reads a held entity's catalogue unprompted only on its daily refresh, so it is
+    // asked to read it now.
     private static async Task<MissingTrackOutcome> TrackHeldEntityAsync(
         WhisparrEntityKind kind,
         string body,
@@ -313,18 +312,14 @@ public sealed partial class WhisparrSync
             return MissingTrackOutcome.Refused;
         }
 
-        if (acting.SetScope is { } setScope
-            && MonitoringProjector.ScopeIn(kind, monitored: true, body) != MonitorScope.AllScenes)
+        var answered = await ContainedAsync(() => acting.Track(entityId, ct), target, log, ct)
+            .ConfigureAwait(false);
+        var tracked = answered?.Outcome() switch
         {
-            var widened = await SentAsync(() => setScope(entityId, MonitorScope.AllScenes, ct))
-                .ConfigureAwait(false);
-            if (widened is not MissingTrackOutcome.Added)
-            {
-                return widened;
-            }
-        }
-
-        var tracked = await SentAsync(() => acting.Track(entityId, ct)).ConfigureAwait(false);
+            null => MissingTrackOutcome.NotStarted,
+            MonitorRefusalKind.None => MissingTrackOutcome.Added,
+            _ => MissingTrackOutcome.Refused,
+        };
         if (tracked is MissingTrackOutcome.Added)
         {
             // Its answer is not read: the instance's daily refresh reads the catalogue anyway.
@@ -334,13 +329,5 @@ public sealed partial class WhisparrSync
         }
 
         return tracked;
-
-        async Task<MissingTrackOutcome> SentAsync(Func<Task<WhisparrResponse>> request)
-            => (await ContainedAsync(request, target, log, ct).ConfigureAwait(false))?.Outcome() switch
-            {
-                null => MissingTrackOutcome.NotStarted,
-                MonitorRefusalKind.None => MissingTrackOutcome.Added,
-                _ => MissingTrackOutcome.Refused,
-            };
     }
 }

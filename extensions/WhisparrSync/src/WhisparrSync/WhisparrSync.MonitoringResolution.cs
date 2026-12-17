@@ -101,12 +101,13 @@ public sealed partial class WhisparrSync
         HeldActing Held,
         Func<AddDefaults, CancellationToken, Task<WhisparrResponse>> AddMonitored);
 
-    // SetScope is null for a kind that expresses no scope, so a scope cannot reach one at all.
+    // Both scope members are null for a kind that expresses no scope, so a scope cannot reach one at all.
     private sealed record HeldActing(
         Func<CancellationToken, Task<WhisparrResponse>> ReadEntity,
         Func<int, bool, CancellationToken, Task<WhisparrResponse>> SetMonitored,
         Func<int, CancellationToken, Task<WhisparrResponse>> Track,
-        Func<int, MonitorScope, CancellationToken, Task<WhisparrResponse>>? SetScope);
+        Func<int, MonitorScope, CancellationToken, Task<WhisparrResponse>>? SetScope,
+        Func<int, MonitorScope, CancellationToken, Task<WhisparrResponse>>? MonitorAt);
 
     private static HeldActing StudioHeldOn(IWhisparrClient acting, string foreignId)
         => new(
@@ -114,7 +115,8 @@ public sealed partial class WhisparrSync
             (entityId, monitored, flipCt) => acting.SetStudioMonitoredAsync(
                 entityId, monitored, flipCt),
             acting.TrackHeldStudioAsync,
-            (entityId, scope, scopeCt) => acting.SetStudioScopeAsync(entityId, scope, scopeCt));
+            (entityId, scope, scopeCt) => acting.SetStudioScopeAsync(entityId, scope, scopeCt),
+            acting.MonitorStudioAtAsync);
 
     private static HeldActing PerformerHeldOn(IWhisparrClient acting, string foreignId)
         => new(
@@ -122,7 +124,8 @@ public sealed partial class WhisparrSync
             (entityId, monitored, flipCt) => acting.SetPerformerMonitoredAsync(
                 entityId, monitored, flipCt),
             acting.TrackHeldPerformerAsync,
-            SetScope: null);
+            SetScope: null,
+            MonitorAt: null);
 
     private static Func<IEntityFolderPort, string, CancellationToken, Task<int>> FilesOfEntity(
         WhisparrEntityKind kind, int coveId)

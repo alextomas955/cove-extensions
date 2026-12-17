@@ -134,6 +134,15 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> SetStudioMonitoredAsync(int entityId, bool monitored, CancellationToken ct);
 
+    /// <summary>Monitors the studio <paramref name="entityId"/> names at <paramref name="scope"/>.</summary>
+    /// <remarks>
+    /// One write, never <see cref="SetStudioScopeAsync"/> followed by
+    /// <see cref="SetStudioMonitoredAsync"/>: the instance can undo the second of two writes to the
+    /// same studio sent in a row, and answers both as accepted.
+    /// </remarks>
+    Task<WhisparrResponse> MonitorStudioAtAsync(
+        int entityId, MonitorScope scope, CancellationToken ct);
+
     /// <summary>Sets the monitor scope on the studio <paramref name="entityId"/> names.</summary>
     /// <remarks>
     /// The scope gates only what a later catalogue read adds. It does not mark or unmark a scene the
@@ -406,8 +415,9 @@ public interface IWhisparrClient
     /// </summary>
     /// <remarks>
     /// The instance creates a studio by itself when one of its scenes is added, and reads in no other
-    /// scene of it. Every other field it holds for the studio is left alone, the date gate included,
-    /// and the catalogue is read on the next refresh rather than by this write.
+    /// scene of it. A studio's date gate is cleared, so its older scenes are tracked too. The profile,
+    /// root folder and tags are left alone, and the catalogue is read on the next refresh rather than
+    /// by this write.
     /// </remarks>
     Task<WhisparrResponse> TrackHeldStudioAsync(int entityId, CancellationToken ct);
 

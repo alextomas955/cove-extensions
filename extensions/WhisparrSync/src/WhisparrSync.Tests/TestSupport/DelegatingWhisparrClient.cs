@@ -44,6 +44,9 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> SetStudioMonitoredAsync(int entityId, bool monitored, CancellationToken ct)
         => inner.SetStudioMonitoredAsync(entityId, monitored, ct);
 
+    public virtual Task<WhisparrResponse> MonitorStudioAtAsync(int entityId, MonitorScope scope, CancellationToken ct)
+        => inner.MonitorStudioAtAsync(entityId, scope, ct);
+
     public virtual Task<WhisparrResponse> SetStudioScopeAsync(int entityId, MonitorScope scope, CancellationToken ct)
         => inner.SetStudioScopeAsync(entityId, scope, ct);
 

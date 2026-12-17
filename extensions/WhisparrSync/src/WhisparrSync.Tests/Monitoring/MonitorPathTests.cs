@@ -247,7 +247,7 @@ public sealed class MonitorPathTests
         "allScenes",
         """{"id":1,"monitored":true}""",
         MonitorScope.AllScenes)]
-    public async Task AHeldUnmonitoredStudioIsSetToTheRequestedScopeThenMonitoredThenRead(
+    public async Task AHeldUnmonitoredStudioIsMonitoredAtTheRequestedScopeInOneWrite(
         string held, string requested, string readBack, MonitorScope scope)
     {
         await using var host = await MonitorHost.CreateAsync();
@@ -256,8 +256,7 @@ public sealed class MonitorPathTests
                 nameof(IWhisparrClient.ReadStudioAsync),
                 RecordingWhisparrClient.Json(200, held),
                 RecordingWhisparrClient.Json(200, readBack))
-            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"))
-            .Answering(nameof(IWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.MonitorStudioAtAsync), RecordingWhisparrClient.Json(202, "{}"))
             .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
@@ -270,14 +269,13 @@ public sealed class MonitorPathTests
             [
                 nameof(IWhisparrClient.ReadMetadataSourceAsync),
                 nameof(IWhisparrClient.ReadStudioAsync),
-                nameof(IWhisparrClient.SetStudioScopeAsync),
-                nameof(IWhisparrClient.SetStudioMonitoredAsync),
+                nameof(IWhisparrClient.MonitorStudioAtAsync),
                 nameof(IWhisparrClient.ReadStudioAsync),
                 nameof(IWhisparrClient.RefreshCatalogueAsync),
             ],
             host.Client.Verbs);
         var write = Assert.Single(
-            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.SetStudioScopeAsync));
+            host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.MonitorStudioAtAsync));
         Assert.Equal((1, scope), (write.EntityId, write.Scope));
         var refresh = Assert.Single(
             host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
@@ -347,17 +345,15 @@ public sealed class MonitorPathTests
         Assert.Equal((WhisparrEntityKind.Performer, 2), (refresh.Kind, refresh.EntityId));
     }
 
-    // The scope is written first, so a refused scope write leaves the studio unmonitored rather than
-    // monitored at a scope nobody asked for.
     [Fact]
-    public async Task ARefusedScopeWriteIsReportedAndTheFlagIsNotSent()
+    public async Task ARefusedMonitorOfAHeldStudioIsReportedAndNothingMoreIsSent()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client
             .Answering(
                 nameof(IWhisparrClient.ReadStudioAsync),
                 RecordingWhisparrClient.Json(200, """{"id":1,"monitored":false}"""))
-            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(500, "{}"));
+            .Answering(nameof(IWhisparrClient.MonitorStudioAtAsync), RecordingWhisparrClient.Json(500, "{}"));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.MonitorAsync(studioId);
@@ -367,7 +363,7 @@ public sealed class MonitorPathTests
             [
                 nameof(IWhisparrClient.ReadMetadataSourceAsync),
                 nameof(IWhisparrClient.ReadStudioAsync),
-                nameof(IWhisparrClient.SetStudioScopeAsync),
+                nameof(IWhisparrClient.MonitorStudioAtAsync),
             ],
             host.Client.Verbs);
     }

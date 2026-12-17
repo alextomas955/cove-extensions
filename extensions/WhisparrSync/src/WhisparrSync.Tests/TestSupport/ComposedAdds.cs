@@ -44,15 +44,6 @@ internal static class ComposedAdds
 
     private static readonly DateTimeOffset Now = new(2026, 9, 2, 0, 0, 0, TimeSpan.Zero);
 
-    // Both acquisition-suppressing spellings set true, as an instance answers for a studio added in
-    // its own interface with search-on-add ticked. A scope change clones this body, so a fixture
-    // without them could not fail an assertion about what such a body says.
-    private const string HeldStudio = """
-        {"id":4,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true,
-         "afterDate":"2026-09-02","qualityProfileId":4,"rootFolderPath":"/config/library","tags":[7],
-         "searchOnAdd":true,"addOptions":{"searchForMovie":true}}
-        """;
-
     // Transcribed from the studio and performer resources the instance declares. Neither declares
     // an add-options member, so a body carrying one sends a member the instance discards.
     public const string TopLevelSuppression = "searchOnAdd";
@@ -126,7 +117,9 @@ internal static class ComposedAdds
         ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored: true)),
         ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored: false)),
         ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(SceneForeignId, "A scene")),
-        .. EveryScopeChange(),
+        ComposedBody.Of(WhisparrBodyProjector.MonitorStudioAt(4, MonitorScope.FutureScenes, Now)),
+        ComposedBody.Of(WhisparrBodyProjector.WithScope(4, MonitorScope.AllScenes, Now)),
+        ComposedBody.Of(WhisparrBodyProjector.TrackHeldStudio(4)),
         AsSent(WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 4)),
         AsSent(WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 11)),
         AsSent(WhisparrBodyProjector.RescanScene(9)),
@@ -139,14 +132,6 @@ internal static class ComposedAdds
         body["name"] = command.Name;
         return body;
     }
-
-    // The one verb this product composes by cloning a whole instance response rather than field
-    // for field, so its body carries members this product never wrote.
-    public static IReadOnlyList<JsonObject> EveryScopeChange() =>
-    [
-        WhisparrBodyProjector.WithScope(Held(), MonitorScope.FutureScenes, Now),
-        WhisparrBodyProjector.WithScope(Held(), MonitorScope.AllScenes, Now),
-    ];
 
     // Absent and false read the same off a value, so a caller asserts on this being non-null
     // separately from asserting what it holds.
@@ -163,9 +148,6 @@ internal static class ComposedAdds
 
         return node;
     }
-
-    public static JsonObject Held()
-        => (JsonObject)JsonNode.Parse(HeldStudio)!;
 
     // Read out of the emitted document, so a route mounted later is covered by the never-search
     // assertions without an edit. The document comes from the shipped registrations.

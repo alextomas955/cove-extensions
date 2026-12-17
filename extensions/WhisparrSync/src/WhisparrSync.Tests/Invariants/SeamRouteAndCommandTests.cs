@@ -142,6 +142,8 @@ public sealed class SeamRouteAndCommandTests
             c => c.AddMonitoredStudioAsync("studio-1", MonitorScope.AllScenes, Defaults, TestCt)),
         (nameof(IWhisparrClient.SetStudioMonitoredAsync),
             c => c.SetStudioMonitoredAsync(4, monitored: true, TestCt)),
+        (nameof(IWhisparrClient.MonitorStudioAtAsync),
+            c => c.MonitorStudioAtAsync(4, MonitorScope.AllScenes, TestCt)),
         (nameof(IWhisparrClient.SetStudioScopeAsync),
             c => c.SetStudioScopeAsync(4, MonitorScope.AllScenes, TestCt)),
         (nameof(IWhisparrClient.ReadPerformerAsync), c => c.ReadPerformerAsync("performer-1", TestCt)),

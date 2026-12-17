@@ -21,6 +21,9 @@ internal static class WhisparrBodyProjector
     // value back in a date-only spelling, so a later comparison compares dates, not strings.
     internal const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
+    // How the editor resource spells a gate to remove.
+    private const string NoDateGate = "";
+
     // The three search commands are the verbs that download.
     internal const string StudiosSearchCommand = "StudiosSearch";
 
@@ -85,8 +88,8 @@ internal static class WhisparrBodyProjector
                 : default);
     }
 
-    // The gate's absence is the whole catalogue. Its help text says an empty value is ignored, so
-    // omission is the only expression of it, and null here means the member is left out.
+    // The gate's absence is the whole catalogue, and null here means no gate. An add ignores an empty
+    // value, so it leaves the member out.
     private static string? AfterDateFor(MonitorScope scope, DateTimeOffset now)
         => scope switch
         {
@@ -151,14 +154,18 @@ internal static class WhisparrBodyProjector
             moviesMonitored: false);
     }
 
-    // The same pair of flags the tracking add sends, for an entity the instance already holds.
+    // The same pair of flags the tracking add sends, for an entity the instance already holds. The
+    // date gate is cleared beside them, because a gate left on the studio keeps its older scenes out
+    // of the catalogue this asks for.
     internal static StudioEditorResource TrackHeldStudio(int entityId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
         return new StudioEditorResource(
             studioIds: new List<int> { entityId },
             monitored: true,
-            whisparrMonitorNewItems: false);
+            whisparrMonitorNewItems: false,
+            searchOnAdd: NoAcquisition,
+            afterDate: NoDateGate);
     }
 
     internal static PerformerEditorResource TrackHeldPerformer(int entityId)
@@ -318,7 +325,7 @@ internal static class WhisparrBodyProjector
     // same value. Left out of a monitor, an entity added by Track only would still want nothing. Left
     // out of an unmonitor, the entity would want new scenes again as soon as anything turns its flag
     // back on. Every other field of the editor resource is nullable and an omitted one is not
-    // applied, so the profile, root folder, tags and date gate the instance holds are left alone.
+    // applied, so the profile, root folder and tags the instance holds are left alone.
     internal static StudioEditorResource SetStudioMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -326,6 +333,18 @@ internal static class WhisparrBodyProjector
             studioIds: new List<int> { entityId },
             monitored: monitored,
             whisparrMonitorNewItems: monitored);
+    }
+
+    // The flag and the gate in one request. The instance saves a studio a second time, in the
+    // background, from the copy each write made, so of two writes sent in a row the first can undo
+    // the second.
+    internal static StudioEditorResource MonitorStudioAt(
+        int entityId, MonitorScope scope, DateTimeOffset now)
+    {
+        var body = WithScope(entityId, scope, now);
+        body.Monitored = true;
+        body.WhisparrMonitorNewItems = true;
+        return body;
     }
 
     // The patch resource declares the flag and no other member, so everything else the instance
@@ -356,35 +375,16 @@ internal static class WhisparrBodyProjector
             whisparrMonitorNewItems: monitored);
     }
 
-    // The whole resource, not the editor one: widening the scope is the date gate's removal, and the
-    // editor resource reads an omitted member as one to leave alone.
-    //
-    // The only body cloned from a whole instance response, so it carries members nothing here wrote.
-    // The suppression flag is overwritten, not removed: the read echoes it, an entity added through
-    // the instance's own interface with search-on-add ticked holds it true, and omitting it would
-    // rely on a default nobody measured. Add-options is overwritten only where the clone already
-    // carries one, this schema declaring none.
-    internal static JsonObject WithScope(JsonObject held, MonitorScope scope, DateTimeOffset now)
+    // The editor resource leaves an omitted gate alone and clears one sent empty. The search flag is
+    // sent off, because a studio added in the instance's own interface with search-on-add ticked
+    // would search for every scene the new scope brings in.
+    internal static StudioEditorResource WithScope(int entityId, MonitorScope scope, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(held);
-
-        var body = (JsonObject)held.DeepClone();
-        body["searchOnAdd"] = NoAcquisition;
-        if (body["addOptions"] is JsonObject addOptions)
-        {
-            addOptions["searchForMovie"] = NoAcquisition;
-        }
-
-        if (AfterDateFor(scope, now) is { } afterDate)
-        {
-            body["afterDate"] = afterDate;
-        }
-        else
-        {
-            body.Remove("afterDate");
-        }
-
-        return body;
+        ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+        return new StudioEditorResource(
+            studioIds: new List<int> { entityId },
+            searchOnAdd: NoAcquisition,
+            afterDate: AfterDateFor(scope, now) ?? NoDateGate);
     }
 
     // A zero quality profile id is refused here: an entity added with one monitors and can never

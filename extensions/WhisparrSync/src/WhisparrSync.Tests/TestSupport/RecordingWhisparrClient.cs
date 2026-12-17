@@ -258,6 +258,16 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
             Monitored = monitored,
         });
 
+    public Task<WhisparrResponse> MonitorStudioAtAsync(
+        int entityId, MonitorScope scope, CancellationToken ct)
+        => RecordActing(Call(nameof(MonitorStudioAtAsync)) with
+        {
+            Kind = WhisparrEntityKind.Studio,
+            EntityId = entityId,
+            Scope = scope,
+            Monitored = true,
+        });
+
     public Task<WhisparrResponse> SetStudioScopeAsync(
         int entityId, MonitorScope scope, CancellationToken ct)
         => RecordActing(Call(nameof(SetStudioScopeAsync)) with
