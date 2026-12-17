@@ -20,16 +20,9 @@ internal sealed class ImportCore(
     {
         ArgumentNullException.ThrowIfNull(candidate);
 
-        // The tree sits at the top of a Cove library folder, and a Whisparr root folder may be a folder
-        // inside that one. A file in the tree is then under no root the instance declares, and the
-        // folder holding the tree stands in for one.
-        var declared = await reportedRoots.ReadAsync(ct).ConfigureAwait(false) ?? [];
-        var reading = PathCandidateGuard.Read(
+        var reading = ReadingOf(
             candidate.ReportedPath,
-            TreePathGuard.FolderHoldingTheTreeIn(candidate.ReportedPath) is { } holdingTheTree
-                ? [.. declared, holdingTheTree]
-                : declared,
-            library.LibraryRoots);
+            await reportedRoots.ReadAsync(ct).ConfigureAwait(false) ?? []);
 
         if (reading.Refusal is { } refusal)
         {
@@ -134,6 +127,25 @@ internal sealed class ImportCore(
         followUp.NoteImported(libraryPath, library);
         await ClearAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
+    }
+
+    // The tree sits at the top of a Cove library folder, and a Whisparr root folder may be a folder
+    // inside that one. A file in the tree is then under no root the instance declares, and the folder
+    // holding the tree stands in for one.
+    //
+    // That folder is read out of a caller-supplied path, so it counts only where it holds a declared
+    // root, and it is never the root a refusal is stored or logged under.
+    private PathCandidateReading ReadingOf(string reportedPath, IReadOnlyList<string> declared)
+    {
+        if (TreePathGuard.FolderHoldingTheTreeIn(reportedPath) is not { } holdingTheTree
+            || !declared.Any(root => PathCandidateGuard.TailBelow(root, holdingTheTree) is not null))
+        {
+            return PathCandidateGuard.Read(reportedPath, declared, library.LibraryRoots);
+        }
+
+        var reading = PathCandidateGuard.Read(
+            reportedPath, [.. declared, holdingTheTree], library.LibraryRoots);
+        return reading with { ReportingRoots = [.. reading.ReportingRoots.Where(declared.Contains)] };
     }
 
     // Only the row's video key is cleared. The superseded file on disk is not touched and remains
