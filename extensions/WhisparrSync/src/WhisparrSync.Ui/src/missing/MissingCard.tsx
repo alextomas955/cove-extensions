@@ -72,7 +72,6 @@ const CARD_TITLE_CLASS =
 
 const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
 
-// `focus:` and not `focus-visible:`, which is the spelling the host stylesheet emits.
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
 const ACTION_CLASS = `inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-xs text-secondary transition-colors hover:border-accent hover:text-foreground ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
