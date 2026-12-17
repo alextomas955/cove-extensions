@@ -21,7 +21,6 @@ const SETTINGS: WhisparrSyncSettingsView = {
     address: "http://whisparr:6969",
     keyIsSet: true,
     recordedVersion: "3.4.0.1500",
-    versionVerifiedAtUtc: "2026-12-01T08:00:00Z",
     lastReachableAtUtc: "2026-12-01T08:50:00Z",
   },
 };

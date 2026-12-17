@@ -15,7 +15,6 @@ const STORED: WhisparrSyncSettingsView = {
     address: "http://whisparr:6969",
     keyIsSet: true,
     recordedVersion: "5.0.0.1450",
-    versionVerifiedAtUtc: "2026-06-24T11:56:00Z",
     lastReachableAtUtc: "2026-06-24T11:56:00Z",
   },
   upgradeBehavior: "add",

@@ -28,7 +28,6 @@ const STORED: WhisparrSyncSettingsView = {
     address: "http://whisparr:6969",
     keyIsSet: true,
     recordedVersion: null,
-    versionVerifiedAtUtc: null,
     lastReachableAtUtc: null,
   },
 };

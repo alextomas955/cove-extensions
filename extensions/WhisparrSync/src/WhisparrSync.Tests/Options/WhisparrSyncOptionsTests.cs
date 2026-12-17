@@ -53,21 +53,6 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Contains("\"ambiguousCandidates\"", blob, StringComparison.Ordinal);
     }
 
-    // The two instants measure different things: when the version was read, and when the instance
-    // last answered a connection test of the stored address.
-    [Fact]
-    public async Task TheTwoRecordedInstantsSurviveIndependently()
-    {
-        var store = new FakeStore();
-        var options = new OptionsStore(store, NullLogger.Instance);
-        await options.SaveAsync(Populated());
-
-        var loaded = await options.LoadAsync();
-
-        Assert.Equal(VerifiedAt, loaded.Connection?.VersionVerifiedAtUtc);
-        Assert.Equal(ReachableAt, loaded.Connection?.LastReachableAtUtc);
-    }
-
     // A key belongs to a table this record knows nothing about, so a save that rotates one leaves
     // the connection where it was. An address that moves is a different instance, and a mark that
     // survived it would name a position in someone else's past.
@@ -502,7 +487,6 @@ public sealed class WhisparrSyncOptionsTests
         Assert.DoesNotContain("key", blob, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static readonly DateTimeOffset VerifiedAt = new(2026, 8, 30, 11, 22, 33, TimeSpan.Zero);
     private static readonly DateTimeOffset ReachableAt = new(2026, 8, 30, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Watermark = new(2026, 8, 30, 10, 15, 0, TimeSpan.Zero);
 
@@ -511,7 +495,6 @@ public sealed class WhisparrSyncOptionsTests
         Connection = new WhisparrSyncConnection
         {
             RecordedVersion = "5.0.0.320",
-            VersionVerifiedAtUtc = VerifiedAt,
             LastReachableAtUtc = ReachableAt,
             BackstopWatermarkUtc = Watermark,
         },

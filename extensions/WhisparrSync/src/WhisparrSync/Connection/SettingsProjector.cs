@@ -33,8 +33,8 @@ public static class SettingsProjector
     /// <paramref name="stored"/> with <paramref name="request"/> applied.
     /// </summary>
     /// <remarks>
-    /// A connection whose address moves loses its recorded version, the instant that version was
-    /// verified, and the instant it last answered, because all three described a different instance.
+    /// A connection whose address moves loses its recorded version and the instant it last answered,
+    /// because both described a different instance.
     /// A save that leaves the address where it points keeps them. An omitted upgrade behaviour leaves
     /// the stored one, so the connection form can save without restating a setting it does not show.
     /// Turning linking after a scan on stamps <paramref name="now"/>, so only files Cove adds from
@@ -98,7 +98,6 @@ public static class SettingsProjector
             stored?.Address ?? "",
             !string.IsNullOrEmpty(stored?.ApiKey),
             connection?.RecordedVersion,
-            connection?.VersionVerifiedAtUtc,
             connection?.LastReachableAtUtc);
 
     // What the record describes is whichever instance the credential row named when it was written,
