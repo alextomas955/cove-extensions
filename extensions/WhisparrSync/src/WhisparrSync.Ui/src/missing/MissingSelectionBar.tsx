@@ -7,8 +7,7 @@
  * Mounted whether or not anything is ticked, because the three key sequences are registered here.
  *
  * No control carries a border of its own: the host declares `border-border` twice and the later
- * `border` shorthand resets the colour. Focus uses `focus:ring-*`, because the host stylesheet
- * emits no `focus-visible` ring utility.
+ * `border` shorthand resets the colour.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
