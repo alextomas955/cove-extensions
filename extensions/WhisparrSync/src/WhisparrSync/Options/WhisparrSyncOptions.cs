@@ -43,10 +43,8 @@ public enum UpgradeBehavior
 /// below describes whichever instance that row named when it was written, and a save that moves the
 /// address clears them.
 /// <para>
-/// <see cref="VersionVerifiedAtUtc"/> is as old as the test that produced the version reading, while
 /// <see cref="LastReachableAtUtc"/> is as recent as the last connection test of the stored address
 /// that the instance answered, including one that turned the key down. No other request writes it.
-/// Neither is derived from the other.
 /// </para>
 /// </remarks>
 public sealed record WhisparrSyncConnection
@@ -67,8 +65,6 @@ public sealed record WhisparrSyncConnection
         get => _recordedVersion;
         init => _recordedVersion = BoundedText.Shorten(value, RecordedVersionMaxLength);
     }
-
-    public DateTimeOffset? VersionVerifiedAtUtc { get; init; }
 
     public DateTimeOffset? LastReachableAtUtc { get; init; }
 

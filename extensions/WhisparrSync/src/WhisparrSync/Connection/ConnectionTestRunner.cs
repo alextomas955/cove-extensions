@@ -89,7 +89,6 @@ internal sealed class ConnectionTestRunner(
                 {
                     LastReachableAtUtc = now,
                     RecordedVersion = view.Version,
-                    VersionVerifiedAtUtc = now,
                 }
                 : current with { LastReachableAtUtc = now };
     }

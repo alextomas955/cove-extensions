@@ -13,7 +13,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     private const string StoredAddress = "http://whisparr:6969";
     private const string HeldAddress = "http://whisparr-moved:6969";
     private const string StoredKey = "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f";
-    private static readonly DateTimeOffset Verified = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Reached = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
     private readonly ExtensionTables _tables = new();
@@ -21,9 +21,9 @@ public sealed class StoredConnectionTestTests : IDisposable
     public void Dispose() => _tables.Dispose();
 
     [Fact]
-    public async Task ASuccessfulStoredTestRecordsTheVersionAndWhenItWasVerified()
+    public async Task ASuccessfulStoredTestRecordsTheVersionAndWhenTheInstanceAnswered()
     {
-        var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
+        var options = await SeededAsync(recordedVersion: null, lastReachableAt: null);
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
         var runner = NewRunner(instance, options, KeyPort());
 
@@ -36,7 +36,6 @@ public sealed class StoredConnectionTestTests : IDisposable
 
         var stored = await ConnectionAsync(options);
         Assert.Equal("5.0.0.320", stored.RecordedVersion);
-        Assert.Equal(Now, stored.VersionVerifiedAtUtc);
         Assert.Equal(Now, stored.LastReachableAtUtc);
     }
 
@@ -46,7 +45,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     [Fact]
     public async Task TheStoredTestProbesTheAddressHeldWithTheKey()
     {
-        var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
+        var options = await SeededAsync(recordedVersion: null, lastReachableAt: null);
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
         var held = _tables.Holding(HeldAddress, StoredKey).Credentials;
 
@@ -62,15 +61,14 @@ public sealed class StoredConnectionTestTests : IDisposable
     [Fact]
     public async Task ASuccessfulTransientTestLeavesTheRecordedVersionAlone()
     {
-        var options = await SeededAsync("5.0.0.320", Verified, Verified);
+        var options = await SeededAsync("5.0.0.320", Reached);
         var runner = NewRunner(StatusRecordingHandler.Reporting("5.9.9.9999"), options, KeyPort());
 
         await runner.TestTransientAsync("http://whisparr-somewhere-else:6969", "another-key", TestCt);
 
         var stored = await ConnectionAsync(options);
         Assert.Equal("5.0.0.320", stored.RecordedVersion);
-        Assert.Equal(Verified, stored.VersionVerifiedAtUtc);
-        Assert.Equal(Verified, stored.LastReachableAtUtc);
+        Assert.Equal(Reached, stored.LastReachableAtUtc);
     }
 
     // A transient test aimed at the stored address did reach the stored instance, so reachability
@@ -78,7 +76,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     [Fact]
     public async Task ATransientTestOfTheStoredAddressRecordsReachabilityOnly()
     {
-        var options = await SeededAsync("5.0.0.320", Verified, Verified);
+        var options = await SeededAsync("5.0.0.320", Reached);
         var runner = NewRunner(StatusRecordingHandler.Reporting("5.9.9.9999"), options, KeyPort());
 
         await runner.TestTransientAsync(StoredAddress + "/", "a-key-typed-in-the-field", TestCt);
@@ -86,14 +84,13 @@ public sealed class StoredConnectionTestTests : IDisposable
         var stored = await ConnectionAsync(options);
         Assert.Equal(Now, stored.LastReachableAtUtc);
         Assert.Equal("5.0.0.320", stored.RecordedVersion);
-        Assert.Equal(Verified, stored.VersionVerifiedAtUtc);
     }
 
     // An instance that turned the key down was still reached, so the two recorded lines differ.
     [Fact]
     public async Task ARejectedKeyRecordsReachabilityAndLeavesTheVersionReading()
     {
-        var options = await SeededAsync("5.0.0.320", Verified, Verified);
+        var options = await SeededAsync("5.0.0.320", Reached);
         var runner = NewRunner(StatusRecordingHandler.RejectingTheKey(), options, KeyPort());
 
         var view = await runner.TestStoredAsync(TestCt);
@@ -102,26 +99,24 @@ public sealed class StoredConnectionTestTests : IDisposable
         var stored = await ConnectionAsync(options);
         Assert.Equal(Now, stored.LastReachableAtUtc);
         Assert.Equal("5.0.0.320", stored.RecordedVersion);
-        Assert.Equal(Verified, stored.VersionVerifiedAtUtc);
     }
 
     [Fact]
     public async Task AnInstanceThatAnsweredNothingRecordsNothing()
     {
-        var options = await SeededAsync("5.0.0.320", Verified, Verified);
+        var options = await SeededAsync("5.0.0.320", Reached);
         var runner = NewRunner(StatusRecordingHandler.ReachingNothing(), options, KeyPort());
 
         await runner.TestStoredAsync(TestCt);
 
         var stored = await ConnectionAsync(options);
-        Assert.Equal(Verified, stored.LastReachableAtUtc);
-        Assert.Equal(Verified, stored.VersionVerifiedAtUtc);
+        Assert.Equal(Reached, stored.LastReachableAtUtc);
     }
 
     [Fact]
     public async Task AnUnsetAddressRefusesByNamingTheAddressAndMakesNoRequest()
     {
-        var options = await SeededAsync(null, null, null);
+        var options = await SeededAsync(null, null);
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
 
         // The row holds the key alone, which is the only way an address can be unset.
@@ -151,7 +146,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     [Fact]
     public async Task ATransientTestOfAnUnconfiguredPairSendsNothing()
     {
-        var options = await SeededAsync(null, null, null);
+        var options = await SeededAsync(null, null);
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
         var runner = NewRunner(instance, options, KeyPort());
 
@@ -173,7 +168,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     [InlineData("   ")]
     public async Task AnUnsetKeyRefusesByNamingTheKeyAndMakesNoRequest(string key)
     {
-        var options = await SeededAsync(null, null, null);
+        var options = await SeededAsync(null, null);
         var instance = StatusRecordingHandler.Reporting("5.0.0.320");
 
         var view = await NewRunner(instance, options, _tables.Holding(StoredAddress, key).Credentials)
@@ -201,7 +196,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     [Fact]
     public async Task AStoredTestKeepsAWriteCommittedWhileTheProbeWasInFlight()
     {
-        var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
+        var options = await SeededAsync(recordedVersion: null, lastReachableAt: null);
         using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         var instance = StatusRecordingHandler.Reporting(
             "5.0.0.320",
@@ -220,7 +215,6 @@ public sealed class StoredConnectionTestTests : IDisposable
         var stored = await ConnectionAsync(options);
         Assert.Equal(CallbackSecretPosition.OutOfBand, stored.LastCallbackSecretPosition);
         Assert.Equal("5.0.0.320", stored.RecordedVersion);
-        Assert.Equal(Now, stored.VersionVerifiedAtUtc);
         Assert.Equal(Now, stored.LastReachableAtUtc);
     }
 
@@ -229,7 +223,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     [Fact]
     public async Task AnOverLongReportedVersionIsStoredShortened()
     {
-        var options = await SeededAsync(recordedVersion: null, verifiedAt: null, lastReachableAt: null);
+        var options = await SeededAsync(recordedVersion: null, lastReachableAt: null);
         var reported = "5." + new string('0', 256);
         var runner = NewRunner(StatusRecordingHandler.Reporting(reported), options, KeyPort());
 
@@ -237,7 +231,6 @@ public sealed class StoredConnectionTestTests : IDisposable
 
         var stored = await ConnectionAsync(options);
         Assert.Equal(64, stored.RecordedVersion?.Length);
-        Assert.Equal(Now, stored.VersionVerifiedAtUtc);
     }
 
     // A Whisparr of another major answers the same status route, so the refusal rests on the version
@@ -292,7 +285,7 @@ public sealed class StoredConnectionTestTests : IDisposable
     [Fact]
     public async Task AStoredTestWhoseAddressMovedUnderTheProbeRecordsNoneOfWhatItRead()
     {
-        var options = await SeededAsync(null, null, null);
+        var options = await SeededAsync(null, null);
         var credentials = KeyPort();
         var instance = StatusRecordingHandler.Reporting(
             "5.0.0.320",
@@ -304,7 +297,6 @@ public sealed class StoredConnectionTestTests : IDisposable
         Assert.Equal(ConnectionFailureKind.Connected, view.Kind);
         var stored = await ConnectionAsync(options);
         Assert.Null(stored.RecordedVersion);
-        Assert.Null(stored.VersionVerifiedAtUtc);
         Assert.Null(stored.LastReachableAtUtc);
     }
 
@@ -351,7 +343,6 @@ public sealed class StoredConnectionTestTests : IDisposable
 
     private static async Task<OptionsStore> SeededAsync(
         string? recordedVersion,
-        DateTimeOffset? verifiedAt,
         DateTimeOffset? lastReachableAt)
     {
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
@@ -361,7 +352,6 @@ public sealed class StoredConnectionTestTests : IDisposable
                 Connection = new WhisparrSyncConnection
                 {
                     RecordedVersion = recordedVersion,
-                    VersionVerifiedAtUtc = verifiedAt,
                     LastReachableAtUtc = lastReachableAt,
                 },
             },

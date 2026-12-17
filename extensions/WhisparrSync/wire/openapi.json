@@ -5191,7 +5191,6 @@
           "address",
           "keyIsSet",
           "recordedVersion",
-          "versionVerifiedAtUtc",
           "lastReachableAtUtc"
         ],
         "type": "object",
@@ -5207,13 +5206,6 @@
               "null",
               "string"
             ]
-          },
-          "versionVerifiedAtUtc": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
           },
           "lastReachableAtUtc": {
             "type": [

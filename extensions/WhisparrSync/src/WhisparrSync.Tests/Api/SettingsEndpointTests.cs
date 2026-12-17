@@ -18,15 +18,13 @@ public sealed class SettingsEndpointTests : IDisposable
     private const string StoredAddress = "http://whisparr:6969";
     private const string ExtensionId = "com.alextomas955.whisparrsync";
     private const string CoveOrigin = "http://cove.example:8080";
-    private static readonly DateTimeOffset Verified = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Reached = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
     private readonly ExtensionTables _tables = new();
 
     public void Dispose() => _tables.Dispose();
 
-    // Never verified and verified-then-failed are different answers, so the page can say which it
-    // is holding.
     [Fact]
     public async Task AReadAsAConfigureTierCallerAnswersWithTheStoredConnection()
     {
@@ -39,8 +37,7 @@ public sealed class SettingsEndpointTests : IDisposable
         Assert.Equal(StoredAddress, view.Connection.Address);
         Assert.True(view.Connection.KeyIsSet);
         Assert.Equal("5.0.0.320", view.Connection.RecordedVersion);
-        Assert.Equal(Verified, view.Connection.VersionVerifiedAtUtc);
-        Assert.Equal(Verified, view.Connection.LastReachableAtUtc);
+        Assert.Equal(Reached, view.Connection.LastReachableAtUtc);
         Assert.Equal(writesBefore, store.SetCallCount);
     }
 
@@ -56,7 +53,6 @@ public sealed class SettingsEndpointTests : IDisposable
 
         Assert.Equal("http://whisparr-somewhere-else:6969", view.Connection.Address);
         Assert.Null(view.Connection.RecordedVersion);
-        Assert.Null(view.Connection.VersionVerifiedAtUtc);
         Assert.Null(view.Connection.LastReachableAtUtc);
     }
 
@@ -74,7 +70,6 @@ public sealed class SettingsEndpointTests : IDisposable
         var view = await SaveAsync(options, Saving(address, KeyWriteSignal.Keep, null));
 
         Assert.Equal("5.0.0.320", view.Connection.RecordedVersion);
-        Assert.Equal(Verified, view.Connection.VersionVerifiedAtUtc);
         // Compared by the product's own rule: a save stores the address as it was typed, and case
         // is not an edit.
         Assert.True(ConnectionTester.IsSameAddress(StoredAddress, view.Connection.Address));
@@ -131,7 +126,7 @@ public sealed class SettingsEndpointTests : IDisposable
             new LinkAfterScanMark { AddedAtUtc = Now, FileId = int.MaxValue },
             (await options.LoadAsync(TestCt)).LinkAfterScan);
 
-        var reached = new LinkAfterScanMark { AddedAtUtc = Verified, FileId = 7 };
+        var reached = new LinkAfterScanMark { AddedAtUtc = Reached, FileId = 7 };
         await options.SaveAsync(
             await options.LoadAsync(TestCt) with { LinkAfterScan = reached }, TestCt);
         await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));
@@ -280,8 +275,7 @@ public sealed class SettingsEndpointTests : IDisposable
                 Connection = new WhisparrSyncConnection
                 {
                     RecordedVersion = "5.0.0.320",
-                    VersionVerifiedAtUtc = Verified,
-                    LastReachableAtUtc = Verified,
+                    LastReachableAtUtc = Reached,
                 },
             },
             TestCt);

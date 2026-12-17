@@ -6,20 +6,14 @@ namespace WhisparrSync.Contracts;
 
 /// <summary>The stored connection, as the settings page reads it.</summary>
 /// <remarks>
-/// <c>VersionVerifiedAtUtc</c> is separate from <c>LastReachableAtUtc</c> because the two readings
-/// measure different things: a version is as old as the test that read it, while reachability is as
-/// recent as the last connection test of the stored address that the instance answered. Null
-/// <c>VersionVerifiedAtUtc</c> is the never-verified state, which is a different state from a
-/// version that was verified and whose instance has since stopped answering.
-/// <para>
 /// <c>RecordedVersion</c> is the version string a successful test read, character for character.
-/// </para>
+/// <c>LastReachableAtUtc</c> is when the instance last answered a connection test of the stored
+/// address, including one that turned the key down.
 /// </remarks>
 public sealed record WhisparrSyncConnectionSettingsView(
     string Address,
     bool KeyIsSet,
     string? RecordedVersion,
-    DateTimeOffset? VersionVerifiedAtUtc,
     DateTimeOffset? LastReachableAtUtc);
 
 /// <summary>Everything the settings page reads about the stored connection.</summary>
