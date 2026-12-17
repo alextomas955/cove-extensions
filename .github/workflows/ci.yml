@@ -244,7 +244,7 @@ jobs:
 
       # Chromium aborts in-flight requests when a host IP address appears, which drops the app's script
       # chunks. `default` applies to interfaces created after it is set, so each new container veth gets
-      # no IPv6 address. The harness puts every stack on one shared network for the IPv4 side
+      # no IPv6 address. The harness creates its networks before any browser starts for the IPv4 side
       # (tests/e2e/lib/global-setup.mjs). The values are printed so a refused write is visible.
       - name: Keep new container interfaces from disturbing the browser's network
         if: steps.check.outputs.has_suite == 'true'
@@ -288,6 +288,26 @@ jobs:
           npm ci --ignore-scripts
           npm run install:browsers --workspace @cove-extensions/e2e
 
+      # Testcontainers does not report a failed pull. It fails later with "No such image", which names
+      # no cause.
+      - name: Pull the ghcr.io images
+        if: steps.check.outputs.has_suite == 'true'
+        working-directory: tests/e2e
+        run: |
+          images=$(node -e 'import("./lib/harness.mjs").then((m) => console.log(m.resolveCoveImage()))')
+          if [[ "$E2E_PROJECT" == "whisparr-sync" ]]; then
+            images+=" $(node -e 'import("./lib/whisparr-images.mjs").then((m) => console.log(m.WHISPARR_IMAGE))')"
+            images+=" $(node -e 'import("../../extensions/WhisparrSync/e2e/lib/qbittorrent-container.mjs").then((m) => console.log(m.QBITTORRENT_IMAGE))')"
+          fi
+          for image in $images; do
+            docker pull --quiet "$image" ||
+              { sleep 15 && docker pull --quiet "$image"; } ||
+              { sleep 60 && docker pull --quiet "$image"; }
+          done
+        env:
+          E2E_PROJECT: ${{ matrix.extension.e2eProject }}
+          COVE_E2E_TAG: ${{ matrix.cove.tag }}
+
       # `npm exec --no` rather than `npm test`: the test script's pretest publishes the extension again,
       # which would replace the build job's output with a local build. `--no` refuses to download a
       # Playwright the lockfile did not install.
@@ -309,8 +329,8 @@ jobs:
           COVE_E2E_TAG: ${{ matrix.cove.tag }}
           COVE_ROLE: ${{ matrix.cove.role }}
 
-      # always(): a retry-rescued flake leaves the job green, and its error context is the only record
-      # of it. Playwright writes one error-context.md per failed attempt.
+      # always(): the step also runs after a failed suite. Playwright writes one error-context.md per
+      # failed attempt.
       - name: Dump E2E failure context
         if: always() && steps.check.outputs.has_suite == 'true'
         working-directory: tests/e2e
@@ -320,7 +340,7 @@ jobs:
             echo "No failed attempts: no error-context.md written."
             exit 0
           fi
-          echo "::warning::$(echo "$contexts" | wc -l) failed attempt(s) recorded; a green job here means retries rescued them."
+          echo "::warning::$(echo "$contexts" | wc -l) failed attempt(s) recorded."
           while IFS= read -r f; do
             echo "::group::$f"
             cat "$f"
