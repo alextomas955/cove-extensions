@@ -1,73 +1,55 @@
-// The pre-seeds a Whisparr fixture needs before anything can be asked of it: the import history the
-// instance offers no way to create, and the catalogue entities whose add route would otherwise be a
-// call to the vendor's metadata service.
+// The state a Whisparr instance must hold before anything can be asked of it, written into its own
+// database: import history, which no route creates, and catalogue entities, whose add route calls the
+// vendor's metadata service.
 //
-// Delivered as content into the create→start window rather than through a bind mount, for the same
-// reason nothing else in this harness bind-mounts: the host's Docker file-sharing configuration
-// never enters into it, so this behaves the same on any contributor's machine and any CI runner.
+// Each seeder is a committed file copied in. A script assembled in a shell heredoc carries CRLF into
+// every path it handles. The copy creates /opt/harness root-owned, so no other user in the container
+// can put a file where one of these is about to be run from.
 import { join } from "node:path";
 import { attemptUntil } from "./poll.mjs";
 import { APP_USER } from "./whisparr-images.mjs";
 
-// A committed file copied in, never a heredoc and never a string assembled in shell: a
-// heredoc-written script carries CRLF into every path it handles, and the failure then blames the
-// path.
-//
-// Placed under /opt/harness rather than /tmp. The copy creates that directory root-owned, so no
-// other user in the container can put a file where one of these is about to be read from and run.
 const SEEDER_SOURCE = join(import.meta.dirname, "whisparr-seed-history.py");
 const SEEDER_TARGET = "/opt/harness/whisparr-seed-history.py";
 
-/** @see SEEDER_SOURCE */
 const ENTITY_SEEDER_SOURCE = join(import.meta.dirname, "whisparr-seed-entities.py");
 const ENTITY_SEEDER_TARGET = "/opt/harness/whisparr-seed-entities.py";
 
-// How each seeded kind is read back, addressed the way the extension itself addresses it. An entity
-// answers under its own foreign id as a path segment; a scene answers under the one query key that
-// narrows the per-scene route, and its answer is a list of zero rows or one.
+// How each seeded kind is read back, addressed the way the extension itself addresses it. A scene's
+// answer is a list of zero rows or one.
 const ENTITY_READ_BACK = {
   studio: (foreignId) => `/api/v5/studio/${encodeURIComponent(foreignId)}`,
   performer: (foreignId) => `/api/v5/performer/${encodeURIComponent(foreignId)}`,
   scene: (foreignId) => `/api/v5/movie?stashId=${encodeURIComponent(foreignId)}`,
 };
 
-// What the instance offers to add against. Its first entry fills the seed's NOT NULL profile column.
 const QUALITY_PROFILE_PATH = "/api/v5/qualityprofile";
 
-// Enough rows to span every event type the seeder writes, which is what makes the integer-to-name
-// rendering observable rather than assumed.
+// Enough rows to span every event type the seeder writes.
 const DEFAULT_HISTORY_ROWS = 3;
 
 // A write made from outside the app is not read-your-writes through its API: the reader answers an
-// empty page for a short while after the rows and their parent are both committed and visible to
-// SQL. Asserting on the first read is therefore a coin toss, and the losing side looks exactly like
-// the orphan failure below.
+// empty page for a short while after the rows are committed and visible to SQL.
 const READ_BACK_TIMEOUT_MS = 30_000;
 
 /**
- * Writes `count` rows of import history into the instance's own database, then proves they are
- * there by reading them back through its history API. Returns the written row count,
- * the observed integer-to-name rendering of every event type written, and the records themselves.
+ * Writes `count` rows of import history into the instance's own database and reads them back through
+ * its history API. Returns the written row count, the integer-to-name rendering of every event type
+ * written, and the records themselves.
  *
- * The read-back is the whole point. The history reader inner-joins to the parent library row, so a
- * history row whose parent is missing is dropped: the table holds the rows, the API answers an
- * empty page, and nothing anywhere reports an error. A seeder that returns on its own say-so
- * therefore reports success on a seed that produced nothing.
+ * The read-back is needed because the history reader inner-joins to the parent library row and drops
+ * a history row whose parent is missing, with no error.
  *
- * `api` must already present the instance's API key; the instance answers 401 without one.
+ * `data` gives the rows a payload: one entry per row from the newest down, each an object of string
+ * values written into that row's `Data` column, which is where a reported path lives. Without it
+ * every row carries an empty object.
  *
- * `data` gives the rows a payload: one entry per row from the newest down, each an object of
- * STRING values written into that row's `Data` column. Without it every row carries an empty
- * object, which is enough to prove a reader imported nothing and cannot prove it imported
- * anything - a reported path lives in `Data`.
+ * `eventTypes` names the stored EventType integers to cycle over the rows, and defaults to the pair
+ * the seeder declares. The rows descend a minute apart, so a caller that needs a row of one kind to
+ * be the newest names that kind alone.
  *
- * `eventTypes` names the stored EventType integers to cycle over the rows, and defaults to the
- * pair the seeder declares. The rows descend a minute apart, so a caller that needs a row of one
- * kind to be the NEWEST row names that kind alone.
- *
- * `expectedTotal` is what the read-back waits for the instance to report, and defaults to `count`.
- * A second seed against an instance that already has a past must pass the running total, or the
- * read-back waits for a number the instance passed before this call was made.
+ * `expectedTotal` is what the read-back waits for the instance to report, and defaults to `count`. A
+ * second seed against an instance that already has a past must pass the running total.
  *
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
  *          count?: number, data?: (Record<string,string>|null)[], eventTypes?: number[],
@@ -82,9 +64,6 @@ export async function seedHistory({
   expectedTotal = count,
 }) {
   await container.copyFilesToContainer([{ source: SEEDER_SOURCE, target: SEEDER_TARGET }]);
-  // A copied file arrives root-owned, and the chown is the only step here that needs root. The
-  // seeder itself is run AS the app's own user so the write-ahead and shared-memory siblings it
-  // touches keep belonging to the process that has to go on using them.
   await container.exec(["chown", APP_USER, SEEDER_TARGET], { user: "root" });
   const written = await runSeeder(container, count, data, eventTypes);
 
@@ -121,83 +100,99 @@ export async function seedHistory({
  * Writes one studio, performer or scene into the instance's own database, and answers with it as
  * the instance's API then projects it.
  *
- * The datastore rather than the add route, and that is the whole reason this exists: an add resolves
- * its foreign id against the vendor's metadata service, so it is a call to a third party this
- * harness does not control. The pinned build relays that service's own failure for an id it
- * cannot resolve, which would make an entity's mere existence depend on someone else's uptime.
- *
- * The read-back is not decoration. A row the app will not project is indistinguishable from one that
- * was never written, and a spec asserting against an entity that is not there fails naming its own
- * assertion rather than the seed.
- *
- * `qualityProfileId` defaults to the first profile the instance offers, because the column is NOT
- * NULL and the instance owns the value. It is read from the instance rather than assumed to be 1.
+ * A row the app will not project is indistinguishable from one that was never written, so the row is
+ * read back and its absence throws.
  *
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
  *          kind: "studio"|"performer"|"scene", foreignId: string, title: string,
  *          rootFolderPath: string, qualityProfileId?: number, monitored?: boolean,
- *          studioForeignId?: string, studioTitle?: string}} options
+ *          studioForeignId?: string, studioTitle?: string, releaseDate?: string}} options
  * @returns {Promise<object>} the entity as the instance projects it, its row id included
  */
+export async function seedEntity({ container, api, kind, foreignId, title, ...shared }) {
+  if (!Object.hasOwn(ENTITY_READ_BACK, kind)) {
+    throw new Error(
+      `seedEntity: no resource is declared for kind "${kind}"; declared kinds are ${Object.keys(ENTITY_READ_BACK).join(", ")}.`,
+    );
+  }
+  await runEntitySeeder(container, api, shared, [
+    "--kind",
+    kind,
+    "--foreign-id",
+    foreignId,
+    "--title",
+    title,
+  ]);
+
+  const address = ENTITY_READ_BACK[kind](foreignId);
+  const projected = await api.get(address);
+  const answered = Array.isArray(projected.json) ? projected.json[0] : projected.json;
+  if (projected.status !== 200 || answered === undefined) {
+    throw new Error(
+      `seedEntity: the instance answered GET ${address} with ${projected.status} and ${answered === undefined ? "no row" : "a row"} after the seed. ` +
+        "The row is in the table and the app will not project it, so nothing asserted against this entity would be about the extension.",
+    );
+  }
+  return answered;
+}
+
 /**
- * Writes several scenes into the instance's database in a single run.
- *
- * The same work as calling {@link seedEntity} per scene, without paying a file copy and a process
- * start for each: a catalogue worth paging through costs minutes that way, which is longer than the
- * test that reads it is allowed to take.
+ * Writes several scenes into the instance's database in a single run, without reading them back.
+ * One {@link seedEntity} per scene pays a file copy and a process start for each, which is too slow
+ * for a catalogue worth paging through.
  *
  * @param {{container: object, api: {get: Function},
  *          scenes: {foreignId: string, title: string}[], rootFolderPath: string,
  *          qualityProfileId?: number, monitored?: boolean, studioForeignId?: string,
  *          studioTitle?: string, releaseDate?: string}} options
- * @returns {Promise<number[]>} the row ids written, in the order given
  */
-export async function seedScenes({
+export async function seedScenes({ container, api, scenes, ...shared }) {
+  await runEntitySeeder(container, api, shared, [
+    "--kind",
+    "scene",
+    "--scenes",
+    JSON.stringify(scenes),
+  ]);
+}
+
+async function runEntitySeeder(
   container,
   api,
-  scenes,
-  rootFolderPath,
-  qualityProfileId,
-  monitored = false,
-  studioForeignId,
-  studioTitle,
-  releaseDate,
-}) {
-  if (!Array.isArray(scenes) || scenes.length === 0) {
-    throw new Error(
-      "seedScenes: no scenes given; a batch that writes nothing is a caller's mistake.",
-    );
-  }
+  {
+    rootFolderPath,
+    qualityProfileId,
+    monitored = false,
+    studioForeignId,
+    studioTitle,
+    releaseDate,
+  },
+  subject,
+) {
   if (!rootFolderPath) {
     throw new Error(
-      "seedScenes: no rootFolderPath given; the column is NOT NULL and a registered root is the only value the instance accepts.",
+      "whisparr-seed: no rootFolderPath given; the column is NOT NULL and a registered root is the only value the instance accepts.",
     );
   }
-
   const profileId = qualityProfileId ?? (await firstQualityProfileId(api));
+
   await container.copyFilesToContainer([
     { source: ENTITY_SEEDER_SOURCE, target: ENTITY_SEEDER_TARGET },
   ]);
   await container.exec(["chown", APP_USER, ENTITY_SEEDER_TARGET], { user: "root" });
 
+  // As the app's own user, so the write-ahead and shared-memory files the seeder touches keep
+  // belonging to the process that goes on using them.
   const written = await container.exec(
     [
       "python3",
       ENTITY_SEEDER_TARGET,
-      "--kind",
-      "scene",
-      "--foreign-id",
-      "batch",
-      "--title",
-      "batch",
+      ...subject,
       "--quality-profile-id",
       String(profileId),
       "--root-folder-path",
       rootFolderPath,
       "--monitored",
       monitored ? "true" : "false",
-      "--scenes",
-      JSON.stringify(scenes),
       ...(studioForeignId ? ["--studio-foreign-id", studioForeignId] : []),
       ...(studioTitle ? ["--studio-title", studioTitle] : []),
       ...(releaseDate ? ["--release-date", releaseDate] : []),
@@ -206,95 +201,14 @@ export async function seedScenes({
   );
   if (written.exitCode !== 0) {
     throw new Error(
-      `seedScenes: the seeder exited ${written.exitCode} writing ${String(scenes.length)} scenes: ${written.output}`,
+      `whisparr-seed: the seeder exited ${written.exitCode} for ${subject.join(" ").slice(0, 300)}: ${written.output}`,
     );
   }
-  // The seeder's own last line: a container's exec output carries whatever the image wrote
-  // before it.
-  const lines = written.output.trim().split(/\r?\n/);
-  return JSON.parse(lines[lines.length - 1]).ids;
-}
-
-export async function seedEntity({
-  container,
-  api,
-  kind,
-  foreignId,
-  title,
-  rootFolderPath,
-  qualityProfileId,
-  monitored = false,
-  studioForeignId,
-  studioTitle,
-}) {
-  if (!Object.hasOwn(ENTITY_READ_BACK, kind)) {
-    throw new Error(
-      `seedEntity: no resource is declared for kind "${kind}"; declared kinds are ${Object.keys(ENTITY_READ_BACK).join(", ")}.`,
-    );
-  }
-  const readBack = ENTITY_READ_BACK[kind];
-  if (!rootFolderPath) {
-    throw new Error(
-      "seedEntity: no rootFolderPath given; the column is NOT NULL and a registered root is the only value the instance accepts.",
-    );
-  }
-
-  const profileId = qualityProfileId ?? (await firstQualityProfileId(api));
-
-  await container.copyFilesToContainer([
-    { source: ENTITY_SEEDER_SOURCE, target: ENTITY_SEEDER_TARGET },
-  ]);
-  // A copied file arrives root-owned, and the chown is the only step here needing root. The seeder
-  // runs AS the app's own user so the write-ahead and shared-memory siblings it touches keep
-  // belonging to the process that has to go on using them.
-  await container.exec(["chown", APP_USER, ENTITY_SEEDER_TARGET], { user: "root" });
-
-  const written = await container.exec(
-    [
-      "python3",
-      ENTITY_SEEDER_TARGET,
-      "--kind",
-      kind,
-      "--foreign-id",
-      foreignId,
-      "--title",
-      title,
-      "--quality-profile-id",
-      String(profileId),
-      "--root-folder-path",
-      rootFolderPath,
-      "--monitored",
-      monitored ? "true" : "false",
-      // An instance lists a scene under an entity through these columns alone, so a catalogue read
-      // of a studio answers empty for a scene seeded without them.
-      ...(studioForeignId ? ["--studio-foreign-id", studioForeignId] : []),
-      ...(studioTitle ? ["--studio-title", studioTitle] : []),
-    ],
-    { user: APP_USER },
-  );
-  if (written.exitCode !== 0) {
-    throw new Error(
-      `seedEntity: the seeder exited ${written.exitCode} writing a ${kind} "${foreignId}": ${written.output}`,
-    );
-  }
-
-  const address = readBack(foreignId);
-  const projected = await api.get(address);
-  const answered = Array.isArray(projected.json) ? projected.json[0] : projected.json;
-  if (projected.status !== 200 || answered === undefined) {
-    throw new Error(
-      `seedEntity: the instance answered GET ${address} with ${projected.status} and ${answered === undefined ? "no row" : "a row"} after the seed reported ${written.output.trim()}. ` +
-        "The row is in the table and the app will not project it, so nothing asserted against this entity would be about the extension.",
-    );
-  }
-  return answered;
 }
 
 /**
- * The first quality profile the instance offers.
- *
- * Polled rather than read once: a freshly started instance answers this route before it has finished
- * writing its own defaults, so a single read races that write and reports an instance with none.
+ * The first quality profile the instance offers, polled because a freshly started instance answers
+ * this route before it has finished writing its own defaults.
  */
 async function firstQualityProfileId(api) {
   const { settled, value, note } = await attemptUntil(
@@ -308,7 +222,7 @@ async function firstQualityProfileId(api) {
   );
   if (!settled) {
     throw new Error(
-      `seedEntity: GET ${QUALITY_PROFILE_PATH} last answered ${note} after ${READ_BACK_TIMEOUT_MS}ms, so no entity can be seeded: the column is NOT NULL and the instance owns the value.`,
+      `whisparr-seed: GET ${QUALITY_PROFILE_PATH} last answered ${note} after ${READ_BACK_TIMEOUT_MS}ms, so no entity can be seeded: the column is NOT NULL and the instance owns the value.`,
     );
   }
   return value;
@@ -333,11 +247,8 @@ async function runSeeder(container, count, data, eventTypes) {
 }
 
 /**
- * The integer-to-name rendering the instance itself produced, correlated by source title.
- *
- * Derived by observation because the stored integers are sparse: the name at a given position in
- * the published enum belongs to a different integer, so a map read off that document is wrong
- * without ever failing.
+ * The integer-to-name rendering the instance itself produced, correlated by source title. The stored
+ * integers are sparse, so a map read off the published enum would be wrong.
  */
 function renderedEventTypes(written, records) {
   const byTitle = new Map(records.map((record) => [record.sourceTitle, record.eventType]));

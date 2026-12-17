@@ -1,13 +1,7 @@
-// `libraryRootsContaining`, the rule in whisparr-fixture.mjs that decides whether an instance's
-// reported library root is one the host can resolve. It touches no network and no container,
-// because the rule is a string comparison: a path the host has no root for does not match whether
-// or not a file exists anywhere.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { libraryRootsContaining } from "./whisparr-fixture.mjs";
+import { libraryRootsContaining } from "./library-roots.mjs";
 
-// Transcribed from the roots the harness's own host declares, never read out of it: an expectation
-// computed from the thing it checks agrees with it forever and reports nothing.
 const HOST_ROOTS = ["/data", "/data2"];
 
 test("a path under a root is contained by that root alone", () => {
@@ -39,8 +33,6 @@ test("a root is matched however many trailing slashes it was declared with", () 
   assert.deepEqual(libraryRootsContaining("/data22/scene.mp4", ["/data//"]), []);
 });
 
-// Transcribed the same way: the root the Whisparr fixture declares for itself, and the nested root
-// the ambiguous branch needs declared on the Cove side.
 const WHISPARR_ROOT = "/whisparr-media";
 const NESTED_COVE_ROOT = "/data/nested";
 

@@ -1,39 +1,38 @@
 // Creates the networks the harness stacks join (see docker/docker-compose.yml). It runs before any
 // worker because creating a network raises a host address event, and no browser exists yet.
 //
-// One network per parallel slot, not one for the whole run. A network is a DNS namespace, and the
-// fixtures reach each other by name: `stashdb.org` for the metadata stub, the indexer and the
-// download client. Those names are fixed on purpose - the stub answering to
-// `stashdb.org` is how the product's own configured endpoint resolves to it - so on one shared
-// namespace every worker's stub answered to the same name and the daemon handed out whichever it
-// liked. A worker then reached another worker's stub, instance or Cove, and the spec waited out its
-// budget against something that was never going to answer. Per slot, each name is unique again and
-// the fixtures need no renaming.
+// One network per parallel slot. The fixtures reach each other by fixed names, such as `stashdb.org`
+// for the metadata stub, so on a network two workers shared one could reach the other's container.
 //
-// The networks are left in place afterwards. A name may belong to a network someone else keeps, and
-// a second suite on the same daemon may still be using it; the next run joins it.
+// The networks are left in place, and the next run joins them.
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
+// Two checkouts can run at once, so each has networks of its own. Lower-cased because a worker can
+// load this file under a drive letter spelled in the other case.
+const CHECKOUT = createHash("sha256")
+  .update(join(import.meta.dirname, "..", "..", "..").toLowerCase())
+  .digest("hex")
+  .slice(0, 8);
+
 /** The base name; each slot appends its own index. */
-const NETWORK_BASE = process.env.COVE_E2E_NETWORK || "cove-e2e-shared";
+const NETWORK_BASE = process.env.COVE_E2E_NETWORK || `cove-e2e-${CHECKOUT}`;
 
 /**
  * The network for one parallel slot.
  *
  * Keyed on Playwright's `TEST_PARALLEL_INDEX`, which is bounded by the worker count and reused when
- * a worker restarts - unlike `TEST_WORKER_INDEX`, which grows and would name a network that setup
- * never created.
+ * a worker restarts. `TEST_WORKER_INDEX` grows and would name a network that setup never created.
  */
 export function networkForSlot(slot = process.env.TEST_PARALLEL_INDEX ?? "0") {
   return `${NETWORK_BASE}-${slot}`;
 }
 
 export default async function globalSetup(config) {
-  // One more than the workers actually used costs an unused bridge; one fewer leaves a worker naming
-  // a network that does not exist, which fails every stack it starts.
   const slots = Math.max(1, config?.workers ?? 1);
 
   for (let slot = 0; slot < slots; slot++) {

@@ -17,7 +17,8 @@
 import { createApiClient } from "../../lib/apiClient.mjs";
 import { installConfigFingerprint, liftLibraryPathCount } from "../../lib/cove-providers.mjs";
 import { attemptUntil } from "../../lib/poll.mjs";
-import { libraryRootsContaining, registerRootFolder } from "../../lib/whisparr-fixture.mjs";
+import { registerRootFolder } from "../../lib/whisparr-fixture.mjs";
+import { libraryRootsContaining } from "../lib/library-roots.mjs";
 import { byText } from "../lib/ordering.mjs";
 
 const COVE_CONFIG_PATH = "/api/system/config";

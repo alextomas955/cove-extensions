@@ -6,14 +6,6 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { DockerComposeEnvironment, getContainerRuntimeClient, Wait } from "testcontainers";
 import { createSharedVolume } from "./shared-volume.mjs";
-
-/**
- * Where the shared volume is mounted in the Cove container, and a Cove library path.
- *
- * Transcribed from docker-compose.yml rather than read out of it. A sibling container mounts the same
- * volume at its own path, and only the two specs that do that have to agree on anything.
- */
-const SHARED_PATH = "/shared";
 import { installViaContainerCopy } from "./install-extension.mjs";
 import { createApiClient } from "./apiClient.mjs";
 import { networkForSlot } from "./global-setup.mjs";
@@ -25,10 +17,11 @@ import {
   readExtensionFloors,
 } from "../../../scripts/cove-versions.mjs";
 
-// import.meta.dirname, never a filesystem path read off a module URL's path component: on Windows
-// that yields a leading-slash form which resolves to a doubled drive prefix.
 const COMPOSE_DIR = join(import.meta.dirname, "..", "docker");
 const COMPOSE_FILE = "docker-compose.yml";
+
+/** Where docker-compose.yml mounts the shared volume in the Cove container, as a library path. */
+const SHARED_PATH = "/shared";
 
 // A shared runner cold-starts containers more slowly than a dev machine's Docker Desktop.
 const DEFAULT_STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
@@ -98,9 +91,7 @@ async function takeDown(projectName, environment) {
  * `image` is a complete reference and overrides every other source.
  */
 export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIMEOUT_MS } = {}) {
-  // Created before compose, because the compose file declares it external and refuses to come up
-  // without it. Every harness gets one; only a spec that starts a sibling container mounts it
-  // anywhere else. See lib/shared-volume.mjs.
+  // Before compose, which declares the volume external and refuses to come up without it.
   const sharedVolume = await createSharedVolume();
   const projectName = `testcontainers-${randomUUID()}`;
 
@@ -113,13 +104,10 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     .withWaitStrategy("cove-1", Wait.forHealthCheck())
     .withWaitStrategy("db-1", Wait.forHealthCheck());
 
-  // Names this stack's database on the shared network. Workers are separate processes, so the value
-  // has to be unique across them, not only within one.
   const composeEnv = {
     COVE_E2E_IMAGE: resolveCoveImage(image),
+    // Names this stack's containers on a network another stack can be on.
     COVE_E2E_STACK: randomUUID().slice(0, 8),
-    // This slot's own network. The fixtures reach each other by fixed names, so one namespace shared
-    // by every worker made those names ambiguous; global-setup creates one per slot.
     COVE_E2E_NETWORK: networkForSlot(),
     COVE_E2E_SHARED_VOLUME: sharedVolume.name,
     ...env,
@@ -134,11 +122,8 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     coveContainer = started.getContainer("cove-1");
     dbContainer = started.getContainer("db-1");
   } catch (failure) {
-    // The volume outlives a failed bring-up otherwise, and nothing later in this call will run to
-    // remove it. Testcontainers leaves the stack behind on most failures, such as a container with no
-    // host port, and Docker removes no volume a container still holds, so the stack goes first. The
-    // bring-up failure is the one worth raising, so a failure to clean up behind it does not displace
-    // it.
+    // Testcontainers leaves the stack behind on most failures, such as a container with no host port,
+    // and Docker removes no volume a container still holds, so the stack goes first.
     await takeDown(projectName, composeEnv).catch(() => {});
     await sharedVolume.remove();
     throw failure;
@@ -162,7 +147,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
       return `http://${coveContainer.getHost()}:${coveContainer.getMappedPort(5073)}`;
     },
     /**
-     * The address this stack's Cove answers on from INSIDE the shared network.
+     * The address this stack's Cove answers on from inside its network.
      *
      * `baseUrl` is a host-published ephemeral port that a sibling container has no route to, and the
      * bare service name answers for every stack on the network at once. Anything a test asks another
@@ -470,7 +455,7 @@ async function postUntilSettled(
  */
 export async function tailContainerLog(container, { lines = 60, timeoutMs = 5000 } = {}) {
   try {
-    const stream = await container.logs();
+    const stream = await container.logs({ tail: lines });
     const chunks = [];
     stream.on("data", (chunk) => chunks.push(chunk.toString()));
     await new Promise((resolve) => {
@@ -486,7 +471,7 @@ export async function tailContainerLog(container, { lines = 60, timeoutMs = 5000
       stream.once("error", done);
     });
     const text = chunks.join("");
-    return text ? text.split("\n").slice(-lines).join("\n") : "<container produced no log output>";
+    return text || "<container produced no log output>";
   } catch (err) {
     return `<container log unavailable: ${err.message}>`;
   }
