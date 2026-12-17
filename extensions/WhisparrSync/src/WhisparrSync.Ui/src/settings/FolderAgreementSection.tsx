@@ -1,12 +1,20 @@
 /**
- * One row per Cove library folder, pairing the folder with the path Whisparr reaches it at.
+ * One row per Cove library folder, pairing the folder with the path Whisparr reaches it at. The
+ * status card draws the rows that need a path while a root folder check asks for one, and the
+ * section draws the rest.
  *
  * A settled row keeps its path field closed, because the pair on its header line is the whole of
  * what it has to say. The field is blank even when a path is in force, because saving it blank is
  * what withdraws that path. Where no typed path can be stored, the field is replaced by a withdraw
  * control.
  */
-import { INPUT_CLASS, SectionCard, StatusPill, StatusText } from "@cove-extensions/ui-shared";
+import {
+  CardSection,
+  INPUT_CLASS,
+  SectionCard,
+  StatusPill,
+  StatusText,
+} from "@cove-extensions/ui-shared";
 import { useState } from "react";
 
 import type { FolderAgreementRootLine } from "../wire";
@@ -37,7 +45,7 @@ import {
   type FolderAgreementState,
   type FolderSaveAnswer,
 } from "./folderAgreementLogic";
-import { useFolderAgreement } from "./useFolderAgreement";
+import type { UseFolderAgreement } from "./useFolderAgreement";
 
 // A tint and a mark, never a tint alone: every other status pill the product draws carries one.
 const PILL_FACE: Record<
@@ -49,15 +57,27 @@ const PILL_FACE: Record<
   nothingToSettle: { variant: "gray", glyph: "circleDashed" },
 };
 
-export function FolderAgreementSection() {
-  const { read, view, drafts, saving, answers, editPath, save, withdraw } = useFolderAgreement();
-  const lines = view?.roots ?? [];
+export interface FolderPromptsProps {
+  folders: UseFolderAgreement;
+  lines: readonly FolderAgreementRootLine[];
+}
 
+/** The rows as a block inside the status card, under the section's own title. */
+export function FolderPrompts(props: Readonly<FolderPromptsProps>) {
+  return (
+    <CardSection title={FOLDER_AGREEMENT_TITLE}>
+      <Prompts {...props} />
+    </CardSection>
+  );
+}
+
+export function FolderAgreementSection({ folders, lines }: Readonly<FolderPromptsProps>) {
   return (
     <AsyncRegion
       // A failed read must still draw something. Drawing nothing reads as no folders outstanding.
-      available={lines.length > 0 || read.failed}
-      state={deriveAsyncRegionState(read)}
+      // With rows held, the ones not listed here are in the status card.
+      available={lines.length > 0 || (folders.read.failed && !folders.read.hasContent)}
+      state={deriveAsyncRegionState(folders.read)}
       reading={null}
       empty={null}
       failed={
@@ -67,24 +87,31 @@ export function FolderAgreementSection() {
       }
       content={
         <SectionCard title={FOLDER_AGREEMENT_TITLE} description={FOLDER_AGREEMENT_DESCRIPTION}>
-          <ul className="list-none space-y-2">
-            {lines.map((line) => (
-              <Prompt
-                key={line.root}
-                line={line}
-                draft={drafts[line.root] ?? ""}
-                saving={saving === line.root}
-                blocked={saving !== null && saving !== line.root}
-                answer={answers[line.root] ?? null}
-                onPathChange={editPath}
-                onSave={save}
-                onWithdraw={withdraw}
-              />
-            ))}
-          </ul>
+          <Prompts folders={folders} lines={lines} />
         </SectionCard>
       }
     />
+  );
+}
+
+function Prompts({ folders, lines }: Readonly<FolderPromptsProps>) {
+  const { drafts, saving, answers } = folders;
+  return (
+    <ul className="list-none space-y-2">
+      {lines.map((line) => (
+        <Prompt
+          key={line.root}
+          line={line}
+          draft={drafts[line.root] ?? ""}
+          saving={saving === line.root}
+          blocked={saving !== null && saving !== line.root}
+          answer={answers[line.root] ?? null}
+          onPathChange={folders.editPath}
+          onSave={folders.save}
+          onWithdraw={folders.withdraw}
+        />
+      ))}
+    </ul>
   );
 }
 

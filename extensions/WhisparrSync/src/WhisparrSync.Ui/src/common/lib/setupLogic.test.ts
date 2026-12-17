@@ -70,7 +70,9 @@ describe("the reason the webhook registration states", () => {
   });
 
   it("names the connection check when it failed", () => {
-    expect(connectionBlockReason({ view: CONNECTION, failed: false })).toBe(CONNECTION_FAILED);
+    expect(connectionBlockReason({ view: CONNECTION, failed: false })).toBe(
+      "Unavailable until the Whisparr connection check passes.",
+    );
   });
 
   it("waits while the setup is unread", () => {

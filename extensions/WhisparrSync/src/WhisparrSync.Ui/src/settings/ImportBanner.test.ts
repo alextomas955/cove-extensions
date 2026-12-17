@@ -44,8 +44,11 @@ function show(read: AsyncRead, view: ImportBannerView | null) {
     }),
   );
   return {
-    blocks: within(container).queryAllByRole("alert"),
-    rootLines: container.querySelectorAll('[role="alert"] > ul > li'),
+    blocks: [
+      ...within(container).queryAllByRole("region", { name: IMPORT_BLOCK_HEADING }),
+      ...within(container).queryAllByRole("alert"),
+    ],
+    rootLines: within(container).queryAllByRole("list"),
     text: container.textContent,
   };
 }
@@ -176,8 +179,7 @@ test("a containment with no root refused at all still puts a block on the screen
   expect(view.rootLines.length).toBe(0);
   expect(view.text).toContain("3 files");
   expect(view.text).toContain(minutesAgo(30));
-  // The heading belongs to the root list, and there is no root list here.
-  expect(view.text).not.toContain(IMPORT_BLOCK_HEADING);
+  expect(view.text).toContain(IMPORT_BLOCK_HEADING);
 });
 
 test("a containment and a refused root share ONE block", () => {
@@ -217,7 +219,7 @@ test("Dismiss clears what the server recorded and takes the block off the screen
   await user.click(await screen.findByRole("button", { name: IMPORT_DISMISS }));
 
   await waitFor(() => {
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeNull();
   });
   expect(callsTo("DELETE", "import/banner")).toHaveLength(1);
 });
@@ -279,7 +281,7 @@ test("Try again that takes the file in takes its line off the screen", async () 
   await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
 
   await waitFor(() => {
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeNull();
   });
   expect(screen.queryByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeNull();
 });

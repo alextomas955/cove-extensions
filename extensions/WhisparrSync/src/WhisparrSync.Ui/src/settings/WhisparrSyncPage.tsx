@@ -1,30 +1,36 @@
-import { SaveBar, type SaveOutcome } from "@cove-extensions/ui-shared";
+import { useQuery } from "@tanstack/react-query";
+import { SaveBar, SectionCard, StatusText, type SaveOutcome } from "@cove-extensions/ui-shared";
 
+import { whisparrSyncGetSettingsOptions, type WhisparrSyncSettingsView } from "../wire";
 import {
-  CONNECTION_IS_STILL_BEING_READ,
-  NOTHING_CAN_ACT_ON_AN_UNREAD_CONNECTION,
+  SETTINGS_ARE_BEING_READ,
+  SETTINGS_COULD_NOT_BE_READ,
   SETTINGS_SAVED,
   settingsSaveFailedSentence,
   UNSAVED_CHANGES,
 } from "./settingsCopy";
 import { connectionBlockReason, setupBlockReason } from "../common/lib/setupLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { RefusalNotice } from "../common/ui/RefusalNotice";
+import { unavailableUntilCheckPasses } from "../common/ui/copy";
 import { ConnectionSection } from "./ConnectionSection";
-import { FolderAgreementSection } from "./FolderAgreementSection";
+import { FirstRunSection } from "./FirstRunSection";
+import { FolderAgreementSection, FolderPrompts } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
-import { ImportBehaviorSection } from "./ImportBehaviorSection";
-import { ImportWebhookSection } from "./ImportWebhookSection";
-import { SetupChecklistSection } from "./SetupChecklistSection";
+import { ImportsSection } from "./ImportsSection";
+import { SetupStatusSection } from "./SetupStatusSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
+import { WebhookForm } from "./WebhookForm";
 import { WhisparrHealthSection } from "./WhisparrHealthSection";
-import { useNow } from "./useNow";
-import { testsStoredConnection, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
-import { useSettingsDraft, type SaveState } from "./useSettingsDraft";
+import { stateOf } from "./folderAgreementLogic";
+import { isFirstRun, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
+import { needsAStatedPath, needsRegistering } from "./setupStatusLogic";
+import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
-import { useSyncLibrary } from "./useSyncLibrary";
+import { useNow } from "./useNow";
 import { useRegistration } from "./useRegistration";
+import { useSettingsDraft, type SaveState, type UseSettingsDraft } from "./useSettingsDraft";
 import { useSetupCheck } from "./useSetupCheck";
+import { useSyncLibrary } from "./useSyncLibrary";
 
 /**
  * The component the host mounts inside the "Whisparr Sync" settings tab.
@@ -36,80 +42,115 @@ import { useSetupCheck } from "./useSetupCheck";
  * Tailwind token classes only, because the host's Tailwind JIT never scans this bundle.
  */
 export function WhisparrSyncPage() {
-  const settings = useSettingsDraft();
-  const registration = useRegistration();
-  const banner = useImportBanner();
-  const sync = useSyncLibrary();
-  const unsaved = unsavedFields(settings.settings, settings.draft);
-  const now = useNow();
-  const setup = useSetupCheck();
-  const setupRead = { view: setup.view, failed: setup.read.failed };
+  const query = useQuery(whisparrSyncGetSettingsOptions());
 
-  // One reason stated once, rather than the same sentence beside each control that shares it.
-  const sharedReason =
-    settings.settings === null ? reasonNothingIsReadable(settings.readFailed) : null;
+  if (query.data === undefined) {
+    return (
+      <SectionCard>
+        {query.isError ? (
+          <StatusText kind="error">{SETTINGS_COULD_NOT_BE_READ}</StatusText>
+        ) : (
+          <StatusText kind="muted">{SETTINGS_ARE_BEING_READ}</StatusText>
+        )}
+      </SectionCard>
+    );
+  }
+  return <Settings settings={query.data} />;
+}
+
+function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) {
+  const form = useSettingsDraft(settings);
+  const now = useNow();
 
   return (
     // The bar is fixed to the viewport and covers the foot of the page, and the host's padding
     // scale stops short of its height. The gutter is always present: one that appeared with the
     // bar would move the page under the pointer at the first edit.
     <div className="space-y-4" style={{ paddingBottom: BAR_GUTTER }}>
-      <SetupChecklistSection setup={setup} />
+      {isFirstRun(settings) ? (
+        <>
+          <Banner now={now} />
+          <FirstRunSection
+            settings={settings}
+            draft={form.draft}
+            test={form.test}
+            save={form.save}
+            onAddressChange={form.editAddress}
+            onKeyChange={form.editKey}
+            onWebAddressChange={form.editWebAddress}
+            onConnect={form.connect}
+          />
+        </>
+      ) : (
+        <Connected settings={settings} form={form} now={now} />
+      )}
+    </div>
+  );
+}
+
+function Connected({
+  settings,
+  form,
+  now,
+}: Readonly<{ settings: WhisparrSyncSettingsView; form: UseSettingsDraft; now: number }>) {
+  const registration = useRegistration();
+  const folders = useFolderAgreement();
+  const sync = useSyncLibrary();
+  const setup = useSetupCheck();
+  const setupRead = { view: setup.view, failed: setup.read.failed };
+  const connectionReason = connectionBlockReason(setupRead);
+  const checks = setup.view?.items ?? [];
+  const unsaved = unsavedFields(settings, form.draft);
+
+  const webhookForm = (
+    <WebhookForm registration={registration} connectionReason={connectionReason} />
+  );
+  const registers = needsRegistering(checks);
+
+  const lines = folders.view?.roots ?? [];
+  const asked = needsAStatedPath(checks)
+    ? lines.filter((line) => stateOf(line) === "needsAPath")
+    : [];
+
+  return (
+    <>
+      <SetupStatusSection
+        setup={setup}
+        settings={settings}
+        now={now}
+        webhookForm={registers ? webhookForm : null}
+        folderPrompts={
+          asked.length === 0 ? null : <FolderPrompts folders={folders} lines={asked} />
+        }
+      />
 
       <WhisparrHealthSection />
 
-      <ImportBanner
-        read={banner.read}
-        view={banner.view}
-        now={now}
-        onDismiss={banner.dismiss}
-        dismissing={banner.dismissing}
-        onRetry={banner.retry}
-        retrying={banner.retrying}
-        refusedAgain={banner.refusedAgain}
+      <Banner now={now} />
+
+      <FolderAgreementSection
+        folders={folders}
+        lines={lines.filter((line) => !asked.includes(line))}
       />
-
-      <FolderAgreementSection />
-
-      {sharedReason === null ? null : (
-        <RefusalNotice reason={sharedReason} affectedControls={SHARED_REASON_CONTROLS} />
-      )}
 
       <ConnectionSection
-        settings={settings.settings}
-        readFailed={settings.readFailed}
-        draft={settings.draft}
-        test={settings.test}
-        testsStored={testsStoredConnection(settings.settings, settings.draft)}
-        sharedReason={sharedReason}
-        now={now}
-        onAddressChange={settings.editAddress}
-        onKeyChange={settings.editKey}
-        onClearStoredKey={settings.clearStoredKey}
-        onWebAddressChange={settings.editWebAddress}
-        onTest={settings.runTest}
+        settings={settings}
+        draft={form.draft}
+        test={form.test}
+        onAddressChange={form.editAddress}
+        onKeyChange={form.editKey}
+        onClearStoredKey={form.clearStoredKey}
+        onWebAddressChange={form.editWebAddress}
+        onTest={form.runTest}
       />
 
-      <ImportWebhookSection
+      <ImportsSection
         view={registration.view}
         readFailed={registration.readFailed}
-        address={registration.address}
-        registering={registration.registering}
-        registerError={registration.registerError}
-        copyResult={registration.copyResult}
         now={now}
-        sharedReason={sharedReason}
-        connectionReason={connectionBlockReason(setupRead)}
-        onAddressChange={registration.editAddress}
-        onCopy={registration.copy}
-        onCopySecret={registration.copySecret}
-        onRegister={registration.register}
-      />
-
-      <ImportBehaviorSection
-        behavior={settings.draft.upgradeBehavior}
-        sharedReason={sharedReason}
-        onChange={settings.editBehavior}
+        webhookForm={registers ? null : webhookForm}
+        behavior={form.draft.upgradeBehavior}
+        onBehaviorChange={form.editBehavior}
       />
 
       <SyncLibrarySection
@@ -119,36 +160,50 @@ export function WhisparrSyncPage() {
         recountFailed={sync.recountFailed}
         now={now}
         onCount={sync.count}
-        setupReason={setupBlockReason(setupRead)}
-        sharedReason={sharedReason}
-        connectionReason={connectionBlockReason(setupRead)}
+        setupReason={setupBlockReason(setupRead, unavailableUntilCheckPasses)}
+        connectionReason={connectionReason}
         syncRunning={sync.syncRunning}
         lastSyncedAt={sync.read?.lastSyncedAt ?? null}
         starting={sync.starting}
-        started={sync.started}
         refused={sync.refused}
         monitorAlso={sync.monitorAlso}
         onMonitorAlso={sync.chooseMonitorAlso}
         onSync={sync.sync}
-        linkAfterScan={settings.draft.linkAfterScan}
-        onLinkAfterScan={settings.editLinkAfterScan}
+        linkAfterScan={form.draft.linkAfterScan}
+        onLinkAfterScan={form.editLinkAfterScan}
       />
 
       <SaveBar
         dirty={unsaved.length > 0}
-        saving={settings.save.status === "saving"}
-        canSave={settings.settings !== null}
+        saving={form.save.status === "saving"}
+        canSave
         summary={
           <>
             <div className="text-sm font-semibold text-foreground">{UNSAVED_CHANGES}</div>
             <div className="mt-0.5 text-xs text-secondary">{unsavedSummary(unsaved)}</div>
           </>
         }
-        outcome={saveOutcome(settings.save)}
-        onSave={settings.saveDraft}
-        onDiscard={settings.discard}
+        outcome={saveOutcome(form.save)}
+        onSave={form.saveDraft}
+        onDiscard={form.discard}
       />
-    </div>
+    </>
+  );
+}
+
+function Banner({ now }: Readonly<{ now: number }>) {
+  const banner = useImportBanner();
+  return (
+    <ImportBanner
+      read={banner.read}
+      view={banner.view}
+      now={now}
+      onDismiss={banner.dismiss}
+      dismissing={banner.dismissing}
+      onRetry={banner.retry}
+      retrying={banner.retrying}
+      refusedAgain={banner.refusedAgain}
+    />
   );
 }
 
@@ -160,15 +215,4 @@ function saveOutcome(save: SaveState): SaveOutcome {
     return { kind: "failed", message: settingsSaveFailedSentence(save.message) };
   }
   return save.status === "saved" ? { kind: "saved", message: SETTINGS_SAVED } : { kind: "none" };
-}
-
-// The connection test, the callback registration, the replacement-file choice, the library sync
-// and the choice to link what each scan adds.
-// The bar's save control is not among them: nothing can be unsaved before the settings have
-// arrived, so the bar is not drawn while the reason stands. Nor are the key controls, which are
-// drawn only for a stored key the same unread settings withhold.
-const SHARED_REASON_CONTROLS = 5;
-
-function reasonNothingIsReadable(readFailed: boolean): string {
-  return readFailed ? NOTHING_CAN_ACT_ON_AN_UNREAD_CONNECTION : CONNECTION_IS_STILL_BEING_READ;
 }

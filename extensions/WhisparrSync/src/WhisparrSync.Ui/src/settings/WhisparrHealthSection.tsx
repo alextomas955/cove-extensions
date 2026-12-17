@@ -1,19 +1,14 @@
 /**
- * The connected Whisparr's own health messages, listed beneath the setup checks.
+ * The connected Whisparr's own health messages.
  *
- * Says nothing while no instance is connected: the setup checklist above already names that.
+ * Draws nothing while no instance is connected or Whisparr reports no issue. The status card says
+ * there is no issue once no setup check fails.
  */
 import { useQuery } from "@tanstack/react-query";
 import { SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncGetWhisparrHealthOptions, type WhisparrHealthLevel } from "../wire";
-import {
-  HEALTH_DESCRIPTION,
-  HEALTH_NO_ISSUES,
-  HEALTH_TITLE,
-  HEALTH_UNREADABLE,
-  HEALTH_WIKI,
-} from "./settingsCopy";
+import { HEALTH_DESCRIPTION, HEALTH_TITLE, HEALTH_UNREADABLE, HEALTH_WIKI } from "./settingsCopy";
 
 const KIND: Record<WhisparrHealthLevel, "error" | "warning" | "muted"> = {
   error: "error",
@@ -26,13 +21,12 @@ export function WhisparrHealthSection() {
   const view = query.data;
 
   if (query.isPending || view?.outcome === "noInstanceConnected") return null;
+  if (view?.outcome === "read" && view.messages.length === 0) return null;
 
   return (
     <SectionCard title={HEALTH_TITLE} description={HEALTH_DESCRIPTION}>
       {view === undefined || view.outcome === "didNotReachWhisparr" ? (
         <StatusText kind="error">{HEALTH_UNREADABLE}</StatusText>
-      ) : view.messages.length === 0 ? (
-        <StatusText kind="success">{HEALTH_NO_ISSUES}</StatusText>
       ) : (
         <ul className="list-none space-y-2">
           {view.messages.map((message) => (

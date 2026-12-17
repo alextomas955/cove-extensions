@@ -57,17 +57,15 @@ export function describeRegistration(view: CallbackView, nowMs: number): Registr
 /**
  * Whether the callback can be registered at all, or a sentence saying why not.
  *
- * A failed connection check outranks the rest, then the page's shared reason: the others clear on
- * their own. No other setup check stops it, because registering is how the webhook check passes.
+ * A failed connection check outranks the rest, because the others clear on their own. No other setup
+ * check stops it, because registering is how the webhook check passes.
  */
 export function registerRefusal(input: {
   readonly connectionReason: string | null;
-  readonly sharedReason: string | null;
   readonly registering: boolean;
   readonly address: string;
 }): string | null {
   if (input.connectionReason !== null) return input.connectionReason;
-  if (input.sharedReason !== null) return input.sharedReason;
   if (input.registering) return REGISTRATION_IS_STILL_RUNNING;
   return input.address.trim() === "" ? NOTHING_TO_REGISTER : null;
 }

@@ -12,7 +12,7 @@ function listWithAnd(items: readonly string[]): string {
 export const IMPORT_BLOCK_HEADING = "Some files Whisparr imported are not in your Cove library";
 
 /** Clears every listed file and the passed-over count. Nothing is imported or tried again. */
-export const IMPORT_DISMISS = "Dismiss";
+export const IMPORT_DISMISS = "Dismiss all";
 
 /** Runs the import again for one listed file. */
 export const IMPORT_TRY_AGAIN = "Try again";
@@ -134,7 +134,7 @@ export const FOLDER_INSTANCE_DECLARES_NO_ROOT =
 
 /** Cove holds no file under this folder to establish the agreement from. Nothing is misconfigured. */
 export const FOLDER_NO_FILE_TO_PROBE_WITH =
-  'Cove has not scanned a video in this folder yet, so it cannot ask Whisparr about it. Put one video in it and scan the library. Then press "Check again" under Setup checks.';
+  'Cove has not scanned a video in this folder yet, so it cannot ask Whisparr about it. Put one video in it and scan the library. Then press "Check again" at the top of this page.';
 
 /** The instance was asked and its answer could not be read, which is not an answer of no. */
 export const FOLDER_PROBE_COULD_NOT_BE_READ =
@@ -175,11 +175,14 @@ export function folderAgreementTriedSentence(tried: readonly string[]): string {
   return `Cove asked Whisparr about ${listWithAnd(tried)}.`;
 }
 
-/** The card holding the address Whisparr reports its imports to, named at its head. */
-export const WEBHOOK_TITLE = "Import webhook";
+/** The card holding what Whisparr's imports do in Cove, named at its head. */
+export const IMPORTS_TITLE = "Imports from Whisparr";
 
 /** What the card is for, stated under its title. */
-export const WEBHOOK_DESCRIPTION = "The address Whisparr calls when it finishes an import.";
+export const IMPORTS_DESCRIPTION = "Whisparr tells Cove each time it finishes an import.";
+
+/** The disclosure holding the callback address and the two ways of handing it over. */
+export const WEBHOOK_DETAILS = "Webhook details";
 
 /** What the reader types: the address to hand the instance. */
 export const WEBHOOK_ADDRESS = "Callback address";
@@ -252,7 +255,7 @@ export function webhookRefusedSentence(refusal: string): string {
 export const CALLBACK_NOT_CHECKED_YET = "Cove has not checked this instance for its callback yet.";
 
 /** @see CALLBACK_NOT_CHECKED_YET */
-export const CALLBACK_NOT_REGISTERED = "Cove's callback is not registered at this address.";
+export const CALLBACK_NOT_REGISTERED = "Whisparr does not have Cove's import webhook.";
 
 /**
  * Registered, and no import has arrived through it. Its own sentence rather than a shade of the one
@@ -305,15 +308,8 @@ export const NOTHING_TO_REGISTER = "There is no callback address to register.";
 export const LESS_PRIVATE_FORM_NOTE =
   "The callback secret is travelling in the address, where proxies can log it. Register again here to move it out.";
 
-/** The card holding what a redelivery does to a scene already held, named at its head. */
+/** Heads the choice of what a replacement file does to a scene Cove already holds. */
 export const UPGRADE_TITLE = "When Whisparr replaces a file";
-
-/** What the card is for, stated under its title. */
-export const UPGRADE_DESCRIPTION =
-  "What happens to the scene Cove already holds when a better file arrives for it.";
-
-/** What the reader chooses between. */
-export const UPGRADE_FIELD = "Replacement files";
 
 /** The default choice, named for what it leaves behind. */
 export const UPGRADE_KEEP_BOTH = "Keep both files";
@@ -329,13 +325,13 @@ export const UPGRADE_KEEPS_BOTH_FILES =
 export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
   "The new file replaces the old one in the scene. The old file stays on disk for Whisparr to remove.";
 
-/** No address or key was entered, so nothing was tried. Names the settings that would fix it. */
+/** Nothing was tried, because the address has no scheme Cove can send a request over. */
 export const CONNECT_NOT_CONFIGURED =
-  "Enter the Whisparr address and API key above, then test the connection.";
+  "Enter the full Whisparr address, starting with http:// or https://, then try again.";
 
 /** Something answered and turned the key down. Sends the user to the key, not to the address. */
 export const CONNECT_KEY_REJECTED =
-  "Whisparr turned that API key down. Check the key and test the connection again.";
+  "Whisparr turned that API key down. Check the key and try again.";
 
 /** Nothing answered at all. Sends the user to the address and to Whisparr itself. */
 export function connectUnreachableSentence(address: string | null): string {
@@ -380,13 +376,6 @@ export const CONNECT_NEEDS_AN_ADDRESS_FIRST = "Enter the Whisparr address first.
 export const CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS =
   "Enter the Whisparr API key to test this address.";
 
-/** While what is stored is being read. */
-export const CONNECT_READING_THE_STORED_CONNECTION = "Reading the stored connection…";
-
-/** The read of what is stored failed, so the recorded lines state nothing. */
-export const CONNECT_STORED_CONNECTION_NOT_READ =
-  "Cove could not read what is stored for this connection.";
-
 /** What the reader types: where Cove reaches the instance. */
 export const CONNECT_ADDRESS = "Whisparr address";
 
@@ -404,6 +393,12 @@ export const CONNECT_API_KEY = "API key";
 
 /** What leaving the key field blank does. */
 export const CONNECT_API_KEY_HELPER = "Leave blank to keep the stored key.";
+
+/** Where the key is found, stated while none is stored. */
+export const CONNECT_API_KEY_WHERE = "In Whisparr, open Settings, then General.";
+
+/** The disclosure holding the web address, which most readers leave alone. */
+export const CONNECT_WEB_ADDRESS_SUMMARY = "My browser opens Whisparr at another address";
 
 /** What the reader types: where a browser opens Whisparr's own pages. */
 export const CONNECT_WEB_ADDRESS = "Whisparr web address";
@@ -463,37 +458,54 @@ export function connectedSentence(version: string | null): string {
 /** That a key is held. Never any part of the key itself. */
 export const KEY_IS_SET = "Key is set";
 
-/** @see KEY_IS_SET */
-export const KEY_NOT_STORED = "Key not stored";
-
-/** The recorded-version line while no version has ever been read off the instance. */
-export const VERSION_NOT_VERIFIED_YET = "Whisparr version not verified yet";
-
 /**
- * The same line once a version has been read.
+ * Which instance Cove works with, under the sentence that says the setup is complete.
  *
- * The version is the instance's own string, unformatted. Reformatting it would report a version no
- * instance runs.
- *
- * @param version the version the instance reported
- * @param verifiedAt when it was read, as the page words an age
+ * @param version the instance's own version string, or null where no test has read one
+ * @param address where Cove reaches it
  */
-export function recordedVersionSentence(version: string, verifiedAt: string): string {
-  return `Whisparr reported ${version} · verified ${verifiedAt}`;
+export function connectedInstanceSentence(version: string | null, address: string): string {
+  return version === null ? `Whisparr at ${address}.` : `Whisparr ${version} at ${address}.`;
 }
 
-/** The last-reachable line before a connection test of the stored address has had an answer. */
-export const INSTANCE_HAS_NOT_ANSWERED_YET = "Whisparr has not answered yet";
-
 /**
- * The same line once it has. Measures when the instance last answered, which is not when its
- * version was read, so the two lines are never merged into one.
+ * When the instance last answered a connection test of the stored address. Other requests to
+ * Whisparr do not move it, so the sentence names the test.
  *
  * @param when how long ago it answered, as the page words an age
  */
 export function lastReachableSentence(when: string): string {
-  return `Whisparr last reachable ${when}`;
+  return `Whisparr last answered a connection test ${when}.`;
 }
+
+/** The link to the page in Whisparr that holds the setting a check names. */
+export const OPEN_WHISPARR_SETTINGS = "Open this setting in Whisparr";
+
+/** The page while no connection is stored. */
+export const FIRST_RUN_TITLE = "Connect Cove to Whisparr";
+
+/** What the reader needs before they start. */
+export const FIRST_RUN_DESCRIPTION =
+  "You need a running Whisparr v5 and its API key. Setting up downloads nothing.";
+
+/** The first step, and the control that takes it. */
+export const FIRST_RUN_CONNECT = "Connect";
+
+/** What the control does. */
+export const FIRST_RUN_CONNECT_HELPER = "Cove tests the address and key, then saves them.";
+
+/** The second step, which the page offers once the connection is stored. */
+export const FIRST_RUN_WEBHOOK_TITLE = "Register the import webhook";
+
+/** What the second step asks for and what it gives. */
+export const FIRST_RUN_WEBHOOK =
+  "Select one button. Whisparr then tells Cove each time it finishes an import.";
+
+/** The third step. */
+export const FIRST_RUN_CHECKS_TITLE = "Check folders and Whisparr settings";
+
+/** What the third step asks for. */
+export const FIRST_RUN_CHECKS = "Cove runs these checks itself and lists what you need to change.";
 
 /** What the bar at the foot of the settings page heads its summary of the edits with. */
 export const UNSAVED_CHANGES = "Unsaved changes";
@@ -537,12 +549,12 @@ export function settingsSaveFailedSentence(message: string): string {
   return `Cove could not save: ${message}`;
 }
 
-/** Why nothing on the settings page can act yet: the stored connection is still on its way. */
-export const CONNECTION_IS_STILL_BEING_READ = "Cove is still reading the stored connection.";
+/** The whole page until the stored settings have arrived. */
+export const SETTINGS_ARE_BEING_READ = "Reading the stored settings…";
 
-/** Why nothing on the page can act at all: what is stored could not be read. */
-export const NOTHING_CAN_ACT_ON_AN_UNREAD_CONNECTION =
-  "Cove could not read the stored connection, so nothing here can act on it yet.";
+/** The whole page where the stored settings could not be read. */
+export const SETTINGS_COULD_NOT_BE_READ =
+  "Cove could not read the Whisparr Sync settings. Reload the page to try again.";
 
 /** The card holding how much of the library the instance knows about, named at its head. */
 export const SYNC_TITLE = "Sync your library to Whisparr";
@@ -550,7 +562,7 @@ export const SYNC_TITLE = "Sync your library to Whisparr";
 /** What the count control is called before any result exists. */
 export const SYNC_COUNT = "Count what would sync";
 
-/** The three count rows, each naming its own noun so no number has a plural to disagree with. */
+/** The three figures, each naming its own noun so no number has a plural to disagree with. */
 export const SYNC_NOT_YET_IN_WHISPARR = "Not yet in Whisparr";
 
 /** @see SYNC_NOT_YET_IN_WHISPARR */
@@ -565,12 +577,12 @@ export function syncSkippedLabel(source: MetadataSource): string {
 }
 
 /**
- * The row drawn from the one above it: of what Whisparr already holds, how much it records no file
- * for. Those are what a run still has to hand over once there is nothing left to register.
- *
- * @see SYNC_NOT_YET_IN_WHISPARR
+ * Of what Whisparr already holds, how much it records no file for. Those are what a run still has
+ * to hand over once there is nothing left to register.
  */
-export const SYNC_NO_FILE_RECORDED = "Of those, with no file recorded";
+export function syncNoFileRecordedSentence(count: number): string {
+  return `${groupThousands(count)} with no file recorded`;
+}
 
 /**
  * What the skipped row means, and what a reader can do about it.
@@ -651,10 +663,6 @@ export const SYNC_ALREADY_RUNNING =
 
 /** Why nothing on the sync side can act while the enqueue itself is in flight. */
 export const SYNC_IS_STARTING = "Cove is starting the sync.";
-
-/** What the section says after the press, and the whole of what it says. */
-export const SYNC_RUNS_IN_THE_JOB_DRAWER =
-  "This runs in the background. Follow it with the Jobs button in Cove's top bar.";
 
 /**
  * When a library run last finished.
@@ -774,8 +782,8 @@ export const HEALTH_TITLE = "Whisparr health";
 export const HEALTH_DESCRIPTION =
   "What your Whisparr's own health checks report. Whisparr runs them on its own schedule.";
 
-/** Whisparr answered with no problem to report, in Whisparr's own words. */
-export const HEALTH_NO_ISSUES = "No issues with your configuration";
+/** Whisparr answered with no problem to report. */
+export const HEALTH_NO_ISSUES = "Whisparr reports no issues.";
 
 /** The health read produced no list. */
 export const HEALTH_UNREADABLE = "Cove can't read Whisparr's health messages. Try again shortly.";

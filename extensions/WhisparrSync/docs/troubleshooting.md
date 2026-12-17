@@ -9,12 +9,12 @@ description: What each Whisparr Sync message means when something does not work,
 
 ### Test connection fails
 
-**Test connection** on the settings tab gives one of five answers. Each one sends you somewhere
-different.
+**Connect**, and **Test connection** once a connection is stored, give one of five answers when they
+fail. Each one sends you somewhere different.
 
 | The page says                                                                                                                           | What it means                                                                                                            |
 | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Enter the Whisparr address and API key above…                                                                                           | Nothing was entered, so nothing was tried.                                                                               |
+| Enter the full Whisparr address, starting with http:// or https://…                                                                     | The address has no `http://` or `https://` in front, so nothing was tried.                                               |
 | Nothing answered at \<address\>…                                                                                                        | The request left Cove and got no answer. Check the address and port, and that Whisparr is running.                       |
 | Whisparr turned that API key down…                                                                                                      | Something answered and refused the key. Check the key, not the address.                                                  |
 | \<address\> answered, but not as a Whisparr API…                                                                                        | Something is at that address, but it is not Whisparr's API.                                                              |
@@ -50,22 +50,20 @@ No answer came from your Whisparr. Make sure it is running. Each surface says th
 
 ### A setup check fails
 
-While a check fails, every action that changes Whisparr is unavailable. The checklist is at the top
-of the settings tab, and each failed row says what is wrong. After you change something, select
+While a check fails, every action that changes Whisparr is unavailable. The top
+of the settings tab lists each failed check and says what is wrong. After you change something, select
 **Check again**.
-
-![The Setup checks section at the top of the settings tab, with one row per check and the Check again button.](./img/setup-checks.jpg)
 
 | Check                | How to fix a failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Whisparr connection  | Under **Connection**, enter the address and the key, then select **Save changes**. [Test connection fails](#test-connection-fails) explains each answer.                                                                                                                                                                                                                                                                                                                                                                                                |
+| Whisparr connection  | Under **Connection**, correct the address or the key, then select **Save changes**. [Test connection fails](#test-connection-fails) explains each answer.                                                                                                                                                                                                                                                                                                                                                                                               |
 | Metadata source      | Whisparr asks for the source during its first-time setup. Finish that setup in Whisparr.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Cove metadata server | This check only warns. In Cove, go to **Settings → Data Sources & Data → Metadata Servers** and add the server with its API key. Without it, scenes Whisparr imports reach Cove without their details, and the Missing tab cannot list scenes.                                                                                                                                                                                                                                                                                                          |
 | Root folder          | When Whisparr has no root folder, add one in Whisparr under **Settings → Media Management**, in **Root Folders**. When a root folder matches no Cove library folder, add the folder that holds it as a library path in Cove, or remove the root folder from Whisparr. If Cove cannot work out the path Whisparr uses, enter it under [Where Whisparr holds your folders](./settings#where-whisparr-holds-your-folders). A library folder Cove has scanned no video in yet gives Cove nothing to compare with: put one video in it and scan the library. |
 | File renaming        | In Whisparr, go to **Settings → Media Management**. In **Movie Naming**, turn **Rename Movies** and **Rename Scenes** off, then save. With renaming on, Whisparr moves the files Cove gives it out of the folders Cove made for them.                                                                                                                                                                                                                                                                                                                   |
 | Hard links           | In Whisparr, go to **Settings → Media Management**. In **Importing**, turn **Use Hardlinks instead of Copy** on, then save. With it off, Whisparr copies every file in full and your library uses twice the disk.                                                                                                                                                                                                                                                                                                                                       |
 | Library write access | See [The library write access check fails](#the-library-write-access-check-fails).                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Import webhook       | Under **Import webhook**, select **Register in Whisparr**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Import webhook       | In the check itself, select **Register in Whisparr**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Monitor New Items    | This check only warns. In Whisparr, go to **Settings → General** and turn **Monitor New Items** on, then save. With it off, Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them.                                                                                                                                                                                                                                                                                       |
 
 When Cove cannot read a Whisparr setting, the check fails and says so. Cove does not assume a value.
@@ -73,7 +71,7 @@ Make sure Whisparr is running, then select **Check again**.
 
 ### The library write access check fails
 
-The row names the library folder. Cove either could not write in it, or could not give a file a
+The check names the library folder. Cove either could not write in it, or could not give a file a
 second name there.
 
 - **Cove cannot write in the folder.** Give the user that Cove runs as write access to the library
@@ -107,14 +105,15 @@ setup checks passed, so nothing more was sent to Whisparr. Try again._ Start it 
 
 ### Whisparr refuses the registration
 
-The status line adds what Whisparr answered, such as _Connection refused (localhost:5073)_, and
+The page says what Whisparr answered, such as _Connection refused (localhost:5073)_, and
 names the address an earlier registration still points at. Whisparr tests the address before it
 saves it, so it refuses an address it cannot reach itself.
 
 When the callback address points at `localhost` or `127.0.0.1`, the page warns you: a Whisparr in a
 container cannot reach Cove there. A Whisparr that runs in Docker reaches Cove at
-`host.docker.internal`. Correct the **Callback address**, then select **Register in Whisparr**
-again.
+`host.docker.internal`. Correct the **Callback address** in the **Import webhook** check, then select
+**Register in Whisparr** again. If Whisparr already holds the webhook, the address is under **Webhook
+details** instead.
 
 ### Registering signs you out
 
@@ -127,7 +126,8 @@ first, then register.
 
 _Registered, but no import has reached Cove through it yet._ is what a wrong callback address looks
 like. Whisparr's **Test** of the connection is not an import and does not count. If Whisparr has
-imported something since you registered, check the **Callback address** and register again.
+imported something since you registered, open **Webhook details**, check the **Callback address** and
+register again.
 
 ### The page says the callback secret is travelling in the address
 
@@ -146,7 +146,7 @@ library. Check these in order:
 2. Whisparr has finished. A scene's **Download** row, or the line on a Missing tab card, reads
    **Waiting to import** or **Unable to import automatically** while Whisparr still has work to do.
    Whisparr's own queue says what.
-3. The settings tab shows no red block headed _Some files Whisparr imported are not in your Cove
+3. The settings tab shows no block headed _Some files Whisparr imported are not in your Cove
    library_. If it does, see [Files that did not reach your library](#files-that-did-not-reach-your-library).
 
 Cove also reads Whisparr's import history every 15 minutes and takes in any import the webhook did
@@ -155,7 +155,7 @@ older.
 
 ### Files that did not reach your library
 
-A red block under the setup check lists the files Whisparr imported that Cove did not take in,
+A block marked in red under the setup check lists the files Whisparr imported that Cove did not take in,
 headed _Some files Whisparr imported are not in your Cove library_. It appears only when there is
 something to list.
 
@@ -184,7 +184,7 @@ A file leaves the block by itself in two cases:
 A file a library scan takes in stays listed. So do the three reasons about setup - no root folder
 from Whisparr, no library folder, and import not available - after you fix the setup, because the
 fix takes no file in. Select **Try again** on each file, or take the files in and select
-**Dismiss**. See [Try a file again](./settings#try-a-file-again).
+**Dismiss all**. See [Try a file again](./settings#try-a-file-again).
 
 A line shows only its newest three files. When those leave the block, the line still counts the
 older files it no longer lists.
@@ -192,7 +192,7 @@ older files it no longer lists.
 A separate line counts the files Cove's regular catch-up could not take in and has moved past. No
 later import clears that count.
 
-**Dismiss** clears every line and the count. It takes nothing in and tries nothing again. Select it
+**Dismiss all** clears every line and the count. It takes nothing in and tries nothing again. Select it
 once you have fixed the cause, or have taken the files in yourself.
 
 ### A file Cove did not put there

@@ -19,8 +19,8 @@ const CONTROL_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-// Cove needs a metadata server for the instance's source, or that check warns and the checklist
-// never reads as every check passed.
+// Cove needs a metadata server for the instance's source, or that check warns and a
+// reading never holds the broken check alone.
 test.use({ stashdbStub: true });
 
 /** Runs the check again and asserts that only the named check fails, and that its row says so. */
@@ -39,7 +39,6 @@ async function expectOnlyFailing(page, baseUrl, kind, reason) {
     row,
     "the failed row does not say what to change in Whisparr, so a reader cannot fix it",
   ).toContainText(SETUP_FAILURE[reason]);
-  return row;
 }
 
 test("renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and restoring both passes", async ({
@@ -86,7 +85,7 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
 
   await renameOnImport(instance, false);
   await setHardLinks(instance, false);
-  const row = await expectOnlyFailing(page, baseUrl, "hardLinks", "hardLinksOff");
+  await expectOnlyFailing(page, baseUrl, "hardLinks", "hardLinksOff");
 
   await setHardLinks(instance, true);
   const passed = await checkSetupAgain(page, baseUrl);
@@ -97,8 +96,7 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
   await expect(page.getByText(SETUP_READY, { exact: true })).toBeVisible({
     timeout: CONTROL_BUDGET_MS,
   });
-  await expect(row).toContainText(SETUP_STATE_LABEL.passed);
-  await expect(row).not.toContainText(SETUP_FAILURE.hardLinksOff);
+  await expect(page.getByText(SETUP_FAILURE.hardLinksOff)).toHaveCount(0);
 
   await monitorStudio(page, baseUrl, studio, studioMonitored);
 });

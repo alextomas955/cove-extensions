@@ -28,10 +28,8 @@ import {
   SYNC_LINK_AFTER_SCAN,
   SYNC_LINK_AFTER_SCAN_HELPER,
   SYNC_MONITORED_MAY_UPGRADE,
-  SYNC_NO_FILE_RECORDED,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
-  SYNC_RUNS_IN_THE_JOB_DRAWER,
   SYNC_COUNT,
   SYNC_COUNTING,
   SYNC_COUNTS_AGAIN_WHEN_IT_ENDS,
@@ -89,8 +87,7 @@ const NO_COUNTS: SyncPreviewRead = {
 const HELD_COUNTS: SyncPreviewRead = { ...NO_COUNTS, view: COUNTS };
 
 // Copied from the page, which states it while the connection check fails.
-const CONNECTION_FAILED =
-  "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.";
+const CONNECTION_FAILED = "Unavailable until the Whisparr connection check passes.";
 
 function section(overrides: {
   counts?: SyncPreviewView | null;
@@ -99,17 +96,15 @@ function section(overrides: {
   recountFailed?: boolean;
   onCount?: () => void;
   setupReason?: string | null;
-  sharedReason?: string | null;
   connectionReason?: string | null;
   syncRunning?: boolean;
   lastSyncedAt?: string | null;
   starting?: boolean;
-  started?: boolean;
   refused?: boolean;
   monitorAlso?: boolean;
   onMonitorAlso?: (checked: boolean) => void;
   onSync?: () => void;
-  linkAfterScan?: boolean | null;
+  linkAfterScan?: boolean;
   onLinkAfterScan?: (checked: boolean) => void;
 }) {
   return createElement(SyncLibrarySection, {
@@ -120,12 +115,10 @@ function section(overrides: {
     now: NOW,
     onCount: overrides.onCount ?? (() => undefined),
     setupReason: overrides.setupReason ?? null,
-    sharedReason: overrides.sharedReason ?? null,
     connectionReason: overrides.connectionReason ?? null,
     syncRunning: overrides.syncRunning ?? false,
     lastSyncedAt: overrides.lastSyncedAt ?? null,
     starting: overrides.starting ?? false,
-    started: overrides.started ?? false,
     refused: overrides.refused ?? false,
     monitorAlso: overrides.monitorAlso ?? false,
     onMonitorAlso: overrides.onMonitorAlso ?? (() => undefined),
@@ -200,21 +193,28 @@ function spinners(): Element[] {
   return [...document.body.querySelectorAll("svg.animate-spin")];
 }
 
-function countRows(): { label: string; value: string }[] {
-  return [...document.body.querySelectorAll(".items-baseline")].map((row) => ({
-    label: row.firstElementChild?.textContent ?? "",
-    value: row.lastElementChild?.textContent ?? "",
-  }));
+function figures(): Record<string, string> {
+  return Object.fromEntries(
+    [SYNC_NOT_YET_IN_WHISPARR, SYNC_ALREADY_IN_WHISPARR, SKIPPED_LABEL].flatMap((label) => {
+      const shown = screen.queryByText(label);
+      return shown === null ? [] : [[label, shown.nextElementSibling?.textContent ?? ""]];
+    }),
+  );
 }
 
+const HELD_FIGURES = {
+  [SYNC_NOT_YET_IN_WHISPARR]: "5,898",
+  [SYNC_ALREADY_IN_WHISPARR]: "0",
+  [SKIPPED_LABEL]: "1,648",
+};
+
 describe("the preview's four slots", () => {
-  test("before any count the empty sentence renders and no count row does", () => {
+  test("before any count the empty sentence renders and no figure does", () => {
     render(section({ preview: { status: "empty", outage: false } }));
 
     expect(screen.getByText(SYNC_NOTHING_COUNTED_YET)).toBeDefined();
-    // No row at all. Three zeros would read as a report that nothing would sync.
-    expect(countRows()).toEqual([]);
-    expect(screen.queryByText(SYNC_NOT_YET_IN_WHISPARR)).toBeNull();
+    // No figure at all. Three zeros would read as a report that nothing would sync.
+    expect(figures()).toEqual({});
   });
 
   test("while the count runs a spinner and the counting sentence render, and the region is busy", () => {
@@ -225,35 +225,40 @@ describe("the preview's four slots", () => {
     expect(screen.getByText(SYNC_COUNTING)).toBeDefined();
     expect(spinners().length).toBeGreaterThan(0);
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(countRows()).toEqual([]);
+    expect(figures()).toEqual({});
   });
 
-  test("a finished count renders four rows, its age and what the skipped row means", () => {
+  test("a finished count renders its figures, its age and what the skipped row means", () => {
     render(section({ counts: COUNTS, preview: { status: "content", outage: false } }));
 
-    expect(countRows()).toEqual([
-      { label: SYNC_NOT_YET_IN_WHISPARR, value: "5,898" },
-      // A zero still renders its own label, so the reader is not left to infer which row is missing.
-      { label: SYNC_ALREADY_IN_WHISPARR, value: "0" },
-      { label: SYNC_NO_FILE_RECORDED, value: "0" },
-      { label: SKIPPED_LABEL, value: "1,648" },
-    ]);
+    expect(figures()).toEqual(HELD_FIGURES);
     expect(screen.getByText(`Counted ${minutesAgo(30)}.`, { exact: false })).toBeDefined();
     expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
   });
 
-  test("a failed count renders the failure sentence and no count row", () => {
+  test("what Whisparr holds with no file is stated under what it holds", () => {
+    render(
+      section({
+        counts: { ...COUNTS, alreadyThere: 40, withNoFileRecorded: 12 },
+        preview: CONTENT,
+      }),
+    );
+
+    expect(screen.getByText("12 with no file recorded")).toBeDefined();
+  });
+
+  test("a failed count renders the failure sentence and no figure", () => {
     render(section({ counts: COUNTS, preview: { status: "failed", outage: false } }));
 
     expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
-    expect(countRows()).toEqual([]);
+    expect(figures()).toEqual({});
   });
 
   test("a failed recount over held counts states the failure above them", () => {
     render(section({ counts: COUNTS, preview: { status: "content", outage: true } }));
 
     expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
-    expect(countRows()).toHaveLength(4);
+    expect(figures()).toEqual(HELD_FIGURES);
   });
 
   test("while a run is in flight with no counts held, the region says when they come back", () => {
@@ -306,7 +311,6 @@ describe("the skipped figure", () => {
     const link = screen.getByRole<HTMLAnchorElement>("link", {
       name: "Show the 1,648 skipped videos in Cove",
     });
-    expect(link.textContent).toBe("1,648");
     const target = new URL(link.getAttribute("href") ?? "", "https://cove.invalid");
     expect(target.pathname).toBe("/videos");
     expect(target.searchParams.get("view")).toBe("tagger");
@@ -321,7 +325,7 @@ describe("the skipped figure", () => {
   test("is plain text at zero, where there is nothing to list", () => {
     render(section({ counts: { ...COUNTS, skipped: 0 }, preview: CONTENT }));
 
-    expect(countRows()[3]).toEqual({ label: SKIPPED_LABEL, value: "0" });
+    expect(figures()[SKIPPED_LABEL]).toBe("0");
     expect(screen.queryByRole("link")).toBeNull();
   });
 });
@@ -454,7 +458,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     await advance(POLL_MS);
 
     expect(await screen.findByText(SYNC_NOT_YET_IN_WHISPARR)).toBeDefined();
-    expect(countRows().map((row) => row.value)).toEqual(["5,898", "0", "0", "1,648"]);
+    expect(figures()).toEqual(HELD_FIGURES);
     expect(screen.queryByText(SYNC_COUNTING)).toBeNull();
     expect(countButton().disabled).toBe(false);
 
@@ -467,11 +471,7 @@ describe("every way a count can fail leaves the same failed state", () => {
 
 const CONTENT: AsyncRegionState = { status: "content", outage: false };
 
-const PAGE_COULD_NOT_READ_THE_CONNECTION =
-  "Cove could not read the stored connection, so nothing here can act on it yet.";
-
 const EVERY_SYNC_REASON = [
-  PAGE_COULD_NOT_READ_THE_CONNECTION,
   SYNC_ALREADY_RUNNING,
   SYNC_IS_STARTING,
   SYNC_IS_COUNTING,
@@ -545,43 +545,9 @@ describe("the choice to link what each scan adds", () => {
     expect(chosen).toHaveBeenCalledExactlyOnceWith(false);
     expect(hostCalls).toEqual([]);
   });
-
-  test("before the settings have arrived it cannot be changed, and says why", async () => {
-    const chosen = vi.fn();
-    render(
-      section({
-        linkAfterScan: null,
-        sharedReason: "The settings are still being read.",
-        onLinkAfterScan: chosen,
-      }),
-    );
-
-    const choice = screen.getByRole<HTMLButtonElement>("switch", {
-      name: (name) =>
-        name.startsWith(SYNC_LINK_AFTER_SCAN) &&
-        name.endsWith("The settings are still being read."),
-    });
-    expect(choice.disabled).toBe(true);
-
-    await userEvent.click(choice);
-    expect(chosen).not.toHaveBeenCalled();
-  });
 });
 
 describe("the sync control states one reason at a time", () => {
-  test("the page's own reason wins over every other one in force", () => {
-    render(
-      section({
-        counts: null,
-        sharedReason: PAGE_COULD_NOT_READ_THE_CONNECTION,
-        syncRunning: true,
-      }),
-    );
-
-    expect(reasonsStated()).toEqual([PAGE_COULD_NOT_READ_THE_CONNECTION]);
-    expect(syncButton().disabled).toBe(true);
-  });
-
   test("the enqueue in flight leaves the control disabled and says so", () => {
     render(section({ counts: COUNTS, preview: CONTENT, starting: true }));
 
@@ -667,25 +633,6 @@ describe("the confirmation in front of the run", () => {
   });
 });
 
-describe("after the press the section says the run started, and nothing else", () => {
-  test("one line, and no result, percentage or progress element", () => {
-    const { container } = render(
-      section({ counts: COUNTS, preview: CONTENT, started: true, syncRunning: true }),
-    );
-
-    expect(screen.getByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeDefined();
-    expect(reasonsStated()).toEqual([SYNC_ALREADY_RUNNING]);
-
-    // No count of what the run achieved, in any of the shapes one could take.
-    const shown = container.textContent;
-    expect(shown).not.toMatch(/\d+\s*%/);
-    expect(shown).not.toMatch(/[\d,]+ of [\d,]+/);
-    expect(shown).not.toContain("succeeded");
-    expect(container.querySelector("progress")).toBeNull();
-    expect(screen.queryByRole("progressbar")).toBeNull();
-  });
-});
-
 describe("the run the section enqueues", () => {
   async function confirmSync(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await user.click(await screen.findByRole("button", { name: startsWith(SYNC_LIBRARY) }));
@@ -700,7 +647,7 @@ describe("the run the section enqueues", () => {
     await confirmSync(userEvent.setup());
 
     expect(await screen.findByText(RUN_WAS_NOT_STARTED)).toBeDefined();
-    expect(screen.queryByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeNull();
+    expect(reasonsStated()).toEqual([]);
   });
 
   test("starting a run clears a count that failed before it", async () => {
@@ -739,7 +686,9 @@ describe("the run the section enqueues", () => {
     onRoute("GET", "job-status/run-1", { id: "run-1", status: "running" });
     await confirmSync(user);
 
-    expect(await screen.findByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeDefined();
+    await waitFor(() => {
+      expect(reasonsStated()).toEqual([SYNC_ALREADY_RUNNING]);
+    });
     expect(callsTo("POST", RUN)[0]?.body).toEqual({ alsoMonitor: false });
     await waitFor(() => {
       expect(callsTo("GET", PREVIEW)).toHaveLength(2);
@@ -749,7 +698,7 @@ describe("the run the section enqueues", () => {
     await advance(10_000);
 
     await waitFor(() => {
-      expect(screen.queryByText(SYNC_RUNS_IN_THE_JOB_DRAWER)).toBeNull();
+      expect(reasonsStated()).toEqual([]);
     });
     await waitFor(() => {
       expect(callsTo("GET", PREVIEW)).toHaveLength(3);
@@ -798,36 +747,4 @@ describe("the section's own sentences", () => {
     expect(screen.getByText(SYNC_REGISTERS_THE_SCENES_YOU_OWN)).toBeDefined();
     expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
   });
-
-  test("the four count rows carry their labels in order", () => {
-    render(section({ counts: COUNTS, preview: CONTENT }));
-
-    expect(countRows().map((row) => row.label)).toEqual([
-      SYNC_NOT_YET_IN_WHISPARR,
-      SYNC_ALREADY_IN_WHISPARR,
-      SYNC_NO_FILE_RECORDED,
-      SKIPPED_LABEL,
-    ]);
-  });
-});
-
-test("the section asks for one accent control, and it is the one that syncs", () => {
-  render(section({ counts: COUNTS, preview: CONTENT }));
-
-  const buttons = screen.getAllByRole("button");
-  expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
-  // A checked switch also draws in accent, but it carries the switch role and is not among these.
-  const accent = buttons.filter((button) => button.classList.contains("bg-accent"));
-  expect(accent, "the section asks for more than one accent control").toHaveLength(1);
-  expect(accent[0].textContent).toContain(SYNC_LIBRARY);
-});
-
-test("a hairline closes the counts off from the run they describe", () => {
-  render(section({ counts: COUNTS, preview: CONTENT }));
-
-  const divided = syncButton().closest(".border-t");
-  expect(divided, "the run is separated from the counts by spacing alone").not.toBeNull();
-  expect([...(divided?.classList ?? [])]).toEqual(
-    expect.arrayContaining(["border-t", "border-border"]),
-  );
 });

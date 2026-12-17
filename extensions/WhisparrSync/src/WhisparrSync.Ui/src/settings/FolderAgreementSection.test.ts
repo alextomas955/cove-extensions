@@ -19,9 +19,16 @@ import {
   FOLDER_NOTHING_RESOLVED,
   FOLDER_SAVE_STORED,
 } from "./settingsCopy";
-import { FolderAgreementSection } from "./FolderAgreementSection";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+
+const { FolderAgreementSection } = await import("./FolderAgreementSection");
+const { useFolderAgreement } = await import("./useFolderAgreement");
+
+function Section() {
+  const folders = useFolderAgreement();
+  return createElement(FolderAgreementSection, { folders, lines: folders.view?.roots ?? [] });
+}
 
 const MAPPINGS = "addressing/folder-mappings";
 
@@ -70,7 +77,7 @@ function viewOf(...roots: FolderAgreementRootLine[]): FolderAgreementView {
 async function mount() {
   const user = userEvent.setup();
   const client = createTestQueryClient();
-  const { container } = render(withQueryClient(createElement(FolderAgreementSection), client));
+  const { container } = render(withQueryClient(createElement(Section), client));
   await waitFor(() => {
     expect(callsTo("GET", MAPPINGS)).toHaveLength(1);
     expect(client.isFetching(), "the first read never answered").toBe(0);

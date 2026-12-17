@@ -54,7 +54,7 @@ test("the banner names a file Cove could not take, and goes once that file is de
   page,
 }) => {
   const { api } = connected;
-  const banner = page.getByRole("alert").filter({ hasText: BANNER_HEADING });
+  const banner = page.getByRole("region", { name: BANNER_HEADING });
   const asWhisparr = whisparrCaller(() => isolatedCove.baseUrl, {
     secret: await callbackSecret(api),
   });

@@ -77,7 +77,6 @@ const FULLY_HELD_WITH_FILES_OUTSTANDING: SyncCounts = { ...FULLY_HELD, withNoFil
 
 const PRESSABLE: SyncControlState = {
   setupReason: null,
-  sharedReason: null,
   syncRunning: false,
   starting: false,
   counting: false,
@@ -159,22 +158,9 @@ describe("the sync control states one reason at a time", () => {
       syncDisabledReason({
         ...PRESSABLE,
         setupReason: "Whisparr Sync is not set up.",
-        sharedReason: "Cove could not read the stored connection.",
         syncRunning: true,
       }),
     ).toBe("Whisparr Sync is not set up.");
-  });
-
-  it("states the page's own reason over every other one in force", () => {
-    expect(
-      syncDisabledReason({
-        ...PRESSABLE,
-        sharedReason: "Cove could not read the stored connection.",
-        syncRunning: true,
-        starting: true,
-        counts: null,
-      }),
-    ).toBe("Cove could not read the stored connection.");
   });
 
   it("states the run in flight over the enqueue in flight", () => {
@@ -241,7 +227,6 @@ describe("the monitor choice states one reason at a time", () => {
     expect(
       monitorToggleReason({
         ...PRESSABLE,
-        sharedReason: "Cove could not read the stored connection.",
         counts: null,
       }),
     ).toBeNull();

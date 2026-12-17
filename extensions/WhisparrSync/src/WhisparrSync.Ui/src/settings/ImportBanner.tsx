@@ -8,6 +8,7 @@ import { Button, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
 import type { ImportBannerView, ImportRetryRequest } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
+import { StateGlyph } from "../common/ui/StateGlyph";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
@@ -68,55 +69,58 @@ export function ImportBanner({
         </SectionCard>
       }
       content={
-        <SectionCard>
-          <div role="alert" className="space-y-2">
-            {lines.length === 0 ? null : (
-              <>
-                <StatusText kind="error">{IMPORT_BLOCK_HEADING}</StatusText>
-                <ul className="list-none space-y-2">
-                  {lines.map((line) => (
-                    <li key={line.root} className="space-y-1">
-                      <p className="text-sm text-foreground">{headingFor(line)}</p>
-                      <ul className="list-none space-y-1">
-                        {line.newestPaths.map((path) => (
-                          <li key={path.path} className="text-xs text-secondary">
-                            {/* Two blocks rather than one line: a path can contain spaces, so a
-                                space does not read as a boundary between it and the cause. */}
-                            <p className="break-all font-mono">{path.path}</p>
-                            <p className="pl-4">{CAUSE_SENTENCES[path.cause]}</p>
-                            {/* By path alone: a refusal can move the file to another line. */}
-                            {refusedAgain?.path === path.path ? (
-                              <p className="pl-4">{IMPORT_TRIED_AGAIN_REFUSED}</p>
-                            ) : null}
-                            {path.canRetry ? (
-                              <div className="pl-4">
-                                <Button
-                                  variant="ghost"
-                                  onClick={() => {
-                                    onRetry({ root: line.root, path: path.path });
-                                  }}
-                                  disabled={retrying !== null}
-                                >
-                                  {IMPORT_TRY_AGAIN}
-                                </Button>
-                              </div>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            {passedOver === null ? null : <p className="text-sm text-red-400">{passedOver}</p>}
-          </div>
-          <div className="mt-3">
+        <SectionCard
+          title={IMPORT_BLOCK_HEADING}
+          badge={
+            <span className="text-red-400">
+              <StateGlyph iconKey="circleAlert" className="h-5 w-5" />
+            </span>
+          }
+          headerRight={
             <Button variant="ghost" onClick={onDismiss} disabled={dismissing}>
               {IMPORT_DISMISS}
             </Button>
-          </div>
+          }
+        >
+          {lines.map((line) => (
+            <div key={line.root}>
+              <p className="text-sm text-foreground">{headingFor(line)}</p>
+              <ul className="mt-3 list-none space-y-3">
+                {line.newestPaths.map((path) => (
+                  <li
+                    key={path.path}
+                    className="flex flex-wrap items-center gap-3 border-t border-border pt-3"
+                  >
+                    {/* Two blocks rather than one line: a path can contain spaces, so a space
+                          does not read as a boundary between it and the cause. */}
+                    <div className="min-w-0 flex-1">
+                      <p className="break-all font-mono text-sm text-foreground">{path.path}</p>
+                      <p className="mt-1 text-sm text-secondary">{CAUSE_SENTENCES[path.cause]}</p>
+                      {/* By path alone: a refusal can move the file to another line. */}
+                      {refusedAgain?.path === path.path ? (
+                        <p role="alert" className="mt-1 text-sm text-red-400">
+                          {IMPORT_TRIED_AGAIN_REFUSED}
+                        </p>
+                      ) : null}
+                    </div>
+                    {path.canRetry ? (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          onRetry({ root: line.root, path: path.path });
+                        }}
+                        disabled={retrying !== null}
+                      >
+                        {IMPORT_TRY_AGAIN}
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+
+          {passedOver === null ? null : <p className="text-sm text-secondary">{passedOver}</p>}
         </SectionCard>
       }
     />

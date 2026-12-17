@@ -1,28 +1,28 @@
 /**
- * The settings page's data layer: the only place that reads the settings, writes them, or asks for
- * a connection test.
+ * The settings page's data layer: the only place that writes the settings or asks for a connection
+ * test.
  *
  * The unsaved edit is local state: `edit`, null until the user changes something. The form shows
- * the edit when there is one and the stored settings otherwise, so a read that lands after someone
- * started typing never types over them.
+ * the edit when there is one and the stored settings otherwise, so a later read never types over
+ * the user.
  */
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient, type Query } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type Query } from "@tanstack/react-query";
 import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
-  whisparrSyncGetSettingsOptions,
   whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncSaveSettingsMutation,
   whisparrSyncTestConnectionMutation,
+  type ConnectionTestView,
   type UpgradeBehavior,
   type WhisparrSyncSettingsView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { afterAddressEdit, NO_TRANSIENT_TEST, type TransientTest } from "./connectLogic";
 import {
-  shownDraft,
+  draftFor,
   testsStoredConnection,
   writeRequestFor,
   type SettingsDraft,
@@ -57,10 +57,6 @@ export type SaveState =
   | { readonly status: "failed"; readonly message: string };
 
 export interface UseSettingsDraft {
-  /** Null before the first read answers, so "nothing has answered yet" is not "nothing is stored". */
-  readonly settings: WhisparrSyncSettingsView | null;
-  /** The last completed read failed, and no read is in flight. */
-  readonly readFailed: boolean;
   readonly draft: SettingsDraft;
   readonly test: TransientTest;
   readonly save: SaveState;
@@ -77,16 +73,17 @@ export interface UseSettingsDraft {
   readonly runTest: () => void;
   /** Saves what is unsaved. */
   readonly saveDraft: () => void;
+  /** Tests the address and key the form holds, and saves them once Whisparr answers. */
+  readonly connect: () => void;
 }
 
-export function useSettingsDraft(): UseSettingsDraft {
+/** @param settings what is stored, as the last read answered it */
+export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSettingsDraft {
   const queryClient = useQueryClient();
-  const query = useQuery(whisparrSyncGetSettingsOptions());
-  const settings = query.data ?? null;
 
   const [edit, setEdit] = useState<SettingsDraft | null>(null);
   const [test, setTest] = useState<TransientTest>(NO_TRANSIENT_TEST);
-  const draft = shownDraft(edit, settings);
+  const draft = edit ?? draftFor(settings);
 
   const readAgainUnderTheConnection = () => {
     void queryClient.invalidateQueries({ predicate: readUnderTheConnection });
@@ -105,7 +102,13 @@ export function useSettingsDraft(): UseSettingsDraft {
       queryClient.setQueryData(whisparrSyncGetSettingsQueryKey(), view);
       setEdit(null);
       // A save that did not write the connection leaves every other section reading what it read.
-      if (body.connection !== null) readAgainUnderTheConnection();
+      if (body.connection === null) return;
+      // The last result names a connection that is no longer stored.
+      if (body.connection.keyWrite === "clear") setTest(NO_TRANSIENT_TEST);
+      // The held setup reading describes the connection before this one, so it is dropped rather
+      // than shown until the next one answers.
+      void queryClient.resetQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+      readAgainUnderTheConnection();
     },
     onSettled: checkSetupAgain,
   });
@@ -123,12 +126,9 @@ export function useSettingsDraft(): UseSettingsDraft {
     if (!saving.isPending) saving.reset();
   };
 
-  // What the address field shows, which is empty until the settings read answers.
-  const addressInField = draft.address ?? "";
-
   const editAddress = (next: string) => {
     change({ ...draft, address: next });
-    setTest((held) => afterAddressEdit(held, addressInField, next));
+    setTest((held) => afterAddressEdit(held, draft.address, next));
   };
 
   // Typing a key takes back a pending removal. The two requests contradict each other, so the later
@@ -154,37 +154,30 @@ export function useSettingsDraft(): UseSettingsDraft {
   };
 
   const discard = () => {
-    if (settings === null) return;
     setEdit(null);
-    setTest((held) => afterAddressEdit(held, addressInField, settings.connection.address));
+    setTest((held) => afterAddressEdit(held, draft.address, settings.connection.address));
     if (!saving.isPending) saving.reset();
   };
 
-  const runTest = () => {
-    const asksAboutStored = testsStoredConnection(settings, draft);
-    // Captured now rather than when the answer lands, so the result names the address that was in
-    // the field when the test ran.
-    const address = addressInField;
+  // Sending both as null asks about the stored connection. A pair is sent only when the form holds
+  // one, because the browser never has the stored key.
+  const ask = (
+    body: { address: string | null; apiKey: string | null },
+    address: string,
+    onAnswer: (result: ConnectionTestView) => void,
+  ) => {
+    // The address is captured here rather than when the answer lands, so the result names the one
+    // that was in the field when the test ran.
     setTest({ phase: "running", address });
-
-    // Sending both as null asks about the stored connection. A pair is sent only when the form holds
-    // one, because the browser never has the stored key.
-    const asked = asksAboutStored
-      ? { address: null, apiKey: null }
-      : { address, apiKey: draft.apiKey };
 
     // Callbacks passed to `mutate` run for the latest call only, so a superseded test reports
     // nothing.
     testing.mutate(
-      { body: asked },
+      { body },
       {
         onSuccess: (result) => {
           setTest({ phase: "answered", address, result });
-          // Only a test against the stored address records a version.
-          if (asksAboutStored) {
-            void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSettingsQueryKey() });
-            readAgainUnderTheConnection();
-          }
+          onAnswer(result);
         },
         onError: (err) => {
           setTest({ phase: "failed", address, message: errorText(err) });
@@ -193,16 +186,43 @@ export function useSettingsDraft(): UseSettingsDraft {
     );
   };
 
+  const askAboutThePair = (onAnswer: (result: ConnectionTestView) => void) => {
+    ask({ address: draft.address, apiKey: draft.apiKey }, draft.address, onAnswer);
+  };
+
+  const askAboutTheStored = (address: string) => {
+    ask({ address: null, apiKey: null }, address, () => {
+      // Only a test against the stored address records a version.
+      void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSettingsQueryKey() });
+      readAgainUnderTheConnection();
+    });
+  };
+
+  const runTest = () => {
+    if (testsStoredConnection(settings, draft)) askAboutTheStored(draft.address);
+    else askAboutThePair(() => undefined);
+  };
+
+  const connect = () => {
+    askAboutThePair((result) => {
+      if (result.kind !== "connected") return;
+      saving.mutate(
+        { body: writeRequestFor(settings, draft) },
+        {
+          // The pair's own test records no version, so the stored connection is asked once.
+          onSuccess: (view) => {
+            askAboutTheStored(view.connection.address);
+          },
+        },
+      );
+    });
+  };
+
   const saveDraft = () => {
     saving.mutate({ body: writeRequestFor(settings, draft) });
   };
 
-  // A read in flight is not yet a failure, whatever the one before it came to.
-  const readFailed = query.isError && !query.isFetching;
-
   return {
-    settings,
-    readFailed,
     draft,
     test,
     save: saveStateOf(saving),
@@ -215,6 +235,7 @@ export function useSettingsDraft(): UseSettingsDraft {
     discard,
     runTest,
     saveDraft,
+    connect,
   };
 }
 

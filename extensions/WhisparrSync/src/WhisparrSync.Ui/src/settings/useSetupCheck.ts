@@ -13,6 +13,7 @@ import {
   whisparrSyncGetFolderMappingsQueryKey,
   whisparrSyncGetSetupCheckOptions,
   whisparrSyncGetSetupCheckQueryKey,
+  whisparrSyncGetWhisparrHealthQueryKey,
   whisparrSyncRunSetupCheckMutation,
   type SetupCheckView,
 } from "../wire";
@@ -49,6 +50,8 @@ export function useSetupCheck(): UseSetupCheck {
     meta: OWN_FEEDBACK,
     onSuccess: (view) => {
       queryClient.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);
+      // The card this reading heads also states whether Whisparr reports any issue.
+      void queryClient.invalidateQueries({ queryKey: whisparrSyncGetWhisparrHealthQueryKey() });
     },
   });
 
