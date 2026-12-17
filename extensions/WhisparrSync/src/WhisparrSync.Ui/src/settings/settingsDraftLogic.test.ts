@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { WhisparrSyncSettingsView } from "../wire";
 import {
   draftFor,
-  shownDraft,
+  isFirstRun,
   testsStoredConnection,
   unsavedFields,
   unsavedSummary,
@@ -28,10 +28,6 @@ const SAVED_DRAFT = draftFor(STORED);
 describe("which members of a draft are unsaved", () => {
   it("is none of them for a draft seeded from what is stored", () => {
     expect(unsavedFields(STORED, SAVED_DRAFT)).toEqual([]);
-  });
-
-  it("is none of them before the settings have arrived, so an unread page shows no bar", () => {
-    expect(unsavedFields(null, SAVED_DRAFT)).toEqual([]);
   });
 
   it("is not the address for a change that does not move it", () => {
@@ -63,10 +59,6 @@ describe("which members of a draft are unsaved", () => {
     expect(unsavedSummary(["linkAfterScan"])).toBe(
       "Linking new files after a scan is not saved yet.",
     );
-  });
-
-  it("is not the replacement behaviour before the settings have said what is stored", () => {
-    expect(unsavedFields(STORED, { ...SAVED_DRAFT, upgradeBehavior: null })).toEqual([]);
   });
 });
 
@@ -199,73 +191,17 @@ describe("whether Test asks about the stored connection", () => {
       true,
     );
   });
-
-  it("never asks about it when no key is stored to ask with", () => {
-    const noKey: WhisparrSyncSettingsView = {
-      ...STORED,
-      connection: { ...STORED.connection, keyIsSet: false },
-    };
-
-    expect(testsStoredConnection(noKey, SAVED_DRAFT)).toBe(false);
-    expect(testsStoredConnection(null, SAVED_DRAFT)).toBe(false);
-  });
 });
 
-describe("the draft the form shows", () => {
-  const typed = {
-    address: "http://half-typed",
-    apiKey: "",
-    keyCleared: false,
-    webAddress: null,
-    linkAfterScan: null,
-  };
-
-  it("is the stored values when nothing has been entered", () => {
-    expect(shownDraft(null, STORED).address).toBe("http://whisparr:6969");
+describe("whether the page is on its first run", () => {
+  const without = (connection: Partial<WhisparrSyncSettingsView["connection"]>) => ({
+    ...STORED,
+    connection: { ...STORED.connection, ...connection },
   });
 
-  // A first read can land while someone is mid-address. Overwriting the field would look like it
-  // clearing itself.
-  it("keeps what was entered before the stored values arrived", () => {
-    expect(shownDraft({ ...typed, upgradeBehavior: null }, STORED).address).toBe(
-      "http://half-typed",
-    );
-  });
-
-  // Null is "not read yet", which is what keeps the control disabled. A form touched before the
-  // read answers must still take the stored value, or the control never becomes usable.
-  it("takes the stored replacement behaviour when the edit has none", () => {
-    const stored = { ...STORED, upgradeBehavior: "replace" as const };
-
-    expect(shownDraft({ ...typed, upgradeBehavior: null }, stored).upgradeBehavior).toBe("replace");
-  });
-
-  it("takes the stored choice to link after a scan when the edit has none", () => {
-    const stored = { ...STORED, linkAfterScan: true };
-
-    expect(shownDraft({ ...typed, upgradeBehavior: null }, stored).linkAfterScan).toBe(true);
-  });
-
-  // A blank web address asks the server to remove the stored one, so an edit made before the read
-  // answered must not carry one.
-  it("leaves the stored web address alone when the edit was made before it arrived", () => {
-    const stored = { ...STORED, webAddress: "https://whisparr.example.net" };
-    const shown = shownDraft({ ...typed, upgradeBehavior: null }, stored);
-
-    expect(shown.webAddress).toBe("https://whisparr.example.net");
-    expect(writeRequestFor(stored, shown).webAddress).toBeNull();
-  });
-
-  it("removes the stored web address for a field someone emptied", () => {
-    const stored = { ...STORED, webAddress: "https://whisparr.example.net" };
-    const shown = shownDraft({ ...typed, webAddress: "", upgradeBehavior: null }, stored);
-
-    expect(writeRequestFor(stored, shown).webAddress).toBe("");
-  });
-
-  it("keeps a replacement behaviour once one has been chosen", () => {
-    expect(shownDraft({ ...typed, upgradeBehavior: "replace" }, STORED).upgradeBehavior).toBe(
-      "replace",
-    );
+  it("is until both an address and a key are stored", () => {
+    expect(isFirstRun(without({ address: "", keyIsSet: false }))).toBe(true);
+    expect(isFirstRun(without({ keyIsSet: false }))).toBe(true);
+    expect(isFirstRun(STORED)).toBe(false);
   });
 });

@@ -24,21 +24,15 @@ import { isAddressEdit } from "./connectLogic";
 
 /** Everything the page's plain settings controls hold, and everything one save writes. */
 export interface SettingsDraft {
-  /** Null until the settings read answers, so an edit made before it cannot blank the stored one. */
-  readonly address: string | null;
+  readonly address: string;
   /** The key typed this session. Blank leaves the stored key alone. */
   readonly apiKey: string;
   /** The stored key is to be removed by the next save. */
   readonly keyCleared: boolean;
-  /**
-   * Where a browser opens Whisparr. Blank means the address above, and null that the settings read
-   * has not answered.
-   */
-  readonly webAddress: string | null;
-  /** Null until the settings read answers, which is not a choice anyone made. */
-  readonly upgradeBehavior: UpgradeBehavior | null;
-  /** Null until the settings read answers, for the same reason. */
-  readonly linkAfterScan: boolean | null;
+  /** Where a browser opens Whisparr. Blank means the address above. */
+  readonly webAddress: string;
+  readonly upgradeBehavior: UpgradeBehavior;
+  readonly linkAfterScan: boolean;
 }
 
 /** A draft member that differs from what is stored. */
@@ -74,61 +68,27 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
   };
 }
 
-/** What the form holds before anything has arrived to seed it. */
-const EMPTY_DRAFT: SettingsDraft = {
-  address: null,
-  apiKey: "",
-  keyCleared: false,
-  webAddress: null,
-  upgradeBehavior: null,
-  linkAfterScan: null,
-};
-
 /**
- * The draft the form shows: the edit when there is one, else what is stored, else an empty form.
- *
- * An edit made before the stored values arrived still takes every stored value it does not hold
- * itself. Null there means not read yet, not chosen. The behaviour and linking controls stay disabled
- * while it is null, and the two address fields are drawn empty.
+ * Whether no connection is stored yet. Nothing on the page but the connection can act until one is.
  */
-export function shownDraft(
-  edit: SettingsDraft | null,
-  view: WhisparrSyncSettingsView | null,
-): SettingsDraft {
-  if (edit === null) {
-    return view === null ? EMPTY_DRAFT : draftFor(view);
-  }
-  if (view === null) {
-    return edit;
-  }
-  return {
-    ...edit,
-    address: edit.address ?? view.connection.address,
-    webAddress: edit.webAddress ?? view.webAddress,
-    upgradeBehavior: edit.upgradeBehavior ?? view.upgradeBehavior,
-    linkAfterScan: edit.linkAfterScan ?? view.linkAfterScan,
-  };
+export function isFirstRun({ connection }: WhisparrSyncSettingsView): boolean {
+  return connection.address === "" || !connection.keyIsSet;
 }
 
 /**
- * The members a save would write, or none at all while no settings have arrived. An address that
- * differs from the stored one only by case or a trailing separator is not one of them, as the
+ * The members a save would write. An address that differs from the stored one only by case or a trailing separator is not one of them, as the
  * server's own same-address rule is not moved by either. The web address follows the same rule.
  */
 export function unsavedFields(
-  view: WhisparrSyncSettingsView | null,
+  view: WhisparrSyncSettingsView,
   draft: SettingsDraft,
 ): readonly UnsavedField[] {
-  if (view === null) {
-    return [];
-  }
   const differs: Record<UnsavedField, boolean> = {
-    address: draft.address !== null && isAddressEdit(view.connection.address, draft.address),
+    address: isAddressEdit(view.connection.address, draft.address),
     apiKey: draft.keyCleared || draft.apiKey !== "",
-    webAddress: draft.webAddress !== null && isAddressEdit(view.webAddress, draft.webAddress),
-    upgradeBehavior:
-      draft.upgradeBehavior !== null && draft.upgradeBehavior !== view.upgradeBehavior,
-    linkAfterScan: draft.linkAfterScan !== null && draft.linkAfterScan !== view.linkAfterScan,
+    webAddress: isAddressEdit(view.webAddress, draft.webAddress),
+    upgradeBehavior: draft.upgradeBehavior !== view.upgradeBehavior,
+    linkAfterScan: draft.linkAfterScan !== view.linkAfterScan,
   };
   return FIELD_ORDER.filter((field) => differs[field]);
 }
@@ -149,7 +109,7 @@ export function unsavedSummary(fields: readonly UnsavedField[]): string {
  * the key never travels on either of the other two signals.
  */
 export function writeRequestFor(
-  view: WhisparrSyncSettingsView | null,
+  view: WhisparrSyncSettingsView,
   draft: SettingsDraft,
 ): WhisparrSyncSettingsSaveRequest {
   const unsaved = unsavedFields(view, draft);
@@ -157,7 +117,7 @@ export function writeRequestFor(
   const connection: WhisparrSyncConnectionSaveRequest | null =
     unsaved.includes("address") || unsaved.includes("apiKey")
       ? {
-          address: draft.address ?? "",
+          address: draft.address,
           keyWrite,
           apiKey: keyWrite === "replace" ? draft.apiKey : null,
         }
@@ -188,12 +148,9 @@ function keyWriteFor(draft: SettingsDraft): KeyWriteSignal {
  * connection and does not change what a test asks about.
  */
 export function testsStoredConnection(
-  view: WhisparrSyncSettingsView | null,
+  view: WhisparrSyncSettingsView,
   draft: SettingsDraft,
 ): boolean {
-  if (view?.connection.keyIsSet !== true) {
-    return false;
-  }
   const unsaved = unsavedFields(view, draft);
   return !unsaved.includes("address") && !unsaved.includes("apiKey");
 }

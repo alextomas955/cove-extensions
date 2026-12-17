@@ -22,8 +22,8 @@ library run also registers the scenes Whisparr does not hold yet.
 ## Pass the setup check first
 
 **Reflect owned**, turning monitoring on and a library run are unavailable while a check in the
-[setup check](./settings#setup-check) fails. The checklist is at the top of the **Whisparr Sync**
-settings tab. Three of its checks govern linking:
+[setup check](./settings#setup-check) fails. The top of the **Whisparr Sync**
+settings tab lists each check that fails. Three of its checks govern linking:
 
 - **File renaming**: Whisparr's **Rename Movies** and **Rename Scenes** must be off. With renaming
   on, Whisparr moves what it takes in out of the folder Cove made for it.
@@ -101,8 +101,8 @@ says what each line means and what to do.
 ## Starting the run that finishes the job
 
 On the settings tab, press **Refresh** in **Sync your library to Whisparr** once the catalogues have
-loaded, and the **Of those, with no file recorded** row says how many entries Whisparr holds no file
-for. While that row is above zero the **Sync library to Whisparr** button stays available, even when
+loaded. Under **Already in Whisparr**, the page says how many entries have no file recorded. While
+there are any, the **Sync library to Whisparr** button stays available, even when
 there is nothing left to register, and its confirmation names the figure. Press it, and the run
 hands those files over.
 

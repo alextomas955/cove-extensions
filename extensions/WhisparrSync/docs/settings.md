@@ -8,11 +8,36 @@ Every Whisparr Sync setting, grouped by the section it appears in on the **Whisp
 tab (Settings → Extensions → Whisparr Sync), in the order the page shows them. Defaults are what a
 fresh install uses.
 
+## Before a connection is stored
+
+On a fresh install the tab shows one section, **Connect Cove to Whisparr**. Enter the
+[address and the API key](#fields), then select **Connect**. Cove tests the pair and stores it only
+when Whisparr accepts it. The rest of the tab then appears. Connecting downloads nothing.
+
+The tab shows this section again whenever no address or no key is stored, for example after you clear
+the stored key.
+
 ## Setup check
 
-A checklist at the top of the tab. Cove checks your Whisparr and your library folders, and marks each
-check **Passed**, **Failed**, **Warning** or **Not checked**. A failed check says what is wrong and
-what to change. A warning names a setting you may want to change, and blocks nothing.
+The section at the top of the tab. Cove checks your Whisparr and your library folders, and the title
+gives the result:
+
+- **Whisparr Sync is set up**: no check failed. The line below names your Whisparr's version and
+  address, and says when Whisparr reports no issues.
+- **1 setup check failed**, or how many did: each one is listed, marked **Failed**, with what is wrong
+  and what to change.
+
+A check marked **Warning** names a setting you may want to change, and blocks nothing. Where the
+setting is in Whisparr, **Open this setting in Whisparr** opens its page in a new tab. The checks that
+passed are behind the line that counts them, such as **8 checks passed**. Select that line to list
+them.
+
+Two repairs are made in the section itself:
+
+- When the import webhook is missing, its check holds the [callback address](#imports-from-whisparr)
+  and **Register in Whisparr**.
+- When Cove needs to know the path Whisparr uses for a library folder, the
+  [path field](#where-whisparr-holds-your-folders) is below the checks.
 
 **While a check fails, every action that changes Whisparr is unavailable.** This includes
 monitoring, **Reflect owned**, **Search all monitored**, **Add all missing**, the scene tab and
@@ -32,8 +57,9 @@ select **Test connection**.
 
 ### The checks
 
-The checks run in this order. A check that needs an earlier check to pass shows as not run until
-that check passes. When the connection check fails, no other check runs.
+The checks run in this order. A check that needs an earlier check to pass does not run until that
+check passes, and the section says how many did not run. When the connection check fails, no other
+check runs, and the section says when Whisparr last answered a connection test.
 
 | Check                                            | Passes when                                                                                                    |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -56,13 +82,14 @@ the `.wsync` folder and its `.coveignore` file in place. See
 
 ## Whisparr health
 
-Beneath the setup check, **Whisparr health** lists the messages your Whisparr's own health checks
+Below the setup check, **Whisparr health** lists the messages your Whisparr's own health checks
 report, such as an indexer that keeps failing or a download client Whisparr cannot reach. They are
 the same messages Whisparr shows under **System** > **Status**.
 
 - An error reads in red, a warning in amber, and a notice in grey.
 - A message that Whisparr links to a page carries a **Wiki** link that opens that page in a new tab.
-- When Whisparr reports nothing, the section reads **No issues with your configuration**.
+- When Whisparr reports nothing, the section is not shown. When no setup check fails
+  either, the setup check says **Whisparr reports no issues.**
 - When Cove cannot read the messages, it says so. It never shows that as no issues.
 - With no instance connected, the section is not shown.
 
@@ -94,16 +121,16 @@ view videos in Cove is not offered it.
 
 ## Files that did not reach your library
 
-A red block under the setup check lists the files Whisparr imported that Cove did not take in,
+A block marked in red under the setup check lists the files Whisparr imported that Cove did not take in,
 headed _Some files Whisparr imported are not in your Cove library_. It appears only when there is
 something to list. Each file states the reason. **Try again** runs the import for one file
-again, and **Dismiss** clears the block.
+again, and **Dismiss all** clears the block.
 [Files that did not reach your library](./troubleshooting#files-that-did-not-reach-your-library)
 says what to do for each reason.
 
 ### Try a file again
 
-Fix the reason first. Then select **Try again** under the file. Cove runs its import for that one
+Fix the reason first. Then select **Try again** beside the file. Cove runs its import for that one
 file again, with what Whisparr reported when the file arrived.
 
 - If Cove takes the file in, the file leaves the block. Like any import, this clears the whole line
@@ -121,20 +148,21 @@ Some files have no **Try again**:
 - A file whose path is longer than 512 characters, or whose scene ID is longer than 128
   characters.
 
-Take such a file in yourself, then select **Dismiss**.
+Take such a file in yourself, then select **Dismiss all**.
 
 ## Where Whisparr holds your folders
 
 This section appears only when there is a folder to list. Whisparr reaches your files at its own
 paths, and the section lists each Cove library folder whose Whisparr path Cove could not work out,
 plus each one you set yourself. Each row pairs the library folder with the path Whisparr reaches it
-at, or _no path yet_.
+at, or _no path yet_. While a **Root folder** check asks for a path, the rows that need one are in the
+setup check at the top of the tab instead.
 
 Each row starts with one of three labels. **Settled** means the path works and there is nothing to
 do. **Needs a path** means Cove could not work the path out and a path you type would settle it.
 **Needs a scanned video** means Cove has scanned no video in the folder yet, so it has nothing to
 check a path with, and no path you type would change that. Put one video in the folder, scan the
-library, then select **Check again** under **Setup checks**.
+library, then select **Check again** at the top of the tab.
 
 | Control            | What it does                                                                                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -165,34 +193,19 @@ v5 has no release channel yet, so use a develop build.
 The address is the one **Cove** reaches Whisparr on, which is not always the one your browser uses.
 If Cove runs in a container, that is usually the container name and port rather than `localhost`.
 Fill in **Whisparr web address** when your browser reaches Whisparr somewhere else. The **Open in
-Whisparr** links use it, and use the Whisparr address while it is blank.
+Whisparr** links use it, and use the Whisparr address while it is blank. The field is behind **My
+browser opens Whisparr at another address**.
 
-### What the section tells you
-
-Two lines above the fields, which measure different things and are never merged:
-
-- **Whisparr reported \<version\> · verified \<when\>** - the version string that instance sent, and
-  when a test against the stored address last read it. It reads _Whisparr version not verified yet_
-  until a test succeeds.
-- **Whisparr last reachable \<when\>** - when the instance last answered a **Test connection** at
-  the stored address, even an answer that turned the key down. It reads _Whisparr has not answered
-  yet_ until one does.
-
-Only **Test connection** moves either line. Monitoring, searching and every other request to
-Whisparr leave them as they were, so an old time does not mean Whisparr stopped answering. A test
-that reaches Whisparr and fails moves the reachable line and leaves the version line as it was.
-
-Beside the API key, one of four states: _Key is set_, _Key not stored_, _New key will be saved_, or
-_Key will be removed when you save_.
+Beside the API key, _Key is set_ says a key is stored. The page never shows the key itself.
 
 ### Controls
 
-| Control          | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test connection  | Asks the instance who it is and reports the answer. When a key is already stored and you have changed nothing, it tests the **stored** connection, and that is the only test that updates the version line. When you have edited the address or typed a key, it tests that pair and records no version, because the instance it reaches may not be the stored one. Any test of the stored address that gets an answer updates the reachable line. |
-| Save changes     | In the bar at the foot of the page, present only while something is unsaved. Stores every unsaved setting on this tab, and the key only if you typed one or cleared it. **Discard** beside it returns every field to what is stored.                                                                                                                                                                                                              |
-| Clear stored key | Marks the stored key for removal. It is removed when you save, not when you press this.                                                                                                                                                                                                                                                                                                                                                           |
-| Keep stored key  | Undoes **Clear stored key** before you save.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Control          | What it does                                                                                                                                                                                                                                                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test connection  | Asks the instance who it is and reports the answer. When you have changed nothing, it tests the **stored** connection and records the version the setup check names. When you have edited the address or typed a key, it tests that pair and records no version, because the instance it reaches may not be the stored one. |
+| Save changes     | In the bar at the foot of the page, present only while something is unsaved. Stores every unsaved setting on this tab, and the key only if you typed one or cleared it. **Discard** beside it returns every field to what is stored.                                                                                        |
+| Clear stored key | Marks the stored key for removal. It is removed when you save, not when you press this. The page says _Key will be removed when you save_.                                                                                                                                                                                  |
+| Keep stored key  | Undoes **Clear stored key** before you save.                                                                                                                                                                                                                                                                                |
 
 Editing the address clears a test result, because the result described the address that was in the
 field when it ran. Trailing slashes and letter case do not count as an edit. With the address edited
@@ -202,9 +215,14 @@ test this address._
 A failed test gives one of five answers. [Test connection fails](./troubleshooting#test-connection-fails)
 says what each one means.
 
-## Import webhook
+## Imports from Whisparr
 
-The address Whisparr calls when it finishes an import.
+Whether Whisparr's imports reach Cove, and what a file that replaces another does.
+
+### Webhook details
+
+The address Whisparr calls when it finishes an import. While the webhook is missing, these controls
+are in the setup check at the top of the tab. After that they are behind **Webhook details**.
 
 | Setting          | What it does                          | Default                                             | Valid values                                                                                                                                        |
 | ---------------- | ------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -221,8 +239,6 @@ container does reach it.
 The address carries no secret. The callback secret goes in a request header instead, because
 proxies and load balancers record addresses in their logs. **Register in Whisparr** sets that header
 for you.
-
-### Controls
 
 | Control              | What it does                                                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -245,14 +261,14 @@ updates that connection rather than adding a second.
 | The page says                                              | What it means                                                                                                     |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Cove has not checked this instance for its callback yet.   | Nothing has asked this instance. Not the same as absent.                                                          |
-| Cove's callback is not registered at this address.         | Cove looked, and Whisparr holds no callback at the address shown.                                                 |
+| Whisparr does not have Cove's import webhook.              | Cove looked, and Whisparr holds no callback to Cove. Register it in the setup check at the top of the tab.        |
 | Registered, but no import has reached Cove through it yet. | The registration is there. No import has arrived through it, which is what a wrong callback address looks like.   |
 | Registered. Last import: 10 min ago.                       | The last import arrived that long ago. Whisparr's **Test** of the connection is not an import and does not count. |
 
 The status line shows what Cove last found in Whisparr. Cove looks again when you select
 **Register in Whisparr**, when you test the saved connection, and each time the setup checks run.
 
-When Whisparr refuses a registration, the status line adds what Whisparr answered. See
+When Whisparr refuses a registration, the page says what Whisparr answered. See
 [Whisparr refuses the registration](./troubleshooting#whisparr-refuses-the-registration).
 
 A delivery that lands in one of the folders Cove keeps for Whisparr is given a place in your own
@@ -263,15 +279,11 @@ A standing note appears while deliveries carry the secret in the address. It has
 See
 [The page says the callback secret is travelling in the address](./troubleshooting#the-page-says-the-callback-secret-is-travelling-in-the-address).
 
-## When Whisparr replaces a file
+### When Whisparr replaces a file
 
 What happens to the scene Cove already holds when Whisparr delivers a better file for it.
 
-| Setting           | What it does                                                     | Default         | Valid values                                    |
-| ----------------- | ---------------------------------------------------------------- | --------------- | ----------------------------------------------- |
-| Replacement files | Decides whether the scene keeps its old file beside the new one. | Keep both files | **Keep both files**, **Keep only the new file** |
-
-- **Keep both files**: both files stay, until Cove's next scan notices the old one is gone. Nothing
+- **Keep both files**, the default: both files stay, until Cove's next scan notices the old one is gone. Nothing
   is removed from disk.
 - **Keep only the new file**: the new file replaces the old one in the scene. The old file stays on
   disk for Whisparr to remove.
@@ -284,21 +296,21 @@ Adds the scenes you already have to Whisparr and links your files to them, so Wh
 have them and does not treat them as missing. Only **Link new files after each Cove scan** is stored
 as a setting.
 
-| Control                              | What it does                                                                                                                                                                                                                                                               |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Count what would sync                | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr**, **Of those, with no file recorded** and **Skipped, no StashDB ID** (or ThePornDB). Once a count exists it reads **Refresh**. Unavailable while the Whisparr connection check fails or a sync runs. |
-| Also monitor your scenes in Whisparr | Off each time the page loads. When on, the run also monitors each scene it adds or finds. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.                                                                           |
-| Sync library to Whisparr             | Unavailable until every [setup check](#setup-check) passes and a count exists, and while a count runs. Asks you to confirm, then runs in the background. Follow it with the **Jobs** button in Cove's top bar. Nothing is downloaded.                                      |
+| Control                              | What it does                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Count what would sync                | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr** and **Skipped, no StashDB ID** (or ThePornDB). Under **Already in Whisparr**, it says how many have no file recorded. Once a count exists it reads **Refresh**. Unavailable while the Whisparr connection check fails or a sync runs. |
+| Also monitor your scenes in Whisparr | Off each time the page loads. When on, the run also monitors each scene it adds or finds. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.                                                                                                             |
+| Sync library to Whisparr             | Unavailable until every [setup check](#setup-check) passes and a count exists, and while a count runs. Asks you to confirm, then runs in the background. Follow it with the **Jobs** button in Cove's top bar. Nothing is downloaded.                                                                        |
 
 The card shows how old the count is. A count that could not finish says so, until you count again
 or start a sync. Starting a sync clears the count, and Cove counts again when the sync ends. If that
 count cannot finish, the card says so. A count is kept for a day, or until Cove restarts.
 
-Under the sync button, **Last synced** says when a sync last finished. A sync that could not reach
+Beside the sync button, the page says why the button is unavailable. **Last synced** says when a sync last finished. A sync that could not reach
 Whisparr does not change it. It is cleared when you save a different Whisparr address.
 
 A video is skipped when it has no StashDB Remote ID in Cove, because Whisparr finds scenes only by
-that ID. Select the skipped figure to open those videos in the **Tagger** view of Cove's Videos page.
+that ID. Select the link under the skipped figure to open those videos in the **Tagger** view of Cove's Videos page.
 Match them to StashDB there, then count again. The list also shows a video whose StashDB ID is
 stored under a different spelling of the StashDB address, which the count did not skip.
 

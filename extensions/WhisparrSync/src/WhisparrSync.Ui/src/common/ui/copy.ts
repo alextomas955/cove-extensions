@@ -815,7 +815,7 @@ export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
  * name a section of it.
  */
 export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
-  notConfigured: "No Whisparr address or API key is saved. Enter both under Connection and save.",
+  notConfigured: "No Whisparr address or API key is saved. Enter both and save.",
   unreachable:
     "Cove can't reach Whisparr at the saved address. Check the address and that Whisparr is running.",
   keyRejected:
@@ -859,7 +859,7 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
  * folder section lists that library path, so a stated path can settle it.
  */
 export const SETUP_ROOT_NEEDS_A_STATED_PATH =
-  'Cove can\'t work out the path Whisparr uses for the library folder that holds this root folder. Enter it under "Where Whisparr holds your folders".';
+  "Cove can't work out the path Whisparr uses for the library folder that holds this root folder. Enter it below.";
 
 /**
  * A root folder that matched no library path while a library path held no scanned video, so Cove
@@ -869,33 +869,40 @@ export const SETUP_ROOT_NEEDS_A_STATED_PATH =
 export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
   'No Cove library path matches this Whisparr root folder yet. Cove can check a library folder only once it holds a scanned video. If this root is one of Cove\'s library folders, put one video in it and scan the library. Then press "Check again".';
 
-/** What each check came to, on its row of the checklist. Total by type. */
-export const SETUP_STATE_LABEL: Record<SetupCheckState, string> = {
-  passed: "Passed",
-  failed: "Failed",
-  notRun: "Not checked",
-  warning: "Warning",
-};
+/** What the setup card marks a listed check with. It lists no other state. */
+export const SETUP_STATE_LABEL = { failed: "Failed", warning: "Warning" } satisfies Partial<
+  Record<SetupCheckState, string>
+>;
 
-/** A check that did not run because an earlier one failed. */
-export const SETUP_CHECK_NOT_RUN = "Not checked, because an earlier check failed.";
+/** How many checks did not run because an earlier one failed. */
+export function setupChecksNotRunSentence(count: number): string {
+  return count === 1
+    ? "1 check did not run, because an earlier check failed."
+    : `${String(count)} checks did not run, because an earlier check failed.`;
+}
 
-/** The heading of the settings section that lists the checks. */
+/** The disclosure holding the checks that passed. */
+export function setupPassedChecks(count: number): string {
+  return count === 1 ? "1 check passed" : `${String(count)} checks passed`;
+}
+
+/** Heads the setup card before the checks have answered. */
 export const SETUP_TITLE = "Setup checks";
 
-/** What the section is for, stated under its title. */
-export const SETUP_DESCRIPTION =
-  "Cove changes nothing in Whisparr while a check fails. Each failed check says what to change. A warning does not stop Cove.";
+/** Heads the setup card while a check fails. */
+export function setupChecksFailedTitle(count: number): string {
+  return count === 1 ? "1 setup check failed" : `${String(count)} setup checks failed`;
+}
+
+/** What a failed check stops, stated under that heading. */
+export const SETUP_NOTHING_CHANGES_YET =
+  "Cove changes nothing in Whisparr until every check passes. A warning does not stop Cove.";
 
 /** The control that runs every check again. */
 export const SETUP_CHECK_AGAIN = "Check again";
 
-/** Every check passed. */
-export const SETUP_READY = "Every check passed. Whisparr Sync is set up.";
-
-/** No check failed, and at least one warns. */
-export const SETUP_READY_WITH_WARNINGS =
-  "Whisparr Sync is set up. Read each warning below: it names a setting you may want to change.";
+/** Heads the setup card once no check fails. */
+export const SETUP_READY = "Whisparr Sync is set up";
 
 /** The checks have not answered yet. */
 export const SETUP_IS_BEING_CHECKED = "Cove is checking the Whisparr Sync setup.";
@@ -906,7 +913,7 @@ export const SETUP_COULD_NOT_BE_READ =
 
 /** The checks ran again, and that run did not answer. */
 export const SETUP_CHECK_AGAIN_FAILED =
-  "Cove couldn't run the checks again. The list shows the last result.";
+  "Cove couldn't run the checks again. This is the last result.";
 
 /**
  * Why a control that changes Whisparr is unavailable while a setup check fails.
@@ -916,6 +923,18 @@ export const SETUP_CHECK_AGAIN_FAILED =
 export function setupIncompleteReason(kind: SetupCheckKind | undefined): string {
   const failed = kind === undefined ? "" : ` This check failed: ${SETUP_CHECK_NAME[kind]}.`;
   return `Whisparr Sync is not set up.${failed} ${SETTINGS_PATH} says what to change.`;
+}
+
+/**
+ * Why a control on the settings page is unavailable while a setup check fails. The page lists the
+ * check itself, so this names no way to it.
+ *
+ * @param kind the first check that failed, or undefined where the answer named none
+ */
+export function unavailableUntilCheckPasses(kind: SetupCheckKind | undefined): string {
+  return kind === undefined
+    ? "Unavailable until every setup check passes."
+    : `Unavailable until the ${SETUP_CHECK_NAME[kind]} check passes.`;
 }
 
 /** Why the server refused a run: a setup check failed when it was asked. */

@@ -13,15 +13,14 @@ To set it up, follow the [Quick start](./whisparr-sync/quick-start).
 
 Installing this release adds a **Whisparr Sync** tab under Settings → Extensions. From it you can:
 
-- **Check the setup.** A checklist at the top of the tab says which checks pass and how to fix each
-  one that fails. Every action that changes Whisparr stays unavailable while a check fails.
+- **Check the setup.** The top of the tab says whether Whisparr Sync is set up, and how to fix each
+  check that fails. Every action that changes Whisparr stays unavailable while a check fails.
   See [Setup check](./whisparr-sync/settings#setup-check).
-- **Connect to your Whisparr instance.** Enter its address and API key, then test the connection.
-  The result names the version the instance reported. The test refuses an instance that is not
-  Whisparr v5.
+- **Connect to your Whisparr instance.** Enter its address and API key, then select **Connect**.
+  Cove tests the pair before it stores it, and refuses an instance that is not Whisparr v5.
 - **Register the import webhook.** One click writes Cove's callback into the connected instance, or
-  you can copy the address and paste it into Whisparr yourself. The status line below it says whether
-  the callback is registered, and whether anything has arrived through it.
+  you can copy the address and paste it into Whisparr yourself. The page says whether the
+  callback is registered, and whether anything has arrived through it.
 - **Take in what Whisparr imports.** A delivery through that callback is matched against your Cove
   library folders and the file is brought into your library. The tab lists each file Cove did not
   take in, with the reason. Most have a **Try again** button.

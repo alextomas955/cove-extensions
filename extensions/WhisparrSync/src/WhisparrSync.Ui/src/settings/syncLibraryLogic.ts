@@ -77,8 +77,6 @@ export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "source" | "endpoin
 export interface SyncControlState {
   /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   readonly setupReason: string | null;
-  /** The page's own reason nothing here can act on the stored connection, or null. */
-  readonly sharedReason: string | null;
   readonly syncRunning: boolean;
   /** Whether the enqueue request itself is in flight. */
   readonly starting: boolean;
@@ -128,7 +126,6 @@ export function syncConfirmation(counts: SyncCounts, monitorAlso: boolean): stri
  */
 export function syncDisabledReason(state: SyncControlState): string | null {
   if (state.setupReason !== null) return state.setupReason;
-  if (state.sharedReason !== null) return state.sharedReason;
   if (state.syncRunning) return SYNC_ALREADY_RUNNING;
   if (state.starting) return SYNC_IS_STARTING;
   // A count that ends after the run starts would put back counts from before the run.

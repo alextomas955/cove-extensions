@@ -136,7 +136,6 @@ describe("the four-way read the status renders through", () => {
 describe("whether the callback can be registered", () => {
   const AT_REST = {
     connectionReason: null,
-    sharedReason: null,
     registering: false,
     address: "http://cove:5073/x",
   };
@@ -158,7 +157,6 @@ describe("whether the callback can be registered", () => {
     expect(
       registerRefusal({
         connectionReason,
-        sharedReason: "Cove could not read the stored connection.",
         registering: true,
         address: "",
       }),

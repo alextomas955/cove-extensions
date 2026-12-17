@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { useQuery } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
@@ -7,11 +8,11 @@ import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryC
 import { createSetupQueryClient, SETUP_READY } from "../common/lib/testSetup";
 import {
   whisparrSyncGetMonitoringQueryKey,
+  whisparrSyncGetSettingsOptions,
   whisparrSyncGetSetupCheckQueryKey,
   type ConnectionTestView,
   type WhisparrSyncSettingsView,
 } from "../wire";
-import { writeRequestFor } from "./settingsDraftLogic";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -28,19 +29,6 @@ const STORED: WhisparrSyncSettingsView = {
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,
-    recordedVersion: null,
-    versionVerifiedAtUtc: null,
-    lastReachableAtUtc: null,
-  },
-};
-
-const NOTHING_STORED: WhisparrSyncSettingsView = {
-  upgradeBehavior: "add",
-  webAddress: "",
-  linkAfterScan: false,
-  connection: {
-    address: "",
-    keyIsSet: false,
     recordedVersion: null,
     versionVerifiedAtUtc: null,
     lastReachableAtUtc: null,
@@ -85,13 +73,19 @@ function held(): { reply: () => Promise<Response>; release: (value: unknown) => 
   return { reply: () => pending.then((value) => jsonResponse(value)), release };
 }
 
-async function mount(stored: WhisparrSyncSettingsView = STORED) {
-  onRoute("GET", "settings", stored);
-  const hook = renderHook(() => useSettingsDraft(), {
-    wrapper: ({ children }) => withQueryClient(children),
+// The draft over the settings read, as the page composes them once that read has answered.
+function useDraft(): ReturnType<typeof useSettingsDraft> {
+  return useSettingsDraft(useQuery(whisparrSyncGetSettingsOptions()).data ?? STORED);
+}
+
+async function mount(client = createTestQueryClient()) {
+  onRoute("GET", "settings", STORED);
+  const hook = renderHook(() => useDraft(), {
+    wrapper: ({ children }) => withQueryClient(children, client),
   });
   await waitFor(() => {
-    expect(hook.result.current.settings, "the settings never arrived").not.toBeNull();
+    expect(callsTo("GET", "settings")).toHaveLength(1);
+    expect(client.isFetching(), "the settings never arrived").toBe(0);
   });
   return hook;
 }
@@ -105,7 +99,7 @@ async function mountWithSections() {
   const client = createTestQueryClient();
   const hook = renderHook(
     () => ({
-      draft: useSettingsDraft(),
+      draft: useDraft(),
       registration: useRegistration(),
       folders: useFolderAgreement(),
       sync: useSyncLibrary(),
@@ -113,7 +107,7 @@ async function mountWithSections() {
     { wrapper: ({ children }) => withQueryClient(children, client) },
   );
   await waitFor(() => {
-    expect(hook.result.current.draft.settings).not.toBeNull();
+    expect(callsTo("GET", "settings")).toHaveLength(1);
     expect(hook.result.current.registration.view).not.toBeNull();
     expect(callsTo("GET", "addressing/folder-mappings")).toHaveLength(1);
     expect(callsTo("GET", "sync/preview")).toHaveLength(1);
@@ -262,86 +256,6 @@ test.each<[string, string, string, (sections: Sections) => void]>([
   },
 );
 
-// If the two coincided, a momentary blank would read as a report that nothing is configured.
-test("the state before a read and the state after an empty one differ", async () => {
-  const read = held();
-  onRoute("GET", "settings", read.reply);
-  const hook = renderHook(() => useSettingsDraft(), {
-    wrapper: ({ children }) => withQueryClient(children),
-  });
-
-  expect(hook.result.current.settings).toBeNull();
-  expect(hook.result.current.readFailed).toBe(false);
-
-  read.release(NOTHING_STORED);
-
-  await waitFor(() => {
-    expect(hook.result.current.settings).toEqual(NOTHING_STORED);
-  });
-});
-
-// A first read can land while someone is mid-address. Overwriting the field would look like it
-// clearing itself.
-test("a read that answers after typing started leaves what was typed alone", async () => {
-  const read = held();
-  onRoute("GET", "settings", read.reply);
-  const hook = renderHook(() => useSettingsDraft(), {
-    wrapper: ({ children }) => withQueryClient(children),
-  });
-
-  act(() => {
-    hook.result.current.editAddress("http://half-typed");
-  });
-  read.release(STORED);
-
-  await waitFor(() => {
-    expect(hook.result.current.settings?.connection.address).toBe("http://whisparr:6969");
-  });
-  expect(hook.result.current.draft.address).toBe("http://half-typed");
-});
-
-// A blank address sent with a typed key would take the stored address away.
-test("a key typed before the read answered leaves the stored address alone", async () => {
-  const read = held();
-  onRoute("GET", "settings", read.reply);
-  const hook = renderHook(() => useSettingsDraft(), {
-    wrapper: ({ children }) => withQueryClient(children),
-  });
-
-  act(() => {
-    hook.result.current.editKey("typed-key");
-  });
-  read.release(STORED);
-
-  await waitFor(() => {
-    expect(hook.result.current.settings).toEqual(STORED);
-  });
-  expect(writeRequestFor(STORED, hook.result.current.draft).connection).toEqual({
-    address: "http://whisparr:6969",
-    keyWrite: "replace",
-    apiKey: "typed-key",
-  });
-});
-
-test("a re-read that failed keeps the settings on screen and raises the failure beside them", async () => {
-  const client = createTestQueryClient();
-  onRoute("GET", "settings", STORED);
-  const hook = renderHook(() => useSettingsDraft(), {
-    wrapper: ({ children }) => withQueryClient(children, client),
-  });
-  await waitFor(() => {
-    expect(hook.result.current.settings).not.toBeNull();
-  });
-
-  onRoute("GET", "settings", () => jsonResponse({ detail: "unavailable" }, 503));
-  await act(() => client.refetchQueries());
-
-  await waitFor(() => {
-    expect(hook.result.current.readFailed).toBe(true);
-  });
-  expect(hook.result.current.settings).toEqual(STORED);
-});
-
 async function withAnswer() {
   const hook = await mount();
   act(() => {
@@ -406,13 +320,7 @@ test("an answer that lands late describes the address the test ran against", asy
 
 test("a test started while another is in flight supersedes it", async () => {
   const client = createTestQueryClient();
-  onRoute("GET", "settings", STORED);
-  const hook = renderHook(() => useSettingsDraft(), {
-    wrapper: ({ children }) => withQueryClient(children, client),
-  });
-  await waitFor(() => {
-    expect(hook.result.current.settings).not.toBeNull();
-  });
+  const hook = await mount(client);
   const first = held();
   onRoute("POST", "connection/test", first.reply);
   act(() => {
@@ -620,17 +528,6 @@ test("discarding takes back a pending key removal", async () => {
   });
 
   expect(hook.result.current.draft.keyCleared).toBe(false);
-});
-
-test("discarding leaves the stored settings alone", async () => {
-  const hook = await edited();
-
-  act(() => {
-    hook.result.current.discard();
-  });
-
-  expect(hook.result.current.settings?.connection.address).toBe("http://whisparr:6969");
-  expect(callsTo("PUT", "settings")).toHaveLength(0);
 });
 
 // The bar reports a save until something is unsaved again, and it cannot report both at once.

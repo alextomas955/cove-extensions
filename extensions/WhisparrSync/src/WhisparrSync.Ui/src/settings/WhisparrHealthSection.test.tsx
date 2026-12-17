@@ -45,12 +45,6 @@ test("each message Whisparr reports is listed, with a link to the page it names"
   );
 });
 
-test("an instance reporting nothing says so in Whisparr's words", async () => {
-  mount({ outcome: "read", messages: [] });
-
-  expect(await screen.findByText("No issues with your configuration")).not.toBeNull();
-});
-
 test.each([
   ["Whisparr gave no list", () => jsonResponse({ outcome: "didNotReachWhisparr", messages: [] })],
   ["the route failed", () => jsonResponse({}, 500)],
@@ -60,5 +54,4 @@ test.each([
   expect(
     await screen.findByText("Cove can't read Whisparr's health messages. Try again shortly."),
   ).not.toBeNull();
-  expect(screen.queryByText("No issues with your configuration")).toBeNull();
 });

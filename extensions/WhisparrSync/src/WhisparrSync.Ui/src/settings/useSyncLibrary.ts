@@ -40,14 +40,13 @@ export interface UseSyncLibrary {
   readonly count: () => void;
   /** Whether the count the last sync took when it ended did not finish, and no count started since. */
   readonly recountFailed: boolean;
-  /** Whether a library sync is in flight, as the last read answered. */
+  /** Whether a library sync is in flight, as the last read answered or as this page started it. */
   readonly syncRunning: boolean;
   /** The monitor choice as it stands, off on every load. */
   readonly monitorAlso: boolean;
   readonly chooseMonitorAlso: (checked: boolean) => void;
   /** Whether the enqueue request itself is in flight. */
   readonly starting: boolean;
-  readonly started: boolean;
   /** Whether the enqueue was refused, in which case nothing was changed. */
   readonly refused: boolean;
   readonly sync: () => void;
@@ -187,8 +186,8 @@ export function useSyncLibrary(): UseSyncLibrary {
     );
   }, [enqueueRun, monitorAlso, queryClient, starting]);
 
-  // The page's shared notice already says the settings could not be read, so a failed mount read
-  // leaves the preview empty rather than failed.
+  // A failed mount read leaves the preview empty rather than failed, because the count control
+  // beside it is the way on from both.
   const read = previewQuery.data ?? null;
   // A count started from this page answers for itself from then on.
   const recountFailed =
@@ -207,11 +206,10 @@ export function useSyncLibrary(): UseSyncLibrary {
     counting,
     count,
     recountFailed,
-    syncRunning: read?.syncRunning ?? false,
+    syncRunning: (read?.syncRunning ?? false) || (syncJob !== null && !syncStopped),
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
     starting,
-    started: syncJob !== null && !syncStopped,
     refused: startRun.isError || startRun.data?.jobId === null,
     sync,
   };

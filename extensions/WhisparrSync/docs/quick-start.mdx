@@ -27,34 +27,35 @@ Whisparr Sync then appears under **Extensions** in the settings menu.
 ## 2. Connect Whisparr
 
 1. In **Settings**, under **Extensions**, select **Whisparr Sync**.
-2. Under **Connection**, in **Whisparr address**, enter the address Cove reaches Whisparr on,
-   including the port, such as `http://whisparr:6969`.
+2. In **Whisparr address**, enter the address Cove reaches Whisparr on, including the port, such as
+   `http://whisparr:6969`.
 3. In **API key**, paste the key from Whisparr's **Settings → General**.
-4. Select **Test connection**. The page says _Connected to Whisparr_ and the version.
 
-   ![The Connection section after a test, with the address, the hidden API key, a blank web address and Connected to Whisparr 5.0.0.320.](./img/connection.jpg)
+   ![The Connect Cove to Whisparr section, with the address and API key fields, the Connect button and the two steps that follow.](./img/connection.jpg)
 
-5. In the bar at the foot of the page, select **Save changes**.
+4. Select **Connect**. Cove tests the address and key, saves them, and shows the rest of the page.
 
-If the test fails, see [Test connection fails](./troubleshooting#test-connection-fails).
+If the page does not change, it says why beside **Connect**. See
+[Test connection fails](./troubleshooting#test-connection-fails).
 
 ## 3. Add the import webhook
 
-Under **Import webhook**, select **Register in Whisparr**.
+At the top of the page, in the **Import webhook** check, select **Register in Whisparr**.
 
-The status line reads _Registered, but no import has reached Cove through it yet._ Whisparr now
-tells Cove each time it imports a file.
+![The setup check with the Import webhook check failed, holding the callback address and the Register in Whisparr button. The secret is blurred.](./img/import-webhook.jpg)
+
+The check leaves the list. Whisparr now tells Cove each time it imports a file.
 
 ## 4. Pass the setup checks
 
-1. At the top of the tab, under **Setup checks**, read each row.
-2. For each **Failed** row, make the change the row names.
+1. At the top of the page, read each check marked **Failed**.
+2. Make the change the check names.
 3. Select **Check again**.
 
-![The Setup checks section, with every check marked Passed and the line Every check passed. Whisparr Sync is set up.](./img/setup-checks.jpg)
+![The setup check titled Whisparr Sync is set up, naming the connected Whisparr, with the passed checks listed.](./img/setup-checks.jpg)
 
-When every check passes, the section reads _Every check passed. Whisparr Sync is set up._ A
-**Warning** row blocks nothing. Until every check passes, Whisparr Sync changes nothing in Whisparr
+When no check fails, the section is titled **Whisparr Sync is set up**. A check marked **Warning**
+blocks nothing. Until every check passes, Whisparr Sync changes nothing in Whisparr
 except the webhook registration in step 3, which is how the webhook check passes.
 [A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
@@ -113,11 +114,9 @@ Select **Refresh** to read it again. See [Browse what you do not own](./missing)
 ## 8. See it in Cove
 
 When Whisparr finishes the import, it calls Cove's webhook and Cove takes the file into your
-library. The scene appears in Cove's Videos list. On the **Whisparr Sync** settings tab, the
-**Import webhook** status line reads _Registered. Last import:_ and when the import arrived. For a
+library. The scene appears in Cove's Videos list. On the **Whisparr Sync** settings tab, under
+**Imports from Whisparr**, the page says _Registered. Last import:_ and when the import arrived. For a
 day it gives an age, such as _5 min ago_. After that it gives the date.
-
-![The Import webhook section, with the status line Registered. Last import: 5 min ago. The secret is blurred.](./img/import-webhook.jpg)
 
 If the scene does not appear, see
 [A download does not appear in Cove](./troubleshooting#a-download-does-not-appear-in-cove).

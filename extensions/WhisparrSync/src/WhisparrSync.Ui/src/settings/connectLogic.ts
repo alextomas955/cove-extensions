@@ -5,12 +5,7 @@
  * Relative imports only, so this module runs with no environment. The wire types arrive as
  * `import type`, which erases at runtime.
  */
-import type {
-  ConnectionFailureKind,
-  ConnectionTestView,
-  WhisparrSyncConnectionSettingsView,
-} from "../wire";
-import { storedRead, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import type { ConnectionFailureKind, ConnectionTestView } from "../wire";
 import {
   CONNECT_KEY_REJECTED,
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
@@ -19,13 +14,8 @@ import {
   connectNotTheWhisparrApiSentence,
   connectUnreachableSentence,
   connectVersionNotManagedSentence,
-  INSTANCE_HAS_NOT_ANSWERED_YET,
-  lastReachableSentence,
-  recordedVersionSentence,
   TEST_IS_STILL_RUNNING,
-  VERSION_NOT_VERIFIED_YET,
 } from "./settingsCopy";
-import { describeInstant } from "./relativeTimeLogic";
 
 export type RefusalKind = Exclude<ConnectionFailureKind, "connected">;
 
@@ -95,81 +85,27 @@ export function afterAddressEdit(
 }
 
 /**
- * The four-way read the recorded lines render through. The empty state means the
- * instance has never been reached and the version has never been read, not that no answer arrived.
- */
-export function recordedRead(
-  stored: WhisparrSyncConnectionSettingsView | null,
-  failed: boolean,
-): AsyncRead {
-  return storedRead(
-    stored === null ? null : stored.recordedVersion !== null || stored.lastReachableAtUtc !== null,
-    failed,
-  );
-}
-
-/** The two recorded lines, which measure different things and are never merged into one. */
-export interface RecordedLines {
-  /** The version read, and when it was verified. */
-  readonly version: string;
-  /** When the instance last answered a connection test of the stored address. */
-  readonly reachable: string;
-}
-
-/**
- * How the two lines read as of `nowMs`.
- *
- * A version never verified says so rather than showing nothing. It never reads the same as a
- * version that was verified and whose instance has since stopped answering, which still names the
- * version and the instant it was read.
- */
-export function describeRecorded(
-  stored: WhisparrSyncConnectionSettingsView,
-  nowMs: number,
-): RecordedLines {
-  const verifiedAt =
-    stored.versionVerifiedAtUtc === null
-      ? null
-      : describeInstant(stored.versionVerifiedAtUtc, nowMs);
-  const reachableAt =
-    stored.lastReachableAtUtc === null ? null : describeInstant(stored.lastReachableAtUtc, nowMs);
-
-  return {
-    version:
-      stored.recordedVersion === null || verifiedAt === null
-        ? VERSION_NOT_VERIFIED_YET
-        : recordedVersionSentence(stored.recordedVersion, verifiedAt),
-    reachable:
-      reachableAt === null ? INSTANCE_HAS_NOT_ANSWERED_YET : lastReachableSentence(reachableAt),
-  };
-}
-
-/**
  * Why Test cannot be pressed, or null where it can.
  *
  * A stored key cannot be sent back, so testing a changed address needs a typed key. Testing the
  * address as stored does not, because that test asks about the stored connection.
  *
- * @param shared the reason several controls on the page share, which outranks every reason below
  * @param running whether a test is still on its way
  * @param address the address as typed
  * @param apiKey the key typed this session, which is blank where the stored one is to stand
  * @param testsStored whether Test asks about the stored connection rather than the typed pair
  */
 export function testUnavailability({
-  shared,
   running,
   address,
   apiKey,
   testsStored,
 }: {
-  shared: string | null;
   running: boolean;
   address: string;
   apiKey: string;
   testsStored: boolean;
 }): string | null {
-  if (shared !== null) return shared;
   if (running) return TEST_IS_STILL_RUNNING;
   if (address.trim() === "") return CONNECT_NEEDS_AN_ADDRESS_FIRST;
   if (!testsStored && apiKey === "") return CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS;

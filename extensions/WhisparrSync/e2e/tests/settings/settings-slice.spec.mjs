@@ -53,7 +53,8 @@ async function openPanel(page, baseUrl) {
     addressField,
     keyField: page.getByLabel("API key", { exact: true }),
     callbackField: page.getByLabel("Callback address"),
-    testButton: page.getByRole("button", { name: "Test connection" }),
+    // The whole page is the connection form until an address and a key are stored.
+    connectButton: page.getByRole("button", { name: /^Connect/ }),
     // The save bar is drawn only while something is unsaved or a save is being reported.
     saveButton: page.getByRole("button", { name: "Save changes" }),
     registerButton: page.getByRole("button", { name: "Register in Whisparr" }),
@@ -87,38 +88,31 @@ test("the page reports a wrong key, stores a connection and a callback address, 
   await test.step("a wrong key reads as a refused key, not as an unreachable address", async () => {
     await panel.addressField.fill(address);
     await panel.keyField.fill(WRONG_KEY);
-    await panel.testButton.click();
+    await panel.connectButton.click();
 
     await expect(page.getByText("Whisparr turned that API key down.")).toBeVisible({
       timeout: ANSWER_BUDGET_MS,
     });
     await expect(page.getByText("Nothing answered at")).toHaveCount(0);
+    expect((await storedConnection()).keyIsSet, "a refused key was stored").toBe(false);
   });
 
-  await test.step("connecting stores the address and the key", async () => {
+  await test.step("Connect stores the address and the key, then records the version", async () => {
     await panel.keyField.fill(whisparr.apiKey);
-    await panel.testButton.click();
+    await panel.connectButton.click();
+
     await expect(page.getByText(`Connected to Whisparr ${PINNED_VERSION}`)).toBeVisible({
       timeout: ANSWER_BUDGET_MS,
     });
-
-    await panel.saveButton.click();
-    await expect(page.getByText("Settings saved.", { exact: true })).toBeVisible({
-      timeout: ANSWER_BUDGET_MS,
-    });
-    expect(await storedConnection()).toMatchObject({ address, keyIsSet: true });
-  });
-
-  await test.step("testing the stored connection records the version", async () => {
-    // A saved key is never handed back, and a test with the field blank asks about the stored one.
+    await expect(panel.connectButton).toHaveCount(0);
+    // A saved key is never handed back.
     await expect(panel.keyField).toHaveValue("");
-    await panel.testButton.click();
-
-    await expect(page.getByText(`Whisparr reported ${PINNED_VERSION} · verified`)).toBeVisible({
-      timeout: ANSWER_BUDGET_MS,
-    });
-    await expect(page.getByText("Whisparr last reachable")).toBeVisible();
-    expect((await storedConnection()).recordedVersion).toBe(PINNED_VERSION);
+    await expect
+      .poll(storedConnection, {
+        message: "Connect did not store the connection with its version",
+        timeout: ANSWER_BUDGET_MS,
+      })
+      .toMatchObject({ address, keyIsSet: true, recordedVersion: PINNED_VERSION });
   });
 
   await test.step("a callback address edit survives a reload", async () => {
@@ -127,15 +121,17 @@ test("the page reports a wrong key, stores a connection and a callback address, 
     await panel.callbackField.fill(edited);
     await panel.registerButton.click();
 
-    // Read off the route: the field shows the typed text whatever was stored.
+    // Read off the route: the field shows the typed text whatever was stored. The status settles
+    // last, and leaving the page before it does cancels the registration.
     await expect
-      .poll(async () => (await owner.get(CALLBACK_STATUS_ROUTE)).json?.registeredAddress, {
+      .poll(async () => (await owner.get(CALLBACK_STATUS_ROUTE)).json, {
         message: "the registration did not store the edited callback address",
         timeout: ANSWER_BUDGET_MS,
       })
-      .toBe(edited);
+      .toMatchObject({ registeredAddress: edited, status: "registered" });
 
     const reloaded = await openPanel(page, baseUrl);
+    await page.getByText("Webhook details", { exact: true }).click();
     await expect(reloaded.callbackField).toHaveValue(edited, { timeout: ANSWER_BUDGET_MS });
   });
 

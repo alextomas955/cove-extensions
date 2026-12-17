@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConnectionTestView, WhisparrSyncConnectionSettingsView } from "../wire";
+import type { ConnectionTestView } from "../wire";
 import {
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
@@ -8,7 +8,6 @@ import {
 } from "./settingsCopy";
 import {
   isAddressEdit,
-  recordedRead,
   sentenceForKind,
   testUnavailability,
   type RefusalKind,
@@ -121,30 +120,8 @@ describe("deciding whether a result still describes the field", () => {
   });
 });
 
-const NOTHING_STORED: WhisparrSyncConnectionSettingsView = {
-  address: "",
-  keyIsSet: false,
-  recordedVersion: null,
-  versionVerifiedAtUtc: null,
-  lastReachableAtUtc: null,
-};
-
-describe("the four-way read the recorded lines render through", () => {
-  it("is the genuine zero for a connection nothing has ever reached", () => {
-    expect(recordedRead(NOTHING_STORED, false).hasContent).toBe(false);
-    expect(
-      recordedRead({ ...NOTHING_STORED, lastReachableAtUtc: "2026-06-24T11:00:00Z" }, false)
-        .hasContent,
-    ).toBe(true);
-    expect(
-      recordedRead({ ...NOTHING_STORED, recordedVersion: "3.3.8.1097" }, false).hasContent,
-    ).toBe(true);
-  });
-});
-
 describe("why Test cannot be pressed", () => {
   const READY = {
-    shared: null,
     running: false,
     address: "http://whisparr:6969",
     apiKey: "typed",
@@ -153,16 +130,6 @@ describe("why Test cannot be pressed", () => {
 
   it("offers the press where the pair is complete", () => {
     expect(testUnavailability(READY)).toBeNull();
-  });
-
-  // The page states its shared reason once, at its own notice, so every control repeats that one
-  // rather than reaching its own conclusion underneath it.
-  it("repeats the page's shared reason over every reason of its own", () => {
-    const shared = "The settings could not be read.";
-
-    expect(testUnavailability({ ...READY, shared })).toBe(shared);
-    expect(testUnavailability({ ...READY, shared, running: true })).toBe(shared);
-    expect(testUnavailability({ ...READY, shared, address: "", apiKey: "" })).toBe(shared);
   });
 
   it("names the test still running before it looks at the pair", () => {

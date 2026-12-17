@@ -7,22 +7,19 @@ import userEvent from "@testing-library/user-event";
 import {
   CONNECT_ADDRESS,
   CONNECT_API_KEY,
-  CONNECT_TEST,
   CONNECT_TESTING,
   CONNECT_WEB_ADDRESS,
   CONNECT_WEB_ADDRESS_HELPER,
   KEY_IS_SET,
-  KEY_NOT_STORED,
   KEY_WILL_BE_REMOVED_ON_SAVE,
   NEW_KEY_WILL_BE_SAVED,
-  VERSION_NOT_VERIFIED_YET,
 } from "./settingsCopy";
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { ConnectionSection } from "./ConnectionSection";
 import type { TransientTest } from "./connectLogic";
 import type { SettingsDraft } from "./settingsDraftLogic";
 
-const NEVER_VERIFIED: WhisparrSyncConnectionSettingsView = {
+const STORED: WhisparrSyncConnectionSettingsView = {
   address: "http://whisparr:6969",
   keyIsSet: true,
   recordedVersion: null,
@@ -30,18 +27,9 @@ const NEVER_VERIFIED: WhisparrSyncConnectionSettingsView = {
   lastReachableAtUtc: null,
 };
 
-const VERIFIED: WhisparrSyncConnectionSettingsView = {
-  ...NEVER_VERIFIED,
-  recordedVersion: "5.0.0.1450",
-  versionVerifiedAtUtc: "2026-06-24T11:56:00Z",
-  lastReachableAtUtc: "2026-06-24T11:56:00Z",
-};
-
 function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrSyncSettingsView {
   return { upgradeBehavior: "add", webAddress: "", linkAfterScan: false, connection };
 }
-
-const NOW = Date.parse("2026-06-24T12:00:00Z");
 
 const NO_DRAFT: SettingsDraft = {
   address: "http://whisparr:6969",
@@ -53,21 +41,15 @@ const NO_DRAFT: SettingsDraft = {
 };
 
 function section(overrides: {
-  stored?: WhisparrSyncConnectionSettingsView | null;
+  stored?: WhisparrSyncConnectionSettingsView;
   draft?: SettingsDraft;
   test?: TransientTest;
-  sharedReason?: string;
   onWebAddressChange?: (next: string) => void;
 }) {
-  const stored = overrides.stored === undefined ? NEVER_VERIFIED : overrides.stored;
   return createElement(ConnectionSection, {
-    settings: stored === null ? null : settingsWith(stored),
-    readFailed: false,
+    settings: settingsWith(overrides.stored ?? STORED),
     draft: overrides.draft ?? NO_DRAFT,
     test: overrides.test ?? { phase: "none" },
-    testsStored: false,
-    sharedReason: overrides.sharedReason ?? null,
-    now: NOW,
     onAddressChange: () => undefined,
     onKeyChange: () => undefined,
     onClearStoredKey: () => undefined,
@@ -142,22 +124,6 @@ test("a connected test names the version Whisparr reported, and nothing else", (
   expect(line?.textContent).toBe("Connected to Whisparr 5.0.0.1450");
 });
 
-test("a version never verified does not read the same as one verified against an instance that has since failed", () => {
-  const { container: never } = render(section({ stored: NEVER_VERIFIED }));
-  const { container: failing } = render(
-    section({
-      stored: VERIFIED,
-      test: { phase: "failed", address: "http://whisparr:6969", message: "500 boom" },
-    }),
-  );
-
-  expect(never.textContent).toContain("not verified yet");
-  // A later failure does not blank the version or the instant it was read. Both were true when
-  // they were taken.
-  expect(failing.textContent).toContain("5.0.0.1450");
-  expect(failing.textContent).not.toContain("not verified yet");
-});
-
 test("a pressed control reads as busy and cannot be pressed again", () => {
   const { container: host } = render(
     section({ test: { phase: "running", address: "http://whisparr:6969" } }),
@@ -177,7 +143,7 @@ test("a pressed control reads as busy and cannot be pressed again", () => {
 });
 
 test("the key pill reports that a key is set without disclosing any of it", () => {
-  const { container: set } = render(section({ stored: NEVER_VERIFIED }));
+  const { container: set } = render(section({ stored: STORED }));
 
   const pill = [...set.querySelectorAll("span")].filter(
     (span) =>
@@ -201,19 +167,6 @@ test("the key pill reports that a key is set without disclosing any of it", () =
   expect(within(withDraft).getByLabelText<HTMLInputElement>(CONNECT_API_KEY).type).toBe("password");
   expect(withDraft.textContent).not.toContain(typed);
   expect(withDraft.textContent).not.toContain(typed.slice(0, 4));
-});
-
-test("no stored key is its own state, not the absence of the pill", () => {
-  const { container: host } = render(section({ stored: { ...NEVER_VERIFIED, keyIsSet: false } }));
-
-  expect(host.textContent).toContain(KEY_NOT_STORED);
-});
-
-test("stored values that have not arrived claim nothing about the key", () => {
-  const { container: host } = render(section({ stored: null }));
-
-  expect(host.textContent).not.toContain(KEY_IS_SET);
-  expect(host.textContent).not.toContain(KEY_NOT_STORED);
 });
 
 test("a press over the key pill reaches the field under it", () => {
@@ -248,45 +201,4 @@ test("what the next save will do to the key is stated apart from what is stored"
 
   expect(cleared.textContent).toContain(KEY_WILL_BE_REMOVED_ON_SAVE);
   expect(cleared.textContent).not.toContain(NEW_KEY_WILL_BE_SAVED);
-});
-
-test("the section offers one accent control, and it is the test", () => {
-  const { container: host } = render(section({}));
-
-  const buttons = within(host).getAllByRole<HTMLButtonElement>("button");
-  expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
-  const accent = buttons.filter((button) => button.className.split(" ").includes("bg-accent"));
-  expect(accent, "the section draws more than one accent control").toHaveLength(1);
-  expect(
-    accent[0].textContent.startsWith(CONNECT_TEST),
-    "the section's accent control is something other than the test",
-  ).toBe(true);
-});
-
-test("a version never verified reads as a normal state, not as a failure", () => {
-  const { container: host } = render(section({ stored: NEVER_VERIFIED }));
-
-  const line = [...host.querySelectorAll("span")].find(
-    (span) => span.textContent === VERSION_NOT_VERIFIED_YET,
-  );
-  expect(line, "the section says nothing about a version it has never verified").toBeDefined();
-  expect(line?.className).toContain("text-secondary");
-  expect(line?.className).not.toContain("text-red-400");
-});
-
-test("a control the page cannot offer names itself before its reason", () => {
-  const reason = "Cove is still reading the store.";
-  const { container: host } = render(section({ sharedReason: reason }));
-
-  const refused = within(host)
-    .getAllByRole<HTMLButtonElement>("button")
-    .filter((button) => button.disabled);
-  expect(refused.length, "nothing was refused while the store was unreadable").toBeGreaterThan(0);
-  for (const button of refused) {
-    expect(
-      button.textContent.endsWith(reason),
-      "a refusal ends with something other than its reason",
-    ).toBe(true);
-    expect(button.textContent, "a refused control is its reason and nothing else").not.toBe(reason);
-  }
 });
