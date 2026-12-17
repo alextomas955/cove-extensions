@@ -1,90 +1,84 @@
-// No container and no Cove. What is covered here is what an end-to-end run cannot show: a green run
-// never takes an instance reader's refusal path.
+// A green end-to-end run never takes an instance reader's refusal path, so it is covered here.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { hostJobs } from "./steps.mjs";
 import {
+  changeMediaManagement,
   declaredSceneIdentifier,
+  entryPath,
   historyRows,
   instanceState,
+  ownedEntryHoldsFile,
+  ownedFileRows,
   whisparrAcquisitionSurface,
   whisparrActivity,
 } from "./whisparr-sync-fixtures.mjs";
 
-const refusing = {
-  get: async () => ({ status: 502, text: "Bad Gateway from the proxy", json: undefined }),
-};
+// Each body has the shape its reader asks for, so only the status can tell it from an answer.
+const READERS = [
+  { name: "whisparrActivity", read: whisparrActivity, route: "/api/v5/command", body: [] },
+  {
+    name: "whisparrAcquisitionSurface",
+    read: whisparrAcquisitionSurface,
+    route: "/api/v5/indexer",
+    body: [],
+  },
+  {
+    name: "changeMediaManagement",
+    read: (api) => changeMediaManagement(api, {}),
+    route: "/api/v5/config/mediamanagement",
+    body: {},
+  },
+  {
+    name: "ownedFileRows",
+    read: (api) => ownedFileRows(api, 7),
+    route: "/api/v5/moviefile?movieId=7",
+    body: [],
+  },
+  {
+    name: "entryPath",
+    read: (api) => entryPath(api, 7),
+    route: "/api/v5/movie/7",
+    body: { path: "/media/scene" },
+  },
+  {
+    name: "ownedEntryHoldsFile",
+    read: (api) => ownedEntryHoldsFile(api, 7),
+    route: "/api/v5/movie/7",
+    body: { sizeOnDisk: 0 },
+  },
+  {
+    name: "declaredSceneIdentifier",
+    read: declaredSceneIdentifier,
+    route: "/api/v5/movie",
+    body: [{ stashId: "a-scene" }],
+  },
+  {
+    name: "historyRows",
+    read: historyRows,
+    route: "/api/v5/history",
+    body: { records: [], totalRecords: 0 },
+  },
+  { name: "instanceState", read: instanceState, route: "/api/v5/notification", body: [] },
+  { name: "hostJobs", read: hostJobs, route: "/api/jobs", body: [] },
+];
 
-/**
- * A refusal carrying a body that looks like what was asked for.
- *
- * This is the case a shape check alone admits, and the only one that catches a reader checking the
- * shape and not the status. A reader fed garbage refuses either way, so a test that feeds it garbage
- * says nothing about which of the two it checked.
- */
-const refusingWith = (body, text) => ({
-  get: async () => ({ status: 503, text, json: body }),
-});
-
-test("a reader handed a refused response names the route, the status and the body", async () => {
-  await assert.rejects(
-    () => instanceState(refusing),
-    (error) => {
-      assert.match(error.message, /\/api\/v5\/notification/);
-      assert.match(error.message, /502/);
-      assert.match(error.message, /Bad Gateway from the proxy/);
-      return true;
-    },
-  );
-});
-
-test("a listing refused with an empty list is a refusal, not an empty catalogue", async () => {
-  await assert.rejects(
-    () => declaredSceneIdentifier(refusingWith([], "[]")),
-    (error) => {
-      assert.match(error.message, /\/api\/v5\/movie/);
-      assert.match(error.message, /503/);
-      return true;
-    },
-  );
-});
-
-test("a history page refused with a well-formed page is a refusal, not a history of none", async () => {
-  const page = { records: [], totalRecords: 0 };
-  await assert.rejects(
-    () => historyRows(refusingWith(page, JSON.stringify(page))),
-    (error) => {
-      assert.match(error.message, /\/api\/v5\/history/);
-      assert.match(error.message, /503/);
-      return true;
-    },
-  );
-});
-
-test("a roster refused with no JSON is not an instance that was asked to search nothing", async () => {
-  await assert.rejects(
-    () => whisparrActivity(refusingWith(undefined, "Service Unavailable")),
-    (error) => {
-      assert.match(error.message, /\/api\/v5\/command/);
-      assert.match(error.message, /503/);
-      assert.match(error.message, /Service Unavailable/);
-      return true;
-    },
-  );
-});
-
-// The bound every never-searched claim in this folder is taken against: read as an acquisition
-// surface of none, a refusal makes a press this suite refuses to make on a real instance look safe.
-test("the acquisition surface refused with no JSON is not an instance holding none", async () => {
-  await assert.rejects(
-    () => whisparrAcquisitionSurface(refusingWith(undefined, "Service Unavailable")),
-    (error) => {
-      assert.match(error.message, /\/api\/v5\/indexer/);
-      assert.match(error.message, /503/);
-      return true;
-    },
-  );
-});
+for (const { name, read, route, body } of READERS) {
+  test(`${name} refuses a well-formed body that carries a refusing status`, async () => {
+    const text = JSON.stringify(body);
+    const refusing = { get: async () => ({ status: 503, text, json: body }) };
+    await assert.rejects(
+      () => read(refusing),
+      (error) => {
+        assert.ok(error.message.includes(route), error.message);
+        assert.match(error.message, /503/);
+        assert.ok(error.message.includes(text), error.message);
+        return true;
+      },
+    );
+  });
+}
 
 test("a reader handed a well-formed page answers with its rows", async () => {
   const records = [{ eventType: 1 }, { eventType: 3 }];

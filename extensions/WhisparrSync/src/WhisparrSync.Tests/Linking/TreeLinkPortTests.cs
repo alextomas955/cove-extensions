@@ -89,6 +89,26 @@ public sealed class TreeLinkPortTests : IDisposable
         Assert.False(File.Exists(link));
     }
 
+    // Linux only: /dev/shm is a filesystem of its own there, and no other platform gives a test a
+    // second device without setting one up.
+    [Fact]
+    public void ALinkOntoAnotherDeviceSaysSoAndMakesNoName()
+    {
+        const string sharedMemory = "/dev/shm";
+        Assert.SkipUnless(Directory.Exists(sharedMemory), "needs /dev/shm as a second device");
+
+        var file = Place("scene.mp4");
+        Assert.SkipWhen(
+            _port.Identify(file)?.Identity.Volume == _port.Identify(sharedMemory)?.Identity.Volume,
+            "the temporary directory and /dev/shm are one device");
+
+        var link = Path.Combine(sharedMemory, Path.GetFileName(_root) + ".mp4");
+
+        Assert.Equal(LinkOutcome.OnAnotherDevice, _port.Link(file, link));
+
+        Assert.False(File.Exists(link));
+    }
+
     [Fact]
     public void AListingAnswersTheNamesDirectlyInsideTheFolder()
     {

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-// A DOM is needed because what is under test is whether the notice reaches the screen, which the
-// pure module cannot show.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useCallback, useState } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
@@ -22,12 +21,20 @@ vi.mock("@cove/runtime/components", () => ({
   ConfirmDialog: () => null,
   DetailListPagination: () => null,
   useKeySequence: () => undefined,
-  useMultiSelect: () => ({
-    selectedIds: new Set<string>(),
-    toggle: () => undefined,
-    selectIds: () => undefined,
-    selectNone: () => undefined,
-  }),
+  // A tick and a clear. Cove's own range selection is not modelled.
+  useMultiSelect: () => {
+    const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+    return {
+      selectedIds,
+      toggle: (id: string) => {
+        setSelectedIds(new Set([...selectedIds, id]));
+      },
+      selectIds: () => undefined,
+      selectNone: useCallback(() => {
+        setSelectedIds(new Set());
+      }, []),
+    };
+  },
 }));
 
 const { WhisparrMissingTab } = await import("./MissingTab");
@@ -264,6 +271,17 @@ test("says the source lists no scenes, rather than that every scene is owned, wh
   ).toBeDefined();
 });
 
+test("says the list could not be read when Whisparr did not answer, rather than that every scene is owned", async () => {
+  tabOver(missingPage({ refusal: "whisparrCatalogueNotRead" }));
+
+  expect(
+    await screen.findByText(
+      "Couldn't read what Whisparr lists for this studio. Try again shortly.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText("You own every scene a source lists for this studio.")).toBeNull();
+});
+
 // Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
 // owning all of them and no setting would add more.
 test("says every scene is owned when a studio has nothing missing", async () => {
@@ -297,6 +315,51 @@ test("a Refresh that fails keeps the cards on screen and says they are the last 
     ),
   ).toBeDefined();
   expect(screen.getByText(CARD.title)).toBeDefined();
+});
+
+const NEIGHBOUR = missingCard({
+  providerSceneId: "9d1f0e5c-0000-4000-8000-000000000002",
+  title: "Its neighbour",
+});
+
+test("a press waits on its own card alone, and a refusal puts that card back as it was", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2, rangeFrom: 1, rangeTo: 2 }));
+  const answer = Promise.withResolvers<Response>();
+  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, () => answer.promise);
+
+  const [pressed, neighbour] = await screen.findAllByRole("article");
+  const monitorIn = (card: HTMLElement) =>
+    within(card).getByRole<HTMLButtonElement>("button", { name: /^Monitor / });
+  await user.click(monitorIn(pressed));
+
+  expect(monitorIn(pressed).disabled).toBe(true);
+  expect(within(pressed).getByText("Monitored")).toBeDefined();
+  expect(monitorIn(neighbour).disabled).toBe(false);
+
+  answer.resolve(await jsonResponse({ state: "notAdded", refusal: "instanceRefused" }));
+
+  expect(
+    await within(pressed).findByText("Whisparr would not do this. Nothing here was changed."),
+  ).toBeDefined();
+  expect(within(pressed).queryByText("Monitored")).toBeNull();
+  expect(monitorIn(pressed).disabled).toBe(false);
+});
+
+test("a run that was not started says so and keeps the ticks", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: null, refusal: "noInstanceConnected" });
+
+  await user.click(await screen.findByRole("button", { name: "Select scene" }));
+  await user.click(screen.getByRole("button", { name: "Monitor" }));
+
+  expect(
+    await screen.findByText(
+      "Cove could not start this run. Nothing was changed; try again shortly.",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText("1 selected")).toBeDefined();
 });
 
 test("a page read without the exclusions shows its cards and warns they may include excluded scenes", async () => {

@@ -1,103 +1,51 @@
-// One authenticated delivery becomes one real Cove library item.
+// Every claim is read back from Cove. The callback answers the same for a delivery that imported
+// nothing, so its status proves only that the delivery was accepted.
 //
-// Every assertion is on the COVE side. The callback's own status says the request was well formed
-// and says nothing about whether anything was registered, and this product's whole failure mode is a
-// pass that read nothing, so the status is deliberately not the subject here.
-//
-// The delivery body is the one a real instance sent, read from the
-// payload capture committed beside the backend tests. Only the file path and its size are rewritten,
-// to name the file this spec placed; every other member is exactly what Whisparr delivers. A body
-// assembled by hand would test a shape nothing sends, which is the failure the capture exists to
-// prevent.
-//
-// A live Whisparr is part of the fixture and not decoration: an import event names no root folder, so the extension reads the reporting instance's declared roots off the instance
-// itself. Without one running and configured there is no tail to take, and the ingest refuses.
-import { pollUntil } from "@cove-extensions/e2e/poll";
-import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
-import { randomUUID } from "node:crypto";
-
+// Whisparr runs here because a delivery names no root folder, and the extension reads the roots
+// from the instance that reported it.
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { COVE_ROOT, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { CALLBACK_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
   deliver,
   deliveredRemoteId,
   deliveryNaming,
-  sizeOnDisk,
+  placeForDelivery,
+  videoDetail,
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
 
-const IMPORT_BUDGET_MS = 120_000;
-
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-// `@smoke` - part of the selection host-configuration.spec.mjs explains. Whisparr is not the
-// subject: the delivery body is composed here, so what the leg measures is Cove's side of it.
-// A delivery is inbound, so the setup check gates nothing this spec sends, and the library has to
-// hold no file this spec did not seed.
+// A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
 test.use({ setupReady: false });
 
 test(
-  "a delivery registers the file this extension verified on disk, under the identity it named",
+  "a delivery is refused without the secret, and with it registers the file under the identity it named",
   { tag: "@smoke" },
   async ({ isolatedCove, connected }) => {
     const { api } = connected;
-    const secret = await callbackSecret(api);
+    const file = await placeForDelivery(isolatedCove);
+    const body = deliveryNaming({ path: file.reportedPath, size: file.size });
 
-    // Unique per run, so a repeat against a reused image cannot pass on a previous run's item.
-    const tail = `whisparr/${randomUUID()}.mp4`;
-    const covePath = await placeVideoUnregistered({
-      container: isolatedCove.container,
-      destPath: `${COVE_ROOT}/${tail}`,
-    });
+    const refused = await whisparrCaller(() => isolatedCove.baseUrl).post(CALLBACK_ROUTE, body);
+    expect(refused.status, "a delivery with no secret was not refused").toBe(401);
+    expect(await videosIn(api), "a refused delivery registered a video").toEqual([]);
 
-    // The negative first. Without it the assertion after the delivery could have been true all
-    // along, and this spec would pass with the whole ingest deleted.
-    const before = await videosIn(api);
-    expect(
-      before.map((video) => video.id),
-      `Cove already held ${String(before.length)} video(s) before the delivery`,
-    ).toEqual([]);
-
-    const size = await sizeOnDisk(isolatedCove, covePath);
-
-    // Its own client, carrying no Cove credential: Whisparr holds none, and the secret plus the
-    // agent are the whole of what a real delivery presents.
     const delivered = await deliver(
-      whisparrCaller(() => isolatedCove.baseUrl, { secret }),
-      deliveryNaming({ path: `${WHISPARR_ROOT}/${tail}`, size }),
-      "the callback refused the delivery, so nothing below is about the ingest",
+      whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
+      body,
+      "the callback refused a delivery with the secret",
     );
+    // The caller is anonymous, so an answer that named the file would let it probe the disk.
+    expect(delivered.text).not.toContain(file.tail);
 
-    // What the answer must NOT do is name a path or say whether a file was found. The caller is
-    // anonymous, and an answer that varied with what is on disk would make this route a probe of it.
-    expect(delivered.text).not.toContain(covePath);
-    expect(delivered.text).not.toContain(tail);
+    const registered = await videosIn(api);
+    expect(registered, "the delivery did not register exactly one video").toHaveLength(1);
 
-    const registered = await pollUntil(
-      () => videosIn(api),
-      (videos) => videos.length > 0,
-      {
-        timeoutMs: IMPORT_BUDGET_MS,
-        intervalMs: 1_000,
-        label: "Cove to hold the video the delivery caused",
-      },
-    );
-
-    expect(registered, "the delivery produced more than one item").toHaveLength(1);
-
-    const held = await api.get(`/api/videos/${String(registered[0].id)}`);
-    expect(held.status, `GET the imported video answered: ${held.text.slice(0, 300)}`).toBe(200);
-    expect(
-      held.json.files?.map((file) => file.path),
-      "the item Cove created is not at the path this extension verified",
-    ).toEqual([covePath]);
-
-    // The identity the delivery carries on its movie, stamped under the instance's scene source.
-    expect(
-      held.json.remoteIds,
-      "the imported item does not carry the identifier the delivery named",
-    ).toEqual([{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId() }]);
+    const held = await videoDetail(api, registered[0].id);
+    expect(held.files.map((one) => one.path)).toEqual([file.covePath]);
+    expect(held.remoteIds).toEqual([{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId() }]);
   },
 );

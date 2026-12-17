@@ -39,7 +39,7 @@ async function linkJobSummaries(api, count, label) {
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-test.use({ ownedMedia: true, providers: ["stashdb"] });
+test.use({ ownedMedia: true, stashdbStub: true });
 
 test("a file scanned before its scene is identified is linked when the Tagger identifies it", async ({
   api,

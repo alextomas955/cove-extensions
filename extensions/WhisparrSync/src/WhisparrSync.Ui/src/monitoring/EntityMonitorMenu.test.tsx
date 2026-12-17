@@ -4,7 +4,7 @@
 // trigger must not count as a click outside. The hook's own keyboard model is tested in the shared
 // package.
 import { test, expect, afterEach } from "vitest";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -147,21 +147,44 @@ test("arrow keys walk the rows, so the menu is reachable with no pointer", async
   expect(document.activeElement).toBe(all[1]);
 });
 
-test("Escape closes the menu through the caller's close", async () => {
+test("Escape closes the menu through the caller's close, and focus returns to the trigger", async () => {
   const user = userEvent.setup();
-  let closes = 0;
-  render(
-    <Harness
-      menu={monitorMenu(viewOf({}), false, null)}
-      onClose={() => {
-        closes += 1;
-      }}
-    />,
-  );
+  function Opened() {
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          trigger
+        </button>
+        {open ? (
+          <EntityMonitorMenu
+            menu={monitorMenu(viewOf({}), false, null)}
+            label="Monitor in Whisparr"
+            triggerRef={triggerRef}
+            onSelect={() => undefined}
+            onClose={() => {
+              setOpen(false);
+            }}
+          />
+        ) : null}
+      </>
+    );
+  }
+  render(<Opened />);
 
+  await user.click(screen.getByRole("button", { name: "trigger" }));
+  expect(document.activeElement).toBe(rows()[0]);
   await user.keyboard("{Escape}");
 
-  expect(closes).toBe(1);
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "trigger" }));
 });
 
 test("a press on the trigger while the menu is open does not count as a click outside", async () => {

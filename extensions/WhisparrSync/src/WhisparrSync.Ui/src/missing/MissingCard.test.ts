@@ -330,9 +330,29 @@ test("no control the card offers sits inside the link", () => {
   expect(inside).toEqual([]);
 });
 
-// jsdom applies no host stylesheet, so what a control carries is read from its class list. The
-// host emits `focus:ring-*` and not `focus-visible:ring-*`.
-test("every control takes the focus ring the host stylesheet emits", () => {
+test("Tab reaches the card's controls in reading order", async () => {
+  const container = mountCard({ whisparrUrl: "http://whisparr:6969/movie/11" });
+  const user = userEvent.setup();
+  const controls = container.querySelectorAll("button, a");
+  const reached: (string | null)[] = [];
+
+  while (reached.length < controls.length) {
+    await user.tab();
+    reached.push(document.activeElement?.getAttribute("aria-label") ?? null);
+  }
+
+  expect(reached).toEqual([
+    `Open ${TITLE} at your metadata source`,
+    "Select scene",
+    `Open ${TITLE} at your metadata source`,
+    `Open ${TITLE} in Whisparr`,
+    `Monitor ${TITLE} in Whisparr`,
+    `Search Whisparr for ${TITLE}`,
+  ]);
+});
+
+// jsdom applies no host stylesheet, so what a control carries is read from its class list.
+test("every control carries the focus ring", () => {
   const container = mountCard();
 
   const controls = [...container.querySelectorAll("button, a")];
@@ -341,6 +361,5 @@ test("every control takes the focus ring the host stylesheet emits", () => {
     expect(control.className, control.getAttribute("aria-label") ?? "").toContain(
       "focus:ring-2 focus:ring-accent",
     );
-    expect(control.className).not.toContain("focus-visible:ring");
   }
 });

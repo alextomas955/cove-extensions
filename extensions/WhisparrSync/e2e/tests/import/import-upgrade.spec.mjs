@@ -1,24 +1,14 @@
-// A redelivery naming a different file for a scene Cove already holds re-points the item the user
-// already has, under both upgrade behaviours, and neither of them removes anything from disk.
-//
-// The document the callback parses is taken from a capture of a real instance's delivery.
-//
-// Every assertion is on the COVE side, read back through Cove's own video API, except the two that
-// read the container's filesystem directly - which is the whole point of the second act: the
-// superseded file has to still be there.
-//
-// The item's OWN file-count figure is not on Cove's video response, so what is asserted here is the
-// item's file MEMBERSHIP. The host's recomputed FileCount column is asserted where it can be read, in
-// the unit test that detaches over a real relational context.
-import { pollUntil } from "@cove-extensions/e2e/poll";
+// Deliveries for a scene Cove already holds: the same file again, a different file under each
+// upgrade behavior, and a file an earlier upgrade detached.
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { SETTINGS_ROUTE } from "../../lib/contract.mjs";
+import { SETTINGS_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
   chooseUpgradeBehavior,
   deliver,
+  deliveredRemoteId,
   deliveryNaming,
   placeForDelivery,
   videoDetail,
@@ -26,137 +16,78 @@ import {
   whisparrCaller,
 } from "../../lib/steps.mjs";
 
-const IMPORT_BUDGET_MS = 120_000;
-
-/** The upgrade behaviour as the settings route reports it. */
-async function storedUpgradeBehavior(api) {
-  const read = await api.get(SETTINGS_ROUTE);
-  expect(read.status, `GET ${SETTINGS_ROUTE} answered: ${read.text.slice(0, 300)}`).toBe(200);
-  return read.json?.upgradeBehavior;
-}
-
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-// A delivery is inbound, so the setup check gates nothing this spec sends, and the library has to
-// hold no file this spec did not seed.
+// A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
 test.use({ setupReady: false });
 
-test("a redelivery naming a different file re-points the item, and neither behaviour removes a file from disk", async ({
+test("a later delivery for a held scene keeps the user's item and title, and removes no file from disk", async ({
   isolatedCove,
   connected,
 }) => {
   const { api } = connected;
 
-  /** Whether the container still holds a file at `path`. */
-  async function isOnDisk(path) {
-    const { exitCode } = await isolatedCove.exec(["test", "-f", path]);
-    return exitCode === 0;
-  }
+  // With no metadata source Cove's own merge cannot write the identity, so the extension has to.
+  const config = await api.get("/api/system/config");
+  expect(config.json?.scraping?.metadataServers, "a metadata source is configured").toEqual([]);
 
-  expect(
-    await storedUpgradeBehavior(api),
-    "the shipped default is not the one that leaves the superseded file attached",
-  ).toBe("add");
+  const settings = await api.get(SETTINGS_ROUTE);
+  expect(settings.json?.upgradeBehavior, "the default upgrade behavior is not add").toBe("add");
 
-  const secret = await callbackSecret(api);
   const asWhisparr = whisparrCaller(() => isolatedCove.baseUrl, {
-    secret,
+    secret: await callbackSecret(api),
   });
 
-  /** Posts the captured body, naming `file`, as a real instance would. */
-  const deliverFile = (file, why) =>
-    deliver(asWhisparr, deliveryNaming({ path: file.reportedPath, size: file.size }), why);
+  /** Delivers `file` and answers the one video Cove then holds. */
+  async function videoAfterDelivering(file, which) {
+    await deliver(
+      asWhisparr,
+      deliveryNaming({ path: file.reportedPath, size: file.size }),
+      `${which} was refused`,
+    );
+    const videos = await videosIn(api);
+    expect(videos, `Cove does not hold exactly one video after ${which}`).toHaveLength(1);
+    return await videoDetail(api, videos[0].id);
+  }
 
-  expect(await videosIn(api), "Cove already held a video before the first delivery").toEqual([]);
+  const pathsOf = (video) => video.files.map((file) => file.path).sort();
 
-  // Act one: the scene arrives.
+  expect(await videosIn(api), "Cove already held a video").toEqual([]);
+
   const first = await placeForDelivery(isolatedCove);
-  await deliverFile(first, "the first delivery was refused, so nothing below is about the upgrade");
+  const { id } = await videoAfterDelivering(first, "the first delivery");
 
-  const registered = await pollUntil(
-    () => videosIn(api),
-    (videos) => videos.length > 0,
-    {
-      timeoutMs: IMPORT_BUDGET_MS,
-      intervalMs: 1_000,
-      label: "Cove to hold the video the first delivery caused",
-    },
+  const title = `a title the user chose ${randomUUID()}`;
+  const titled = await api.put(`/api/videos/${String(id)}`, { title });
+  expect(titled.json?.title, `setting the title answered: ${titled.text.slice(0, 300)}`).toBe(
+    title,
   );
-  expect(registered, "the first delivery produced more than one item").toHaveLength(1);
 
-  const itemId = registered[0].id;
-  const chosenTitle = `a title the user chose ${randomUUID()}`;
-  const titled = await api.put(`/api/videos/${String(itemId)}`, { title: chosenTitle });
-  expect(titled.status, `setting the title answered: ${titled.text.slice(0, 300)}`).toBe(200);
+  const identity = [{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId() }];
+  const kept = { id, title, remoteIds: identity };
 
-  // Read back before the upgrade. Without it, a title the write never applied would be
-  // indistinguishable from one the upgrade removed.
-  expect(
-    (await videoDetail(api, itemId)).title,
-    "the title the user set never took, so the upgrade is not the subject",
-  ).toBe(chosenTitle);
+  const redelivered = await videoAfterDelivering(first, "the same file again");
+  expect(redelivered).toMatchObject(kept);
+  expect(pathsOf(redelivered)).toEqual([first.covePath]);
 
-  // Act two: a better file for the SAME scene, under the default behaviour.
   const second = await placeForDelivery(isolatedCove);
-  await deliverFile(second, "the upgrade delivery was refused");
+  const added = await videoAfterDelivering(second, "an upgrade that adds");
+  expect(added).toMatchObject(kept);
+  expect(pathsOf(added)).toEqual([first.covePath, second.covePath].sort());
 
-  // The wait ends on EITHER settled outcome, so the failure this act exists to catch - a second
-  // item rather than a second file row - is reported as itself instead of as a poll timeout.
-  const afterUpgrade = await pollUntil(
-    async () => ({ item: await videoDetail(api, itemId), all: await videosIn(api) }),
-    (seen) => (seen.item.files?.length ?? 0) > 1 || seen.all.length > 1,
-    {
-      timeoutMs: IMPORT_BUDGET_MS,
-      intervalMs: 1_000,
-      label: "the item to hold the file the upgrade named, or a second item to appear",
-    },
-  );
-  expect(
-    afterUpgrade.all.map((video) => video.id),
-    "the upgrade created a second item instead of attaching the file to the one that exists",
-  ).toEqual([itemId]);
-
-  const upgraded = afterUpgrade.item;
-  expect(
-    upgraded.files?.map((file) => file.path).sort(),
-    "the upgrade did not attach the new file to the item the user already had",
-  ).toEqual([first.covePath, second.covePath].sort());
-  expect(upgraded.title, "the upgrade overwrote the title the user set").toBe(chosenTitle);
-  expect(await videosIn(api), "the upgrade created a second item").toHaveLength(1);
-
-  // Act three: the other behaviour, chosen through the same settings route the page uses.
   expect(await chooseUpgradeBehavior(api, "replace")).toBe("replace");
 
   const third = await placeForDelivery(isolatedCove);
-  await deliverFile(third, "the second upgrade delivery was refused");
+  const replaced = await videoAfterDelivering(third, "an upgrade that replaces");
+  expect(replaced).toMatchObject(kept);
+  expect(pathsOf(replaced)).toEqual([third.covePath]);
 
-  const afterReplace = await pollUntil(
-    async () => ({ item: await videoDetail(api, itemId), all: await videosIn(api) }),
-    (seen) => seen.item.files?.length === 1 || seen.all.length > 1,
-    {
-      timeoutMs: IMPORT_BUDGET_MS,
-      intervalMs: 1_000,
-      label: "the item to hold only the file the second upgrade named, or a second item to appear",
-    },
-  );
-  expect(
-    afterReplace.all.map((video) => video.id),
-    "the second upgrade created a second item instead of re-pointing the one that exists",
-  ).toEqual([itemId]);
+  const reattached = await videoAfterDelivering(second, "a file the upgrade detached");
+  expect(reattached).toMatchObject(kept);
+  expect(pathsOf(reattached)).toEqual([second.covePath]);
 
-  const replaced = afterReplace.item;
-  expect(
-    replaced.files?.map((file) => file.path),
-    "the item does not hold exactly the file the second upgrade named",
-  ).toEqual([third.covePath]);
-  expect(replaced.title, "the second upgrade overwrote the title the user set").toBe(chosenTitle);
-  expect(await videosIn(api), "the second upgrade created a second item").toHaveLength(1);
-
-  // The claim the whole second behaviour rests on: the rows left the item, the files did not leave
-  // the disk. Asserted directly rather than inferred from the item no longer listing them.
-  expect(await isOnDisk(first.covePath), "the detach removed the first file from disk").toBe(true);
-  expect(await isOnDisk(second.covePath), "the detach removed the superseded file from disk").toBe(
-    true,
-  );
-  expect(await isOnDisk(third.covePath), "the file the item kept is not on disk").toBe(true);
+  for (const file of [first, second, third]) {
+    const { exitCode } = await isolatedCove.exec(["test", "-f", file.covePath]);
+    expect(exitCode, `${file.covePath} is no longer on disk`).toBe(0);
+  }
 });
