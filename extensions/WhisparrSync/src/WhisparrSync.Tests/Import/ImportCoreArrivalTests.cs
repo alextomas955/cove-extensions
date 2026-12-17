@@ -16,6 +16,9 @@ public sealed class ImportCoreArrivalTests
     private const string WhisparrRoot = "/whisparr-media";
     private const string CoveRoot = "/data";
 
+    // A root folder inside the library folder, beside the tree rather than above it.
+    private const string NestedWhisparrRoot = WhisparrRoot + "/per-studio";
+
     private const string ReportedArrival = WhisparrRoot + "/.wsync/tt1234567/Scene.2026.mp4";
     private const string ArrivalInTheTree = CoveRoot + "/.wsync/tt1234567/Scene.2026.mp4";
     private const string PlacedInTheLibrary = CoveRoot + "/Scene.2026.mp4";
@@ -125,6 +128,31 @@ public sealed class ImportCoreArrivalTests
     }
 
     [Fact]
+    public async Task AnArrivalReachesTheLibraryWhenTheTreeIsOutsideEveryWhisparrRoot()
+    {
+        var ingest = new Ingest();
+        ingest.Links.AnswerLink(PlacedInTheLibrary, LinkOutcome.Linked);
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(root: NestedWhisparrRoot));
+
+        Assert.Equal((PlacedInTheLibrary, (int?)null), Assert.Single(ingest.Library.Imported));
+    }
+
+    [Fact]
+    public async Task AHandedOverLinkIsNotRefusedWhenTheTreeIsOutsideEveryWhisparrRoot()
+    {
+        var ingest = new Ingest();
+        ingest.HandedOverTheReadersFile();
+
+        Assert.Equal(
+            ImportOutcome.AlreadyHeldUnderTheReadersOwnName,
+            await ingest.DeliverAsync(reportedPath: ReportedHandover, root: NestedWhisparrRoot));
+
+        Assert.Empty(ingest.Library.Imported);
+        Assert.Empty((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
+    }
+
+    [Fact]
     public async Task AnArrivalThatCannotBePlacedIsRefusedUnderItsOwnCauseAndRegistersNothing()
     {
         var ingest = new Ingest();
@@ -187,9 +215,10 @@ public sealed class ImportCoreArrivalTests
         public Task<WhisparrSyncOptions> StoredAsync()
             => new OptionsStore(Store, NullLogger.Instance).LoadAsync(TestContext.Current.CancellationToken);
 
-        public Task<ImportOutcome> DeliverAsync(string reportedPath = ReportedArrival)
+        public Task<ImportOutcome> DeliverAsync(
+            string reportedPath = ReportedArrival, string root = WhisparrRoot)
             => ImportCores.Over(
-                    WhisparrRoot, Library, Paths, Store, links: Links)
+                    root, Library, Paths, Store, links: Links)
                 .IngestAsync(
                     new ImportCandidate(
                         MetadataSource.StashDb, reportedPath, ReportedSize, RemoteId),

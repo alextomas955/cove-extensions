@@ -20,9 +20,15 @@ internal sealed class ImportCore(
     {
         ArgumentNullException.ThrowIfNull(candidate);
 
+        // The tree sits at the top of a Cove library folder, and a Whisparr root folder may be a folder
+        // inside that one. A file in the tree is then under no root the instance declares, and the
+        // folder holding the tree stands in for one.
+        var declared = await reportedRoots.ReadAsync(ct).ConfigureAwait(false) ?? [];
         var reading = PathCandidateGuard.Read(
             candidate.ReportedPath,
-            await reportedRoots.ReadAsync(ct).ConfigureAwait(false) ?? [],
+            TreePathGuard.FolderHoldingTheTreeIn(candidate.ReportedPath) is { } holdingTheTree
+                ? [.. declared, holdingTheTree]
+                : declared,
             library.LibraryRoots);
 
         if (reading.Refusal is { } refusal)
