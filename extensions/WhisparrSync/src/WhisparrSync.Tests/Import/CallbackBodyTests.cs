@@ -19,13 +19,14 @@ public sealed class CallbackBodyTests : IDisposable
 {
     private const string StoredSecret = "the-stored-secret";
 
+    private const string DeliveredPath =
+        "/data/lib2/moved-scene/2013-06-10 - La Pequena Fugitiva.mp4";
+
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
 
     private readonly ExtensionTables _tables = new ExtensionTables().HoldingSecret(StoredSecret);
 
     public void Dispose() => _tables.Dispose();
-    private const string DeliveredPath =
-        "/data/lib2/moved-scene/2013-06-10 - La Pequena Fugitiva.mp4";
 
     [Theory]
     [InlineData("not-the-stored-secret")]
@@ -168,6 +169,24 @@ public sealed class CallbackBodyTests : IDisposable
         Assert.Equal(Now, stored.Connection?.LastImportAtUtc);
     }
 
+    [Fact]
+    public async Task ADeliveryCarryingItsSecretInTheAddressIsIngestedAndRecordedAsSuch()
+    {
+        var library = Library();
+        var options = await SeededAsync(storeConnection: true);
+        var request = Request(new WatchedStream(Captured()), secret: null);
+        request.Request.QueryString = new QueryString($"?s={StoredSecret}");
+
+        var answered = await CallbackAsync(request, library, options);
+
+        Assert.Equal(200, StatusOf(answered));
+        Assert.Equal(
+            CallbackSecretPosition.Address, ValueOf<ImportAcknowledgement>(answered).SecretPosition);
+        Assert.Single(library.Imported);
+        var stored = await options.LoadAsync(TestCt);
+        Assert.Equal(CallbackSecretPosition.Address, stored.Connection?.LastCallbackSecretPosition);
+    }
+
     // Whisparr sends this when a Webhook connection is saved or its Test button is pressed. It proves
     // the address works and is not an import.
     [Fact]
@@ -243,12 +262,12 @@ public sealed class CallbackBodyTests : IDisposable
             http, services.GetRequiredService<IServiceScopeFactory>(), NullLogger.Instance, TestCt);
     }
 
-    // The instance answers which source it reads once per delivery, so each container is handed a
-    // client queued for one read.
     // The delivered file is present at the size the delivery reports, under a root the instance and
     // the library spell alike.
     private static RecordingLibrary Library() => new(reached: true, ["/data"]);
 
+    // The instance answers which source it reads once per delivery, so each container is handed a
+    // client queued for one read.
     private ServiceProvider Container(
         RecordingLibrary library,
         OptionsStore? options = null,

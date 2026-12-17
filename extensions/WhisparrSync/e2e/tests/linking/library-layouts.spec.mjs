@@ -1,132 +1,159 @@
-// A library arranged the way readers arrange libraries, and every entity in it registering anyway.
+// A library that keeps several scenes' files in one folder, under names nothing can parse.
+// Whisparr refuses a second scene at a folder another scene uses, so each scene is registered at a
+// folder of its own that holds a second name for each of its files.
 //
-// What is being claimed. What a reader can link stops depending on how their own folders are
-// arranged. The instance refuses a second entity at a folder another entity already uses, so a
-// library that keeps several entities' files in one folder can register one of them and no more.
-// The folder this extension builds for each entity is what removes that: every entity gets a folder
-// of its own, holding a second name for each file it owns.
-//
-// WHICH ARRANGEMENTS ARE DRIVEN, AND WHY NOT THE OTHERS. Four were measured before this was
-// written: a folder per studio, a folder per scene, everything in one folder, and folders by year.
-// The first two already register, because one folder then holds one entity's files and that is the
-// shape the instance models. The two driven here are the
-// ones that cannot be expressed without a tree: everything in one folder, where the instance
-// registers one of the entities sharing it, and folders by year, which groups by something no
-// catalogue models at all. The absence of the other two is not a gap.
-//
-// The names are the third axis. A library whose file names carry nothing an instance can parse is
-// driven as its own layout, because what the run hands the instance is a folder of links named for
-// the identities of the files they point at, which no instance parses anything out of either, and
-// the entry each one belongs to is supplied outright rather than read off the name.
-//
-// THE LAYOUT DECIDES THE SEEDING AND REACHES NO ASSERTION. Every assertion below is shared: which
-// folder the files were in and what they were called is the fixture's business, and the body reads
-// only what the instance now holds and what is on disk.
-//
-// What this does not establish. What the instance RECORDED against each entry. A file is recorded
-// from a folder of links only where the instance declares a root above that folder. The recording is
-// driven on a stack with real credentials instead. What is driven here is what the tree exists for: the registration and
-// the links.
-//
-// If this spec goes red, read the run log for a container-not-running line before debugging the
-// product. A red end-to-end run in this repository is usually the Cove container dying.
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { runLibrary } from "../../lib/steps.mjs";
+// The tree is read through a shell, because the ignore file at its root hides it from Cove.
+import { pollUntil } from "@cove-extensions/e2e/poll";
+import { registerRootFolder } from "@cove-extensions/e2e/whisparr";
+
+import {
+  expect,
+  ownFile,
+  setUpForSync,
+  SPEC_BUDGET_MS,
+  test,
+} from "../../lib/connected-fixture.mjs";
+import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import {
+  callbackSecret,
+  deliver,
+  deliveryNaming,
+  hostJobs,
+  importRefusals,
+  runLibrary,
+  sizeOnDisk,
+  videosIn,
+  whisparrCaller,
+} from "../../lib/steps.mjs";
 import {
   distinctMediaUnder,
-  identityOf,
   IGNORE_FILE,
-  LIBRARY_LAYOUTS,
+  ignoreFileIn,
   mediaUnder,
   namesIn,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
 import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
 
-/** The volume both containers reach, which the installation already declares as a library root. */
+/** The volume both containers reach, which Cove already declares as a library root. */
 const COVE_SHARED = "/shared";
+const TREE_ROOT = `${COVE_SHARED}/${TREE_FOLDER}`;
 
-/** What each arrangement is called in a test's own name, so a failure says which one it was. */
-const ARRANGED = {
-  flat: "every file in one folder",
-  byYear: "its folders by year",
-  unnamed: "file names nothing can parse",
-};
+/** The one folder every file below sits in, which is also Whisparr's root folder. */
+const FOLDER = `${COVE_SHARED}/media`;
+
+/** The names of each scene's files. Neither a studio nor a date can be parsed out of any of them. */
+const FILES_PER_SCENE = [
+  ["IMG_0042.mp4", "8f14e45fceea167a5a36dedd4bea2543.mp4"],
+  ["clip (1).mp4", "2024-05-05_0007.mp4"],
+];
+
+const SCAN_BUDGET_MS = 240_000;
+
+const videoIdsIn = async (api) => (await videosIn(api)).map((video) => video.id).sort();
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-for (const [arrangement, layout] of Object.entries(LIBRARY_LAYOUTS)) {
-  test.describe(`a library with ${ARRANGED[arrangement]}`, () => {
-    test.use({ libraryLayout: layout });
+test.use({ instanceMount: COVE_SHARED, setupReady: false });
 
-    test("every entity the library holds files for is registered at a folder of its own, holding a second name for each of those files", async ({
-      api,
-      connected,
-      isolatedCove,
-    }) => {
-      const { instance, layout: seeded } = connected;
-      const cove = isolatedCove.container;
-
-      // The premise, read rather than assumed. Every entity's files in ONE folder is what the
-      // instance refuses to register, and a fixture that put each entity's files somewhere of
-      // their own would leave every assertion below passing for a reason that is not the product.
-      const shared = await namesIn(cove, seeded.folder);
-      for (const entity of seeded.entities) {
-        for (const file of entity.files) {
-          expect(
-            shared,
-            `the premise did not hold: ${file.name} is not in ${seeded.folder}, so this library does not keep several entities' files in one folder`,
-          ).toContain(file.name);
-        }
-      }
-
-      const libraryFiles = await mediaUnder(cove, COVE_SHARED);
-      const filesBefore = await distinctMediaUnder(cove, COVE_SHARED);
-      const treeRoot = `${COVE_SHARED}/${TREE_FOLDER}`;
-      expect(
-        await namesIn(cove, treeRoot),
-        "the tree root holds more than the ignore file the setup check writes, so anything found after the run would prove nothing",
-      ).toEqual([IGNORE_FILE]);
-
-      const run = await runLibrary(api, "the library run");
-
-      // One folder per entity, each holding one name per file that entity owns, and the instance
-      // itself recording the entity there. The message carries the run's own ending, because a
-      // run that registered nothing and a run that could not build a folder read alike here.
-      let linkedNames = 0;
-      for (const entity of seeded.entities) {
-        const entityFolder = `${treeRoot}/${entity.registeredAs}`;
-        const linked = await namesIn(cove, entityFolder);
-        expect(
-          linked.length,
-          `${entityFolder} holds a name for ${String(linked.length)} of the ${String(entity.files.length)} files its entity owns; the run reported "${String(run?.summary)}"`,
-        ).toBe(entity.files.length);
-        linkedNames += linked.length;
-
-        for (const name of linked) {
-          const read = await identityOf(cove, `${entityFolder}/${name}`);
-          expect(
-            read?.names,
-            `${entityFolder}/${name} is the only name its file has, so it is a copy rather than a second name`,
-          ).toBeGreaterThanOrEqual(2);
-        }
-
-        expect(
-          await entryPath(instance, entity.entryId),
-          `the instance does not hold this entity at the folder built for it; the run reported "${String(run?.summary)}"`,
-        ).toBe(entityFolder);
-      }
-
-      // Nothing was copied. Both halves are read: the identity count alone would also hold for a
-      // run that linked nothing at all.
-      expect(
-        await mediaUnder(cove, COVE_SHARED),
-        "the library root holds no more names than before, so nothing was linked into the tree",
-      ).toHaveLength(libraryFiles.length + linkedNames);
-      expect(
-        await distinctMediaUnder(cove, COVE_SHARED),
-        "the number of files under the library root changed, so something was copied rather than linked",
-      ).toBe(filesBefore);
+/** Seeds one scene on Whisparr per entry of FILES_PER_SCENE, and its files in Cove. */
+async function seedLayout({ api, connected, isolatedCove }) {
+  const { run, studio, whisparr } = connected;
+  const scenes = [];
+  for (const [index, names] of FILES_PER_SCENE.entries()) {
+    const remoteId = `cove-e2e-layout-scene-${run}-${String(index)}`;
+    const entry = await whisparr.seedEntity({
+      kind: "scene",
+      foreignId: remoteId,
+      title: `Cove E2E Layout ${run} ${String(index)}`,
+      monitored: true,
     });
-  });
+    for (const destName of names) {
+      await ownFile({
+        api,
+        isolatedCove,
+        instanceContainer: whisparr.container,
+        instanceMount: COVE_SHARED,
+        studio,
+        destDir: FOLDER,
+        destName,
+        identity: { endpoint: STASHDB_ENDPOINT, remoteId },
+      });
+    }
+    scenes.push({ entryId: entry.id, remoteId, names });
+  }
+  return scenes;
 }
+
+test("each scene sharing one folder gets a folder of linked names, which neither Cove's scan nor Whisparr's report turns into new videos", async ({
+  api,
+  connected,
+  isolatedCove,
+}) => {
+  const { instance, whisparr } = connected;
+  const cove = isolatedCove.container;
+
+  const scenes = await seedLayout({ api, connected, isolatedCove });
+  await setUpForSync(api, isolatedCove);
+
+  // Whisparr reports a file only under a root it declares. Declared before the run, which reads the
+  // roots and leaves them cached for the delivery below.
+  await registerRootFolder(whisparr.container, instance, COVE_SHARED);
+
+  expect((await namesIn(cove, FOLDER)).toSorted()).toEqual(FILES_PER_SCENE.flat().toSorted());
+  expect(await namesIn(cove, TREE_ROOT), "the tree was built before the run").toEqual([
+    IGNORE_FILE,
+  ]);
+
+  const libraryNames = await mediaUnder(cove, COVE_SHARED);
+  const filesOnDisk = await distinctMediaUnder(cove, COVE_SHARED);
+  const videoIds = await videoIdsIn(api);
+
+  const run = await runLibrary(api, "the library run");
+
+  const linkPaths = [];
+  for (const { entryId, names, remoteId } of scenes) {
+    const folder = `${TREE_ROOT}/${remoteId}`;
+    const linked = await namesIn(cove, folder);
+    expect(linked, `${folder} after a run that reported "${String(run.summary)}"`).toHaveLength(
+      names.length,
+    );
+    expect(await entryPath(instance, entryId), "Whisparr holds the scene elsewhere").toBe(folder);
+    linkPaths.push(...linked.map((name) => `${folder}/${name}`));
+  }
+
+  // More names over the same number of files is what tells a link from a copy.
+  expect(await mediaUnder(cove, COVE_SHARED)).toEqual([...libraryNames, ...linkPaths].sort());
+  expect(await distinctMediaUnder(cove, COVE_SHARED), "a file was copied").toBe(filesOnDisk);
+
+  expect(run.summary).toContain(
+    `${String(scenes.length)} given a folder of their own, ${String(linkPaths.length)} linked`,
+  );
+
+  expect(await ignoreFileIn(cove, TREE_ROOT), "the ignore file does not exclude everything").toBe(
+    "*",
+  );
+  const scan = await api.post("/api/jobs/scan");
+  expect(scan.status, `the scan was refused: ${scan.text.slice(0, 300)}`).toBeLessThan(400);
+  const scanned = await pollUntil(
+    async () => (await hostJobs(api)).find((job) => job.id === scan.json.jobId)?.status,
+    (status) => ["completed", "failed", "cancelled"].includes(status),
+    { timeoutMs: SCAN_BUDGET_MS, intervalMs: 2_000, label: "Cove's own library scan to finish" },
+  );
+  expect(scanned).toBe("completed");
+  expect(await videoIdsIn(api), "the scan found the names in the tree").toEqual(videoIds);
+
+  // Whisparr reports back a file the run handed it, whose bytes the library already holds.
+  const atTheTop = await namesIn(cove, COVE_SHARED);
+  await deliver(
+    whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
+    deliveryNaming({ path: linkPaths[0], size: await sizeOnDisk(isolatedCove, linkPaths[0]) }),
+    "the callback refused the delivery",
+  );
+  // A refused delivery would also add nothing.
+  expect(await importRefusals(api)).toEqual([]);
+  expect(await videoIdsIn(api), "the delivery added a video").toEqual(videoIds);
+  expect(await namesIn(cove, COVE_SHARED), "the delivery added a name to the library").toEqual(
+    atTheTop,
+  );
+});

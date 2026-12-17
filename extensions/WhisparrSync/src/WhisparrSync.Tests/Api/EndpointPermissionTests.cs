@@ -32,10 +32,25 @@ public sealed class EndpointPermissionTests : IDisposable
     // list, so a second anonymous route fails here instead of being added beside this one.
     private const string AnonymousRoute = "POST /api/extensions/com.alextomas955.whisparrsync/callback";
 
-    // The tier assertion accepts an anonymous declaration, so a second anonymous route would pass
-    // it. Comparing the anonymous set against one transcribed route is what catches that.
+    private const string Prefix = "/api/extensions/com.alextomas955.whisparrsync/";
+
+    // Every route not named here or above is in the configure tier.
+    private static readonly string[] ReadTierRoutes =
+    [
+        $"GET {Prefix}activity",
+        $"GET {Prefix}entity/{{kind}}/{{coveId}}/missing",
+        $"GET {Prefix}entity/{{kind}}/{{coveId}}/missing/count",
+        $"GET {Prefix}entity/{{kind}}/{{coveId}}/missing/entry",
+        $"GET {Prefix}entity/{{kind}}/{{coveId}}/monitoring",
+        $"GET {Prefix}host-configuration",
+        $"GET {Prefix}scene/{{coveId}}",
+        $"GET {Prefix}setup",
+        $"GET {Prefix}whisparr-health",
+        $"POST {Prefix}library/{{kind}}/status",
+    ];
+
     [Fact]
-    public async Task EveryMountedRouteDeclaresItsAccessTierAndExactlyOneIsAnonymous()
+    public async Task EveryMountedRouteDeclaresItsTranscribedAccessTierAndExactlyOneIsAnonymous()
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -57,21 +72,6 @@ public sealed class EndpointPermissionTests : IDisposable
 
         Assert.NotEmpty(routes);
 
-        // A route declaring neither convention is the failure. The host admits an endpoint that
-        // declares nothing anonymously, so the deliberately anonymous route has to say so.
-        var undeclared = routes
-            .Where(route =>
-                route.Metadata.GetMetadata<CovePermissionRequirementMetadata>() is null
-                && route.Metadata.GetMetadata<CoveAllowAnonymousMetadata>() is null)
-            .Select(Describe)
-            .ToList();
-
-        Assert.True(
-            undeclared.Count == 0,
-            "these mounted routes declare neither a Cove permission requirement nor the explicit "
-                + "anonymous convention, so the host admits them anonymously and logs a warning rather "
-                + "than refusing: " + string.Join(", ", undeclared));
-
         var anonymous = routes
             .Where(route => route.Metadata.GetMetadata<CoveAllowAnonymousMetadata>() is not null)
             .Select(Describe)
@@ -80,12 +80,26 @@ public sealed class EndpointPermissionTests : IDisposable
 
         Assert.Equal([AnonymousRoute], anonymous);
 
+        // The host admits an endpoint that declares nothing anonymously, so a route missing from both
+        // tiers is one any caller reaches.
+        Assert.Equal(ReadTierRoutes.Order(), Declaring("videos.read"));
+        Assert.Equal(
+            routes.Select(Describe).Except([.. ReadTierRoutes, AnonymousRoute]).Order(),
+            Declaring("extensions.configure"));
+
         // The conventions are mutually exclusive. An anonymous route also carrying a permission
         // requirement is not stricter, it is a registration the host refuses.
         var callback = routes.Single(route => Describe(route) == AnonymousRoute);
         Assert.Null(callback.Metadata.GetMetadata<CovePermissionRequirementMetadata>());
 
         await app.StopAsync(TestContext.Current.CancellationToken);
+
+        IEnumerable<string> Declaring(string permission)
+            => routes
+                .Where(route => route.Metadata.GetMetadata<CovePermissionRequirementMetadata>()
+                    is { Permissions: [var only] } && only == permission)
+                .Select(Describe)
+                .Order();
     }
 
     [Theory]

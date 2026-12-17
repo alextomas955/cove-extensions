@@ -1,36 +1,18 @@
 // A real torrent engine, so a grab flows all the way: indexer, grab, download, import, Cove.
 //
-// Whisparr reaches it by its network alias; the test process reaches it on a mapped host port for
-// setup and assertions.
-//
-// VERSION PIN. Pinned so a run is reproducible, not for compatibility: the pinned Whisparr completes
-// the acquire spec on this tag. A bump is proved by running that spec on the new
-// tag, which `QBIT_IMAGE` sets without an edit.
-//
-// AUTH. A test download client needs no real login, and the first run of an unconfigured qBit mints a
-// random password into its log. The config is written before the first start instead, with WebUI auth
-// bypassed for any subnet, so there is no password to read and no dance to lose. qBit rewrites this
-// file on exit, so seeding it afterwards would be overwritten.
-//
-// SHARED STORAGE. The completed-download directory and Whisparr's import root are the same volume,
-// mounted by both containers, so Whisparr imports by hardlink exactly as it would in production. A
-// hardlink cannot cross a device, so two copies of a directory would not do.
+// WebUI auth is bypassed in a config written before the first start. The first run of an unconfigured
+// qBittorrent mints a random password into its log, and it rewrites the file on exit.
 import { GenericContainer, Wait } from "testcontainers";
 
-const IMAGE = process.env.QBIT_IMAGE ?? "ghcr.io/linuxserver/qbittorrent:5.3.1";
-const QBIT_PORT = 8080;
-const ALIAS = "qbittorrent";
+export const QBITTORRENT_IMAGE = process.env.QBIT_IMAGE ?? "ghcr.io/linuxserver/qbittorrent:5.3.1";
+const PORT = 8080;
+const HOST = "qbittorrent";
 
 /** The category a grab is assigned, which is what routes the completed file into the shared path. */
-const QBIT_CATEGORY = "whisparr";
+const CATEGORY = "whisparr";
 
-/**
- * The config written before the first start: WebUI on its port, auth bypassed for any subnet, and
- * CSRF and host-header validation off.
- *
- * The last two matter because the WebUI is reached by a container alias from Whisparr and by a mapped
- * host port from the test process, and neither matches qBit's default same-origin expectation.
- */
+// CSRF and host-header validation are off because Whisparr reaches the WebUI by a container alias and
+// the test process by a mapped host port, and neither matches the same-origin default.
 function configFileContent(downloadDir) {
   return [
     "[BitTorrent]",
@@ -39,7 +21,7 @@ function configFileContent(downloadDir) {
     "",
     "[Preferences]",
     "WebUI\\Address=*",
-    "WebUI\\Port=" + QBIT_PORT,
+    "WebUI\\Port=" + PORT,
     "WebUI\\LocalHostAuth=false",
     "WebUI\\AuthSubnetWhitelistEnabled=true",
     "WebUI\\AuthSubnetWhitelist=0.0.0.0/0",
@@ -51,38 +33,24 @@ function configFileContent(downloadDir) {
 }
 
 /**
- * Starts qBittorrent on `networkName` under the alias `qbittorrent`, mounting `dataVolume` at
- * `dataMount` and downloading into `downloadDir`.
+ * Starts qBittorrent on `networkName`, mounting `dataVolume` at `dataMount` and downloading into
+ * `downloadDir`.
  *
- * Mount the same volume at the same path Whisparr uses, so qBit's completed file is at the exact path
- * qBit reports and Whisparr imports it by hardlink.
+ * Mount the volume Whisparr imports into, at the path Whisparr uses: Whisparr looks for the completed
+ * file at the path qBittorrent reports and imports it by hardlink, which cannot cross a device.
  *
- * @param {{ networkName: string, dataVolume: string, dataMount?: string, downloadDir?: string }} options
+ * @param {{ networkName: string, dataVolume: string, dataMount: string, downloadDir: string }} options
  */
-export async function startQBittorrent({
-  networkName,
-  dataVolume,
-  dataMount = "/data",
-  downloadDir = "/data/downloads",
-}) {
-  if (!networkName) {
-    throw new Error("startQBittorrent: networkName is required");
-  }
-  if (!dataVolume) {
-    throw new Error(
-      "startQBittorrent: dataVolume is required - Whisparr imports the completed file by hardlink, which needs one filesystem and not two copies of one.",
-    );
-  }
-
-  const container = await new GenericContainer(IMAGE)
-    .withExposedPorts(QBIT_PORT)
+export async function startQBittorrent({ networkName, dataVolume, dataMount, downloadDir }) {
+  const container = await new GenericContainer(QBITTORRENT_IMAGE)
+    .withExposedPorts(PORT)
     .withNetworkMode(networkName)
-    .withNetworkAliases(ALIAS)
+    .withNetworkAliases(HOST)
     .withEnvironment({
       PUID: "1000",
       PGID: "1000",
       TZ: "Etc/UTC",
-      WEBUI_PORT: String(QBIT_PORT),
+      WEBUI_PORT: String(PORT),
     })
     .withBindMounts([{ source: dataVolume, target: dataMount, mode: "rw" }])
     .withCopyContentToContainer([
@@ -91,35 +59,38 @@ export async function startQBittorrent({
         target: "/config/qBittorrent/qBittorrent.conf",
       },
     ])
-    .withWaitStrategy(Wait.forHttp("/api/v2/app/version", QBIT_PORT).forStatusCode(200))
+    .withWaitStrategy(Wait.forHttp("/api/v2/app/version", PORT).forStatusCode(200))
     .withStartupTimeout(180_000)
     .start();
 
-  const urlFromHost = `http://${container.getHost()}:${container.getMappedPort(QBIT_PORT)}`;
+  const urlFromHost = `http://${container.getHost()}:${container.getMappedPort(PORT)}`;
 
   // The category has to exist before a grab is assigned to it, or the completed file lands in the
   // default path and Whisparr looks for it where the grab said it would be.
   const created = await fetch(`${urlFromHost}/api/v2/torrents/createCategory`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ category: QBIT_CATEGORY, savePath: downloadDir }),
+    body: new URLSearchParams({ category: CATEGORY, savePath: downloadDir }),
   });
   if (!created.ok) {
     throw new Error(
-      `startQBittorrent: creating the "${QBIT_CATEGORY}" category answered ${created.status}. Without it a grab completes somewhere Whisparr does not look.`,
+      `startQBittorrent: creating the "${CATEGORY}" category answered ${created.status}.`,
     );
   }
 
   return {
-    urlFromHost,
-    urlFromWhisparr: `http://${ALIAS}:${QBIT_PORT}`,
-    category: QBIT_CATEGORY,
-    downloadDir,
+    /** Where another container on the network reaches the WebUI. */
+    host: HOST,
+    port: PORT,
+    category: CATEGORY,
 
-    /** Every torrent qBit holds, as its own API reports them. */
+    /** Every torrent qBittorrent holds, as its own API reports them. */
     async torrents() {
       const answered = await fetch(`${urlFromHost}/api/v2/torrents/info`);
-      return answered.ok ? answered.json() : [];
+      if (!answered.ok) {
+        throw new Error(`qBittorrent: the torrent list answered ${answered.status}`);
+      }
+      return answered.json();
     },
 
     stop: () => container.stop(),

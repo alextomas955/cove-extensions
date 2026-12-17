@@ -1,41 +1,10 @@
 // Whisparr Sync's wiring on top of the shared harness at tests/e2e/: pre-fills the `extension`
 // fixture option with this extension's own build paths, and re-exports the shared helpers.
 //
-// The harness is imported by package name through npm workspaces. A second @playwright/test install
-// under this directory would break Playwright's module singleton, so this must never declare one.
-//
 // This file must stay at e2e/lib/: resolveExtensionPaths walks a fixed number of parents from the
-// caller's own module URL, so moving it silently relocates every path it derives.
+// caller's own module URL.
 import { isolatedHarnessFixture, test as baseTest } from "@cove-extensions/e2e";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
-import { whisparrFixtures } from "@cove-extensions/e2e/whisparr";
-
-export const WHISPARR_SYNC_EXTENSION = resolveExtensionPaths(import.meta.url, {
-  srcProject: "WhisparrSync",
-});
-
-/**
- * An isolated Cove with this extension installed, and its backstop floor shortened.
- *
- * Every spec that needs its own instance takes this rather than the shared
- * `isolatedHarnessFixture`, so the floor the container clamps to is decided once. A spec reaching
- * past it gets the shipped thirty seconds and waits a wake period on every backstop pass.
- */
-export function isolatedCoveFixture() {
-  return isolatedHarnessFixture(WHISPARR_SYNC_EXTENSION, {
-    [BACKSTOP_FLOOR_VARIABLE]: String(BACKSTOP_INTERVAL_FLOOR_SECONDS),
-  });
-}
-
-// The Whisparr fixtures are taken here rather than offered by the shared harness. Nothing outside
-// this extension starts a Whisparr, and a fixture on the shared `test` would be loaded by every
-// extension's specs whether or not they have one.
-export const test = baseTest.extend({
-  extension: [WHISPARR_SYNC_EXTENSION, { scope: "worker", option: true }],
-  ...whisparrFixtures(),
-});
-
-export { expect } from "@cove-extensions/e2e";
 
 import {
   BACKSTOP_FLOOR_VARIABLE,
@@ -44,11 +13,29 @@ import {
   STASHDB_ENDPOINT,
 } from "./contract.mjs";
 
+export const WHISPARR_SYNC_EXTENSION = resolveExtensionPaths(import.meta.url, {
+  srcProject: "WhisparrSync",
+});
+
 /**
- * Points this extension at one started Whisparr instance.
- *
- * The address is the instance's IN-NETWORK one: the request under test leaves Cove's own process,
- * and a Cove container has no route to the host-published port a test process uses.
+ * An isolated Cove with this extension installed and its backstop floor shortened. A spec taking the
+ * shared `isolatedHarnessFixture` instead waits out the shipped interval on every backstop pass.
+ */
+export function isolatedCoveFixture() {
+  return isolatedHarnessFixture(WHISPARR_SYNC_EXTENSION, {
+    [BACKSTOP_FLOOR_VARIABLE]: String(BACKSTOP_INTERVAL_FLOOR_SECONDS),
+  });
+}
+
+export const test = baseTest.extend({
+  extension: [WHISPARR_SYNC_EXTENSION, { scope: "worker", option: true }],
+});
+
+export { expect } from "@cove-extensions/e2e";
+
+/**
+ * Points this extension at one started Whisparr instance, by its in-network address: the request
+ * leaves Cove's own process, which has no route to the host-published port.
  */
 export async function connectWhisparr(api, whisparr) {
   const saved = await api.put(extensionRoute("settings"), {
@@ -66,22 +53,15 @@ export async function connectWhisparr(api, whisparr) {
   return saved.json;
 }
 
-/**
- * Creates one Cove studio, optionally carrying the identity rows the connected instance reads.
- *
- * A studio created with no `remoteIds` is the ordinary case rather than a rare one: a real library
- * holds studios that carry no id from the instance's scene source.
- */
+/** Creates one Cove studio, optionally carrying the identity rows the connected instance reads. */
 export async function seedCoveStudio(api, { name, remoteIds = [] }) {
   return created(await api.post("/api/studios", { name, remoteIds }), "POST /api/studios");
 }
 
 /**
  * Creates one Cove studio carrying `remoteId`, and puts that studio and `sceneCount` scenes under it
- * on the connected instance.
- *
- * The instance is what lists a studio's scenes, so a studio it does not hold lists none, and one it
- * holds with no works answers an empty catalogue. The tab draws the same blank region for both.
+ * on the connected instance. The Missing tab draws the same blank region for a studio the instance
+ * does not hold and for one it holds with no scenes.
  *
  * @returns {Promise<{studio: object, catalogue: {foreignId: string, title: string}[]}>}
  */
@@ -99,38 +79,27 @@ export async function seedHeldStudio(api, whisparr, { name, remoteId, sceneCount
       title: `Catalogue Scene ${letter} ${studio.name}`,
     };
   });
-  for (const scene of catalogue) {
-    await whisparr.seedEntity({
-      kind: "scene",
-      foreignId: scene.foreignId,
-      title: scene.title,
-      studioForeignId: remoteId,
-      studioTitle: studio.name,
-    });
-  }
+  await whisparr.seedScenes({
+    scenes: catalogue,
+    studioForeignId: remoteId,
+    studioTitle: studio.name,
+  });
   return { studio, catalogue };
 }
 
-/** @see seedCoveStudio */
 export async function seedCovePerformer(api, { name, remoteIds = [] }) {
   return created(await api.post("/api/performers", { name, remoteIds }), "POST /api/performers");
 }
 
 /**
- * Creates one Cove video, optionally carrying the identity rows the connected instance reads.
- *
- * No file: a video carries its identity rows whether or not the library holds a file for it, and the
- * card a status is drawn on is the one the grid draws from the video.
- *
- * @see seedCoveStudio
+ * Creates one Cove video, optionally carrying the identity rows the connected instance reads. It
+ * holds no file: a card is drawn for a video without one.
  */
 export async function seedCoveVideo(api, { title, remoteIds = [], studioId }) {
   return created(
     await api.post("/api/videos", {
       title,
       remoteIds,
-      // Omitted rather than sent as null, so a caller naming no studio leaves the field to the host
-      // rather than writing an absence over whatever it defaults to.
       ...(studioId === undefined ? {} : { studioId }),
     }),
     "POST /api/videos",
@@ -149,27 +118,17 @@ function created(response, what) {
   return response.json;
 }
 
-/**
- * What a started search looks like on the roster.
- *
- * A pattern rather than the command names, so a spec asserting on it names no verb that downloads.
- * Written here rather than in each spec that reads a roster: a spec that copied it would be free to
- * copy it slightly differently, and the two would then disagree about what a search is.
- */
+// A pattern rather than the command names, so a spec asserting on it names no verb that downloads.
 const SEARCH_COMMAND = /search/i;
 
 /** Every command the instance has been asked to run whose name says it searches. */
 export const searching = (roster) => roster.filter((name) => SEARCH_COMMAND.test(name));
 
 /**
- * One read off the instance, refused rather than answered with a substitute.
- *
- * The status as well as the shape. A refusal and an instance holding nothing are different facts,
- * and a substitute makes the first read as the second: every never-searched claim in this folder
- * rests on a roster, and a roster substituted for a refusal is empty of searching commands however
- * the gesture behaved.
+ * One read off the instance, which throws on a refusal. A refusal answered with an empty value would
+ * read as an instance holding nothing.
  */
-async function instanceRead(api, route, expected, holds) {
+export async function instanceRead(api, route, expected, holds) {
   const answered = await api.get(route);
   if (answered.status !== 200 || !holds(answered.json)) {
     throw new Error(
@@ -180,11 +139,8 @@ async function instanceRead(api, route, expected, holds) {
 }
 
 /**
- * The command roster and the queue total, which is the observable form of a started search.
- *
- * Both are read from the instance itself. The roster is never expected to be EMPTY: the instance
- * runs scheduled tasks of its own and they appear here. What a spec asserts on is the absence of a
- * command whose name says it searches.
+ * The command roster and the queue total, which is the observable form of a started search. The
+ * roster is never expected to be empty, because the instance runs scheduled tasks of its own.
  */
 export async function whisparrActivity(api) {
   const commands = await instanceRead(api, "/api/v5/command", "roster", Array.isArray);
@@ -198,11 +154,8 @@ export async function whisparrActivity(api) {
 }
 
 /**
- * What the instance could acquire with, which is what bounds every never-searched claim taken
- * against it.
- *
- * Read rather than assumed: a fixture that grew an indexer would make these gestures acquisitive and
- * no assertion in either spec would notice.
+ * What the instance could acquire with. A fixture that grew an indexer would make a never-searched
+ * claim mean something else.
  */
 export async function whisparrAcquisitionSurface(api) {
   const indexers = await instanceRead(api, "/api/v5/indexer", "list", Array.isArray);
@@ -217,8 +170,8 @@ const isSettings = (json) => typeof json === "object" && json !== null && !Array
  * Rewrites the instance's media-management settings with `change` applied, and answers with what
  * the instance then reports.
  *
- * The whole resource is read and written back with only the named members changed: these config
- * routes REPLACE what they are sent, so a body carrying only the change would blank the rest.
+ * The whole resource is read and written back, because these config routes replace what they are
+ * sent: a body carrying only the change would blank the rest.
  */
 export async function changeMediaManagement(api, change) {
   const current = await instanceRead(api, MEDIA_MANAGEMENT_ROUTE, "settings", isSettings);
@@ -243,10 +196,8 @@ const isHistoryPage = (json) =>
 const historyRoute = (pageSize) =>
   `/api/v5/history?page=1&pageSize=${String(pageSize)}&sortKey=date&sortDirection=descending`;
 
-/**
- * What the instance renders an import as. Transcribed rather than read off the instance: the walk
- * selects on this string, so a reader deriving it would select on whatever the walk selects on.
- */
+// What the instance renders an import as. Transcribed, because the extension's walk selects on this
+// string.
 const IMPORTED_EVENT_TYPE = "downloadFolderImported";
 
 /** The instance's own file rows for the catalogue entry an owned file lands on. */
@@ -255,15 +206,18 @@ export const ownedFileRows = (api, entryId) =>
 
 /** Where the instance itself says it keeps the entry, read off its own row. */
 export async function entryPath(api, entryId) {
-  return (await api.get(`/api/v5/movie/${String(entryId)}`)).json?.path;
+  const entry = await instanceRead(
+    api,
+    `/api/v5/movie/${String(entryId)}`,
+    "catalogue entry naming a path",
+    (json) => typeof json?.path === "string",
+  );
+  return entry.path;
 }
 
 /**
- * Whether the catalogue entry itself reads as holding a file.
- *
- * A separate fact from the file rows: a file can be registered and attached to nothing, which leaves
- * the entry still reading as one the instance holds no file for. The size it reports on disk is a
- * read of the file rather than of the row that points at one.
+ * Whether the catalogue entry itself reads as holding a file. A file can be registered and attached
+ * to nothing, which leaves the entry reading as one the instance holds no file for.
  */
 export async function ownedEntryHoldsFile(api, entryId) {
   const entry = await instanceRead(
@@ -288,8 +242,8 @@ export async function declaredSceneIdentifier(api) {
 }
 
 /** The history records the instance answers with, newest first. */
-export async function historyRows(api, { pageSize = 50 } = {}) {
-  return (await instanceRead(api, historyRoute(pageSize), "history page", isHistoryPage)).records;
+export async function historyRows(api) {
+  return (await instanceRead(api, historyRoute(50), "history page", isHistoryPage)).records;
 }
 
 /** What the instance itself holds: how many notifications, and how many history records. */

@@ -138,10 +138,7 @@ public sealed class FollowUpScanCoalescerTests
         Assert.DoesNotContain(log.Entries, entry => entry.EventId == BatchDroppedEventId);
     }
 
-    // The pending batch never reaches the store, so the one blob the host's bulk data route serves
-    // whole is the same size after a burst as after a single import. Compared against the blob
-    // after the first import, not before it: an import records a fixed-size instant, and what must
-    // not grow with the burst is everything else.
+    // The host's bulk data route serves the stored blob whole, so the pending batch must never reach it.
     [Fact]
     public async Task ABurstOfImportsLeavesTheStoredBlobByteIdenticalToOneImports()
     {
@@ -161,6 +158,34 @@ public sealed class FollowUpScanCoalescerTests
 
         Assert.Single(ingest.Library.Scans);
         Assert.Equal(afterOne, await ingest.Store.GetAllAsync(TestContext.Current.CancellationToken));
+    }
+
+    // The refusals are for paths outside every declared root, which no successful import clears.
+    [Fact]
+    public async Task IdentifiedImportsMixedWithRefusalsKeepOneStoredKeyThatDoesNotGrow()
+    {
+        var ingest = new Ingest();
+
+        await DeliverMixedAsync(ingest, 10, 29);
+        var early = await ingest.Store.GetAllAsync(TestContext.Current.CancellationToken);
+
+        await DeliverMixedAsync(ingest, 30, 99);
+        var late = await ingest.Store.GetAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([OptionsStore.Key], late.Keys);
+        Assert.Equal(early[OptionsStore.Key].Length, late[OptionsStore.Key].Length);
+    }
+
+    private static async Task DeliverMixedAsync(Ingest ingest, int first, int last)
+    {
+        for (var scene = first; scene <= last; scene++)
+        {
+            var remoteId = string.Create(CultureInfo.InvariantCulture, $"scene-{scene}");
+            Assert.Equal(ImportOutcome.Imported, (await ingest.DeliverAsync(scene, remoteId)).Outcome);
+            Assert.Equal(
+                ImportOutcome.RefusedPathOutsideEveryReportedRoot,
+                await ingest.DeliverOutsideEveryRootAsync(scene, remoteId));
+        }
     }
 
     [Fact]
@@ -196,23 +221,26 @@ public sealed class FollowUpScanCoalescerTests
                 new WhisparrSyncOptions { CallbackHost = "http://cove:5073" },
                 TestContext.Current.CancellationToken);
 
-        public async Task<(string Path, ImportOutcome Outcome)> DeliverAsync(int scene)
+        public async Task<(string Path, ImportOutcome Outcome)> DeliverAsync(int scene, string? remoteId = null)
         {
             var reported = string.Create(CultureInfo.InvariantCulture, $"{WhisparrRoot}/{scene}.mp4");
             var verified = string.Create(CultureInfo.InvariantCulture, $"/data/{scene}.mp4");
             Paths.Present[verified] = ReportedSize;
 
-            return (verified, await IngestAsync(reported));
+            return (verified, await IngestAsync(reported, remoteId));
         }
 
         public Task<ImportOutcome> DeliverMissingAsync() => IngestAsync(WhisparrRoot + "/absent.mp4");
 
-        private Task<ImportOutcome> IngestAsync(string reportedPath)
+        public Task<ImportOutcome> DeliverOutsideEveryRootAsync(int scene, string remoteId)
+            => IngestAsync(string.Create(CultureInfo.InvariantCulture, $"/undeclared/{scene}.mp4"), remoteId);
+
+        private Task<ImportOutcome> IngestAsync(string reportedPath, string? remoteId = null)
             => ImportCores.Over(
                     WhisparrRoot, Library, Paths, Store, followUp: FollowUp)
                 .IngestAsync(
                     new ImportCandidate(
-                        MetadataSource.StashDb, reportedPath, ReportedSize, null),
+                        MetadataSource.StashDb, reportedPath, ReportedSize, remoteId),
                     TestContext.Current.CancellationToken);
     }
 }

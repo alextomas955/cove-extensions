@@ -77,7 +77,7 @@ Use the generated client package `Whisparr5.Net`.
 ## Where an e2e spec lives
 
 `e2e/tests/` holds one directory per capability, named the way the C# folders and the UI slices are:
-`monitoring`, `missing`, `scene`, `library`, `import`, `settings`. `host` is the exception and holds
+`monitoring`, `missing`, `scene`, `library`, `linking`, `import`, `settings`. `host` is the exception and holds
 the specs about the host contract rather than a capability of this extension. Playwright collects
 the directory recursively, so a new one needs no configuration.
 

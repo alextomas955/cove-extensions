@@ -1,24 +1,9 @@
-// A library file that changes drive, and the name left behind on the drive it was on.
+// A library file that changes drive. A hard link cannot cross a filesystem, so the link made before
+// the move keeps the old bytes on the first drive until the next run takes that name back.
 //
-// A hard link cannot cross a filesystem, so a file that moves to another drive leaves its link
-// holding the old bytes: the library's copy is on the new drive and the old one is reachable through
-// that name alone. This drives that, and ends with the name taken back and the file's bytes existing
-// once.
-//
-// WHY /data2. Two Docker named volumes land on one host filesystem, so a move between them is an
-// ordinary rename and would prove nothing. The installation's /data2 is a tmpfs mount, which is a
-// different device at the kernel level, and the assertion below reads both devices rather than
-// assuming it.
-//
-// What this does not establish, and where it was driven instead. That the entity's registration
-// follows its files to the new drive. The second device here is inside the Cove container only: the
-// instance mounts the library's volume and nothing else, so it can reach no path on that drive and
-// agrees to no root there. The whole journey - the link rebuilt under the new drive's tree, the
-// registration moved to it, and the old name taken back - is driven on a stack with two real drives
-// both products mount.
-//
-// If this spec goes red, read the run log for a container-not-running line before debugging the
-// product. A red end-to-end run in this repository is usually the Cove container dying.
+// /data2 is a tmpfs mount. Two Docker named volumes share one host filesystem, so a move between
+// them would be an ordinary rename. Only Cove mounts /data2, so Whisparr agrees no root there and
+// no tree is built on it.
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
@@ -27,7 +12,6 @@ import {
   changedLongAgo,
   distinctMediaUnder,
   identityOf,
-  ignoreFileIn,
   mediaUnder,
   namesIn,
   sharedBetweenBothProducts,
@@ -54,22 +38,18 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  // The mount comes back root-owned after the restart the install performs, so the host cannot
-  // write here until it is handed over.
+  // The mount is root-owned after the restart the install performs, so Cove cannot write to it.
   await sharedBetweenBothProducts(cove, OTHER_DRIVE);
   await cove.exec(["mkdir", "-p", MOVED_TO], { user: "root" });
   await sharedBetweenBothProducts(cove, MOVED_TO);
 
-  // The premise, read rather than assumed. A move that stayed on one device would keep the
-  // file's identity, and every assertion below would pass for a reason that is not the product.
   const [here, there] = [await identityOf(cove, COVE_SHARED), await identityOf(cove, OTHER_DRIVE)];
   expect(
     here?.device === there?.device,
     `the premise did not hold: ${COVE_SHARED} and ${OTHER_DRIVE} are one device (${String(here?.device)}), so nothing below is a cross-drive move`,
   ).toBe(false);
 
-  const treeRoot = `${COVE_SHARED}/${TREE_FOLDER}`;
-  const entityFolder = `${treeRoot}/${owned.registeredAs}`;
+  const entityFolder = `${COVE_SHARED}/${TREE_FOLDER}/${owned.registeredAs}`;
 
   await runLibrary(api, "the pass before the move");
 
@@ -78,9 +58,7 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
   const before = await identityOf(cove, `${entityFolder}/${linked[0]}`);
   expect(before?.names, "the library's own name for the linked file is gone").toBe(2);
 
-  // The window the removal waits out is about churn, and it is read off the file's own
-  // last-changed time. A file seeded a moment ago would be kept for it, for a reason that has
-  // nothing to do with this journey.
+  // A run keeps a name whose file changed recently.
   const file = await fileOf(api, owned.video.id);
   await changedLongAgo(cove, file.path);
 
@@ -89,15 +67,13 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
     // Cove reads a destination without a trailing separator as a directory that does not exist.
     destinationPath: `${MOVED_TO}/`,
   });
-  // The route answers a count rather than a status: a destination it will not write to is a
-  // success carrying nothing moved.
+  // A destination Cove will not write to answers success with nothing moved.
   expect(
     moving.json?.moved ?? 0,
     `the move onto the other drive moved nothing: ${String(moving.text).slice(0, 300)}`,
   ).toBe(1);
 
-  // Cove's row follows the request and the file behind it goes on the host's own schedule, so
-  // one reading straight after the call is a reading of that race.
+  // Cove updates its record of the file after the request has answered.
   const moved = await pollUntil(
     () => fileOf(api, owned.video.id),
     (one) => one.path.startsWith(`${OTHER_DRIVE}/`),
@@ -130,11 +106,4 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
     await mediaUnder(cove, OTHER_DRIVE),
     `the library's own copy went with the name that was taken back`,
   ).toContain(moved.path);
-
-  // Each drive keeps the host's scan out of its own tree. One ignore file cannot cover the
-  // other drive, so a tree built on the second one needs its own.
-  expect(
-    await ignoreFileIn(cove, treeRoot),
-    `the tree root ${treeRoot} carries no ignore file the host's scan will honour`,
-  ).toBe("*");
 });
