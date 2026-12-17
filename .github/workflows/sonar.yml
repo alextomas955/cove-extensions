@@ -141,8 +141,8 @@ jobs:
       #
       # sonar.test.inclusions, and NOT sonar.sources or sonar.tests: the Scanner for .NET computes
       # those two itself and prints a warning that it ignores them, so naming them here decided
-      # nothing while reading as though it did. Without this the e2e harness and the probes are
-      # measured as shipped code. That is wrong about what they are, and wrong in what it reports:
+      # nothing while reading as though it did. Without this the e2e harness is
+      # measured as shipped code. That is wrong about what it is, and wrong in what it reports:
       # most rules are scoped to main code, so a seeder writing into a throwaway container's
       # database was judged as if it were a production database call. The .NET test projects need
       # no pattern here, the scanner reads those off the MSBuild graph.
