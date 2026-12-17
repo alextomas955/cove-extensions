@@ -129,14 +129,14 @@ public static class TreePathGuard
     /// <summary>The folder holding the tree <paramref name="reportedPath"/> names, as the reporter spells it.</summary>
     /// <remarks>
     /// Read from the path alone, so it answers for another system's view of a library root this
-    /// process cannot see. Null where the path names no tree.
+    /// process cannot see. Null where the path names no tree, or leaves the one it names.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="reportedPath"/> is null.</exception>
     public static string? FolderHoldingTheTreeIn(string reportedPath)
     {
         ArgumentNullException.ThrowIfNull(reportedPath);
 
-        var normalized = PathCandidateGuard.Normalize(reportedPath);
+        var normalized = PathCandidateGuard.Canonicalize(PathCandidateGuard.Normalize(reportedPath));
         var tree = normalized.IndexOf("/" + TreeFolder + "/", StringComparison.OrdinalIgnoreCase);
         return tree > 0 ? normalized[..tree] : null;
     }

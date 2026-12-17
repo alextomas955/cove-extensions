@@ -152,6 +152,26 @@ public sealed class ImportCoreArrivalTests
         Assert.Empty((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
     }
 
+    // The folder is read out of the reported path, so a stored line keyed on it would let a caller
+    // add one line per folder it invents.
+    [Theory]
+    [InlineData(WhisparrRoot + "/.wsync/tt1234567/Missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)]
+    [InlineData("/elsewhere/.wsync/tt1234567/Scene.2026.mp4", ImportRefusalCause.OutsideWhisparrRootFolders)]
+    [InlineData(WhisparrRoot + "/.wsync/../Scene.2026.mp4", ImportRefusalCause.OutsideWhisparrRootFolders)]
+    public async Task ARefusedFileInATreeOutsideEveryWhisparrRootIsStoredUnderNoRoot(
+        string reportedPath, ImportRefusalCause cause)
+    {
+        var ingest = new Ingest();
+        ingest.Paths.Present[PlacedInTheLibrary] = ReportedSize;
+
+        await ingest.DeliverAsync(reportedPath, NestedWhisparrRoot);
+
+        Assert.Empty(ingest.Library.Imported);
+        var refused = Assert.Single((await ingest.StoredAsync()).InstanceSettings.ImportRefusals);
+        Assert.Equal(ImportRefusalProjector.NoReportedRoot, refused.Root);
+        Assert.Equal(cause, Assert.Single(refused.NewestPaths).Cause);
+    }
+
     [Fact]
     public async Task AnArrivalThatCannotBePlacedIsRefusedUnderItsOwnCauseAndRegistersNothing()
     {
