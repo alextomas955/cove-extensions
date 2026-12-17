@@ -50,7 +50,7 @@ public sealed class EntityRootOnEveryAddTests
 
         await fixture.Host.MonitorAsync("studio", fixture.StudioId);
 
-        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.StudioPath)));
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd("api/v5/studio")));
     }
 
     // The refusal names this entity's own library root, not the instance's root list. The
@@ -89,7 +89,7 @@ public sealed class EntityRootOnEveryAddTests
 
         await TrackAsync(fixture);
 
-        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.StudioPath)));
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd("api/v5/studio")));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class EntityRootOnEveryAddTests
 
         await fixture.Host.MonitorAsync("studio", fixture.StudioId);
 
-        Assert.Equal(FirstInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.StudioPath)));
+        Assert.Equal(FirstInstanceRoot, RootOn(fixture.SingleAdd("api/v5/studio")));
     }
 
     [Fact]

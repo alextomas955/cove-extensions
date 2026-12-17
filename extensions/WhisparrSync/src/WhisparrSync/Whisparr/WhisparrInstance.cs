@@ -19,7 +19,6 @@ internal sealed partial class WhisparrInstance(
     : IWhisparrClient
 {
     // Relative, so they compose onto a base address carrying a URL base (a reverse-proxy subpath).
-    internal const string StudioPath = "api/v5/studio";
     internal const string ExclusionsPath = "api/v5/exclusions";
     internal const string ScenePath = "api/v5/movie";
     internal const string NotificationPath = "api/v5/notification";

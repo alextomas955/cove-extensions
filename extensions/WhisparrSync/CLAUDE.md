@@ -63,8 +63,8 @@ Use the generated client package `Whisparr5.Net`.
 - Hand-composed requests use the configured `HttpClient` so the same transport bounds apply.
 - The notification create and update carry a body built from the schema the instance itself returned.
   Its flags differ per instance, so a fixed member set cannot express it.
-- The studio scope change re-sends the resource it just read with two members changed. A fixed
-  member set would drop whatever else the instance answered with.
+- Send one write per studio change. Whisparr saves the studio a second time in the
+  background from each write's copy, so the first of two writes in a row can undo the second.
 - Stream the exclusions read because its row count grows with the library. Keep per-operation
   memory bounded independently of library size.
 - The generated client fixes its address and key at registration. The client registry holds one

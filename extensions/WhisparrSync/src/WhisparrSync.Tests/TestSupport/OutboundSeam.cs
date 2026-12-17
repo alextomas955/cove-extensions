@@ -22,6 +22,7 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.ReadStudioAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.AddMonitoredStudioAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.SetStudioMonitoredAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.MonitorStudioAtAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.SetStudioScopeAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.ReadPerformerAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.AddMonitoredPerformerAsync)] = WhisparrVerbClass.Act,

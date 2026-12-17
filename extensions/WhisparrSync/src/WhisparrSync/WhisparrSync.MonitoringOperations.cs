@@ -250,9 +250,7 @@ public sealed partial class WhisparrSync
 
     // The flag goes through the editor resource with whisparrMonitorNewItems set beside it, so an
     // entity added without monitoring becomes one that wants what arrives. The editor leaves an unset
-    // field alone, so the entity keeps its own profile, root folder and tags. A studio's date gate is
-    // set to the requested scope first, so a refused flip leaves an unmonitored studio, where the
-    // gate governs nothing. A flip asks the instance to read the entity's catalogue, because the
+    // field alone, so the entity keeps its own profile, root folder and tags. A flip asks the instance to read the entity's catalogue, because the
     // instance reads it unprompted only on an add and on its daily refresh.
     private static async Task<MonitorResolution> MonitorHeldEntityAsync(
         WhisparrEntityKind kind,
@@ -270,12 +268,9 @@ public sealed partial class WhisparrSync
 
         var wasMonitored = MonitoringProjector.MonitoredIn(body);
 
-        // Null for a performer, which expresses no scope, and for a studio already at the one asked.
-        var setScope = MonitoringProjector.ScopeIn(kind, monitored: true, body) == scope
-            ? null
-            : acting.Held.SetScope;
+        var atScope = MonitoringProjector.ScopeIn(kind, monitored: true, body) == scope;
 
-        if (wasMonitored && setScope is null)
+        if (wasMonitored && (atScope || acting.Held.SetScope is null))
         {
             // Nothing is sent, so the read in hand is the state.
             return EntityMonitoringView.State(
@@ -285,20 +280,21 @@ public sealed partial class WhisparrSync
                 MonitoringProjector.ScopeIn(kind, monitored: true, body));
         }
 
-        if (setScope is not null
-            && Refusal(await ContainedAsync(
-                    () => setScope(entityId, scope, ct), target, log, ct)
-                .ConfigureAwait(false)) is { } scopeRefused)
+        var sent = await ContainedAsync(
+                () => (wasMonitored, atScope, acting.Held) switch
+                {
+                    (true, _, { SetScope: { } setScope }) => setScope(entityId, scope, ct),
+                    (false, false, { MonitorAt: { } monitorAt }) => monitorAt(entityId, scope, ct),
+                    _ => acting.Held.SetMonitored(entityId, true, ct),
+                },
+                target,
+                log,
+                ct)
+            .ConfigureAwait(false);
+        var refused = sent?.Outcome() ?? MonitorRefusalKind.InstanceRefused;
+        if (refused is not MonitorRefusalKind.None)
         {
-            return EntityMonitoringView.Refused(kind, scopeRefused);
-        }
-
-        if (!wasMonitored
-            && Refusal(await ContainedAsync(
-                    () => acting.Held.SetMonitored(entityId, true, ct), target, log, ct)
-                .ConfigureAwait(false)) is { } flipRefused)
-        {
-            return EntityMonitoringView.Refused(kind, flipRefused);
+            return EntityMonitoringView.Refused(kind, refused);
         }
 
         // Classified from a read for the same reason the add branch is, stated at ReadBackMonitoredAsync.
@@ -317,15 +313,6 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
 
         return new MonitorResolution(view, CoversTheBackCatalogue(kind, scope));
-
-        // Null where the write was accepted.
-        static MonitorRefusalKind? Refusal(WhisparrResponse? sent)
-            => sent?.Outcome() switch
-            {
-                null => MonitorRefusalKind.InstanceRefused,
-                MonitorRefusalKind.None => null,
-                var refused => refused,
-            };
     }
 
     // A refusal the answering seam read for itself outranks the status, for the reason

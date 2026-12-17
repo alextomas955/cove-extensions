@@ -18,23 +18,6 @@ public sealed class WhisparrBodyProjectorTests
 
     private const string SceneForeignId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
-    // A studio as the instance holds one. The search flag is true, as an instance answers for a
-    // studio added in its own interface with search-on-add ticked. The studio resource declares
-    // no add-options member, so this is the whole of what a body cloned from a read can carry.
-    private const string HeldStudio = """
-        {"id":4,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","title":"1000 Facials",
-         "monitored":true,"afterDate":"2026-09-02","qualityProfileId":4,
-         "rootFolderPath":"/config/library","tags":[7],"searchOnAdd":true,
-         "sceneCount":4,"totalSceneCount":22}
-        """;
-
-    // A studio as a freshly added one reads, before any catalogue refresh has run.
-    private const string EmptyCatalogueStudio = """
-        {"id":9,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","title":"Fresh",
-         "monitored":true,"qualityProfileId":1,"rootFolderPath":"/config/library","tags":[],
-         "sceneCount":0,"totalSceneCount":0}
-        """;
-
     private static readonly DateTimeOffset Now = new(2026, 9, 2, 0, 0, 0, TimeSpan.Zero);
 
     private static readonly AddDefaults Defaults = new(4, "/config/library");
@@ -108,69 +91,35 @@ public sealed class WhisparrBodyProjectorTests
                 .ContainsKey("afterDate"));
     }
 
-    // Widening is the date gate's removal, and the editor resource reads an omitted member as one to
-    // leave alone. A scope change reads the whole resource first and composes on that.
-    [Fact]
-    public void AScopeChangeIsComposedOnTheWholeResourceAndKeepsWhatTheUserChose()
+    // The instance clears a gate sent empty and leaves an omitted one alone, so the wider scope has to
+    // be present. The search flag is sent off because the instance may hold it on.
+    [Theory]
+    [InlineData(MonitorScope.FutureScenes, "2026-09-02T00:00:00Z")]
+    [InlineData(MonitorScope.AllScenes, "")]
+    public void AScopeChangeNamesTheGateAndTheSearchFlagAndNothingElse(MonitorScope scope, string gate)
     {
-        var held = Parse(HeldStudio);
+        var body = ComposedBody.Of(WhisparrBodyProjector.WithScope(4, scope, Now));
 
-        var narrowed = WhisparrBodyProjector.WithScope(held, MonitorScope.FutureScenes, Now);
-        var widened = WhisparrBodyProjector.WithScope(held, MonitorScope.AllScenes, Now);
-
-        Assert.Equal("2026-09-02T00:00:00Z", narrowed["afterDate"]!.GetValue<string>());
-        Assert.False(widened.ContainsKey("afterDate"));
-
-        foreach (var body in new[] { narrowed, widened })
-        {
-            Assert.Equal(4, body["id"]!.GetValue<int>());
-            Assert.Equal(4, body["qualityProfileId"]!.GetValue<int>());
-            Assert.Equal("/config/library", body["rootFolderPath"]!.GetValue<string>());
-            Assert.Equal([7], Assert.IsType<JsonArray>(body["tags"]).Select(tag => tag!.GetValue<int>()));
-        }
-
-        // The resource read in is not mutated, so a caller can compose both scopes from one read.
-        Assert.Equal("2026-09-02", held["afterDate"]!.GetValue<string>());
+        Assert.Equal(
+            ["afterDate", "searchOnAdd", "studioIds"], body.Select(member => member.Key).Order());
+        Assert.Equal([4], Assert.IsType<JsonArray>(body["studioIds"]).Select(id => id!.GetValue<int>()));
+        Assert.Equal(gate, body["afterDate"]!.GetValue<string>());
+        Assert.False(body["searchOnAdd"]!.GetValue<bool>());
     }
 
-    // The clone is the whole request, so a search flag the user ticked would otherwise be
-    // re-asserted on a change this product originated. It is overwritten rather than removed,
-    // because the instance's default for an absent member was never measured. The studio
-    // resource declares no add-options member, so composing one would send an unmeasured shape.
     [Fact]
-    public void AScopeChangeOverwritesTheSearchFlagAndComposesNoAddOptions()
+    public void AMonitorAtAScopeCarriesTheFlagsAndTheGateInOneBody()
     {
-        var held = Parse(HeldStudio);
+        var body = ComposedBody.Of(
+            WhisparrBodyProjector.MonitorStudioAt(4, MonitorScope.FutureScenes, Now));
 
-        Assert.True(held["searchOnAdd"]!.GetValue<bool>());
-        Assert.False(held.ContainsKey("addOptions"));
-
-        foreach (var scope in new[] { MonitorScope.FutureScenes, MonitorScope.AllScenes })
-        {
-            var body = WhisparrBodyProjector.WithScope(held, scope, Now);
-
-            Assert.True(body.ContainsKey("searchOnAdd"));
-            Assert.False(body["searchOnAdd"]!.GetValue<bool>());
-            Assert.False(body.ContainsKey("addOptions"));
-            Assert.DoesNotContain("searchForMovie", body.ToJsonString(), StringComparison.Ordinal);
-        }
-
-        Assert.True(held["searchOnAdd"]!.GetValue<bool>());
-    }
-
-    // A freshly added studio reads a catalogue of zero before its first refresh, so no scope path
-    // can require a catalogue to exist.
-    [Fact]
-    public void AnEntityWithAnEmptyCatalogueStillComposesAValidScopeBody()
-    {
-        var fresh = Parse(EmptyCatalogueStudio);
-
-        var narrowed = WhisparrBodyProjector.WithScope(fresh, MonitorScope.FutureScenes, Now);
-
-        Assert.Equal(0, narrowed["totalSceneCount"]!.GetValue<int>());
-        Assert.Equal("2026-09-02T00:00:00Z", narrowed["afterDate"]!.GetValue<string>());
-        Assert.Equal(9, narrowed["id"]!.GetValue<int>());
-        Assert.False(WhisparrBodyProjector.WithScope(fresh, MonitorScope.AllScenes, Now).ContainsKey("afterDate"));
+        Assert.Equal(
+            ["afterDate", "monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"],
+            body.Select(member => member.Key).Order());
+        Assert.Equal("2026-09-02T00:00:00Z", body["afterDate"]!.GetValue<string>());
+        Assert.True(body["monitored"]!.GetValue<bool>());
+        Assert.True(body["whisparrMonitorNewItems"]!.GetValue<bool>());
+        Assert.False(body["searchOnAdd"]!.GetValue<bool>());
     }
 
     // Both scope-taking paths are checked, because a path that fell back to a default would be the
@@ -181,7 +130,7 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, (MonitorScope)(-1), Defaults, Now)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => WhisparrBodyProjector.WithScope(Parse(HeldStudio), (MonitorScope)(-1), Now));
+            () => WhisparrBodyProjector.WithScope(4, (MonitorScope)(-1), Now));
     }
 
     // Presence is asserted apart from the value, because an absent member and a false one read the
@@ -280,7 +229,4 @@ public sealed class WhisparrBodyProjectorTests
         // suppression never applied.
         Assert.False(body.ContainsKey("addOptions"));
     }
-
-    private static JsonObject Parse(string body)
-        => Assert.IsType<JsonObject>(JsonNode.Parse(body));
 }

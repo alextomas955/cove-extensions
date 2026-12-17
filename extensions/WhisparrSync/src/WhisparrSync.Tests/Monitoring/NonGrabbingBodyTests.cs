@@ -66,8 +66,7 @@ public sealed class NonGrabbingBodyTests
 
     // Absence and false are both admissible: the flag flips and the refreshes carry no such member
     // at all, and what is refused is one present and true. The adds are asserted present-and-false
-    // separately. Every spelling is read over every body, because a body cloned from what an
-    // instance answered carries whatever that instance holds.
+    // separately.
     [Fact]
     public void NoNonGrabbingBodyCarriesASuppressionSpellingSetTrue()
     {
@@ -82,34 +81,6 @@ public sealed class NonGrabbingBodyTests
                 paths,
                 path => Assert.NotEqual<bool?>(
                     true, ComposedAdds.At(body, path)?.GetValue<bool>())));
-    }
-
-    // The resource carries the user's own flags, so a clone that left them alone would re-assert
-    // them on a request this product originated. What the resource carried is asserted first, so a
-    // fixture losing either spelling fails here rather than making the rest vacuous. Overwritten
-    // rather than removed: removal would rest on the instance defaulting an absent member to
-    // false, which was never measured.
-    [Fact]
-    public void AScopeChangeOverwritesBothSuppressionSpellingsOnWhatTheInstanceHeld()
-    {
-        // What a resource cloned back out can be carrying.
-        string[] paths = [ComposedAdds.TopLevelSuppression, ComposedAdds.SceneSuppression];
-        var scopeChanges = ComposedAdds.EveryScopeChange();
-
-        // The resource holds both spellings true, so overwriting is what is being asserted.
-        Assert.All(
-            paths,
-            path => Assert.True(ComposedAdds.At(ComposedAdds.Held(), path)!.GetValue<bool>()));
-
-        Assert.NotEmpty(scopeChanges);
-        Assert.All(
-            scopeChanges,
-            body =>
-            {
-                Assert.All(paths, path => Assert.NotNull(ComposedAdds.At(body, path)));
-                Assert.All(
-                    paths, path => Assert.False(ComposedAdds.At(body, path)!.GetValue<bool>()));
-            });
     }
 
     // The member set is asserted rather than a spelling's absence, so a field the instance holds
@@ -211,6 +182,7 @@ public sealed class NonGrabbingBodyTests
         {
             await using var host = await MonitorHost.CreateAsync(
                 libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
+            host.Client.Answering(nameof(RecordingWhisparrClient.MonitorStudioAtAsync), RecordingWhisparrClient.Json(200, "{}"));
             host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
             host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
             host.Client
