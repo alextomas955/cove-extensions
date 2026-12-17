@@ -53,18 +53,20 @@ public sealed class WhisparrBodyProjectorTests
     }
 
     // An entity added by Track only holds whisparrMonitorNewItems false, so a flip that left it out
-    // would monitor an entity that still wants nothing its catalogue sync brings in.
+    // would monitor an entity that still wants nothing its catalogue sync brings in. One added in the
+    // instance's own interface can hold searchOnAdd true, so a flip that left that out would search
+    // for every scene the sync brings in.
     [Fact]
-    public void TheMonitorFlipAlsoWantsWhatTheCatalogueSyncBringsIn()
+    public void TheMonitorFlipWantsWhatTheCatalogueSyncBringsInAndSearchesForNoneOfIt()
     {
         var studio = ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: true));
         var performer = ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: true));
 
         Assert.Equal(
-            ["monitored", "studioIds", "whisparrMonitorNewItems"],
+            ["monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"],
             studio.Select(member => member.Key).Order());
         Assert.Equal(
-            ["monitored", "performerIds", "whisparrMonitorNewItems"],
+            ["monitored", "performerIds", "searchOnAdd", "whisparrMonitorNewItems"],
             performer.Select(member => member.Key).Order());
         Assert.All(
             [studio, performer],
@@ -72,6 +74,7 @@ public sealed class WhisparrBodyProjectorTests
             {
                 Assert.True(body["monitored"]!.GetValue<bool>());
                 Assert.True(body["whisparrMonitorNewItems"]!.GetValue<bool>());
+                Assert.False(body["searchOnAdd"]!.GetValue<bool>());
             });
     }
 

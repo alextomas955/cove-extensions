@@ -234,7 +234,7 @@ public sealed class MonitorPathTests
     }
 
     // A studio the instance holds keeps the date gate it was created with, so monitoring it writes
-    // the requested scope before the flag. Each read-back carries the scope the write set: the view
+    // the requested scope beside the flag. Each read-back carries the scope the write set: the view
     // reports what that read says, and the read alone is what tells the write took.
     [Theory]
     [InlineData(

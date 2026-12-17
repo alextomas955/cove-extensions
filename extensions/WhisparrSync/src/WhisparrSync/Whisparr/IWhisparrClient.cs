@@ -128,9 +128,10 @@ public interface IWhisparrClient
     /// <summary>Sets the monitored flag on the studio <paramref name="entityId"/> names.</summary>
     /// <remarks>
     /// Setting it true also sets whisparrMonitorNewItems true, so the instance wants what its
-    /// catalogue sync brings in. Every other field the instance holds for that studio is left unset,
-    /// and an unset field is not applied. Setting the flag false governs what a later catalogue
-    /// addition does and retracts nothing already wanted.
+    /// catalogue sync brings in, and searchOnAdd false, so it searches for none of it. Every other
+    /// field the instance holds for that studio is left unset, and an unset field is not applied.
+    /// Setting the flag false governs what a later catalogue addition does and retracts nothing
+    /// already wanted.
     /// </remarks>
     Task<WhisparrResponse> SetStudioMonitoredAsync(int entityId, bool monitored, CancellationToken ct);
 

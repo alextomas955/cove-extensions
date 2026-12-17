@@ -324,7 +324,9 @@ internal static class WhisparrBodyProjector
     // The flip sets the member that makes the instance want what its catalogue sync brings in to the
     // same value. Left out of a monitor, an entity added by Track only would still want nothing. Left
     // out of an unmonitor, the entity would want new scenes again as soon as anything turns its flag
-    // back on. Every other field of the editor resource is nullable and an omitted one is not
+    // back on. A monitor also turns the search flag off, because an entity added in the instance's own
+    // interface with search-on-add ticked would search for every scene the sync brings in; an
+    // unmonitor brings none in and leaves it. Every other field of the editor resource is nullable and an omitted one is not
     // applied, so the profile, root folder and tags the instance holds are left alone.
     internal static StudioEditorResource SetStudioMonitored(int entityId, bool monitored)
     {
@@ -332,7 +334,8 @@ internal static class WhisparrBodyProjector
         return new StudioEditorResource(
             studioIds: new List<int> { entityId },
             monitored: monitored,
-            whisparrMonitorNewItems: monitored);
+            whisparrMonitorNewItems: monitored,
+            searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default);
     }
 
     // The flag and the gate in one request. The instance saves a studio a second time, in the
@@ -372,12 +375,12 @@ internal static class WhisparrBodyProjector
         return new PerformerEditorResource(
             performerIds: new List<int> { entityId },
             monitored: monitored,
-            whisparrMonitorNewItems: monitored);
+            whisparrMonitorNewItems: monitored,
+            searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default);
     }
 
     // The editor resource leaves an omitted gate alone and clears one sent empty. The search flag is
-    // sent off, because a studio added in the instance's own interface with search-on-add ticked
-    // would search for every scene the new scope brings in.
+    // sent off for the reason a monitor sends it off.
     internal static StudioEditorResource WithScope(int entityId, MonitorScope scope, DateTimeOffset now)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
