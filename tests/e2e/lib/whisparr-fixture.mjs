@@ -180,7 +180,7 @@ async function lockSceneSource(api) {
  * `accessible` is read from the listing, because the creation response can leave it false for a
  * successful creation.
  */
-export async function registerRootFolder(container, api, path) {
+async function registerRootFolder(container, api, path) {
   await container.exec(["mkdir", "-p", path], { user: "root" });
   await container.exec(["chown", APP_USER, path], { user: "root" });
 

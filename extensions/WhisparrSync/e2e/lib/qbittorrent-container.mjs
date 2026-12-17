@@ -4,7 +4,7 @@
 // qBittorrent mints a random password into its log, and it rewrites the file on exit.
 import { GenericContainer, Wait } from "testcontainers";
 
-export const QBITTORRENT_IMAGE = process.env.QBIT_IMAGE ?? "ghcr.io/linuxserver/qbittorrent:5.3.1";
+const QBITTORRENT_IMAGE = process.env.QBIT_IMAGE ?? "ghcr.io/linuxserver/qbittorrent:5.3.1";
 const PORT = 8080;
 const HOST = "qbittorrent";
 
