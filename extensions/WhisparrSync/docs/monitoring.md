@@ -43,11 +43,12 @@ use [Search all monitored](#search-all-monitored) to look for them. Changing the
 confirmation states all of this, and for a selection how many entities the choice covers.
 Cancelling changes nothing.
 
-Neither scope starts a search. Whisparr acquires what it wants on its own schedule.
+Neither scope starts a search. Whisparr acquires what it wants on its own schedule. If **Search on
+Add** is on for the studio in Whisparr, monitoring it from Cove turns that setting off.
 
 On a studio your Whisparr already holds, turning monitoring on asks Whisparr to read its catalogue
-straight away, as adding one does. The row you choose sets its scope before monitoring is turned
-on. A date gate the studio already has is kept when you choose **Monitor new releases**.
+straight away, as adding one does. The row you choose sets its scope at the same time. A date gate
+the studio already has is kept when you choose **Monitor new releases**.
 
 The same two rows are on the studio's **Missing** tab, under **Add to Whisparr...**, for a studio
 your Whisparr does not hold yet. See [Browse what you do not own](./missing).
@@ -60,7 +61,8 @@ your Whisparr does not hold yet. See [Browse what you do not own](./missing).
 4. Read the confirmation, then select **Monitor**.
 
 A performer has no scope. Monitoring a performer covers every scene Whisparr lists for it, the same
-as **Monitor all scenes** for a studio, so it asks you to confirm.
+as **Monitor all scenes** for a studio, so it asks you to confirm. It starts no search, and turns
+off **Search on Add** for the performer in Whisparr.
 
 ## Turn monitoring off
 
