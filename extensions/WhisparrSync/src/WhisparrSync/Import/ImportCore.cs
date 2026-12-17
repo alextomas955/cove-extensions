@@ -137,15 +137,16 @@ internal sealed class ImportCore(
     // root, and it is never the root a refusal is stored or logged under.
     private PathCandidateReading ReadingOf(string reportedPath, IReadOnlyList<string> declared)
     {
-        if (TreePathGuard.FolderHoldingTheTreeIn(reportedPath) is not { } holdingTheTree
+        var reading = PathCandidateGuard.Read(reportedPath, declared, library.LibraryRoots);
+        if (reading.Refusal is not PathCandidateRefusal.PathOutsideEveryReportedRoot
+            || TreePathGuard.FolderHoldingTheTreeIn(reportedPath) is not { } holdingTheTree
             || !declared.Any(root => PathCandidateGuard.TailBelow(root, holdingTheTree) is not null))
         {
-            return PathCandidateGuard.Read(reportedPath, declared, library.LibraryRoots);
+            return reading;
         }
 
-        var reading = PathCandidateGuard.Read(
-            reportedPath, [.. declared, holdingTheTree], library.LibraryRoots);
-        return reading with { ReportingRoots = [.. reading.ReportingRoots.Where(declared.Contains)] };
+        var inTheTree = PathCandidateGuard.Read(reportedPath, [holdingTheTree], library.LibraryRoots);
+        return inTheTree with { ReportingRoots = [] };
     }
 
     // Only the row's video key is cleared. The superseded file on disk is not touched and remains
