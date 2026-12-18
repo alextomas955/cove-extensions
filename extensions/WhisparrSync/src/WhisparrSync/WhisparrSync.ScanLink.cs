@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -26,11 +27,17 @@ public sealed partial class WhisparrSync
     /// <summary>Enqueues the run that links the files this scan added, where that setting is on.</summary>
     /// <remarks>
     /// The host calls this inside its own scan job, after the scan has saved what it found, and
-    /// logs a throw as the participant failing. Nothing here reaches Whisparr: the run is a job of
-    /// its own, exclusive, so it starts once the scan has ended. A run still waiting to start reads
-    /// the stored mark when it does, so it covers this scan's files and no second one is enqueued.
-    /// A scan that left no file after the mark, and no scene identified since the last run, enqueues
-    /// nothing. That check reads as System, as the run does, so it sees what the run would read.
+    /// logs a throw as the participant failing. The only request here that can reach Whisparr is a
+    /// setup reading, taken where none is held: the run is a job of its own, exclusive, so it starts
+    /// once the scan has ended. A run still waiting to start reads the stored mark when it does, so
+    /// it covers this scan's files and no second one is enqueued. A scan that left no file after the
+    /// mark, and no scene identified since the last run, enqueues nothing. That check reads as
+    /// System, as the run does, so it sees what the run would read.
+    /// <para>
+    /// Nothing is enqueued while the setup reading is not ready, because the run would refuse and
+    /// send nothing. The stored mark does not move, so the first scan after setup passes enqueues the
+    /// run for every file added since.
+    /// </para>
     /// </remarks>
     public override async Task ScanAsync(ScanContext context, CancellationToken ct = default)
     {
@@ -45,6 +52,14 @@ public sealed partial class WhisparrSync
         }
 
         var work = services.GetRequiredService<BackgroundWork>();
+        var setup = await services.GetRequiredService<SetupReadingHold>()
+            .ReadAsync(work.Scopes, ct)
+            .ConfigureAwait(false);
+        if (!setup.View.Ready)
+        {
+            return;
+        }
+
         if (AddedFilesLinkPending(work))
         {
             Volatile.Write(ref _addedFilesLinkAfterScan, true);

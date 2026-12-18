@@ -1,5 +1,7 @@
 using Cove.Core.Interfaces;
 using Cove.Plugins;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -50,6 +52,33 @@ public sealed class AddedFilesLinkTests
             enqueued,
             host.Jobs.Enqueued.Count(job =>
                 job.Type == "ext:" + host.ExtensionId + ":link-added-files" && job.Exclusive));
+    }
+
+    [Fact]
+    public async Task AScanBeforeSetupIsReadyEnqueuesNothingAndTheFirstScanAfterItLinksTheFile()
+    {
+        await using var host = await LinkingHost();
+        var scene = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneAfter);
+        await host.SeedSceneFileAsync(
+            scene, CoveRoot + "/vixen", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        await MarkAsync(host, Mark);
+        await host.ShareTheLibraryMountAsync();
+        host.Setup = MonitorHost.NotReady;
+
+        await ScanAsync(host);
+
+        Assert.Empty(host.Jobs.Enqueued);
+        Assert.Equal((Mark, 0, 0), await StoredPositionAsync(host));
+
+        // The save that completes setup drops the held reading.
+        host.Setup = MonitorHost.Ready;
+        host.Services.GetRequiredService<SetupReadingHold>().Drop();
+
+        Assert.Equal(
+            "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+            await ScanAndRunAsync(host));
+        Assert.Equal([SceneAfter], host.Client.SceneStatuses);
     }
 
     [Fact]
