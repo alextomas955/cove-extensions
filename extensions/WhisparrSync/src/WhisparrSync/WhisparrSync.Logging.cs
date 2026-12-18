@@ -81,13 +81,20 @@ internal static partial class WhisparrSyncLog
         ILogger logger,
         string host);
 
+    // Warning for the pass that starts a refusal, Debug for each pass that repeats it.
     [LoggerMessage(
-        EventId = 2107, Level = LogLevel.Warning,
+        EventId = 2107,
         Message = "[WhisparrSync] a backstop pass over Whisparr at {Host} imported nothing and kept its place ({Outcome})")]
     internal static partial void BackstopPassRefused(
         ILogger logger,
+        LogLevel level,
         BackstopPassOutcome outcome,
         string host);
+
+    [LoggerMessage(
+        EventId = 2151, Level = LogLevel.Information,
+        Message = "[WhisparrSync] a backstop pass over Whisparr at {Host} read its history again after refused passes")]
+    internal static partial void BackstopPassReadAgain(ILogger logger, string host);
 
     [LoggerMessage(
         EventId = 2150, Level = LogLevel.Information,
@@ -229,11 +236,13 @@ internal static partial class WhisparrSyncLog
         string failure,
         string host);
 
+    // Warning when an instance first stops answering, Debug while it stays down.
     [LoggerMessage(
-        EventId = 2137, Level = LogLevel.Warning,
+        EventId = 2137,
         Message = "[WhisparrSync] the metadata source read from Whisparr at {Host} was contained ({Failure}); no scene was identified")]
     internal static partial void MetadataSourceReadContained(
         ILogger logger,
+        LogLevel level,
         string failure,
         string host);
 

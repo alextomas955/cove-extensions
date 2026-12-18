@@ -117,6 +117,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // batch held per scope would be a batch per delivery.
         services.AddSingleton<FollowUpScanCoalescer>();
         services.AddScoped<BackstopPass>();
+        services.AddSingleton<BackstopRefusalTrail>();
         services.AddScoped(services => new ImportCore(
             services.GetRequiredService<ReportedRootPort>(),
             services.GetRequiredService<ICoveLibraryPort>(),
