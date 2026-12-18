@@ -218,20 +218,24 @@ public sealed class BackstopPassTests
     // A file imported while Cove has no metadata server would keep the scene bare for good, so the
     // pass takes nothing and leaves the mark where the records it held still lie ahead of it.
     [Fact]
-    public async Task WithNoMetadataServerThePassImportsNothingKeepsTheMarkAndLogsOnce()
+    public async Task WithNoMetadataServerEachPassImportsNothingKeepsTheMarkAndOnlyTheFirstLogsAtInformation()
     {
         var mark = Noon.AddMinutes(-5);
         using var pass = new Pass(mark) { Providers = new ProviderEndpointPort(null) };
-        pass.Answering(Page(Descending(3)));
+        pass.Answering(Page(Descending(3)), Page(Descending(3)));
 
-        var result = await pass.RunAsync();
+        var first = await pass.RunAsync();
+        var second = await pass.RunAsync();
 
-        Assert.Equal(BackstopPassOutcome.HeldForMetadataServer, result.Outcome);
+        Assert.Equal(
+            [BackstopPassOutcome.HeldForMetadataServer, BackstopPassOutcome.HeldForMetadataServer],
+            [first.Outcome, second.Outcome]);
         Assert.Empty(pass.Library.Imported);
         Assert.Empty(pass.Library.Stamped);
         Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
-        var logged = Assert.Single(pass.Log.Entries);
-        Assert.Equal((LogLevel.Information, BackstopPassHeldEventId), (logged.Level, logged.EventId));
+        Assert.Equal(
+            [(LogLevel.Information, BackstopPassHeldEventId), (LogLevel.Debug, BackstopPassHeldEventId)],
+            pass.Log.Entries.Select(entry => (entry.Level, entry.EventId)));
     }
 
     [Fact]
