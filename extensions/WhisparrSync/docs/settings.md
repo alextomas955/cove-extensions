@@ -54,8 +54,8 @@ select **Test connection**.
 ### The checks
 
 The checks run in this order. A check that needs an earlier check to pass does not run until that
-check passes. When the connection check fails, no other check runs, and the first step says when
-Whisparr last answered a connection test.
+check passes. When the connection check fails, no other check runs. When Cove cannot reach
+Whisparr, the first step also says when Whisparr last answered a connection test.
 
 | Check                                            | Passes when                                                                                                    |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |

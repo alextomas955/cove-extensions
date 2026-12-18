@@ -147,7 +147,9 @@ function CheckedSetup({
               connect={
                 <>
                   {reasonOf("connection")}
-                  <LastReachable settings={settings} now={now} />
+                  {connectionUnreachable(items) ? (
+                    <LastReachable settings={settings} now={now} />
+                  ) : null}
                   {checkAgain}
                 </>
               }
@@ -322,6 +324,10 @@ function ReadyChecks({
     </>
   );
 }
+
+// When Whisparr last answered matters only while it does not answer. A rejected key is an answer.
+const connectionUnreachable = (items: readonly SetupCheckItem[]) =>
+  items.some((item) => item.kind === "connection" && item.reason === "unreachable");
 
 // A check can hold one row per folder, so its kind alone does not key a row.
 const keyOf = (item: SetupCheckItem) => `${item.kind}:${item.subject ?? ""}`;
