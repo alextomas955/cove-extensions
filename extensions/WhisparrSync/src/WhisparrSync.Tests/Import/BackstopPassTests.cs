@@ -101,9 +101,9 @@ public sealed class BackstopPassTests
         Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
-    // A save that moves the address starts a new instance's history. Writing the instant read from the
-    // old instance onto the new record would put every older record out of reach, with nothing
-    // observable happening.
+    // A save that moves the address starts a new instance's history at the save. Writing the instant
+    // read from the old instance onto the new record would put every older record out of reach, with
+    // nothing observable happening.
     [Fact]
     public async Task APassWhoseAddressMovedUnderItDoesNotMarkTheNewInstance()
     {
@@ -115,7 +115,7 @@ public sealed class BackstopPassTests
 
         var stored = await pass.StoredAsync();
         Assert.Equal(Noon, result.Watermark);
-        Assert.Null(stored.Connection?.BackstopWatermarkUtc);
+        Assert.Equal(Pass.Now, stored.Connection?.BackstopWatermarkUtc);
     }
 
     // A connection this reader has just configured has a record holding nothing, and on an upgrade
@@ -262,8 +262,8 @@ public sealed class BackstopPassTests
         }
     }
 
-    // The first pass imports nothing either way, so a missing server does not stop it recording
-    // where history ends. The imports made after it are the ones held.
+    // A record from before saves set the mark has none. Its first pass imports nothing either way,
+    // so a missing server does not stop it recording where history ends.
     [Fact]
     public async Task WithNoMetadataServerTheFirstPassStillRecordsWhereHistoryEnds()
     {

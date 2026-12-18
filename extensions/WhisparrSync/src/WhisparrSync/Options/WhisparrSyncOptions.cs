@@ -89,13 +89,14 @@ public sealed record WhisparrSyncConnection
 
     /// <summary>The date of the newest history record the last backstop pass saw.</summary>
     /// <remarks>
-    /// Null until a pass has run against this instance. A pass that finds it null writes a fresh mark
-    /// at the current position and imports nothing.
+    /// A save that connects an address sets it to the time of the save. A pass that finds it null,
+    /// on a record written before saves set it, writes a fresh mark at the current position and
+    /// imports nothing.
     /// <para>
     /// Rotating the API key does not reset it: the key lives in a table this record knows nothing
     /// about, and a save that leaves the address where it points keeps this whole connection. A save
-    /// that moves the address replaces the connection, and the mark starts again, because a
-    /// different address is a different instance with its own history.
+    /// that moves the address replaces the connection, and the mark starts again at that save, because
+    /// a different address is a different instance with its own history.
     /// </para>
     /// </remarks>
     public DateTimeOffset? BackstopWatermarkUtc { get; init; }
