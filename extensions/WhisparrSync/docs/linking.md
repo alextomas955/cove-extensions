@@ -142,10 +142,8 @@ file** links one scene. Follow it with the **Jobs** button in Cove's top bar.
   scene and goes on with the files after it. A job that starts because you identified a scene does
   not count toward the three. Cove's log then names the skipped scene. Press **Link my file** on its
   **Whisparr** tab to link it later.
-- While a [setup check](./settings#setup-check) fails, a Cove scan starts no job. The first scan
-  after every check passes starts one, and that job links the files the earlier scans added. A job
-  that starts while a check fails, such as one started because you identified a scene, sends
-  nothing to Whisparr.
+- While a [setup check](./settings#setup-check) fails, the job sends nothing to Whisparr. It
+  tries the same files again after the next scan.
 
 A scene's **Whisparr** tab warns about a file Whisparr does not have and offers **Link my file**,
 which links that one scene. See

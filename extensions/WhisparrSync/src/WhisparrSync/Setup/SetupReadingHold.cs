@@ -50,6 +50,14 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
             && ConnectionTester.IsSameAddress(held.Reading.Address, address)
             && UnreachableIn(held.Reading.View);
 
+    /// <summary>Whether the held reading says the setup is not ready.</summary>
+    /// <remarks>
+    /// Takes no reading and sends nothing: false where no live reading is held. Every save of a
+    /// setting a check reads drops the held reading, so a held one describes the stored settings.
+    /// </remarks>
+    public bool HeldNotReady
+        => Volatile.Read(ref _held) is { } held && IsLive(held) && !held.Reading.View.Ready;
+
     public void Drop()
     {
         Interlocked.Increment(ref _generation);
