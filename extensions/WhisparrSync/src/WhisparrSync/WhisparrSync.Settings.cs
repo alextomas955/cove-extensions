@@ -273,11 +273,15 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false);
 
             return Answering(
-                outcome is ImportOutcome.Imported
-                    or ImportOutcome.AlreadyHeld
-                    or ImportOutcome.AlreadyHeldUnderTheReadersOwnName
-                    ? ImportRetryOutcome.InLibrary
-                    : ImportRetryOutcome.Refused,
+                outcome switch
+                {
+                    ImportOutcome.Imported
+                        or ImportOutcome.AlreadyHeld
+                        or ImportOutcome.AlreadyHeldUnderTheReadersOwnName
+                        => ImportRetryOutcome.InLibrary,
+                    ImportOutcome.HeldForMetadataServer => ImportRetryOutcome.Held,
+                    _ => ImportRetryOutcome.Refused,
+                },
                 await options.LoadAsync(ct).ConfigureAwait(false));
         }).ConfigureAwait(false));
 

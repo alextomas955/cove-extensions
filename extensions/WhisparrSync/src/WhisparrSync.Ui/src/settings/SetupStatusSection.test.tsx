@@ -186,7 +186,7 @@ test("a warning row says what to change, and the setup still reads as set up", a
   expect(await screen.findByText("Whisparr Sync is set up")).toBeTruthy();
   expect(outstanding()).toEqual([
     "WarningCove metadata server" +
-      'Cove has no metadata server for the metadata source Whisparr uses. Without one, the scenes Whisparr imports reach Cove without their details. Add the server and its API key under Settings → Data Sources & Data → Metadata Servers. Then press "Check again".',
+      'Cove holds Whisparr\'s imports until it has a metadata server for the source Whisparr uses. Add one with its API key under Settings → Data Sources & Data → Metadata Servers, then press "Check again".',
     "WarningMonitor New Items" +
       'Whisparr\'s "Monitor New Items" setting is off. Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them. In Whisparr, go to Settings → General and turn on "Monitor New Items". Then press "Check again".' +
       "Open this setting in Whisparr",

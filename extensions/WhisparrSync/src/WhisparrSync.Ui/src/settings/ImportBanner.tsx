@@ -15,6 +15,7 @@ import {
   IMPORT_DISMISS,
   IMPORT_REPORT_UNREADABLE,
   IMPORT_BLOCK_HEADING,
+  IMPORT_TRIED_AGAIN_HELD,
   IMPORT_TRIED_AGAIN_REFUSED,
   IMPORT_TRY_AGAIN,
 } from "./settingsCopy";
@@ -25,6 +26,7 @@ import {
   headingFor,
   passedOverLine,
 } from "./importBannerLogic";
+import type { NotTakenAgain } from "./useImportBanner";
 
 export interface ImportBannerProps {
   read: AsyncRead;
@@ -36,8 +38,8 @@ export interface ImportBannerProps {
   onRetry: (target: ImportRetryRequest) => void;
   /** The file whose import is running again, or null. */
   retrying: ImportRetryRequest | null;
-  /** The file the last run refused again, or null. */
-  refusedAgain: ImportRetryRequest | null;
+  /** The file the last run did not take in, or null. */
+  notTakenAgain: NotTakenAgain | null;
 }
 
 export function ImportBanner({
@@ -48,7 +50,7 @@ export function ImportBanner({
   dismissing,
   onRetry,
   retrying,
-  refusedAgain,
+  notTakenAgain,
 }: Readonly<ImportBannerProps>) {
   const lines = bannerLines(view);
   const passedOver = passedOverLine(view, now);
@@ -97,9 +99,14 @@ export function ImportBanner({
                       <p className="break-all font-mono text-sm text-foreground">{path.path}</p>
                       <p className="mt-1 text-sm text-secondary">{CAUSE_SENTENCES[path.cause]}</p>
                       {/* By path alone: a refusal can move the file to another line. */}
-                      {refusedAgain?.path === path.path ? (
-                        <p role="alert" className="mt-1 text-sm text-red-400">
-                          {IMPORT_TRIED_AGAIN_REFUSED}
+                      {notTakenAgain?.path === path.path ? (
+                        <p
+                          role="alert"
+                          className={`mt-1 text-sm ${notTakenAgain.held ? "text-amber-400" : "text-red-400"}`}
+                        >
+                          {notTakenAgain.held
+                            ? IMPORT_TRIED_AGAIN_HELD
+                            : IMPORT_TRIED_AGAIN_REFUSED}
                         </p>
                       ) : null}
                     </div>

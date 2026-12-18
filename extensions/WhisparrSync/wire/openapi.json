@@ -3918,7 +3918,8 @@
         "enum": [
           "inLibrary",
           "refused",
-          "notRetryable"
+          "notRetryable",
+          "held"
         ]
       },
       "ImportRetryRequest": {

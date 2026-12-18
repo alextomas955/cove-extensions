@@ -15,6 +15,7 @@ import {
   IMPORT_CAUSE_UNREADABLE,
   IMPORT_DISMISS,
   IMPORT_REPORT_UNREADABLE,
+  IMPORT_TRIED_AGAIN_HELD,
   IMPORT_TRIED_AGAIN_REFUSED,
   IMPORT_TRY_AGAIN,
   IMPORT_BLOCK_HEADING,
@@ -40,7 +41,7 @@ function show(read: AsyncRead, view: ImportBannerView | null) {
       dismissing: false,
       onRetry: () => undefined,
       retrying: null,
-      refusedAgain: null,
+      notTakenAgain: null,
     }),
   );
   return {
@@ -125,7 +126,7 @@ test("only a file listed with its delivery offers Try again", () => {
       dismissing: false,
       onRetry: () => undefined,
       retrying: null,
-      refusedAgain: null,
+      notTakenAgain: null,
     }),
   );
 
@@ -153,7 +154,7 @@ test("while one file runs again, no file offers Try again", () => {
       dismissing: false,
       onRetry: () => undefined,
       retrying: { root: "/whisparr-media", path: "/whisparr-media/a.mp4" },
-      refusedAgain: null,
+      notTakenAgain: null,
     }),
   );
 
@@ -205,7 +206,7 @@ function ConnectedBanner() {
     dismissing: banner.dismissing,
     onRetry: banner.retry,
     retrying: banner.retrying,
-    refusedAgain: banner.refusedAgain,
+    notTakenAgain: banner.notTakenAgain,
   });
 }
 
@@ -283,5 +284,18 @@ test("Try again that takes the file in takes its line off the screen", async () 
   await waitFor(() => {
     expect(screen.queryByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeNull();
   });
+  expect(screen.queryByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeNull();
+});
+
+test("a file held for a metadata server says so on its line", async () => {
+  resetHost();
+  onRoute("GET", "import/banner", RETRYABLE);
+  onRoute("POST", "import/banner/retry", { outcome: "held", banner: RETRYABLE });
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+
+  expect(await screen.findByText(IMPORT_TRIED_AGAIN_HELD)).toBeTruthy();
   expect(screen.queryByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeNull();
 });

@@ -43,7 +43,8 @@ to the settings tab, which shows which check failed. The checks are
 the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
 settings, Cove's write access to the library folders, and the registered import callback. Two more
 checks only warn and block nothing: whether Cove has a metadata server for Whisparr's metadata
-source, and whether Whisparr's Monitor New Items setting is on. The
+source, and whether Whisparr's Monitor New Items setting is on. Until Cove has that metadata
+server, it holds Whisparr's imports and takes them in once the server is added. The
 [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#setup-check)
 says what each check means, and
 [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting#a-setup-check-fails)

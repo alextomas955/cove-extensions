@@ -348,6 +348,7 @@ public sealed class SafetyInvariantTests
                 new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                 new OptionsWriting(_options, Gate),
                 _followUp,
+                TestProviderCatalogues.EverySource(),
                 NullLogger.Instance);
     }
 

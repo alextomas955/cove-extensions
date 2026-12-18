@@ -1,6 +1,7 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
 
@@ -32,6 +33,15 @@ internal static class TestProviderCatalogues
             });
 
         return config;
+    }
+
+    // A metadata server for every source, so the ingest holds nothing.
+    internal static ProviderEndpointPort EverySource()
+    {
+        var config = Configured(IdentityEndpoint.StashDb);
+        config.Scraping.MetadataServers.AddRange(
+            Configured(IdentityEndpoint.ThePornDb).Scraping.MetadataServers);
+        return new ProviderEndpointPort(config);
     }
 
     internal static StashDbCatalogue StashDbCatalogueOver(

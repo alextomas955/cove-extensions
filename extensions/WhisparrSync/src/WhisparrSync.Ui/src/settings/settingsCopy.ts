@@ -20,6 +20,10 @@ export const IMPORT_TRY_AGAIN = "Try again";
 /** The import ran again for this file and refused it again. The cause line above says why. */
 export const IMPORT_TRIED_AGAIN_REFUSED = "Cove tried again and still could not take this file in.";
 
+/** The import ran again and was held: Cove has no metadata server for Whisparr's source. */
+export const IMPORT_TRIED_AGAIN_HELD =
+  "On hold until Cove has a metadata server. Cove takes the file in once you add one.";
+
 /** The read behind the block failed, so whether any import was refused is not known. */
 export const IMPORT_REPORT_UNREADABLE =
   "Cove could not read what happened to the files Whisparr imported.";

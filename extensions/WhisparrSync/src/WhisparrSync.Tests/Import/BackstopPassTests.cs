@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -20,6 +22,7 @@ public sealed class BackstopPassTests
     private const string ApiKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
     private const string ImportedPath = "/whisparr-media/scene.mp4";
     private const int ImportRefusedEventId = 2103;
+    private const int BackstopPassHeldEventId = 2150;
 
     private const string SceneIdentifier = "4b1c3e2a-9d8f-4e6b-a1c2-3d4e5f607182";
 
@@ -207,6 +210,63 @@ public sealed class BackstopPassTests
 
         Assert.Single(pass.Library.Imported);
         Assert.Equal(SceneIdentifier, Assert.Single(pass.Library.Stamped).RemoteId);
+    }
+
+    // A file imported while Cove has no metadata server would keep the scene bare for good, so the
+    // pass takes nothing and leaves the mark where the records it held still lie ahead of it.
+    [Fact]
+    public async Task WithNoMetadataServerThePassImportsNothingKeepsTheMarkAndLogsOnce()
+    {
+        var mark = Noon.AddMinutes(-5);
+        using var pass = new Pass(mark) { Providers = new ProviderEndpointPort(null) };
+        pass.Answering(Page(Descending(3)));
+
+        var result = await pass.RunAsync();
+
+        Assert.Equal(BackstopPassOutcome.HeldForMetadataServer, result.Outcome);
+        Assert.Empty(pass.Library.Imported);
+        Assert.Empty(pass.Library.Stamped);
+        Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
+        var logged = Assert.Single(pass.Log.Entries);
+        Assert.Equal((LogLevel.Information, BackstopPassHeldEventId), (logged.Level, logged.EventId));
+    }
+
+    [Fact]
+    public async Task ThePassAfterTheServerIsAddedTakesTheHeldRecordsInWithTheirDetails()
+    {
+        var mark = Noon.AddMinutes(-5);
+        using var pass = new Pass(mark) { Providers = new ProviderEndpointPort(null) };
+        pass.Answering(PageOf([NamingTheScene()]), PageOf([NamingTheScene()]));
+        await pass.RunAsync();
+
+        pass.Providers = TestProviderCatalogues.EverySource();
+        var result = await pass.RunAsync();
+
+        Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
+        Assert.Single(pass.Library.Imported);
+        Assert.Equal(SceneIdentifier, Assert.Single(pass.Library.Enriched).RemoteId);
+        Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
+
+        static JsonObject NamingTheScene()
+        {
+            var record = Record(Noon);
+            record["movie"] = new JsonObject { ["foreignId"] = SceneIdentifier };
+            return record;
+        }
+    }
+
+    // The first pass imports nothing either way, so a missing server does not stop it recording
+    // where history ends. The imports made after it are the ones held.
+    [Fact]
+    public async Task WithNoMetadataServerTheFirstPassStillRecordsWhereHistoryEnds()
+    {
+        using var pass = new Pass(mark: null) { Providers = new ProviderEndpointPort(null) };
+        pass.Answering(Page(Descending(3)));
+
+        var result = await pass.RunAsync();
+
+        Assert.Equal(BackstopPassOutcome.FirstConnect, result.Outcome);
+        Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     // Every record is identified in the source the instance reads, so a pass that could not learn it
@@ -659,6 +719,9 @@ public sealed class BackstopPassTests
 
         public PresentPaths Paths { get; } = new();
 
+        // The metadata servers Cove holds. Replaced to add or remove one between passes.
+        public ProviderEndpointPort Providers { get; set; } = TestProviderCatalogues.EverySource();
+
         public void Answering(params WhisparrResponse[] pages)
             => Client.Answering(nameof(IWhisparrClient.ReadHistoryAsync), pages);
 
@@ -681,6 +744,7 @@ public sealed class BackstopPassTests
                         new ImportFilesystem(Paths, new InMemoryTreeLinks()),
                         new OptionsWriting(_options, Gate),
                         FollowUp,
+                        Providers,
                         NullLogger.Instance),
                     new FixedClock(Now),
                     FollowUp,

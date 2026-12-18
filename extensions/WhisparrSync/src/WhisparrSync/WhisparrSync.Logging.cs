@@ -90,6 +90,11 @@ internal static partial class WhisparrSyncLog
         string host);
 
     [LoggerMessage(
+        EventId = 2150, Level = LogLevel.Information,
+        Message = "[WhisparrSync] a backstop pass over Whisparr at {Host} imported nothing and kept its place: Cove has no metadata server for the source Whisparr uses")]
+    internal static partial void BackstopPassHeld(ILogger logger, string host);
+
+    [LoggerMessage(
         EventId = 2108, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a backstop pass ended in an unexpected failure; the next wake tries again")]
     internal static partial void BackstopPassFaulted(ILogger logger, Exception failure);

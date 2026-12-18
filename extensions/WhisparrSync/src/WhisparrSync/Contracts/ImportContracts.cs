@@ -111,6 +111,12 @@ public enum ImportRetryOutcome
     /// The banner lists no such path, or lists it with no delivery to run again. Nothing was run.
     /// </summary>
     NotRetryable,
+
+    /// <summary>
+    /// Cove has no metadata server for the source the delivery names, so the import is on hold.
+    /// Nothing was run and the path stays listed.
+    /// </summary>
+    Held,
 }
 
 /// <summary>What running the import again did, and the banner as it reads afterwards.</summary>
