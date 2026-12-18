@@ -370,7 +370,8 @@ studio is not a parent studio, check its id on its page in Cove and correct it. 
 ### The Missing tab shows a message instead of scenes
 
 The tab always says which of these it is in. Only the first five clear on a **Refresh**; the rest
-need something changed. The sentences below are as a studio page that uses StashDB shows them. The
+need something changed. With no Whisparr instance connected, the tab shows only that message, with
+no search, filters or buttons. The sentences below are as a studio page that uses StashDB shows them. The
 tab names the source your Whisparr uses, and a performer page says "this performer".
 
 ![The Missing tab showing a message in place of scenes: Whisparr does not have this studio yet.](./img/missing-not-in-whisparr.jpg)

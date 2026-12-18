@@ -135,19 +135,23 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
 
   return (
     <div className="mx-auto max-w-7xl px-4">
-      <MissingToolbar
-        view={view}
-        onView={setView}
-        onRefresh={refresh}
-        onMonitorAll={() => {
-          markAll("monitor");
-        }}
-        onUnmonitorAll={() => {
-          markAll("unmonitor");
-        }}
-        catalogue={page === null ? undefined : { kind, view: page }}
-        setupReason={setupReason}
-      />
+      {/* With nothing connected there is no list to search, refresh or mark, so the grid's
+          sentence stands alone. */}
+      {gridSaysNotConnected ? null : (
+        <MissingToolbar
+          view={view}
+          onView={setView}
+          onRefresh={refresh}
+          onMonitorAll={() => {
+            markAll("monitor");
+          }}
+          onUnmonitorAll={() => {
+            markAll("unmonitor");
+          }}
+          catalogue={page === null ? undefined : { kind, view: page }}
+          setupReason={setupReason}
+        />
+      )}
       {/* Stated once for the tab. Each control it disables carries it too, off screen. With nothing
           connected the grid already says so in place of the cards, so the tab states it there only. */}
       {setupReason === null || gridSaysNotConnected ? null : (
@@ -174,23 +178,25 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           ) : null}
         </div>
       )}
-      <MissingSelectionBar
-        loadedPageIds={loadedPageIds}
-        selected={selectedIds}
-        outcome={state.bulk}
-        runUnderWay={runUnderWay}
-        onSelect={onSelect}
-        onUnmonitorSelection={() => {
-          pressSelection("unmonitor", [...selectedIds]);
-        }}
-        onMonitorSelection={() => {
-          pressSelection("monitor", [...selectedIds]);
-        }}
-        onSearchSelection={() => {
-          pressSelection("search", [...selectedIds]);
-        }}
-        setupReason={setupReason}
-      />
+      {gridSaysNotConnected ? null : (
+        <MissingSelectionBar
+          loadedPageIds={loadedPageIds}
+          selected={selectedIds}
+          outcome={state.bulk}
+          runUnderWay={runUnderWay}
+          onSelect={onSelect}
+          onUnmonitorSelection={() => {
+            pressSelection("unmonitor", [...selectedIds]);
+          }}
+          onMonitorSelection={() => {
+            pressSelection("monitor", [...selectedIds]);
+          }}
+          onSearchSelection={() => {
+            pressSelection("search", [...selectedIds]);
+          }}
+          setupReason={setupReason}
+        />
+      )}
       <MissingGrid
         read={state.read}
         view={page}
