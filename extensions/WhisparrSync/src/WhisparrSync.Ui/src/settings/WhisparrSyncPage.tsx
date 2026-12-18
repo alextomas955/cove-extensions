@@ -13,7 +13,6 @@ import { connectionBlockReason, setupBlockReason } from "../common/lib/setupLogi
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { unavailableUntilCheckPasses } from "../common/ui/copy";
 import { ConnectionSection } from "./ConnectionSection";
-import { FirstRunSection } from "./FirstRunSection";
 import { FolderAgreementSection, FolderPrompts } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
 import { ImportsSection } from "./ImportsSection";
@@ -23,7 +22,7 @@ import { WebhookForm } from "./WebhookForm";
 import { WhisparrHealthSection } from "./WhisparrHealthSection";
 import { stateOf } from "./folderAgreementLogic";
 import { isFirstRun, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
-import { needsAStatedPath, needsRegistering } from "./setupStatusLogic";
+import { needsAStatedPath, setupSteps } from "./setupStatusLogic";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useNow } from "./useNow";
@@ -70,15 +69,17 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
       {isFirstRun(settings) ? (
         <>
           <Banner now={now} />
-          <FirstRunSection
-            settings={settings}
-            draft={form.draft}
-            test={form.test}
-            save={form.save}
-            onAddressChange={form.editAddress}
-            onKeyChange={form.editKey}
-            onWebAddressChange={form.editWebAddress}
-            onConnect={form.connect}
+          <SetupStatusSection
+            connect={{
+              settings,
+              draft: form.draft,
+              test: form.test,
+              save: form.save,
+              onAddressChange: form.editAddress,
+              onKeyChange: form.editKey,
+              onWebAddressChange: form.editWebAddress,
+              onConnect: form.connect,
+            }}
           />
         </>
       ) : (
@@ -105,12 +106,14 @@ function Connected({
   const webhookForm = (
     <WebhookForm registration={registration} connectionReason={connectionReason} />
   );
-  const registers = needsRegistering(checks);
+  const steps = setupSteps(checks);
+  const registers = steps.webhook === "current";
 
   const lines = folders.view?.roots ?? [];
-  const asked = needsAStatedPath(checks)
-    ? lines.filter((line) => stateOf(line) === "needsAPath")
-    : [];
+  const asked =
+    steps.checks === "current" && needsAStatedPath(checks)
+      ? lines.filter((line) => stateOf(line) === "needsAPath")
+      : [];
 
   return (
     <>

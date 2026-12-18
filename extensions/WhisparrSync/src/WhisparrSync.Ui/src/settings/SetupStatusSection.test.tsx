@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,7 +7,13 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { SETUP_READY } from "../common/lib/testSetup";
-import type { SetupCheckView, WhisparrHealthView, WhisparrSyncSettingsView } from "../wire";
+import type {
+  SetupCheckItem,
+  SetupCheckKind,
+  SetupCheckView,
+  WhisparrHealthView,
+  WhisparrSyncSettingsView,
+} from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -25,13 +32,13 @@ const SETTINGS: WhisparrSyncSettingsView = {
   },
 };
 
-function Status() {
+function Status({ webhookForm = null }: Readonly<{ webhookForm?: ReactNode }>) {
   return (
     <SetupStatusSection
       setup={useSetupCheck()}
       settings={SETTINGS}
       now={Date.parse("2026-12-01T09:00:00Z")}
-      webhookForm={null}
+      webhookForm={webhookForm}
       folderPrompts={null}
     />
   );
@@ -44,166 +51,172 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-// The connection passed, two Whisparr roots were compared and one agreed with no Cove library path,
-// and the checks after it ran. Each sentence below is copied from the copy table, so a row drawn
-// from the wrong reason reads differently.
-const ONE_ROOT_OUTSIDE: SetupCheckView = {
-  ready: false,
-  checkedAtUtc: "2026-12-01T09:00:00Z",
-  items: [
-    { kind: "connection", state: "passed", subject: null, reason: null, agreement: null },
-    { kind: "metadataSource", state: "passed", subject: null, reason: null, agreement: null },
-    { kind: "rootFolders", state: "passed", subject: "/data/media", reason: null, agreement: null },
-    {
-      kind: "rootFolders",
-      state: "failed",
-      subject: "/mnt/other",
-      reason: "rootNotInCoveLibrary",
-      agreement: "nothingResolved",
-    },
-    { kind: "renaming", state: "failed", subject: null, reason: "renamingOn", agreement: null },
-    { kind: "hardLinks", state: "passed", subject: null, reason: null, agreement: null },
-    { kind: "libraryWritable", state: "passed", subject: "/data", reason: null, agreement: null },
-    { kind: "callback", state: "failed", subject: null, reason: "notRegistered", agreement: null },
-  ],
-};
-
-const UNREACHABLE: SetupCheckView = {
-  ready: false,
-  checkedAtUtc: "2026-12-01T09:00:00Z",
-  items: [
-    { kind: "connection", state: "failed", subject: null, reason: "unreachable", agreement: null },
-    { kind: "metadataSource", state: "notRun", subject: null, reason: null, agreement: null },
-  ],
-};
-
-// What fails or warns, each with the link to the Whisparr setting where there is one.
-function outstanding(): string[] {
-  return within(screen.getAllByRole("list")[0])
-    .getAllByRole("listitem")
-    .map((row) => row.textContent);
+function reading(...items: SetupCheckItem[]): SetupCheckView {
+  return { ready: false, checkedAtUtc: "2026-12-01T09:00:00Z", items };
 }
 
-test("lists each check that failed with what to change, and puts the passed ones aside", async () => {
-  onRoute("GET", "setup", ONE_ROOT_OUTSIDE);
-  render(withQueryClient(<Status />));
+function check(
+  kind: SetupCheckKind,
+  state: SetupCheckItem["state"],
+  reason: SetupCheckItem["reason"] = null,
+  subject: string | null = null,
+): SetupCheckItem {
+  return { kind, state, subject, reason, agreement: null };
+}
 
-  expect(await screen.findByText("3 setup checks failed")).toBeTruthy();
-  expect(outstanding()).toEqual([
-    "FailedRoot folder/mnt/other" +
-      "Cove can't work out the path Whisparr uses for the library folder that holds this root folder. Enter it below. " +
-      "Whisparr holds no file of the right size at any path Cove asked it about.",
-    "FailedFile renaming" +
-      'Whisparr renames the files it imports. In Whisparr\'s Media Management settings, turn off "Rename Scenes" and "Rename Movies". Then press "Check again".' +
-      "Open this setting in Whisparr",
-    "FailedImport webhook" +
-      'Whisparr does not have the import webhook. Press "Register in Whisparr" below.',
-  ]);
-  expect(screen.getByRole("group").textContent).toBe(
-    "5 checks passed" +
-      "Whisparr connection" +
-      "Metadata source" +
-      "Root folder/data/media" +
-      "Hard links" +
-      "Library write access/data",
-  );
-  expect(
-    screen.getByRole<HTMLAnchorElement>("link", { name: "Open this setting in Whisparr" }).href,
-  ).toBe("http://localhost:6969/settings/mediamanagement");
-});
+const UNREACHABLE = reading(
+  check("connection", "failed", "unreachable"),
+  check("metadataSource", "notRun"),
+  check("callback", "notRun"),
+);
 
-test("a root that matched nothing while a library folder held no scanned video says how to go on", async () => {
-  onRoute("GET", "setup", {
-    ready: false,
-    checkedAtUtc: "2026-12-01T09:00:00Z",
-    items: [
-      {
-        kind: "rootFolders",
-        state: "failed",
-        subject: "/data/media",
-        reason: "rootNotInCoveLibrary",
-        agreement: "noFileToProbeWith",
-      },
-    ],
-  } satisfies SetupCheckView);
-  render(withQueryClient(<Status />));
+// The numbered steps, each read as one line of text.
+async function steps(): Promise<(string | null)[]> {
+  const [list] = await screen.findAllByRole("list");
+  return within(list)
+    .getAllByRole("listitem")
+    .filter((item) => item.parentElement === list)
+    .map((item) => item.textContent);
+}
 
-  await screen.findAllByRole("list");
-  expect(outstanding()).toEqual([
-    "FailedRoot folder/data/media" +
-      'No Cove library path matches this Whisparr root folder yet. Cove can check a library folder only once it holds a scanned video. If this root is one of Cove\'s library folders, put one video in it and scan the library. Then press "Check again".',
-  ]);
-});
-
-// No library path's reading explains the root, so the page has no field to state a path in.
-test("a root no library path holds says where to add it, and not to state a path", async () => {
-  onRoute("GET", "setup", {
-    ready: false,
-    checkedAtUtc: "2026-12-01T09:00:00Z",
-    items: [
+test("a setting left to change is listed in the current third step, after two done steps", async () => {
+  onRoute(
+    "GET",
+    "setup",
+    reading(
+      check("connection", "passed"),
+      check("metadataSource", "passed"),
+      check("rootFolders", "passed", null, "/data/media"),
       {
         kind: "rootFolders",
         state: "failed",
         subject: "/mnt/other",
         reason: "rootNotInCoveLibrary",
-        agreement: null,
+        agreement: "nothingResolved",
       },
-    ],
-  } satisfies SetupCheckView);
+      check("renaming", "failed", "renamingOn"),
+      check("callback", "passed"),
+      check("monitorNewItems", "warning", "monitorNewItemsOff"),
+    ),
+  );
   render(withQueryClient(<Status />));
 
-  await screen.findAllByRole("list");
-  expect(outstanding()).toEqual([
-    "FailedRoot folder/mnt/other" +
-      'No Cove library path holds this Whisparr root folder. Add the folder as a library path in Cove under Settings → Library → Paths & Storage, or remove the root folder in Whisparr. Then press "Check again".',
+  expect(await screen.findByRole("heading", { name: "1 step left" })).toBeTruthy();
+  expect(await steps()).toEqual([
+    "DoneConnect to Whisparr",
+    "DoneRegister the import webhook",
+    "3Check folders and Whisparr settings" +
+      "Root folder/mnt/other" +
+      "Enter the path Whisparr uses for the library folder that holds this root folder." +
+      "File renaming" +
+      'Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management. ' +
+      "Open this setting in Whisparr" +
+      "WarningMonitor New Items" +
+      'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes. ' +
+      "Open this setting in Whisparr" +
+      "Check again",
+  ]);
+  expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(/^3Check folders/);
+  expect(
+    screen.getAllByRole<HTMLAnchorElement>("link", { name: "Open this setting in Whisparr" })[0]
+      .href,
+  ).toBe("http://localhost:6969/settings/mediamanagement");
+});
+
+test("a missing webhook makes registering the current step, and the settings after it wait", async () => {
+  onRoute(
+    "GET",
+    "setup",
+    reading(
+      check("connection", "passed"),
+      check("renaming", "failed", "renamingOn"),
+      check("callback", "failed", "notRegistered"),
+    ),
+  );
+  render(
+    withQueryClient(<Status webhookForm={<button type="button">Register in Whisparr</button>} />),
+  );
+
+  expect(await screen.findByRole("heading", { name: "2 steps left" })).toBeTruthy();
+  expect(await steps()).toEqual([
+    "DoneConnect to Whisparr",
+    "2Register the import webhook" +
+      'Select "Register in Whisparr" so that Whisparr tells Cove about each import.' +
+      "Register in Whisparr" +
+      "Check again",
+    "3Check folders and Whisparr settings",
   ]);
 });
 
-test("a warning row says what to change, and the setup still reads as set up", async () => {
+test.each([
+  {
+    agreement: "noFileToProbeWith" as const,
+    sentence:
+      "Put one video in the library folder that holds this root folder, then scan the library.",
+  },
+  {
+    agreement: null,
+    sentence:
+      "Add this folder in Cove's Settings → Library → Paths & Storage, or remove it from Whisparr.",
+  },
+])(
+  "a root folder no library path holds, with agreement $agreement, says what to do",
+  async ({ agreement, sentence }) => {
+    onRoute(
+      "GET",
+      "setup",
+      reading(check("connection", "passed"), check("callback", "passed"), {
+        kind: "rootFolders",
+        state: "failed",
+        subject: "/data/media",
+        reason: "rootNotInCoveLibrary",
+        agreement,
+      }),
+    );
+    render(withQueryClient(<Status />));
+
+    expect((await steps())[2]).toBe(
+      `3Check folders and Whisparr settingsRoot folder/data/media${sentence}Check again`,
+    );
+  },
+);
+
+test("a ready setup shows no steps and lists each warning with what to change", async () => {
   onRoute("GET", "setup", {
     ready: true,
     checkedAtUtc: "2026-12-01T09:00:00Z",
     items: [
-      { kind: "connection", state: "passed", subject: null, reason: null, agreement: null },
-      {
-        kind: "metadataServer",
-        state: "warning",
-        subject: null,
-        reason: "noMetadataServer",
-        agreement: null,
-      },
-      {
-        kind: "monitorNewItems",
-        state: "warning",
-        subject: null,
-        reason: "monitorNewItemsOff",
-        agreement: null,
-      },
+      check("connection", "passed"),
+      check("metadataServer", "warning", "noMetadataServer"),
+      check("callback", "passed"),
     ],
   } satisfies SetupCheckView);
   render(withQueryClient(<Status />));
 
-  expect(await screen.findByText("Whisparr Sync is set up")).toBeTruthy();
-  expect(outstanding()).toEqual([
+  expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeTruthy();
+  expect(screen.queryByRole("listitem", { current: "step" })).toBeNull();
+  expect(screen.getAllByRole("list")[0].textContent).toBe(
     "WarningCove metadata server" +
-      'Cove holds Whisparr\'s imports until it has a metadata server for the source Whisparr uses. Add one with its API key under Settings → Data Sources & Data → Metadata Servers, then press "Check again".',
-    "WarningMonitor New Items" +
-      'Whisparr\'s "Monitor New Items" setting is off. Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them. In Whisparr, go to Settings → General and turn on "Monitor New Items". Then press "Check again".' +
-      "Open this setting in Whisparr",
-  ]);
+      "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers.",
+  );
+  expect(screen.getByRole("group").textContent).toBe(
+    "2 checks passedWhisparr connectionImport webhook",
+  );
 });
 
-test("a failed connection says when Whisparr last answered and how many checks did not run", async () => {
+test("a connection that fails after setup makes connecting the current step, with its reason", async () => {
   onRoute("GET", "setup", UNREACHABLE);
   render(withQueryClient(<Status />));
 
-  expect(await screen.findByText("1 setup check failed")).toBeTruthy();
-  expect(outstanding()).toEqual([
-    "FailedWhisparr connection" +
-      "Cove can't reach Whisparr at the saved address. Check the address and that Whisparr is running." +
-      "Whisparr last answered a connection test 10 min ago.",
+  expect(await screen.findByRole("heading", { name: "3 steps left" })).toBeTruthy();
+  expect(await steps()).toEqual([
+    "1Connect to Whisparr" +
+      "Cove can't reach Whisparr. Start Whisparr, or correct the address under Connection." +
+      "Whisparr last answered a connection test 10 min ago." +
+      "Check again",
+    "2Register the import webhook",
+    "3Check folders and Whisparr settings",
   ]);
-  expect(screen.getByText("1 check did not run, because an earlier check failed.")).toBeTruthy();
 });
 
 test("names the connected Whisparr and that it reports no issues once no check fails", async () => {
@@ -238,11 +251,11 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
   onRoute("GET", "setup", UNREACHABLE);
   onRoute("POST", "setup/check", SETUP_READY);
   render(withQueryClient(<Status />));
-  await screen.findAllByRole("list");
+  await screen.findByRole("heading", { name: "3 steps left" });
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
-  expect(await screen.findByText("Whisparr Sync is set up")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeTruthy();
   expect(callsTo("POST", "setup/check")).toHaveLength(1);
   // The fresh reading replaces the held one, so the list is not read a second time.
   expect(callsTo("GET", "setup")).toHaveLength(1);
@@ -257,14 +270,16 @@ test("a Check again that failed says so and keeps the last result on screen", as
   onRoute("GET", "setup", UNREACHABLE);
   onRoute("POST", "setup/check", () => jsonResponse({ title: "Internal Server Error" }, 500));
   render(withQueryClient(<Status />));
-  await screen.findAllByRole("list");
+  await screen.findByRole("heading", { name: "3 steps left" });
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
   expect(
     await screen.findByText("Cove couldn't run the checks again. This is the last result."),
   ).toBeTruthy();
-  expect(outstanding()[0]).toContain("Failed");
+  expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(
+    /^1Connect to Whisparr/,
+  );
 });
 
 test("a setup read that failed says the setup could not be checked", async () => {

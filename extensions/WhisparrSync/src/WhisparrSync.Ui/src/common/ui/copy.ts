@@ -5,7 +5,6 @@ import type {
   SceneDownload,
   SceneDownloadStage,
   SetupCheckKind,
-  SetupCheckState,
   SetupFailureReason,
   WhisparrEntityKind,
 } from "../../wire";
@@ -810,56 +809,50 @@ export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
 };
 
 /**
- * What is wrong and what to change, for each reason a setup check fails or warns. Total by type, so
- * a reason added to the wire enum fails this build. Stated on the settings page, so a sentence can
- * name a section of it.
+ * What to change, for each reason a setup check fails or warns, in one line. Total by type, so a
+ * reason added to the wire enum fails this build. Stated on the settings page beside Check again,
+ * so no sentence asks for a fresh check.
  */
 export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
-  notConfigured: "No Whisparr address or API key is saved. Enter both and save.",
+  notConfigured: "Enter Whisparr's address and API key.",
   unreachable:
-    "Cove can't reach Whisparr at the saved address. Check the address and that Whisparr is running.",
+    "Cove can't reach Whisparr. Start Whisparr, or correct the address under Connection.",
   keyRejected:
-    "Whisparr rejects the saved API key. Copy the key from Whisparr's General settings and save it here.",
-  notWhisparr:
-    "The saved address does not answer as Whisparr. Check the address, including any URL base.",
+    "Whisparr rejects the API key. Paste the key from Whisparr's Settings → General under Connection.",
+  notWhisparr: "The address does not answer as Whisparr. Check the address and any URL base.",
   versionNotManaged:
-    "The saved address answers as an app other than Whisparr v5. Whisparr Sync works only with Whisparr v5. Whisparr v5 has no release channel yet, so use a develop build.",
-  sourceUnread: `Cove can't read Whisparr's metadata source. Finish Whisparr's first-time setup and choose ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}. Then press "Check again".`,
-  rootsUnreadable:
-    "Cove can't read Whisparr's root folders. Make sure Whisparr is running, then press \"Check again\".",
-  noRootFolders:
-    'Whisparr has no root folder. Add one in Whisparr\'s Media Management settings. Then press "Check again".',
+    "The address answers as an app other than Whisparr v5. Connect a Whisparr v5 develop build.",
+  sourceUnread: `Finish Whisparr's first-time setup and choose ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}.`,
+  rootsUnreadable: "Cove can't read Whisparr's root folders. Make sure Whisparr is running.",
+  noRootFolders: "Add a root folder in Whisparr's Settings → Media Management.",
   rootNotInCoveLibrary:
-    'No Cove library path holds this Whisparr root folder. Add the folder as a library path in Cove under Settings → Library → Paths & Storage, or remove the root folder in Whisparr. Then press "Check again".',
+    "Add this folder in Cove's Settings → Library → Paths & Storage, or remove it from Whisparr.",
   renamingOn:
-    'Whisparr renames the files it imports. In Whisparr\'s Media Management settings, turn off "Rename Scenes" and "Rename Movies". Then press "Check again".',
+    'Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management.',
   renamingUnreadable:
-    "Cove can't read Whisparr's renaming settings. Make sure Whisparr is running, then press \"Check again\".",
+    "Cove can't read Whisparr's renaming settings. Make sure Whisparr is running.",
   hardLinksOff:
-    'Whisparr copies the files it imports. Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Media Management settings. Then press "Check again".',
+    'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management.',
   hardLinksUnreadable:
-    "Cove can't read Whisparr's hard-link setting. Make sure Whisparr is running, then press \"Check again\".",
-  notWritable:
-    'Cove can\'t make a folder or write a file in this library path. Give the account Cove runs as write access to it. Then press "Check again".',
-  linkRefused:
-    'The drive under this library path does not allow hard links. Keep the library on a drive that does. Then press "Check again".',
-  notRegistered: 'Whisparr does not have the import webhook. Press "Register in Whisparr" below.',
-  registrationUnreadable:
-    "Cove can't read Whisparr's list of connections. Make sure Whisparr is running, then press \"Check again\".",
+    "Cove can't read Whisparr's hard-link setting. Make sure Whisparr is running.",
+  notWritable: "Give the account Cove runs as write access to this library path.",
+  linkRefused: "This drive does not allow hard links. Keep the library on a drive that does.",
+  notRegistered: 'Select "Register in Whisparr" so that Whisparr tells Cove about each import.',
+  registrationUnreadable: "Cove can't read Whisparr's connections. Make sure Whisparr is running.",
   noMetadataServer:
-    'Cove holds Whisparr\'s imports until it has a metadata server for the source Whisparr uses. Add one with its API key under Settings → Data Sources & Data → Metadata Servers, then press "Check again".',
+    "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers.",
   monitorNewItemsOff:
-    'Whisparr\'s "Monitor New Items" setting is off. Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them. In Whisparr, go to Settings → General and turn on "Monitor New Items". Then press "Check again".',
+    'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes.',
   monitorNewItemsUnreadable:
-    'Cove can\'t read Whisparr\'s "Monitor New Items" setting. Make sure Whisparr is running, then press "Check again".',
+    "Cove can't read Whisparr's \"Monitor New Items\" setting. Make sure Whisparr is running.",
 };
 
 /**
  * A root folder that matched no library path, where a library path's own reading says why. The
- * folder section lists that library path, so a stated path can settle it.
+ * folder prompt under the check lists that library path, so a stated path can settle it.
  */
 export const SETUP_ROOT_NEEDS_A_STATED_PATH =
-  "Cove can't work out the path Whisparr uses for the library folder that holds this root folder. Enter it below.";
+  "Enter the path Whisparr uses for the library folder that holds this root folder.";
 
 /**
  * A root folder that matched no library path while a library path held no scanned video, so Cove
@@ -867,19 +860,10 @@ export const SETUP_ROOT_NEEDS_A_STATED_PATH =
  * refused for the same reason.
  */
 export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
-  'No Cove library path matches this Whisparr root folder yet. Cove can check a library folder only once it holds a scanned video. If this root is one of Cove\'s library folders, put one video in it and scan the library. Then press "Check again".';
+  "Put one video in the library folder that holds this root folder, then scan the library.";
 
-/** What the setup card marks a listed check with. It lists no other state. */
-export const SETUP_STATE_LABEL = { failed: "Failed", warning: "Warning" } satisfies Partial<
-  Record<SetupCheckState, string>
->;
-
-/** How many checks did not run because an earlier one failed. */
-export function setupChecksNotRunSentence(count: number): string {
-  return count === 1
-    ? "1 check did not run, because an earlier check failed."
-    : `${String(count)} checks did not run, because an earlier check failed.`;
-}
+/** What the setup card marks a check that warns with. */
+export const SETUP_WARNING = "Warning";
 
 /** The disclosure holding the checks that passed. */
 export function setupPassedChecks(count: number): string {
@@ -888,15 +872,6 @@ export function setupPassedChecks(count: number): string {
 
 /** Heads the setup card before the checks have answered. */
 export const SETUP_TITLE = "Setup checks";
-
-/** Heads the setup card while a check fails. */
-export function setupChecksFailedTitle(count: number): string {
-  return count === 1 ? "1 setup check failed" : `${String(count)} setup checks failed`;
-}
-
-/** What a failed check stops, stated under that heading. */
-export const SETUP_NOTHING_CHANGES_YET =
-  "Cove changes nothing in Whisparr until every check passes. A warning does not stop Cove.";
 
 /** The control that runs every check again. */
 export const SETUP_CHECK_AGAIN = "Check again";

@@ -6,10 +6,10 @@ import {
   SETUP_CHECK_NAME,
   SETUP_FAILURE,
   SETUP_READY,
-  SETUP_STATE_LABEL,
   setupIncompleteReason,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { SETUP_STEP_CHECKS } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute } from "../../lib/contract.mjs";
 import { monitorStudio, renameOnImport, setHardLinks } from "../../lib/reflect-owned-steps.mjs";
@@ -23,7 +23,7 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 // reading never holds the broken check alone.
 test.use({ stashdbStub: true });
 
-/** Runs the check again and asserts that only the named check fails, and that its row says so. */
+/** Runs the check again and asserts that only the named check fails, and that the current step lists it. */
 async function expectOnlyFailing(page, baseUrl, kind, reason) {
   const failed = await checkSetupAgain(page, baseUrl);
   expect(
@@ -32,12 +32,13 @@ async function expectOnlyFailing(page, baseUrl, kind, reason) {
   ).toEqual([expect.objectContaining({ kind, state: "failed", reason })]);
   expect(failed.ready).toBe(false);
 
-  const row = page.getByRole("listitem").filter({ hasText: SETUP_CHECK_NAME[kind] });
-  await expect(row, `the checklist shows no single row for ${kind}`).toHaveCount(1);
-  await expect(row).toContainText(SETUP_STATE_LABEL.failed);
+  const step = page.locator('li[aria-current="step"]');
+  await expect(step, "the setup card shows no current step").toHaveCount(1);
+  await expect(step.getByRole("heading", { name: SETUP_STEP_CHECKS })).toBeVisible();
+  await expect(step).toContainText(SETUP_CHECK_NAME[kind]);
   await expect(
-    row,
-    "the failed row does not say what to change in Whisparr, so a reader cannot fix it",
+    step,
+    "the current step does not say what to change in Whisparr, so a reader cannot fix it",
   ).toContainText(SETUP_FAILURE[reason]);
 }
 
