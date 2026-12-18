@@ -323,7 +323,8 @@ public sealed class SafetyInvariantTests
                     Core(),
                     new FixedClock(Now),
                     _followUp,
-                    Library)
+                    Library,
+                    new BackstopRefusalTrail())
                 .RunAsync(TestCt);
 
         // One page holding one import record, naming a file below the reporting root.

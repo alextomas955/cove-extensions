@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
@@ -54,9 +53,8 @@ public static class ConnectionFailureClassifier
             return ConnectionFailureKind.Unreachable;
         }
 
-        // Runs before the content-type test. A 403 folds in here: an instance behind an auth proxy is
-        // unobserved, and the key field is the right answer when the status came from Whisparr.
-        if (observation.StatusCode is (int)HttpStatusCode.Unauthorized or (int)HttpStatusCode.Forbidden)
+        // Runs before the content-type test.
+        if (WhisparrResponse.KeyRejectedBy(observation.StatusCode))
         {
             return ConnectionFailureKind.KeyRejected;
         }

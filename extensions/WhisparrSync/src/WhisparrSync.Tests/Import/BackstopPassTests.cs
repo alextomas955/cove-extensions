@@ -23,6 +23,9 @@ public sealed class BackstopPassTests
     private const string ImportedPath = "/whisparr-media/scene.mp4";
     private const int ImportRefusedEventId = 2103;
     private const int BackstopPassHeldEventId = 2150;
+    private const int BackstopPassRefusedEventId = 2107;
+    private const int MetadataSourceReadContainedEventId = 2137;
+    private const int BackstopPassReadAgainEventId = 2151;
 
     private const string SceneIdentifier = "4b1c3e2a-9d8f-4e6b-a1c2-3d4e5f607182";
 
@@ -543,6 +546,51 @@ public sealed class BackstopPassTests
         Assert.Single(pass.Log.Entries, entry => entry.EventId == ImportRefusedEventId);
     }
 
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.ReadMetadataSourceAsync))]
+    [InlineData(nameof(IWhisparrClient.ReadHistoryAsync))]
+    public async Task AKeyTheInstanceTurnsDownRefusesThePassAsARejectedKey(string verb)
+    {
+        var mark = Noon.AddMinutes(-5);
+        using var pass = new Pass(mark);
+        pass.Answering(Page(Descending(3)));
+        pass.Client.Answering(verb, RecordingWhisparrClient.Json(401, ""));
+
+        var result = await pass.RunAsync();
+
+        Assert.Equal(BackstopPassOutcome.RefusedKeyRejected, result.Outcome);
+        Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
+    }
+
+    // The interval is minutes long and an instance can stay down for days, so a refusal is a warning
+    // when it starts and debug while it repeats. Every pass still logs one line for what it swallowed.
+    [Fact]
+    public async Task ARepeatedRefusalWarnsOnceAndTheFirstPassThatReadsAgainSaysSo()
+    {
+        using var pass = new Pass(Noon.AddMinutes(-5));
+        pass.Answering(Page(Descending(3)));
+        pass.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync));
+
+        await pass.RunAsync();
+        await pass.RunAsync();
+        pass.Client.Unreachable.Clear();
+        var readAgain = await pass.RunAsync();
+        await pass.RunAsync();
+        pass.Client.Unreachable.Add(nameof(IWhisparrClient.ReadHistoryAsync));
+        await pass.RunAsync();
+
+        Assert.Equal(BackstopPassOutcome.Walked, readAgain.Outcome);
+        Assert.Equal(
+            [LogLevel.Warning, LogLevel.Debug],
+            pass.SourceLog.Entries.Where(entry => entry.EventId == MetadataSourceReadContainedEventId)
+                .Select(entry => entry.Level));
+        Assert.Equal(
+            [LogLevel.Warning, LogLevel.Debug, LogLevel.Warning],
+            pass.Log.Entries.Where(entry => entry.EventId == BackstopPassRefusedEventId)
+                .Select(entry => entry.Level));
+        Assert.Single(pass.Log.Entries, entry => entry.EventId == BackstopPassReadAgainEventId);
+    }
+
     [Fact]
     public async Task AnUnconfiguredConnectionMakesNoRequest()
     {
@@ -666,6 +714,8 @@ public sealed class BackstopPassTests
         private readonly OptionsStore _options;
         private readonly int? _requestBudget;
         private readonly ExtensionTables _tables;
+        private readonly BackstopRefusalTrail _trail = new();
+        private readonly MetadataSourcePort _sources;
         private WhisparrSyncSettingsSaveRequest? _competing;
 
         // The row holds the address the stored blob names, which is what a save writes. Naming a
@@ -685,6 +735,9 @@ public sealed class BackstopPassTests
                         new Uri(string.IsNullOrWhiteSpace(address) ? Address : address), ApiKey))
                 .ReadingStashDb();
             _options = new OptionsStore(Store, NullLogger.Instance);
+
+            // Held across passes, as the singletons are, so a case can run several in a row.
+            _sources = new MetadataSourcePort(SourceLog);
             _options
                 .SaveAsync(
                     new WhisparrSyncOptions
@@ -713,6 +766,8 @@ public sealed class BackstopPassTests
 
         public CapturingLogger<BackstopPass> Log { get; } = new();
 
+        public CapturingLogger<MetadataSourcePort> SourceLog { get; } = new();
+
         public FollowUpScanCoalescer FollowUp { get; } = new(new FixedClock(Now), NullLogger<FollowUpScanCoalescer>.Instance);
 
         public RecordingLibrary Library { get; } = new(reached: true, ["/data"]);
@@ -735,7 +790,7 @@ public sealed class BackstopPassTests
                         _options,
                         _tables.Credentials,
                         TestWhisparrClient.SourceOf(ClientForRun()),
-                        new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                        _sources,
                         Log),
                     Gate,
                     new ImportCore(
@@ -748,7 +803,8 @@ public sealed class BackstopPassTests
                         NullLogger.Instance),
                     new FixedClock(Now),
                     FollowUp,
-                    Library)
+                    Library,
+                    _trail)
                 .RunAsync(TestContext.Current.CancellationToken);
 
         public Task<WhisparrSyncOptions> StoredAsync()

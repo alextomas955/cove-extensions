@@ -507,7 +507,8 @@ public sealed class BackgroundLifecycleTests
                 NullLogger.Instance),
             clock,
             followUp,
-            library);
+            library,
+            new BackstopRefusalTrail());
     }
 
     private static WatchedStore WatchedSeeded(int intervalSeconds)

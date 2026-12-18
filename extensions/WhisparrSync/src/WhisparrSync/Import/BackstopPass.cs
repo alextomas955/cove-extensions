@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
@@ -25,6 +26,9 @@ internal enum BackstopPassOutcome
     RefusedPageOrder,
 
     RefusedUnreachable,
+
+    // The instance answered that it does not accept the stored key.
+    RefusedKeyRejected,
 }
 
 // Contained counts records the ingest could not take at all.
@@ -41,7 +45,8 @@ internal sealed class BackstopPass(
     ImportCore core,
     TimeProvider clock,
     FollowUpScanCoalescer followUp,
-    ICoveLibraryPort library)
+    ICoveLibraryPort library,
+    BackstopRefusalTrail trail)
 {
     // Caps one response, not the walk. The walk's bound is the stored mark: capping the page count
     // would drop history the mark says is unread and then move the mark past it.
@@ -57,7 +62,7 @@ internal sealed class BackstopPass(
 
         // Every record is identified in the source the instance reads, so a pass that cannot learn
         // it reads nothing and leaves the mark where it was.
-        var (source, _) = await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
+        var sourceReading = await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
             .ConfigureAwait(false);
 
         // The identity the walk is recorded under is the one it contacted, not the one the blob
@@ -69,10 +74,10 @@ internal sealed class BackstopPass(
         // The mark is a position in the history of the instance this record was written against, and
         // a save that moves the address clears the record it wrote. So a mark that is here belongs
         // to the instance the row now names, and no comparison is made at this point.
-        var walk = source is { } read
+        var walk = sourceReading.Source is { } read
             ? await WalkAsync(binding, read, connection?.BackstopWatermarkUtc, ct)
                 .ConfigureAwait(false)
-            : new BackstopPassResult(BackstopPassOutcome.RefusedUnreachable, null, 0);
+            : new BackstopPassResult(SourceRefusal(sourceReading), null, 0);
 
         // A refused pass leaves the mark where it was. Moving it over pages the walk declined to
         // read would skip those records for good.
@@ -95,10 +100,20 @@ internal sealed class BackstopPass(
         {
             WhisparrSyncLog.BackstopPassHeld(whisparr.Log, binding.BaseAddress.Host);
         }
-        else if (IsRefusal(walk.Outcome))
+
+        if (IsRefusal(walk.Outcome))
         {
             WhisparrSyncLog.BackstopPassRefused(
-                whisparr.Log, walk.Outcome, binding.BaseAddress.Host);
+                whisparr.Log,
+                trail.Starts(walk.Outcome, binding.BaseAddress.Host)
+                    ? LogLevel.Warning
+                    : LogLevel.Debug,
+                walk.Outcome,
+                binding.BaseAddress.Host);
+        }
+        else if (trail.Ends())
+        {
+            WhisparrSyncLog.BackstopPassReadAgain(whisparr.Log, binding.BaseAddress.Host);
         }
 
         // The pass boundary is a batch boundary: one scan covers whatever this walk imported.
@@ -124,10 +139,16 @@ internal sealed class BackstopPass(
         return read;
     }
 
+    private static BackstopPassOutcome SourceRefusal(MetadataSourceReading reading)
+        => reading.KeyRejected
+            ? BackstopPassOutcome.RefusedKeyRejected
+            : BackstopPassOutcome.RefusedUnreachable;
+
     private static bool IsRefusal(BackstopPassOutcome outcome)
         => outcome is BackstopPassOutcome.RefusedPageOrder
             or BackstopPassOutcome.RefusedUnreadableAnswer
-            or BackstopPassOutcome.RefusedUnreachable;
+            or BackstopPassOutcome.RefusedUnreachable
+            or BackstopPassOutcome.RefusedKeyRejected;
 
     private static bool ReachedTheMark(BackstopPassOutcome outcome)
         => outcome is BackstopPassOutcome.FirstConnect or BackstopPassOutcome.Walked;
@@ -201,6 +222,11 @@ internal sealed class BackstopPass(
         if (await ReadPageAsync(instance, page, ct).ConfigureAwait(false) is not { } answer)
         {
             return new HistoryPage(BackstopPassOutcome.RefusedUnreachable, null, null);
+        }
+
+        if (WhisparrResponse.KeyRejectedBy(answer.StatusCode))
+        {
+            return new HistoryPage(BackstopPassOutcome.RefusedKeyRejected, null, null);
         }
 
         return HistoryProjector.RecordsIn(answer.Body) is { } records

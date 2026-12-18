@@ -23,6 +23,10 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
     private readonly ConcurrentDictionary<string, MetadataSource> _locked =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // The address whose last read got no answer, so an instance that stays down is logged at warning
+    // once and at debug on every read after. Cleared by any answer.
+    private string? _unanswered;
+
     /// <summary>The source the instance at <paramref name="binding"/> reads, and whether it answered.</summary>
     /// <remarks>
     /// The source is null for an instance that did not answer, an answer that could not be read, and
@@ -47,14 +51,26 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
+            var repeated = string.Equals(
+                Interlocked.Exchange(ref _unanswered, binding.Instance),
+                binding.Instance,
+                StringComparison.OrdinalIgnoreCase);
+            var classified = WhisparrSyncLog.Classify(failure);
             WhisparrSyncLog.MetadataSourceReadContained(
-                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
+                log,
+                repeated ? LogLevel.Debug : LogLevel.Warning,
+                classified,
+                binding.BaseAddress.Host);
             return new MetadataSourceReading(null, Answered: false);
         }
 
+        Volatile.Write(ref _unanswered, null);
         if (MetadataSourceIn(answered) is not { } reading)
         {
-            return new MetadataSourceReading(null, Answered: true);
+            return new MetadataSourceReading(null, Answered: true)
+            {
+                KeyRejected = WhisparrResponse.KeyRejectedBy(answered.StatusCode),
+            };
         }
 
         if (reading.Locked)
@@ -100,6 +116,10 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
 /// <summary>A metadata source read: the source, and whether the instance answered at all.</summary>
 /// <remarks>
 /// Answered is false only where no whole answer arrived, which a caller reports as the instance not
-/// being reached rather than as the instance refusing.
+/// being reached rather than as the instance refusing. KeyRejected is true where the instance
+/// answered that it does not accept the stored key.
 /// </remarks>
-internal sealed record MetadataSourceReading(MetadataSource? Source, bool Answered);
+internal sealed record MetadataSourceReading(MetadataSource? Source, bool Answered)
+{
+    public bool KeyRejected { get; init; }
+}
