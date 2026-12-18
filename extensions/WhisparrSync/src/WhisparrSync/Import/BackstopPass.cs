@@ -96,12 +96,17 @@ internal sealed class BackstopPass(
             await RecordWalkedAsync(walkedAddress, walk.Watermark, walk.Contained, ct)
                 .ConfigureAwait(false);
         }
-        else if (walk.Outcome == BackstopPassOutcome.HeldForMetadataServer)
-        {
-            WhisparrSyncLog.BackstopPassHeld(whisparr.Log, binding.BaseAddress.Host);
-        }
 
-        if (IsRefusal(walk.Outcome))
+        if (walk.Outcome == BackstopPassOutcome.HeldForMetadataServer)
+        {
+            WhisparrSyncLog.BackstopPassHeld(
+                whisparr.Log,
+                trail.Starts(walk.Outcome, binding.BaseAddress.Host)
+                    ? LogLevel.Information
+                    : LogLevel.Debug,
+                binding.BaseAddress.Host);
+        }
+        else if (IsRefusal(walk.Outcome))
         {
             WhisparrSyncLog.BackstopPassRefused(
                 whisparr.Log,
