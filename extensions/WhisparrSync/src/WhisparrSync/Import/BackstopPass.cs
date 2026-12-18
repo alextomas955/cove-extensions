@@ -353,16 +353,22 @@ internal sealed class BackstopPass(
     // Folded onto a record made here where the blob holds none. A blob with no record is one
     // nothing has been learnt about yet, and refusing the mark over that would leave every pass a
     // first connect, each writing a mark that the next one could not find.
+    //
+    // The mark never moves back. A connecting save sets it at the save, so the newest record of a
+    // history that predates the connection is older than it.
     private static WhisparrSyncOptions Marked(
         WhisparrSyncOptions stored,
         bool stillThere,
         DateTimeOffset? mark)
-        => mark is { } reached && stillThere
-            ? stored with
-            {
-                Connection = (stored.Connection ?? new WhisparrSyncConnection())
-                    with
-                { BackstopWatermarkUtc = reached },
-            }
-            : stored;
+    {
+        if (mark is not { } reached || !stillThere)
+        {
+            return stored;
+        }
+
+        var connection = stored.Connection ?? new WhisparrSyncConnection();
+        return connection.BackstopWatermarkUtc > reached
+            ? stored
+            : stored with { Connection = connection with { BackstopWatermarkUtc = reached } };
+    }
 }

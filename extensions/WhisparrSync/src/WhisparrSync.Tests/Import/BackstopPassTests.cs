@@ -88,12 +88,17 @@ public sealed class BackstopPassTests
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
     }
 
-    [Fact]
-    public async Task APassOverAnEmptyHistoryLeavesTheMarkWhereItWas()
+    // A connecting save sets the mark at the save, so history from before the connection is all
+    // older than it. Writing that history's newest date back would let the next pass take records
+    // from before Cove connected.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public async Task APassOverNoHistoryAfterTheMarkLeavesTheMarkWhereItWas(int olderRecords)
     {
-        var mark = Noon.AddMinutes(-30);
+        var mark = Noon.AddMinutes(30);
         using var pass = new Pass(mark);
-        pass.Answering(Page([]));
+        pass.Answering(Page(Descending(olderRecords)));
 
         await pass.RunAsync();
 
