@@ -121,7 +121,7 @@ interface MonitorRefusal {
 const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
   none: { sentence: null, leavesNothingToOffer: false },
   // Left open so the menu can state the sentence with its link to the settings tab. A hover title
-  // cannot hold the link, and the failed setup check already disables every row.
+  // cannot hold the link. The menu offers no rows, since none could be pressed.
   notConfigured: { sentence: NO_INSTANCE_CONNECTED, leavesNothingToOffer: false },
   // These three are stated against the entity and the source its answer named, by
   // describeMonitorRefusal, so the table holds no sentence for them.
@@ -350,7 +350,7 @@ export function monitorMenu(
   // One sentence, and the server's kind chooses it.
   const reason = refusal.sentence;
   const available = !refusal.leavesNothingToOffer;
-  if (!available) {
+  if (!available || view.refusal === "notConfigured") {
     return { available, reason, items: [] };
   }
 

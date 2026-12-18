@@ -100,6 +100,9 @@ The button has no visible label. Its accessible name says whether Whisparr has t
 whether it monitors it, and carries the reason when the button cannot be pressed. Hover the button
 to read the same text. In the menu, arrow keys move between items and Escape closes it.
 
+With no Whisparr instance connected, the button opens only that reason, with a link to the settings
+tab.
+
 A studio or performer added with **Add without monitoring** on the Missing tab looks not monitored,
 because Whisparr wants none of its scenes. Its name says _in Whisparr, not monitored_. Its menu
 offers to monitor it, **Add all missing**, **Reflect owned** and **Search all monitored**. It does
