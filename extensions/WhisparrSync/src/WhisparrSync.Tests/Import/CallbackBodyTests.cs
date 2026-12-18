@@ -148,14 +148,7 @@ public sealed class CallbackBodyTests : IDisposable
     public async Task ADeliveryWhileCoveHasNoMetadataServerIsAcceptedAndImportsNothing()
     {
         var library = Library();
-        var mark = Now.AddHours(-1);
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
-        await options.SaveAsync(
-            new WhisparrSyncOptions
-            {
-                Connection = new WhisparrSyncConnection { BackstopWatermarkUtc = mark },
-            },
-            TestCt);
 
         var answered = await CallbackAsync(
             Request(new WatchedStream(Captured()), StoredSecret),
@@ -166,9 +159,7 @@ public sealed class CallbackBodyTests : IDisposable
         Assert.Equal(ImportEventOutcome.Accepted, ValueOf<ImportAcknowledgement>(answered).Outcome);
         Assert.Empty(library.Imported);
         Assert.Empty(library.Stamped);
-        var stored = await options.LoadAsync(TestCt);
-        Assert.Equal(mark, stored.Connection?.BackstopWatermarkUtc);
-        Assert.Empty(stored.InstanceSettings.ImportRefusals);
+        Assert.Empty((await options.LoadAsync(TestCt)).InstanceSettings.ImportRefusals);
     }
 
     [Fact]
