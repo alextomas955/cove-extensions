@@ -37,7 +37,8 @@ const ENTITY_KINDS: readonly SelectableKind[] = ["studio", "performer"];
 // Typed over the wire union, so a kind added to the enum fails the build here.
 const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   none: null,
-  notConfigured: null,
+  notConfigured:
+    "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
   callerMayNotReachThisEntity: null,
   noIdentityInThisNamespace: null,
   severalIdentitiesInThisNamespace: null,
@@ -222,8 +223,6 @@ describe("one refusal, one sentence", () => {
   it("gives every kind the wire enum carries its own sentence, or none for a refusal that is not one", () => {
     const expected: Record<MonitorRefusalKind, string | null> = {
       ...EXPECTED_NOTICE,
-      notConfigured:
-        "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
       callerMayNotReachThisEntity: "Your account can't see this studio, so Cove left it alone.",
       noIdentityInThisNamespace:
         "Cove has no link for this studio from the source your Whisparr uses. Link it to that source in Cove first.",
@@ -280,7 +279,6 @@ describe("one refusal, one sentence", () => {
 
   it("empties the menu for a refusal that means the entity cannot be monitored here", () => {
     for (const kind of [
-      "notConfigured",
       "noIdentityInThisNamespace",
       "didNotReachWhisparr",
     ] as const satisfies readonly MonitorRefusalKind[]) {
@@ -308,6 +306,7 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
       "noAgreedRootForThisEntity",
       "noQualityProfile",
       "noRootFolder",
+      "notConfigured",
     ]);
   });
 

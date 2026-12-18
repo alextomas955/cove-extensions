@@ -585,6 +585,38 @@ test("a read answering that the instance declined states that in the menu only",
   expect(notice.parentElement).toBe(screen.getByRole("menu").parentElement);
 });
 
+test("with nothing connected the control opens a menu that links to the settings tab", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ present: null, refusal: "notConfigured" }));
+  render(
+    withQueryClient(
+      <WhisparrStudioActions studio={{ id: 1 }} />,
+      createSetupQueryClient(
+        setupFailing({
+          kind: "connection",
+          subject: null,
+          reason: "notConfigured",
+          agreement: null,
+        }),
+      ),
+    ),
+  );
+  await answered();
+
+  await user.click(control());
+
+  expect(screen.getByRole("status").textContent).toBe(
+    "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
+  );
+  expect(
+    screen
+      .getByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
+      .getAttribute("href"),
+  ).toBe("/settings/whisparr-sync");
+  const rows = within(screen.getByRole("menu")).getAllByRole<HTMLButtonElement>("menuitemradio");
+  expect(rows.map((row) => row.disabled)).toEqual([true, true]);
+});
+
 test("a read that did not reach Whisparr names no state, cannot be pressed and says why", async () => {
   readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
   render(studio(1));

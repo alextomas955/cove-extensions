@@ -120,7 +120,9 @@ interface MonitorRefusal {
  */
 const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
   none: { sentence: null, leavesNothingToOffer: false },
-  notConfigured: { sentence: NO_INSTANCE_CONNECTED, leavesNothingToOffer: true },
+  // Left open so the menu can state the sentence with its link to the settings tab. A hover title
+  // cannot hold the link, and the failed setup check already disables every row.
+  notConfigured: { sentence: NO_INSTANCE_CONNECTED, leavesNothingToOffer: false },
   // These three are stated against the entity and the source its answer named, by
   // describeMonitorRefusal, so the table holds no sentence for them.
   callerMayNotReachThisEntity: { sentence: null, leavesNothingToOffer: true },
