@@ -449,6 +449,26 @@ test("states nothing where the source answered no figure", async () => {
   expect(sentences()).toEqual([copy.countLine(1, 12, 12, false)]);
 });
 
+test("with nothing connected the tab says so once, in place of the cards", async () => {
+  tabOver(
+    missingPage({ refusal: "noInstanceConnected" }),
+    "allScenes",
+    "/studios/7",
+    setupFailing({ kind: "connection", subject: null, reason: "notConfigured", agreement: null }),
+  );
+
+  await screen.findByText(
+    (_content, element) =>
+      element?.tagName === "P" &&
+      element.textContent ===
+        "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
+  );
+  expect(screen.queryByRole("note")).toBeNull();
+  expect(
+    screen.getAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
+  ).toHaveLength(1);
+});
+
 test("a failed setup check is stated once on the tab, and every card verb carries it", async () => {
   const failing = setupFailing({
     kind: "rootFolders",
