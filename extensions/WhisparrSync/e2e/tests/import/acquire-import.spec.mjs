@@ -47,7 +47,7 @@ const DOWNLOAD_BUDGET_MS = 180_000;
 const IMPORT_BUDGET_MS = 300_000;
 
 // The library holds no file until the import, so the setup check cannot pass before the body runs.
-test.use({ instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
+test.use({ instanceMount: WHISPARR_DATA_MOUNT, setupReady: false, stashdbStub: true });
 
 test("a grab downloads through a real engine, imports, and reaches Cove on Whisparr's own word", async ({
   isolatedCove,

@@ -4,7 +4,8 @@
 // Whisparr runs here because a delivery names no root folder, and the extension reads the roots
 // from the instance that reported it.
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { CALLBACK_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { CALLBACK_ROUTE } from "../../lib/contract.mjs";
+import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import {
   callbackSecret,
   deliver,
@@ -19,7 +20,7 @@ import {
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
-test.use({ setupReady: false });
+test.use({ setupReady: false, stashdbStub: true });
 
 test(
   "a delivery is refused without the secret, and with it registers the file under the identity it named",
@@ -46,6 +47,8 @@ test(
 
     const held = await videoDetail(api, registered[0].id);
     expect(held.files.map((one) => one.path)).toEqual([file.covePath]);
-    expect(held.remoteIds).toEqual([{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId() }]);
+    expect(held.remoteIds).toEqual([
+      { endpoint: STASHDB_STUB_SERVER.endpoint, remoteId: deliveredRemoteId() },
+    ]);
   },
 );
