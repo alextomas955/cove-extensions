@@ -1,11 +1,11 @@
-// The backstop reads Whisparr's history for imports no delivery reported. Its first pass records
-// where that history ends and imports nothing, because taking the whole past would be a bulk replay.
-// Every later pass imports what is at or after that mark.
+// The backstop reads Whisparr's history for imports no delivery reported. Connecting sets where it
+// starts, so history from before the connection is never taken, and every pass imports what is at
+// or after its mark.
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import {
   armBackstop,
   instanceSettings,
@@ -30,57 +30,58 @@ const IMPORT_BUDGET_MS = 240_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // The backstop sends Whisparr nothing the setup check gates, and the library has to start empty.
-test.use({ setupReady: false });
+// Cove imports only once it has a metadata server for the instance's source.
+test.use({ setupReady: false, stashdbStub: true });
 
-test("the first pass records where history ends and imports nothing, and a later pass imports both files of a scene as one item", async ({
+test("history from before the connection is never imported, and a pass imports both later files of a scene as one item", async ({
   isolatedCove,
   connected,
 }) => {
   const { api, instance, whisparr } = connected;
 
-  await whisparr.seedHistory({ count: SEEDED_ROWS });
+  // Dated an hour back, before the connecting save the fixture made.
+  await whisparr.seedHistory({ count: SEEDED_ROWS, minutesAgo: 70 });
   const importedEventType = historyEventTypeId(whisparr);
 
-  // A file the first pass could import, so that it imports nothing is a claim a defect can break.
+  // A file a pass could import, so that none does is a claim a defect can break.
   const past = await placeForDelivery(isolatedCove);
   await whisparr.seedHistory({
     count: 1,
     eventTypes: [importedEventType],
     data: [{ importedPath: past.reportedPath }],
+    minutesAgo: 60,
     expectedTotal: SEEDED_ROWS + 1,
   });
 
   const configured = await storedOptions(api);
   expect(
-    storedConnection(configured)?.BackstopWatermarkUtc ?? null,
-    "a mark was stored before any pass had run",
-  ).toBeNull();
+    Date.parse(storedConnection(configured)?.BackstopWatermarkUtc ?? ""),
+    "connecting did not set the mark after the history it found",
+  ).toBeGreaterThan(Date.now() - 30 * 60_000);
   expect(await videosIn(api), "Cove already held a video").toEqual([]);
   const before = await instanceState(instance);
 
-  await armBackstop(api, configured, "the first backstop pass to record where history ends");
-  expect(await videosIn(api), "the first pass imported a file from the past").toEqual([]);
+  await armBackstop(api, configured);
 
-  // One row of one kind, because the seeder spaces rows apart and only the newest is sure to be
-  // after the mark.
-  const later = await placeForDelivery(isolatedCove);
-  await whisparr.seedHistory({
-    count: 1,
-    eventTypes: [importedEventType],
-    data: [{ importedPath: later.reportedPath }],
-    expectedTotal: SEEDED_ROWS + 2,
-  });
+  // Two files of the instance's one scene, each recorded after the connection.
+  const later = [await placeForDelivery(isolatedCove), await placeForDelivery(isolatedCove)];
+  for (const [index, file] of later.entries()) {
+    await whisparr.seedHistory({
+      count: 1,
+      eventTypes: [importedEventType],
+      data: [{ importedPath: file.reportedPath }],
+      expectedTotal: SEEDED_ROWS + 2 + index,
+    });
+  }
 
-  // The record on the mark is read again by design, so the past file arrives on this pass too. Both
-  // records name the instance's one scene.
-  const expected = [past.covePath, later.covePath].sort();
+  const expected = later.map((file) => file.covePath).sort();
   await pollUntil(
     () => videoPathsIn(api),
     (paths) => expected.every((path) => paths.includes(path)),
     {
       timeoutMs: IMPORT_BUDGET_MS,
       intervalMs: 2_000,
-      label: "Cove to hold the file on the mark and the file after it",
+      label: "Cove to hold both files recorded after the connection",
     },
   ).catch(async (cause) => {
     const recorded = await readOptions(api);
@@ -102,13 +103,16 @@ test("the first pass records where history ends and imports nothing, and a later
   const videos = await videosIn(api);
   expect(videos, "the backstop did not join both files into one item").toHaveLength(1);
   const held = await videoDetail(api, videos[0].id);
-  expect(held.files.map((file) => file.path).sort()).toEqual(expected);
+  expect(
+    held.files.map((file) => file.path).sort(),
+    "a pass imported the file recorded before the connection",
+  ).toEqual(expected);
   expect(held.remoteIds).toEqual([
-    { endpoint: STASHDB_ENDPOINT, remoteId: await declaredSceneIdentifier(instance) },
+    { endpoint: STASHDB_STUB_SERVER.endpoint, remoteId: await declaredSceneIdentifier(instance) },
   ]);
 
   expect(await instanceState(instance), "the backstop changed the instance").toEqual({
     notifications: before.notifications,
-    historyRecords: SEEDED_ROWS + 2,
+    historyRecords: SEEDED_ROWS + 3,
   });
 });

@@ -48,12 +48,15 @@ const READ_BACK_TIMEOUT_MS = 30_000;
  * the seeder declares. The rows descend a minute apart, so a caller that needs a row of one kind to
  * be the newest names that kind alone.
  *
+ * `minutesAgo` dates the newest row that many minutes before now, for a row older than something
+ * the test did first. Without it the newest row is dated now.
+ *
  * `expectedTotal` is what the read-back waits for the instance to report, and defaults to `count`. A
  * second seed against an instance that already has a past must pass the running total.
  *
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
  *          count?: number, data?: (Record<string,string>|null)[], eventTypes?: number[],
- *          expectedTotal?: number}} options
+ *          minutesAgo?: number, expectedTotal?: number}} options
  */
 export async function seedHistory({
   container,
@@ -61,11 +64,12 @@ export async function seedHistory({
   count = DEFAULT_HISTORY_ROWS,
   data,
   eventTypes,
+  minutesAgo,
   expectedTotal = count,
 }) {
   await container.copyFilesToContainer([{ source: SEEDER_SOURCE, target: SEEDER_TARGET }]);
   await container.exec(["chown", APP_USER, SEEDER_TARGET], { user: "root" });
-  const written = await runSeeder(container, count, data, eventTypes);
+  const written = await runSeeder(container, count, data, eventTypes, minutesAgo);
 
   const {
     settled,
@@ -228,7 +232,7 @@ async function firstQualityProfileId(api) {
   return value;
 }
 
-async function runSeeder(container, count, data, eventTypes) {
+async function runSeeder(container, count, data, eventTypes, minutesAgo) {
   const result = await container.exec(
     [
       "python3",
@@ -237,6 +241,7 @@ async function runSeeder(container, count, data, eventTypes) {
       String(count),
       ...(data ? ["--data", JSON.stringify(data)] : []),
       ...(eventTypes ? ["--event-types", JSON.stringify(eventTypes)] : []),
+      ...(minutesAgo ? ["--minutes-ago", String(minutesAgo)] : []),
     ],
     { user: APP_USER },
   );
