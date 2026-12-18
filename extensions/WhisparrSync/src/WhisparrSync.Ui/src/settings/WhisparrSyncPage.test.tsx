@@ -159,7 +159,7 @@ async function connect() {
   await user.click(screen.getByRole("button", { name: "Connect" }));
 }
 
-test("a first run asks for the connection alone, and Connect stores the pair Whisparr answered", async () => {
+test("a first run asks for the connection in the first of three steps, and Connect stores the pair Whisparr answered", async () => {
   const answer = Promise.withResolvers<Response>();
   onRoute("POST", "connection/test", () => answer.promise);
   onRoute("PUT", "settings", () => {
@@ -169,6 +169,11 @@ test("a first run asks for the connection alone, and Connect stores the pair Whi
 
   await connect();
 
+  expect(screen.getByRole("heading", { name: "3 steps left" })).toBeDefined();
+  const current = screen.getByRole("listitem", { current: "step" });
+  expect(within(current).getByRole("heading", { name: "Connect to Whisparr" })).toBeDefined();
+  expect(within(current).getByLabelText("Whisparr address")).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Register the import webhook" })).toBeDefined();
   expect(screen.queryByText("Key is set")).toBeNull();
   // An edit made while the pair is tested would be lost to the save that follows.
   expect(screen.getByLabelText("Whisparr address").matches(":disabled")).toBe(true);
@@ -234,16 +239,19 @@ test("settings that could not be read draw no form over them", async () => {
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
-test("a missing webhook is registered from the check that reports it", async () => {
+test("a missing webhook is registered from the step that asks for it", async () => {
   answerSetup(
     setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
   );
   await openPage();
 
-  await screen.findByText("1 setup check failed");
-  const [failed] = screen.getAllByRole("listitem");
-  expect(within(failed).getByText("Import webhook")).toBeDefined();
-  expect(within(failed).getByRole("button", { name: "Register in Whisparr" })).toBeDefined();
+  await screen.findByRole("heading", { name: "2 steps left" });
+  const current = screen.getByRole("listitem", { current: "step" });
+  expect(
+    within(current).getByRole("heading", { name: "Register the import webhook" }),
+  ).toBeDefined();
+  expect(within(current).getByRole("button", { name: "Register in Whisparr" })).toBeDefined();
+  expect(screen.getAllByRole("button", { name: "Register in Whisparr" })).toHaveLength(1);
   expect(screen.queryByText("Webhook details")).toBeNull();
 });
 
@@ -264,7 +272,7 @@ test("a folder whose path a root folder check asks for is listed once, with that
   } satisfies FolderAgreementView);
   await openPage();
 
-  await screen.findByText("1 setup check failed");
+  await screen.findByRole("heading", { name: "1 step left" });
   const [asked, settled] = await screen.findAllByText("Where Whisparr holds your folders");
   const block = (heading: HTMLElement) => heading.closest("section")?.textContent ?? "";
   expect(block(asked)).toContain("/other");

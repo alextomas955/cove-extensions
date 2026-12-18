@@ -485,31 +485,28 @@ export function lastReachableSentence(when: string): string {
 /** The link to the page in Whisparr that holds the setting a check names. */
 export const OPEN_WHISPARR_SETTINGS = "Open this setting in Whisparr";
 
-/** The page while no connection is stored. */
-export const FIRST_RUN_TITLE = "Connect Cove to Whisparr";
+/** Heads the setup card until the setup is ready. */
+export function setupStepsLeftTitle(count: number): string {
+  return count === 1 ? "1 step left" : `${String(count)} steps left`;
+}
 
-/** What the reader needs before they start. */
-export const FIRST_RUN_DESCRIPTION =
-  "You need a running Whisparr v5 and its API key. Setting up downloads nothing.";
+/** The first setup step. */
+export const SETUP_STEP_CONNECT = "Connect to Whisparr";
 
-/** The first step, and the control that takes it. */
-export const FIRST_RUN_CONNECT = "Connect";
+/** The control that takes the first step while no connection is stored. */
+export const SETUP_CONNECT = "Connect";
 
-/** What the control does. */
-export const FIRST_RUN_CONNECT_HELPER = "Cove tests the address and key, then saves them.";
+/** What Connect does. */
+export const SETUP_CONNECT_HELPER = "Cove tests the address and key, then saves them.";
 
-/** The second step, which the page offers once the connection is stored. */
-export const FIRST_RUN_WEBHOOK_TITLE = "Register the import webhook";
+/** The second setup step. */
+export const SETUP_STEP_WEBHOOK = "Register the import webhook";
 
-/** What the second step asks for and what it gives. */
-export const FIRST_RUN_WEBHOOK =
-  "Select one button. Whisparr then tells Cove each time it finishes an import.";
+/** The third setup step. */
+export const SETUP_STEP_CHECKS = "Check folders and Whisparr settings";
 
-/** The third step. */
-export const FIRST_RUN_CHECKS_TITLE = "Check folders and Whisparr settings";
-
-/** What the third step asks for. */
-export const FIRST_RUN_CHECKS = "Cove runs these checks itself and lists what you need to change.";
+/** Read out on a done step in place of its number. */
+export const SETUP_STEP_DONE = "Done";
 
 /** What the bar at the foot of the settings page heads its summary of the edits with. */
 export const UNSAVED_CHANGES = "Unsaved changes";

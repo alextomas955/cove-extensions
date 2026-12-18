@@ -8,38 +8,34 @@ Every Whisparr Sync setting, grouped by the section it appears in on the **Whisp
 tab (Settings → Extensions → Whisparr Sync), in the order the page shows them. Defaults are what a
 fresh install uses.
 
-## Before a connection is stored
-
-On a fresh install the tab shows one section, **Connect Cove to Whisparr**. Enter the
-[address and the API key](#fields), then select **Connect**. Cove tests the pair and stores it only
-when Whisparr accepts it. The rest of the tab then appears. Connecting downloads nothing.
-
-The tab shows this section again whenever no address or no key is stored, for example after you clear
-the stored key.
-
 ## Setup check
 
-The section at the top of the tab. Cove checks your Whisparr and your library folders, and the title
-gives the result:
+The section at the top of the tab. Until Whisparr Sync is set up, it shows three numbered steps, and
+its title counts the steps left, such as **2 steps left**:
 
-- **Whisparr Sync is set up**: no check failed. The line below names your Whisparr's version and
-  address, and says when Whisparr reports no issues.
-- **1 setup check failed**, or how many did: each one is listed, marked **Failed**, with what is wrong
-  and what to change.
+1. **Connect to Whisparr**: enter the [address and the API key](#fields), then select **Connect**.
+   Cove tests the pair and stores it only when Whisparr accepts it. Connecting downloads nothing.
+2. **Register the import webhook**: select **Register in Whisparr**. The step holds the
+   [callback address](#imports-from-whisparr).
+3. **Check folders and Whisparr settings**: the step lists each check that fails or warns, with what
+   to change. Where a check asks for the path Whisparr uses for a library folder, the
+   [path field](#where-whisparr-holds-your-folders) is in the step too.
 
-A check marked **Warning** names a setting you may want to change, and blocks nothing. Where the
-setting is in Whisparr, **Open this setting in Whisparr** opens its page in a new tab. The checks that
-passed are behind the line that counts them, such as **8 checks passed**. Select that line to list
-them.
+A done step shows a tick. The current step holds its controls and **Check again**. A step after the
+current one waits for it, even when its own checks pass. Until a connection is stored, the tab shows
+only this section, for example on a fresh install or after you clear the stored key.
 
-Two repairs are made in the section itself:
+When every check passes, or only warns, the steps go away and the section is titled **Whisparr Sync
+is set up**. The line below names your Whisparr's version and address, and says when Whisparr
+reports no issues. A check marked **Warning** names a setting you may want to change, and blocks
+nothing. The checks that passed are behind the line that counts them, such as **8 checks passed**.
+Select that line to list them.
 
-- When the import webhook is missing, its check holds the [callback address](#imports-from-whisparr)
-  and **Register in Whisparr**.
-- When Cove needs to know the path Whisparr uses for a library folder, the
-  [path field](#where-whisparr-holds-your-folders) is below the checks.
+If a check fails later, for example because Whisparr rejects the key, the steps come back with the
+passing steps marked done. Where the setting is in Whisparr, **Open this setting in Whisparr** opens
+its page in a new tab.
 
-**While a check fails, every action that changes Whisparr is unavailable.** This includes
+**Until setup is done, every action that changes Whisparr is unavailable.** This includes
 monitoring, **Reflect owned**, **Search all monitored**, **Add all missing**, the scene tab and
 Missing tab controls, the selection bar rows and **Sync library to Whisparr**. Each one states the
 first check that failed. Outside this tab, the path Settings → Extensions → Whisparr Sync in that
@@ -58,8 +54,8 @@ select **Test connection**.
 ### The checks
 
 The checks run in this order. A check that needs an earlier check to pass does not run until that
-check passes, and the section says how many did not run. When the connection check fails, no other
-check runs, and the section says when Whisparr last answered a connection test.
+check passes. When the connection check fails, no other check runs, and the first step says when
+Whisparr last answered a connection test.
 
 | Check                                            | Passes when                                                                                                    |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -158,13 +154,13 @@ This section appears only when there is a folder to list. Whisparr reaches your 
 paths, and the section lists each Cove library folder whose Whisparr path Cove could not work out,
 plus each one you set yourself. Each row pairs the library folder with the path Whisparr reaches it
 at, or _no path yet_. While a **Root folder** check asks for a path, the rows that need one are in the
-setup check at the top of the tab instead.
+third setup step at the top of the tab instead.
 
 Each row starts with one of three labels. **Settled** means the path works and there is nothing to
 do. **Needs a path** means Cove could not work the path out and a path you type would settle it.
 **Needs a scanned video** means Cove has scanned no video in the folder yet, so it has nothing to
 check a path with, and no path you type would change that. Put one video in the folder, scan the
-library, then select **Check again** at the top of the tab.
+library, then select **Check again**.
 
 | Control            | What it does                                                                                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -224,7 +220,7 @@ Whether Whisparr's imports reach Cove, and what a file that replaces another doe
 ### Webhook details
 
 The address Whisparr calls when it finishes an import. While the webhook is missing, these controls
-are in the setup check at the top of the tab. After that they are behind **Webhook details**.
+are in the second setup step at the top of the tab. After that they are behind **Webhook details**.
 
 | Setting          | What it does                          | Default                                             | Valid values                                                                                                                                        |
 | ---------------- | ------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -263,7 +259,7 @@ updates that connection rather than adding a second.
 | The page says                                              | What it means                                                                                                     |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Cove has not checked this instance for its callback yet.   | Nothing has asked this instance. Not the same as absent.                                                          |
-| Whisparr does not have Cove's import webhook.              | Cove looked, and Whisparr holds no callback to Cove. Register it in the setup check at the top of the tab.        |
+| Whisparr does not have Cove's import webhook.              | Cove looked, and Whisparr holds no callback to Cove. Register it in the second setup step at the top of the tab.  |
 | Registered, but no import has reached Cove through it yet. | The registration is there. No import has arrived through it, which is what a wrong callback address looks like.   |
 | Registered. Last import: 10 min ago.                       | The last import arrived that long ago. Whisparr's **Test** of the connection is not an import and does not count. |
 

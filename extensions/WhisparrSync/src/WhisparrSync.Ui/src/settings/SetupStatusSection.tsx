@@ -1,9 +1,8 @@
 /**
- * Whether Whisparr Sync is set up, and what to change where it is not. Cove changes nothing in
- * Whisparr while a check fails, so this card comes first.
- *
- * A check that failed or warns is listed with its repair. A check that passed sits behind a
- * disclosure.
+ * The setup card. Until the setup is ready it shows three numbered steps, each done, current or
+ * upcoming, and holds the controls of the current one. Once ready it names the connected Whisparr
+ * and lists any check that warns. Cove changes nothing in Whisparr until then, so this card comes
+ * first.
  */
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +11,7 @@ import { SectionCard, Spinner, StatusPill, StatusText } from "@cove-extensions/u
 import {
   whisparrSyncGetWhisparrHealthOptions,
   type SetupCheckItem,
+  type SetupCheckKind,
   type WhisparrSyncSettingsView,
 } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
@@ -25,82 +25,148 @@ import {
   SETUP_CHECK_NAME,
   SETUP_COULD_NOT_BE_READ,
   SETUP_IS_BEING_CHECKED,
-  SETUP_NOTHING_CHANGES_YET,
   SETUP_READY,
-  SETUP_STATE_LABEL,
   SETUP_TITLE,
-  setupChecksFailedTitle,
-  setupChecksNotRunSentence,
+  SETUP_WARNING,
   setupPassedChecks,
 } from "../common/ui/copy";
+import { ConnectionFields, TestResult, type ConnectionFieldsProps } from "./ConnectionFields";
 import {
   connectedInstanceSentence,
   HEALTH_NO_ISSUES,
   lastReachableSentence,
   OPEN_WHISPARR_SETTINGS,
+  SETUP_CONNECT,
+  SETUP_CONNECT_HELPER,
+  SETUP_STEP_CHECKS,
+  SETUP_STEP_CONNECT,
+  SETUP_STEP_DONE,
+  SETUP_STEP_WEBHOOK,
+  settingsSaveFailedSentence,
+  setupStepsLeftTitle,
 } from "./settingsCopy";
+import { testUnavailability, type TransientTest } from "./connectLogic";
 import { describeInstant } from "./relativeTimeLogic";
-import { sentenceFor, whisparrSettingsHref } from "./setupStatusLogic";
+import {
+  sentenceFor,
+  setupSteps,
+  whisparrSettingsHref,
+  type SetupSteps,
+  type StepState,
+} from "./setupStatusLogic";
 import type { UseSetupCheck } from "./useSetupCheck";
+import type { SaveState } from "./useSettingsDraft";
 
-export interface SetupStatusSectionProps {
+export interface ConnectFormProps extends ConnectionFieldsProps {
+  test: TransientTest;
+  save: SaveState;
+  onConnect: () => void;
+}
+
+export interface CheckedSetupProps {
   setup: UseSetupCheck;
   settings: WhisparrSyncSettingsView;
   /** The instant the last test's age is measured from. */
   now: number;
-  /** Drawn under the webhook check while that check asks for a registration, or null. */
+  /** Drawn in the webhook step while it is current, or null. */
   webhookForm: ReactNode;
-  /** Drawn under the checks while a root folder check asks for a path, or null. */
+  /** Drawn in the checks step while a root folder check asks for a path, or null. */
   folderPrompts: ReactNode;
 }
 
-export function SetupStatusSection({
+/** `connect` while no connection is stored, so the first step holds the connection form. */
+export type SetupStatusSectionProps = { connect: ConnectFormProps } | CheckedSetupProps;
+
+export function SetupStatusSection(props: Readonly<SetupStatusSectionProps>) {
+  if ("connect" in props) {
+    const steps = setupSteps([]);
+    return (
+      <SectionCard title={setupStepsLeftTitle(steps.left)}>
+        <Steps steps={steps} connect={<ConnectForm {...props.connect} />} />
+      </SectionCard>
+    );
+  }
+  return <CheckedSetup {...props} />;
+}
+
+function CheckedSetup({
   setup,
   settings,
   now,
   webhookForm,
   folderPrompts,
-}: Readonly<SetupStatusSectionProps>) {
+}: Readonly<CheckedSetupProps>) {
   const health = useQuery(whisparrSyncGetWhisparrHealthOptions());
   const { view } = setup;
-  const noHealthIssues = health.data?.outcome === "read" && health.data.messages.length === 0;
-  const heading = headingFor(setup, settings, noHealthIssues);
+  const items = view?.items ?? [];
+  const steps = setupSteps(items);
+  const checkAgain = <CheckAgain setup={setup} />;
+  const reasonOf = (kind: SetupCheckKind) => {
+    const item = items.find((candidate) => candidate.kind === kind);
+    return item === undefined ? null : <Reason item={item} settings={settings} />;
+  };
+
+  let title = SETUP_TITLE;
+  let description: string | undefined;
+  if (view?.ready === true) {
+    const noHealthIssues = health.data?.outcome === "read" && health.data.messages.length === 0;
+    const connected = connectedInstanceSentence(
+      settings.connection.recordedVersion,
+      settings.connection.address,
+    );
+    title = SETUP_READY;
+    description = noHealthIssues ? `${connected} ${HEALTH_NO_ISSUES}` : connected;
+  } else if (view !== null) {
+    title = setupStepsLeftTitle(steps.left);
+  }
 
   return (
     <SectionCard
-      title={heading.title}
-      description={heading.description}
+      title={title}
+      description={description}
       badge={
-        view === null ? undefined : (
-          <span className={view.ready ? "text-green-400" : "text-red-400"}>
-            <StateGlyph iconKey={view.ready ? "check" : "circleAlert"} className="h-5 w-5" />
+        view?.ready === true ? (
+          <span className="text-green-400">
+            <StateGlyph iconKey="check" className="h-5 w-5" />
           </span>
-        )
+        ) : undefined
       }
-      headerRight={
-        <div className="flex items-center gap-3" aria-busy={setup.checking}>
-          {setup.checking ? <Spinner /> : null}
-          <DisabledControl
-            name={SETUP_CHECK_AGAIN}
-            variant="ghost"
-            reason={setup.checking ? SETUP_IS_BEING_CHECKED : null}
-            onClick={setup.checkAgain}
-          />
-        </div>
-      }
+      // While steps show, Check again sits in the current step.
+      headerRight={view !== null && !view.ready ? undefined : checkAgain}
     >
       <AsyncRegion
         state={deriveAsyncRegionState(setup.read)}
         reading={<StatusText kind="muted">{SETUP_IS_BEING_CHECKED}</StatusText>}
         outageNotice={<StatusText kind="error">{READ_IS_STALE}</StatusText>}
         content={
-          <Checks
-            items={view?.items ?? []}
-            settings={settings}
-            now={now}
-            webhookForm={webhookForm}
-            folderPrompts={folderPrompts}
-          />
+          view?.ready === true ? (
+            <ReadyChecks items={items} settings={settings} />
+          ) : (
+            <Steps
+              steps={steps}
+              connect={
+                <>
+                  {reasonOf("connection")}
+                  <LastReachable settings={settings} now={now} />
+                  {checkAgain}
+                </>
+              }
+              webhook={
+                <>
+                  {reasonOf("callback")}
+                  {webhookForm}
+                  {checkAgain}
+                </>
+              }
+              checks={
+                <>
+                  <CheckList items={steps.outstanding} settings={settings} />
+                  {folderPrompts}
+                  {checkAgain}
+                </>
+              }
+            />
+          )
         }
         // Unreachable: every answer carries the checks. Given the failed node so that reaching it
         // states something.
@@ -117,59 +183,124 @@ export function SetupStatusSection({
   );
 }
 
-function headingFor(
-  { view }: UseSetupCheck,
-  { connection }: WhisparrSyncSettingsView,
-  noHealthIssues: boolean,
-): { title: string; description?: string } {
-  if (view === null) return { title: SETUP_TITLE };
-  if (!view.ready) {
-    return {
-      title: setupChecksFailedTitle(view.items.filter((item) => item.state === "failed").length),
-      description: SETUP_NOTHING_CHANGES_YET,
-    };
-  }
-  const connected = connectedInstanceSentence(connection.recordedVersion, connection.address);
-  return {
-    title: SETUP_READY,
-    description: noHealthIssues ? `${connected} ${HEALTH_NO_ISSUES}` : connected,
-  };
+const STEPS = [
+  { key: "connect", title: SETUP_STEP_CONNECT },
+  { key: "webhook", title: SETUP_STEP_WEBHOOK },
+  { key: "checks", title: SETUP_STEP_CHECKS },
+] as const;
+
+/** The steps in order. Only the current step draws its body. */
+function Steps({
+  steps,
+  ...bodies
+}: Readonly<{ steps: SetupSteps; connect?: ReactNode; webhook?: ReactNode; checks?: ReactNode }>) {
+  return (
+    <ol className="list-none space-y-1">
+      {STEPS.map(({ key, title }, index) => (
+        <Step key={key} number={index + 1} title={title} state={steps[key]}>
+          {steps[key] === "current" ? bodies[key] : null}
+        </Step>
+      ))}
+    </ol>
+  );
 }
 
-function Checks({
-  items,
-  settings,
-  now,
-  webhookForm,
-  folderPrompts,
-}: Readonly<Omit<SetupStatusSectionProps, "setup"> & { items: readonly SetupCheckItem[] }>) {
-  const outstanding = items.flatMap((item) =>
-    item.state === "failed" || item.state === "warning" ? [{ item, state: item.state }] : [],
+const MARKER_CLASS: Record<StepState, string> = {
+  done: "bg-green-600 text-white",
+  current: "bg-accent text-white",
+  upcoming: "border border-border bg-card text-muted",
+};
+
+const TITLE_CLASS: Record<StepState, string> = {
+  done: "text-secondary",
+  current: "font-semibold text-foreground",
+  upcoming: "text-muted",
+};
+
+function Step({
+  number,
+  title,
+  state,
+  children,
+}: Readonly<{ number: number; title: string; state: StepState; children: ReactNode }>) {
+  const current = state === "current";
+  return (
+    <li
+      aria-current={current ? "step" : undefined}
+      className={`flex items-start gap-3 rounded-xl px-3 ${
+        current ? "border border-border bg-card py-3" : "py-1"
+      }`}
+    >
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${MARKER_CLASS[state]}`}
+      >
+        {state === "done" ? (
+          <>
+            <StateGlyph iconKey="check" />
+            <span className="sr-only">{SETUP_STEP_DONE}</span>
+          </>
+        ) : (
+          number
+        )}
+      </span>
+      <div className="min-w-0 flex-1 space-y-3">
+        <h4 className={`text-sm leading-7 ${TITLE_CLASS[state]}`}>{title}</h4>
+        {children}
+      </div>
+    </li>
   );
-  const passed = items.filter((item) => item.state === "passed");
-  const notRun = items.filter((item) => item.state === "notRun").length;
+}
+
+function ConnectForm({ test, save, onConnect, ...fields }: Readonly<ConnectFormProps>) {
+  const connecting = test.phase === "running" || save.status === "saving";
+  const reason = testUnavailability({
+    running: connecting,
+    address: fields.draft.address,
+    apiKey: fields.draft.apiKey,
+    testsStored: false,
+  });
 
   return (
     <>
-      {outstanding.length === 0 ? null : (
-        <ul className="list-none space-y-2">
-          {outstanding.map(({ item, state }) => (
-            <Outstanding key={keyOf(item)} item={item} state={state} settings={settings}>
-              {item.kind === "connection" ? <LastReachable settings={settings} now={now} /> : null}
-              {item.reason === "notRegistered" ? webhookForm : null}
-            </Outstanding>
-          ))}
-        </ul>
-      )}
+      <p className="text-sm text-secondary">{SETUP_CONNECT_HELPER}</p>
+      {/* What is stored is the pair the test ran with, so an edit made meanwhile would be lost. */}
+      <fieldset disabled={connecting} className="min-w-0 space-y-4">
+        <ConnectionFields {...fields} />
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
+        <DisabledControl name={SETUP_CONNECT} reason={reason} onClick={onConnect} />
+        {connecting ? <Spinner /> : null}
+        <TestResult test={test} />
+        {save.status === "failed" ? (
+          <StatusText kind="error">{settingsSaveFailedSentence(save.message)}</StatusText>
+        ) : null}
+      </div>
+    </>
+  );
+}
 
-      {folderPrompts}
+function CheckAgain({ setup }: Readonly<{ setup: UseSetupCheck }>) {
+  return (
+    <div className="flex items-center gap-3" aria-busy={setup.checking}>
+      <DisabledControl
+        name={SETUP_CHECK_AGAIN}
+        variant="ghost"
+        reason={setup.checking ? SETUP_IS_BEING_CHECKED : null}
+        onClick={setup.checkAgain}
+      />
+      {setup.checking ? <Spinner /> : null}
+    </div>
+  );
+}
 
-      {notRun === 0 ? null : (
-        <div>
-          <StatusText kind="muted">{setupChecksNotRunSentence(notRun)}</StatusText>
-        </div>
-      )}
-
+function ReadyChecks({
+  items,
+  settings,
+}: Readonly<{ items: readonly SetupCheckItem[]; settings: WhisparrSyncSettingsView }>) {
+  const passed = items.filter((item) => item.state === "passed");
+  return (
+    <>
+      <CheckList items={items.filter((item) => item.state === "warning")} settings={settings} />
       {passed.length === 0 ? null : (
         <details>
           <summary className="cursor-pointer text-sm text-accent">
@@ -195,45 +326,53 @@ function Checks({
 // A check can hold one row per folder, so its kind alone does not key a row.
 const keyOf = (item: SetupCheckItem) => `${item.kind}:${item.subject ?? ""}`;
 
-function Outstanding({
-  item,
-  state,
+/** One row per check: its name and what to change. */
+function CheckList({
+  items,
   settings,
-  children,
-}: Readonly<{
-  item: SetupCheckItem;
-  state: keyof typeof SETUP_STATE_LABEL;
-  settings: WhisparrSyncSettingsView;
-  children: ReactNode;
-}>) {
-  const href = whisparrSettingsHref(item.reason, settings.webAddress, settings.connection.address);
+}: Readonly<{ items: readonly SetupCheckItem[]; settings: WhisparrSyncSettingsView }>) {
+  return items.length === 0 ? null : (
+    <ul className="list-none space-y-3">
+      {items.map((item) => (
+        <li key={keyOf(item)} className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {item.state === "warning" ? (
+              <StatusPill variant="amber" shape="tag" icon={<StateGlyph iconKey="circleAlert" />}>
+                {SETUP_WARNING}
+              </StatusPill>
+            ) : null}
+            <span className="text-sm font-semibold text-foreground">
+              {SETUP_CHECK_NAME[item.kind]}
+            </span>
+            <Subject item={item} />
+          </div>
+          <Reason item={item} settings={settings} />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
+/** What to change, with a link to the Whisparr page that holds the setting where there is one. */
+function Reason({
+  item,
+  settings,
+}: Readonly<{ item: SetupCheckItem; settings: WhisparrSyncSettingsView }>) {
+  const sentence = sentenceFor(item);
+  if (sentence === null) return null;
+  const href = whisparrSettingsHref(item.reason, settings.webAddress, settings.connection.address);
   return (
-    <li className="space-y-2 rounded-xl border border-border bg-card px-4 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusPill
-          variant={state === "failed" ? "red" : "amber"}
-          shape="tag"
-          icon={<StateGlyph iconKey="circleAlert" />}
-        >
-          {SETUP_STATE_LABEL[state]}
-        </StatusPill>
-        <span className="text-sm font-semibold text-foreground">{SETUP_CHECK_NAME[item.kind]}</span>
-        <Subject item={item} />
-      </div>
-      <p className="text-sm text-secondary">{sentenceFor(item)}</p>
+    <p className="text-sm text-secondary">
+      {sentence}
       {href === null ? null : (
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          className="text-sm text-accent hover:underline"
-        >
-          {OPEN_WHISPARR_SETTINGS}
-        </a>
+        <>
+          {" "}
+          <a href={href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+            {OPEN_WHISPARR_SETTINGS}
+          </a>
+        </>
       )}
-      {children}
-    </li>
+    </p>
   );
 }
 
@@ -243,11 +382,7 @@ function LastReachable({
 }: Readonly<{ settings: WhisparrSyncSettingsView; now: number }>) {
   const { lastReachableAtUtc } = settings.connection;
   const when = lastReachableAtUtc === null ? null : describeInstant(lastReachableAtUtc, now);
-  return when === null ? null : (
-    <div>
-      <StatusText kind="muted">{lastReachableSentence(when)}</StatusText>
-    </div>
-  );
+  return when === null ? null : <p className="text-sm text-muted">{lastReachableSentence(when)}</p>;
 }
 
 function Subject({ item }: Readonly<{ item: SetupCheckItem }>) {

@@ -34,29 +34,31 @@ Whisparr Sync then appears under **Extensions** in the settings menu.
    ![The Connect Cove to Whisparr section, with the address and API key fields, the Connect button and the two steps that follow.](./img/connection.jpg)
 
 4. Select **Connect**. Cove tests the address and key, saves them, and shows the rest of the page.
+   The first of the three setup steps at the top of the page is now marked done.
 
 If the page does not change, it says why beside **Connect**. See
 [Test connection fails](./troubleshooting#test-connection-fails).
 
 ## 3. Add the import webhook
 
-At the top of the page, in the **Import webhook** check, select **Register in Whisparr**.
+At the top of the page, step 2, **Register the import webhook**, is now the current step. Select
+**Register in Whisparr**.
 
 ![The setup check with the Import webhook check failed, holding the callback address and the Register in Whisparr button. The secret is blurred.](./img/import-webhook.jpg)
 
-The check leaves the list. Whisparr now tells Cove each time it imports a file.
+The step is marked done. Whisparr now tells Cove each time it imports a file.
 
 ## 4. Pass the setup checks
 
-1. At the top of the page, read each check marked **Failed**.
-2. Make the change the check names.
+1. At the top of the page, step 3, **Check folders and Whisparr settings**, lists each check left.
+2. Make the change each check names.
 3. Select **Check again**.
 
 ![The setup check titled Whisparr Sync is set up, naming the connected Whisparr, with the passed checks listed.](./img/setup-checks.jpg)
 
-When no check fails, the section is titled **Whisparr Sync is set up**. A check marked **Warning**
-blocks nothing. Until every check passes, Whisparr Sync changes nothing in Whisparr
-except the webhook registration in step 3, which is how the webhook check passes.
+When no check fails, the steps go away and the section is titled **Whisparr Sync is set up**. A
+check marked **Warning** blocks nothing. Until every check passes, Whisparr Sync changes nothing in
+Whisparr except the webhook registration in step 3, which is how the webhook check passes.
 [A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
 ## 5. Add your library to Whisparr
