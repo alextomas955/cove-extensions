@@ -274,7 +274,6 @@ Cove shows one reason, not several. Hover the button to read it.
 | What you see                                                                                                                         | What it means                                                                                                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A sentence naming a setup check that failed.                                                                                         | See [A setup check fails](#a-setup-check-fails).                                                                                                                      |
-| No Whisparr instance is connected.                                                                                                   | Connect an instance on the Whisparr Sync settings tab.                                                                                                                |
 | Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.         | See [Cove has no link, or the wrong one, for an entity](#cove-has-no-link-or-the-wrong-one-for-an-entity).                                                            |
 | This studio has more than one StashDB link, naming different studios. Keep the right one and remove the others, on its page in Cove. | Cove holds two links from the source your Whisparr uses naming different entities, so neither can be chosen.                                                          |
 | Your account can't see this studio, so Cove left it alone.                                                                           | Your Cove account has no access to this entity, so nothing was sent to Whisparr for it.                                                                               |
@@ -282,8 +281,9 @@ Cove shows one reason, not several. Hover the button to read it.
 | Couldn't read this from Whisparr.                                                                                                    | The read failed. The button says so rather than falling back to its unmonitored appearance, because not knowing is a different fact from Whisparr monitoring nothing. |
 | Waiting for Whisparr to answer the last thing you asked for.                                                                         | A gesture is still on its way. Every item is disabled until it settles.                                                                                               |
 
-The first six are read when the page opens, so the control is already disabled before you press
-anything.
+The first five are read when the page opens, so the control is already disabled before you press
+anything. With no Whisparr connected, the button still opens its menu, which links to the Whisparr
+Sync settings tab.
 
 ### A press is refused with a sentence beneath the control
 
