@@ -364,6 +364,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 host._tables.NewCredentials(),
                 services.GetRequiredService<WhisparrClientSource>(),
                 host.Sources,
+                setupHold,
                 host.Log));
         builder.Services.AddSingleton(
             services => new BackgroundWork(

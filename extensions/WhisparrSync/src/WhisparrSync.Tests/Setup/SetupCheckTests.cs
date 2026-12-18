@@ -472,6 +472,7 @@ public sealed class SetupCheckTests : IDisposable
                     _credentials,
                     source,
                     new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                    SetupHolds.HoldingNothing(),
                     _log),
                 _status.Tester(),
                 new LibraryPathCheck(roots, rootCache, _agreements, addressing, library, _links),

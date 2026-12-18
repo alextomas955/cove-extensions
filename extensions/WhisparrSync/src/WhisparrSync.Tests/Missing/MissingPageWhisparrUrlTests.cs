@@ -58,6 +58,7 @@ public sealed class MissingPageWhisparrUrlTests
                 ExtensionTables.HoldingTheTestInstance(),
                 TestWhisparrClient.SourceOf(instance),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                SetupHolds.HoldingNothing(),
                 NullLogger.Instance),
             new ProviderEndpointPort(TestProviderCatalogues.Configured("https://stashdb.org/graphql")),
             PlannerOver(identity: ListedEntity),

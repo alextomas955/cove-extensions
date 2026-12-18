@@ -71,7 +71,7 @@ public sealed partial class WhisparrSync
         WhisparrAccess whisparr,
         CancellationToken ct)
     {
-        var (options, credentials, instances, _, _) = whisparr;
+        var (options, credentials, instances, _, _, _) = whisparr;
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
@@ -86,8 +86,7 @@ public sealed partial class WhisparrSync
             throw new ConnectionChangedException();
         }
 
-        var (source, answered) = await whisparr.Sources.ReadAsync(instances, binding, ct)
-            .ConfigureAwait(false);
+        var (source, answered) = await whisparr.SourceAsync(binding, ct).ConfigureAwait(false);
         return new MonitoringTarget(
             binding,
             instances(binding),

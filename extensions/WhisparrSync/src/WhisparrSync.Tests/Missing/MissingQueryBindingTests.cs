@@ -139,6 +139,7 @@ public sealed class MissingQueryBindingTests
             ExtensionTables.HoldingTheTestInstance(),
             TestWhisparrClient.SourceOf(client),
             new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+            SetupHolds.HoldingNothing(),
             NullLogger.Instance);
 
     private static RecordingWhisparrClient Listing(params string[] ids)

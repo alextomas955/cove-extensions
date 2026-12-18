@@ -73,6 +73,7 @@ public sealed class MissingOutboundPairTests : IDisposable
                 _tables.Credentials,
                 instances.Bound,
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                SetupHolds.HoldingNothing(),
                 NullLogger.Instance),
             new ProviderEndpointPort(null),
             MissingPlanning.PlannerOver(identity: "a-studio"),
