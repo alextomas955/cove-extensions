@@ -815,10 +815,9 @@ export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
  */
 export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   notConfigured: "Enter Whisparr's address and API key.",
-  unreachable:
-    "Cove can't reach Whisparr. Start Whisparr, or correct the address under Connection.",
+  unreachable: "Cove can't reach Whisparr. Start Whisparr, or correct the address below.",
   keyRejected:
-    "Whisparr rejects the API key. Paste the key from Whisparr's Settings → General under Connection.",
+    "Whisparr rejects the API key. Copy the key from Whisparr's Settings → General into the field below.",
   notWhisparr: "The address does not answer as Whisparr. Check the address and any URL base.",
   versionNotManaged:
     "The address answers as an app other than Whisparr v5. Connect a Whisparr v5 develop build.",

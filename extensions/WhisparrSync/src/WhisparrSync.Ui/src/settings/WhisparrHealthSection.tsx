@@ -1,14 +1,14 @@
 /**
- * The connected Whisparr's own health messages.
+ * The connected Whisparr's own health messages, as a block in the setup card.
  *
  * Draws nothing while no instance is connected or Whisparr reports no issue. The status card says
  * there is no issue once no setup check fails.
  */
 import { useQuery } from "@tanstack/react-query";
-import { SectionCard, StatusText } from "@cove-extensions/ui-shared";
+import { CardSection, StatusText } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncGetWhisparrHealthOptions, type WhisparrHealthLevel } from "../wire";
-import { HEALTH_DESCRIPTION, HEALTH_TITLE, HEALTH_UNREADABLE, HEALTH_WIKI } from "./settingsCopy";
+import { HEALTH_TITLE, HEALTH_UNREADABLE, HEALTH_WIKI } from "./settingsCopy";
 
 const KIND: Record<WhisparrHealthLevel, "error" | "warning" | "muted"> = {
   error: "error",
@@ -24,7 +24,7 @@ export function WhisparrHealthSection() {
   if (view?.outcome === "read" && view.messages.length === 0) return null;
 
   return (
-    <SectionCard title={HEALTH_TITLE} description={HEALTH_DESCRIPTION}>
+    <CardSection title={HEALTH_TITLE} divided>
       {view === undefined || view.outcome === "didNotReachWhisparr" ? (
         <StatusText kind="error">{HEALTH_UNREADABLE}</StatusText>
       ) : (
@@ -46,6 +46,6 @@ export function WhisparrHealthSection() {
           ))}
         </ul>
       )}
-    </SectionCard>
+    </CardSection>
   );
 }

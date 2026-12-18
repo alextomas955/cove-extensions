@@ -1,13 +1,13 @@
 /**
  * The address to hand Whisparr and the two ways of handing it over. The setup card draws this in
- * its webhook step, with the address and the by-hand details folded away, and the imports card
+ * its webhook step, with the address and the by-hand details folded away, and the options card
  * draws it otherwise.
  *
  * Neither the address shown nor the one copied carries the secret. A webhook added by hand carries
  * it in a header, as a registration does. Register sends the whole edited address, and the server
  * honours only its scheme, host, port and path prefix.
  */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Field, Spinner, StatusText, TextInput } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -48,20 +48,32 @@ export function WebhookForm({
   // Opened by the reader or by a local address, and kept open once opened, so an edit that makes
   // the address no longer local does not fold the field away while it is being typed in.
   const [opened, setOpened] = useState(false);
+  const localNoteId = useId();
 
   const details = (
     <div className="space-y-4">
-      <Field label={WEBHOOK_ADDRESS} labelStyle="mono" helper={WEBHOOK_ADDRESS_HELPER}>
-        {(id, describedBy) => (
-          <TextInput
-            id={id}
-            describedBy={describedBy}
-            value={address}
-            onChange={registration.editAddress}
-            mono
-          />
-        )}
-      </Field>
+      <div className="space-y-1">
+        <Field
+          label={WEBHOOK_ADDRESS}
+          labelStyle="mono"
+          helper={local ? undefined : WEBHOOK_ADDRESS_HELPER}
+        >
+          {(id, describedBy) => (
+            <TextInput
+              id={id}
+              describedBy={local ? localNoteId : describedBy}
+              value={address}
+              onChange={registration.editAddress}
+              mono
+            />
+          )}
+        </Field>
+        {local ? (
+          <div role="note" id={localNoteId}>
+            <StatusText kind="warning">{CALLBACK_ADDRESS_IS_LOCAL}</StatusText>
+          </div>
+        ) : null}
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <DisabledControl
           name={WEBHOOK_COPY}
@@ -91,12 +103,6 @@ export function WebhookForm({
 
   return (
     <div className="space-y-3">
-      {local ? (
-        <div role="note">
-          <StatusText kind="warning">{CALLBACK_ADDRESS_IS_LOCAL}</StatusText>
-        </div>
-      ) : null}
-
       {view !== null && !view.registrationIsSafe ? (
         <div role="note">
           <StatusText kind="warning">{REGISTRATION_WOULD_LOCK_COVE_DOWN}</StatusText>

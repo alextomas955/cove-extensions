@@ -57,18 +57,39 @@ test("a failed connection check takes the registration out and leaves the addres
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Copy URL" }).disabled).toBe(false);
 });
 
-test("a callback address on localhost is warned about and can still be registered", () => {
+test("a callback address on localhost is described by a warning in place of its helper, and can still be registered", () => {
   const { container: host } = render(
     form({ address: "http://localhost:5073/api/extensions/whisparrsync/callback" }),
   );
 
-  expect(within(host).getByRole("note").textContent).toBe(
-    "A Whisparr in a container cannot reach this address. Enter the name Whisparr reaches Cove at, such as host.docker.internal.",
-  );
+  expect(
+    within(host).getByRole("textbox", {
+      name: "Callback address",
+      description:
+        "A Whisparr in a container cannot reach this address. Enter the name Whisparr reaches Cove at, such as host.docker.internal.",
+    }),
+  ).toBeDefined();
+  expect(
+    within(host).queryByText(
+      "Change the address only if Whisparr reaches Cove somewhere other than you do. Leave the path as it is.",
+    ),
+  ).toBeNull();
   const register = within(host)
     .getAllByRole<HTMLButtonElement>("button")
     .find((button) => button.textContent.startsWith(WEBHOOK_REGISTER));
   expect(register?.disabled).toBe(false);
+});
+
+test("a callback address elsewhere is described by its helper", () => {
+  render(form());
+
+  expect(
+    screen.getByRole("textbox", {
+      name: "Callback address",
+      description:
+        "Change the address only if Whisparr reaches Cove somewhere other than you do. Leave the path as it is.",
+    }),
+  ).toBeDefined();
 });
 
 test("the header a webhook added by hand needs is shown with its value and a control to copy it", async () => {

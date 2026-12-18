@@ -43,8 +43,8 @@ No answer came from your Whisparr. Make sure it is running. Each surface says th
   setup again.
 - The **Whisparr** widget on Cove's dashboard: _Cove can't read Whisparr's queue. Try again
   shortly._ Cove asks again by itself for some minutes.
-- The **Whisparr health** section of the settings tab: _Cove can't read Whisparr's health messages.
-  Try again shortly._ Reload the page to ask again.
+- The **Whisparr health** block in the setup section of the settings tab: _Cove can't read
+  Whisparr's health messages. Try again shortly._ Reload the page to ask again.
 
 ## Setup checks
 
@@ -56,7 +56,7 @@ select **Check again**.
 
 | Check                | How to fix a failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Whisparr connection  | Under **Connection**, correct the address or the key, then select **Save changes**. [Test connection fails](#test-connection-fails) explains each answer.                                                                                                                                                                                                                                                                                                                                                                                               |
+| Whisparr connection  | In the first setup step, correct the address or the key, then select **Save changes**. [Test connection fails](#test-connection-fails) explains each answer.                                                                                                                                                                                                                                                                                                                                                                                            |
 | Metadata source      | Whisparr asks for the source during its first-time setup. Finish that setup in Whisparr.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Cove metadata server | This check only warns, but Cove holds Whisparr's imports until it passes, so no scene arrives without its details. In Cove, go to **Settings → Data Sources & Data → Metadata Servers** and add the server with its API key. Cove takes the held imports in within 15 minutes. Without the server, the Missing tab cannot list scenes either.                                                                                                                                                                                                           |
 | Root folder          | When Whisparr has no root folder, add one in Whisparr under **Settings → Media Management**, in **Root Folders**. When a root folder matches no Cove library folder, add the folder that holds it as a library path in Cove, or remove the root folder from Whisparr. If Cove cannot work out the path Whisparr uses, enter it under [Where Whisparr holds your folders](./settings#where-whisparr-holds-your-folders). A library folder Cove has scanned no video in yet gives Cove nothing to compare with: put one video in it and scan the library. |
@@ -124,10 +124,10 @@ first, then register.
 
 ### The status line says no import has reached Cove
 
-_Registered, but no import has reached Cove through it yet._ is what a wrong callback address looks
-like. Whisparr's **Test** of the connection is not an import and does not count. If Whisparr has
-imported something since you registered, open **Webhook details**, check the **Callback address** and
-register again.
+_Import webhook registered. No import has reached Cove through it yet._ is what a wrong callback
+address looks like. Whisparr's **Test** of the connection is not an import and does not count. If
+Whisparr has imported something since you registered, open **Import webhook** under **Options**,
+check the **Callback address** and register again.
 
 ### The page says the callback secret is travelling in the address
 
@@ -349,7 +349,7 @@ see there which links Cove holds.
   [A studio's Missing tab shows nothing](#a-studios-missing-tab-shows-nothing).
 
 If you run your own metadata provider address, Cove reads it from the **Metadata provider
-endpoints** option. See [Options with no control in the page](./settings#options-with-no-control-in-the-page).
+endpoints** option. See [Settings with no control on the page](./settings#settings-with-no-control-on-the-page).
 
 ## The Missing tab
 

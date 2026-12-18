@@ -1,7 +1,7 @@
 /**
  * One row per Cove library folder, pairing the folder with the path Whisparr reaches it at. The
- * status card draws the rows that need a path while a root folder check asks for one, and the
- * section draws the rest.
+ * status card draws the rows that need a path while a root folder check asks for one, and a row of
+ * the options card draws the rest.
  *
  * A settled row keeps its path field closed, because the pair on its header line is the whole of
  * what it has to say. The field is blank even when a path is in force, because saving it blank is
@@ -10,8 +10,8 @@
  */
 import {
   CardSection,
+  CollapsibleSection,
   INPUT_CLASS,
-  SectionCard,
   StatusPill,
   StatusText,
 } from "@cove-extensions/ui-shared";
@@ -23,6 +23,7 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { StateGlyph, type GlyphKey } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
+  folderAgreementCountSummary,
   folderAgreementTriedSummary,
   FOLDER_AGREEMENT_CHANGE,
   FOLDER_AGREEMENT_DESCRIPTION,
@@ -81,14 +82,19 @@ export function FolderAgreementSection({ folders, lines }: Readonly<FolderPrompt
       reading={null}
       empty={null}
       failed={
-        <SectionCard title={FOLDER_AGREEMENT_TITLE}>
+        <CollapsibleSection title={FOLDER_AGREEMENT_TITLE} defaultOpen>
           <StatusText kind="error">{FOLDER_AGREEMENT_UNREADABLE}</StatusText>
-        </SectionCard>
+        </CollapsibleSection>
       }
       content={
-        <SectionCard title={FOLDER_AGREEMENT_TITLE} description={FOLDER_AGREEMENT_DESCRIPTION}>
+        <CollapsibleSection
+          title={FOLDER_AGREEMENT_TITLE}
+          summary={folderAgreementCountSummary(lines.length)}
+          defaultOpen={lines.some((line) => stateOf(line) === "needsAPath")}
+        >
+          <p className="text-sm text-secondary">{FOLDER_AGREEMENT_DESCRIPTION}</p>
           <Prompts folders={folders} lines={lines} />
-        </SectionCard>
+        </CollapsibleSection>
       }
     />
   );

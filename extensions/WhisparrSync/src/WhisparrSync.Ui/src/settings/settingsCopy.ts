@@ -1,5 +1,5 @@
 /** The settings page's specified sentences. */
-import type { MetadataSource } from "../wire";
+import type { MetadataSource, UpgradeBehavior } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { SOURCE_NAME, groupThousands } from "../common/ui/copy.ts";
 
@@ -94,6 +94,11 @@ export const FOLDER_AGREEMENT_DESCRIPTION =
 /** The read behind the section failed, so which folders are listed is not known. */
 export const FOLDER_AGREEMENT_UNREADABLE = "Cove could not read where Whisparr holds your folders.";
 
+/** The closed folder row's summary: how many folders it lists. */
+export function folderAgreementCountSummary(count: number): string {
+  return count === 1 ? "1 folder listed." : `${String(count)} folders listed.`;
+}
+
 /** What the reader types: where the connected instance holds this one folder. */
 export const FOLDER_AGREEMENT_PATH = "Where Whisparr holds this folder";
 
@@ -179,14 +184,14 @@ export function folderAgreementTriedSentence(tried: readonly string[]): string {
   return `Cove asked Whisparr about ${listWithAnd(tried)}.`;
 }
 
-/** The card holding what Whisparr's imports do in Cove, named at its head. */
-export const IMPORTS_TITLE = "Imports from Whisparr";
+/** The card holding every stored setting, each in a row that opens. */
+export const OPTIONS_TITLE = "Options";
 
-/** What the card is for, stated under its title. */
-export const IMPORTS_DESCRIPTION = "Whisparr tells Cove each time it finishes an import.";
+/** The row holding the callback address and the two ways of handing it over. */
+export const WEBHOOK_SECTION_TITLE = "Import webhook";
 
-/** The disclosure holding the callback address and the two ways of handing it over. */
-export const WEBHOOK_DETAILS = "Webhook details";
+/** The row holding what an import and a Cove scan do with a file. */
+export const IMPORTS_AND_SCANS_TITLE = "Imports and scans";
 
 /** What the reader types: the address to hand the instance. */
 export const WEBHOOK_ADDRESS = "Callback address";
@@ -219,9 +224,6 @@ export const WEBHOOK_REGISTERING = "Registering…";
 
 /** The same control at rest. */
 export const WEBHOOK_REGISTER = "Register in Whisparr";
-
-/** While whether the instance holds the callback is being read. */
-export const WEBHOOK_READING_THE_STATUS = "Reading the callback status…";
 
 /** That read failed, which is not the same as the instance holding no callback. */
 export const WEBHOOK_STATUS_NOT_READ = "Cove could not read the callback status.";
@@ -259,7 +261,7 @@ export function webhookRefusedSentence(refusal: string): string {
  * Never merged with the not-registered sentence below. "Not looked yet" and "not there" send a
  * reader somewhere different.
  */
-export const CALLBACK_NOT_CHECKED_YET = "Cove has not checked this instance for its callback yet.";
+export const CALLBACK_NOT_CHECKED_YET = "Cove has not checked the import webhook yet.";
 
 /** @see CALLBACK_NOT_CHECKED_YET */
 export const CALLBACK_NOT_REGISTERED = "Whisparr does not have Cove's import webhook.";
@@ -269,7 +271,7 @@ export const CALLBACK_NOT_REGISTERED = "Whisparr does not have Cove's import web
  * below: the combination is the tell for an address mismatch, and plain success would hide it.
  */
 export const CALLBACK_REGISTERED_WITH_NO_EVENTS =
-  "Registered, but no import has reached Cove through it yet.";
+  "Import webhook registered. No import has reached Cove through it yet.";
 
 /**
  * Registered, and when the last import arrived through it. Whisparr's own test of the address is
@@ -278,7 +280,7 @@ export const CALLBACK_REGISTERED_WITH_NO_EVENTS =
  * @param when how long ago it arrived, as the page words an age
  */
 export function callbackLastImportSentence(when: string): string {
-  return `Registered. Last import: ${when}.`;
+  return `Import webhook registered. Last import: ${when}.`;
 }
 
 /**
@@ -332,6 +334,15 @@ export const UPGRADE_KEEPS_BOTH_FILES =
 export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
   "The new file replaces the old one in the scene. The old file stays on disk for Whisparr to remove.";
 
+/** The closed imports-and-scans row's summary: both stored choices. */
+export function importsAndScansSummary(behavior: UpgradeBehavior, linkAfterScan: boolean): string {
+  const kept = behavior === "add" ? UPGRADE_KEEP_BOTH : UPGRADE_KEEP_ONLY_THE_NEW_FILE;
+  const linked = linkAfterScan
+    ? "New files are linked after each scan."
+    : "New files are not linked after a scan.";
+  return `${kept}. ${linked}`;
+}
+
 /** Nothing was tried, because the address has no scheme Cove can send a request over. */
 export const CONNECT_NOT_CONFIGURED =
   "Enter the full Whisparr address, starting with http:// or https://, then try again.";
@@ -364,11 +375,8 @@ export function connectVersionNotManagedSentence(
     : `That instance is ${otherApplication} ${found}, not Whisparr.`;
 }
 
-/** The card holding the instance Cove works against, named at its head. */
+/** The row holding the instance Cove works against. */
 export const CONNECT_TITLE = "Connection";
-
-/** What the card is for, stated under its title. */
-export const CONNECT_DESCRIPTION = "The Whisparr instance Cove keeps in step with.";
 
 /** Why the test cannot be started again while the one already asked for is unanswered. */
 export const TEST_IS_STILL_RUNNING = "This test is still running.";
@@ -486,7 +494,7 @@ export function lastReachableSentence(when: string): string {
 }
 
 /** The link to the page in Whisparr that holds the setting a check names. */
-export const OPEN_WHISPARR_SETTINGS = "Open this setting in Whisparr";
+export const OPEN_WHISPARR_SETTINGS = "Open in Whisparr";
 
 /** Heads the setup card until the setup is ready. */
 export function setupStepsLeftTitle(count: number): string {
@@ -642,7 +650,10 @@ export const SYNC_LIBRARY = "Sync library to Whisparr";
 
 /** What the sync card offers, stated under its title. */
 export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
-  "Add the scenes you already have to Whisparr and link your files to them, so Whisparr knows you have them and does not treat them as missing.";
+  "Add the scenes you have to Whisparr and link your files to them. Whisparr then does not list them as missing.";
+
+/** Why the sync card offers only a count while a setup step is outstanding. */
+export const SYNC_AFTER_SETUP = "You can sync when setup is done.";
 
 /** The monitor choice, made at press time rather than stored. */
 export const SYNC_ALSO_MONITOR = "Also monitor your scenes in Whisparr";
@@ -729,7 +740,7 @@ export const SYNC_LINK_AFTER_SCAN = "Link new files after each Cove scan";
  * identifying the scene afterwards also links the file.
  */
 export const SYNC_LINK_AFTER_SCAN_HELPER =
-  "After each Cove scan, new files are linked to their scene in Whisparr if Whisparr has that scene. A new file whose scene you identify after the scan is linked when you identify it.";
+  "Cove links each new file to its scene in Whisparr, if Whisparr has that scene. A file you identify later is linked when you identify it.";
 
 /** What monitoring a scene Whisparr has a file for can still download. */
 export const SYNC_MONITORED_MAY_UPGRADE =
@@ -781,10 +792,6 @@ export function dateSentence(day: number, monthIndex: number, year: number): str
 
 /** The heading over the list of Whisparr's own health messages, in Whisparr's word. */
 export const HEALTH_TITLE = "Whisparr health";
-
-/** What the health list is, beneath its heading. */
-export const HEALTH_DESCRIPTION =
-  "What your Whisparr's own health checks report. Whisparr runs them on its own schedule.";
 
 /** Whisparr answered with no problem to report. */
 export const HEALTH_NO_ISSUES = "Whisparr reports no issues.";

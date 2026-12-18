@@ -1,8 +1,8 @@
 /**
  * The setup card. Until the setup is ready it shows three numbered steps, each done, current or
- * upcoming, and holds the controls of the current one. Once ready it names the connected Whisparr
- * and lists any check that warns. Cove changes nothing in Whisparr until then, so this card comes
- * first.
+ * upcoming, and holds the controls of the current one. Once ready it names the connected Whisparr,
+ * the import webhook's state and any check that warns. Cove changes nothing in Whisparr until then,
+ * so this card comes first.
  */
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import { SectionCard, Spinner, StatusPill, StatusText } from "@cove-extensions/u
 
 import {
   whisparrSyncGetWhisparrHealthOptions,
+  type CallbackView,
   type SetupCheckItem,
   type SetupCheckKind,
   type WhisparrSyncSettingsView,
@@ -35,6 +36,7 @@ import {
   connectedInstanceSentence,
   HEALTH_NO_ISSUES,
   lastReachableSentence,
+  LESS_PRIVATE_FORM_NOTE,
   OPEN_WHISPARR_SETTINGS,
   SETUP_CONNECT,
   SETUP_CONNECT_HELPER,
@@ -44,8 +46,14 @@ import {
   SETUP_STEP_WEBHOOK,
   settingsSaveFailedSentence,
   setupStepsLeftTitle,
+  WEBHOOK_STATUS_NOT_READ,
 } from "./settingsCopy";
 import { testUnavailability, type TransientTest } from "./connectLogic";
+import {
+  describeRegistration,
+  registrationRead,
+  shouldShowLessPrivateFormNote,
+} from "./registrationLogic";
 import { describeInstant } from "./relativeTimeLogic";
 import {
   sentenceFor,
@@ -56,6 +64,7 @@ import {
 } from "./setupStatusLogic";
 import type { UseSetupCheck } from "./useSetupCheck";
 import type { SaveState } from "./useSettingsDraft";
+import { WhisparrHealthSection } from "./WhisparrHealthSection";
 
 interface ConnectFormProps extends ConnectionFieldsProps {
   test: TransientTest;
@@ -66,12 +75,21 @@ interface ConnectFormProps extends ConnectionFieldsProps {
 interface CheckedSetupProps {
   setup: UseSetupCheck;
   settings: WhisparrSyncSettingsView;
-  /** The instant the last test's age is measured from. */
+  /** The instant the last test's and the last import's ages are measured from. */
   now: number;
+  /** The import webhook's status as last read. */
+  registration: RegistrationRead;
+  /** Drawn in the connection step while it is current, or null. */
+  connectionControls: ReactNode;
   /** Drawn in the webhook step while it is current, or null. */
   webhookForm: ReactNode;
   /** Drawn in the checks step while a root folder check asks for a path, or null. */
   folderPrompts: ReactNode;
+}
+
+interface RegistrationRead {
+  view: CallbackView | null;
+  readFailed: boolean;
 }
 
 /** `connect` while no connection is stored, so the first step holds the connection form. */
@@ -93,6 +111,8 @@ function CheckedSetup({
   setup,
   settings,
   now,
+  registration,
+  connectionControls,
   webhookForm,
   folderPrompts,
 }: Readonly<CheckedSetupProps>) {
@@ -106,14 +126,15 @@ function CheckedSetup({
     return item === undefined ? null : <Reason item={item} settings={settings} />;
   };
 
+  const connected = connectedInstanceSentence(
+    settings.connection.recordedVersion,
+    settings.connection.address,
+  );
+
   let title = SETUP_TITLE;
   let description: string | undefined;
   if (view?.ready === true) {
     const noHealthIssues = health.data?.outcome === "read" && health.data.messages.length === 0;
-    const connected = connectedInstanceSentence(
-      settings.connection.recordedVersion,
-      settings.connection.address,
-    );
     title = SETUP_READY;
     description = noHealthIssues ? `${connected} ${HEALTH_NO_ISSUES}` : connected;
   } else if (view !== null) {
@@ -131,8 +152,7 @@ function CheckedSetup({
           </span>
         ) : undefined
       }
-      // While steps show, Check again sits in the current step.
-      headerRight={view !== null && !view.ready ? undefined : checkAgain}
+      headerRight={checkAgain}
     >
       <AsyncRegion
         state={deriveAsyncRegionState(setup.read)}
@@ -140,34 +160,45 @@ function CheckedSetup({
         outageNotice={<StatusText kind="error">{READ_IS_STALE}</StatusText>}
         content={
           view?.ready === true ? (
-            <ReadyChecks items={items} settings={settings} />
+            <>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <RegistrationStatus registration={registration} now={now} />
+              </div>
+              <ReadyChecks items={items} settings={settings} health={<WhisparrHealthSection />} />
+            </>
           ) : (
-            <Steps
-              steps={steps}
-              connect={
-                <>
-                  {reasonOf("connection")}
-                  {connectionUnreachable(items) ? (
-                    <LastReachable settings={settings} now={now} />
-                  ) : null}
-                  {checkAgain}
-                </>
-              }
-              webhook={
-                <>
-                  {reasonOf("callback")}
-                  {webhookForm}
-                  {checkAgain}
-                </>
-              }
-              checks={
-                <>
-                  <CheckList items={steps.outstanding} settings={settings} />
-                  {folderPrompts}
-                  {checkAgain}
-                </>
-              }
-            />
+            <>
+              <Steps
+                steps={steps}
+                details={{
+                  connect: <StatusText kind="muted">{connected}</StatusText>,
+                  webhook: <RegistrationStatus registration={registration} now={now} />,
+                }}
+                connect={
+                  <>
+                    {reasonOf("connection")}
+                    {connectionUnreachable(items) ? (
+                      <LastReachable settings={settings} now={now} />
+                    ) : null}
+                    {connectionControls}
+                  </>
+                }
+                webhook={
+                  <>
+                    {reasonOf("callback")}
+                    {webhookForm}
+                  </>
+                }
+                checks={
+                  <>
+                    <CheckList items={steps.outstanding} settings={settings} />
+                    {folderPrompts}
+                  </>
+                }
+              />
+              {/* While the connection fails the health read fails too, and the step says why. */}
+              {steps.connect === "current" ? null : <WhisparrHealthSection />}
+            </>
           )
         }
         // Unreachable: every answer carries the checks. Given the failed node so that reaching it
@@ -191,15 +222,30 @@ const STEPS = [
   { key: "checks", title: SETUP_STEP_CHECKS },
 ] as const;
 
-/** The steps in order. Only the current step draws its body. */
+type StepKey = (typeof STEPS)[number]["key"];
+
+/** The steps in order. Only the current step draws its body, and only a done step its detail. */
 function Steps({
   steps,
+  details = {},
   ...bodies
-}: Readonly<{ steps: SetupSteps; connect?: ReactNode; webhook?: ReactNode; checks?: ReactNode }>) {
+}: Readonly<{
+  steps: SetupSteps;
+  details?: Partial<Record<StepKey, ReactNode>>;
+  connect?: ReactNode;
+  webhook?: ReactNode;
+  checks?: ReactNode;
+}>) {
   return (
     <ol className="list-none space-y-1">
       {STEPS.map(({ key, title }, index) => (
-        <Step key={key} number={index + 1} title={title} state={steps[key]}>
+        <Step
+          key={key}
+          number={index + 1}
+          title={title}
+          state={steps[key]}
+          detail={steps[key] === "done" ? details[key] : null}
+        >
           {steps[key] === "current" ? bodies[key] : null}
         </Step>
       ))}
@@ -223,8 +269,15 @@ function Step({
   number,
   title,
   state,
+  detail,
   children,
-}: Readonly<{ number: number; title: string; state: StepState; children: ReactNode }>) {
+}: Readonly<{
+  number: number;
+  title: string;
+  state: StepState;
+  detail: ReactNode;
+  children: ReactNode;
+}>) {
   const current = state === "current";
   return (
     <li
@@ -246,7 +299,10 @@ function Step({
         )}
       </span>
       <div className="min-w-0 flex-1 space-y-3">
-        <h4 className={`text-sm leading-7 ${TITLE_CLASS[state]}`}>{title}</h4>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h4 className={`text-sm leading-7 ${TITLE_CLASS[state]}`}>{title}</h4>
+          {detail}
+        </div>
         {children}
       </div>
     </li>
@@ -298,11 +354,17 @@ function CheckAgain({ setup }: Readonly<{ setup: UseSetupCheck }>) {
 function ReadyChecks({
   items,
   settings,
-}: Readonly<{ items: readonly SetupCheckItem[]; settings: WhisparrSyncSettingsView }>) {
+  health,
+}: Readonly<{
+  items: readonly SetupCheckItem[];
+  settings: WhisparrSyncSettingsView;
+  health: ReactNode;
+}>) {
   const passed = items.filter((item) => item.state === "passed");
   return (
     <>
       <CheckList items={items.filter((item) => item.state === "warning")} settings={settings} />
+      {health}
       {passed.length === 0 ? null : (
         <details>
           <summary className="cursor-pointer text-sm text-accent">
@@ -379,6 +441,43 @@ function Reason({
         </>
       )}
     </p>
+  );
+}
+
+/**
+ * The import webhook's status as last read, with the note about where the secret travels when it
+ * applies. Nothing while the read runs.
+ */
+function RegistrationStatus({
+  registration,
+  now,
+}: Readonly<{ registration: RegistrationRead; now: number }>) {
+  const { view, readFailed } = registration;
+  const status = <RegisteredStatus view={view} now={now} />;
+  return (
+    <AsyncRegion
+      state={deriveAsyncRegionState(registrationRead(view, readFailed))}
+      reading={null}
+      outageNotice={<StatusText kind="error">{READ_IS_STALE}</StatusText>}
+      content={status}
+      empty={status}
+      failed={<StatusText kind="error">{WEBHOOK_STATUS_NOT_READ}</StatusText>}
+    />
+  );
+}
+
+function RegisteredStatus({ view, now }: Readonly<{ view: CallbackView | null; now: number }>) {
+  if (view === null) return null;
+  const described = describeRegistration(view, now);
+  return (
+    <>
+      <StatusText kind={described.tone}>{described.sentence}</StatusText>
+      {shouldShowLessPrivateFormNote(view) ? (
+        <div role="note" className="w-full">
+          <StatusText kind="warning">{LESS_PRIVATE_FORM_NOTE}</StatusText>
+        </div>
+      ) : null}
+    </>
   );
 }
 
