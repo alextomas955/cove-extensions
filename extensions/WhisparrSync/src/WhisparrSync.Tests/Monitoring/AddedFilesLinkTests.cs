@@ -65,6 +65,8 @@ public sealed class AddedFilesLinkTests
         await MarkAsync(host, Mark);
         await host.ShareTheLibraryMountAsync();
         host.Setup = MonitorHost.NotReady;
+        await host.Services.GetRequiredService<SetupReadingHold>()
+            .ReadAsync(host.Services.GetRequiredService<IServiceScopeFactory>(), TestCt);
 
         await ScanAsync(host);
 
