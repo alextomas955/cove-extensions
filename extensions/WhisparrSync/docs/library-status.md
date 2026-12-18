@@ -98,7 +98,9 @@ rather than on every card. Which reason the button gives says what happened:
 | The status check didn't finish, so no card can show a status. | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
 
 The button still works in every case, and pressing it again asks again. The count row above the
-cards is hidden on such a page, because it would show zeroes for states no one read.
+cards is hidden on such a page, because it would show zeroes for states no one read. With no
+Whisparr connected, the row shows **No Whisparr instance is connected** instead, with a link to the
+Whisparr Sync settings tab.
 
 ## What one press costs
 
