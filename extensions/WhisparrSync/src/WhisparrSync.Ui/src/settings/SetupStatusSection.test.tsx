@@ -204,20 +204,39 @@ test("a ready setup shows no steps and lists each warning with what to change", 
   );
 });
 
-test("a connection that fails after setup makes connecting the current step, with its reason", async () => {
-  onRoute("GET", "setup", UNREACHABLE);
-  render(withQueryClient(<Status />));
-
-  expect(await screen.findByRole("heading", { name: "3 steps left" })).toBeTruthy();
-  expect(await steps()).toEqual([
-    "1Connect to Whisparr" +
+test.each([
+  {
+    reason: "unreachable",
+    line:
       "Cove can't reach Whisparr. Start Whisparr, or correct the address under Connection." +
-      "Whisparr last answered a connection test 10 min ago." +
-      "Check again",
-    "2Register the import webhook",
-    "3Check folders and Whisparr settings",
-  ]);
-});
+      "Whisparr last answered a connection test 10 min ago.",
+  },
+  {
+    reason: "keyRejected",
+    line: "Whisparr rejects the API key. Paste the key from Whisparr's Settings → General under Connection. Open this setting in Whisparr",
+  },
+] as const)(
+  "a connection that fails as $reason makes connecting the current step, with its reason",
+  async ({ reason, line }) => {
+    onRoute(
+      "GET",
+      "setup",
+      reading(
+        check("connection", "failed", reason),
+        check("metadataSource", "notRun"),
+        check("callback", "notRun"),
+      ),
+    );
+    render(withQueryClient(<Status />));
+
+    expect(await screen.findByRole("heading", { name: "3 steps left" })).toBeTruthy();
+    expect(await steps()).toEqual([
+      "1Connect to Whisparr" + line + "Check again",
+      "2Register the import webhook",
+      "3Check folders and Whisparr settings",
+    ]);
+  },
+);
 
 test("names the connected Whisparr and that it reports no issues once no check fails", async () => {
   onRoute("GET", "setup", SETUP_READY);
