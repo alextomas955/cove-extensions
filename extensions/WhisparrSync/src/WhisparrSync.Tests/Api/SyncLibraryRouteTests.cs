@@ -228,7 +228,7 @@ public sealed class SyncLibraryRouteTests
 
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
-            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
+            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Import webhook. "
                 + "Settings → Extensions → Whisparr Sync shows each check and what to change.",
             Assert.Single(progress.Summaries));
     }

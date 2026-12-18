@@ -37,8 +37,8 @@ its page in a new tab.
 
 **Until setup is done, every action that changes Whisparr is unavailable.** This includes
 monitoring, **Reflect owned**, **Search all monitored**, **Add all missing**, the scene tab and
-Missing tab controls, the selection bar rows and **Sync library to Whisparr**. Each one states the
-first check that failed. Outside this tab, the path Settings → Extensions → Whisparr Sync in that
+Missing tab controls, the selection bar rows and **Sync library to Whisparr**. Each one names a
+check that failed: the connection, then the webhook, then the first other check that failed. Outside this tab, the path Settings → Extensions → Whisparr Sync in that
 message is a link to this tab. These stay available:
 
 - Everything that only reads, such as the card badges, the Missing tab list and the scene tab's
@@ -102,7 +102,7 @@ The **Whisparr** widget puts three facts on Cove's home dashboard. To add it:
 
 The widget shows:
 
-- Whether Whisparr Sync is set up. When a setup check fails, it names the first check that failed.
+- Whether Whisparr Sync is set up. When a setup check fails, it names the check to fix first.
 - How many items Whisparr's download queue holds, in Whisparr's own words, such as **3 queue
   items.** or **Queue is empty.** It counts every item in Whisparr's queue, as Whisparr's queue badge
   does by default.
