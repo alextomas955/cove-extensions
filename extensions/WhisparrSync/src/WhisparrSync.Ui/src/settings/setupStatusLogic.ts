@@ -17,7 +17,10 @@ export interface SetupSteps {
   readonly connect: StepState;
   readonly webhook: StepState;
   readonly checks: StepState;
-  /** The checks the third step lists: those that fail or warn, other than the first two steps'. */
+  /**
+   * The checks the third step lists: those that fail or warn, other than the first two steps',
+   * failures first.
+   */
   readonly outstanding: readonly SetupCheckItem[];
   /** How many steps are not done. */
   readonly left: number;
@@ -43,7 +46,10 @@ export function setupSteps(items: readonly SetupCheckItem[]): SetupSteps {
     connect,
     webhook,
     checks,
-    outstanding: rest.filter((item) => item.state === "failed" || item.state === "warning"),
+    outstanding: [
+      ...rest.filter((item) => item.state === "failed"),
+      ...rest.filter((item) => item.state === "warning"),
+    ],
     left: [connect, webhook, checks].filter((state) => state !== "done").length,
   };
 }
