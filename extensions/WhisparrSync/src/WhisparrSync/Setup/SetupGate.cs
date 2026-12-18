@@ -57,8 +57,18 @@ internal static class SetupGate
             + "Settings → Extensions → Whisparr Sync shows each check and what to change.";
     }
 
+    // The settings page makes the connection its first step and the webhook its second, so the
+    // refusal names the check of the step the reader is on.
     private static SetupCheckItem? FirstFailing(SetupCheckView view)
-        => view.Items.FirstOrDefault(item => item.State is SetupCheckState.Failed);
+        => view.Items
+            .Where(item => item.State is SetupCheckState.Failed)
+            .OrderBy(item => item.Kind switch
+            {
+                SetupCheckKind.Connection => 0,
+                SetupCheckKind.Callback => 1,
+                _ => 2,
+            })
+            .FirstOrDefault();
 
     private static RouteHandlerBuilder Gated(
         this RouteHandlerBuilder route, Func<SetupCheckView, SetupCheckItem?> refusing)

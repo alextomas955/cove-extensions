@@ -91,7 +91,7 @@ public sealed class ReflectOwnedRouteTests
 
         Assert.Equal(sentByTheRoute, host.Client.Verbs.Count);
         Assert.Equal(
-            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Hard links. "
+            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Import webhook. "
             + "Settings → Extensions → Whisparr Sync shows each check and what to change.",
             progress.Summaries[^1]);
     }

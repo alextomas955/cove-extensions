@@ -18,7 +18,8 @@ export interface SetupRead {
 
 /**
  * The reason every Whisparr-changing control states, or null once every check passed. Names the
- * first failed check, because the checks run in order and a later one may depend on it.
+ * failed check of the step the settings page shows as current: the connection, then the webhook,
+ * then the first other failed check, as the server's refusal does.
  *
  * A failed read holds the controls even beside an earlier ready answer, because the query keeps that
  * answer after a later read fails. Before any answer there is nothing to say a check passed.
@@ -32,8 +33,12 @@ export function setupBlockReason(
   if (read.failed) return SETUP_COULD_NOT_BE_READ;
   if (read.view === null) return SETUP_IS_BEING_CHECKED;
   if (read.view.ready) return null;
-  return sentence(read.view.items.find((item) => item.state === "failed")?.kind);
+  const failed = read.view.items.filter((item) => item.state === "failed");
+  const step = STEP_ORDER.find((kind) => failed.some((item) => item.kind === kind));
+  return sentence(step ?? failed[0]?.kind);
 }
+
+const STEP_ORDER: readonly SetupCheckKind[] = ["connection", "callback"];
 
 /**
  * The settings page's reason for a control that only needs Whisparr to answer, or null. Registering

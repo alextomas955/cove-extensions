@@ -26,6 +26,12 @@ const RENAMING_THEN_CALLBACK = {
       : item,
   ),
 };
+const RENAMING_ONLY = setupFailing({
+  kind: "renaming",
+  subject: null,
+  reason: "renamingOn",
+  agreement: null,
+});
 const CONNECTION = setupFailing({
   kind: "connection",
   subject: null,
@@ -38,10 +44,11 @@ describe("the reason a control that changes Whisparr states", () => {
     expect(setupBlockReason({ view: SETUP_READY, failed: false })).toBeNull();
   });
 
-  it("names the first failed check", () => {
+  it("names the check of the current setup step", () => {
     expect(setupBlockReason({ view: CALLBACK_ONLY, failed: false })).toBe(WEBHOOK_FAILED);
     expect(setupBlockReason({ view: CONNECTION, failed: false })).toBe(CONNECTION_FAILED);
-    expect(setupBlockReason({ view: RENAMING_THEN_CALLBACK, failed: false })).toBe(RENAMING_FAILED);
+    expect(setupBlockReason({ view: RENAMING_ONLY, failed: false })).toBe(RENAMING_FAILED);
+    expect(setupBlockReason({ view: RENAMING_THEN_CALLBACK, failed: false })).toBe(WEBHOOK_FAILED);
   });
 
   // Nothing yet says a check passed, so the controls wait rather than offer a press the server
