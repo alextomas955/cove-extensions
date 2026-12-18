@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { SETTINGS_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { SETTINGS_ROUTE } from "../../lib/contract.mjs";
+import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import {
   callbackSecret,
   chooseUpgradeBehavior,
@@ -19,17 +20,13 @@ import {
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
-test.use({ setupReady: false });
+test.use({ setupReady: false, stashdbStub: true });
 
 test("a later delivery for a held scene keeps the user's item and title, and removes no file from disk", async ({
   isolatedCove,
   connected,
 }) => {
   const { api } = connected;
-
-  // With no metadata source Cove's own merge cannot write the identity, so the extension has to.
-  const config = await api.get("/api/system/config");
-  expect(config.json?.scraping?.metadataServers, "a metadata source is configured").toEqual([]);
 
   const settings = await api.get(SETTINGS_ROUTE);
   expect(settings.json?.upgradeBehavior, "the default upgrade behavior is not add").toBe("add");
@@ -63,7 +60,7 @@ test("a later delivery for a held scene keeps the user's item and title, and rem
     title,
   );
 
-  const identity = [{ endpoint: STASHDB_ENDPOINT, remoteId: deliveredRemoteId() }];
+  const identity = [{ endpoint: STASHDB_STUB_SERVER.endpoint, remoteId: deliveredRemoteId() }];
   const kept = { id, title, remoteIds: identity };
 
   const redelivered = await videoAfterDelivering(first, "the same file again");

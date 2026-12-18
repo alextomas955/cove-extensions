@@ -45,7 +45,7 @@ async function rootsAfterOpening(page, baseUrl) {
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
-test.use({ setupReady: false });
+test.use({ setupReady: false, stashdbStub: true });
 
 test("the banner names a file Cove could not take, and goes once that file is delivered again and taken", async ({
   isolatedCove,
