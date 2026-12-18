@@ -193,7 +193,10 @@ export const WEBHOOK_ADDRESS = "Callback address";
 
 /** The one reason to edit the address, and what to leave alone while doing it. */
 export const WEBHOOK_ADDRESS_HELPER =
-  "Change the address only if Whisparr reaches Cove somewhere other than you do. Leave the rest as it is.";
+  "Change the address only if Whisparr reaches Cove somewhere other than you do. Leave the path as it is.";
+
+/** Opens the address and the by-hand details, which most people never need. */
+export const WEBHOOK_MORE = "Use another address, or add the webhook by hand";
 
 /** The control that puts the address on the clipboard, for pasting into Whisparr by hand. */
 export const WEBHOOK_COPY = "Copy URL";
@@ -289,14 +292,14 @@ export function callbackLastImportSentence(when: string): string {
  * and the host's own trusted-host list, so this is a warning rather than a refusal.
  */
 export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
-  "Registering may sign you out: Whisparr's check call arrives from another machine, which switches sign-in on. Set a password under Security & Access first.";
+  "Set a password under Security & Access first. Registering can turn on Cove's sign-in and sign you out.";
 
 /**
  * The callback address names this machine. Said as a warning rather than a refusal: a Whisparr on
  * the same machine outside a container does reach it.
  */
 export const CALLBACK_ADDRESS_IS_LOCAL =
-  "This address points at this machine. A Whisparr in a container cannot reach it there. Use the name Whisparr reaches Cove at, such as host.docker.internal.";
+  "A Whisparr in a container cannot reach this address. Enter the name Whisparr reaches Cove at, such as host.docker.internal.";
 
 /** Why the register control cannot be pressed while the one already asked for is unanswered. */
 export const REGISTRATION_IS_STILL_RUNNING = "This registration is still running.";
