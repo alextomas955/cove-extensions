@@ -449,7 +449,7 @@ test("states nothing where the source answered no figure", async () => {
   expect(sentences()).toEqual([copy.countLine(1, 12, 12, false)]);
 });
 
-test("with nothing connected the tab says so once, in place of the cards", async () => {
+test("with nothing connected the tab says so once, in place of the cards and the toolbar", async () => {
   tabOver(
     missingPage({ refusal: "noInstanceConnected" }),
     "allScenes",
@@ -467,6 +467,7 @@ test("with nothing connected the tab says so once, in place of the cards", async
   expect(
     screen.getAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
   ).toHaveLength(1);
+  expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
 test("a failed setup check is stated once on the tab, and every card verb carries it", async () => {
