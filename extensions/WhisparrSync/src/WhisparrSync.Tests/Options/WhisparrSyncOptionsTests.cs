@@ -57,9 +57,10 @@ public sealed class WhisparrSyncOptionsTests
     // the connection where it was. An address that moves is a different instance, and a mark that
     // survived it would name a position in someone else's past.
     [Fact]
-    public void AKeyRotationKeepsTheWatermarkAndAnAddressChangeDoesNot()
+    public void AKeyRotationKeepsTheWatermarkAndAnAddressChangeStartsItAtTheSave()
     {
         var stored = Populated();
+        var savedAt = new DateTimeOffset(2026, 12, 18, 9, 30, 0, TimeSpan.Zero);
 
         var rotated = SettingsProjector.Apply(
             stored,
@@ -75,10 +76,19 @@ public sealed class WhisparrSyncOptionsTests
                 new WhisparrSyncConnectionSaveRequest(
                     "http://somewhere-else:6969", KeyWriteSignal.Keep, null)),
             StoredAddress,
-            DateTimeOffset.UnixEpoch);
+            savedAt);
+
+        var first = SettingsProjector.Apply(
+            new WhisparrSyncOptions(),
+            new WhisparrSyncSettingsSaveRequest(
+                new WhisparrSyncConnectionSaveRequest(
+                    "http://whisparr-host:6969", KeyWriteSignal.Replace, "a-new-value")),
+            null,
+            savedAt);
 
         Assert.Equal(Watermark, rotated.Connection?.BackstopWatermarkUtc);
-        Assert.Null(moved.Connection?.BackstopWatermarkUtc);
+        Assert.Equal(savedAt, moved.Connection?.BackstopWatermarkUtc);
+        Assert.Equal(savedAt, first.Connection?.BackstopWatermarkUtc);
     }
 
     [Fact]

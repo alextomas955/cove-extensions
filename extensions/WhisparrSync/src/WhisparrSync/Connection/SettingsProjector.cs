@@ -52,7 +52,7 @@ public static class SettingsProjector
 
         return stored with
         {
-            Connection = ApplyToConnection(stored.Connection, request.Connection, addressBefore),
+            Connection = ApplyToConnection(stored.Connection, request.Connection, addressBefore, now),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
             WhisparrWebAddress = request.WebAddress is { } web
                 ? ConnectionTester.NormaliseAddress(web)
@@ -105,18 +105,21 @@ public static class SettingsProjector
     private static WhisparrSyncConnection? ApplyToConnection(
         WhisparrSyncConnection? stored,
         WhisparrSyncConnectionSaveRequest? save,
-        string? addressBefore)
+        string? addressBefore,
+        DateTimeOffset now)
     {
         if (save is null)
         {
             return stored;
         }
 
-        // A save that names the connection leaves a record for it, empty where nothing has been
-        // learnt yet. The record is what a later reading is written onto.
+        // A save that names the connection leaves a record for it. A new record carries the import
+        // history mark at the save, so the first catch-up pass reads back to the moment Cove
+        // connected. Imports Cove held in between are taken in from there rather than skipped.
         var address = ConnectionTester.NormaliseAddress(save.Address);
+        var connected = new WhisparrSyncConnection { BackstopWatermarkUtc = now };
         return ConnectionTester.IsSameAddress(addressBefore, address)
-            ? stored ?? new WhisparrSyncConnection()
-            : new WhisparrSyncConnection();
+            ? stored ?? connected
+            : connected;
     }
 }
