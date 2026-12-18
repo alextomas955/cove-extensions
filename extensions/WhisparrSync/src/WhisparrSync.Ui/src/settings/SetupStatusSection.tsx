@@ -156,7 +156,13 @@ function CheckedSetup({
     >
       <AsyncRegion
         state={deriveAsyncRegionState(setup.read)}
-        reading={<StatusText kind="muted">{SETUP_IS_BEING_CHECKED}</StatusText>}
+        // The connection fields stay under the sentence while a saved connection is checked again.
+        reading={
+          <>
+            <StatusText kind="muted">{SETUP_IS_BEING_CHECKED}</StatusText>
+            {connectionControls}
+          </>
+        }
         outageNotice={<StatusText kind="error">{READ_IS_STALE}</StatusText>}
         content={
           view?.ready === true ? (
@@ -204,7 +210,12 @@ function CheckedSetup({
         // Unreachable: every answer carries the checks. Given the failed node so that reaching it
         // states something.
         empty={<StatusText kind="error">{SETUP_COULD_NOT_BE_READ}</StatusText>}
-        failed={<StatusText kind="error">{SETUP_COULD_NOT_BE_READ}</StatusText>}
+        failed={
+          <>
+            <StatusText kind="error">{SETUP_COULD_NOT_BE_READ}</StatusText>
+            {connectionControls}
+          </>
+        }
       />
       {/* With no result on screen, the failed read's own sentence already says so. */}
       {setup.checkFailed && view !== null ? (

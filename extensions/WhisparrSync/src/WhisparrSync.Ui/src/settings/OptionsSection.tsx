@@ -30,15 +30,17 @@ export interface OptionsSectionProps {
   connectionAddress: string;
   /** The connection's fields and test, or null while the first setup step holds them. */
   connectionControls: ReactNode;
-  /** The callback address as edited, which the closed webhook row shows. */
+  /** The callback address Whisparr has registered, which the closed webhook row shows. */
   webhookAddress: string;
   /** The webhook form, or null while the status card draws it. */
   webhookForm: ReactNode;
   /** The folder row, or null while Whisparr cannot be asked about folders. */
   folders: ReactNode;
+  /** The stored choices, which the closed imports row shows. */
+  storedBehavior: UpgradeBehavior;
+  storedLinkAfterScan: boolean;
   behavior: UpgradeBehavior;
   onBehaviorChange: (next: UpgradeBehavior) => void;
-  /** The stored choice to link what each Cove scan adds. */
   linkAfterScan: boolean;
   onLinkAfterScan: (checked: boolean) => void;
 }
@@ -58,6 +60,8 @@ export function OptionsSection({
   webhookAddress,
   webhookForm,
   folders,
+  storedBehavior,
+  storedLinkAfterScan,
   behavior,
   onBehaviorChange,
   linkAfterScan,
@@ -78,7 +82,7 @@ export function OptionsSection({
         )}
         <CollapsibleSection
           title={IMPORTS_AND_SCANS_TITLE}
-          summary={importsAndScansSummary(behavior, linkAfterScan)}
+          summary={importsAndScansSummary(storedBehavior, storedLinkAfterScan)}
         >
           <CardSection title={UPGRADE_TITLE}>
             <Choices behavior={behavior} onChange={onBehaviorChange} />

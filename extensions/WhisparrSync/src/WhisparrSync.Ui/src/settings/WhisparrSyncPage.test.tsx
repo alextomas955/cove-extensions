@@ -133,6 +133,47 @@ test.each([
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([sent]);
 });
 
+test("a closed options row shows what is stored, not an edit that is not saved or registered", async () => {
+  const user = await openPage();
+
+  await user.click(optionsRow("Imports and scans"));
+  await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
+  await user.click(screen.getByRole("switch", { name: "Link new files after each Cove scan" }));
+  await user.click(optionsRow("Import webhook"));
+  const callback = screen.getByLabelText("Callback address");
+  await user.clear(callback);
+  await user.type(callback, "http://elsewhere:5073/callback");
+
+  expect(optionsRow("Imports and scans").textContent).toBe(
+    "Imports and scansKeep both files. New files are not linked after a scan.",
+  );
+  expect(optionsRow("Import webhook").textContent).toBe(
+    "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
+  );
+});
+
+test("while Cove checks a saved connection again, its fields stay in the first step", async () => {
+  answerSetup(
+    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
+  );
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "3 steps left" });
+  const recheck = Promise.withResolvers<Response>();
+  onRoute("GET", "setup", () => recheck.promise);
+
+  await user.type(screen.getByLabelText("API key"), "the-right-key");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await screen.findByText("Settings saved.");
+
+  const status = screen.getByRole("region", { name: "Setup checks" });
+  expect(within(status).getByText("Cove is checking the Whisparr Sync setup.")).toBeDefined();
+  expect(screen.getByLabelText("API key")).toBeDefined();
+  expect(
+    screen.queryByRole("button", { name: (name) => name.startsWith("Connection") }),
+  ).toBeNull();
+});
+
 test("discarding puts the stored address back and takes the save bar away", async () => {
   const user = await openPage();
 
