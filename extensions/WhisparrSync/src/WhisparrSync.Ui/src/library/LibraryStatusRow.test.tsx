@@ -162,6 +162,21 @@ test.each([
   },
 );
 
+test("a page refused because nothing is connected says so on the row, with a link to the settings tab", async () => {
+  showBadges();
+
+  await pageOf([null, null], "noInstanceConnected");
+
+  expect(screen.getByRole("note").textContent).toBe(
+    "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
+  );
+  expect(
+    screen
+      .getByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
+      .getAttribute("href"),
+  ).toBe("/settings/whisparr-sync");
+});
+
 // Nothing refused the page, so the toolbar control states no reason. Without the row the reader is
 // left with blank cards and nothing that says why.
 test("a page where every card is Not linked still draws the row and its Not linked figure", async () => {

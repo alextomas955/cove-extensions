@@ -2,8 +2,9 @@
  * The full-width row under a list toolbar: how many cards on the page are in each state.
  *
  * It asks for nothing. Every figure comes from the answers the badges already hold, so the row
- * cannot report a page the badges are not drawing. It states no reason of its own; why a page could
- * not be answered for is the toolbar control's one sentence.
+ * cannot report a page the badges are not drawing. Why a page could not be answered for is the
+ * toolbar control's one sentence. Nothing connected is the exception: the row states it too, with a
+ * link to the settings tab that a button title cannot hold.
  */
 import type { ReactNode } from "react";
 import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
@@ -11,10 +12,12 @@ import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
 import {
   CHECKING_WHISPARR,
   LIBRARY_COUNTS_ARE_FOR_THIS_PAGE,
+  NO_INSTANCE_CONNECTED,
   notLinkedReason,
   STILL_COUNTING,
   WHISPARR_STATUS_ROW,
 } from "../common/ui/copy";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import {
@@ -72,12 +75,15 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
   // the read reached Whisparr for none of them. A page where every card is Not linked was not
   // refused, so it still draws its Not linked figure.
   const nothingEstablished = tally.counted === tally.states.statusUnknown;
-  if (!on || registered === 0 || (answered > 0 && nothingEstablished && refusal !== "none")) {
+  const refused = answered > 0 && nothingEstablished && refusal !== "none";
+  if (!on || registered === 0 || (refused && refusal !== "noInstanceConnected")) {
     return null;
   }
 
   let body: ReactNode;
-  if (answered === 0) {
+  if (refused) {
+    body = <RefusalNotice reason={NO_INSTANCE_CONNECTED} affectedControls={1} />;
+  } else if (answered === 0) {
     body = (
       <span className="inline-flex items-center gap-2 text-xs text-secondary">
         <Spinner />
@@ -148,7 +154,7 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
     <div
       role="status"
       aria-live="polite"
-      title={LIBRARY_COUNTS_ARE_FOR_THIS_PAGE}
+      title={refused ? undefined : LIBRARY_COUNTS_ARE_FOR_THIS_PAGE}
       className="mx-1 mt-1 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card/80 px-3 py-2"
     >
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-accent">
