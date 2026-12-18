@@ -57,6 +57,8 @@ internal sealed class BackstopPass(
         var (connection, binding) = await MarkAndBindingAsync(ct).ConfigureAwait(false);
         if (binding is null)
         {
+            // A connection set again later is a new start, so its first refusal is not a repeat.
+            trail.Ends();
             return new BackstopPassResult(BackstopPassOutcome.NotConfigured, null, 0);
         }
 
@@ -72,7 +74,7 @@ internal sealed class BackstopPass(
         var walkedAddress = binding.BaseAddress.ToString();
 
         // The mark is a position in the history of the instance this record was written against, and
-        // a save that moves the address clears the record it wrote. So a mark that is here belongs
+        // a save that moves the address replaces the record it wrote. So a mark that is here belongs
         // to the instance the row now names, and no comparison is made at this point.
         var walk = sourceReading.Source is { } read
             ? await WalkAsync(binding, read, connection?.BackstopWatermarkUtc, ct)
