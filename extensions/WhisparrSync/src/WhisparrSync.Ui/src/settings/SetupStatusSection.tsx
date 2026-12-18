@@ -57,13 +57,13 @@ import {
 import type { UseSetupCheck } from "./useSetupCheck";
 import type { SaveState } from "./useSettingsDraft";
 
-export interface ConnectFormProps extends ConnectionFieldsProps {
+interface ConnectFormProps extends ConnectionFieldsProps {
   test: TransientTest;
   save: SaveState;
   onConnect: () => void;
 }
 
-export interface CheckedSetupProps {
+interface CheckedSetupProps {
   setup: UseSetupCheck;
   settings: WhisparrSyncSettingsView;
   /** The instant the last test's age is measured from. */
