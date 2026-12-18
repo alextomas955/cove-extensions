@@ -595,6 +595,27 @@ public sealed class BackstopPassTests
         Assert.Single(pass.Log.Entries, entry => entry.EventId == BackstopPassReadAgainEventId);
     }
 
+    // A connection cleared and set again is a new start, so the same refusal at the same host warns
+    // again rather than staying at debug.
+    [Fact]
+    public async Task ARefusalAfterTheKeyWasClearedAndSetAgainWarnsAgain()
+    {
+        using var pass = new Pass(Noon.AddMinutes(-5));
+        pass.Client.Unreachable.Add(nameof(IWhisparrClient.ReadHistoryAsync));
+
+        await pass.RunAsync();
+        await pass.SavingAsync(Keyed(KeyWriteSignal.Clear, null));
+        var cleared = await pass.RunAsync();
+        await pass.SavingAsync(Keyed(KeyWriteSignal.Replace, ApiKey));
+        await pass.RunAsync();
+
+        Assert.Equal(BackstopPassOutcome.NotConfigured, cleared.Outcome);
+        Assert.Equal(
+            [LogLevel.Warning, LogLevel.Warning],
+            pass.Log.Entries.Where(entry => entry.EventId == BackstopPassRefusedEventId)
+                .Select(entry => entry.Level));
+    }
+
     [Fact]
     public async Task AnUnconfiguredConnectionMakesNoRequest()
     {
@@ -658,6 +679,9 @@ public sealed class BackstopPassTests
 
     private static WhisparrSyncSettingsSaveRequest Aiming(string address)
         => new(new WhisparrSyncConnectionSaveRequest(address, KeyWriteSignal.Keep, null));
+
+    private static WhisparrSyncSettingsSaveRequest Keyed(KeyWriteSignal signal, string? key)
+        => new(new WhisparrSyncConnectionSaveRequest(Address, signal, key));
 
     private static DateTimeOffset[] Descending(int count)
         => [.. Enumerable.Range(0, count).Select(index => Noon.AddMinutes(-index))];
@@ -787,6 +811,9 @@ public sealed class BackstopPassTests
         // The competing write is the production one rather than a stand-in, so what the fold at the end of
         // the walk meets is what a save landing mid-walk really leaves behind.
         public void SavingDuringTheWalk(WhisparrSyncSettingsSaveRequest save) => _competing = save;
+
+        public Task<WhisparrSyncOptions> SavingAsync(WhisparrSyncSettingsSaveRequest save)
+            => CommitAsync(save);
 
         public Task<BackstopPassResult> RunAsync()
             => new BackstopPass(
