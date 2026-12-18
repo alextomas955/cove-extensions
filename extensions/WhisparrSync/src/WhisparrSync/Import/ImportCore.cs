@@ -3,6 +3,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
+using WhisparrSync.Providers;
 
 namespace WhisparrSync.Import;
 
@@ -14,11 +15,18 @@ internal sealed class ImportCore(
     ImportFilesystem filesystem,
     OptionsWriting writing,
     FollowUpScanCoalescer followUp,
+    ProviderEndpointPort providers,
     ILogger log)
 {
     public async Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(candidate);
+
+        // Before anything is read or recorded.
+        if (await HasNoMetadataServerAsync(candidate.Source, ct).ConfigureAwait(false))
+        {
+            return ImportOutcome.HeldForMetadataServer;
+        }
 
         var reading = ReadingOf(
             candidate.ReportedPath,
@@ -129,6 +137,14 @@ internal sealed class ImportCore(
         return ImportOutcome.Imported;
     }
 
+    // A scene imported while this is so would be stamped and never enriched, because enrichment is
+    // gated on the stamp. A delivery naming no source carries no identifier to stamp.
+    private async Task<bool> HasNoMetadataServerAsync(MetadataSource? source, CancellationToken ct)
+        => source is { } named
+            && providers.Resolve(
+                named, (await writing.Store.LoadAsync(ct).ConfigureAwait(false)).MetadataProviderEndpoints)
+                is null;
+
     // The tree sits at the top of a Cove library folder, and a Whisparr root folder may be a folder
     // inside that one. A file in the tree is then under no root the instance declares, and the folder
     // holding the tree stands in for one.
@@ -188,7 +204,8 @@ internal sealed class ImportCore(
     // before this delivery. The host's merge with no import configuration overwrites its scalar
     // fields, and no configuration at that call would make a second application safe.
     // There is no backfill: a scene stamped while no source was configured stays bare, and a
-    // redelivery over it enriches nothing.
+    // redelivery over it enriches nothing. The ingest holds a delivery whose source has no server
+    // for that reason.
     private async Task StampAndEnrichAsync(
         DeliveredIdentity identity, int videoId, CancellationToken ct)
     {

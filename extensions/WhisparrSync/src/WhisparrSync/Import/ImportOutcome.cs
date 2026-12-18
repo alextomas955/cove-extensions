@@ -31,6 +31,16 @@ public enum ImportOutcome
     /// </remarks>
     AlreadyHeldUnderTheReadersOwnName,
 
+    /// <summary>
+    /// Cove has no metadata server for the source the delivery names, so nothing was read, imported
+    /// or recorded.
+    /// </summary>
+    /// <remarks>
+    /// Not a refusal: nothing is listed. The backstop keeps its place on such a delivery, so it takes
+    /// the file in from the instance's history once the server is added.
+    /// </remarks>
+    HeldForMetadataServer,
+
     /// <summary>The delivery named an event this product acts on and no path it could read.</summary>
     RefusedUnreadablePayload,
 

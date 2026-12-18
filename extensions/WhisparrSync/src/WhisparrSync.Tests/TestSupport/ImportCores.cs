@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
+using WhisparrSync.Providers;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -19,6 +20,7 @@ internal static class ImportCores
         ITreeLinkPort? links = null,
         OptionsWriteGate? gate = null,
         FollowUpScanCoalescer? followUp = null,
+        ProviderEndpointPort? providers = null,
         ILogger? log = null)
         => new(
             root is null ? InstanceRoots.Of() : InstanceRoots.Of(root),
@@ -28,5 +30,6 @@ internal static class ImportCores
                 new OptionsStore(store, NullLogger.Instance),
                 gate ?? new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
             followUp ?? new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
+            providers ?? TestProviderCatalogues.EverySource(),
             log ?? NullLogger.Instance);
 }

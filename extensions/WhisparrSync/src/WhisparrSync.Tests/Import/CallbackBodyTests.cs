@@ -6,6 +6,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
@@ -140,6 +141,36 @@ public sealed class CallbackBodyTests : IDisposable
             Assert.Single(library.Stamped));
     }
 
+    // Answered as accepted so Whisparr does not mark the notification failing. The webhook never
+    // moves the backstop's mark, so the pass after the server is added takes the file in from
+    // history.
+    [Fact]
+    public async Task ADeliveryWhileCoveHasNoMetadataServerIsAcceptedAndImportsNothing()
+    {
+        var library = Library();
+        var mark = Now.AddHours(-1);
+        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
+        await options.SaveAsync(
+            new WhisparrSyncOptions
+            {
+                Connection = new WhisparrSyncConnection { BackstopWatermarkUtc = mark },
+            },
+            TestCt);
+
+        var answered = await CallbackAsync(
+            Request(new WatchedStream(Captured()), StoredSecret),
+            library,
+            options,
+            providers: new ProviderEndpointPort(null));
+
+        Assert.Equal(ImportEventOutcome.Accepted, ValueOf<ImportAcknowledgement>(answered).Outcome);
+        Assert.Empty(library.Imported);
+        Assert.Empty(library.Stamped);
+        var stored = await options.LoadAsync(TestCt);
+        Assert.Equal(mark, stored.Connection?.BackstopWatermarkUtc);
+        Assert.Empty(stored.InstanceSettings.ImportRefusals);
+    }
+
     [Fact]
     public async Task AnEventTypeThisProductDoesNotActOnReachesNoIngest()
     {
@@ -255,9 +286,10 @@ public sealed class CallbackBodyTests : IDisposable
         HttpContext http,
         RecordingLibrary library,
         OptionsStore? options = null,
-        CredentialPort? credentials = null)
+        CredentialPort? credentials = null,
+        ProviderEndpointPort? providers = null)
     {
-        await using var services = Container(library, options, credentials);
+        await using var services = Container(library, options, credentials, providers);
         return await global::WhisparrSync.WhisparrSync.CallbackAsync(
             http, services.GetRequiredService<IServiceScopeFactory>(), NullLogger.Instance, TestCt);
     }
@@ -271,7 +303,8 @@ public sealed class CallbackBodyTests : IDisposable
     private ServiceProvider Container(
         RecordingLibrary library,
         OptionsStore? options = null,
-        CredentialPort? credentials = null)
+        CredentialPort? credentials = null,
+        ProviderEndpointPort? providers = null)
         => new ServiceCollection()
             .AddScoped(_ => _tables.Secrets)
             .AddScoped(_ => options ?? new OptionsStore(new FakeStore(), NullLogger.Instance))
@@ -291,6 +324,7 @@ public sealed class CallbackBodyTests : IDisposable
                     services.GetRequiredService<OptionsStore>(),
                     services.GetRequiredService<OptionsWriteGate>()),
                 new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
+                providers ?? TestProviderCatalogues.EverySource(),
                 NullLogger.Instance))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
 

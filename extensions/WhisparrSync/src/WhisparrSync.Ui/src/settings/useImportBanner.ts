@@ -7,6 +7,7 @@ import {
   whisparrSyncGetImportBannerQueryKey,
   whisparrSyncRetryImportMutation,
   type ImportBannerView,
+  type ImportRetryOutcome,
   type ImportRetryRequest,
 } from "../wire";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -22,8 +23,24 @@ export interface ImportBannerRead {
   readonly retry: (target: ImportRetryRequest) => void;
   /** The file whose import is running again, or null. */
   readonly retrying: ImportRetryRequest | null;
-  /** The file the last run refused again, or null. It may now be listed on another line. */
-  readonly refusedAgain: ImportRetryRequest | null;
+  /**
+   * The file the last run did not take in, and whether it was held rather than refused, or null.
+   * A refused file may now be listed on another line.
+   */
+  readonly notTakenAgain: NotTakenAgain | null;
+}
+
+export interface NotTakenAgain {
+  readonly path: string;
+  readonly held: boolean;
+}
+
+function notTakenAgain(
+  outcome: ImportRetryOutcome | undefined,
+  target: ImportRetryRequest | undefined,
+): NotTakenAgain | null {
+  if (target === undefined || (outcome !== "refused" && outcome !== "held")) return null;
+  return { path: target.path, held: outcome === "held" };
 }
 
 export function useImportBanner(): ImportBannerRead {
@@ -54,6 +71,6 @@ export function useImportBanner(): ImportBannerRead {
       if (!retrying.isPending) retrying.mutate({ body: target });
     },
     retrying: retrying.isPending ? retrying.variables.body : null,
-    refusedAgain: retrying.data?.outcome === "refused" ? (retrying.variables?.body ?? null) : null,
+    notTakenAgain: notTakenAgain(retrying.data?.outcome, retrying.variables?.body),
   };
 }

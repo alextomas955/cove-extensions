@@ -847,7 +847,7 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   registrationUnreadable:
     "Cove can't read Whisparr's list of connections. Make sure Whisparr is running, then press \"Check again\".",
   noMetadataServer:
-    'Cove has no metadata server for the metadata source Whisparr uses. Without one, the scenes Whisparr imports reach Cove without their details. Add the server and its API key under Settings → Data Sources & Data → Metadata Servers. Then press "Check again".',
+    'Cove holds Whisparr\'s imports until it has a metadata server for the source Whisparr uses. Add one with its API key under Settings → Data Sources & Data → Metadata Servers, then press "Check again".',
   monitorNewItemsOff:
     'Whisparr\'s "Monitor New Items" setting is off. Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them. In Whisparr, go to Settings → General and turn on "Monitor New Items". Then press "Check again".',
   monitorNewItemsUnreadable:

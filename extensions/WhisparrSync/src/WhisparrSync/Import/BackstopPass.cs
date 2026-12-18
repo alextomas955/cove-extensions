@@ -15,6 +15,10 @@ internal enum BackstopPassOutcome
 
     Walked,
 
+    // Cove has no metadata server for the instance's source, so the pass imported nothing and kept
+    // its place.
+    HeldForMetadataServer,
+
     RefusedUnreadableAnswer,
 
     // A page's records were not in an order this product understands, so it imported from none.
@@ -87,6 +91,10 @@ internal sealed class BackstopPass(
             await RecordWalkedAsync(walkedAddress, walk.Watermark, walk.Contained, ct)
                 .ConfigureAwait(false);
         }
+        else if (walk.Outcome == BackstopPassOutcome.HeldForMetadataServer)
+        {
+            WhisparrSyncLog.BackstopPassHeld(whisparr.Log, binding.BaseAddress.Host);
+        }
         else if (IsRefusal(walk.Outcome))
         {
             WhisparrSyncLog.BackstopPassRefused(
@@ -120,6 +128,9 @@ internal sealed class BackstopPass(
         => outcome is BackstopPassOutcome.RefusedPageOrder
             or BackstopPassOutcome.RefusedUnreadableAnswer
             or BackstopPassOutcome.RefusedUnreachable;
+
+    private static bool ReachedTheMark(BackstopPassOutcome outcome)
+        => outcome is BackstopPassOutcome.FirstConnect or BackstopPassOutcome.Walked;
 
     // Nothing held across an iteration grows with the walk: counters, instants, and one page's ids.
     private async Task<BackstopPassResult> WalkAsync(
@@ -156,7 +167,12 @@ internal sealed class BackstopPass(
                 return Ended(BackstopPassOutcome.RefusedPageOrder);
             }
 
-            contained += await IngestPageAsync(source, records, reading, ct).ConfigureAwait(false);
+            var ingested = await IngestPageAsync(source, records, reading, ct).ConfigureAwait(false);
+            contained += ingested.Contained;
+            if (ingested.Held)
+            {
+                return Ended(BackstopPassOutcome.HeldForMetadataServer);
+            }
 
             if (!reading.Continue || records.Count < PageSize)
             {
@@ -171,7 +187,7 @@ internal sealed class BackstopPass(
         }
 
         BackstopPassResult Ended(BackstopPassOutcome outcome)
-            => new(outcome, IsRefusal(outcome) ? null : newest, contained);
+            => new(outcome, ReachedTheMark(outcome) ? newest : null, contained);
     }
 
     // One page of history, or the refusal that stands in its place. Records and Instants are both
@@ -208,10 +224,13 @@ internal sealed class BackstopPass(
         }
     }
 
-    // Answers how many of the page's records the ingest could not take. A record this product
-    // handles and could not read a path from is logged as a refusal, as the webhook logs the same
-    // shape, and is not counted: it never reached the ingest.
-    private async Task<int> IngestPageAsync(
+    // Answers how many of the page's records the ingest could not take, and whether it held one. A
+    // record this product handles and could not read a path from is logged as a refusal, as the
+    // webhook logs the same shape, and is not counted: it never reached the ingest.
+    //
+    // A held record ends the page, and the walk with it: every record of a pass names the same
+    // source, so the ingest would hold the rest too.
+    private async Task<(int Contained, bool Held)> IngestPageAsync(
         MetadataSource source,
         JsonArray records,
         WatermarkReading reading,
@@ -228,25 +247,32 @@ internal sealed class BackstopPass(
                     ImportOutcome.RefusedUnreadablePayload,
                     ImportRefusalProjector.NoReportedRoot);
             }
-            else if (read is { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate }
-                && !await IngestRecordAsync(candidate, ct).ConfigureAwait(false))
+            else if (read is { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate })
             {
-                contained++;
+                var outcome = await IngestRecordAsync(candidate, ct).ConfigureAwait(false);
+                if (outcome == ImportOutcome.HeldForMetadataServer)
+                {
+                    return (contained, true);
+                }
+
+                if (outcome is null)
+                {
+                    contained++;
+                }
             }
         }
 
-        return contained;
+        return (contained, false);
     }
 
     // Guarded per record: one record the ingest cannot take must not stop the mark being written. A
     // walk that ends in a throw leaves the mark where it was, so every later pass reads the same
-    // page and throws again. False where the ingest could not take the record.
-    private async Task<bool> IngestRecordAsync(ImportCandidate candidate, CancellationToken ct)
+    // page and throws again. Null where the ingest could not take the record.
+    private async Task<ImportOutcome?> IngestRecordAsync(ImportCandidate candidate, CancellationToken ct)
     {
         try
         {
-            await core.IngestAsync(candidate, ct).ConfigureAwait(false);
-            return true;
+            return await core.IngestAsync(candidate, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -257,7 +283,7 @@ internal sealed class BackstopPass(
         catch (Exception failure)
         {
             WhisparrSyncLog.BackstopRecordContained(whisparr.Log, WhisparrSyncLog.Classify(failure));
-            return false;
+            return null;
         }
 #pragma warning restore CA1031
     }

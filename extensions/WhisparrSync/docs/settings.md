@@ -139,6 +139,8 @@ file again, with what Whisparr reported when the file arrived.
   time. Under the file, the page shows _Cove tried again and still could not take this file in._
   The sentence shows until you leave or reload the page, or select **Try again** on another file.
   The file stays listed after that.
+- If Cove has no metadata server yet, the file is on hold. Under the file, the page shows _On hold
+  until Cove has a metadata server._ Cove takes it in once you add one.
 - Cove uses the scene ID that Whisparr sent with the file. If you add an ID to the scene in
   Whisparr later, **Try again** does not see it.
 

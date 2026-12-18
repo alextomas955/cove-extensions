@@ -125,6 +125,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
                 services.GetRequiredService<ITreeLinkPort>()),
             services.GetRequiredService<OptionsWriting>(),
             services.GetRequiredService<FollowUpScanCoalescer>(),
+            services.GetRequiredService<ProviderEndpointPort>(),
             _log));
 
         services.AddScoped<LibraryStatusPort>();

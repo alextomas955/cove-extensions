@@ -8,6 +8,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
@@ -80,6 +81,25 @@ public sealed class ImportRetryEndpointTests
             new ImportBannerPathLine(ReportedPath, ImportRefusalCause.NotFoundUnderAnyRoot, CanRetry: true),
             Assert.Single(line.NewestPaths));
         Assert.Empty(retry.Library.Imported);
+    }
+
+    [Fact]
+    public async Task TryAgainWhileCoveHasNoMetadataServerAnswersHeldAndKeepsTheLine()
+    {
+        var retry = new Retry();
+        await retry.DeliverAsync();
+        retry.Paths.Present[LibraryPath] = 10;
+        retry.Providers = new ProviderEndpointPort(null);
+
+        var answered = ValueOf<ImportRetryResult>(await retry.RunAsync(Configure()));
+
+        Assert.Equal(ImportRetryOutcome.Held, answered.Outcome);
+        Assert.Equal(ReportedPath, Assert.Single(Assert.Single(answered.Banner.Roots).NewestPaths).Path);
+        Assert.Empty(retry.Library.Imported);
+        Assert.Contains(
+            "\"outcome\":\"held\"",
+            JsonSerializer.Serialize(answered, HostJsonOptions),
+            StringComparison.Ordinal);
     }
 
     // A setup refusal is listed on the line no root is at fault for. Refused again for a cause a
@@ -175,6 +195,8 @@ public sealed class ImportRetryEndpointTests
 
         public string? WhisparrRootFolder { get; set; } = WhisparrRoot;
 
+        public ProviderEndpointPort Providers { get; set; } = TestProviderCatalogues.EverySource();
+
         public Task<ImportOutcome> DeliverAsync()
             => Core().IngestAsync(
                 new ImportCandidate(MetadataSource.StashDb, ReportedPath, 10, RemoteId), TestCt);
@@ -202,6 +224,7 @@ public sealed class ImportRetryEndpointTests
         public Task<WhisparrSyncOptions> StoredAsync()
             => new OptionsStore(Store, NullLogger.Instance).LoadAsync(TestCt);
 
-        private ImportCore Core() => ImportCores.Over(WhisparrRootFolder, Library, Paths, Store);
+        private ImportCore Core()
+            => ImportCores.Over(WhisparrRootFolder, Library, Paths, Store, providers: Providers);
     }
 }

@@ -202,7 +202,7 @@ function Banner({ now }: Readonly<{ now: number }>) {
       dismissing={banner.dismissing}
       onRetry={banner.retry}
       retrying={banner.retrying}
-      refusedAgain={banner.refusedAgain}
+      notTakenAgain={banner.notTakenAgain}
     />
   );
 }

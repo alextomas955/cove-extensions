@@ -503,6 +503,7 @@ public sealed class BackgroundLifecycleTests
                 new ImportFilesystem(new PresentPaths(), new InMemoryTreeLinks()),
                 new OptionsWriting(options, gate),
                 followUp,
+                TestProviderCatalogues.EverySource(),
                 NullLogger.Instance),
             clock,
             followUp,
