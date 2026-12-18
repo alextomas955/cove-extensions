@@ -156,45 +156,47 @@ export function EntityMonitorMenu({
       style={{ ...placement.at, maxHeight: placement.availableHeight ?? undefined }}
       className="fixed z-50 flex w-72 flex-col"
     >
-      <div
-        role="menu"
-        aria-label={label}
-        // Scrolls inside whatever room the column leaves it, so every row is reachable at any
-        // trigger position. `min-h-0` is what lets it shrink below its own content.
-        className="min-h-0 overflow-y-auto overflow-x-hidden rounded-lg border border-border bg-surface py-1 text-left shadow-xl"
-      >
-        {/* The overlay's roving focus selects on `[role^="menuitem"]`, so a row without one is
+      {menu.items.length === 0 && whisparrUrl === null ? null : (
+        <div
+          role="menu"
+          aria-label={label}
+          // Scrolls inside whatever room the column leaves it, so every row is reachable at any
+          // trigger position. `min-h-0` is what lets it shrink below its own content.
+          className="min-h-0 overflow-y-auto overflow-x-hidden rounded-lg border border-border bg-surface py-1 text-left shadow-xl"
+        >
+          {/* The overlay's roving focus selects on `[role^="menuitem"]`, so a row without one is
             invisible to the arrow keys. */}
-        {menu.items.map((item) => (
-          <MenuRow
-            key={monitorMenuItemKey(item)}
-            role={item.item === "scope" ? "menuitemradio" : "menuitem"}
-            checked={item.item === "scope" ? item.selected : undefined}
-            label={item.label}
-            icon={MONITOR_ITEM_ICON[monitorMenuItemKey(item)]}
-            reason={item.reason}
-            detail={item.item === "scope" || item.item === "unmonitor" ? item.detail : null}
-            onSelect={() => {
-              onSelect(item);
-            }}
-          />
-        ))}
-        {whisparrUrl === null ? null : (
-          <div className="mt-1 border-t border-border px-3 pt-2 pb-1 hover:bg-surface">
-            <a
-              role="menuitem"
-              href={whisparrUrl}
-              target="_blank"
-              rel="noreferrer"
-              onClick={onClose}
-              className="flex w-full items-center gap-2 text-left text-sm text-foreground"
-            >
-              <ExternalLink className="h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
-              <span className="flex-1">{OPEN_IN_WHISPARR}</span>
-            </a>
-          </div>
-        )}
-      </div>
+          {menu.items.map((item) => (
+            <MenuRow
+              key={monitorMenuItemKey(item)}
+              role={item.item === "scope" ? "menuitemradio" : "menuitem"}
+              checked={item.item === "scope" ? item.selected : undefined}
+              label={item.label}
+              icon={MONITOR_ITEM_ICON[monitorMenuItemKey(item)]}
+              reason={item.reason}
+              detail={item.item === "scope" || item.item === "unmonitor" ? item.detail : null}
+              onSelect={() => {
+                onSelect(item);
+              }}
+            />
+          ))}
+          {whisparrUrl === null ? null : (
+            <div className="mt-1 border-t border-border px-3 pt-2 pb-1 hover:bg-surface">
+              <a
+                role="menuitem"
+                href={whisparrUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={onClose}
+                className="flex w-full items-center gap-2 text-left text-sm text-foreground"
+              >
+                <ExternalLink className="h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
+                <span className="flex-1">{OPEN_IN_WHISPARR}</span>
+              </a>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* A sibling of the menu element, never a child: a `menu` role admits `menuitem`, `group`
           and `separator` children only, and a screen reader may drop a status paragraph inside
