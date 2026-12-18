@@ -124,6 +124,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     if (lastPageInstead !== null) setView({ ...view, page: lastPageInstead });
   }, [lastPageInstead, view, setView]);
 
+  // The read and refusal `deriveGridState` turns into its noInstanceConnected state.
+  const gridSaysNotConnected = !state.read.failed && page?.refusal === "noInstanceConnected";
+
   const runUnderWay = state.running !== null;
   const runFinished = !runUnderWay && state.bulk.kind === "atRest";
   useEffect(() => {
@@ -145,8 +148,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         catalogue={page === null ? undefined : { kind, view: page }}
         setupReason={setupReason}
       />
-      {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
-      {setupReason === null ? null : (
+      {/* Stated once for the tab. Each control it disables carries it too, off screen. With nothing
+          connected the grid already says so in place of the cards, so the tab states it there only. */}
+      {setupReason === null || gridSaysNotConnected ? null : (
         <div className="mb-3">
           <RefusalNotice reason={setupReason} affectedControls={1} />
         </div>
