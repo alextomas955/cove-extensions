@@ -51,6 +51,8 @@ def main():
     # kind names that kind: the rows descend a minute apart, so which kind lands on the newest row
     # decides whether a reader stopping at a stored instant ever reaches it.
     parser.add_argument("--event-types", default=None)
+    # How many minutes before now the newest row is dated.
+    parser.add_argument("--minutes-ago", default=0, type=int)
     args = parser.parse_args()
 
     per_row = json.loads(args.data) if args.data else None
@@ -68,7 +70,7 @@ def main():
         # The app is running and holds the database in WAL mode, so a writer can meet a busy lock
         # that resolves on its own.
         connection.execute("PRAGMA busy_timeout = 30000")
-        rows = seed(connection, args.count, per_row, event_types)
+        rows = seed(connection, args.count, per_row, event_types, args.minutes_ago)
         connection.commit()
     finally:
         connection.close()
@@ -76,7 +78,7 @@ def main():
     print(json.dumps({"database": DATABASE, "rows": rows}))
 
 
-def seed(connection, count, per_row=None, event_types=EVENT_TYPES):
+def seed(connection, count, per_row=None, event_types=EVENT_TYPES, minutes_ago=0):
     metadata_id = insert_once(
         connection,
         "MovieMetadata",
@@ -110,11 +112,13 @@ def seed(connection, count, per_row=None, event_types=EVENT_TYPES):
         },
     )
     return insert_history(
-        connection, count, lambda index: {"MovieId": movie_id}, per_row, event_types
+        connection, count, lambda index: {"MovieId": movie_id}, per_row, event_types, minutes_ago
     )
 
 
-def insert_history(connection, count, parent_columns, per_row=None, event_types=EVENT_TYPES):
+def insert_history(
+    connection, count, parent_columns, per_row=None, event_types=EVENT_TYPES, minutes_ago=0
+):
     # Rows already there are counted so a second seed names its own rows rather than repeating the
     # first seed's: the caller correlates written rows to read records by source title.
     already = connection.execute("SELECT COUNT(*) FROM History").fetchone()[0]
@@ -130,7 +134,7 @@ def insert_history(connection, count, parent_columns, per_row=None, event_types=
                 "SourceTitle": source_title,
                 # Distinct per row and descending, so a reader paging newest-first sees a stable
                 # order rather than one the database is free to choose.
-                "Date": timestamp(index),
+                "Date": timestamp(minutes_ago + index),
                 "Quality": QUALITY,
                 "Data": row_data(per_row, index),
                 "EventType": event_type,

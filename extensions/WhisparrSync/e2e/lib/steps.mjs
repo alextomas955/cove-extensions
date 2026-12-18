@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { createApiClient, expect } from "@cove-extensions/e2e";
-import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+import { attemptUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
 import {
@@ -374,23 +374,16 @@ async function writeOptions(api, change) {
   expect(written.status, `PUT the options key answered: ${written.text.slice(0, 300)}`).toBe(200);
 }
 
-const BACKSTOP_PASS_BUDGET_MS = 240_000;
-
 /**
- * Stores `options` with the backstop interval at the floor, restarts the worker so a pass runs, and
- * answers with the stored options once that pass has recorded where the instance's history ends.
+ * Stores `options` with the backstop interval at the floor and restarts the worker, so passes run
+ * from now on at the shortest interval.
  *
  * The settings page has no control for the interval, so it is written through Cove's own
  * extension-data route.
  */
-export async function armBackstop(api, options, label) {
+export async function armBackstop(api, options) {
   await writeOptions(api, { ...options, BackstopIntervalSeconds: BACKSTOP_INTERVAL_FLOOR_SECONDS });
   await restartWorker(api);
-  return await pollUntil(
-    () => readOptions(api),
-    (stored) => Boolean(storedConnection(stored)?.BackstopWatermarkUtc),
-    { timeoutMs: BACKSTOP_PASS_BUDGET_MS, intervalMs: 2_000, label },
-  );
 }
 
 /** Stores one upgrade behaviour, leaving the stored credential alone, and answers with what took. */
