@@ -194,7 +194,8 @@ effect at once. **Save changes** stores every other setting. Closing a row keeps
 ### Connection
 
 The Whisparr instance Cove keeps in step with. The closed row shows the stored address. While the
-connection check fails, these controls are in the first setup step instead. Whisparr Sync works
+connection check fails, these controls are in the first setup step instead. They stay there while
+Cove checks a saved connection again. Whisparr Sync works
 with Whisparr v5 only. Whisparr v5 has no release channel yet, so use a develop build.
 
 #### Fields
@@ -232,7 +233,8 @@ says what each one means.
 
 ### Import webhook
 
-The address Whisparr calls when it finishes an import. The closed row shows the callback address.
+The address Whisparr calls when it finishes an import. The closed row shows the address Whisparr
+has registered.
 While the webhook is missing, these controls are in the second setup step at the top of the tab,
 under **Use another address, or add the webhook by hand**. That section opens by itself when the
 address points at `localhost` or `127.0.0.1`.

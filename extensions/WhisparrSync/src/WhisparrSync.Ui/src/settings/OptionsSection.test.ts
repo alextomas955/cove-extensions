@@ -13,6 +13,8 @@ function section(overrides: Partial<OptionsSectionProps> = {}) {
     webhookAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
     webhookForm: createElement("p", null, "the webhook form"),
     folders: null,
+    storedBehavior: "add",
+    storedLinkAfterScan: false,
     behavior: "add",
     onBehaviorChange: () => undefined,
     linkAfterScan: false,
@@ -27,7 +29,7 @@ const rows = () => screen.getAllByRole("button").map((row) => row.textContent);
 afterEach(cleanup);
 
 test("each closed row names its setting and shows what is stored", () => {
-  render(section({ linkAfterScan: true }));
+  render(section({ storedLinkAfterScan: true }));
 
   expect(screen.getByRole("heading", { name: "Options" })).toBeDefined();
   expect(rows()).toEqual([
@@ -39,7 +41,7 @@ test("each closed row names its setting and shows what is stored", () => {
 });
 
 test("a row whose controls are drawn elsewhere is left out", () => {
-  render(section({ connectionControls: null, webhookForm: null, behavior: "replace" }));
+  render(section({ connectionControls: null, webhookForm: null, storedBehavior: "replace" }));
 
   expect(rows()).toEqual([
     "Imports and scansKeep only the new file. New files are not linked after a scan.",

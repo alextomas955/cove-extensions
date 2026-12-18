@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SaveBar, SectionCard, StatusText, type SaveOutcome } from "@cove-extensions/ui-shared";
 
@@ -103,8 +104,13 @@ function Connected({
   const unsaved = unsavedFields(settings, form.draft);
 
   const steps = setupSteps(checks);
-  // With no reading the setup card draws no step, so the connection stays in the options card.
-  const connecting = setup.view !== null && steps.connect === "current";
+  // While the checks are read again the last reading decides where the connection is drawn, so a
+  // save from the first step does not move the fields it was made from. Before any reading they
+  // are in the options card.
+  const failing = setup.view === null ? null : steps.connect === "current";
+  const [heldFailing, setHeldFailing] = useState(false);
+  if (failing !== null && failing !== heldFailing) setHeldFailing(failing);
+  const connecting = failing ?? heldFailing;
   const registers = steps.webhook === "current";
   const webhookForm = (
     <WebhookForm
@@ -172,7 +178,7 @@ function Connected({
       <OptionsSection
         connectionAddress={settings.connection.address}
         connectionControls={connecting ? null : connectionControls}
-        webhookAddress={registration.address}
+        webhookAddress={registration.view?.registeredAddress ?? ""}
         webhookForm={registers ? null : webhookForm}
         folders={
           // The folder read asks Whisparr, so it has nothing to show while the connection fails.
@@ -183,6 +189,8 @@ function Connected({
             />
           )
         }
+        storedBehavior={settings.upgradeBehavior}
+        storedLinkAfterScan={settings.linkAfterScan}
         behavior={form.draft.upgradeBehavior}
         onBehaviorChange={form.editBehavior}
         linkAfterScan={form.draft.linkAfterScan}
