@@ -220,7 +220,9 @@ Whether Whisparr's imports reach Cove, and what a file that replaces another doe
 ### Webhook details
 
 The address Whisparr calls when it finishes an import. While the webhook is missing, these controls
-are in the second setup step at the top of the tab. After that they are behind **Webhook details**.
+are in the second setup step at the top of the tab, under **Use another address, or add the webhook
+by hand**. That section opens by itself when the address points at `localhost` or `127.0.0.1`.
+After setup they are behind **Webhook details**.
 
 | Setting          | What it does                          | Default                                             | Valid values                                                                                                                                        |
 | ---------------- | ------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |

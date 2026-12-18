@@ -4,7 +4,7 @@ import { createElement } from "react";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { WEBHOOK_REGISTER } from "./settingsCopy";
+import { WEBHOOK_MORE, WEBHOOK_REGISTER } from "./settingsCopy";
 import type { CallbackView } from "../wire";
 import type { UseRegistration } from "./useRegistration";
 import { WebhookForm } from "./WebhookForm";
@@ -20,7 +20,11 @@ const REGISTERED: CallbackView = {
   registrationIsSafe: true,
 };
 
-function form(overrides: Partial<UseRegistration> = {}, connectionReason: string | null = null) {
+function form(
+  overrides: Partial<UseRegistration> = {},
+  connectionReason: string | null = null,
+  collapsed = false,
+) {
   return createElement(WebhookForm, {
     registration: {
       view: REGISTERED,
@@ -36,6 +40,7 @@ function form(overrides: Partial<UseRegistration> = {}, connectionReason: string
       ...overrides,
     },
     connectionReason,
+    collapsed,
   });
 }
 
@@ -58,7 +63,7 @@ test("a callback address on localhost is warned about and can still be registere
   );
 
   expect(within(host).getByRole("note").textContent).toBe(
-    "This address points at this machine. A Whisparr in a container cannot reach it there. Use the name Whisparr reaches Cove at, such as host.docker.internal.",
+    "A Whisparr in a container cannot reach this address. Enter the name Whisparr reaches Cove at, such as host.docker.internal.",
   );
   const register = within(host)
     .getAllByRole<HTMLButtonElement>("button")
@@ -80,4 +85,17 @@ test("the header a webhook added by hand needs is shown with its value and a con
 
   await userEvent.click(within(host).getByRole("button", { name: "Copy header value" }));
   expect(copied).toEqual(["secret"]);
+});
+
+test("in the setup step the address is folded away unless it points at this machine", () => {
+  const folded = render(form({}, null, true));
+  const closed = folded.container.querySelector("details");
+  expect(closed?.open).toBe(false);
+  expect(within(folded.container).getByText(WEBHOOK_MORE)).toBeTruthy();
+  cleanup();
+
+  const local = render(
+    form({ address: "http://localhost:5073/api/extensions/whisparrsync/callback" }, null, true),
+  );
+  expect(local.container.querySelector("details")?.open).toBe(true);
 });

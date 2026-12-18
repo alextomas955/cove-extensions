@@ -103,11 +103,15 @@ function Connected({
   const checks = setup.view?.items ?? [];
   const unsaved = unsavedFields(settings, form.draft);
 
-  const webhookForm = (
-    <WebhookForm registration={registration} connectionReason={connectionReason} />
-  );
   const steps = setupSteps(checks);
   const registers = steps.webhook === "current";
+  const webhookForm = (
+    <WebhookForm
+      registration={registration}
+      connectionReason={connectionReason}
+      collapsed={registers}
+    />
+  );
 
   const lines = folders.view?.roots ?? [];
   const asked =
