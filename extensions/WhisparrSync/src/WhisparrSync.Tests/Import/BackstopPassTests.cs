@@ -791,6 +791,7 @@ public sealed class BackstopPassTests
                         _tables.Credentials,
                         TestWhisparrClient.SourceOf(ClientForRun()),
                         _sources,
+                        SetupHolds.HoldingNothing(),
                         Log),
                     Gate,
                     new ImportCore(

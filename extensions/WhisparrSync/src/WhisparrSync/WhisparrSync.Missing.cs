@@ -168,7 +168,7 @@ public sealed partial class WhisparrSync
             ProviderEndpointPort endpoints,
             CancellationToken ct)
     {
-        var (options, credentials, instances, _, _) = whisparr;
+        var (options, credentials, instances, _, _, _) = whisparr;
 
         var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
         if (binding is null)
@@ -176,7 +176,7 @@ public sealed partial class WhisparrSync
             return (null, MissingRefusalKind.NoInstanceConnected);
         }
 
-        if ((await whisparr.Sources.ReadAsync(instances, binding, ct).ConfigureAwait(false)).Source
+        if ((await whisparr.SourceAsync(binding, ct).ConfigureAwait(false)).Source
             is not { } source)
         {
             return (null, MissingRefusalKind.WhisparrCatalogueNotRead);

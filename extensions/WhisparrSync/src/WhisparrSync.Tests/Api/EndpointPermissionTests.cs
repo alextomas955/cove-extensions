@@ -319,6 +319,7 @@ public sealed class EndpointPermissionTests : IDisposable
             credentials,
             TestWhisparrClient.SourceOf(client),
             new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+            SetupHolds.HoldingNothing(),
             NullLogger.Instance);
 
     private sealed class UnreachableScopes : IServiceScopeFactory

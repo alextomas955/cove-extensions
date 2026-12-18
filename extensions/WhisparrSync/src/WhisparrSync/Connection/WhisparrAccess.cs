@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Options;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
@@ -20,8 +21,24 @@ internal sealed record WhisparrAccess(
     CredentialPort Credentials,
     WhisparrClientSource Instances,
     MetadataSourcePort Sources,
+    SetupReadingHold Setup,
     ILogger Log)
 {
+    /// <summary>The metadata source the instance at <paramref name="binding"/> reads.</summary>
+    /// <remarks>
+    /// Answers as not reached, and sends nothing, while the held setup reading says the instance at
+    /// that address is unreachable. Every open page asks on load, and each request to an instance
+    /// that is down waits out the transport bound and logs a warning.
+    /// </remarks>
+    public Task<MetadataSourceReading> SourceAsync(WhisparrBinding binding, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+
+        return Setup.UnreachableAt(binding.BaseAddress.ToString())
+            ? Task.FromResult(new MetadataSourceReading(null, Answered: false))
+            : Sources.ReadAsync(Instances, binding, ct);
+    }
+
     /// <summary>The address the setup checks passed for, or null where none were taken.</summary>
     /// <remarks>
     /// Resolving a target at any other address throws <see cref="ConnectionChangedException"/>, so

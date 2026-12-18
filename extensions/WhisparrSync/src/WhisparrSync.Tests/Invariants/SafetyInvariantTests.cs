@@ -318,6 +318,7 @@ public sealed class SafetyInvariantTests
                         _tables.NewCredentials(),
                         TestWhisparrClient.SourceOf(Client),
                         new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                        SetupHolds.HoldingNothing(),
                         NullLogger.Instance),
                     Gate,
                     Core(),

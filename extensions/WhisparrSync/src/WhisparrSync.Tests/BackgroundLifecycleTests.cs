@@ -495,6 +495,7 @@ public sealed class BackgroundLifecycleTests
                 ExtensionTables.HoldingTheTestInstance(),
                 TestWhisparrClient.SourceOf(instance),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                SetupHolds.HoldingNothing(),
                 NullLogger.Instance),
             gate,
             new ImportCore(

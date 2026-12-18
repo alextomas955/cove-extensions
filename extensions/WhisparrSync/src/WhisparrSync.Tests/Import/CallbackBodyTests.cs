@@ -313,6 +313,7 @@ public sealed class CallbackBodyTests : IDisposable
                 credentials ?? ExtensionTables.HoldingTheTestInstance(),
                 TestWhisparrClient.SourceOf(new RecordingWhisparrClient().ReadingStashDb()),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                SetupHolds.HoldingNothing(),
                 NullLogger.Instance))
             .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
             .AddSingleton<TimeProvider>(new FixedClock(Now))
