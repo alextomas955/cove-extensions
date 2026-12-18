@@ -70,7 +70,7 @@ describe("registered with no import arriving", () => {
         NOW,
       ),
     ).toEqual({
-      sentence: "Registered, but no import has reached Cove through it yet.",
+      sentence: "Import webhook registered. No import has reached Cove through it yet.",
       tone: "warning",
     });
   });
@@ -85,7 +85,7 @@ describe("registered with no import arriving", () => {
         }),
         NOW,
       ),
-    ).toEqual({ sentence: "Registered. Last import: 10 min ago.", tone: "success" });
+    ).toEqual({ sentence: "Import webhook registered. Last import: 10 min ago.", tone: "success" });
   });
 });
 

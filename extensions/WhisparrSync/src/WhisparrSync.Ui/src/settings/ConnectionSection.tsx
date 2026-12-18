@@ -1,33 +1,31 @@
-/** The stored connection, the test of it, and the removal of its key. */
-import { SectionCard, Spinner, StatusText } from "@cove-extensions/ui-shared";
+/** The stored connection's fields, its test, and the removal of its key. */
+import { Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { ConnectionFields, TestResult, type ConnectionFieldsProps } from "./ConnectionFields";
 import {
   CONNECT_CLEAR_STORED_KEY,
-  CONNECT_DESCRIPTION,
   CONNECT_KEEP_STORED_KEY,
   CONNECT_TEST,
   CONNECT_TESTING,
-  CONNECT_TITLE,
   KEY_WILL_BE_REMOVED_ON_SAVE,
   NEW_KEY_WILL_BE_SAVED,
 } from "./settingsCopy";
 import { testUnavailability, type TransientTest } from "./connectLogic";
 import { testsStoredConnection, type SettingsDraft } from "./settingsDraftLogic";
 
-export interface ConnectionSectionProps extends ConnectionFieldsProps {
+export interface ConnectionControlsProps extends ConnectionFieldsProps {
   test: TransientTest;
   onClearStoredKey: (cleared: boolean) => void;
   onTest: () => void;
 }
 
-export function ConnectionSection({
+export function ConnectionControls({
   test,
   onClearStoredKey,
   onTest,
   ...fields
-}: Readonly<ConnectionSectionProps>) {
+}: Readonly<ConnectionControlsProps>) {
   const { settings, draft } = fields;
   const testing = test.phase === "running";
   const testReason = testUnavailability({
@@ -38,7 +36,7 @@ export function ConnectionSection({
   });
 
   return (
-    <SectionCard title={CONNECT_TITLE} description={CONNECT_DESCRIPTION}>
+    <>
       <ConnectionFields {...fields} />
 
       <div className="flex flex-wrap items-center gap-3" aria-busy={testing}>
@@ -63,7 +61,7 @@ export function ConnectionSection({
           />
         </div>
       </div>
-    </SectionCard>
+    </>
   );
 }
 

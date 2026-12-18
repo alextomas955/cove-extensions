@@ -14,6 +14,7 @@ import {
   FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_SETTLED,
+  FOLDER_AGREEMENT_TITLE,
   FOLDER_AGREEMENT_UNREADABLE,
   FOLDER_AGREEMENT_WITHDRAW,
   FOLDER_NOTHING_RESOLVED,
@@ -89,10 +90,15 @@ async function mount() {
     const row = promptFor(root);
     return row === undefined ? [] : within(row).queryAllByRole("button");
   };
+  // The options row the section is drawn as. Its name starts with its title.
+  const row = () =>
+    screen.getByRole("button", { name: (name) => name.startsWith(FOLDER_AGREEMENT_TITLE) });
   return {
     user,
     client,
     container,
+    row,
+    open: () => user.click(row()),
     prompts,
     promptFor,
     roots: () => prompts().map((item) => item.dataset.root),
@@ -164,10 +170,26 @@ test("two unresolved folders show two prompts, each with its own field", async (
   expect(page.inputFor("/archive")).not.toBeNull();
 });
 
+test.each([
+  { listed: "a settled folder", line: settledLineFor("/media", "/data/media"), opened: "false" },
+  { listed: "a folder that needs a path", line: lineFor("/media"), opened: "true" },
+])(
+  "the row counts the folders it lists, and opens by itself for $listed",
+  async ({ line, opened }) => {
+    reads = [viewOf(line, settledLineFor("/films", "/data/films"))];
+
+    const page = await mount();
+
+    expect(page.row().textContent).toBe(`${FOLDER_AGREEMENT_TITLE}2 folders listed.`);
+    expect(page.row().getAttribute("aria-expanded")).toBe(opened);
+  },
+);
+
 test("a folder whose stated path is working reads as settled, with its field behind the disclosure", async () => {
   reads = [viewOf(settledLineFor("/media", "/data/media"))];
 
   const page = await mount();
+  await page.open();
 
   expect(page.prompts().length).toBe(1);
   expect(page.text()).toContain(FOLDER_AGREEMENT_SETTLED);
@@ -185,6 +207,7 @@ test("saving under a working path with the field left blank withdraws it", async
   saves = { "/media": { outcome: "removed", refusal: null, tried: [] } };
 
   const page = await mount();
+  await page.open();
   await press(page.user, page.changeFor("/media"));
   await press(page.user, page.saveFor("/media"));
 
@@ -224,6 +247,7 @@ test("a folder with nothing to ask about states it and offers no field", async (
   reads = [viewOf({ root: "/empty", refusal: "noFileToProbeWith", pathsTried: [], mapping: null })];
 
   const page = await mount();
+  await page.open();
 
   expect(page.prompts().length).toBe(1);
   expect(page.text()).toContain(FOLDER_AGREEMENT_NOTHING_TO_SETTLE);
@@ -242,6 +266,7 @@ test("a folder with a stated path and nothing to probe with offers only the with
   ];
 
   const page = await mount();
+  await page.open();
 
   expect(page.text()).toContain("/data/media");
   expect(page.inputFor("/media")).toBeNull();
@@ -383,7 +408,8 @@ test("a read that failed says so rather than reading as a page with no problems"
 
   const page = await mount();
 
-  expect(page.text()).toContain(FOLDER_AGREEMENT_UNREADABLE);
+  expect(page.row().getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText(FOLDER_AGREEMENT_UNREADABLE)).toBeTruthy();
   expect(page.prompts().length).toBe(0);
 });
 

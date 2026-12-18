@@ -117,8 +117,9 @@ scene as missing, and a monitored missing scene downloads again.
 To link new files as Cove finds them:
 
 1. Open the **Whisparr Sync** settings tab.
-2. In **Sync your library to Whisparr**, turn on **Link new files after each Cove scan**.
-3. Select **Save changes** in the bar at the foot of the page.
+2. Under **Options**, select **Imports and scans**.
+3. Turn on **Link new files after each Cove scan**.
+4. Select **Save changes** in the bar at the foot of the page.
 
 After each Cove library scan that added files, Cove now starts a background job named
 **[Whisparr Sync] Link the files a Cove scan added**. It links each new file the way **Link my

@@ -15,7 +15,7 @@ import {
   NEW_KEY_WILL_BE_SAVED,
 } from "./settingsCopy";
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
-import { ConnectionSection } from "./ConnectionSection";
+import { ConnectionControls } from "./ConnectionSection";
 import type { TransientTest } from "./connectLogic";
 import type { SettingsDraft } from "./settingsDraftLogic";
 
@@ -45,7 +45,7 @@ function section(overrides: {
   test?: TransientTest;
   onWebAddressChange?: (next: string) => void;
 }) {
-  return createElement(ConnectionSection, {
+  return createElement(ConnectionControls, {
     settings: settingsWith(overrides.stored ?? STORED),
     draft: overrides.draft ?? NO_DRAFT,
     test: overrides.test ?? { phase: "none" },

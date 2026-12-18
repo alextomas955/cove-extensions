@@ -25,8 +25,6 @@ import {
   SYNC_ALSO_MONITOR,
   SYNC_IS_STARTING,
   SYNC_LIBRARY,
-  SYNC_LINK_AFTER_SCAN,
-  SYNC_LINK_AFTER_SCAN_HELPER,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
@@ -86,9 +84,6 @@ const NO_COUNTS: SyncPreviewRead = {
 };
 const HELD_COUNTS: SyncPreviewRead = { ...NO_COUNTS, view: COUNTS };
 
-// Copied from the page, which states it while the connection check fails.
-const CONNECTION_FAILED = "Unavailable until the Whisparr connection check passes.";
-
 function section(overrides: {
   counts?: SyncPreviewView | null;
   preview?: AsyncRegionState;
@@ -104,8 +99,6 @@ function section(overrides: {
   monitorAlso?: boolean;
   onMonitorAlso?: (checked: boolean) => void;
   onSync?: () => void;
-  linkAfterScan?: boolean;
-  onLinkAfterScan?: (checked: boolean) => void;
 }) {
   return createElement(SyncLibrarySection, {
     counts: overrides.counts ?? null,
@@ -123,8 +116,6 @@ function section(overrides: {
     monitorAlso: overrides.monitorAlso ?? false,
     onMonitorAlso: overrides.onMonitorAlso ?? (() => undefined),
     onSync: overrides.onSync ?? (() => undefined),
-    linkAfterScan: overrides.linkAfterScan ?? false,
-    onLinkAfterScan: overrides.onLinkAfterScan ?? (() => undefined),
   });
 }
 
@@ -330,15 +321,26 @@ describe("the skipped figure", () => {
 });
 
 describe("the count control and the connection", () => {
-  test("while the connection check fails it cannot be pressed, and says which check failed", async () => {
+  test("while the connection check fails the page draws no sync card", async () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
     await renderPage(
       setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
     );
 
-    const control = countButton();
-    expect(control.disabled).toBe(true);
-    expect(control.textContent).toContain(CONNECTION_FAILED);
+    expect(screen.getByRole("heading", { name: "3 steps left" })).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Sync your library to Whisparr" })).toBeNull();
+  });
+
+  test("while a later setup step is outstanding the page offers the count, and no sync", async () => {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage(
+      setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+    );
+
+    expect(countButton().disabled).toBe(false);
+    expect(screen.getByText("You can sync when setup is done.")).toBeDefined();
+    expect(screen.queryByRole("switch", { name: SYNC_ALSO_MONITOR })).toBeNull();
+    expect(screen.queryByRole("button", { name: startsWith(SYNC_LIBRARY) })).toBeNull();
   });
 
   test("while a library sync runs it cannot be pressed, and says so", () => {
@@ -530,23 +532,13 @@ describe("the monitor choice", () => {
   });
 });
 
-describe("the choice to link what each scan adds", () => {
-  test("it shows the stored choice, and flipping it reports the new state and sends nothing", async () => {
-    const chosen = vi.fn();
-    render(section({ linkAfterScan: true, onLinkAfterScan: chosen }));
-
-    const choice = screen.getByRole<HTMLButtonElement>("switch", { name: SYNC_LINK_AFTER_SCAN });
-    expect(choice.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText(SYNC_LINK_AFTER_SCAN_HELPER)).toBeDefined();
-
-    await userEvent.click(choice);
-
-    expect(chosen).toHaveBeenCalledExactlyOnceWith(false);
-    expect(hostCalls).toEqual([]);
-  });
-});
-
 describe("the sync control states one reason at a time", () => {
+  test("it sits in the count control's row", () => {
+    render(section({ counts: COUNTS, preview: CONTENT }));
+
+    expect(syncButton().closest("[aria-busy]")).toBe(countButton().closest("[aria-busy]"));
+  });
+
   test("the enqueue in flight leaves the control disabled and says so", () => {
     render(section({ counts: COUNTS, preview: CONTENT, starting: true }));
 
@@ -571,12 +563,12 @@ describe("the sync control states one reason at a time", () => {
 });
 
 describe("the confirmation in front of the run", () => {
-  test("it cannot be opened with no counts held", async () => {
+  test("with no counts held, neither it nor the monitor choice is drawn", () => {
     render(section({ counts: null }));
 
-    await userEvent.click(syncButton());
-
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(countButton().textContent).toBe(SYNC_COUNT);
+    expect(screen.queryByRole("button", { name: startsWith(SYNC_LIBRARY) })).toBeNull();
+    expect(screen.queryByRole("switch", { name: SYNC_ALSO_MONITOR })).toBeNull();
   });
 
   test("pressing sync opens it, names the figures, and enqueues nothing yet", async () => {

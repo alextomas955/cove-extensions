@@ -47,19 +47,30 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 async function openPanel(page, baseUrl) {
   const addressField = page.getByLabel("Whisparr address", { exact: true });
-  await visit(page, baseUrl, SETTINGS_PAGE_PATH, addressField, "the connection panel");
+  // Once a connection is stored and passes, its fields are in a closed row of the options card.
+  const connectionRow = page.getByRole("button", { name: /^Connection/ });
+  await visit(
+    page,
+    baseUrl,
+    SETTINGS_PAGE_PATH,
+    addressField.or(connectionRow).first(),
+    "the connection panel",
+  );
+  if (!(await addressField.isVisible())) await connectionRow.click();
 
   return {
     addressField,
+    connectionRow,
     keyField: page.getByLabel("API key", { exact: true }),
     callbackField: page.getByLabel("Callback address"),
     // The whole page is the connection form until an address and a key are stored.
-    connectButton: page.getByRole("button", { name: /^Connect/ }),
+    connectButton: page.getByRole("button", { name: /^Connect(?!ion)/ }),
     // The save bar is drawn only while something is unsaved or a save is being reported.
     saveButton: page.getByRole("button", { name: "Save changes" }),
     registerButton: page.getByRole("button", { name: "Register in Whisparr" }),
-    // Its name carries the reason while it is unavailable.
-    syncButton: page.getByRole("button", { name: /^Sync library to Whisparr/ }),
+    webhookRow: page.getByRole("button", { name: /^Import webhook/ }),
+    // The options card is the last card, so its last control is the page's.
+    lastControl: page.getByRole("region", { name: "Options" }).getByRole("button").last(),
   };
 }
 
@@ -101,10 +112,9 @@ test("the page reports a wrong key, stores a connection and a callback address, 
     await panel.keyField.fill(whisparr.apiKey);
     await panel.connectButton.click();
 
-    await expect(page.getByText(`Connected to Whisparr ${PINNED_VERSION}`)).toBeVisible({
-      timeout: ANSWER_BUDGET_MS,
-    });
-    await expect(panel.connectButton).toHaveCount(0);
+    await expect(panel.connectButton).toHaveCount(0, { timeout: ANSWER_BUDGET_MS });
+    await panel.connectionRow.click();
+    await expect(page.getByText(`Connected to Whisparr ${PINNED_VERSION}`)).toBeVisible();
     // A saved key is never handed back.
     await expect(panel.keyField).toHaveValue("");
     await expect
@@ -131,7 +141,7 @@ test("the page reports a wrong key, stores a connection and a callback address, 
       .toMatchObject({ registeredAddress: edited, status: "registered" });
 
     const reloaded = await openPanel(page, baseUrl);
-    await page.getByText("Webhook details", { exact: true }).click();
+    await reloaded.webhookRow.click();
     await expect(reloaded.callbackField).toHaveValue(edited, { timeout: ANSWER_BUDGET_MS });
   });
 
@@ -139,7 +149,7 @@ test("the page reports a wrong key, stores a connection and a callback address, 
     await panel.keyField.fill(whisparr.apiKey);
     await expect(panel.saveButton).toBeVisible();
 
-    await panel.syncButton.evaluate((el) => {
+    await panel.lastControl.evaluate((el) => {
       for (let node = el.parentElement; node !== null; node = node.parentElement) {
         node.scrollTop = node.scrollHeight;
       }
@@ -149,7 +159,7 @@ test("the page reports a wrong key, stores a connection and a callback address, 
     await expect
       .poll(
         () =>
-          panel.syncButton.evaluate((el) => {
+          panel.lastControl.evaluate((el) => {
             const box = el.getBoundingClientRect();
             const over = document.elementFromPoint(
               box.left + box.width / 2,

@@ -9,6 +9,7 @@ import { WHISPARR_MONITORED } from "../../../src/WhisparrSync.Ui/src/common/ui/c
 import {
   FOLDER_AGREEMENT_CHANGE,
   FOLDER_AGREEMENT_SAVE,
+  FOLDER_AGREEMENT_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
@@ -34,6 +35,16 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
 const promptFor = (page, root) => page.locator(`li[data-root="${root}"]`);
+
+/**
+ * Opens the settings page on one folder's prompt. A folder no check asks about is in a row of the
+ * options card, which stays closed unless a folder in it needs a path.
+ */
+async function visitPrompt(page, baseUrl, prompt) {
+  const row = page.getByRole("button", { name: new RegExp(`^${FOLDER_AGREEMENT_TITLE}`) });
+  await visit(page, baseUrl, SETTINGS_PAGE_PATH, prompt.or(row).first(), "the settings page");
+  if (!(await prompt.isVisible())) await row.click();
+}
 
 /** Saves `path` under one folder's prompt and answers with the outcome the server gave. */
 async function statePath(page, prompt, path) {
@@ -94,7 +105,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   const prompt = promptFor(page, COVE_SHARED);
 
   await test.step("a stated path is stored only once the instance holds the folder under it", async () => {
-    await visit(page, baseUrl, SETTINGS_PAGE_PATH, prompt, "the settings page");
+    await visitPrompt(page, baseUrl, prompt);
     expect(await statePath(page, prompt, WRONG_MOUNT)).toBe("refused");
     expect(await statePath(page, prompt, WHISPARR_DATA_MOUNT)).toBe("stored");
   });
@@ -115,7 +126,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   });
 
   await test.step("blanking the field withdraws the stated path", async () => {
-    await visit(page, baseUrl, SETTINGS_PAGE_PATH, prompt, "the settings page");
+    await visitPrompt(page, baseUrl, prompt);
     expect(await statePath(page, prompt, "")).toBe("removed");
   });
 

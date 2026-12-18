@@ -12,14 +12,13 @@ import {
 import { connectionBlockReason, setupBlockReason } from "../common/lib/setupLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { unavailableUntilCheckPasses } from "../common/ui/copy";
-import { ConnectionSection } from "./ConnectionSection";
+import { ConnectionControls } from "./ConnectionSection";
 import { FolderAgreementSection, FolderPrompts } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
-import { ImportsSection } from "./ImportsSection";
+import { OptionsSection } from "./OptionsSection";
 import { SetupStatusSection } from "./SetupStatusSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WebhookForm } from "./WebhookForm";
-import { WhisparrHealthSection } from "./WhisparrHealthSection";
 import { stateOf } from "./folderAgreementLogic";
 import { isFirstRun, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
 import { needsAStatedPath, setupSteps } from "./setupStatusLogic";
@@ -68,7 +67,6 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
     <div className="space-y-4" style={{ paddingBottom: BAR_GUTTER }}>
       {isFirstRun(settings) ? (
         <>
-          <Banner now={now} />
           <SetupStatusSection
             connect={{
               settings,
@@ -81,6 +79,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
               onConnect: form.connect,
             }}
           />
+          <Banner now={now} />
         </>
       ) : (
         <Connected settings={settings} form={form} now={now} />
@@ -104,12 +103,27 @@ function Connected({
   const unsaved = unsavedFields(settings, form.draft);
 
   const steps = setupSteps(checks);
+  // With no reading the setup card draws no step, so the connection stays in the options card.
+  const connecting = setup.view !== null && steps.connect === "current";
   const registers = steps.webhook === "current";
   const webhookForm = (
     <WebhookForm
       registration={registration}
       connectionReason={connectionReason}
       collapsed={registers}
+    />
+  );
+
+  const connectionControls = (
+    <ConnectionControls
+      settings={settings}
+      draft={form.draft}
+      test={form.test}
+      onAddressChange={form.editAddress}
+      onKeyChange={form.editKey}
+      onClearStoredKey={form.clearStoredKey}
+      onWebAddressChange={form.editWebAddress}
+      onTest={form.runTest}
     />
   );
 
@@ -125,57 +139,52 @@ function Connected({
         setup={setup}
         settings={settings}
         now={now}
+        registration={{ view: registration.view, readFailed: registration.readFailed }}
+        connectionControls={connecting ? connectionControls : null}
         webhookForm={registers ? webhookForm : null}
         folderPrompts={
           asked.length === 0 ? null : <FolderPrompts folders={folders} lines={asked} />
         }
       />
 
-      <WhisparrHealthSection />
-
       <Banner now={now} />
 
-      <FolderAgreementSection
-        folders={folders}
-        lines={lines.filter((line) => !asked.includes(line))}
-      />
+      {connecting ? null : (
+        <SyncLibrarySection
+          counts={sync.read?.view ?? null}
+          preview={deriveAsyncRegionState(sync.preview)}
+          counting={sync.counting}
+          recountFailed={sync.recountFailed}
+          now={now}
+          onCount={sync.count}
+          setupReason={setupBlockReason(setupRead, unavailableUntilCheckPasses)}
+          connectionReason={connectionReason}
+          syncRunning={sync.syncRunning}
+          lastSyncedAt={sync.read?.lastSyncedAt ?? null}
+          starting={sync.starting}
+          refused={sync.refused}
+          monitorAlso={sync.monitorAlso}
+          onMonitorAlso={sync.chooseMonitorAlso}
+          onSync={sync.sync}
+        />
+      )}
 
-      <ConnectionSection
-        settings={settings}
-        draft={form.draft}
-        test={form.test}
-        onAddressChange={form.editAddress}
-        onKeyChange={form.editKey}
-        onClearStoredKey={form.clearStoredKey}
-        onWebAddressChange={form.editWebAddress}
-        onTest={form.runTest}
-      />
-
-      <ImportsSection
-        view={registration.view}
-        readFailed={registration.readFailed}
-        now={now}
+      <OptionsSection
+        connectionAddress={settings.connection.address}
+        connectionControls={connecting ? null : connectionControls}
+        webhookAddress={registration.address}
         webhookForm={registers ? null : webhookForm}
+        folders={
+          // The folder read asks Whisparr, so it has nothing to show while the connection fails.
+          connecting ? null : (
+            <FolderAgreementSection
+              folders={folders}
+              lines={lines.filter((line) => !asked.includes(line))}
+            />
+          )
+        }
         behavior={form.draft.upgradeBehavior}
         onBehaviorChange={form.editBehavior}
-      />
-
-      <SyncLibrarySection
-        counts={sync.read?.view ?? null}
-        preview={deriveAsyncRegionState(sync.preview)}
-        counting={sync.counting}
-        recountFailed={sync.recountFailed}
-        now={now}
-        onCount={sync.count}
-        setupReason={setupBlockReason(setupRead, unavailableUntilCheckPasses)}
-        connectionReason={connectionReason}
-        syncRunning={sync.syncRunning}
-        lastSyncedAt={sync.read?.lastSyncedAt ?? null}
-        starting={sync.starting}
-        refused={sync.refused}
-        monitorAlso={sync.monitorAlso}
-        onMonitorAlso={sync.chooseMonitorAlso}
-        onSync={sync.sync}
         linkAfterScan={form.draft.linkAfterScan}
         onLinkAfterScan={form.editLinkAfterScan}
       />

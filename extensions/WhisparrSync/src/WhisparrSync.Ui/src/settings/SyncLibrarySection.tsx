@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
+import { SectionCard, Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import type { SyncPreviewView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
@@ -14,14 +14,13 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { DisabledToggle } from "../common/ui/DisabledToggle";
 import { RUN_WAS_NOT_STARTED, groupThousands } from "../common/ui/copy";
 import {
+  SYNC_AFTER_SETUP,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALSO_MONITOR,
   SYNC_COUNTING,
   SYNC_COUNTS_AGAIN_WHEN_IT_ENDS,
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_LIBRARY,
-  SYNC_LINK_AFTER_SCAN,
-  SYNC_LINK_AFTER_SCAN_HELPER,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
@@ -71,9 +70,6 @@ export interface SyncLibrarySectionProps {
   monitorAlso: boolean;
   onMonitorAlso: (checked: boolean) => void;
   onSync: () => void;
-  /** The stored choice to link what each Cove scan adds. */
-  linkAfterScan: boolean;
-  onLinkAfterScan: (checked: boolean) => void;
 }
 
 export function SyncLibrarySection({
@@ -92,8 +88,6 @@ export function SyncLibrarySection({
   monitorAlso,
   onMonitorAlso,
   onSync,
-  linkAfterScan,
-  onLinkAfterScan,
 }: Readonly<SyncLibrarySectionProps>) {
   const control = countControl({
     counting,
@@ -114,10 +108,11 @@ export function SyncLibrarySection({
   };
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
   const syncReason = syncDisabledReason(state);
+  const syncOffered = setupReason === null && counts !== null;
 
   return (
     <SectionCard title={SYNC_TITLE} description={SYNC_REGISTERS_THE_SCENES_YOU_OWN}>
-      <div className="space-y-3" aria-busy={counting}>
+      <div className="space-y-3">
         <AsyncRegion
           state={preview}
           reading={
@@ -135,54 +130,47 @@ export function SyncLibrarySection({
           outageNotice={<StatusText kind="error">{failure}</StatusText>}
           failed={<StatusText kind="error">{failure}</StatusText>}
         />
-        <div className="flex items-center gap-3">
-          <DisabledControl
-            name={control.name}
-            variant="ghost"
-            reason={control.reason}
-            onClick={onCount}
-          />
-          {counting ? <Spinner /> : null}
-        </div>
       </div>
 
-      <DisabledToggle
-        label={SYNC_ALSO_MONITOR}
-        helper={SYNC_MONITORED_MAY_UPGRADE}
-        checked={monitorAlso}
-        onChange={onMonitorAlso}
-        reason={monitorToggleReason(state)}
-      />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <DisabledControl
-          name={SYNC_LIBRARY}
-          variant="primary"
-          reason={syncReason}
-          onClick={() => {
-            setConfirming(true);
-          }}
+      {syncOffered ? (
+        <DisabledToggle
+          label={SYNC_ALSO_MONITOR}
+          helper={SYNC_MONITORED_MAY_UPGRADE}
+          checked={monitorAlso}
+          onChange={onMonitorAlso}
+          reason={monitorToggleReason(state)}
         />
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-3" aria-busy={counting}>
+        <DisabledControl
+          name={control.name}
+          variant="ghost"
+          reason={control.reason}
+          onClick={onCount}
+        />
+        {counting ? <Spinner /> : null}
+        {syncOffered ? (
+          <DisabledControl
+            name={SYNC_LIBRARY}
+            variant="primary"
+            reason={syncReason}
+            onClick={() => {
+              setConfirming(true);
+            }}
+          />
+        ) : null}
         {/* The control's own name already carries the reason, so it is announced once. */}
-        {syncReason === null ? null : (
+        {!syncOffered || syncReason === null ? null : (
           <span aria-hidden="true">
             <StatusText kind="muted">{syncReason}</StatusText>
           </span>
         )}
+        {setupReason === null ? null : <StatusText kind="muted">{SYNC_AFTER_SETUP}</StatusText>}
         {refused ? <StatusText kind="error">{RUN_WAS_NOT_STARTED}</StatusText> : null}
         {lastSynced === null ? null : (
           <StatusText kind="muted">{syncLastSyncedSentence(lastSynced)}</StatusText>
         )}
-      </div>
-
-      {/* A stored setting the save bar writes, unlike the run above, so it stands apart. */}
-      <div className="border-t border-border pt-4">
-        <Toggle
-          label={SYNC_LINK_AFTER_SCAN}
-          helper={SYNC_LINK_AFTER_SCAN_HELPER}
-          checked={linkAfterScan}
-          onChange={onLinkAfterScan}
-        />
       </div>
 
       {!confirming || counts === null

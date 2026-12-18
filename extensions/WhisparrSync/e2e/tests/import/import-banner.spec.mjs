@@ -35,7 +35,7 @@ async function rootsAfterOpening(page, baseUrl) {
       page,
       baseUrl,
       SETTINGS_PAGE_PATH,
-      page.getByPlaceholder("http://whisparr:6969"),
+      page.getByRole("heading", { name: "Options" }),
       "the settings page",
     ),
   ]);

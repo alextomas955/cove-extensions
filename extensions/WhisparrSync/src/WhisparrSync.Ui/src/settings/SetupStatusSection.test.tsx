@@ -8,6 +8,7 @@ import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHos
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { SETUP_READY } from "../common/lib/testSetup";
 import type {
+  CallbackView,
   SetupCheckItem,
   SetupCheckKind,
   SetupCheckView,
@@ -32,12 +33,31 @@ const SETTINGS: WhisparrSyncSettingsView = {
   },
 };
 
-function Status({ webhookForm = null }: Readonly<{ webhookForm?: ReactNode }>) {
+const REGISTERED: CallbackView = {
+  status: "registered",
+  secretHeader: "X-Cove-Whisparr-Sync-Secret",
+  secret: "secret",
+  registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
+  lastEventSecretPosition: "outOfBand",
+  lastImportAtUtc: "2026-12-01T08:58:00Z",
+  refusal: null,
+  registrationIsSafe: true,
+};
+
+function Status({
+  webhookForm = null,
+  registration = { view: REGISTERED, readFailed: false },
+}: Readonly<{
+  webhookForm?: ReactNode;
+  registration?: { view: CallbackView | null; readFailed: boolean };
+}>) {
   return (
     <SetupStatusSection
       setup={useSetupCheck()}
       settings={SETTINGS}
       now={Date.parse("2026-12-01T09:00:00Z")}
+      registration={registration}
+      connectionControls={<button type="button">Test connection</button>}
       webhookForm={webhookForm}
       folderPrompts={null}
     />
@@ -103,24 +123,22 @@ test("a setting left to change is listed in the current third step, after two do
 
   expect(await screen.findByRole("heading", { name: "1 step left" })).toBeTruthy();
   expect(await steps()).toEqual([
-    "DoneConnect to Whisparr",
-    "DoneRegister the import webhook",
+    "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
+    "DoneRegister the import webhookImport webhook registered. Last import: 2 min ago.",
     "3Check folders and Whisparr settings" +
       "Root folder/mnt/other" +
       "Enter the path Whisparr uses for the library folder that holds this root folder." +
       "File renaming" +
       'Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management. ' +
-      "Open this setting in Whisparr" +
+      "Open in Whisparr" +
       "WarningMonitor New Items" +
       'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes. ' +
-      "Open this setting in Whisparr" +
-      "Check again",
+      "Open in Whisparr",
   ]);
   expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(/^3Check folders/);
-  expect(
-    screen.getAllByRole<HTMLAnchorElement>("link", { name: "Open this setting in Whisparr" })[0]
-      .href,
-  ).toBe("http://localhost:6969/settings/mediamanagement");
+  expect(screen.getAllByRole<HTMLAnchorElement>("link", { name: "Open in Whisparr" })[0].href).toBe(
+    "http://localhost:6969/settings/mediamanagement",
+  );
 });
 
 test("a missing webhook makes registering the current step, and the settings after it wait", async () => {
@@ -139,11 +157,10 @@ test("a missing webhook makes registering the current step, and the settings aft
 
   expect(await screen.findByRole("heading", { name: "2 steps left" })).toBeTruthy();
   expect(await steps()).toEqual([
-    "DoneConnect to Whisparr",
+    "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
     "2Register the import webhook" +
       'Select "Register in Whisparr" so that Whisparr tells Cove about each import.' +
-      "Register in Whisparr" +
-      "Check again",
+      "Register in Whisparr",
     "3Check folders and Whisparr settings",
   ]);
 });
@@ -176,7 +193,7 @@ test.each([
     render(withQueryClient(<Status />));
 
     expect((await steps())[2]).toBe(
-      `3Check folders and Whisparr settingsRoot folder/data/media${sentence}Check again`,
+      `3Check folders and Whisparr settingsRoot folder/data/media${sentence}`,
     );
   },
 );
@@ -208,15 +225,15 @@ test.each([
   {
     reason: "unreachable",
     line:
-      "Cove can't reach Whisparr. Start Whisparr, or correct the address under Connection." +
+      "Cove can't reach Whisparr. Start Whisparr, or correct the address below." +
       "Whisparr last answered a connection test 10 min ago.",
   },
   {
     reason: "keyRejected",
-    line: "Whisparr rejects the API key. Paste the key from Whisparr's Settings → General under Connection. Open this setting in Whisparr",
+    line: "Whisparr rejects the API key. Copy the key from Whisparr's Settings → General into the field below. Open in Whisparr",
   },
 ] as const)(
-  "a connection that fails as $reason makes connecting the current step, with its reason",
+  "a connection that fails as $reason makes connecting the current step, with its reason and its controls",
   async ({ reason, line }) => {
     onRoute(
       "GET",
@@ -231,7 +248,7 @@ test.each([
 
     expect(await screen.findByRole("heading", { name: "3 steps left" })).toBeTruthy();
     expect(await steps()).toEqual([
-      "1Connect to Whisparr" + line + "Check again",
+      "1Connect to Whisparr" + line + "Test connection",
       "2Register the import webhook",
       "3Check folders and Whisparr settings",
     ]);
@@ -327,4 +344,100 @@ test("a Check again that failed with no result on screen adds nothing about a la
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
   expect(screen.queryByText(/This is the last result/)).toBeNull();
+});
+
+const WEBHOOK_MISSING = reading(
+  check("connection", "passed"),
+  check("callback", "failed", "notRegistered"),
+);
+
+test.each([
+  { at: "the connection step", view: UNREACHABLE },
+  { at: "the webhook step", view: WEBHOOK_MISSING },
+  {
+    at: "the checks step",
+    view: reading(
+      check("connection", "passed"),
+      check("callback", "passed"),
+      check("renaming", "failed", "renamingOn"),
+    ),
+  },
+  { at: "a ready setup", view: SETUP_READY },
+])("at $at, Check again is in the card's header and in no step", async ({ view }) => {
+  onRoute("GET", "setup", view);
+  render(withQueryClient(<Status />));
+
+  const control = await screen.findByRole("button", { name: "Check again" });
+  expect(screen.getAllByRole("button", { name: "Check again" })).toHaveLength(1);
+  expect(control.closest("header")).not.toBeNull();
+  expect(control.closest("li")).toBeNull();
+});
+
+test.each([
+  {
+    named: "an import that arrived",
+    registration: { view: REGISTERED, readFailed: false },
+    sentence: "Import webhook registered. Last import: 2 min ago.",
+  },
+  {
+    named: "no import yet",
+    registration: { view: { ...REGISTERED, lastImportAtUtc: null }, readFailed: false },
+    sentence: "Import webhook registered. No import has reached Cove through it yet.",
+  },
+  {
+    named: "a webhook never checked",
+    registration: { view: { ...REGISTERED, status: "notCheckedYet" as const }, readFailed: false },
+    sentence: "Cove has not checked the import webhook yet.",
+  },
+  {
+    named: "a status that could not be read",
+    registration: { view: null, readFailed: true },
+    sentence: "Cove could not read the callback status.",
+  },
+])(
+  "a ready setup states the import webhook's status: $named",
+  async ({ registration, sentence }) => {
+    onRoute("GET", "setup", SETUP_READY);
+    render(withQueryClient(<Status registration={registration} />));
+
+    await screen.findByRole("heading", { name: "Whisparr Sync is set up" });
+    expect(screen.getByText(sentence)).toBeDefined();
+  },
+);
+
+test("a delivery that carried the secret in the address adds the standing note under the status", async () => {
+  onRoute("GET", "setup", SETUP_READY);
+  render(
+    withQueryClient(
+      <Status
+        registration={{
+          view: { ...REGISTERED, lastEventSecretPosition: "address" },
+          readFailed: false,
+        }}
+      />,
+    ),
+  );
+
+  expect((await screen.findByRole("note")).textContent).toBe(
+    "The callback secret is travelling in the address, where proxies can log it. Register again here to move it out.",
+  );
+});
+
+test("Whisparr's health is listed under the steps, and not while the connection step is current", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "whisparr-health", {
+    outcome: "read",
+    messages: [{ level: "error", message: "Unable to communicate with SABnzbd.", wikiUrl: null }],
+  } satisfies WhisparrHealthView);
+  onRoute("GET", "setup", WEBHOOK_MISSING);
+  onRoute("POST", "setup/check", UNREACHABLE);
+  render(withQueryClient(<Status />));
+
+  expect(await screen.findByText("Unable to communicate with SABnzbd.")).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Whisparr health" })).toBeDefined();
+
+  await user.click(screen.getByRole("button", { name: "Check again" }));
+
+  await screen.findByRole("heading", { name: "3 steps left" });
+  expect(screen.queryByText("Unable to communicate with SABnzbd.")).toBeNull();
 });
