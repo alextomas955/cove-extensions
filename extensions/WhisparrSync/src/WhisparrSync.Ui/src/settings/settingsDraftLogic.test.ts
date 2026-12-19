@@ -69,7 +69,7 @@ describe("the sentence the bar shows", () => {
 
     expect(summary).toContain("Whisparr address");
     expect(summary).toContain("API key");
-    expect(summary).not.toContain("replacement-file behaviour");
+    expect(summary.toLowerCase()).not.toContain("what happens when whisparr replaces a file");
   });
 
   it("names the replacement behaviour when it is the field unsaved", () => {
@@ -77,7 +77,7 @@ describe("the sentence the bar shows", () => {
       unsavedFields(STORED, { ...SAVED_DRAFT, upgradeBehavior: "replace" }),
     );
 
-    expect(summary).toContain("replacement-file behaviour");
+    expect(summary).toContain("What happens when Whisparr replaces a file");
   });
 
   it("says nothing at all while nothing is unsaved", () => {

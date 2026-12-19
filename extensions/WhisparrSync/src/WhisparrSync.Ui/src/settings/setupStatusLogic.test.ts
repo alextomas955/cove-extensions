@@ -18,7 +18,7 @@ test.each([
   {
     reading: "no reading, while no connection is stored",
     items: [],
-    expected: { connect: "current", webhook: "upcoming", checks: "upcoming", left: 3 },
+    expected: { connect: "current", webhook: "upcoming", checks: "upcoming" },
   },
   {
     reading: "a connection that fails, with every later check not run",
@@ -27,7 +27,7 @@ test.each([
       check("rootFolders", "notRun"),
       check("callback", "notRun"),
     ],
-    expected: { connect: "current", webhook: "upcoming", checks: "upcoming", left: 3 },
+    expected: { connect: "current", webhook: "upcoming", checks: "upcoming" },
   },
   {
     reading: "a missing webhook beside a failed setting, which waits for the webhook",
@@ -36,17 +36,17 @@ test.each([
       RENAMING_ON,
       check("callback", "failed", "notRegistered"),
     ],
-    expected: { connect: "done", webhook: "current", checks: "upcoming", left: 2 },
+    expected: { connect: "done", webhook: "current", checks: "upcoming" },
   },
   {
     reading: "a registered webhook and a failed setting",
     items: [check("connection", "passed"), RENAMING_ON, check("callback", "passed"), MONITOR_OFF],
-    expected: { connect: "done", webhook: "done", checks: "current", left: 1 },
+    expected: { connect: "done", webhook: "done", checks: "current" },
   },
   {
     reading: "every check passed or warns",
     items: [check("connection", "passed"), check("callback", "passed"), MONITOR_OFF],
-    expected: { connect: "done", webhook: "done", checks: "done", left: 0 },
+    expected: { connect: "done", webhook: "done", checks: "done" },
   },
 ])("$reading puts each step where the reading leaves it", ({ items, expected }) => {
   const { outstanding: _, ...steps } = setupSteps(items);

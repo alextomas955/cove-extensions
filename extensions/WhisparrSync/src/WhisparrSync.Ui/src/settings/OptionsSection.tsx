@@ -7,7 +7,7 @@
  * sentences say so.
  */
 import { useId, type ReactNode } from "react";
-import { CardSection, CollapsibleSection, SectionCard, Toggle } from "@cove-extensions/ui-shared";
+import { CollapsibleSection, SectionCard, Toggle } from "@cove-extensions/ui-shared";
 
 import type { UpgradeBehavior } from "../wire";
 import {
@@ -84,9 +84,7 @@ export function OptionsSection({
           title={IMPORTS_AND_SCANS_TITLE}
           summary={importsAndScansSummary(storedBehavior, storedLinkAfterScan)}
         >
-          <CardSection title={UPGRADE_TITLE}>
-            <Choices behavior={behavior} onChange={onBehaviorChange} />
-          </CardSection>
+          <Choices behavior={behavior} onChange={onBehaviorChange} />
           <div className="border-t border-border pt-4">
             <Toggle
               label={SYNC_LINK_AFTER_SCAN}
@@ -108,34 +106,40 @@ function Choices({
 }: Readonly<{ behavior: UpgradeBehavior; onChange: (next: UpgradeBehavior) => void }>) {
   const name = useId();
 
+  // A label at body size, not a heading: the row title above it is the heading of this block.
   return (
-    <div role="radiogroup" aria-label={UPGRADE_TITLE} className="space-y-3">
-      {CHOICES.map((choice) => {
-        const id = `${name}-${choice.value}`;
-        return (
-          <div key={choice.value} className="flex items-start gap-2">
-            <input
-              type="radio"
-              id={id}
-              name={name}
-              checked={behavior === choice.value}
-              aria-describedby={`${id}-consequence`}
-              onChange={() => {
-                onChange(choice.value);
-              }}
-              className="mt-1 accent-accent"
-            />
-            <div>
-              <label htmlFor={id} className="text-sm text-foreground">
-                {choice.label}
-              </label>
-              <p id={`${id}-consequence`} className="mt-1 text-xs text-secondary">
-                {choice.consequence}
-              </p>
+    <div className="space-y-3">
+      <p id={`${name}-title`} className="text-sm font-semibold text-foreground">
+        {UPGRADE_TITLE}
+      </p>
+      <div role="radiogroup" aria-labelledby={`${name}-title`} className="space-y-3">
+        {CHOICES.map((choice) => {
+          const id = `${name}-${choice.value}`;
+          return (
+            <div key={choice.value} className="flex items-start gap-2">
+              <input
+                type="radio"
+                id={id}
+                name={name}
+                checked={behavior === choice.value}
+                aria-describedby={`${id}-consequence`}
+                onChange={() => {
+                  onChange(choice.value);
+                }}
+                className="mt-1 accent-accent"
+              />
+              <div>
+                <label htmlFor={id} className="text-sm text-foreground">
+                  {choice.label}
+                </label>
+                <p id={`${id}-consequence`} className="mt-1 text-xs text-secondary">
+                  {choice.consequence}
+                </p>
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

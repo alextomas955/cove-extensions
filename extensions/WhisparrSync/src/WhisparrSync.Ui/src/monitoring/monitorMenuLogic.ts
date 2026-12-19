@@ -26,7 +26,6 @@ import {
   INSTANCE_REFUSED,
   MENU_MONITOR,
   MENU_UNMONITOR,
-  MONITORING_COULD_NOT_BE_READ,
   UNMONITOR_KEEPS_MONITORED_SCENES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   callerMayNotReach,
@@ -39,10 +38,10 @@ import {
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   severalLinksFromTheInstanceSource,
+  STATUS_COULD_NOT_BE_READ_RELOAD,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import { membersOf } from "../common/lib/totalTableLogic";
-import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 
 /** A scope a caller can actually choose. The wire type admits null, which is "take the default". */
 export type MonitorScopeChoice = NonNullable<MonitorScope>;
@@ -94,20 +93,22 @@ export type MonitorMenuItem =
 
 /** What the control offers for one entity. */
 export interface MonitorMenu {
-  /** Whether the control can be opened at all. */
-  readonly available: boolean;
-  /** The one sentence to state at the control, or null when there is nothing to say. */
+  /** The one sentence to state in the menu, or null when there is nothing to say. */
   readonly reason: string | null;
   readonly items: readonly MonitorMenuItem[];
 }
+
+/** The menu while the entity's own read has failed: nothing to press, and the failure stated. */
+export const READ_FAILED_MENU: MonitorMenu = { reason: STATUS_COULD_NOT_BE_READ_RELOAD, items: [] };
 
 /** How one refusal kind reads, and whether it leaves anything to offer. */
 interface MonitorRefusal {
   /** The specified sentence, or null where nothing was refused. */
   readonly sentence: string | null;
   /**
-   * Whether the entity cannot be monitored here at all. A refusal that was one attempt failing
-   * leaves the control open, because emptying the menu would take away the retry.
+   * Whether the entity cannot be monitored here at all, so the menu offers no row and states only
+   * the sentence. A refusal that was one attempt failing keeps the rows, because emptying the menu
+   * would take away the retry.
    */
   readonly leavesNothingToOffer: boolean;
 }
@@ -120,9 +121,7 @@ interface MonitorRefusal {
  */
 const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
   none: { sentence: null, leavesNothingToOffer: false },
-  // Left open so the menu can state the sentence with its link to the settings tab. A hover title
-  // cannot hold the link. The menu offers no rows, since none could be pressed.
-  notConfigured: { sentence: NO_INSTANCE_CONNECTED, leavesNothingToOffer: false },
+  notConfigured: { sentence: NO_INSTANCE_CONNECTED, leavesNothingToOffer: true },
   // These three are stated against the entity and the source its answer named, by
   // describeMonitorRefusal, so the table holds no sentence for them.
   callerMayNotReachThisEntity: { sentence: null, leavesNothingToOffer: true },
@@ -278,26 +277,28 @@ export function addsTheBackCatalogue(item: MenuRow): boolean {
 }
 
 /**
- * The one sentence beneath the control after the last gesture, or null where there is none.
- *
- * A refusal that leaves nothing to offer speaks in the control's own name and is silent here. The
- * same flag decides both surfaces, so the two cannot disagree about where a reason is given.
+ * The one sentence the last gesture leaves, or null where there is none.
  *
  * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
  * A run is reported only once neither applies, and a completed one states its own result line.
+ *
+ * @param about the entity the gesture was for, and the source its read named, which a refusal
+ * about the entity's identity is stated against
  */
 export function controlNotice({
   failed,
   refusal,
   run,
+  about,
 }: {
   failed: boolean;
   refusal: MonitorRefusalKind | null;
   run: EntityRun | null;
+  about: Pick<EntityMonitoringView, "kind" | "source">;
 }): string | null {
   if (failed) return ACTION_DID_NOT_REACH_WHISPARR;
   if (refusal !== null && refusal !== "none") {
-    return REFUSALS[refusal].leavesNothingToOffer ? null : REFUSALS[refusal].sentence;
+    return describeMonitorRefusal(refusal, about).sentence;
   }
 
   switch (run?.state) {
@@ -310,25 +311,6 @@ export function controlNotice({
     case "stopped":
       return RUN_DID_NOT_FINISH;
   }
-}
-
-/**
- * Why the control cannot be pressed, or null where it can.
- *
- * A failed read says so rather than falling back to the unmonitored look, and a read still in
- * flight names no reason: the control is dimmed while it runs and there is nothing yet to state.
- *
- * @param region which of the four states the entity's own read is in
- * @param menu the entity's menu, or null before its read answered
- */
-export function controlUnavailability(
-  region: AsyncRegionState,
-  menu: MonitorMenu | null,
-): string | null {
-  if (region.status === "failed") return MONITORING_COULD_NOT_BE_READ;
-  if (region.status === "reading") return null;
-  if (menu === null || menu.available) return null;
-  return menu.reason ?? MONITORING_COULD_NOT_BE_READ;
 }
 
 /**
@@ -349,9 +331,8 @@ export function monitorMenu(
 
   // One sentence, and the server's kind chooses it.
   const reason = refusal.sentence;
-  const available = !refusal.leavesNothingToOffer;
-  if (!available || view.refusal === "notConfigured") {
-    return { available, reason, items: [] };
+  if (refusal.leavesNothingToOffer) {
+    return { reason, items: [] };
   }
 
   const face = (label: string) => ({
@@ -402,7 +383,7 @@ export function monitorMenu(
         }))
       : [];
 
-  return { available, reason, items: [...scopes, ...monitorItem, ...unmonitor, ...secondary] };
+  return { reason, items: [...scopes, ...monitorItem, ...unmonitor, ...secondary] };
 }
 
 /**

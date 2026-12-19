@@ -3,12 +3,11 @@
  * last import arrived, with the way to the settings page where each is acted on.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Button, SectionCard, StatusText } from "@cove-extensions/ui-shared";
+import { Button, SectionCard } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncGetActivityOptions, type WhisparrActivityView } from "../wire";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
-import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { describeInstant } from "./relativeTimeLogic";
 import { useNow } from "./useNow";
 import {
@@ -19,6 +18,7 @@ import {
   WIDGET_TITLE,
   widgetLastImportSentence,
   widgetQueueSentence,
+  widgetSetupIncomplete,
 } from "./settingsCopy";
 
 // The host resolves a settings tab from the `tab` query parameter, which it writes from
@@ -28,7 +28,7 @@ const SETTINGS_ROUTE = { page: "settings", detailTab: "whisparr-sync" };
 export function WhisparrDashboardWidget({
   onNavigate,
 }: Readonly<{ onNavigate: (route: typeof SETTINGS_ROUTE) => void }>) {
-  const setupReason = useSetupReadiness();
+  const setupReason = useSetupReadiness(widgetSetupIncomplete);
   // An unread queue is shown only once every setup check passes, so only then is it read again.
   const reconnectPoll = useReconnectPoll<WhisparrActivityView>(
     (state) =>
@@ -61,16 +61,17 @@ export function WhisparrDashboardWidget({
   return (
     <SectionCard title={WIDGET_TITLE}>
       <ul className="mb-4 list-none space-y-2 text-sm text-foreground">
-        <li>
-          {setupReason === null ? (
-            <StatusText kind="success">{WIDGET_SET_UP}</StatusText>
-          ) : (
-            <StatusText kind="warning">
-              <SettingsPathSentence sentence={setupReason} />
-            </StatusText>
-          )}
-        </li>
-        {queue === null ? null : <li>{queue}</li>}
+        {/* StatusText is a smaller size than the list, so the tones are set on the lines. */}
+        {setupReason === null ? (
+          <li className="text-green-400">{WIDGET_SET_UP}</li>
+        ) : (
+          <li className="text-amber-400">{setupReason}</li>
+        )}
+        {queue === null ? null : (
+          <li className={queue === WIDGET_QUEUE_UNREADABLE ? "text-amber-400" : undefined}>
+            {queue}
+          </li>
+        )}
         {lastImport === null ? null : <li>{lastImport}</li>}
       </ul>
       <Button

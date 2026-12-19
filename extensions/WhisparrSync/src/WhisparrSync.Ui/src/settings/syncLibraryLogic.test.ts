@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { ACTION_REFRESH } from "../common/ui/copy";
 import {
   SYNC_ALREADY_RUNNING,
   SYNC_COUNT,
-  SYNC_DOWNLOADS_NOTHING,
+  SYNC_COUNT_AGAIN,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
   SYNC_NEEDS_A_COUNT_FIRST,
+  SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_LEFT_TO_SYNC,
 } from "./settingsCopy";
 import {
@@ -23,13 +23,13 @@ describe("the count control's name and its one reason", () => {
   const IDLE = { counting: false, hasResult: false, syncRunning: false, connectionReason: null };
   // Copied from the page, which states it while the connection check fails.
   const CONNECTION_FAILED =
-    "Whisparr Sync is not set up. This check failed: Whisparr connection. The Whisparr Sync settings say what to change.";
+    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.";
 
   // A failed count is not a reason to dim the control, or the reader has nothing to retry with.
   it("is named for a first press until a result exists, and has no reason when idle", () => {
     expect(countControl(IDLE)).toEqual({ name: SYNC_COUNT, reason: null });
     expect(countControl({ ...IDLE, hasResult: true })).toEqual({
-      name: ACTION_REFRESH,
+      name: SYNC_COUNT_AGAIN,
       reason: null,
     });
   });
@@ -86,68 +86,45 @@ const PRESSABLE: SyncControlState = {
 
 describe("the confirmation names the figures and the consequence", () => {
   // Transcribed by hand. One composed from the module's own clauses would always agree with it.
-  it("names what it covers and what it skips, and that it monitors nothing", () => {
-    expect(syncConfirmation(LIBRARY, false)).toBe(
-      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 it can't identify. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
+  it("names what it covers and what it skips, and that it monitors and downloads nothing", () => {
+    expect(syncConfirmation(LIBRARY, "stashDb", false)).toBe(
+      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded.",
     );
   });
 
-  it("names what monitoring does, and what it does not do by itself", () => {
-    expect(syncConfirmation(LIBRARY, true)).toBe(
-      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 it can't identify. Each is marked monitored. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
+  it("names what monitoring does", () => {
+    expect(syncConfirmation(LIBRARY, "stashDb", true)).toBe(
+      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.",
     );
   });
 
   it("reads as one scene at one, and drops the skip clause where nothing is skipped", () => {
-    expect(syncConfirmation(ONE_SCENE, false)).toBe(
-      "Adds 1 new scene to Whisparr and links your files to it. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
+    expect(syncConfirmation(ONE_SCENE, "stashDb", false)).toBe(
+      "Adds 1 new scene to Whisparr and links your files to it. Nothing is monitored or downloaded.",
     );
   });
 
-  it("agrees with a single skipped scene", () => {
+  it("names the source the skipped scenes have no ID from", () => {
     expect(
       syncConfirmation(
         { notYetThere: 4, alreadyThere: 0, skipped: 1, withNoFileRecorded: 0 },
+        "thePornDb",
         false,
       ),
     ).toBe(
-      "Adds 4 new scenes to Whisparr and links your files to them, skipping 1 it can't identify. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
+      "Adds 4 new scenes to Whisparr and links your files to them, skipping 1 with no ThePornDB ID. Nothing is monitored or downloaded.",
     );
   });
 
-  // This clause has to hold at every size, so three assertions rather than one loop over sizes.
-  it("says adding downloads nothing where nothing is offered", () => {
-    expect(syncConfirmation(NOTHING, false)).toContain(SYNC_DOWNLOADS_NOTHING);
-  });
-
-  it("says adding downloads nothing at one scene", () => {
-    expect(syncConfirmation(ONE_SCENE, true)).toContain(SYNC_DOWNLOADS_NOTHING);
-  });
-
-  it("says adding downloads nothing at library scale", () => {
-    expect(syncConfirmation(LIBRARY, true)).toContain(SYNC_DOWNLOADS_NOTHING);
-  });
-
-  // Transcribed by hand, as the pins beside it are.
-  it("names what is still to hand over ahead of what the run does", () => {
-    expect(syncConfirmation(FULLY_HELD_WITH_FILES_OUTSTANDING, false)).toBe(
-      "Links your files to the 5,898 scenes already in Whisparr, skipping 1,648 it can't identify. 7 of those have no file in Whisparr yet. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
+  it("covers only the linking where everything is already in Whisparr", () => {
+    expect(syncConfirmation(FULLY_HELD_WITH_FILES_OUTSTANDING, "stashDb", false)).toBe(
+      "Links your files to the 5,898 scenes already in Whisparr, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded.",
     );
-  });
-
-  it("reads as a singular sentence at one", () => {
-    expect(syncConfirmation({ ...FULLY_HELD, withNoFileRecorded: 1 }, false)).toContain(
-      "1 of those has no file in Whisparr yet.",
-    );
-  });
-
-  it("leaves the clause out where the instance records a file for everything it holds", () => {
-    expect(syncConfirmation(FULLY_HELD, false)).not.toContain("with no file recorded");
   });
 
   it("says it adds no scenes where nothing was counted", () => {
-    expect(syncConfirmation(NOTHING, false)).toBe(
-      "Adds no scenes to Whisparr. Nothing is monitored. Linking uses no extra disk space. It needs hard links on and renaming off in Whisparr. Adding a scene downloads nothing.",
+    expect(syncConfirmation(NOTHING, "stashDb", false)).toBe(
+      "Adds no scenes to Whisparr. Nothing is monitored or downloaded.",
     );
   });
 });
@@ -157,10 +134,10 @@ describe("the sync control states one reason at a time", () => {
     expect(
       syncDisabledReason({
         ...PRESSABLE,
-        setupReason: "Whisparr Sync is not set up.",
+        setupReason: "Whisparr Sync setup is not finished.",
         syncRunning: true,
       }),
-    ).toBe("Whisparr Sync is not set up.");
+    ).toBe("Whisparr Sync setup is not finished.");
   });
 
   it("states the run in flight over the enqueue in flight", () => {
@@ -193,6 +170,15 @@ describe("the sync control states one reason at a time", () => {
 
   it("has work to do on the same library with monitoring on", () => {
     expect(syncDisabledReason({ ...PRESSABLE, counts: FULLY_HELD, monitorAlso: true })).toBeNull();
+  });
+
+  it("has nothing to do where the count identified no scene, with monitoring on or off", () => {
+    expect(syncDisabledReason({ ...PRESSABLE, counts: NOTHING, monitorAlso: true })).toBe(
+      SYNC_NOTHING_IDENTIFIED,
+    );
+    expect(syncDisabledReason({ ...PRESSABLE, counts: NOTHING, monitorAlso: false })).toBe(
+      SYNC_NOTHING_IDENTIFIED,
+    );
   });
 
   // A run registers and then hands the files over, and the second half is outstanding on its own

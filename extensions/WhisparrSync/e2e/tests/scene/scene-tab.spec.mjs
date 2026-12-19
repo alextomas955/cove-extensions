@@ -27,12 +27,13 @@ const UNMONITOR = "Unmonitor in Whisparr";
 const SEARCH = "Search now";
 const EXCLUDE = "Exclude from Whisparr";
 const REMOVE_EXCLUSION = "Remove exclusion";
-const INSTANCE_REFUSED = "Whisparr would not do this. Nothing here was changed.";
+const INSTANCE_REFUSED =
+  "Whisparr refused this. Nothing was changed. The reason is in Whisparr's System → Log Files.";
 const SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 const LINK_MY_FILE = "Link my file";
 const FILE_NOT_IN_WHISPARR =
-  "Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.";
-const LINK_RESULT = "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.";
+  "Whisparr lists this scene as missing, but Cove has the file. A monitored scene downloads when your indexers offer it.";
+const LINK_RESULT = "The job finished. The result is in Settings → Operations → Jobs.";
 
 const LONG_PROFILE_NAME =
   "A quality profile a reader named at length, far wider than the narrowest page offered";
@@ -289,7 +290,7 @@ test.describe("scene tab", () => {
       );
       await sceneControl(page, LINK_MY_FILE).click();
       const result = page.getByText(LINK_RESULT, { exact: true });
-      await expect(result, "the run did not report that it linked the one file").toBeVisible({
+      await expect(result, "the run did not report that it finished").toBeVisible({
         timeout: LINK_RUN_BUDGET_MS,
       });
 

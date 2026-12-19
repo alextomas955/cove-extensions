@@ -45,3 +45,17 @@ test("the name is what is drawn on screen and the reason alone is what hovers", 
   expect(visibleText(button)).toBe(NAME);
   expect(screen.getByTitle(REASON)).toBeDefined();
 });
+
+test("a name suffix is announced after the name and before the reason, and not drawn on screen", () => {
+  render(
+    <DisabledControl
+      name={NAME}
+      nameSuffix="/data/scenes"
+      reason={REASON}
+      onClick={() => undefined}
+    />,
+  );
+
+  const button = screen.getByRole("button", { name: `${NAME} /data/scenes ${REASON}` });
+  expect(visibleText(button)).toBe(NAME);
+});

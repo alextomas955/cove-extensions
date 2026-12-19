@@ -13,7 +13,7 @@
  */
 import type { ReactNode } from "react";
 import { Check, ExternalLink, ImageOff, User } from "lucide-react";
-import { Spinner, StatusText } from "@cove-extensions/ui-shared";
+import { Spinner, StatusText, type StatusKind } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
@@ -35,7 +35,11 @@ import {
   unmonitorSceneName,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
-import type { MissingCard as MissingCardView, MissingPerformerChip } from "../wire";
+import type {
+  MissingCard as MissingCardView,
+  MissingPerformerChip,
+  SceneDownloadStage,
+} from "../wire";
 import {
   CARD_ACTION_AT_REST,
   cardActionLine,
@@ -77,6 +81,21 @@ const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 const ACTION_CLASS = `inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-xs text-secondary transition-colors hover:border-accent hover:text-foreground ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
 const GLYPH_CLASS = "h-3.5 w-3.5";
 
+// A stage that needs the reader to act stands out from one that is still moving along.
+const DOWNLOAD_KIND: Record<SceneDownloadStage, StatusKind> = {
+  queued: "muted",
+  downloading: "muted",
+  paused: "muted",
+  pending: "muted",
+  waitingToImport: "muted",
+  importing: "muted",
+  downloaded: "muted",
+  importBlocked: "warning",
+  warning: "warning",
+  downloadFailed: "error",
+  importFailed: "error",
+};
+
 // Inline because the host's Tailwind JIT never scans this bundle, so an arbitrary-value width
 // class would contribute no declaration at all.
 const CHIP_NAME_WIDTH = { maxWidth: "80px" };
@@ -115,6 +134,8 @@ export function MissingCard({
   const pillState = displayedState(card.state, action);
   const line = cardActionLine(action);
   const toggle = monitorToggleVerb(pillState, action);
+  // The pill would claim the press's state before Whisparr has answered it.
+  const working = inARun || action.inFlight === "monitor" || action.inFlight === "unmonitor";
 
   return (
     <article className={selected ? CARD_SELECTED_CLASS : CARD_CLASS}>
@@ -140,7 +161,7 @@ export function MissingCard({
         </h3>
         <CardBodyRows rows={rows} />
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-          {inARun ? <WorkingChip /> : <StateChip state={pillState} />}
+          {working ? <WorkingChip /> : <StateChip state={pillState} />}
           <div className="flex shrink-0 items-center gap-1.5">
             {card.whisparrUrl == null ? null : (
               <a
@@ -160,6 +181,7 @@ export function MissingCard({
                 name={monitorSceneName(card.title)}
                 glyph={VERB_GLYPH.monitor}
                 waiting={action.inFlight === "monitor"}
+                inARun={inARun}
                 setupReason={setupReason}
                 onPress={() => {
                   onMonitor(card.providerSceneId);
@@ -171,6 +193,7 @@ export function MissingCard({
                 name={unmonitorSceneName(card.title)}
                 glyph={VERB_GLYPH.unmonitor}
                 waiting={action.inFlight === "unmonitor"}
+                inARun={inARun}
                 setupReason={setupReason}
                 onPress={() => {
                   onUnmonitor(card.providerSceneId);
@@ -182,6 +205,7 @@ export function MissingCard({
               name={searchSceneName(card.title)}
               glyph={VERB_GLYPH.search}
               waiting={action.inFlight === "search"}
+              inARun={inARun}
               setupReason={setupReason}
               onPress={() => {
                 onSearch(card.providerSceneId);
@@ -190,15 +214,20 @@ export function MissingCard({
           </div>
         </div>
         {card.download == null ? null : (
-          <p className="text-xs text-secondary">{downloadLine(card.download)}</p>
-        )}
-        {line === null ? null : (
-          <p className="mt-1">
-            <StatusText kind={line.kind}>
-              <SettingsPathSentence sentence={line.sentence} />
+          <p>
+            <StatusText kind={DOWNLOAD_KIND[card.download.stage]}>
+              {downloadLine(card.download)}
             </StatusText>
           </p>
         )}
+        {/* Mounted before any answer, so a screen reader announces the answer when it arrives. */}
+        <p role="status" aria-live="polite" className={line === null ? undefined : "mt-1"}>
+          {line === null ? null : (
+            <StatusText kind={line.kind}>
+              <SettingsPathSentence sentence={line.sentence} />
+            </StatusText>
+          )}
+        </p>
       </div>
     </article>
   );
@@ -244,17 +273,21 @@ function CardAction({
   name,
   glyph: Glyph,
   waiting,
+  inARun,
   setupReason,
   onPress,
 }: Readonly<{
   label: string;
   name: string;
   glyph: RowIcon;
+  /** This verb's own press is waiting on Whisparr. */
   waiting: boolean;
+  /** A run this browser started is still working through the scene. */
+  inARun: boolean;
   setupReason: string | null;
   onPress: () => void;
 }>) {
-  const reason = setupReason ?? (waiting ? WAITING_FOR_WHISPARR : null);
+  const reason = setupReason ?? (waiting || inARun ? WAITING_FOR_WHISPARR : null);
   return (
     <button
       type="button"

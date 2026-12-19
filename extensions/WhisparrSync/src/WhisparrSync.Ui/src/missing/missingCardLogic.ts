@@ -140,7 +140,7 @@ export function deriveCardRows(card: MissingCard): CardRows {
     meta: releaseDate === null && studioName === null ? null : { releaseDate, studioName },
     performers: card.performers.length === 0 ? null : card.performers,
     description: present(card.description),
-    counts: cardCountsLine(card.performerCount, card.tagCount),
+    counts: cardCountsLine(card.tagCount),
   };
 }
 

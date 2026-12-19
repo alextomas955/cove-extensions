@@ -19,6 +19,10 @@ const OFFSET = 4;
 /** The host's own margin between a panel and the viewport edge. */
 const GUTTER = 8;
 
+// The width every overlay placed here draws at, its `w-72`. Anchored by its right edge, a panel
+// wider than the room left of that edge would start off screen on a narrow viewport.
+const PANEL_WIDTH = 288;
+
 // The least room an overlay is ever given, whatever the measurement says. A room near zero leaves
 // a part that may not shrink taking all of it. This is enough for the longest outcome sentence and
 // a row or two, which then scroll.
@@ -51,7 +55,13 @@ export function useAnchoredTo(triggerRef: RefObject<HTMLElement | null>): Anchor
       const rect = anchor.getBoundingClientRect();
       const top = rect.bottom + OFFSET;
       setPlacement({
-        at: { top, right: Math.max(GUTTER, window.innerWidth - rect.right) },
+        at: {
+          top,
+          right: Math.min(
+            Math.max(GUTTER, window.innerWidth - rect.right),
+            window.innerWidth - GUTTER - PANEL_WIDTH,
+          ),
+        },
         availableHeight: Math.max(MIN_ROOM, window.innerHeight - top - GUTTER),
       });
     };

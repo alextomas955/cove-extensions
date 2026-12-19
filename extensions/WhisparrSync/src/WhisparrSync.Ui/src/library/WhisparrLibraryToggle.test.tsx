@@ -14,13 +14,13 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 const { WhisparrLibraryToggle } = await import("./WhisparrLibraryToggle");
 const { requestCardStatus } = await import("./cardStatusStore");
 const { libraryStatusOn, toggleLibraryStatus } = await import("./libraryToggleStore");
-const { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS, WHISPARR_STATUS_COULD_NOT_BE_READ } =
+const { COULD_NOT_REACH_WHISPARR, HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } =
   await import("../common/ui/copy");
 
 const NO_PLACE_FOR_A_BADGE =
-  "Hide Whisparr status. This display mode has no place for a per-card status. Switch to the Grid display mode to see it.";
+  "Hide Whisparr status. Cards show a Whisparr status only in Grid mode. Switch to Grid to see it.";
 
-const REFUSED = `${HIDE_WHISPARR_STATUS}. ${WHISPARR_STATUS_COULD_NOT_BE_READ}`;
+const REFUSED = `${HIDE_WHISPARR_STATUS}. ${COULD_NOT_REACH_WHISPARR}`;
 
 const teardowns: (() => void)[] = [];
 

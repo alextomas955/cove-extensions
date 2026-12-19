@@ -70,8 +70,8 @@ describe("registered with no import arriving", () => {
         NOW,
       ),
     ).toEqual({
-      sentence: "Import webhook registered. No import has reached Cove through it yet.",
-      tone: "warning",
+      sentence: "Import webhook registered. No import yet.",
+      tone: "muted",
     });
   });
 
@@ -153,7 +153,7 @@ describe("whether the callback can be registered", () => {
   });
 
   it("states a failed connection check over every other reason", () => {
-    const connectionReason = "Whisparr Sync is not set up.";
+    const connectionReason = "Whisparr Sync setup is not finished.";
     expect(
       registerRefusal({
         connectionReason,

@@ -11,7 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Spinner } from "@cove-extensions/ui-shared";
+import { Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import {
   SELECTION_MONITOR,
@@ -22,13 +22,10 @@ import {
   selectionCount,
 } from "../common/ui/copy";
 import { OFF_SCREEN } from "../common/ui/offScreen";
+import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { ConfirmDialog, useKeySequence } from "@cove/runtime/components";
-import {
-  selectionActionsFor,
-  selectionOutcomeLine,
-  type SelectionOutcome,
-} from "./missingSelectionLogic";
+import { selectionActionsFor, type SelectionOutcome } from "./missingSelectionLogic";
 
 // Cove's own selection bar, to the class: one column on a narrow page and three where there is
 // room, with the gestures in the middle one.
@@ -56,10 +53,13 @@ const VERB_CLASS =
   `flex items-center gap-1 rounded px-2 py-0.5 text-xs text-green-400 hover:text-green-300 ` +
   `hover:bg-green-900/20 disabled:opacity-60 ${FOCUS_RING}`;
 
+type Verb = "monitor" | "unmonitor" | "search";
+
 export function MissingSelectionBar({
   loadedPageIds,
   selected,
   outcome,
+  line,
   runUnderWay,
   onSelect,
   onMonitorSelection,
@@ -71,6 +71,8 @@ export function MissingSelectionBar({
   loadedPageIds: readonly string[];
   selected: ReadonlySet<string>;
   outcome: SelectionOutcome;
+  /** Why the last press started nothing, or what the last run left unchanged, or null. */
+  line: string | null;
   /** Whether a run this browser started is still going. */
   runUnderWay: boolean;
   /** The ids are always a subset of the loaded page. */
@@ -83,7 +85,6 @@ export function MissingSelectionBar({
   setupReason: string | null;
 }>) {
   const actions = selectionActionsFor(loadedPageIds, selected);
-  const refusal = selectionOutcomeLine(outcome);
   // The press settles in milliseconds and the run it started goes on, so the controls wait on
   // the run: a bar that freed itself at the press would invite a second run over the same scenes.
   const inFlight = outcome.kind === "inFlight" || runUnderWay;
@@ -92,8 +93,21 @@ export function MissingSelectionBar({
   const monitorRef = useRef<HTMLButtonElement>(null);
   const unmonitorRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLButtonElement>(null);
-  const pressed = useRef<"monitor" | "unmonitor" | "search" | null>(null);
+  const pressed = useRef<Verb | null>(null);
+  // Only the verb that was pressed spins. A run started from the toolbar spins none of them.
+  const [spinning, setSpinning] = useState<Verb | null>(null);
+  // Cleared as the run ends, while rendering, so the next run starts with no verb spinning.
+  const [wasInFlight, setWasInFlight] = useState(inFlight);
+  if (wasInFlight !== inFlight) {
+    setWasInFlight(inFlight);
+    if (!inFlight) setSpinning(null);
+  }
   const [confirmingSearch, setConfirmingSearch] = useState(false);
+  const spins = (verb: Verb) => inFlight && spinning === verb;
+  const press = (verb: Verb) => {
+    pressed.current = verb;
+    setSpinning(verb);
+  };
 
   // The browser blurs a control the moment it is disabled, so the press that starts a run takes
   // focus to the document body and nothing puts it back. A reader on the keyboard would have to
@@ -155,11 +169,15 @@ export function MissingSelectionBar({
               title={reason ?? undefined}
               disabled={reason !== null}
               onClick={() => {
-                pressed.current = "monitor";
+                press("monitor");
                 onMonitorSelection();
               }}
             >
-              {inFlight ? <Spinner className="h-3 w-3" /> : <MonitorGlyph className="h-3 w-3" />}
+              {spins("monitor") ? (
+                <Spinner className="h-3 w-3" />
+              ) : (
+                <MonitorGlyph className="h-3 w-3" />
+              )}
               {SELECTION_MONITOR}
               {reason === null ? null : <span style={OFF_SCREEN}>{reason}</span>}
             </button>
@@ -170,11 +188,15 @@ export function MissingSelectionBar({
               title={reason ?? undefined}
               disabled={reason !== null}
               onClick={() => {
-                pressed.current = "unmonitor";
+                press("unmonitor");
                 onUnmonitorSelection();
               }}
             >
-              {inFlight ? <Spinner className="h-3 w-3" /> : <UnmonitorGlyph className="h-3 w-3" />}
+              {spins("unmonitor") ? (
+                <Spinner className="h-3 w-3" />
+              ) : (
+                <UnmonitorGlyph className="h-3 w-3" />
+              )}
               {SELECTION_UNMONITOR}
               {reason === null ? null : <span style={OFF_SCREEN}>{reason}</span>}
             </button>
@@ -188,7 +210,11 @@ export function MissingSelectionBar({
                 setConfirmingSearch(true);
               }}
             >
-              {inFlight ? <Spinner className="h-3 w-3" /> : <SearchGlyph className="h-3 w-3" />}
+              {spins("search") ? (
+                <Spinner className="h-3 w-3" />
+              ) : (
+                <SearchGlyph className="h-3 w-3" />
+              )}
               {SELECTION_SEARCH}
               {reason === null ? null : <span style={OFF_SCREEN}>{reason}</span>}
             </button>
@@ -197,8 +223,12 @@ export function MissingSelectionBar({
           <div className="hidden sm:block" aria-hidden="true" />
         </div>
       )}
-      <p role="status" aria-live="polite" className="mt-1 text-sm text-muted">
-        {refusal}
+      <p role="status" aria-live="polite" className="mt-1">
+        {line === null ? null : (
+          <StatusText kind="error">
+            <SettingsPathSentence sentence={line} />
+          </StatusText>
+        )}
       </p>
       {/* Portaled to the document, so no ancestor of this tab becomes the containing block of a
           dialog that positions against the viewport. The host's red confirm button is kept: this
@@ -213,7 +243,7 @@ export function MissingSelectionBar({
               message={missingSearchConfirmation(selected.size)}
               onConfirm={() => {
                 setConfirmingSearch(false);
-                pressed.current = "search";
+                press("search");
                 onSearchSelection();
               }}
               onCancel={() => {

@@ -22,6 +22,7 @@ test("a read still in flight draws nothing at all", () => {
 // report a read that failed as a fact about what the library holds.
 test("a card on a page nothing answered for draws nothing", () => {
   expect(badgeChipFor({ ...AT_REST, pageRefused: true })).toBeNull();
+  expect(badgeChipFor({ ...AT_REST, pageRefused: true, state: "statusUnknown" })).toBeNull();
 });
 
 // What the instance last answered still stands: the card is reporting a state that was read, not

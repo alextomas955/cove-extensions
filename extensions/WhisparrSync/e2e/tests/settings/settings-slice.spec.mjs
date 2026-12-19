@@ -62,7 +62,7 @@ async function openPanel(page, baseUrl) {
     addressField,
     connectionRow,
     keyField: page.getByLabel("API key", { exact: true }),
-    callbackField: page.getByLabel("Callback address"),
+    callbackField: page.getByLabel("Webhook URL"),
     // The whole page is the connection form until an address and a key are stored.
     connectButton: page.getByRole("button", { name: /^Connect(?!ion)/ }),
     // The save bar is drawn only while something is unsaved or a save is being reported.
@@ -101,7 +101,7 @@ test("the page reports a wrong key, stores a connection and a callback address, 
     await panel.keyField.fill(WRONG_KEY);
     await panel.connectButton.click();
 
-    await expect(page.getByText("Whisparr turned that API key down.")).toBeVisible({
+    await expect(page.getByText("Whisparr rejected the API key.")).toBeVisible({
       timeout: ANSWER_BUDGET_MS,
     });
     await expect(page.getByText("Nothing answered at")).toHaveCount(0);

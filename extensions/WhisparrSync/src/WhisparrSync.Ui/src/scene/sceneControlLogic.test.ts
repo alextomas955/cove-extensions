@@ -4,11 +4,13 @@ import type { SceneRefusalKind, WhisparrEntityState } from "../wire";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
+  callerMayNotReach,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   MONITOR_IN_WHISPARR,
   MONITORING_COULD_NOT_BE_READ,
+  NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_INSTANCE_CONNECTED,
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
@@ -36,7 +38,7 @@ import {
 
 // The views built here name no source, so a missing link names none either.
 const NO_LINK_FROM_AN_UNNAMED_SOURCE =
-  "Cove has no link for this scene from the source your Whisparr uses. Link it to that source in Cove first.";
+  "Cove has no ID for this scene from the source your Whisparr uses. Identify it in Cove.";
 
 const EVERY_STATE = Object.keys(STATE_VOCABULARY) as WhisparrEntityState[];
 
@@ -162,6 +164,12 @@ describe("a scene whose state was not established", () => {
     ]);
     expect(primaries("statusUnknown")).toEqual([]);
   });
+
+  it("states that reason once, over all four, where a reader sees it without hovering", () => {
+    const controls = deriveSceneControls(input("statusUnknown"));
+    expect(controls.sharedReason).toBe(MONITORING_COULD_NOT_BE_READ);
+    expect(controls.affectedControls).toBe(4);
+  });
 });
 
 describe("a refusal is stated in one place", () => {
@@ -179,28 +187,23 @@ describe("a refusal is stated in one place", () => {
     }
   });
 
-  it("puts a reason stopping one control on that control and draws no notice", () => {
-    const controls = deriveSceneControls(
-      input("notAdded", { actionRefusal: "instanceOffersNoRootFolder" }),
-    );
+  // A refusal held as Add's reason outlived the press, so the "try again" it states could not be
+  // followed.
+  it.each([
+    ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
+    ["instanceOffersNoQualityProfile", INSTANCE_OFFERS_NO_QUALITY_PROFILE],
+    ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
+    ["callerMayNotReachThisScene", callerMayNotReach("scene")],
+  ] as const)(
+    "states %s beneath the controls and leaves every control as it was",
+    (kind, sentence) => {
+      const controls = deriveSceneControls(input("notAdded", { actionRefusal: kind }));
 
-    expect(reasons("notAdded", { actionRefusal: "instanceOffersNoRootFolder" })).toEqual([
-      INSTANCE_OFFERS_NO_ROOT_FOLDER,
-      SCENE_MONITOR_NEEDS_AN_ENTRY,
-      SCENE_SEARCH_NEEDS_AN_ENTRY,
-      null,
-    ]);
-    expect(controls.sharedReason).toBeNull();
-    expect(controls.affectedControls).toBe(0);
-
-    // The other setting reaches the same control under its own sentence.
-    expect(reasons("notAdded", { actionRefusal: "instanceOffersNoQualityProfile" })).toEqual([
-      INSTANCE_OFFERS_NO_QUALITY_PROFILE,
-      SCENE_MONITOR_NEEDS_AN_ENTRY,
-      SCENE_SEARCH_NEEDS_AN_ENTRY,
-      null,
-    ]);
-  });
+      expect(controls.statusLine).toEqual({ sentence, failed: true });
+      expect(controls.sharedReason).toBeNull();
+      expect(reasons("notAdded", { actionRefusal: kind })).toEqual(reasons("notAdded"));
+    },
+  );
 });
 
 describe("a verb in flight", () => {
@@ -340,12 +343,7 @@ describe("every refusal the server can answer reaches somewhere", () => {
   it("leaves no member with a place and no sentence, or a sentence and no place", () => {
     for (const kind of EVERY_REFUSAL) {
       const controls = deriveSceneControls(input("monitored", { actionRefusal: kind }));
-      const stated =
-        controls.sharedReason !== null ||
-        controls.statusLine !== null ||
-        controls.controls.some(
-          (control) => control.key === "add" && control.reason !== SCENE_IS_ALREADY_IN_WHISPARR,
-        );
+      const stated = controls.sharedReason !== null || controls.statusLine !== null;
 
       // The members naming a state say nothing of their own: the re-read that follows every verb
       // puts that state on the chip and on the control reasons.
@@ -382,13 +380,7 @@ describe("the Link my file control", () => {
     ["a press that never arrived", { failed: true }, ACTION_DID_NOT_REACH_WHISPARR, true],
     ["a refused press", { refusal: "noInstanceConnected" }, NO_INSTANCE_CONNECTED, true],
     ["a run still going", { run: { state: "running" } }, RUN_STARTED, false],
-    [
-      "a run with its own line",
-      { run: { state: "completed", summary: "0 recorded by Whisparr, 0 refused." } },
-      "0 recorded by Whisparr, 0 refused.",
-      false,
-    ],
-    ["a run with no line", { run: { state: "completed", summary: null } }, RUN_FINISHED, false],
+    ["a run that finished", { run: { state: "completed" } }, RUN_FINISHED, false],
     ["a run that stopped", { run: { state: "stopped" } }, RUN_DID_NOT_FINISH, true],
   ])("states %s beneath it", (_named, over, sentence, failed) => {
     expect(deriveFileLink(linking(over)).statusLine).toEqual(

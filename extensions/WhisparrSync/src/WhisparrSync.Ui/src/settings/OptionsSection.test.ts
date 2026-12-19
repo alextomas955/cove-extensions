@@ -61,10 +61,14 @@ test("each replacement choice states what it does to the file Cove holds, and ch
   render(section({ onBehaviorChange: chosen }));
   await userEvent.click(screen.getByRole("button", { name: /^Imports and scans/ }));
 
+  // A visible label names the choice, and it is no heading that would outrank the row's title.
+  expect(screen.getByRole("radiogroup", { name: "When Whisparr replaces a file" })).toBeDefined();
+  expect(screen.queryByRole("heading", { name: "When Whisparr replaces a file" })).toBeNull();
+
   const keepBoth = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep both files",
     description:
-      "Both files stay, until Cove's next scan notices the old one is gone. Nothing is removed from disk.",
+      "The scene lists both files until Cove's next scan finds the old one gone. Cove removes nothing from disk.",
   });
   const keepNew = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep only the new file",

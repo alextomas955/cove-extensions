@@ -13,8 +13,9 @@ import {
 /**
  * The fixed ways the status reads. Registered and delivering reads with the age of the last import.
  *
- * Registered with no imports is its own rendering, not a shade of registered. That combination is
- * the tell for an address mismatch, and plain success would hide it.
+ * Registered with no imports is its own rendering, muted rather than a warning: a registration has
+ * already passed Whisparr's own test post to the address, and no import is the normal state until
+ * Whisparr imports a file.
  */
 type RegistrationRendering = "notCheckedYet" | "notRegistered" | "registeredWithNoEvents";
 
@@ -27,7 +28,7 @@ interface RegistrationDescription {
 const DESCRIPTIONS: Record<RegistrationRendering, RegistrationDescription> = {
   notCheckedYet: { sentence: CALLBACK_NOT_CHECKED_YET, tone: "muted" },
   notRegistered: { sentence: CALLBACK_NOT_REGISTERED, tone: "warning" },
-  registeredWithNoEvents: { sentence: CALLBACK_REGISTERED_WITH_NO_EVENTS, tone: "warning" },
+  registeredWithNoEvents: { sentence: CALLBACK_REGISTERED_WITH_NO_EVENTS, tone: "muted" },
 };
 
 /**

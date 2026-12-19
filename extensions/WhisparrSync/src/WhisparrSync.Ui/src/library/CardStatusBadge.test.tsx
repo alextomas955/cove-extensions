@@ -118,7 +118,7 @@ test("the answered reading is drawn on the card, and a row with none says it is 
   expect(await screen.findByText(MARKER_NOT_LINKED)).toBeDefined();
   expect(
     screen.getByTitle(
-      "No usable ThePornDB link in Cove: none, or several that disagree. Your Whisparr finds studios only by ThePornDB, so it was never asked. Fix the link in Cove first.",
+      "No usable ThePornDB ID in Cove: none, or several that disagree. Your Whisparr finds studios only by ThePornDB ID, so it was never asked. Fix the ThePornDB ID in Cove.",
     ),
   ).toBeDefined();
 });
@@ -139,9 +139,9 @@ test("a scene Whisparr has the file for carries the Downloaded mark beside its s
   expect(marks[0].title).toBe("Downloaded");
 });
 
-test("a card whose status could not be read claims nothing at all", async () => {
-  // What the server sends for a card whose batch was dropped or whose read failed: it is on the
-  // list, and neither presence nor the monitored flag was established.
+// What the server sends for a card whose batch was dropped or whose read failed: it is on the list,
+// and neither presence nor the monitored flag was established.
+test("a card whose status could not be read draws Unknown, the word the row counts it under", async () => {
   answering([{ coveId: 7, reading: { state: "statusUnknown" } }]);
   showBadges();
 
@@ -150,10 +150,5 @@ test("a card whose status could not be read claims nothing at all", async () => 
     expect(cardStatusSettled("studio", 7)).toBe(true);
   });
 
-  // Not linked is the original defect: it claims the library holds no identifier, when the instance
-  // was asked and did not answer. Unknown is the tally's word, and on the card it would report the
-  // failed read as a status the instance gave.
-  expect(screen.queryByText(MARKER_NOT_LINKED)).toBeNull();
-  expect(screen.queryByText(STATE_STATUS_UNKNOWN)).toBeNull();
-  expect(container.textContent).toBe("");
+  expect(container.textContent).toBe(STATE_STATUS_UNKNOWN);
 });

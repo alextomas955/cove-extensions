@@ -26,6 +26,7 @@ describe("createMissingStore", () => {
       cardActions: {},
       bulk: { kind: "atRest" },
       running: null,
+      runRefusals: null,
       arrival: null,
     });
   });
@@ -72,16 +73,16 @@ describe("what the selection's own verb leaves behind", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
 
-    store.bulkSettled(STUDIO, { kind: "refused", refusal: "notStarted" });
+    store.bulkSettled(STUDIO, { kind: "refused", sentence: "Nothing was changed." });
 
-    expect(store.getSnapshot().bulk).toEqual({ kind: "refused", refusal: "notStarted" });
+    expect(store.getSnapshot().bulk).toEqual({ kind: "refused", sentence: "Nothing was changed." });
   });
 
   it("drops what the last press produced when the page under it changes", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
     store.landed(STUDIO, answerFor(1));
-    store.bulkSettled(STUDIO, { kind: "refused", refusal: "notStarted" });
+    store.bulkSettled(STUDIO, { kind: "refused", sentence: "Nothing was changed." });
 
     store.landed(STUDIO, answerFor(2));
 
@@ -200,7 +201,7 @@ describe("a completion while a second run is still going", () => {
     startRun(store, "job-1");
     startRun(store, "job-2");
 
-    store.runEnded(STUDIO, "job-1");
+    store.runEnded(STUDIO, "job-1", null);
 
     expect(store.getSnapshot().running).not.toBeNull();
     expect(runCovers(store.getSnapshot().running, "scene-for-job-2")).toBe(true);
@@ -212,8 +213,8 @@ describe("a completion while a second run is still going", () => {
     startRun(store, "job-1");
     startRun(store, "job-2");
 
-    store.runEnded(STUDIO, "job-1");
-    store.runEnded(STUDIO, "job-2");
+    store.runEnded(STUDIO, "job-1", null);
+    store.runEnded(STUDIO, "job-2", null);
 
     expect(store.getSnapshot().running).toBeNull();
     expect(store.getSnapshot().bulk).toEqual({ kind: "atRest" });
@@ -225,8 +226,37 @@ describe("a completion while a second run is still going", () => {
     startRun(store, "job-1");
     const before = store.getSnapshot();
 
-    store.runEnded(STUDIO, "a-job-this-browser-never-started");
+    store.runEnded(STUDIO, "a-job-this-browser-never-started", null);
 
     expect(store.getSnapshot()).toBe(before);
+  });
+});
+
+// The end of a run reads the page again, and every landed read puts the selection back at rest.
+describe("what a finished run left unchanged", () => {
+  const REFUSALS = { refused: 2, total: 3 };
+
+  it("outlasts the read the run's end sets off", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
+    store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
+
+    store.runEnded(STUDIO, "job-1", REFUSALS);
+    store.landed(STUDIO, answerFor(1));
+
+    expect(store.getSnapshot().runRefusals).toEqual(REFUSALS);
+  });
+
+  it("is dropped when the next run starts", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
+    store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
+    store.runEnded(STUDIO, "job-1", REFUSALS);
+
+    store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
+
+    expect(store.getSnapshot().runRefusals).toBeNull();
   });
 });

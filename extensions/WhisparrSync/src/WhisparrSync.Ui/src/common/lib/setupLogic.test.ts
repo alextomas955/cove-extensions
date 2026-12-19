@@ -5,9 +5,9 @@ import { SETUP_READY, setupFailing } from "./testSetup";
 
 // Copied from the copy table, so a reason naming the wrong check reads differently.
 const CONNECTION_FAILED =
-  "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.";
+  "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.";
 const WEBHOOK_FAILED =
-  "Whisparr Sync is not set up. This check failed: Import webhook. Settings → Extensions → Whisparr Sync says what to change.";
+  "Whisparr Sync setup is not finished. The Import webhook check failed. Fix it in Settings → Extensions → Whisparr Sync.";
 
 const CALLBACK_ONLY = setupFailing({
   kind: "callback",
@@ -16,7 +16,7 @@ const CALLBACK_ONLY = setupFailing({
   agreement: null,
 });
 const RENAMING_FAILED =
-  "Whisparr Sync is not set up. This check failed: File renaming. Settings → Extensions → Whisparr Sync says what to change.";
+  "Whisparr Sync setup is not finished. The File renaming check failed. Fix it in Settings → Extensions → Whisparr Sync.";
 
 const RENAMING_THEN_CALLBACK = {
   ...CALLBACK_ONLY,
@@ -58,14 +58,14 @@ describe("the reason a control that changes Whisparr states", () => {
       "Cove is checking the Whisparr Sync setup.",
     );
     expect(setupBlockReason({ view: null, failed: true })).toBe(
-      "Cove couldn't check the Whisparr Sync setup. Try again shortly.",
+      "Cove could not check the Whisparr Sync setup. Try again shortly.",
     );
   });
 
   // The query keeps its last answer after a later read fails.
   it("holds the controls when a read fails after a ready answer", () => {
     expect(setupBlockReason({ view: SETUP_READY, failed: true })).toBe(
-      "Cove couldn't check the Whisparr Sync setup. Try again shortly.",
+      "Cove could not check the Whisparr Sync setup. Try again shortly.",
     );
   });
 });
@@ -90,7 +90,7 @@ describe("the reason the webhook registration states", () => {
 
   it("holds the registration when a read fails after an answer", () => {
     expect(connectionBlockReason({ view: CALLBACK_ONLY, failed: true })).toBe(
-      "Cove couldn't check the Whisparr Sync setup. Try again shortly.",
+      "Cove could not check the Whisparr Sync setup. Try again shortly.",
     );
   });
 });

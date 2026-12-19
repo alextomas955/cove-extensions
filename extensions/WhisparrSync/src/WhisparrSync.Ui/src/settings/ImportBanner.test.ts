@@ -14,6 +14,7 @@ import {
   IMPORT_CAUSE_NOT_FOUND,
   IMPORT_CAUSE_UNREADABLE,
   IMPORT_DISMISS,
+  IMPORT_DISMISS_CONFIRM,
   IMPORT_REPORT_UNREADABLE,
   IMPORT_TRIED_AGAIN_HELD,
   IMPORT_TRIED_AGAIN_REFUSED,
@@ -210,7 +211,7 @@ function ConnectedBanner() {
   });
 }
 
-test("Dismiss clears what the server recorded and takes the block off the screen", async () => {
+test("Dismiss all asks first, then clears what the server recorded and takes the block off the screen", async () => {
   resetHost();
   onRoute("GET", "import/banner", viewOf(lineFor("/whisparr-media", 2, 1)));
   onRoute("DELETE", "import/banner", { roots: [], recordsContained: 0, lastContainedAtUtc: null });
@@ -218,11 +219,29 @@ test("Dismiss clears what the server recorded and takes the block off the screen
   render(withQueryClient(createElement(ConnectedBanner)));
 
   await user.click(await screen.findByRole("button", { name: IMPORT_DISMISS }));
+  const dialog = screen.getByRole("dialog", { name: IMPORT_DISMISS });
+  expect(dialog.textContent).toContain(IMPORT_DISMISS_CONFIRM);
+  expect(callsTo("DELETE", "import/banner")).toHaveLength(0);
+  await user.click(within(dialog).getByRole("button", { name: IMPORT_DISMISS }));
 
   await waitFor(() => {
     expect(screen.queryByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeNull();
   });
   expect(callsTo("DELETE", "import/banner")).toHaveLength(1);
+});
+
+test("Cancel in front of Dismiss all clears nothing", async () => {
+  resetHost();
+  onRoute("GET", "import/banner", viewOf(lineFor("/whisparr-media", 2, 1)));
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: IMPORT_DISMISS }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeTruthy();
+  expect(callsTo("DELETE", "import/banner")).toHaveLength(0);
 });
 
 const RETRYABLE: ImportBannerView = viewOf({

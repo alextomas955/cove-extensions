@@ -3,23 +3,21 @@
  *
  * Relative imports only, so this module runs with no environment.
  */
-import type { SyncPreviewView } from "../wire";
-import { ACTION_REFRESH } from "../common/ui/copy";
+import type { MetadataSource, SyncPreviewView } from "../wire";
 import {
   SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITORS_EACH,
   SYNC_COUNT,
-  SYNC_DOWNLOADS_NOTHING,
+  SYNC_COUNT_AGAIN,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
-  SYNC_ALSO_LINKS_WHAT_YOU_OWN,
   SYNC_MONITORED_MAY_UPGRADE,
-  SYNC_MONITORS_NOTHING,
   SYNC_NEEDS_A_COUNT_FIRST,
+  SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_LEFT_TO_SYNC,
+  SYNC_NOTHING_MONITORED_OR_DOWNLOADED,
   syncOffersScenes,
   syncSkips,
-  syncStillToHandOver,
 } from "./settingsCopy";
 
 export interface CountControl {
@@ -48,7 +46,7 @@ export function countControl(state: CountControlState): CountControl {
   let reason = state.connectionReason;
   if (state.syncRunning) reason = SYNC_ALREADY_RUNNING;
   if (state.counting) reason = SYNC_IS_COUNTING;
-  return { name: state.hasResult ? ACTION_REFRESH : SYNC_COUNT, reason };
+  return { name: state.hasResult ? SYNC_COUNT_AGAIN : SYNC_COUNT, reason };
 }
 
 /**
@@ -90,27 +88,19 @@ export interface SyncControlState {
 /**
  * What the confirmation states before the run starts.
  *
- * The clause saying registering downloads nothing is the reason the dialog exists, so it is stated
- * at every size: a gesture reaching a whole library reads as a download of that size otherwise.
+ * @param source the source the count was read in, which `SyncCounts` does not carry
  */
-export function syncConfirmation(counts: SyncCounts, monitorAlso: boolean): string {
+export function syncConfirmation(
+  counts: SyncCounts,
+  source: MetadataSource,
+  monitorAlso: boolean,
+): string {
   const covers = syncOffersScenes(counts.notYetThere, counts.alreadyThere);
-  const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped);
-
-  // Stated before what the run does, because it is the reason to press where everything is already
-  // registered. Left out at zero, where it would read as a report that nothing is outstanding and
-  // then be followed by a run that hands files over anyway.
-  const outstanding =
-    counts.withNoFileRecorded === 0 ? "" : `${syncStillToHandOver(counts.withNoFileRecorded)} `;
-
+  const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped, source);
   const monitoring = monitorAlso
     ? `${SYNC_ALSO_MONITORS_EACH} ${SYNC_MONITORED_MAY_UPGRADE}`
-    : SYNC_MONITORS_NOTHING;
-
-  return (
-    `${covers}${skips}. ${outstanding}${monitoring} ` +
-    `${SYNC_ALSO_LINKS_WHAT_YOU_OWN} ${SYNC_DOWNLOADS_NOTHING}`
-  );
+    : SYNC_NOTHING_MONITORED_OR_DOWNLOADED;
+  return `${covers}${skips}. ${monitoring}`;
 }
 
 /**
@@ -131,6 +121,8 @@ export function syncDisabledReason(state: SyncControlState): string | null {
   // A count that ends after the run starts would put back counts from before the run.
   if (state.counting) return SYNC_IS_COUNTING;
   if (state.counts === null) return SYNC_NEEDS_A_COUNT_FIRST;
+  // Checked before the monitor choice, which would otherwise enable a run with nothing to mark.
+  if (state.counts.notYetThere + state.counts.alreadyThere === 0) return SYNC_NOTHING_IDENTIFIED;
   if (!state.monitorAlso && state.counts.notYetThere === 0 && state.counts.withNoFileRecorded === 0)
     return SYNC_NOTHING_LEFT_TO_SYNC;
   return null;

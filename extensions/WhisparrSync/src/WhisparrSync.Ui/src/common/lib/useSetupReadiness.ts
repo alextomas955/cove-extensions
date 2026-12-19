@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  type SetupCheckKind,
   whisparrSyncGetSetupCheck,
   whisparrSyncGetSetupCheckOptions,
   whisparrSyncGetSetupCheckQueryKey,
@@ -17,8 +18,12 @@ import { ProblemError } from "./wireErrors";
  * Read again while the connection check finds Whisparr unreachable or the read itself failed, so
  * the reason clears once Whisparr is back. A rejected key or a missing address changes only when
  * the reader saves the settings, so neither is read again.
+ *
+ * @param sentence how the failed check is named, which differs where no settings path is needed
  */
-export function useSetupReadiness(): string | null {
+export function useSetupReadiness(
+  sentence?: (kind: SetupCheckKind | undefined) => string,
+): string | null {
   const reconnectPoll = useReconnectPoll<SetupCheckView>(
     (state) =>
       state.status === "error" ||
@@ -29,7 +34,7 @@ export function useSetupReadiness(): string | null {
         false),
   );
   const query = useQuery({ ...whisparrSyncGetSetupCheckOptions(), refetchInterval: reconnectPoll });
-  return setupBlockReason({ view: query.data ?? null, failed: query.isError });
+  return setupBlockReason({ view: query.data ?? null, failed: query.isError }, sentence);
 }
 
 /** Whether the server refused a press because a setup check failed after the control last read it. */

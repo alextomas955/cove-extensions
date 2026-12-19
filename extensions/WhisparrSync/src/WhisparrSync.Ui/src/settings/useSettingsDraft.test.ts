@@ -387,7 +387,7 @@ test("a typed web address is the one a save sends", async () => {
 });
 
 // A control that returned to idle with nothing said would read as a click that never registered.
-test("a save that failed says why", async () => {
+test("a save that failed reports the failure", async () => {
   const hook = await mount();
   onRoute("PUT", "settings", () => jsonResponse({ detail: "boom" }, 500));
 
@@ -399,7 +399,7 @@ test("a save that failed says why", async () => {
   });
 
   await waitFor(() => {
-    expect(hook.result.current.save).toEqual({ status: "failed", message: "500 boom" });
+    expect(hook.result.current.save).toEqual({ status: "failed" });
   });
 });
 
@@ -409,7 +409,7 @@ function unreadable(): Promise<Response> {
   );
 }
 
-test("a connection test whose reply could not be read says so with no error class in front", async () => {
+test("a connection test whose reply could not be read is a failed test", async () => {
   const hook = await mount();
   onRoute("POST", "connection/test", unreadable);
 
@@ -420,10 +420,6 @@ test("a connection test whose reply could not be read says so with no error clas
   await waitFor(() => {
     expect(hook.result.current.test.phase).toBe("failed");
   });
-  const { test: result } = hook.result.current;
-  expect(result.phase === "failed" ? result.message : null).toMatch(
-    /^the server's reply could not be read: /,
-  );
 });
 
 // A setup reading records the webhook status it found, so the status is read again when a new
@@ -466,7 +462,7 @@ test("the webhook status is read again when the first setup reading arrives afte
   expect(hook.result.current.registration.view).not.toBeNull();
 });
 
-test("a registration whose reply could not be read says so with no error class in front", async () => {
+test("a registration whose reply could not be read is a failed registration", async () => {
   onRoute("GET", "callback/status", CALLBACK);
   onRoute("POST", "callback/register", unreadable);
   const hook = renderHook(() => useRegistration(), {
@@ -481,7 +477,7 @@ test("a registration whose reply could not be read says so with no error class i
   });
 
   await waitFor(() => {
-    expect(hook.result.current.registerError).toMatch(/^the server's reply could not be read: /);
+    expect(hook.result.current.registerFailed).toBe(true);
   });
 });
 

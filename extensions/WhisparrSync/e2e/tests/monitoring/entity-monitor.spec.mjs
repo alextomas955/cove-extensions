@@ -27,7 +27,7 @@ import {
 
 // Typed by hand, because its wording is asserted.
 const NO_STASHDB_LINK_FOR_THIS_STUDIO =
-  "Cove has no StashDB link for this studio, and your Whisparr finds studios only by StashDB. Link it to StashDB in Cove first.";
+  "Cove has no StashDB ID for this studio, and your Whisparr finds studios only by StashDB ID. Identify it against StashDB in Cove.";
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
@@ -79,7 +79,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
 
   await expectControlLeftOfEdit(page, baseUrl, `/performer/${String(performer.id)}`);
 
-  // A studio with no StashDB link. The reason is the control's name and its hover text.
+  // A studio with no StashDB ID. Its press states the reason and offers nothing to choose.
   await visit(
     page,
     baseUrl,
@@ -88,10 +88,11 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     "the unlinked studio's detail page",
   );
   const refused = controlReading(page, WHISPARR_STATUS_UNKNOWN);
-  const spoken = `Whisparr, status unknown, ${NO_STASHDB_LINK_FOR_THIS_STUDIO}`;
-  await expect(refused).toHaveAccessibleName(spoken, { timeout: CONTROL_BUDGET_MS });
-  await expect(refused).toHaveAttribute("title", spoken);
-  await expect(refused).toBeDisabled();
+  await expect(refused).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
+  await refused.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: NO_STASHDB_LINK_FOR_THIS_STUDIO }),
+  ).toBeVisible();
 
   await expectControlLeftOfEdit(page, baseUrl, `/studio/${String(studio.id)}`);
 
@@ -137,7 +138,8 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     .click();
   const { jobId } = await (await enqueued).json();
   expect(await followJob(api, jobId, "the add-all-missing run")).toMatchObject({
-    summary: "0 registered, 0 already held, 1 refused. 0 recorded by Whisparr, 0 refused.",
+    summary:
+      "0 scenes added to Whisparr, 0 already there. Whisparr refused 1. 0 imported by Whisparr.",
   });
 
   // Watched for a while, because a command the instance has not issued yet reads the same as one it

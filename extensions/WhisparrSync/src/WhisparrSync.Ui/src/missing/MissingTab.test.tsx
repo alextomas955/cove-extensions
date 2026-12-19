@@ -135,7 +135,7 @@ test("Refresh reads the setup and the entity's monitoring again", async () => {
     expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
   });
   expect(screen.getByRole("note").textContent).toBe(
-    "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
+    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   );
 
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
@@ -210,20 +210,25 @@ test("offers to list every scene of a studio Whisparr never read, then follows t
       "Whisparr lists 2 of about 1,231, because it was never asked for the rest. Listing them monitors and downloads nothing.",
     ),
   ).toBeDefined();
-  expect(
-    screen.getByText(
-      "Whisparr has not read in every scene a source lists for this studio, so this tab can't say what you are missing.",
-    ),
-  ).toBeDefined();
   await advance(180_000);
 
   fireEvent.click(screen.getByRole("button", { name: "List every scene" }));
 
-  expect(await screen.findByText(copy.catalogueStillArriving(2, 1231))).toBeDefined();
+  expect(
+    await screen.findByText(
+      "Whisparr is still adding the scenes a source lists for this studio: 2 of about 1,231 so far. This list updates by itself.",
+    ),
+  ).toBeDefined();
   expect(callsTo("POST", "entity/studio/7/missing/track")[0].body).toEqual({ mode: "trackOnly" });
   onRoute("GET", MISSING, listing(600));
   await advance(15_000);
-  expect(await screen.findByText(copy.catalogueStillArriving(600, 1231))).toBeDefined();
+  expect(
+    await screen.findByText(
+      "Whisparr is still adding the scenes a source lists for this studio: 600 of about 1,231 so far. This list updates by itself.",
+    ),
+  ).toBeDefined();
+  // The list reads itself again, so the sentence offers no Refresh beside the toolbar's own.
+  expect(screen.getAllByRole("button", { name: "Refresh" })).toHaveLength(1);
 });
 
 // One exclusion in Whisparr keeps its list short of the source's count for good, so a count that
@@ -252,7 +257,7 @@ test("says only new releases are followed and how to get the older scenes, under
 
   expect(
     await screen.findByText(
-      "Whisparr follows only new releases for this studio, so it excludes the older scenes a source lists. To get them, select the Whisparr button beside Edit and select Monitor all scenes. Then, in Whisparr, remove those scenes under Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.",
+      "Whisparr monitors only new releases for this studio, so it excludes the older scenes a source lists. To get them, select the Whisparr button beside Edit and select Monitor all scenes. Then, in Whisparr, remove those scenes in Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.",
     ),
   ).toBeDefined();
   expect(screen.queryByText(copy.catalogueStillArriving(0, 3806))).toBeNull();
@@ -266,7 +271,7 @@ test("says the source lists no scenes, rather than that every scene is owned, wh
 
   expect(
     await screen.findByText(
-      "a source lists no scenes for this studio. The a source link on this studio may be wrong.",
+      "a source lists no scenes for this studio. Check that this studio has the right ID in Cove.",
     ),
   ).toBeDefined();
 });
@@ -276,7 +281,7 @@ test("says the list could not be read when Whisparr did not answer, rather than 
 
   expect(
     await screen.findByText(
-      "Couldn't read what Whisparr lists for this studio. Try again shortly.",
+      "Cove could not read what Whisparr lists for this studio. Try again shortly.",
     ),
   ).toBeDefined();
   expect(screen.queryByText("You own every scene a source lists for this studio.")).toBeNull();
@@ -311,7 +316,7 @@ test("a Refresh that fails keeps the cards on screen and says they are the last 
 
   expect(
     await screen.findByText(
-      "Cove couldn't check this just now. These are the last values it read.",
+      "Cove could not check this just now. These are the last values it read.",
     ),
   ).toBeDefined();
   expect(screen.getByText(CARD.title)).toBeDefined();
@@ -334,32 +339,58 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   await user.click(monitorIn(pressed));
 
   expect(monitorIn(pressed).disabled).toBe(true);
-  expect(within(pressed).getByText("Monitored")).toBeDefined();
+  expect(within(pressed).getByText("Working")).toBeDefined();
+  expect(within(pressed).queryByText("Monitored")).toBeNull();
   expect(monitorIn(neighbour).disabled).toBe(false);
 
   answer.resolve(await jsonResponse({ state: "notAdded", refusal: "instanceRefused" }));
 
   expect(
-    await within(pressed).findByText("Whisparr would not do this. Nothing here was changed."),
+    await within(pressed).findByText(
+      "Whisparr refused this. Nothing was changed. The reason is in Whisparr's System → Log Files.",
+    ),
   ).toBeDefined();
   expect(within(pressed).queryByText("Monitored")).toBeNull();
   expect(monitorIn(pressed).disabled).toBe(false);
 });
 
-test("a run that was not started says so and keeps the ticks", async () => {
+test("a run that was not started says why and keeps the ticks", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: null, refusal: "noInstanceConnected" });
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: null, refusal: "providerUnreachable" });
 
   await user.click(await screen.findByRole("button", { name: "Select scene" }));
   await user.click(screen.getByRole("button", { name: "Monitor" }));
 
   expect(
     await screen.findByText(
-      "Cove could not start this run. Nothing was changed; try again shortly.",
+      "Cove could not reach a source to check what is missing. Try again shortly.",
     ),
   ).toBeDefined();
   expect(screen.getByText("1 selected")).toBeDefined();
+});
+
+test("a run that left scenes unchanged says how many once it has ended", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", {
+    id: "job-1",
+    status: "completed",
+    progress: 100,
+    subTask: null,
+    error: null,
+    summary: null,
+    entitiesTotal: 3,
+    entitiesApplied: 1,
+    entitiesRefused: 2,
+    entitiesPassedOver: 0,
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Select scene" }));
+  await user.click(screen.getByRole("button", { name: "Monitor" }));
+
+  expect(await screen.findByText("2 of 3 scenes were not changed.")).toBeDefined();
 });
 
 test("a page read without the exclusions shows its cards and warns they may include excluded scenes", async () => {
@@ -376,7 +407,7 @@ test("a page read without the exclusions shows its cards and warns they may incl
   expect(await screen.findByText(CARD.title)).toBeDefined();
   expect(
     screen.getByText(
-      "Couldn't read what you've excluded in Whisparr, so this list may include scenes you excluded. Try again shortly.",
+      "Cove could not read what you excluded in Whisparr, so this list may include scenes you excluded. Try again shortly.",
     ),
   ).toBeDefined();
 });
@@ -387,14 +418,45 @@ test("an add Whisparr cannot place links the settings path in the sentence benea
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", { outcome: "noAgreedRootForThisEntity" });
 
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr..." }));
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
 
   const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
   expect(link.parentElement?.textContent).toBe(
-    'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.',
   );
+});
+
+test("a refused add names the page's source, and opening the panel again clears it", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
+  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
+  onRoute("POST", "entity/studio/7/missing/track", { outcome: "noIdentifier" });
+  const refusal = "Cove has no ID from StashDB for this studio. Identify it in Cove first.";
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+  expect(await screen.findByText(refusal)).toBeDefined();
+
+  onRoute("GET", "entity/studio/7/missing/entry", () => jsonResponse(null, 500));
+  await user.click(screen.getByRole("button", { name: "Add to Whisparr…" }));
+
+  expect(
+    await within(await screen.findByRole("menu")).findByText(
+      "Cove could not load the ways to add this. Try again.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(refusal)).toBeNull();
+});
+
+test("a page that names no studio, performer or tag says so", () => {
+  window.history.replaceState({}, "", "/scenes/7");
+  render(withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(SETUP_READY)));
+
+  expect(
+    screen.getByText("Cove could not tell which studio, performer or tag this page is for."),
+  ).toBeDefined();
 });
 
 test("a search that matches nothing offers Clear search, which reads the list without it", async () => {
@@ -461,7 +523,7 @@ test("with nothing connected the tab says so once, in place of the cards and the
     (_content, element) =>
       element?.tagName === "P" &&
       element.textContent ===
-        "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
+        "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   );
   expect(screen.queryByRole("note")).toBeNull();
   expect(
@@ -490,7 +552,7 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
   );
 
   const reason =
-    "Whisparr Sync is not set up. This check failed: Root folder. Settings → Extensions → Whisparr Sync says what to change.";
+    "Whisparr Sync setup is not finished. The Root folder check failed. Fix it in Settings → Extensions → Whisparr Sync.";
   expect((await screen.findByRole("note")).textContent).toBe(reason);
   const monitor = await screen.findByRole<HTMLButtonElement>("button", {
     name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,

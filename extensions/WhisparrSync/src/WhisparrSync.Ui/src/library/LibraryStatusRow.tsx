@@ -2,9 +2,8 @@
  * The full-width row under a list toolbar: how many cards on the page are in each state.
  *
  * It asks for nothing. Every figure comes from the answers the badges already hold, so the row
- * cannot report a page the badges are not drawing. Why a page could not be answered for is the
- * toolbar control's one sentence. Nothing connected is the exception: the row states it too, with a
- * link to the settings tab that a button title cannot hold.
+ * cannot report a page the badges are not drawing. A page that could not be answered for states
+ * its reason here as well as on the toolbar control, because a button title is read only on hover.
  */
 import type { ReactNode } from "react";
 import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
@@ -12,7 +11,6 @@ import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
 import {
   CHECKING_WHISPARR,
   LIBRARY_COUNTS_ARE_FOR_THIS_PAGE,
-  NO_INSTANCE_CONNECTED,
   notLinkedReason,
   STILL_COUNTING,
   WHISPARR_STATUS_ROW,
@@ -27,18 +25,19 @@ import {
   type StateDescription,
 } from "../common/ui/stateVocabularyLogic";
 import type { LibraryCardKind, WhisparrEntityState } from "../wire";
+import { PAGE_REFUSAL_SENTENCES } from "./libraryTallyLogic";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useLibraryTally } from "./useLibraryTally";
 
-// The states that partition the answered cards, drawn together so the reader can add them up against
-// the page's own total. `statusUnknown` is absent because it is drawn only where a card is in it.
-// `excluded` is drawn on scene rows only: the exclusion list is read for scenes alone, so a figure on
-// a studio or performer row would claim something the instance was never asked.
+// The states that partition the answered cards, so the reader can add them up against the page's
+// own total. `excluded` is drawn on scene rows only: the exclusion list is read for scenes alone,
+// so a figure on a studio or performer row would claim something the instance was never asked.
 const PILL_ORDER: readonly WhisparrEntityState[] = [
   "monitored",
   "unmonitored",
   "notAdded",
   "excluded",
+  "statusUnknown",
 ];
 
 // Every figure on the row is one of these, states and markers alike, so the whole row reads as one
@@ -69,20 +68,20 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
   const on = useLibraryStatusOn();
   const { tally, registered, answered, source, refusal } = useLibraryTally(kind, on);
 
-  // Nothing with the control off, on a display mode that mounts no card, or on a page that was
-  // refused. In the last case the toolbar control carries the reason, and a row of zeroes beside it
-  // would contradict it. A refused page's cards are all Not linked or of unknown status, because
-  // the read reached Whisparr for none of them. A page where every card is Not linked was not
-  // refused, so it still draws its Not linked figure.
+  // Nothing with the control off or on a display mode that mounts no card. A refused page draws its
+  // reason in place of the figures, because a row of zeroes would contradict it. A refused page's
+  // cards are all Not linked or of unknown status, because the read reached Whisparr for none of
+  // them. A page where every card is Not linked was not refused, so it still draws its figures.
   const nothingEstablished = tally.counted === tally.states.statusUnknown;
-  const refused = answered > 0 && nothingEstablished && refusal !== "none";
-  if (!on || registered === 0 || (refused && refusal !== "noInstanceConnected")) {
+  const refusalSentence = PAGE_REFUSAL_SENTENCES[refusal];
+  const refused = answered > 0 && nothingEstablished && refusalSentence !== null;
+  if (!on || registered === 0) {
     return null;
   }
 
   let body: ReactNode;
   if (refused) {
-    body = <RefusalNotice reason={NO_INSTANCE_CONNECTED} affectedControls={1} />;
+    body = <RefusalNotice reason={refusalSentence} affectedControls={1} />;
   } else if (answered === 0) {
     body = (
       <span className="inline-flex items-center gap-2 text-xs text-secondary">
@@ -98,38 +97,33 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
     const counting = answered < registered;
 
     body = (
-      <span className="flex flex-1 flex-wrap items-center gap-2">
+      <span className="flex flex-wrap items-center gap-2">
         <span
           className={`flex flex-wrap items-center gap-2 transition-opacity ${counting ? "opacity-60" : ""}`}
         >
-          {PILL_ORDER.filter((state) => kind === "video" || state !== "excluded").map((state) => (
+          {PILL_ORDER.filter(
+            (state) => tally.states[state] > 0 && (kind === "video" || state !== "excluded"),
+          ).map((state) => (
             <CountPill
               key={state}
               description={STATE_VOCABULARY[state]}
               count={tally.states[state]}
             />
           ))}
-          {/* Only where a card is in it, so an answered page owes the reader no entry. */}
-          {tally.states.statusUnknown === 0 ? null : (
-            <CountPill
-              description={STATE_VOCABULARY.statusUnknown}
-              count={tally.states.statusUnknown}
-            />
-          )}
           {/* Beside the states, not among them: a monitored and an unmonitored card can each hold a
             file, so it partitions nothing.
 
             Scene cards only. Holding a file is a fact about one scene, and no answer on the studio
             or performer path carries one, so a figure drawn there would read as none held when
             nothing was ever asked. */}
-          {kind !== "video" ? null : (
+          {kind !== "video" || tally.inLibrary === 0 ? null : (
             <CountPill description={FILE_MARKER} count={tally.inLibrary} />
           )}
           {/* The cards nothing was asked about. Without it the figures account for fewer cards than
             the page holds, and a reader cannot tell the difference from a read that went missing.
 
             Drawn as a pill carrying the same glyph the cards do, because the row is the key to the
-            marks below it. Only where a card is in it: it is not a state every page has one of. */}
+            marks below it. */}
           {answered - tally.counted === 0 ? null : (
             <CountPill
               description={NOT_LINKED_MARKER}
@@ -141,7 +135,7 @@ function LibraryStatusRow({ kind }: Readonly<{ kind: LibraryCardKind }>) {
         {/* A page is answered a batch at a time, so a subtotal is on screen well before the read
             finishes and reads exactly like a finished one. */}
         {answered < registered ? (
-          <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-secondary">
+          <span className="inline-flex items-center gap-1.5 text-xs text-secondary">
             <Spinner />
             {STILL_COUNTING}
           </span>

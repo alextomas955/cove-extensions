@@ -33,10 +33,13 @@ type EntryChoiceRow = MissingEntryRow & {
 export function MissingEntryDialog({
   kind,
   choice,
+  anchor,
   onChoose,
 }: Readonly<{
   kind: WhisparrEntityKind;
   choice: MissingEntryChoice;
+  /** Where the add control that opened the panel is, so the panel opens beside it. */
+  anchor: DOMRect;
   /** Called with the chosen mode, or with null when the reader leaves without choosing. */
   onChoose: (mode: MissingEntryMode | null) => void;
 }>) {
@@ -58,6 +61,7 @@ export function MissingEntryDialog({
         rows={rows}
         cancelLabel={BULK_CANCEL}
         closeLabel={BULK_CLOSE}
+        anchor={anchor}
         onChoose={(row) => {
           if (row === null) {
             onChoose(null);

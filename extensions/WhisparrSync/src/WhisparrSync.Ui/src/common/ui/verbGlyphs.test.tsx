@@ -41,3 +41,25 @@ test("every verb has a mark to draw and the verbs a surface offers are told apar
 
   expect(shared, `two verbs share ${shared.join(", ")}`).toEqual([]);
 });
+
+// The Monitored state draws its bookmark filled, so the verb that makes an entity Monitored does
+// too, and the outline Unmonitor mark is told apart from it at row size.
+test("Monitor draws a filled mark and Unmonitor an outline one", () => {
+  const Monitor = VERB_GLYPH.monitor;
+  const Unmonitor = VERB_GLYPH.unmonitor;
+  const { container } = render(
+    <div>
+      <span data-verb="monitor">
+        <Monitor />
+      </span>
+      <span data-verb="unmonitor">
+        <Unmonitor />
+      </span>
+    </div>,
+  );
+
+  const fillOf = (verb: string) =>
+    container.querySelector(`[data-verb="${verb}"] svg`)?.getAttribute("fill");
+  expect(fillOf("monitor")).toBe("currentColor");
+  expect(fillOf("unmonitor")).toBe("none");
+});

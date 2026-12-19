@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { missingCard, missingPage } from "../common/lib/testMissing";
 import type { MissingCard, MissingPageView, MissingRefusalKind } from "../wire";
-import { deriveGridState, type MissingGridSituation } from "./missingStatesLogic";
+import {
+  deriveGridState,
+  describeGridState,
+  type MissingGridSituation,
+} from "./missingStatesLogic";
 
 const CARD = missingCard();
 
@@ -52,6 +56,21 @@ describe("every situation the grid cannot show cards in says which one it is", (
     const kind = deriveGridState(situation({ view: justMonitored }));
 
     expect(kind).toBe("scenesStillArriving");
+  });
+
+  it("offers Refresh, not an update by itself, once Whisparr's count stopped at zero", () => {
+    const neverImported = {
+      ...pageOf([], "none"),
+      instanceCatalogueCount: 0,
+      providerCatalogueCount: 3806,
+    };
+
+    const kind = deriveGridState(
+      situation({ view: neverImported, arrival: { listed: 0, listedSince: 0, settled: true } }),
+    );
+
+    expect(kind).toBe("scenesNotAddedYet");
+    expect(describeGridState("scenesNotAddedYet").refreshIsOffered).toBe(true);
   });
 
   it("says the reader owns what Whisparr lists, not what the source lists, once Whisparr stopped short", () => {
@@ -147,12 +166,13 @@ describe("every situation the grid cannot show cards in says which one it is", (
     expect(kind).toBe("readIsStale");
   });
 
-  it("names the provider as unreachable when the first read failed with nothing on screen", () => {
+  // Cove's own route failed, so the source was never asked and is not blamed.
+  it("says the list was not loaded when the first read failed with nothing on screen", () => {
     const kind = deriveGridState(
       situation({ read: { reading: false, failed: true, hasContent: false }, view: null }),
     );
 
-    expect(kind).toBe("providerUnreachable");
+    expect(kind).toBe("listNotLoaded");
   });
 
   it("states nothing while the first read is still in flight", () => {

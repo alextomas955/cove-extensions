@@ -5,6 +5,8 @@
  * A reason the grid states is rendered once rather than on every card, so `RefusalNotice` takes a
  * count of the controls it covers instead of being mounted per card.
  */
+import type { ReactNode } from "react";
+
 import {
   ACTION_REFRESH,
   ADDING_TO_WHISPARR,
@@ -20,19 +22,22 @@ import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegion
 import type { MissingPageView } from "../wire";
 import type { MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
-import type { ArrivalWatch, EntityCatalogueReading } from "./missingIngestLogic";
+import type { CatalogueGap } from "./missingIngestLogic";
 import { runCovers, type MissingRun } from "./missingRunLogic";
 import type { CardActionState } from "./missingCardLogic";
 import {
-  deriveGridState,
   describeGridState,
   fillNames,
   type MissingGridState,
+  type MissingGridStateKind,
 } from "./missingStatesLogic";
 
 interface MissingGridAdd {
-  /** Opens the panel of ways to add the entity, or null where no add is offered. */
-  readonly onAdd: (() => void) | null;
+  /**
+   * Opens the panel of ways to add the entity beside the control at `anchor`, or null where no add
+   * is offered.
+   */
+  readonly onAdd: ((anchor: DOMRect) => void) | null;
   readonly inFlight: boolean;
   /** Why no add can be sent while a setup check fails, or null once every check passed. */
   readonly setupReason: string | null;
@@ -43,14 +48,12 @@ interface MissingGridAdd {
 interface MissingGridSurroundings {
   readonly provider: string;
   readonly entityName: string;
-  readonly filtersActive: boolean;
-  readonly searchActive: boolean;
-  readonly entity: EntityCatalogueReading | undefined;
-  readonly arrival: ArrivalWatch | null;
   readonly onRefresh: (() => void) | null;
   readonly onClearFilters: (() => void) | null;
   readonly onClearSearch: (() => void) | null;
   readonly add: MissingGridAdd;
+  /** The control that asks Whisparr for the rest of the entity's list, drawn where a state offers it. */
+  readonly listEveryScene: ReactNode;
 }
 
 interface MissingGridCards {
@@ -73,23 +76,31 @@ interface MissingGridCards {
 // from the host stylesheet and would render nothing. The minimum is the host's own card width.
 const GRID_TEMPLATE_COLUMNS = "repeat(auto-fill, minmax(var(--card-min-width, 240px), 1fr))";
 
+// Inline for the same reason. A centred sentence wider than this is hard to follow across a line.
+const SENTENCE_WIDTH = { maxWidth: "40rem" };
+
 const CONTROL_CLASS =
   "rounded border border-border px-2.5 py-1.5 text-sm text-foreground hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent";
 
 export function MissingGrid({
   read,
   view,
+  kind,
+  gap,
   surroundings,
   cards: wiring,
 }: Readonly<{
   read: AsyncRead;
   view: MissingPageView | null;
+  /** The reason the grid states, or null where the cards themselves are the answer. */
+  kind: MissingGridStateKind | null;
+  /** How far Whisparr's list falls short of the source's, or null where it does not. */
+  gap: CatalogueGap | null;
   surroundings: MissingGridSurroundings;
   cards: MissingGridCards;
 }>) {
   const cards = view?.cards ?? [];
-  const kind = deriveGridState({ read, view, ...surroundings });
-  const state = kind === null ? null : describeGridState(kind);
+  const state = kind === null ? null : describeGridState(kind, gap);
 
   const stated =
     state === null ? null : (
@@ -111,7 +122,7 @@ export function MissingGrid({
 
   return (
     <>
-      {statedAboveTheRegion ? stated : null}
+      {statedAboveTheRegion ? <div className="mb-3">{stated}</div> : null}
       <AsyncRegion
         available={canAnswer}
         state={deriveAsyncRegionState(
@@ -119,7 +130,7 @@ export function MissingGrid({
           // stated instead of an empty grid.
           { ...read, hasContent: read.hasContent && cards.length > 0 },
         )}
-        outageNotice={kind === "readIsStale" ? stated : null}
+        outageNotice={kind === "readIsStale" ? <div className="mb-3">{stated}</div> : null}
         content={
           <div className="grid gap-3" style={{ gridTemplateColumns: GRID_TEMPLATE_COLUMNS }}>
             {cards.map((card) => (
@@ -167,11 +178,17 @@ function StatedReason({
   }
 
   const { add } = surroundings;
+  const { onAdd } = add;
   return (
     <div className="mt-8 flex flex-col items-center justify-center gap-3 p-8 text-center">
-      <p className="text-sm text-muted">
+      <p className="text-sm text-muted" style={SENTENCE_WIDTH}>
         <SettingsPathSentence sentence={sentence} />
       </p>
+      {state.listEveryIsOffered ? (
+        <div className="flex flex-col items-center gap-2 text-sm">
+          {surroundings.listEveryScene}
+        </div>
+      ) : null}
       {!state.addIsOffered || add.refusal === null ? null : (
         <p role="status" aria-live="polite" className="text-xs text-red-400">
           <SettingsPathSentence sentence={add.refusal} />
@@ -188,10 +205,12 @@ function StatedReason({
             {MISSING_CLEAR_SEARCH}
           </button>
         ) : null}
-        {state.addIsOffered && add.onAdd !== null ? (
+        {state.addIsOffered && onAdd !== null ? (
           <button
             type="button"
-            onClick={add.onAdd}
+            onClick={(event) => {
+              onAdd(event.currentTarget.getBoundingClientRect());
+            }}
             disabled={add.inFlight || add.setupReason !== null}
             title={add.setupReason ?? undefined}
             className={`${CONTROL_CLASS} disabled:opacity-60`}

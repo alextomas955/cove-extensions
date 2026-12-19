@@ -4,6 +4,9 @@
  * Nothing to report renders nothing. The root list and the passed-over line each appear on their
  * own.
  */
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { ConfirmDialog } from "@cove/runtime/components";
 import { Button, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
 import type { ImportBannerView, ImportRetryRequest } from "../wire";
@@ -13,6 +16,7 @@ import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   IMPORT_DISMISS,
+  IMPORT_DISMISS_CONFIRM,
   IMPORT_REPORT_UNREADABLE,
   IMPORT_BLOCK_HEADING,
   IMPORT_TRIED_AGAIN_HELD,
@@ -54,6 +58,7 @@ export function ImportBanner({
 }: Readonly<ImportBannerProps>) {
   const lines = bannerLines(view);
   const passedOver = passedOverLine(view, now);
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <AsyncRegion
@@ -79,7 +84,13 @@ export function ImportBanner({
             </span>
           }
           headerRight={
-            <Button variant="ghost" onClick={onDismiss} disabled={dismissing}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setConfirming(true);
+              }}
+              disabled={dismissing}
+            >
               {IMPORT_DISMISS}
             </Button>
           }
@@ -96,7 +107,7 @@ export function ImportBanner({
                     {/* Two blocks rather than one line: a path can contain spaces, so a space
                           does not read as a boundary between it and the cause. */}
                     <div className="min-w-0 flex-1">
-                      <p className="break-all font-mono text-sm text-foreground">{path.path}</p>
+                      <p className="break-words font-mono text-sm text-foreground">{path.path}</p>
                       <p className="mt-1 text-sm text-secondary">{CAUSE_SENTENCES[path.cause]}</p>
                       {/* By path alone: a refusal can move the file to another line. */}
                       {notTakenAgain?.path === path.path ? (
@@ -128,6 +139,25 @@ export function ImportBanner({
           ))}
 
           {passedOver === null ? null : <p className="text-sm text-secondary">{passedOver}</p>}
+
+          {confirming
+            ? createPortal(
+                <ConfirmDialog
+                  open
+                  title={IMPORT_DISMISS}
+                  confirmLabel={IMPORT_DISMISS}
+                  message={IMPORT_DISMISS_CONFIRM}
+                  onConfirm={() => {
+                    setConfirming(false);
+                    onDismiss();
+                  }}
+                  onCancel={() => {
+                    setConfirming(false);
+                  }}
+                />,
+                document.body,
+              )
+            : null}
         </SectionCard>
       }
     />

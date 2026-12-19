@@ -13,6 +13,7 @@ import {
   MISSING_SORT_MENU,
   MISSING_UNMONITOR_ALL,
   MONITOR_ALL_HAS_NOTHING_TO_MARK,
+  WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import type { MissingFacetMenu, MissingPageView, MissingSortOption } from "../wire";
 
@@ -37,6 +38,7 @@ function mountToolbar(
     kind?: "studio" | "performer" | "tag";
     catalogueSize?: number;
     view?: Partial<MissingPageView>;
+    runUnderWay?: boolean;
   } = {},
   onMonitorAll: () => void = () => undefined,
   setupReason: string | null = null,
@@ -48,6 +50,7 @@ function mountToolbar(
       onMonitorAll={onMonitorAll}
       onUnmonitorAll={onUnmonitorAll}
       setupReason={setupReason}
+      runUnderWay={over.runUnderWay ?? false}
       catalogue={{
         kind: over.kind ?? "studio",
         view: {
@@ -86,7 +89,7 @@ test("the whole-catalogue control confirms with the catalogue's own figure befor
 
   const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
   expect(dialog.textContent).toContain("all 665 scenes in this list");
-  expect(dialog.textContent).toContain("Monitoring starts no search now.");
+  expect(dialog.textContent).toContain("downloads each one when your indexers offer it");
   expect(started).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: MISSING_MONITOR_ALL }));
@@ -109,7 +112,7 @@ test("unmonitor all confirms with its own sentence and sends only the unmonitor"
 
   const dialog = screen.getByRole("dialog", { name: MISSING_UNMONITOR_ALL });
   expect(dialog.textContent).toContain(
-    "This unmonitors all 665 scenes in this list, across every page. Whisparr stops looking for them. They stay in Whisparr, and nothing is deleted.",
+    "Whisparr stops monitoring all 665 scenes in this list, across every page. Nothing is deleted.",
   );
   expect(unmonitored).toEqual([]);
 
@@ -234,6 +237,18 @@ test("an empty list disables both whole-catalogue controls and says why", () => 
   }
 });
 
+// A second run over the same list would overlap the one still marking it.
+test("both whole-catalogue controls wait while a run this browser started is still going", () => {
+  mountToolbar([YEAR], { catalogueSize: 12, runUnderWay: true });
+
+  for (const label of [MISSING_MONITOR_ALL, MISSING_UNMONITOR_ALL]) {
+    const control = screen.getByRole<HTMLButtonElement>("button", {
+      name: `${label} ${WAITING_FOR_WHISPARR}`,
+    });
+    expect(control.disabled, label).toBe(true);
+  }
+});
+
 // Fake timers, so the settle delay costs no wall-clock time. Only the two the settle delay uses:
 // faking the whole set stops the test runner's own worker. They still advance with the wall clock,
 // because Testing Library waits a real zero-delay timeout after every user action.
@@ -264,6 +279,7 @@ test("clearing the search from outside the box leaves it cleared after the settl
             onMonitorAll={() => undefined}
             onUnmonitorAll={() => undefined}
             setupReason={null}
+            runUnderWay={false}
           />
           <button
             type="button"
@@ -304,6 +320,7 @@ test("a typed search is written once typing settles, and not before", async () =
         onMonitorAll={() => undefined}
         onUnmonitorAll={() => undefined}
         setupReason={null}
+        runUnderWay={false}
       />,
     );
 
@@ -323,7 +340,7 @@ test("monitor all is unavailable while a setup check fails, and names that reaso
   const user = userEvent.setup();
   let pressed = 0;
   const reason =
-    "Whisparr Sync is not set up. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
+    "Whisparr Sync setup is not finished. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
   mountToolbar(
     [YEAR],
     { catalogueSize: 12 },

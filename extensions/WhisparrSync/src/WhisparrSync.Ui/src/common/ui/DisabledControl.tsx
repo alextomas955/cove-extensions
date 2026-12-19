@@ -16,9 +16,15 @@ export function DisabledControl({
   variant,
   fill,
   reason,
+  nameSuffix,
 }: Readonly<{
   /** Announced first, and drawn on screen. */
   name: string;
+  /**
+   * Announced after the name and off-screen, for a control repeated per row that has to say which
+   * row it acts on.
+   */
+  nameSuffix?: string;
   onClick: () => void;
   variant?: "primary" | "ghost";
   /** Draw the control as a full-width bar. */
@@ -35,6 +41,7 @@ export function DisabledControl({
     <span title={reason ?? undefined} className={fill === true ? "flex w-full" : "inline-flex"}>
       <Button variant={variant} onClick={onClick} disabled={disabled} fill={fill}>
         {name}
+        {nameSuffix === undefined ? null : <span style={OFF_SCREEN}> {nameSuffix}</span>}
         {disabled ? <span style={OFF_SCREEN}>{reason}</span> : null}
       </Button>
     </span>

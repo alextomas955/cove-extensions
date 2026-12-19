@@ -3,9 +3,9 @@
  * the path typed under each, and the save that puts one to the instance.
  *
  * A save that settled a folder re-reads the list rather than changing it locally, because the
- * server decides which folders are listed. That folder's draft is cleared with the re-read, so
- * withdrawing the path again is one press. The save answer stays, as the only confirmation the
- * store worked.
+ * server decides which folders are listed. That folder's draft keeps the path just saved, so a field
+ * still open after the save does not offer a blank, which would withdraw it. The save answer stays,
+ * as the only confirmation the store worked.
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,7 +49,6 @@ export function useFolderAgreement(): UseFolderAgreement {
       const answer: FolderSaveAnswer = { kind: "answered", result };
       setAnswers((held) => ({ ...held, [body.coveRoot]: answer }));
       if (saveSettled(answer)) {
-        setDrafts((held) => ({ ...held, [body.coveRoot]: "" }));
         // Not returned, so the row's save ends before the re-read does.
         void queryClient.invalidateQueries({ queryKey: whisparrSyncGetFolderMappingsQueryKey() });
       }

@@ -4,14 +4,16 @@
  * the options card draws the rest.
  *
  * A settled row keeps its path field closed, because the pair on its header line is the whole of
- * what it has to say. The field is blank even when a path is in force, because saving it blank is
- * what withdraws that path. Where no typed path can be stored, the field is replaced by a withdraw
- * control.
+ * what it has to say. Change opens the field holding the path in force, so saving it unedited keeps
+ * that path, and saving it blank withdraws it. Where no typed path can be stored, the field is
+ * replaced by a withdraw control.
  */
 import {
   CardSection,
   CollapsibleSection,
+  Field,
   INPUT_CLASS,
+  Spinner,
   StatusPill,
   StatusText,
 } from "@cove-extensions/ui-shared";
@@ -25,8 +27,10 @@ import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   folderAgreementCountSummary,
   folderAgreementTriedSummary,
+  FOLDER_AGREEMENT_CANCEL,
   FOLDER_AGREEMENT_CHANGE,
   FOLDER_AGREEMENT_DESCRIPTION,
+  FOLDER_AGREEMENT_FOUND_BY_COVE,
   FOLDER_AGREEMENT_NO_PATH_YET,
   FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_PATH_HELPER,
@@ -40,6 +44,7 @@ import {
   asksForAPath,
   reasonFor,
   saveAnswerSentence,
+  saveSettled,
   STATE_LABELS,
   stateOf,
   withdrawsOnly,
@@ -161,22 +166,29 @@ function Prompt({
         >
           {STATE_LABELS[state]}
         </StatusPill>
-        <span className="font-mono text-sm text-primary">{line.root}</span>
-        <span className="text-muted">→</span>
-        {line.mapping === null ? (
-          <span className="text-sm text-muted">{FOLDER_AGREEMENT_NO_PATH_YET}</span>
-        ) : (
-          <span className="font-mono text-sm text-primary">{line.mapping}</span>
-        )}
-        {state === "settled" && !opened ? (
+        {/* One unit, so a narrow row wraps the pair under the pill rather than between its halves. */}
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
+          <span className="font-mono text-sm text-primary">{line.root}</span>
+          <span className="text-muted">→</span>
+          {line.mapping === null ? (
+            <span className="text-sm text-muted">
+              {state === "settled" ? FOLDER_AGREEMENT_FOUND_BY_COVE : FOLDER_AGREEMENT_NO_PATH_YET}
+            </span>
+          ) : (
+            <span className="font-mono text-sm text-primary">{line.mapping}</span>
+          )}
+        </span>
+        {state === "settled" ? (
           <button
             type="button"
+            aria-label={`${opened ? FOLDER_AGREEMENT_CANCEL : FOLDER_AGREEMENT_CHANGE} ${line.root}`}
             className="ml-auto rounded px-2 py-0.5 text-xs text-secondary hover:text-primary"
             onClick={() => {
-              setOpened(true);
+              if (!opened) onPathChange(line.root, line.mapping ?? "");
+              setOpened(!opened);
             }}
           >
-            {FOLDER_AGREEMENT_CHANGE}
+            {opened ? FOLDER_AGREEMENT_CANCEL : FOLDER_AGREEMENT_CHANGE}
           </button>
         ) : null}
       </div>
@@ -199,26 +211,38 @@ function Prompt({
       {/* What can be done about the folder is a different subject from what is outstanding on it,
           so a hairline closes the lines above rather than spacing alone. */}
       {fieldShown ? (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-          <input
-            type="text"
-            aria-label={`${FOLDER_AGREEMENT_PATH}: ${line.root}`}
-            placeholder={FOLDER_AGREEMENT_PATH_HELPER}
-            value={draft}
-            disabled={blockedReason !== null}
-            onChange={(e) => {
-              onPathChange(line.root, e.target.value);
-            }}
-            className={`${INPUT_CLASS} flex-1 font-mono`}
-          />
-          <DisabledControl
-            name={FOLDER_AGREEMENT_SAVE}
-            variant="ghost"
-            reason={blockedReason}
-            onClick={() => {
-              onSave(line.root);
-            }}
-          />
+        <div className="border-t border-border pt-2">
+          <Field
+            label={FOLDER_AGREEMENT_PATH}
+            helper={line.mapping === null ? undefined : FOLDER_AGREEMENT_PATH_HELPER}
+          >
+            {(id, describedBy) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id={id}
+                  type="text"
+                  aria-label={`${FOLDER_AGREEMENT_PATH}: ${line.root}`}
+                  aria-describedby={describedBy}
+                  value={draft}
+                  disabled={blockedReason !== null}
+                  onChange={(e) => {
+                    onPathChange(line.root, e.target.value);
+                  }}
+                  className={`${INPUT_CLASS} flex-1 font-mono`}
+                />
+                <DisabledControl
+                  name={FOLDER_AGREEMENT_SAVE}
+                  nameSuffix={line.root}
+                  variant="ghost"
+                  reason={blockedReason}
+                  onClick={() => {
+                    onSave(line.root);
+                  }}
+                />
+                {saving ? <Spinner /> : null}
+              </div>
+            )}
+          </Field>
         </div>
       ) : null}
 
@@ -226,6 +250,7 @@ function Prompt({
         <div className="border-t border-border pt-2">
           <DisabledControl
             name={FOLDER_AGREEMENT_WITHDRAW}
+            nameSuffix={line.root}
             variant="ghost"
             reason={blockedReason}
             onClick={() => {
@@ -235,7 +260,11 @@ function Prompt({
         </div>
       ) : null}
 
-      {answer === null ? null : <StatusText kind="muted">{saveAnswerSentence(answer)}</StatusText>}
+      {answer === null ? null : (
+        <StatusText kind={saveSettled(answer) ? "success" : "error"}>
+          {saveAnswerSentence(answer)}
+        </StatusText>
+      )}
     </li>
   );
 }

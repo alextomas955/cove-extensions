@@ -1,8 +1,8 @@
 /**
  * How much of the library Whisparr already knows about, and the control that finds out.
  *
- * No progress readout here. Cove's job list is the progress surface, and nothing from a job-status
- * read reaches this component.
+ * No progress readout here. Cove's job list is the progress surface. Of a job-status read, only
+ * whether the run failed reaches this component.
  */
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -12,25 +12,26 @@ import type { SyncPreviewView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { DisabledToggle } from "../common/ui/DisabledToggle";
-import { RUN_WAS_NOT_STARTED, groupThousands } from "../common/ui/copy";
+import { RUN_WAS_NOT_STARTED, SETUP_COULD_NOT_BE_READ, groupThousands } from "../common/ui/copy";
 import {
   SYNC_AFTER_SETUP,
   SYNC_ALREADY_IN_WHISPARR,
+  SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITOR,
   SYNC_COUNTING,
-  SYNC_COUNTS_AGAIN_WHEN_IT_ENDS,
   SYNC_COUNT_DID_NOT_FINISH,
+  SYNC_DID_NOT_FINISH,
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
+  SYNC_SHOW_SKIPPED_VIDEOS,
   SYNC_TITLE,
   syncCountedSentence,
   syncLastSyncedSentence,
   syncNoFileRecordedSentence,
-  syncShowSkippedVideos,
   syncSkippedLabel,
   syncSkippedReason,
 } from "./settingsCopy";
@@ -61,6 +62,8 @@ export interface SyncLibrarySectionProps {
   connectionReason: string | null;
   /** Whether a library sync is already in flight. */
   syncRunning: boolean;
+  /** Whether the run this page started stopped with a status other than completed. */
+  runFailed: boolean;
   /** When a library run last finished, or null where none has. */
   lastSyncedAt: string | null;
   /** Whether the enqueue request itself is in flight. */
@@ -82,6 +85,7 @@ export function SyncLibrarySection({
   setupReason,
   connectionReason,
   syncRunning,
+  runFailed,
   lastSyncedAt,
   starting,
   refused,
@@ -109,6 +113,7 @@ export function SyncLibrarySection({
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
   const syncReason = syncDisabledReason(state);
   const syncOffered = setupReason === null && counts !== null;
+  const identified = counts !== null && counts.notYetThere + counts.alreadyThere > 0;
 
   return (
     <SectionCard title={SYNC_TITLE} description={SYNC_REGISTERS_THE_SCENES_YOU_OWN}>
@@ -124,7 +129,7 @@ export function SyncLibrarySection({
           content={counts === null ? null : <Counts counts={counts} now={now} />}
           empty={
             <StatusText kind="muted">
-              {syncRunning ? SYNC_COUNTS_AGAIN_WHEN_IT_ENDS : SYNC_NOTHING_COUNTED_YET}
+              {syncRunning ? SYNC_ALREADY_RUNNING : SYNC_NOTHING_COUNTED_YET}
             </StatusText>
           }
           outageNotice={<StatusText kind="error">{failure}</StatusText>}
@@ -132,7 +137,7 @@ export function SyncLibrarySection({
         />
       </div>
 
-      {syncOffered ? (
+      {syncOffered && identified ? (
         <DisabledToggle
           label={SYNC_ALSO_MONITOR}
           helper={SYNC_MONITORED_MAY_UPGRADE}
@@ -149,7 +154,6 @@ export function SyncLibrarySection({
           reason={control.reason}
           onClick={onCount}
         />
-        {counting ? <Spinner /> : null}
         {syncOffered ? (
           <DisabledControl
             name={SYNC_LIBRARY}
@@ -166,7 +170,12 @@ export function SyncLibrarySection({
             <StatusText kind="muted">{syncReason}</StatusText>
           </span>
         )}
-        {setupReason === null ? null : <StatusText kind="muted">{SYNC_AFTER_SETUP}</StatusText>}
+        {setupReason === null ? null : (
+          <StatusText kind="muted">
+            {setupReason === SETUP_COULD_NOT_BE_READ ? setupReason : SYNC_AFTER_SETUP}
+          </StatusText>
+        )}
+        {runFailed ? <StatusText kind="error">{SYNC_DID_NOT_FINISH}</StatusText> : null}
         {refused ? <StatusText kind="error">{RUN_WAS_NOT_STARTED}</StatusText> : null}
         {lastSynced === null ? null : (
           <StatusText kind="muted">{syncLastSyncedSentence(lastSynced)}</StatusText>
@@ -185,7 +194,7 @@ export function SyncLibrarySection({
               destructive={false}
               title={SYNC_LIBRARY}
               confirmLabel={SYNC_LIBRARY}
-              message={syncConfirmation(counts, monitorAlso)}
+              message={syncConfirmation(counts, counts.source, monitorAlso)}
               onConfirm={() => {
                 setConfirming(false);
                 onSync();
@@ -202,6 +211,12 @@ export function SyncLibrarySection({
 
 function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number }>) {
   const age = describeInstant(counts.countedAt, now);
+  const note = [
+    age === null ? null : syncCountedSentence(age),
+    counts.skipped === 0 ? null : syncSkippedReason(counts.source),
+  ]
+    .filter((sentence) => sentence !== null)
+    .join(" ");
 
   return (
     <>
@@ -215,19 +230,17 @@ function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number
         <Figure label={syncSkippedLabel(counts.source)} value={counts.skipped}>
           {counts.skipped === 0 ? null : (
             <a href={skippedVideosHref(counts.endpoint)} className="text-accent hover:underline">
-              {syncShowSkippedVideos(counts.skipped)}
+              {SYNC_SHOW_SKIPPED_VIDEOS}
             </a>
           )}
         </Figure>
       </div>
 
-      <div>
-        <StatusText kind="muted">
-          {age === null
-            ? syncSkippedReason(counts.source)
-            : syncCountedSentence(age, counts.source)}
-        </StatusText>
-      </div>
+      {note === "" ? null : (
+        <div>
+          <StatusText kind="muted">{note}</StatusText>
+        </div>
+      )}
     </>
   );
 }

@@ -64,3 +64,45 @@ test("Copy URL copies the address without the secret, and the header value is th
     "6d1f3a9c88b24e07",
   ]);
 });
+
+// A Cove reached over plain http on a LAN name is not a secure context, and there the browser
+// exposes no clipboard property at all.
+test("with no clipboard a copy reports failure against what was copied", async () => {
+  Reflect.deleteProperty(navigator, "clipboard");
+  onRoute("GET", "callback/status", VIEW);
+  const hook = renderHook(() => useRegistration(), {
+    wrapper: ({ children }) => withQueryClient(children),
+  });
+  await waitFor(() => {
+    expect(hook.result.current.view, "the callback status never arrived").not.toBeNull();
+  });
+
+  act(() => {
+    hook.result.current.copy();
+  });
+
+  expect(hook.result.current.copyResult).toEqual({ status: "failed", target: "url" });
+});
+
+test("editing the address clears the outcome of the last copy", async () => {
+  onRoute("GET", "callback/status", VIEW);
+  const hook = renderHook(() => useRegistration(), {
+    wrapper: ({ children }) => withQueryClient(children),
+  });
+  await waitFor(() => {
+    expect(hook.result.current.view, "the callback status never arrived").not.toBeNull();
+  });
+
+  act(() => {
+    hook.result.current.copySecret();
+  });
+  await waitFor(() => {
+    expect(hook.result.current.copyResult).toEqual({ status: "copied", target: "secret" });
+  });
+
+  act(() => {
+    hook.result.current.editAddress("http://cove.lan:5073/api/extensions/x/callback");
+  });
+
+  expect(hook.result.current.copyResult).toEqual({ status: "idle" });
+});
