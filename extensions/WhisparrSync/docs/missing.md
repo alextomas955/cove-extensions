@@ -8,7 +8,7 @@ Whisparr Sync adds a **Missing** tab to studio and performer pages in Cove. It l
 Whisparr knows about for that entity and your library does not hold, tells you whether Whisparr is
 monitoring each one, and lets you mark them wanted.
 
-A tag page carries no Missing tab. A tag names no entity Whisparr holds a catalogue under, so there
+A tag page carries no Missing tab. A tag names no entity Whisparr holds a catalog under, so there
 is nothing to list it against.
 
 Connect an instance first. See the [Settings reference](./settings).
@@ -35,7 +35,7 @@ says so and names the setting to fill in.
 ## An entity Whisparr does not have yet
 
 Whisparr lists scenes only for an entity it holds, so a studio or performer it has never been told
-about has no list to compare against. The tab says so and offers **Add to Whisparr...**.
+about has no list to compare against. The tab says so and offers **Add to Whisparr…**.
 
 Select it and a panel opens with one row per way your Whisparr can take the entity. Nothing is sent
 until you select a row, and leaving the panel sends nothing.
@@ -48,9 +48,9 @@ until you select a row, and leaving the panel sends nothing.
 
 Every row registers the entity on the Whisparr root folder for the library folder that holds most of
 its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
-agreed Whisparr folder for that library folder, the panel says _Cove doesn't know where Whisparr
-keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions
-→ Whisparr Sync._ and nothing is sent.
+agreed Whisparr folder for that library folder, the panel says _Cove does not know this folder's
+path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr
+Sync._ and nothing is sent.
 
 A row your Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
 three. A performer gets **Add without monitoring** and **Monitor all scenes**, because Whisparr Sync offers no
@@ -66,14 +66,14 @@ After **Add without monitoring** you monitor what you choose, one scene at a tim
 monitor rows do the same thing as the Whisparr button beside **Edit**; see
 [Monitor a studio or a performer](./monitoring).
 
-After **Add without monitoring**, that Whisparr button reads _in Whisparr, not monitored_, because
+After **Add without monitoring**, that Whisparr button is named **Whisparr: Unmonitored**, because
 Whisparr has the entity and wants none of its scenes. Monitoring the entity from the button makes
-Whisparr want the scenes its catalogue brings in from then on, and **Monitor all scenes** also
-monitors the scenes it already lists. Without monitoring it, the button's menu still offers **Reflect owned**, to
-link the files you already own, and **Search all monitored**, to search for the scenes you
-monitored.
+Whisparr want the scenes its catalog brings in from then on, and **Monitor all scenes** also
+monitors the scenes it already lists. Without monitoring it, the button's menu still offers
+[Link my files](./monitoring#link-my-files), to link the files you already own, and **Search all
+monitored**, to search for the scenes you monitored.
 
-If Cove holds no id for the entity from the metadata source your Whisparr uses, the tab says that
+If Cove has no ID for the entity from the metadata source your Whisparr uses, the tab says that
 instead: Whisparr cannot be told which entity it is, so there is nothing to add.
 
 ## A studio or performer Whisparr added by itself
@@ -102,12 +102,14 @@ A page holds at most forty scenes.
 
 Whisparr reads a studio's or a performer's scenes in over the minutes after you add or monitor it,
 so the list is short to begin with. While that runs, a line under the bar says how far it has got,
-such as **Whisparr has 340 of about 1,205 so far.** The second figure is your metadata source's own count
-of the same catalogue.
+such as **Whisparr is still adding scenes: 340 of about 1,205 so far.** The second figure is your
+metadata source's own count of the same catalog. When no scene is listed yet, the tab says the
+same in place of the cards, such as _Whisparr is still adding the scenes StashDB lists for this
+studio: 0 of about 1,205 so far. This list updates by itself._
 
 The tab reads the list again every 15 seconds while it grows, so you do not need to select
 **Refresh**. The line goes once Whisparr lists as many scenes as your source counts, and the tab is
-then listing the whole catalogue.
+then listing the whole catalog.
 
 When the count has not changed for two minutes, the tab stops reading and the line changes. Select
 **Refresh** to read the list again later. A count that stops short of your source's is explained in
@@ -119,7 +121,7 @@ A studio added with **Monitor new releases** never catches up, and shows no prog
 ## What each card says
 
 Each card carries the scene's cover, title, release date, studio, performers, description and its
-tag and performer counts. A row the source gave no value for is left out rather than drawn empty. A
+tag count. A row the source gave no value for is left out rather than drawn empty. A
 scene with no cover gets a placeholder tile carrying the title.
 
 One pill on each card says what your Whisparr holds for that scene:
@@ -218,7 +220,7 @@ The keys work without clicking in the grid first.
 
 The bar carries **Monitor** and **Unmonitor**. **Monitor** marks every ticked scene wanted and
 **Unmonitor** stops Whisparr wanting them, each in one background job. Nothing is downloaded. The
-job's progress and its result appear in Cove's job area, under a name such as **[Whisparr Sync]
+job's progress and its result appear in **Settings → Operations → Jobs**, under a name such as **[Whisparr Sync]
 Monitor 3 scenes, Vixen**. It ends with how many it monitored, how many were already monitored and
 how many Whisparr refused. A scene Whisparr already monitored counts as already monitored and is not
 written again. **Unmonitor** reads the same way, with "unmonitored". While it runs, each ticked card
@@ -230,30 +232,31 @@ scenes you ticked. Whisparr gets one search for all of them, in one background j
 with how many scenes Whisparr is searching for. A ticked scene Whisparr has no entry for is not
 searched, and the job says how many those were.
 
-A started run clears the ticks. A run refused before it started keeps them and says why above the
-grid, so you can fix the cause and press again.
+A started job clears the ticks. A press refused before the job started keeps them and says why in
+red under the selection bar, so you can fix the cause and press again. When a job ends with scenes
+Whisparr refused, the same place says how many, such as _2 of 12 scenes were not changed._
 
 **A selection covers the page you are looking at and nothing more.** Changing page clears the ticks.
-There is no select-everything-that-matches gesture. Use **Monitor all** or **Unmonitor all** below
-for the whole list.
+There is no select-everything-that-matches gesture. Use **Monitor all listed** or **Unmonitor all
+listed** below for the whole list.
 
-The scenes Cove already holds are a separate list, and registering those in Whisparr lives on the
+The scenes Cove already has are a separate list, and adding those to Whisparr lives on the
 Whisparr button beside **Edit**. See
-[Add all missing](./monitoring#add-all-missing).
+[Add my scenes](./monitoring#add-my-scenes).
 
 ## Mark the whole list at once
 
-**Monitor all**, at the right of the toolbar, marks every scene the list currently shows as wanted.
+**Monitor all listed**, at the right of the toolbar, marks every scene the list currently shows as wanted.
 It downloads nothing, the same way each card's **Monitor** downloads nothing.
 
 Press it and Cove asks you to confirm first. The confirmation names how many scenes the run covers,
 which is the number of scenes in the list. The scenes you already have and the ones you excluded in
 Whisparr are not in it, and the search and filters in force narrow it. Cancel and nothing is sent.
 
-**Monitor all** is unavailable while the list is empty: when a search or the filters match nothing,
-or when the tab states a reason in place of the cards. See
-[When the tab shows a message](#when-the-tab-shows-a-message). Where the cards
-stay on screen under a reason, **Monitor all** stays available.
+**Monitor all listed** is unavailable while the list is empty: when a search or the filters match
+nothing, or when the tab states a reason in place of the cards. Its name then gives the reason,
+_This list has no scenes._ It is also unavailable while a job from this tab runs. See [When the tab shows a message](#when-the-tab-shows-a-message). Where the cards stay on
+screen under a reason, **Monitor all listed** stays available.
 
 The run works from the search and the facet values in force, not from the page you are on, so it
 covers every page of the narrowed list. Your browser sends no list of scenes: Cove works out the same
@@ -268,10 +271,10 @@ show what Whisparr now holds. It needs permission to configure extensions, as ea
 The run reads the list once, when it starts. If the list cannot be read, the run marks nothing. This
 includes a list where Whisparr did not answer with its exclusion list, because that list would carry
 the scenes you excluded. The job is recorded as failed and its result reads "Nothing was monitored,
-because the list of missing scenes could not be read". Press **Monitor all** again once the list
-reads.
+because the list of missing scenes could not be read". Press **Monitor all listed** again once the
+list reads.
 
-**Unmonitor all**, beside it, undoes **Monitor all**. It stops Whisparr wanting every scene the list
+**Unmonitor all listed**, beside it, undoes **Monitor all listed**. It stops Whisparr wanting every scene the list
 currently shows. The scenes stay in Whisparr and nothing is deleted. It asks you to confirm the same
 way, covers the same scenes, is unavailable at the same times, and reports the same counts with
 "unmonitored".
@@ -280,7 +283,7 @@ way, covers the same scenes, is unavailable at the same times, and reports the s
 
 One bar above the grid carries the tab's name, the range you are looking at and every control:
 
-- **Search titles** narrows the whole catalogue, not the page you are on. Typing settles before the
+- **Search titles** narrows the whole catalog, not the page you are on. Typing settles before the
   list is re-read.
 - The ordering control offers **Newest first**, **Oldest first** and **Title A-Z**. With none
   picked, **Newest first** is in force and the control names it. A scene with no release date

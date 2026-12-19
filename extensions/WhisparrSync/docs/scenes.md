@@ -64,8 +64,8 @@ from the [settings](./settings#connection).
 Whisparr lists a scene as missing when it holds the scene but no file for it. When Cove has a file
 for that scene, the tab warns you beneath the facts:
 
-> Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it
-> monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.
+> Whisparr lists this scene as missing, but Cove has the file. A monitored scene downloads when your
+> indexers offer it.
 
 This happens to a file you add to Cove after the last run that linked its scenes. To link new files
 by themselves from now on, turn on
@@ -74,18 +74,18 @@ by themselves from now on, turn on
 To link it:
 
 1. Beneath the warning, select **Link my file**.
-2. Read the line beneath it. It says _Started. Its progress is in Cove's job list._ while the run
-   goes, then the run's own result, such as _1 given a folder of their own, 1 linked, 1 recorded by
-   Whisparr, 0 refused._
-3. When the run ends, Whisparr imports the file on its own schedule. The tab reads the scene again
+2. Read the line beneath it. It says _The job started. Follow it in Settings → Operations → Jobs._ while the job
+   runs, then _The job finished. The result is in Settings → Operations → Jobs._ The result there reads, for
+   example, _1 folder created, 1 file linked, 1 imported by Whisparr._
+3. When the job ends, Whisparr imports the file on its own schedule. The tab reads the scene again
    every two seconds for two minutes, and the warning and the button go away once Whisparr has the
    file. The result line stays. If the warning is still there after two minutes, open the tab again
    later.
 
-The run links this one scene the way [Reflect owned](./linking) links each scene of a studio or
-performer. It never adds the scene to Whisparr and downloads nothing. Cove's job list names it by
-the scene's title, such as **[Whisparr Sync] Link my file, Poolside Afternoon**. When the run cannot
-link the file, its line says why, in the same words a Reflect owned run uses.
+The job links this one scene the way [Link my files](./linking) links each scene of a studio or
+performer. It never adds the scene to Whisparr and downloads nothing. **Settings → Operations → Jobs** names it
+by the scene's title, such as **[Whisparr Sync] Link my file, Poolside Afternoon**. When the job
+cannot link the file, its result says why, in the same words a **Link my files** job uses.
 
 ## The four controls
 
@@ -152,8 +152,8 @@ list the row reads the title the video has in Cove. A video with no title in Cov
 A control that cannot act is disabled and carries its own reason. Hover it, or read it with a screen
 reader, and the reason is the second half of the control's name. A press that fails states its
 reason beneath the controls, and the controls return to pressable. Some reasons cover the whole tab,
-which then shows only the reason. Both link reasons name the source, StashDB or ThePornDB, so you
-know which link to look at.
+which then shows only the reason. Both ID reasons name the source, StashDB or ThePornDB, so you
+know which ID to look at.
 
 [A scene tab control is unavailable](./troubleshooting#a-scene-tab-control-is-unavailable) lists
 every reason and what to do.
@@ -172,8 +172,8 @@ qualities to become a name.
 
 ## Act on a selection of scenes
 
-Select scenes in Cove's videos list, then press **Whisparr** in the selection bar. Its rows are
-unavailable until every [setup check](./settings#setup-check) passes.
+Select scenes in Cove's videos list, then press **Whisparr** in the selection bar. Until every
+[setup check](./settings#setup-check) passes, the popover shows only the reason and **Close**.
 
 A small popover opens, headed by the Whisparr mark, the product's name and how many scenes you
 selected. It offers six rows, each drawing a glyph and its own name, in one fixed order that never
@@ -202,13 +202,13 @@ selected and says what the row does. Cancelling sends nothing.
 
 ### What the selection run reports
 
-What you choose runs as one background job. Its progress and its result appear in Cove's own job
-list. With **Show Whisparr status** on, each selected card's badge reads **Working** until the job
-ends, then shows the scene's new state. The job list names the row
-you chose and how many scenes you selected, such as **[Whisparr Sync] Search now, 3 scenes**.
+What you choose runs as one background job. Its progress and its result appear in **Settings → Operations →
+Jobs**. With **Show Whisparr status** on, each selected card's badge reads **Working** until the job
+ends, then shows the scene's new state. **Settings → Operations → Jobs** names the row you chose and how many
+scenes you selected, such as **[Whisparr Sync] Search now, 3 scenes**.
 
-When the run ends, the entry's line counts the selection, such as _1 applied, 1 already so, 0
-refused._ Three cases count as already so. For Add, it is a scene your Whisparr already holds. For
+When the job ends, the entry's line counts the selection, such as _1 changed, 1 already done, 0 not
+changed._ Three cases count as already done. For Add, it is a scene your Whisparr already holds. For
 Exclude, it is a scene already on its exclusion list, and nothing is sent for it. For Remove
 exclusion, it is a scene not on that list.
 
@@ -217,7 +217,7 @@ The entry also counts every scene in the selection by outcome:
 - **Succeeded** is a scene the verb was applied to.
 - **Failed** is a scene your Whisparr declined, or one the request did not reach it for.
 - **Skipped** is a scene passed over for a stated reason: no instance connected, a scene your Cove
-  account cannot see, no usable link, your Whisparr offering no quality profile or no library root, a
+  account cannot see, no usable ID, your Whisparr offering no quality profile or no library root, a
   scene it already holds, a scene it has no entry for, a scene it is not monitoring, a scene on its
   exclusion list (for Add, Monitor, Search now and Exclude), or a scene not on that list (for
   Remove exclusion).

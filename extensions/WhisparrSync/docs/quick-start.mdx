@@ -44,7 +44,7 @@ If the page does not change, it says why beside **Connect**. See
 At the top of the page, step 2, **Register the import webhook**, is now the current step. Select
 **Register in Whisparr**.
 
-![The second setup step, Register the import webhook, with the Register in Whisparr button above the folded address options.](./img/import-webhook.jpg)
+![The second setup step, Register the import webhook, with the Register in Whisparr button above the folded option to use another URL.](./img/import-webhook.jpg)
 
 The step is marked done. Whisparr now tells Cove each time it imports a file.
 
@@ -66,14 +66,13 @@ Whisparr except the webhook registration in step 3, which is how the webhook che
 This tells Whisparr which scenes you already own, so it does not treat them as missing. It
 downloads nothing.
 
-1. Under **Sync your library to Whisparr**, select **Count what would sync**.
+1. Under **Library sync**, select **Count what would sync**.
 2. Leave **Also monitor your scenes in Whisparr** off.
 3. Select **Sync library to Whisparr**.
 4. In the confirmation, select **Sync library to Whisparr**.
 
-The sync runs in the background. Follow it with the **Jobs** button in Cove's top bar. A video with
-no ID from the source your Whisparr uses is skipped. See
-[Sync your library to Whisparr](./settings#sync-your-library-to-whisparr).
+The sync runs in the background. Follow it in **Settings → Operations → Jobs**. A video with no ID from the
+source your Whisparr uses is skipped. See [Library sync](./settings#library-sync).
 
 ## 6. Monitor a studio
 
@@ -86,7 +85,7 @@ no ID from the source your Whisparr uses is skipped. See
 
 The button gains a tick. With Whisparr's **Monitor New Items** on, Whisparr now downloads each new
 scene from this studio when your indexers offer it. Cove also links the files you own for the studio into Whisparr. To monitor the back
-catalogue too, or a performer, see [Monitor a studio or a performer](./monitoring).
+catalog too, or a performer, see [Monitor a studio or a performer](./monitoring).
 
 ## 7. Download one scene
 
@@ -100,9 +99,9 @@ scene it syncs to Whisparr, so choose a studio none of your synced scenes belong
 
    ![The Missing tab of a studio Whisparr does not hold, with the Add to Whisparr button.](./img/missing-not-in-whisparr.jpg)
 
-3. Select **Add to Whisparr...**.
+3. Select **Add to Whisparr…**.
 4. Select **Add without monitoring**.
-5. Wait while Whisparr reads the studio's catalogue. The line under the bar says how far it has got.
+5. Wait while Whisparr reads the studio's catalog. The line under the bar says how far it has got.
 
    ![The Missing tab listing the studio's scenes, each marked Unmonitored, with a link to Whisparr, a Monitor and a Search button.](./img/missing-scenes.jpg)
 
@@ -115,7 +114,7 @@ Select **Refresh** to read it again. See [Browse what you do not own](./missing)
 
 ## 8. See it in Cove
 
-When Whisparr finishes the import, it calls Cove's webhook and Cove takes the file into your
+When Whisparr finishes the import, it calls Cove's webhook and Cove imports the file into your
 library. The scene appears in Cove's Videos list. On the **Whisparr Sync** settings tab, in the
 setup section, the page says _Import webhook registered. Last import:_ and when the import arrived.
 For a day it gives an age, such as _5 min ago_. After that it gives the date.

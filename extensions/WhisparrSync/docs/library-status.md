@@ -24,20 +24,22 @@ across list pages and page loads in this browser until you turn them off.
 One badge per card, drawn in the small box Cove keeps below the card body. It never covers the
 artwork.
 
-| Badge         | What it means                                                      |
-| ------------- | ------------------------------------------------------------------ |
-| ● Monitored   | Whisparr holds it and is monitoring it.                            |
-| ○ Unmonitored | Whisparr holds it and is not monitoring it.                        |
-| – Not added   | Whisparr has no entry for it.                                      |
-| ⊘ Excluded    | The scene is on your Whisparr's exclusion list. Scene cards only.  |
-| Working       | A run you started in this browser tab is still working through it. |
+| Badge        | What it means                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------- |
+| Monitored    | Whisparr has it and is monitoring it.                                                         |
+| Unmonitored  | Whisparr has it and is not monitoring it.                                                     |
+| Not added    | Whisparr has no entry for it.                                                                 |
+| Excluded     | The scene is on your Whisparr's exclusion list. Scene cards only.                             |
+| Unknown      | Whisparr was asked, and its answer did not say whether it has the entity.                     |
+| No usable ID | Cove has no ID Whisparr can find the entity by. See [below](#when-a-card-shows-no-usable-id). |
+| Working      | A job you started in this browser tab is still working through it.                            |
 
 A scene card whose file Whisparr has also carries a drive mark beside its state. Hover over the mark
 to see its name: **Downloaded**, Whisparr's own word for it. On a videos page the count row adds a
 **Downloaded** figure: how many of the cards on the page Whisparr has the file for.
 
-A card reads **Working** while a run you started from the selection bar in this tab covers it. When
-the run ends, the badges and the count row are read again and show the new state. With the badges
+A card reads **Working** while a job you started from the selection bar in this tab covers it. When
+the job ends, the badges and the count row are read again and show the new state. With the badges
 off, nothing on the page changes.
 
 These are the same words the Whisparr button and the Missing tab use. **Not added** and
@@ -61,46 +63,43 @@ Cove mounts the in-card box this badge draws in only in its **Grid** display mod
 the page offers, such as List, Wall or Tagger, there is nowhere on a card to put it.
 
 The button is in the toolbar of every display mode, so you can press it where no badge can appear.
-On a page that has cards, in a mode with no place for a badge, the button says on hover: "This
-display mode has no place for a per-card status. Switch to the Grid display mode to see it." Switch
+On a page that has cards, in a mode with no place for a badge, the button says on hover: "Cards
+show a Whisparr status only in Grid mode. Switch to Grid to see it." Switch
 to Grid and the badges are there, with no second press. On a page with no cards, for example when a
 filter matches nothing, the button gives no reason.
 
-## When a card shows Not linked
+## When a card shows No usable ID
 
-Whisparr Sync asks your Whisparr about an entity by the identifier your library already stores for
-it, from the metadata source your Whisparr uses: StashDB or ThePornDB. A card with no such link, or
-with two links naming different entities, shows **Not linked** instead of a status. Hover it to see
-which source the link must come from. The count row above the cards counts these cards too, even
-when every card on the page is **Not linked**, and its **Not linked** figure gives the same reason
-on hover.
+Whisparr Sync asks your Whisparr about an entity by the ID your library already stores for it, from
+the metadata source your Whisparr uses: StashDB or ThePornDB. A card with no such ID, or with two
+IDs naming different entities, shows **No usable ID** instead of a status. Hover it to see which
+source the ID must come from, such as _No usable StashDB ID in Cove: none, or several that
+disagree._ The count row above the cards counts these cards too, even when every card on the page
+is **No usable ID**, and its **No usable ID** figure gives the same reason on hover.
 
 Nothing is sent for such a card, and no state is guessed: a badge reading **Not added** would claim
-your Whisparr has no entry, which is a different fact from Cove not knowing what to ask about. Add
-the missing link, or remove the one that does not belong, on the entity's page in Cove.
+your Whisparr has no entry, which is a different fact from Cove not knowing what to ask about.
+Identify the entity, or remove the ID that does not belong, on the entity's page in Cove.
 
-## When a card shows nothing at all
-
-A card with no badge looks exactly as it does with the button off.
+## When a card shows Unknown
 
 **That one card's read settled nothing.** Your Whisparr was asked and the answer established
-neither whether it holds the entity nor whether it is monitoring it. The card stays blank rather
-than reading as a status your instance gave, and the count row above the cards counts it under
+neither whether it has the entity nor whether it is monitoring it. The card reads **Unknown** rather
+than a status your instance did not give, and the count row above the cards counts it under
 **Unknown**. Press the button again to ask again.
 
-**The whole page could not be read.** No card claims anything, and the reason is on the button
-rather than on every card. Which reason the button gives says what happened:
+## When no card shows a badge
 
-| On the button                                                 | What happened                                                                          |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| No Whisparr is connected, so no card can show a status.       | No connection is configured. See the [Settings reference](./settings).                 |
-| Couldn't reach Whisparr, so no card can show a status.        | Cove asked your instance and no answer came back.                                      |
-| The status check didn't finish, so no card can show a status. | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
+**The whole page could not be read.** No card claims anything. The reason is stated once, on the
+button and in the count row above the cards, in place of the figures:
 
-The button still works in every case, and pressing it again asks again. The count row above the
-cards is hidden on such a page, because it would show zeroes for states no one read. With no
-Whisparr connected, the row shows **No Whisparr instance is connected** instead, with a link to the
-Whisparr Sync settings tab.
+| The page says                                                                   | What happened                                                                          |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync. | No connection is configured. The path in the row is a link to the settings tab.        |
+| Cove could not reach Whisparr. Check that it is running.                        | Cove asked your instance and no answer came back.                                      |
+| Cove could not read the Whisparr status. Reload the page to try again.          | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
+
+The button still works in every case, and pressing it again asks again.
 
 ## What one press costs
 
@@ -128,7 +127,7 @@ nothing and writes nothing to your library. Whisparr Sync itself contacts no met
 answer it: the identifier it asks about is the one your library already stores.
 
 **The counts are for the page, never for your library.** The row under the toolbar counts the cards
-on screen and says so on hover. A tally that summed to the whole library would mean fetching every
+on screen and says so on hover. It leaves out a figure that is zero. A tally that summed to the whole library would mean fetching every
 matching entity from Cove and asking Whisparr about all of them on every press, at a cost that grows
 with your library.
 
