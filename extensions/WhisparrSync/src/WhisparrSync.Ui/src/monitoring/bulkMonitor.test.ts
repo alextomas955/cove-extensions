@@ -75,10 +75,18 @@ async function open(
   return { running: started };
 }
 
+// Each test's run has its own id. A run an earlier test started is still polled in the background
+// after that test ends, and on a shared id it would read this test's status and open its own panel.
+let testIndex = 0;
+let jobId = "";
+const jobStatusRoute = () => `job-status/${jobId}`;
+
 beforeEach(() => {
   resetHost();
-  onRoute("POST", BULK, () => jsonResponse({ jobId: "job-1" }, 202));
-  onRoute("GET", "job-status/job-1", { id: "job-1", status: "completed" });
+  testIndex++;
+  jobId = `job-${testIndex}`;
+  onRoute("POST", BULK, () => jsonResponse({ jobId }, 202));
+  onRoute("GET", jobStatusRoute(), { id: jobId, status: "completed" });
 });
 
 afterEach(() => {
@@ -423,7 +431,7 @@ test("a failed setup check is stated, and nothing is offered", async () => {
 
 function jobEnded(over: Record<string, unknown>) {
   return {
-    id: "job-1",
+    id: jobId,
     status: "completed",
     progress: 1,
     subTask: null,
@@ -441,7 +449,7 @@ function jobEnded(over: Record<string, unknown>) {
 async function runEnded(): Promise<void> {
   await waitFor(
     () => {
-      expect(callsTo("GET", "job-status/job-1").length).toBeGreaterThanOrEqual(2);
+      expect(callsTo("GET", jobStatusRoute()).length).toBeGreaterThanOrEqual(2);
     },
     { timeout: 3000 },
   );
@@ -472,7 +480,7 @@ test.each([
 ])(
   "a run that left part of the selection %s states its result over the selection",
   async (_named, status, line) => {
-    onRoute("GET", "job-status/job-1", status);
+    onRoute("GET", jobStatusRoute(), status);
 
     await monitorTwoStudios();
 
@@ -487,7 +495,7 @@ test.each([
 );
 
 test("a run every selected entity took states nothing once it ends", async () => {
-  onRoute("GET", "job-status/job-1", jobEnded({}));
+  onRoute("GET", jobStatusRoute(), jobEnded({}));
 
   await monitorTwoStudios();
   await runEnded();
@@ -496,7 +504,7 @@ test("a run every selected entity took states nothing once it ends", async () =>
 });
 
 test("a run that ends after the reader moved to another page states nothing there", async () => {
-  onRoute("GET", "job-status/job-1", jobEnded({ entitiesApplied: 1, entitiesRefused: 1 }));
+  onRoute("GET", jobStatusRoute(), jobEnded({ entitiesApplied: 1, entitiesRefused: 1 }));
   const start = window.location.href;
 
   await monitorTwoStudios();
