@@ -58,20 +58,6 @@ function section(overrides: {
 
 afterEach(cleanup);
 
-test("every field label in the section is an uppercase mono micro-label", () => {
-  const { container: host } = render(section({}));
-
-  for (const text of [CONNECT_ADDRESS, CONNECT_API_KEY, CONNECT_WEB_ADDRESS]) {
-    const label = [...host.querySelectorAll("label, span")].find(
-      (element) => element.textContent === text,
-    );
-    expect(label, `the section draws no label reading ${text}`).toBeDefined();
-    expect([...(label?.classList ?? [])], `${text} is not drawn as a mono micro-label`).toEqual(
-      expect.arrayContaining(["uppercase", "font-mono", "text-xs", "tracking-wide"]),
-    );
-  }
-});
-
 test("typing in the web address field hands the caller what was typed", async () => {
   const user = userEvent.setup();
   const typed: string[] = [];

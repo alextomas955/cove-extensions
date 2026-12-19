@@ -46,7 +46,7 @@ export function ConnectionFields({
   return (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field label={CONNECT_ADDRESS} labelStyle="mono" helper={CONNECT_ADDRESS_HELPER}>
+        <Field label={CONNECT_ADDRESS} helper={CONNECT_ADDRESS_HELPER}>
           {(id, describedBy) => (
             <TextInput
               id={id}
@@ -59,7 +59,6 @@ export function ConnectionFields({
 
         <Field
           label={CONNECT_API_KEY}
-          labelStyle="mono"
           helper={keyIsSet ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_WHERE}
         >
           {(id, describedBy) => (
@@ -79,7 +78,7 @@ export function ConnectionFields({
           {CONNECT_WEB_ADDRESS_SUMMARY}
         </summary>
         <div className="mt-3">
-          <Field label={CONNECT_WEB_ADDRESS} labelStyle="mono" helper={CONNECT_WEB_ADDRESS_HELPER}>
+          <Field label={CONNECT_WEB_ADDRESS} helper={CONNECT_WEB_ADDRESS_HELPER}>
             {(id, describedBy) => (
               <TextInput
                 id={id}

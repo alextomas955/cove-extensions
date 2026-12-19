@@ -522,9 +522,6 @@ export const SETUP_STEP_CONNECT = "Connect to Whisparr";
 /** The control that takes the first step while no connection is stored. */
 export const SETUP_CONNECT = "Connect";
 
-/** What Connect does. */
-export const SETUP_CONNECT_HELPER = "Cove tests the address and key, then saves them.";
-
 /** The second setup step. */
 export const SETUP_STEP_WEBHOOK = "Register the import webhook";
 

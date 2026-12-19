@@ -35,12 +35,11 @@ const MICRO_LABEL_CLASS = "mb-1 block text-xs font-medium uppercase tracking-wid
 // Names a group of controls, so it stays quieter than the section title containing it.
 const GROUP_LABEL_CLASS = "mb-1 block text-sm text-secondary";
 
-/** How a {@link Field} or {@link FieldGroup} draws its label. `mono` is for a technical value. */
-export type FieldLabelStyle = "micro" | "mono" | "group";
+/** How a {@link Field} or {@link FieldGroup} draws its label. */
+export type FieldLabelStyle = "micro" | "group";
 
 const LABEL_CLASS: Record<FieldLabelStyle, string> = {
   micro: MICRO_LABEL_CLASS,
-  mono: `${MICRO_LABEL_CLASS} font-mono`,
   group: GROUP_LABEL_CLASS,
 };
 
