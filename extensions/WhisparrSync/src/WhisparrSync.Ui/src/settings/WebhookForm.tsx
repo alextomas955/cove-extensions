@@ -80,11 +80,7 @@ export function WebhookForm({
   const details = (
     <div className="space-y-4">
       <div className="space-y-1">
-        <Field
-          label={WEBHOOK_ADDRESS}
-          labelStyle="mono"
-          helper={local ? undefined : WEBHOOK_ADDRESS_HELPER}
-        >
+        <Field label={WEBHOOK_ADDRESS} helper={local ? undefined : WEBHOOK_ADDRESS_HELPER}>
           {(id, describedBy) => (
             <TextInput
               id={id}

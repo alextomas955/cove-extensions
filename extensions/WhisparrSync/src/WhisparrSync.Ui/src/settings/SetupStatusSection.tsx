@@ -40,7 +40,6 @@ import {
   LESS_PRIVATE_FORM_NOTE,
   OPEN_WHISPARR_SETTINGS,
   SETUP_CONNECT,
-  SETUP_CONNECT_HELPER,
   SETUP_STEP_CHECKS,
   SETUP_STEP_CONNECT,
   SETUP_STEP_DONE,
@@ -123,9 +122,11 @@ function CheckedSetup({
   const items = view?.items ?? [];
   const steps = setupSteps(items);
   const checkAgain = <CheckAgain setup={setup} />;
-  const reasonOf = (kind: SetupCheckKind) => {
+  const leadOf = (kind: SetupCheckKind) => {
     const item = items.find((candidate) => candidate.kind === kind);
-    return item === undefined ? null : <Reason item={item} settings={settings} />;
+    return item === undefined ? null : (
+      <Reason item={item} settings={settings} className="text-xs text-secondary" />
+    );
   };
 
   const connected = connectedInstanceSentence(
@@ -186,21 +187,19 @@ function CheckedSetup({
                   connect: <StatusText kind="muted">{connected}</StatusText>,
                   webhook: <RegistrationStatus registration={registration} now={now} />,
                 }}
+                leads={{
+                  connect: testAnswered ? null : leadOf("connection"),
+                  webhook: leadOf("callback"),
+                }}
                 connect={
                   <>
-                    {testAnswered ? null : reasonOf("connection")}
                     {connectionUnreachable(items) ? (
                       <LastReachable settings={settings} now={now} />
                     ) : null}
                     {connectionControls}
                   </>
                 }
-                webhook={
-                  <>
-                    {reasonOf("callback")}
-                    {webhookForm}
-                  </>
-                }
+                webhook={webhookForm}
                 checks={
                   <>
                     <CheckList items={steps.outstanding} settings={settings} />
@@ -235,14 +234,19 @@ const STEPS = [
 
 type StepKey = (typeof STEPS)[number]["key"];
 
-/** The steps in order. Only the current step draws its body, and only a done step its detail. */
+/**
+ * The steps in order. Only the current step draws its lead and body, and only a done step its
+ * detail.
+ */
 function Steps({
   steps,
   details = {},
+  leads = {},
   ...bodies
 }: Readonly<{
   steps: SetupSteps;
   details?: Partial<Record<StepKey, ReactNode>>;
+  leads?: Partial<Record<StepKey, ReactNode>>;
   connect?: ReactNode;
   webhook?: ReactNode;
   checks?: ReactNode;
@@ -256,6 +260,7 @@ function Steps({
           title={title}
           state={steps[key]}
           detail={steps[key] === "done" ? details[key] : null}
+          lead={steps[key] === "current" ? leads[key] : null}
         >
           {steps[key] === "current" ? bodies[key] : null}
         </Step>
@@ -281,12 +286,14 @@ function Step({
   title,
   state,
   detail,
+  lead,
   children,
 }: Readonly<{
   number: number;
   title: string;
   state: StepState;
   detail: ReactNode;
+  lead: ReactNode;
   children: ReactNode;
 }>) {
   const current = state === "current";
@@ -310,9 +317,12 @@ function Step({
         )}
       </span>
       <div className="min-w-0 flex-1 space-y-3">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <h4 className={`text-sm leading-7 ${TITLE_CLASS[state]}`}>{title}</h4>
-          {detail}
+        <div>
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h4 className={`text-sm leading-7 ${TITLE_CLASS[state]}`}>{title}</h4>
+            {detail}
+          </div>
+          {lead}
         </div>
         {children}
       </div>
@@ -331,7 +341,6 @@ function ConnectForm({ test, save, onConnect, ...fields }: Readonly<ConnectFormP
 
   return (
     <>
-      <p className="text-sm text-secondary">{SETUP_CONNECT_HELPER}</p>
       {/* What is stored is the pair the test ran with, so an edit made meanwhile would be lost. */}
       <fieldset disabled={connecting} className="min-w-0 space-y-4">
         <ConnectionFields {...fields} />
@@ -444,12 +453,13 @@ function CheckList({
 function Reason({
   item,
   settings,
-}: Readonly<{ item: SetupCheckItem; settings: WhisparrSyncSettingsView }>) {
+  className = "text-sm text-secondary",
+}: Readonly<{ item: SetupCheckItem; settings: WhisparrSyncSettingsView; className?: string }>) {
   const sentence = sentenceFor(item);
   if (sentence === null) return null;
   const href = whisparrSettingsHref(item.reason, settings.webAddress, settings.connection.address);
   return (
-    <p className="text-sm text-secondary">
+    <p className={className}>
       {sentence}
       {href === null ? null : (
         <>
