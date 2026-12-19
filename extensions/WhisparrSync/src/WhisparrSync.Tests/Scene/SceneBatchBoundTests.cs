@@ -171,8 +171,8 @@ public sealed class SceneBatchBoundTests
     [InlineData("add", 3, "[Whisparr Sync] Add, 3 scenes")]
     [InlineData("monitor", 3, "[Whisparr Sync] Monitor, 3 scenes")]
     [InlineData("unmonitor", 3, "[Whisparr Sync] Unmonitor, 3 scenes")]
-    [InlineData("search", 3, "[Whisparr Sync] Search now, 3 scenes")]
-    [InlineData("search", 1, "[Whisparr Sync] Search now, 1 scene")]
+    [InlineData("search", 3, "[Whisparr Sync] Search, 3 scenes")]
+    [InlineData("search", 1, "[Whisparr Sync] Search, 1 scene")]
     [InlineData("exclude", 3, "[Whisparr Sync] Exclude, 3 scenes")]
     [InlineData("removeExclusion", 3, "[Whisparr Sync] Remove exclusion, 3 scenes")]
     public async Task TheJobDescriptionNamesTheVerbAndTheSelectionSize(

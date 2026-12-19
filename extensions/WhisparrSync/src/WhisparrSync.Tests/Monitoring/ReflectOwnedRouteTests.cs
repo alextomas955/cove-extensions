@@ -91,7 +91,7 @@ public sealed class ReflectOwnedRouteTests
 
         Assert.Equal(sentByTheRoute, host.Client.Verbs.Count);
         Assert.Equal(
-            "Nothing was sent to Whisparr. Whisparr Sync setup is not finished. The Import webhook "
+            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
             + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
             progress.Summaries[^1]);
     }
@@ -242,7 +242,7 @@ public sealed class ReflectOwnedRouteTests
         var line = await RunAsync(host, "studio", studioId);
 
         Assert.Equal(
-            "Some files were not linked: Whisparr has no entry for their scenes.",
+            "Some files were not linked. Whisparr does not have their scenes.",
             line);
         Assert.Equal([Scene], host.Client.SceneStatuses);
         Assert.Empty(host.TreeLinks.Links);
@@ -335,7 +335,7 @@ public sealed class ReflectOwnedRouteTests
         var line = await RunAsync(host, "studio", studioId);
 
         Assert.Equal(
-            "Nothing was linked: These folders are in none of Cove's library folders.",
+            "Nothing was linked: These folders are not in a Cove library path.",
             line);
         Assert.Empty(host.TreeLinks.Links);
         Assert.DoesNotContain(
@@ -354,7 +354,7 @@ public sealed class ReflectOwnedRouteTests
         var line = await RunAsync(host, "studio", studioId);
 
         Assert.Equal(
-            "Some files were not linked: their video has no ID from the metadata source your "
+            "Some files were not linked. Their videos have no ID from the metadata source "
                 + "Whisparr uses.",
             line);
         Assert.Empty(host.Client.SceneStatuses);

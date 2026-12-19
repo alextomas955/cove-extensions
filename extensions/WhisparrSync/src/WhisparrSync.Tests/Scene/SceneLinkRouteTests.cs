@@ -89,7 +89,7 @@ public sealed class SceneLinkRouteTests
         var line = await RunAsync(host, coveId);
 
         Assert.Equal(
-            "Some files were not linked: Whisparr has no entry for their scenes.",
+            "Some files were not linked. Whisparr does not have their scenes.",
             line);
         Assert.Empty(host.TreeLinks.Links);
         Assert.DoesNotContain(

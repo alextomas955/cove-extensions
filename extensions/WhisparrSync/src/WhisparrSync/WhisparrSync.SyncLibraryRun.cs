@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
+            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
             return;
         }
 
@@ -147,8 +147,7 @@ public sealed partial class WhisparrSync
     // A count or a run that cannot tell which source the library's identifiers are compared in
     // ends rather than reading every scene as unidentified.
     private const string SourceNotRead =
-        "Which metadata source Whisparr identifies scenes by could not be read, so nothing was "
-            + "compared.";
+        "Nothing was compared. Cove could not read which metadata source Whisparr uses.";
 
     // Resolved out of the run's elevated services, and one step per run: it remembers which library
     // roots it has already written the host's ignore file at, so a run over a library of scenes

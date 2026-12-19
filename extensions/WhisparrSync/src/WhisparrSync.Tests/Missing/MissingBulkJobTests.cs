@@ -47,16 +47,16 @@ public sealed class MissingBulkJobTests
     [Theory]
     [InlineData(
         MissingBulkRunOutcome.EverythingRefused, 0, 0, 3, MissingBulkVerb.Monitor,
-        "Nothing was monitored: Whisparr refused all 3.")]
+        "Nothing was monitored. Whisparr refused all 3 scenes.")]
     [InlineData(
         MissingBulkRunOutcome.EverythingRefused, 0, 0, 3, MissingBulkVerb.Unmonitor,
-        "Nothing was unmonitored: Whisparr refused all 3.")]
+        "Nothing was unmonitored. Whisparr refused all 3 scenes.")]
     [InlineData(
         MissingBulkRunOutcome.Completed, 2, 1, 0, MissingBulkVerb.Monitor,
-        "2 monitored, 1 already monitored, 0 refused.")]
+        "2 scenes monitored, 1 already monitored.")]
     [InlineData(
         MissingBulkRunOutcome.Completed, 2, 1, 0, MissingBulkVerb.Unmonitor,
-        "2 unmonitored, 1 already unmonitored, 0 refused.")]
+        "2 scenes unmonitored, 1 already unmonitored.")]
     internal void TheRunsOneLineCountsTheOutcomeAndNamesTheVerbItCarriedOut(
         MissingBulkRunOutcome outcome,
         int marked,

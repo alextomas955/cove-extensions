@@ -275,7 +275,7 @@ internal static class SyncLibraryPlanner
     internal static string LineFor(int offered, int total)
         => string.Create(CultureInfo.InvariantCulture, $"Scene {offered:N0} of {total:N0}");
 
-    // Counts, not a list of scenes. Added, already in Whisparr and refused are stated apart as
+    // Counts, not a list of scenes. Added, already in Whisparr, moved and failed are stated apart as
     // different facts. Monitoring is named only where it was asked for, so a run with the choice
     // off says nothing about a flag it never set.
     internal static string SummaryOf(SyncLibraryRun run, bool monitoring)
@@ -284,27 +284,19 @@ internal static class SyncLibraryPlanner
 
         if (run.Outcome == SyncLibraryRunOutcome.NothingToRegister)
         {
-            return "No video in your library has an ID from the metadata source your Whisparr uses.";
+            return "Nothing was added. No video in your library has an ID from the metadata source "
+                + "Whisparr uses.";
         }
 
         var ending = run.Outcome == SyncLibraryRunOutcome.Cancelled ? ", then stopped" : string.Empty;
-        var registered = run.Registered == 1 ? "scene" : "scenes";
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{run.Registered:N0} {registered} added, {run.AlreadyHeld:N0} already in "
-                + $"Whisparr{Relocated(run)}, {run.Refused:N0} refused"
-                + $"{Monitoring(run, monitoring)}{ending}.");
+        return SummaryCounts.Figures(
+                (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
+                (run.AlreadyHeld, "already in Whisparr"),
+                (run.Moved, "moved to the root holding their files"),
+                (run.Refused, "failed"))
+            + Monitoring(run, monitoring) + ending + ".";
     }
-
-    // Stated only where there is a figure to act on: a permanent zero would read as something that
-    // failed.
-    private static string Relocated(SyncLibraryRun run)
-        => run.Moved == 0
-            ? string.Empty
-            : string.Create(
-                CultureInfo.InvariantCulture,
-                $", {run.Moved:N0} moved to the root holding their files");
 
     internal static SyncLibraryRun Nothing { get; } =
         new(SyncLibraryRunOutcome.NothingToRegister, 0, 0, 0, 0, 0, 0, 0);

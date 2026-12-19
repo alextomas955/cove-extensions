@@ -26,7 +26,7 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
+            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
             return;
         }
 
@@ -73,7 +73,7 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
+            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
             return;
         }
 
@@ -95,7 +95,7 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingSentSentence + " " + refused);
+            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
             return;
         }
 

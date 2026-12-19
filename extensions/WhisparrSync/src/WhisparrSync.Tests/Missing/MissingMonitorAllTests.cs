@@ -346,7 +346,7 @@ public sealed class MissingMonitorAllTests
         Assert.DoesNotContain(
             host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
         Assert.Equal(
-            "84 unmonitored, 1 already unmonitored, 0 refused.",
+            "84 scenes unmonitored, 1 already unmonitored.",
             Assert.Single(progress.Summaries));
     }
 
@@ -378,7 +378,7 @@ public sealed class MissingMonitorAllTests
         Assert.Equal(Catalogue, FlipsIn(host).Count);
         Assert.All(FlipsIn(host), call => Assert.True(call.Monitored));
         Assert.EndsWith(
-            $" {Catalogue} monitored, 0 already monitored, 0 refused.",
+            $" {Catalogue} scenes monitored.",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
     }
@@ -454,7 +454,7 @@ public sealed class MissingMonitorAllTests
             () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Equal(
-            "Nothing was monitored: Whisparr refused all 85.",
+            "Nothing was monitored. Whisparr refused all 85 scenes.",
             Assert.Single(progress.Summaries));
     }
 
@@ -474,7 +474,7 @@ public sealed class MissingMonitorAllTests
             () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Equal(
-            "Nothing was monitored, because the list of missing scenes could not be read.",
+            "Nothing was monitored. Cove could not read the list of missing scenes.",
             Assert.Single(progress.Summaries));
     }
 
@@ -500,7 +500,7 @@ public sealed class MissingMonitorAllTests
 
         Assert.Empty(FlipsIn(host));
         Assert.Equal(
-            "Nothing was monitored, because the list of missing scenes could not be read.",
+            "Nothing was monitored. Cove could not read the list of missing scenes.",
             Assert.Single(progress.Summaries));
     }
 
@@ -524,7 +524,7 @@ public sealed class MissingMonitorAllTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
-            "1 monitored, 0 already monitored, 84 refused.",
+            "1 scene monitored, 84 failed.",
             Assert.Single(progress.Summaries));
     }
 }

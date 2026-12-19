@@ -207,7 +207,8 @@ public sealed class SyncLibraryPlannerTests
         Assert.Empty(progress.DeclaredUnitCounts);
         Assert.Empty(progress.Units);
         Assert.Equal(
-            "No video in your library has an ID from the metadata source your Whisparr uses.",
+            "Nothing was added. No video in your library has an ID from the metadata source "
+                + "Whisparr uses.",
             Assert.Single(progress.Summaries));
     }
 

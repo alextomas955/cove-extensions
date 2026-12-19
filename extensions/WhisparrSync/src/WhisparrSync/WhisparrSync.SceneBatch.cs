@@ -72,7 +72,7 @@ public sealed partial class WhisparrSync
             SceneBatchVerb.Add => "Add",
             SceneBatchVerb.Monitor => "Monitor",
             SceneBatchVerb.Unmonitor => "Unmonitor",
-            SceneBatchVerb.Search => "Search now",
+            SceneBatchVerb.Search => "Search",
             SceneBatchVerb.Exclude => "Exclude",
             SceneBatchVerb.RemoveExclusion => "Remove exclusion",
             _ => throw new ArgumentOutOfRangeException(

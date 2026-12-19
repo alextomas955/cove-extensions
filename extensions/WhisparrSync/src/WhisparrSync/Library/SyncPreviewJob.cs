@@ -3,6 +3,7 @@ using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Library;
@@ -61,11 +62,19 @@ public static class SyncPreviewJob
     {
         ArgumentNullException.ThrowIfNull(counted);
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{counted.NotYetThere:N0} not yet in Whisparr, {counted.AlreadyThere:N0} already there "
-                + $"with no file recorded for {counted.WithNoFileRecorded:N0} of them, "
-                + $"{counted.Skipped:N0} carrying no metadata id.");
+        var source = counted.Source == MetadataSource.StashDb
+            ? StashDbCatalogue.ProviderName
+            : ThePornDbCatalogue.ProviderName;
+        var noFile = counted.WithNoFileRecorded == 0
+            ? string.Empty
+            : string.Create(
+                CultureInfo.InvariantCulture, $" ({counted.WithNoFileRecorded:N0} with no file recorded)");
+
+        return SummaryCounts.Figures(
+                (counted.NotYetThere, "not yet in Whisparr"),
+                (counted.AlreadyThere, "already in Whisparr" + noFile),
+                (counted.Skipped, $"skipped with no {source} ID"))
+            + ".";
     }
 
     private static async Task<SyncPreviewView> CompareScenesAsync(

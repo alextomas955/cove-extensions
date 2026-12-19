@@ -181,7 +181,7 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(9, refresh.EntityId);
         Assert.Equal(WhisparrEntityKind.Studio, refresh.Kind);
         Assert.Equal(
-            "2 scenes added to Whisparr, 0 already there. "
+            "2 scenes added. "
                 + "1 folder created, 1 file linked, 1 imported by Whisparr.",
             Assert.Single(progress.Summaries));
     }

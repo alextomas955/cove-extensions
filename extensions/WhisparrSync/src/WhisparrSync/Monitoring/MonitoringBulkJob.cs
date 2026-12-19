@@ -187,7 +187,7 @@ public static class MonitoringBulkJob
 
         if (run.Outcome == MonitorBulkOutcomeKind.NothingSelected)
         {
-            return "Nothing was selected, so nothing was done.";
+            return "Nothing was selected.";
         }
 
         var succeeded = run.Outcomes.Count(

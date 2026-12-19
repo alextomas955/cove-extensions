@@ -501,11 +501,11 @@ public sealed class AddedFilesLinkTests
     [Theory]
     [InlineData(
         10,
-        "Some files were not linked: their video has no ID from the metadata source your "
+        "Some files were not linked. Their videos have no ID from the metadata source "
             + "Whisparr uses.")]
     [InlineData(
         11,
-        "Some files were not linked: their video has no ID from the metadata source your "
+        "Some files were not linked. Their videos have no ID from the metadata source "
             + "Whisparr uses. Cove added more files than one job takes. The job after each "
             + "later scan takes the next ones.")]
     public async Task ARunStopsAtItsPageLimitAndTheMarkStaysAtTheLastPageItRead(
@@ -557,7 +557,7 @@ public sealed class AddedFilesLinkTests
         await MarkAsync(host, Mark);
 
         Assert.Equal(
-            "Some files were not linked: their video has no ID from the metadata source your "
+            "Some files were not linked. Their videos have no ID from the metadata source "
                 + "Whisparr uses.",
             await RunAsync(host));
         await host.Extension.InitializeAsync(host.Services, TestCt);

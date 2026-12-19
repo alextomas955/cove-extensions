@@ -293,7 +293,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Equal([812], FlippedIn(host));
         Assert.Equal(
-            "1 monitored, 1 already monitored, 0 refused.",
+            "1 scene monitored, 1 already monitored.",
             Assert.Single(progress.Summaries));
     }
 
@@ -357,7 +357,7 @@ public sealed class MissingBulkRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
-            "1 monitored, 0 already monitored, 1 refused.",
+            "1 scene monitored, 1 failed.",
             Assert.Single(progress.Summaries));
     }
 
@@ -402,7 +402,7 @@ public sealed class MissingBulkRouteTests
             () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Equal(
-            "Nothing was unmonitored: Whisparr refused all 1.",
+            "Nothing was unmonitored. Whisparr refused all 1 scene.",
             Assert.Single(progress.Summaries));
     }
 
@@ -429,7 +429,7 @@ public sealed class MissingBulkRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
-            "1 unmonitored, 0 already unmonitored, 1 refused.",
+            "1 scene unmonitored, 1 failed.",
             Assert.Single(progress.Summaries));
     }
 
@@ -447,7 +447,7 @@ public sealed class MissingBulkRouteTests
 
         var reported = Assert.Single(progress.Summaries);
 
-        Assert.Contains("2 monitored", reported, StringComparison.Ordinal);
+        Assert.Contains("2 scenes monitored", reported, StringComparison.Ordinal);
         Assert.DoesNotContain(FirstScene, reported, StringComparison.Ordinal);
         Assert.DoesNotContain(SecondScene, reported, StringComparison.Ordinal);
     }
@@ -485,7 +485,7 @@ public sealed class MissingBulkRouteTests
                 host.Client.IdAndBodyCalls,
                 call => call.Verb == nameof(IWhisparrClient.ReadCommandAsync)).Id);
         Assert.Equal(
-            "Whisparr is searching for 2 scenes. 1 has no Whisparr entry and was not searched.",
+            "Whisparr is searching for 2 scenes. 1 skipped because Whisparr does not have it.",
             Assert.Single(progress.Summaries));
     }
 
@@ -505,7 +505,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Empty(host.Client.Acting);
         Assert.Equal(
-            "Nothing was searched: Whisparr has no entry for any selected scene.",
+            "Nothing was searched. Whisparr does not have the selected scenes.",
             Assert.Single(progress.Summaries));
     }
 
@@ -528,7 +528,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Single(SearchesIn(host));
         Assert.Equal(
-            "Nothing was searched: Whisparr declined the search.",
+            "Nothing was searched. Whisparr refused the search.",
             Assert.Single(progress.Summaries));
     }
 
@@ -548,7 +548,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Empty(host.Client.Acting);
         Assert.Equal(
-            "Nothing was searched, because Whisparr could not be reached.",
+            "Nothing was searched. Cove could not reach Whisparr.",
             Assert.Single(progress.Summaries));
     }
 }

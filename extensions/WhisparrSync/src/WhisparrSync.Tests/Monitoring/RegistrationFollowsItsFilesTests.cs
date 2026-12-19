@@ -103,13 +103,13 @@ public sealed class RegistrationFollowsItsFilesTests
 
         Assert.Contains(
             "1 moved to the root holding their files", ending, StringComparison.Ordinal);
-        Assert.Contains("0 refused", ending, StringComparison.Ordinal);
+        Assert.DoesNotContain("failed", ending, StringComparison.Ordinal);
     }
 
     // A refusal is a state a reader acts on: that scene is recorded where none of its files sit
     // until a later run moves it. It is counted rather than reported as a scene already held.
     [Fact]
-    public async Task ARunTheInstanceDeclinedTheMoveOnCountsItRefusedAndNamesNoScene()
+    public async Task ARunTheInstanceRefusedTheMoveOnCountsItFailedAndNamesNoScene()
     {
         await using var host = await HostAsync(
             recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.Json(400, "{}"));
@@ -117,7 +117,7 @@ public sealed class RegistrationFollowsItsFilesTests
 
         var ending = await host.RunLibrarySyncAsync();
 
-        Assert.Contains("1 refused", ending, StringComparison.Ordinal);
+        Assert.Contains("1 failed", ending, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "moved to the root holding their files", ending, StringComparison.Ordinal);
         Assert.DoesNotContain(Scene, ending, StringComparison.Ordinal);
