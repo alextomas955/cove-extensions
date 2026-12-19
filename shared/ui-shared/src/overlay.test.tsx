@@ -12,13 +12,23 @@ afterEach(cleanup);
 
 // --- Menu mode ---
 
-function Menu(props: Readonly<{ rows: readonly { name: string; disabled?: boolean }[] }>) {
+function Menu(
+  props: Readonly<{
+    rows: readonly { name: string; disabled?: boolean; unavailable?: boolean }[];
+  }>,
+) {
   const ref = useRef<HTMLDivElement>(null);
   useOverlayKeys(ref, { nav: "menu", onClose: () => undefined });
   return (
     <div ref={ref} role="menu">
       {props.rows.map((row) => (
-        <button key={row.name} type="button" role="menuitem" disabled={row.disabled}>
+        <button
+          key={row.name}
+          type="button"
+          role="menuitem"
+          disabled={row.disabled}
+          aria-disabled={row.unavailable}
+        >
           {row.name}
         </button>
       ))}
@@ -91,6 +101,20 @@ test("with every row disabled an arrow press moves nothing and raises nothing", 
   await user.keyboard("{ArrowDown}");
 
   expect(document.activeElement).toBe(before);
+});
+
+// A row that is unavailable but not disabled carries its reason, which a reader hears only on focus.
+test("the arrow keys stop on an unavailable row", async () => {
+  const user = userEvent.setup();
+  render(
+    <Menu
+      rows={[{ name: "First" }, { name: "Unavailable", unavailable: true }, { name: "After" }]}
+    />,
+  );
+
+  await user.keyboard("{ArrowDown}");
+
+  expect(document.activeElement).toBe(named("Unavailable"));
 });
 
 // Focus outside the row list is the state a settled press leaves: the pressed row disables, the

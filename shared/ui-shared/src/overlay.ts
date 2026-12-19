@@ -24,11 +24,12 @@ const DEFAULT_MENU_ITEM_SELECTOR = '[role^="menuitem"]';
  * The exclusion belongs to the focus logic rather than to the selector, so a caller supplying its
  * own `itemSelector` gets it too. A disabled button matches a role selector and ignores `focus()`,
  * so `document.activeElement` never changes, `indexOf` reads the same index back on the next press,
- * and the roving focus is pinned on that row with no error.
+ * and the roving focus is pinned on that row with no error. An `aria-disabled` row stays in, as the
+ * WAI-ARIA menu pattern asks, so a reader reaches it and hears why it is unavailable.
  */
 function focusableMenuItems(root: HTMLElement | null, selector: string): HTMLElement[] {
   return Array.from(root?.querySelectorAll<HTMLElement>(selector) ?? []).filter(
-    (item) => !item.hasAttribute("disabled") && item.getAttribute("aria-disabled") !== "true",
+    (item) => !item.hasAttribute("disabled"),
   );
 }
 

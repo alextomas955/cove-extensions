@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import { FieldGroup, Toggle } from "./fields";
+import { FieldGroup, TextInput, Toggle } from "./fields";
 
 afterEach(cleanup);
 
@@ -32,5 +32,13 @@ test("a field group's helper text is its accessible description", () => {
   const group = screen.getByRole("group", { name: "Ignore genders" });
   expect(screen.queryByRole("group", { description: "Removed before the max-count cap." })).toBe(
     group,
+  );
+});
+
+test("an input marked invalid reports it to assistive technology", () => {
+  render(<TextInput ariaLabel="Address" value="" onChange={() => undefined} invalid />);
+
+  expect(screen.getByRole("textbox", { name: "Address" }).getAttribute("aria-invalid")).toBe(
+    "true",
   );
 });
