@@ -25,6 +25,7 @@ import {
   MISSING_TAB_HEADING,
   MISSING_UNMONITOR_ALL,
   MONITOR_ALL_HAS_NOTHING_TO_MARK,
+  WAITING_FOR_WHISPARR,
   countLine,
   facetCoversEverything,
   monitorAllConfirmation,
@@ -55,9 +56,9 @@ import type { MissingView } from "./missingUrlLogic";
 const BAR_CLASS =
   "mb-3 flex w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-surface/90 px-3 py-3 text-sm shadow-sm shadow-black/20 sm:px-2.5 sm:py-2";
 
-// Cove's `toolbarSegmentClass`.
+// Cove's `toolbarSegmentClass`, wrapping so a narrow bar keeps the actions inside it.
 const SEGMENT_CLASS =
-  "flex min-h-10 items-center gap-1 rounded-lg border border-border bg-card/70 px-1.5 py-1 shadow-sm sm:min-h-0";
+  "flex min-h-10 flex-wrap items-center gap-1 rounded-lg border border-border bg-card/70 px-1.5 py-1 shadow-sm sm:min-h-0";
 
 // Cove's `toolbarSelectClass`. `rounded-md` and not `rounded-xl`: a `rounded-xl border
 // border-border` control meets the host's glass rule, which redeclares the border colour outside
@@ -96,6 +97,7 @@ export function MissingToolbar({
   onUnmonitorAll,
   catalogue,
   setupReason,
+  runUnderWay,
 }: Readonly<{
   /** The view the address describes. */
   view: MissingView;
@@ -109,6 +111,8 @@ export function MissingToolbar({
   catalogue?: MissingToolbarCatalogue;
   /** Why nothing can be marked while a setup check fails, or null once every check passed. */
   setupReason: string | null;
+  /** Whether a run this browser started is still going, so a second one would overlap it. */
+  runUnderWay: boolean;
 }>) {
   const [text, setText] = useState(() => view.q);
   const [confirming, setConfirming] = useState<"monitor" | "unmonitor" | null>(null);
@@ -151,7 +155,9 @@ export function MissingToolbar({
 
   // A refused read answers size 0 as well, so it leaves nothing to mark either.
   const nothingToMark = catalogue?.view.catalogueSize === 0;
-  const monitorAllReason = setupReason ?? (nothingToMark ? MONITOR_ALL_HAS_NOTHING_TO_MARK : null);
+  const runReason = runUnderWay ? WAITING_FOR_WHISPARR : null;
+  const monitorAllReason =
+    setupReason ?? runReason ?? (nothingToMark ? MONITOR_ALL_HAS_NOTHING_TO_MARK : null);
 
   return (
     <div role="toolbar" aria-labelledby={headingId} className={BAR_CLASS}>
@@ -168,7 +174,8 @@ export function MissingToolbar({
         )}
       </div>
 
-      <div className="relative min-w-0 flex-1">
+      {/* A full row on a narrow bar, where sharing one would leave a box too small to type in. */}
+      <div className="relative w-full min-w-0 sm:w-auto sm:flex-1">
         <Search aria-hidden className={SEARCH_ICON_CLASS} />
         <input
           type="text"
@@ -219,7 +226,7 @@ export function MissingToolbar({
       <div className={SEGMENT_CLASS}>
         <button type="button" onClick={onRefresh} className={ACTION_CLASS}>
           <RefreshGlyph className="h-3.5 w-3.5" />
-          {ACTION_REFRESH}
+          <span className="whitespace-nowrap">{ACTION_REFRESH}</span>
         </button>
 
         {/* A studio's and a performer's catalogue is bounded by the entity, so the server can walk
@@ -236,7 +243,7 @@ export function MissingToolbar({
             className={ACTION_CLASS}
           >
             <MonitorGlyph className="h-3.5 w-3.5" />
-            {MISSING_MONITOR_ALL}
+            <span className="whitespace-nowrap">{MISSING_MONITOR_ALL}</span>
             {/* DisabledControl's host Button cannot draw the glyph, so the reason is composed the
                 same way here. */}
             {monitorAllReason === null ? null : <span style={OFF_SCREEN}>{monitorAllReason}</span>}
@@ -254,7 +261,7 @@ export function MissingToolbar({
             className={ACTION_CLASS}
           >
             <UnmonitorGlyph className="h-3.5 w-3.5" />
-            {MISSING_UNMONITOR_ALL}
+            <span className="whitespace-nowrap">{MISSING_UNMONITOR_ALL}</span>
             {monitorAllReason === null ? null : <span style={OFF_SCREEN}>{monitorAllReason}</span>}
           </button>
         )}

@@ -7,15 +7,17 @@
  * The host's `Studio` and `Performer` types cannot be generated into this bundle's wire types, so
  * these two prop shapes are hand-declared and pinned in a test against the host source.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   allScenesConfirmation,
+  WAITING_FOR_WHISPARR,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
+  WHISPARR_NOT_CONNECTED,
   WHISPARR_NOT_MONITORED,
   WHISPARR_STATUS_UNKNOWN,
   WHISPARR_UNREAD,
@@ -26,11 +28,12 @@ import { EntityMonitorMenu, NOTICE_SURFACE_CLASS } from "./EntityMonitorMenu";
 import { ConfirmDialog } from "@cove/runtime/components";
 import {
   controlNotice,
-  controlUnavailability,
   addsTheBackCatalogue,
   monitorMenu,
+  READ_FAILED_MENU,
   routeFor,
   type MonitorActionRoute,
+  type MonitorMenu,
   type MonitorMenuItem,
   type SelectableKind,
 } from "./monitorMenuLogic";
@@ -49,9 +52,8 @@ import { useMonitoring } from "./useMonitoring";
 const HERO_ACTION_BUTTON_CLASS =
   "inline-flex h-10 w-10 items-center justify-center rounded-lg border bg-card transition-colors";
 
-// What the control looks like when there is nothing it can do: dimmed, with its hover response
-// held back, so it does not read as pressable. The reason is the hover text, which Chrome shows on
-// a disabled button.
+// What the control looks like while its first read is on its way: dimmed, with its hover response
+// held back, so it does not read as pressable.
 const HERO_ACTION_ENABLED_CLASS = "hover:border-accent hover:text-foreground";
 const HERO_ACTION_DISABLED_CLASS = "opacity-50";
 
@@ -75,8 +77,9 @@ export function WhisparrPerformerActions({ performer }: Readonly<{ performer: { 
 // A read that has not answered names no state, so the control claims neither. A read answering a
 // refusal carries a monitored flag of false that no instance stated. An entity Whisparr has reads
 // apart from one it does not, so an add without monitoring is heard to have taken.
-function controlName(view: EntityMonitoringView | null): string {
-  if (view === null) return WHISPARR_UNREAD;
+function controlName(view: EntityMonitoringView | null, readFailed: boolean): string {
+  if (view === null) return readFailed ? WHISPARR_STATUS_UNKNOWN : WHISPARR_UNREAD;
+  if (view.refusal === "notConfigured") return WHISPARR_NOT_CONNECTED;
   if (view.refusal !== "none") return WHISPARR_STATUS_UNKNOWN;
   if (view.monitored) return WHISPARR_MONITORED;
   return view.present === true ? WHISPARR_IN_WHISPARR_NOT_MONITORED : WHISPARR_NOT_MONITORED;
@@ -93,43 +96,69 @@ function EntityMonitorControl({
     item: MonitorMenuItem;
     route: MonitorActionRoute;
   } | null>(null);
+  // The notice a press or an Escape away from it took off the screen. A later sentence, such as the
+  // end of the job behind it, shows again. The job is still followed, so the entity is read again
+  // when it ends.
+  const [dismissedSentence, setDismissedSentence] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const placement = useAnchoredTo(triggerRef);
 
   const view = monitoring.view;
   const monitored = view?.monitored === true;
-  const name = controlName(view);
   const region = deriveAsyncRegionState(monitoring.read);
+  const name = controlName(view, region.status === "failed");
   // The tint and the tick wait for an answer. The mark is drawn whatever the read answers.
   const showsMonitored = region.status === "content" && monitored;
 
   // The action or the read that follows it, so no second gesture starts before the first settles.
   const inFlight = monitoring.acting || (monitoring.read.reading && view !== null);
-  const menu = view === null ? null : monitorMenu({ ...view, kind }, inFlight, setupReason);
+  // A failed read still opens, so the reason is stated on screen rather than only in a hover title
+  // that a touch reader never sees and a disabled button keeps out of the tab order.
+  let menu: MonitorMenu | null = null;
+  if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setupReason);
+  else if (region.status === "failed") menu = READ_FAILED_MENU;
 
-  // A reason disables and an absent reason enables, so the control cannot be dimmed with nothing
-  // to hear.
-  const unavailable = controlUnavailability(region, menu);
+  // Only a first read still on its way leaves nothing to open.
+  const cannotBePressed = menu === null;
 
-  // With no visible label the accessible name is the only name the control has, so it leads and
-  // the reason follows it. The hover text is that same string.
-  const spoken = unavailable === null ? name : `${name}, ${unavailable}`;
-
-  const cannotBePressed = unavailable !== null || region.status === "reading";
-
-  // What the reader's own last gesture did. Which refusal speaks where is decided in
-  // `controlNotice` alone.
-  const outcome = controlNotice({
+  // What the reader's own last gesture did.
+  const notice = controlNotice({
     failed: monitoring.actionFailed,
     refusal: monitoring.actionRefusal,
     run: monitoring.run,
+    about: { kind, source: view?.source ?? null },
   });
-  // The view's own refusal is stated in the menu only. Beneath the control it would stand on the
-  // page with no gesture behind it.
-  const readNotice = controlNotice({ failed: false, refusal: view?.refusal ?? null, run: null });
+  const outcome = notice === dismissedSentence ? null : notice;
 
   // One representation of "the menu is on screen", so the notice's two homes cannot both render.
   const openMenu = open ? menu : null;
+  const standaloneNotice = openMenu === null ? outcome : null;
+
+  const act = (route: MonitorActionRoute, item: MonitorMenuItem) => {
+    setDismissedSentence(null);
+    monitoring.act(route, bodyFor(item));
+  };
+
+  // In the capture phase, which the press or key that closed the menu has already passed, so the
+  // notice that gesture moves beneath the control stays until the next one.
+  useEffect(() => {
+    if (standaloneNotice === null) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (noticeRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      setDismissedSentence(standaloneNotice);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDismissedSentence(standaloneNotice);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [standaloneNotice]);
 
   return (
     <div>
@@ -146,8 +175,10 @@ function EntityMonitorControl({
         disabled={cannotBePressed}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={spoken}
-        title={spoken}
+        // With no visible label the accessible name is the only name the control has. The hover
+        // text is that same string.
+        aria-label={name}
+        title={name}
         onClick={() => {
           setOpen(!open);
         }}
@@ -182,19 +213,27 @@ function EntityMonitorControl({
           label={name}
           triggerRef={triggerRef}
           // Inside the menu's own container, so it sits below the rows it reports on rather than
-          // over them. The setup reason is stated here only, where the rows it disables are on
-          // screen, rather than beside the control on every entity page.
-          notice={outcome ?? readNotice ?? setupReason}
+          // over them. The view's own refusal and the setup reason are stated here only, where the
+          // rows they concern are on screen, rather than beside the control on every entity page.
+          notice={
+            outcome ??
+            (monitoring.acting ? WAITING_FOR_WHISPARR : null) ??
+            openMenu.reason ??
+            setupReason
+          }
           whisparrUrl={view?.whisparrUrl ?? null}
+          // Open under the confirmation, so a confirmed action reports where every other one does.
+          suspended={confirming !== null}
           // The menu stays open while the action runs and every item disables until the state has
           // been read back, so what the reader sees next is what the instance answered.
           onSelect={(item) => {
+            if (item.item === "scope" && item.selected) return;
             const route = routeFor(item, monitored);
             if (addsTheBackCatalogue(item)) {
               setConfirming({ item, route });
               return;
             }
-            monitoring.act(route, bodyFor(item));
+            act(route, item);
           }}
           onClose={() => {
             setOpen(false);
@@ -215,7 +254,7 @@ function EntityMonitorControl({
               confirmLabel={confirming.item.label}
               message={allScenesConfirmation(1, kind)}
               onConfirm={() => {
-                monitoring.act(confirming.route, bodyFor(confirming.item));
+                act(confirming.route, confirming.item);
                 setConfirming(null);
               }}
               onCancel={() => {
@@ -225,7 +264,7 @@ function EntityMonitorControl({
             document.body,
           )}
 
-      {outcome === null || openMenu !== null
+      {standaloneNotice === null
         ? null
         : // Beneath the control rather than in place of it: the control reports what the entity is
           // and this reports what the last gesture did. Portaled for the reason the menu is, since
@@ -233,11 +272,12 @@ function EntityMonitorControl({
           // instead.
           createPortal(
             <p
+              ref={noticeRef}
               role="status"
               style={placement.at}
               className={`fixed z-50 w-72 ${NOTICE_SURFACE_CLASS}`}
             >
-              <SettingsPathSentence sentence={outcome} />
+              <SettingsPathSentence sentence={standaloneNotice} />
             </p>,
             document.body,
           )}

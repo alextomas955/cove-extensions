@@ -129,7 +129,8 @@ test.each([
 test("a profile read that established nothing keeps the named fact and says so", async () => {
   await mount(view({ qualityName: "WEBDL-1080p", profileReadDidNotComplete: true }));
 
-  expect(screen.getByText(copy.THE_STATUS_READ_DID_NOT_COMPLETE)).toBeTruthy();
+  expect(screen.getByText(copy.SCENE_PROFILE_NOT_READ)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   expect(labels()).toEqual([copy.SCENE_FACT_QUALITY]);
   expect(values()).toEqual(["WEBDL-1080p"]);
 });
@@ -158,11 +159,11 @@ test("the four controls draw as bars, each announcing its own name", async () =>
 test.each([
   [
     "noIdentityInThisNamespace",
-    "Cove has no StashDB link for this scene, and your Whisparr finds scenes only by StashDB. Link it to StashDB in Cove first.",
+    "Cove has no StashDB ID for this scene, and your Whisparr finds scenes only by StashDB ID. Identify it against StashDB in Cove.",
   ],
   [
     "severalIdentitiesInThisNamespace",
-    "This scene has more than one StashDB link, naming different scenes. Keep the right one and remove the others, on its page in Cove.",
+    "This scene has more than one StashDB ID, naming different scenes. Keep the right one and remove the others, on its page in Cove.",
   ],
 ] as const)("a %s answer states its reason and draws no fact block", async (refusal, sentence) => {
   onRoute(
@@ -181,9 +182,9 @@ test.each([
 });
 
 const FILE_WARNING =
-  "Whisparr lists this scene as missing, but Cove has its file. Whisparr downloads a missing scene it monitors when your indexers offer it. Link my file gives Whisparr the file Cove has.";
+  "Whisparr lists this scene as missing, but Cove has the file. A monitored scene downloads when your indexers offer it.";
 
-const LINK_RESULT = "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.";
+const LINK_RESULT = "The job finished. The result is in Settings → Operations → Jobs.";
 
 // The run completes at once, and the read made as it ends still finds no file, because Whisparr
 // has not yet run its import. Answers when the run was reported ended.
@@ -200,7 +201,7 @@ async function linkBeforeWhisparrImports(): Promise<number> {
       progress: 1,
       subTask: null,
       error: null,
-      summary: LINK_RESULT,
+      summary: "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
       entitiesTotal: null,
       entitiesApplied: null,
       entitiesRefused: null,
@@ -259,7 +260,7 @@ test("a read that does not reach Whisparr while it imports is followed by one th
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(
       await screen.findByText(
-        "Couldn't reach Whisparr to read this scene. Check that it is running, then select Try again.",
+        "Cove could not reach Whisparr to read this scene. Check that it is running.",
       ),
     ).toBeTruthy();
 
@@ -298,7 +299,7 @@ test("a failed first read says so rather than drawing an empty scene, and reads 
   onRoute("GET", "scene/1", () => Promise.reject(new Error("nothing answered")));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
 
-  expect(await screen.findByText(copy.WHISPARR_STATUS_COULD_NOT_BE_READ)).toBeTruthy();
+  expect(await screen.findByText(copy.MONITORING_COULD_NOT_BE_READ)).toBeTruthy();
   expect(screen.queryByText(copy.SCENE_HEADER_WHISPARR)).toBeNull();
 
   onRoute("GET", "scene/1", view());
@@ -307,12 +308,28 @@ test("a failed first read says so rather than drawing an empty scene, and reads 
   expect(await screen.findByText(copy.SCENE_HEADER_WHISPARR)).toBeTruthy();
 });
 
+test("a scene whose status could not be read says so over its controls and offers Try again", async () => {
+  const user = userEvent.setup();
+  answerSetup();
+  await mount(view({ state: "statusUnknown" }));
+
+  expect(screen.getByRole("note").textContent).toBe("Cove could not read the Whisparr status.");
+
+  onRoute("GET", "scene/1", view());
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+  expect(callsTo("GET", "scene/1")).toHaveLength(2);
+});
+
 test("a read that did not reach Whisparr offers Try again, which reads the scene and the setup again", async () => {
   answerSetup();
   onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr", state: "statusUnknown" }));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
   expect((await screen.findByRole("note")).textContent).toBe(
-    "Couldn't reach Whisparr to read this scene. Check that it is running, then select Try again.",
+    "Cove could not reach Whisparr to read this scene. Check that it is running.",
   );
 
   onRoute("GET", "scene/1", view());
@@ -347,6 +364,11 @@ test("a verb holds every control until it is answered, then the scene is read ba
     const held = screen.getAllByRole<HTMLButtonElement>("button");
     expect(held.every((one) => one.disabled)).toBe(true);
     expect(held.every((one) => one.textContent.endsWith(copy.WAITING_FOR_WHISPARR))).toBe(true);
+    expect(
+      screen
+        .getAllByText(copy.WAITING_FOR_WHISPARR)
+        .filter((line) => line.closest("button") === null),
+    ).toHaveLength(1);
 
     settle();
 
@@ -391,7 +413,7 @@ test("an add the instance cannot place is stated on screen with the settings pat
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
   expect(link.closest("button")).toBeNull();
   expect(link.parentElement?.textContent).toBe(
-    'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.',
   );
 });
 
@@ -420,7 +442,7 @@ test("a failed read back keeps the facts it had and says the read did not comple
   onRoute("GET", "scene/1", () => Promise.reject(new Error("nothing answered")));
   await user.click(control(copy.SCENE_SEARCH));
 
-  expect(await screen.findByText(copy.THE_STATUS_READ_DID_NOT_COMPLETE)).toBeTruthy();
+  expect(await screen.findByText(copy.READ_IS_STALE)).toBeTruthy();
   expect(values()).toEqual(["WEBDL-1080p"]);
 });
 
@@ -477,7 +499,7 @@ test("a failed setup check disables all four controls and states its reason once
   await mount(view({ state: "notAdded" }), createSetupQueryClient(failing));
 
   const reason =
-    "Whisparr Sync is not set up. This check failed: File renaming. Settings → Extensions → Whisparr Sync says what to change.";
+    "Whisparr Sync setup is not finished. The File renaming check failed. Fix it in Settings → Extensions → Whisparr Sync.";
   const buttons = screen.getAllByRole<HTMLButtonElement>("button");
   expect(buttons).toHaveLength(4);
   for (const button of buttons) {
@@ -506,7 +528,7 @@ test("a press refused for the setup reads it again and states the failed check, 
           type: "urn:cove:extension:error:SETUP_INCOMPLETE",
           title: "Conflict",
           status: 409,
-          detail: "Nothing was sent to Whisparr. Whisparr Sync is not set up.",
+          detail: "Nothing was sent to Whisparr. Whisparr Sync setup is not finished.",
           code: "SETUP_INCOMPLETE",
         }),
         { status: 409, headers: { "Content-Type": "application/problem+json" } },
@@ -518,7 +540,7 @@ test("a press refused for the setup reads it again and states the failed check, 
   await user.click(control(copy.SCENE_EXCLUDE));
 
   expect((await screen.findByRole("note")).textContent).toBe(
-    "Whisparr Sync is not set up. This check failed: File renaming. Settings → Extensions → Whisparr Sync says what to change.",
+    "Whisparr Sync setup is not finished. The File renaming check failed. Fix it in Settings → Extensions → Whisparr Sync.",
   );
   expect(screen.queryByText(copy.ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
   for (const button of screen.getAllByRole<HTMLButtonElement>("button")) {

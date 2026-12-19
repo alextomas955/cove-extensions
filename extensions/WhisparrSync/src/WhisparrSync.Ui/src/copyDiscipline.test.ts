@@ -75,8 +75,9 @@ describe("the count line says whether its total is a count or a floor", () => {
     expect(copy.countLine(1, 40, 272, false).endsWith("+")).toBe(false);
   });
 
-  it("names the range and the total", () => {
+  it("names the range and the total, grouped as every other count is", () => {
     expect(copy.countLine(41, 80, 272, false)).toBe("41–80 of 272");
+    expect(copy.countLine(1001, 1040, 10000, true)).toBe("1,001–1,040 of 10,000+");
   });
 });
 
@@ -98,27 +99,23 @@ describe("a count reads the same wherever it is rendered", () => {
 
 describe("the sentence for a catalogue still arriving names both figures", () => {
   it("names what Whisparr holds so far and what the source counts", () => {
-    expect(copy.catalogueStillArriving(340, 1205)).toBe("Whisparr has 340 of about 1,205 so far.");
+    expect(copy.catalogueStillArriving(340, 1205)).toBe(
+      "Whisparr is still adding scenes: 340 of about 1,205 so far.",
+    );
   });
 });
 
-describe("the whole-catalogue confirmation names the figure and what it is not", () => {
-  it("names how many scenes the list holds, and that the held and excluded scenes are not in it", () => {
-    expect(copy.monitorAllConfirmation(665)).toBe(
-      "This monitors all 665 scenes in this list, across every page. " +
-        "The scenes you already have and the ones you excluded in Whisparr are not in the list. " +
-        "Monitoring starts no search now. Whisparr downloads a monitored scene when your indexers offer it.",
+describe("the whole-catalogue confirmation names the figure and what it costs", () => {
+  it("names how many scenes the list holds, grouped, and that each one downloads", () => {
+    expect(copy.monitorAllConfirmation(1665)).toBe(
+      "Whisparr monitors all 1,665 scenes in this list, across every page, and downloads each one when your indexers offer it.",
     );
   });
 
   it("reads as one scene at one, so the wording assumes no plural", () => {
-    expect(copy.monitorAllConfirmation(1)).toContain("the 1 scene in this list");
-  });
-
-  it("says what the marking costs, at every size", () => {
-    for (const count of [0, 1, 665]) {
-      expect(copy.monitorAllConfirmation(count)).toContain(copy.MONITORING_STARTS_NO_SEARCH);
-    }
+    expect(copy.monitorAllConfirmation(1)).toBe(
+      "Whisparr monitors the 1 scene in this list and downloads it when your indexers offer it.",
+    );
   });
 });
 

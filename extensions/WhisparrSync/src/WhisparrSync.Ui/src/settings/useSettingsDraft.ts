@@ -8,7 +8,6 @@
  */
 import { useState } from "react";
 import { useMutation, useQueryClient, type Query } from "@tanstack/react-query";
-import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
   whisparrSyncGetSettingsQueryKey,
@@ -54,7 +53,7 @@ export type SaveState =
   | { readonly status: "idle" }
   | { readonly status: "saving" }
   | { readonly status: "saved" }
-  | { readonly status: "failed"; readonly message: string };
+  | { readonly status: "failed" };
 
 export interface UseSettingsDraft {
   readonly draft: SettingsDraft;
@@ -179,8 +178,8 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
           setTest({ phase: "answered", address, result });
           onAnswer(result);
         },
-        onError: (err) => {
-          setTest({ phase: "failed", address, message: errorText(err) });
+        onError: () => {
+          setTest({ phase: "failed", address });
         },
       },
     );
@@ -246,6 +245,6 @@ function saveStateOf(saving: {
 }): SaveState {
   if (saving.isPending) return { status: "saving" };
   if (saving.isSuccess) return { status: "saved" };
-  if (saving.error !== null) return { status: "failed", message: errorText(saving.error) };
+  if (saving.error !== null) return { status: "failed" };
   return { status: "idle" };
 }

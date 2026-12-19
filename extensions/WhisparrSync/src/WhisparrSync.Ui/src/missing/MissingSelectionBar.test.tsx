@@ -35,6 +35,7 @@ function barWithOneTicked(
       loadedPageIds={["s-1", "s-2", "s-3"]}
       selected={selected}
       outcome={{ kind: "atRest" }}
+      line={null}
       runUnderWay={false}
       onSelect={() => undefined}
       onMonitorSelection={onMonitor}
@@ -78,13 +79,14 @@ test("focus returns to the verb a refused run was pressed from", async () => {
   function Harness() {
     const [outcome, setOutcome] = useState<SelectionOutcome>({ kind: "atRest" });
     settle = () => {
-      setOutcome({ kind: "refused", refusal: "notStarted" });
+      setOutcome({ kind: "refused", sentence: "Nothing was changed." });
     };
     return (
       <MissingSelectionBar
         loadedPageIds={["s-1"]}
         selected={new Set(["s-1"])}
         outcome={outcome}
+        line={null}
         runUnderWay={false}
         onSelect={() => undefined}
         onMonitorSelection={() => {
@@ -116,6 +118,38 @@ test("focus returns to the verb a refused run was pressed from", async () => {
   });
 
   expect(document.activeElement).toBe(screen.getByRole("button", { name: SELECTION_MONITOR }));
+});
+
+// Every verb waits on the run, but a spinner on all three reads as three runs.
+test("only the verb that was pressed spins while its run is under way", async () => {
+  const user = userEvent.setup();
+
+  function Harness() {
+    const [outcome, setOutcome] = useState<SelectionOutcome>({ kind: "atRest" });
+    return (
+      <MissingSelectionBar
+        loadedPageIds={["s-1"]}
+        selected={new Set(["s-1"])}
+        outcome={outcome}
+        line={null}
+        runUnderWay={false}
+        onSelect={() => undefined}
+        onMonitorSelection={() => {
+          setOutcome({ kind: "inFlight" });
+        }}
+        onUnmonitorSelection={() => undefined}
+        onSearchSelection={() => undefined}
+        setupReason={null}
+      />
+    );
+  }
+
+  render(<Harness />);
+  const before = markIn(screen.getByRole("button", { name: SELECTION_MONITOR }));
+  await user.click(screen.getByRole("button", { name: SELECTION_MONITOR }));
+
+  expect(markIn(screen.getByRole("button", { name: /^Monitor / }))).not.toBe(before);
+  expect(markIn(screen.getByRole("button", { name: /^Unmonitor / }))).toBe(tableMark("unmonitor"));
 });
 
 test("search states the count and what it costs, and sends only once confirmed", async () => {
@@ -168,7 +202,7 @@ test("cancelling the search confirmation sends nothing", async () => {
 test("every verb is unavailable while a setup check fails, and names that reason", async () => {
   const user = userEvent.setup();
   const reason =
-    "Whisparr Sync is not set up. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
+    "Whisparr Sync setup is not finished. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
   let pressed = 0;
   barWithOneTicked(reason, () => {
     pressed++;

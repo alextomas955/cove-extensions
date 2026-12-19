@@ -14,7 +14,11 @@ import type {
 import { watchArrival, type ArrivalWatch } from "./missingIngestLogic";
 import type { MissingRun } from "./missingRunLogic";
 import { CARD_ACTION_AT_REST, type CardActionState, type CardVerb } from "./missingCardLogic";
-import { SELECTION_AT_REST, type SelectionOutcome } from "./missingSelectionLogic";
+import {
+  SELECTION_AT_REST,
+  type RunRefusals,
+  type SelectionOutcome,
+} from "./missingSelectionLogic";
 
 export interface MissingEntity {
   readonly kind: WhisparrEntityKind;
@@ -39,6 +43,11 @@ export interface MissingPresses {
    * milliseconds and the run it enqueued goes on for as long as it takes.
    */
   readonly running: MissingRun | null;
+  /**
+   * What the last run this browser started left unchanged, or null where it changed everything or
+   * none has ended. Kept over the reads that land after it, which put `bulk` back at rest.
+   */
+  readonly runRefusals: RunRefusals | null;
   /** How Whisparr's count of the entity's scenes moved over the reads that landed, or null before one. */
   readonly arrival: ArrivalWatch | null;
 }
@@ -47,6 +56,7 @@ const NO_PRESSES: MissingPresses = {
   cardActions: {},
   bulk: SELECTION_AT_REST,
   running: null,
+  runRefusals: null,
   arrival: null,
 };
 
@@ -76,11 +86,11 @@ export interface MissingStore {
   cardActionFailed: (entity: MissingEntity, providerSceneId: string) => void;
   beginBulk: (entity: MissingEntity, run: MissingRun) => void;
   /**
-   * The run `jobId` names has stopped, however it ended. A completion naming any other job is
-   * ignored: with overlapping presses the first run's end would otherwise clear a second that is
-   * still going.
+   * The run `jobId` names has stopped, however it ended, leaving `refusals` unchanged. A completion
+   * naming any other job is ignored: with overlapping presses the first run's end would otherwise
+   * clear a second that is still going.
    */
-  runEnded: (entity: MissingEntity, jobId: string) => void;
+  runEnded: (entity: MissingEntity, jobId: string, refusals: RunRefusals | null) => void;
   /** The route answered. A refusal keeps whatever is ticked, so the reader can press again. */
   bulkSettled: (entity: MissingEntity, outcome: SelectionOutcome) => void;
 }
@@ -180,7 +190,7 @@ export function createMissingStore(): MissingStore {
 
     beginBulk(entity, run) {
       if (!sameEntity(onScreen, entity)) return;
-      emit({ ...state, bulk: { kind: "inFlight" }, running: run });
+      emit({ ...state, bulk: { kind: "inFlight" }, running: run, runRefusals: null });
     },
 
     // A press that started nothing leaves no run to wait on, so the cards stop saying they are
@@ -197,10 +207,10 @@ export function createMissingStore(): MissingStore {
       });
     },
 
-    runEnded(entity, jobId) {
+    runEnded(entity, jobId, refusals) {
       if (!sameEntity(onScreen, entity)) return;
       if (state.running?.jobId !== jobId) return;
-      emit({ ...state, bulk: SELECTION_AT_REST, running: null });
+      emit({ ...state, bulk: SELECTION_AT_REST, running: null, runRefusals: refusals });
     },
   };
 

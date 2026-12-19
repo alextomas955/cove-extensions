@@ -25,7 +25,7 @@ import { hostJobs, visit } from "../../lib/steps.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
 const COUNT = "Count what would sync";
-const RECOUNT = "Refresh";
+const RECOUNT = "Count again";
 const SYNC_LIBRARY = "Sync library to Whisparr";
 const ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 const NOT_YET_THERE = "Not yet in Whisparr";

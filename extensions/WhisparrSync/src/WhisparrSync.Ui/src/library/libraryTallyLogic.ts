@@ -7,7 +7,13 @@
  * The four states partition the cards that were answered for, so they sum to `counted`. `inLibrary`
  * cross-cuts them: a monitored and an unmonitored card can each hold a file.
  */
+import {
+  COULD_NOT_REACH_WHISPARR,
+  NO_INSTANCE_CONNECTED,
+  STATUS_COULD_NOT_BE_READ_RELOAD,
+} from "../common/ui/copy";
 import type { LibraryCardReading, WhisparrEntityState } from "../wire";
+import type { LibraryPageRefusal } from "./cardStatusStore";
 
 export interface LibraryTally {
   /** One entry per state, including the unknown one. */
@@ -46,3 +52,15 @@ export function tallyReadings(readings: readonly (LibraryCardReading | null)[]):
 
   return { states, inLibrary, counted };
 }
+
+/**
+ * The sentence each page refusal states, or null where the page was answered. Total by type, so a
+ * reason added to either vocabulary fails the build. Nothing connected is settled before anything
+ * leaves Cove, so a sentence about reaching Whisparr is false for it.
+ */
+export const PAGE_REFUSAL_SENTENCES: Readonly<Record<LibraryPageRefusal, string | null>> = {
+  none: null,
+  noInstanceConnected: NO_INSTANCE_CONNECTED,
+  instanceUnreachable: COULD_NOT_REACH_WHISPARR,
+  statusCouldNotBeRead: STATUS_COULD_NOT_BE_READ_RELOAD,
+};

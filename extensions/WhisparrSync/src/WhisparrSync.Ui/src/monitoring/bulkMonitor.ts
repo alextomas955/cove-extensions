@@ -12,9 +12,11 @@ import { announceWhenRunEnds } from "../common/lib/cardsChanged";
 import {
   allScenesConfirmation,
   newReleasesConfirmation,
+  RUN_DID_NOT_FINISH,
+  RUN_FINISHED,
   searchAllMonitoredConfirmation,
 } from "../common/ui/copy";
-import { whisparrSyncBulkMonitor } from "../wire";
+import { whisparrSyncBulkMonitor, whisparrSyncGetJobStatus, type BulkJobStatus } from "../wire";
 import {
   chooseForSelection,
   chooseOnceSetUp,
@@ -80,12 +82,53 @@ export async function monitorSelected(
     return { cancelled: true };
   }
 
-  // Not awaited: the run is the host's job drawer's to report, and the badges are this bundle's to
-  // repaint once it has finished. Awaiting it would hold the selection bar for the length of the run.
-  // A studio or performer selection repaints the cards of its own kind and nothing else.
-  void announceWhenRunEnds(kind, payload.entityIds, jobId);
+  // Not awaited: awaiting it would hold the selection bar for the length of the run.
+  void reportWhenRunEnds(kind, payload.entityIds, jobId);
 
   return {};
+}
+
+// A studio or performer selection repaints the cards of its own kind and nothing else. A run that
+// left part of the selection unchanged says so over the cards, because the host's Jobs button is
+// gone by the time a short run ends. The cards say which entity, so the line names none. Nothing is
+// said once the reader has moved to another page, where those cards are not on screen.
+async function reportWhenRunEnds(
+  kind: SelectableKind,
+  entityIds: readonly number[],
+  jobId: string,
+): Promise<void> {
+  const page = window.location.href;
+  await announceWhenRunEnds(kind, entityIds, jobId);
+
+  let status: BulkJobStatus;
+  try {
+    ({ data: status } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true }));
+  } catch {
+    // A failed read says nothing rather than a guess. The run is still in Settings → Operations → Jobs.
+    return;
+  }
+
+  const line = partialRunLine(status);
+  if (line !== null && window.location.href === page) {
+    await chooseForSelection([], entityIds.length, line);
+  }
+}
+
+// The job's own summary where any entity was refused or passed over, or the run stopped short.
+// Null where every entity took the change, or where the run has not stopped.
+function partialRunLine(status: BulkJobStatus): string | null {
+  switch (status.status) {
+    case "pending":
+    case "running":
+      return null;
+    case "completed":
+      return (status.entitiesRefused ?? 0) + (status.entitiesPassedOver ?? 0) === 0
+        ? null
+        : (status.summary ?? RUN_FINISHED);
+    case "failed":
+    case "cancelled":
+      return status.summary ?? RUN_DID_NOT_FINISH;
+  }
 }
 
 // Every row that changes Whisparr in a way the reader cannot take back is confirmed: the wider

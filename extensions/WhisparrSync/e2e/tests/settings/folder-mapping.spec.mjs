@@ -50,7 +50,7 @@ async function visitPrompt(page, baseUrl, prompt) {
 async function statePath(page, prompt, path) {
   const field = prompt.getByRole("textbox");
   // A settled folder keeps its field closed until the reader opens it.
-  const change = prompt.getByRole("button", { name: FOLDER_AGREEMENT_CHANGE, exact: true });
+  const change = prompt.getByRole("button", { name: new RegExp(`^${FOLDER_AGREEMENT_CHANGE} `) });
   await expect(field.or(change)).toBeVisible();
   if (await change.isVisible()) await change.click();
   await field.fill(path);

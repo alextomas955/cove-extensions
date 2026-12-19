@@ -58,6 +58,7 @@ function Status({
       now={Date.parse("2026-12-01T09:00:00Z")}
       registration={registration}
       connectionControls={<button type="button">Test connection</button>}
+      testAnswered={false}
       webhookForm={webhookForm}
       folderPrompts={null}
     />
@@ -121,7 +122,7 @@ test("a setting left to change is listed in the current third step, after two do
   );
   render(withQueryClient(<Status />));
 
-  expect(await screen.findByRole("heading", { name: "1 step left" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
   expect(await steps()).toEqual([
     "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
     "DoneRegister the import webhookImport webhook registered. Last import: 2 min ago.",
@@ -155,11 +156,11 @@ test("a missing webhook makes registering the current step, and the settings aft
     withQueryClient(<Status webhookForm={<button type="button">Register in Whisparr</button>} />),
   );
 
-  expect(await screen.findByRole("heading", { name: "2 steps left" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
   expect(await steps()).toEqual([
     "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
     "2Register the import webhook" +
-      'Select "Register in Whisparr" so that Whisparr tells Cove about each import.' +
+      "Whisparr uses the webhook to tell Cove about each import." +
       "Register in Whisparr",
     "3Check folders and Whisparr settings",
   ]);
@@ -225,12 +226,12 @@ test.each([
   {
     reason: "unreachable",
     line:
-      "Cove can't reach Whisparr. Start Whisparr, or correct the address below." +
+      "Nothing answered at the Whisparr address. Start Whisparr, or correct the address." +
       "Whisparr last answered a connection test 10 min ago.",
   },
   {
     reason: "keyRejected",
-    line: "Whisparr rejects the API key. Copy the key from Whisparr's Settings → General into the field below. Open in Whisparr",
+    line: "Whisparr rejected the API key. Copy it from Whisparr's Settings → General. Open in Whisparr",
   },
 ] as const)(
   "a connection that fails as $reason makes connecting the current step, with its reason and its controls",
@@ -246,7 +247,7 @@ test.each([
     );
     render(withQueryClient(<Status />));
 
-    expect(await screen.findByRole("heading", { name: "3 steps left" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
     expect(await steps()).toEqual([
       "1Connect to Whisparr" + line + "Test connection",
       "2Register the import webhook",
@@ -287,7 +288,7 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
   onRoute("GET", "setup", UNREACHABLE);
   onRoute("POST", "setup/check", SETUP_READY);
   render(withQueryClient(<Status />));
-  await screen.findByRole("heading", { name: "3 steps left" });
+  await screen.findByRole("heading", { name: "Set up Whisparr Sync" });
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -306,16 +307,17 @@ test("a Check again that failed says so and keeps the last result on screen", as
   onRoute("GET", "setup", UNREACHABLE);
   onRoute("POST", "setup/check", () => jsonResponse({ title: "Internal Server Error" }, 500));
   render(withQueryClient(<Status />));
-  await screen.findByRole("heading", { name: "3 steps left" });
+  await screen.findByRole("heading", { name: "Set up Whisparr Sync" });
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
-  expect(
-    await screen.findByText("Cove couldn't run the checks again. This is the last result."),
-  ).toBeTruthy();
-  expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(
-    /^1Connect to Whisparr/,
+  const failure = await screen.findByText(
+    "Cove could not run the checks again. This is the last result.",
   );
+  const step = screen.getByRole("listitem", { current: "step" });
+  expect(step.textContent).toMatch(/^1Connect to Whisparr/);
+  // Under the header that holds Check again, not at the foot of the card.
+  expect(failure.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test("a setup read that failed says the setup could not be checked", async () => {
@@ -323,7 +325,7 @@ test("a setup read that failed says the setup could not be checked", async () =>
   render(withQueryClient(<Status />));
 
   expect(
-    await screen.findByText("Cove couldn't check the Whisparr Sync setup. Try again shortly."),
+    await screen.findByText("Cove could not check the Whisparr Sync setup. Try again shortly."),
   ).toBeTruthy();
   expect(screen.queryByRole("list")).toBeNull();
 });
@@ -334,7 +336,7 @@ test("a Check again that failed with no result on screen adds nothing about a la
   onRoute("GET", "setup", () => Promise.reject(new Error("nothing answered")));
   onRoute("POST", "setup/check", () => jsonResponse({ title: "Internal Server Error" }, 500));
   render(withQueryClient(<Status />));
-  await screen.findByText("Cove couldn't check the Whisparr Sync setup. Try again shortly.");
+  await screen.findByText("Cove could not check the Whisparr Sync setup. Try again shortly.");
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -382,7 +384,7 @@ test.each([
   {
     named: "no import yet",
     registration: { view: { ...REGISTERED, lastImportAtUtc: null }, readFailed: false },
-    sentence: "Import webhook registered. No import has reached Cove through it yet.",
+    sentence: "Import webhook registered. No import yet.",
   },
   {
     named: "a webhook never checked",
@@ -392,7 +394,7 @@ test.each([
   {
     named: "a status that could not be read",
     registration: { view: null, readFailed: true },
-    sentence: "Cove could not read the callback status.",
+    sentence: "Cove could not read the webhook status.",
   },
 ])(
   "a ready setup states the import webhook's status: $named",
@@ -419,7 +421,7 @@ test("a delivery that carried the secret in the address adds the standing note u
   );
 
   expect((await screen.findByRole("note")).textContent).toBe(
-    "The callback secret is travelling in the address, where proxies can log it. Register again here to move it out.",
+    "The webhook secret travels in the URL, where proxies can log it. To move it to a header, select Register again in Options → Import webhook.",
   );
 });
 
@@ -438,6 +440,6 @@ test("Whisparr's health is listed under the steps, and not while the connection 
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
-  await screen.findByRole("heading", { name: "3 steps left" });
+  await screen.findByRole("heading", { name: "Set up Whisparr Sync" });
   expect(screen.queryByText("Unable to communicate with SABnzbd.")).toBeNull();
 });

@@ -142,17 +142,27 @@ describe("what one save came to", () => {
     expect(saveSettled(answer)).toBe(true);
   });
 
-  it("carries the refusal and the path tried where the path did not resolve", () => {
+  it("names the path tried where the path did not resolve, in one sentence about it", () => {
     const answer = answered({
       outcome: "refused",
       refusal: "nothingResolved",
       tried: ["/wrong/media/scene/clip.mp4"],
     });
-    const sentence = saveAnswerSentence(answer);
 
-    expect(sentence).toContain(FOLDER_NOTHING_RESOLVED);
-    expect(sentence).toContain("/wrong/media/scene/clip.mp4");
+    expect(saveAnswerSentence(answer)).toBe(
+      "Whisparr has no file of the right size under /wrong/media/scene/clip.mp4. Check the path and save again.",
+    );
     expect(saveSettled(answer)).toBe(false);
+  });
+
+  it("states any other refusal alone, without repeating the paths tried", () => {
+    const answer = answered({
+      outcome: "refused",
+      refusal: "moreThanOneResolved",
+      tried: ["/a/scene/clip.mp4", "/b/scene/clip.mp4"],
+    });
+
+    expect(saveAnswerSentence(answer)).toBe(FOLDER_MORE_THAN_ONE_RESOLVED);
   });
 
   it("has its own sentence for a path that is none of Cove's folders", () => {

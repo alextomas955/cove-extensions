@@ -12,7 +12,6 @@ import { StateGlyph } from "../common/ui/StateGlyph";
 import {
   CONNECT_ADDRESS,
   CONNECT_ADDRESS_HELPER,
-  CONNECT_ADDRESS_PLACEHOLDER,
   CONNECT_API_KEY,
   CONNECT_API_KEY_HELPER,
   CONNECT_API_KEY_WHERE,
@@ -20,7 +19,7 @@ import {
   CONNECT_WEB_ADDRESS_HELPER,
   CONNECT_WEB_ADDRESS_SUMMARY,
   connectedSentence,
-  connectTestDidNotRunSentence,
+  CONNECT_TEST_DID_NOT_RUN,
   connectTestingSentence,
   KEY_IS_SET,
 } from "./settingsCopy";
@@ -54,7 +53,6 @@ export function ConnectionFields({
               describedBy={describedBy}
               value={draft.address}
               onChange={onAddressChange}
-              placeholder={CONNECT_ADDRESS_PLACEHOLDER}
             />
           )}
         </Field>
@@ -159,7 +157,7 @@ export function TestResult({ test }: Readonly<{ test: TransientTest }>) {
     return <StatusText kind="muted">{connectTestingSentence(test.address)}</StatusText>;
   }
   if (test.phase === "failed") {
-    return <StatusText kind="error">{connectTestDidNotRunSentence(test.message)}</StatusText>;
+    return <StatusText kind="error">{CONNECT_TEST_DID_NOT_RUN}</StatusText>;
   }
 
   const { result } = test;

@@ -17,17 +17,18 @@ import { visit } from "../../lib/steps.mjs";
 // The shipped sentences, typed by hand because their wording is asserted here.
 const SHOW_STATUS = "Show Whisparr status";
 const HIDE_STATUS = "Hide Whisparr status";
-const COULD_NOT_BE_READ = "Couldn't reach Whisparr, so no card can show a status.";
+const COULD_NOT_BE_READ = "Cove could not reach Whisparr. Check that it is running.";
 const NO_PLACE_FOR_A_BADGE =
-  "This display mode has no place for a per-card status. Switch to the Grid display mode to see it.";
+  "Cards show a Whisparr status only in Grid mode. Switch to Grid to see it.";
 const COUNTS_ARE_FOR_THIS_PAGE =
   "These counts are for the cards on this page, not for the whole library.";
 
 const STUDIO_STATUS_ROUTE = extensionRoute("library/studio/status");
 const SCENE_STATUS_ROUTE = extensionRoute("library/video/status");
 
-// More than one rendered window holds.
-const SEEDED_CARDS = 45;
+// More than one rendered window holds. A last row of one card can mount alone, and one card alone is
+// one request, so no grid column count leaves a single card in the last row.
+const SEEDED_CARDS = 48;
 const SCROLL_STEPS = 8;
 
 const GRID_BUDGET_MS = 60_000;
@@ -153,9 +154,9 @@ test.describe("library status", () => {
       await expectState(videoCards(page), monitored.title, "Monitored");
       await expectState(videoCards(page), unheld.title, "Not added");
       await expectState(videoCards(page), excluded.title, "Excluded");
-      await expectState(videoCards(page), unlinked.title, "Not linked");
+      await expectState(videoCards(page), unlinked.title, "No usable ID");
 
-      for (const count of [/1\s*Monitored/, /1\s*Not added/, /1\s*Excluded/, /1\s*Not linked/]) {
+      for (const count of [/1\s*Monitored/, /1\s*Not added/, /1\s*Excluded/, /1\s*No usable ID/]) {
         await expect(statusRow(page)).toContainText(count);
       }
     });
@@ -164,7 +165,7 @@ test.describe("library status", () => {
     await test.step("studios, where only the grid has a place for a badge", async () => {
       await openList(page, baseUrl, "/studios", entityCards(page));
       await expectState(entityCards(page), studioName, "Unmonitored");
-      await expectState(entityCards(page), unlinkedStudio.name, "Not linked");
+      await expectState(entityCards(page), unlinkedStudio.name, "No usable ID");
       await expect(statusRow(page), "the studios page drew no counts").toBeVisible();
 
       for (const mode of ["List", "Tagger"]) {
@@ -192,7 +193,7 @@ test.describe("library status", () => {
     });
   });
 
-  test("with no answer from Whisparr, one press sends one request and the control says why no card has a status", async ({
+  test("with no answer from Whisparr, one press sends one request and the row and the control say why no card has a status", async ({
     page,
     baseUrl,
     api,
@@ -223,6 +224,10 @@ test.describe("library status", () => {
       `${HIDE_STATUS}. ${COULD_NOT_BE_READ}`,
     );
     await expect(badges(page), "a card claims a status nothing answered").toHaveCount(0);
+    await expect(
+      page.getByRole("note").filter({ hasText: COULD_NOT_BE_READ }),
+      "the row does not say why no card has a status",
+    ).toBeVisible();
 
     await page.waitForTimeout(REPEAT_WINDOW_MS);
     expect(asked, "the page did not ask about its cards in one request").toHaveLength(1);

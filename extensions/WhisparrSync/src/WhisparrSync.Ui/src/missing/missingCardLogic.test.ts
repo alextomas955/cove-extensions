@@ -62,12 +62,10 @@ describe("a row the provider gave no value for is omitted", () => {
     expect(deriveCardRows(scene()).counts).toBeNull();
   });
 
-  it("names only the half that counts something, singular at one", () => {
-    expect(deriveCardRows(scene({ performerCount: 1, tagCount: 0 })).counts).toBe("1 performer");
+  it("counts the tags alone, singular at one", () => {
+    expect(deriveCardRows(scene({ performerCount: 1, tagCount: 0 })).counts).toBeNull();
     expect(deriveCardRows(scene({ performerCount: 0, tagCount: 3 })).counts).toBe("3 tags");
-    expect(deriveCardRows(scene({ performerCount: 2, tagCount: 1 })).counts).toBe(
-      "2 performers · 1 tag",
-    );
+    expect(deriveCardRows(scene({ performerCount: 2, tagCount: 1 })).counts).toBe("1 tag");
   });
 });
 

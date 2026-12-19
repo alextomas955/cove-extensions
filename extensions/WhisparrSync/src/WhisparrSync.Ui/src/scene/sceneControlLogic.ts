@@ -106,21 +106,21 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   sceneIsAlreadyExcluded: null,
 };
 
-type VerbRefusalPlace = "sharedNotice" | "add" | "search" | "statusLine" | "theFactsSayIt";
+type VerbRefusalPlace = "sharedNotice" | "search" | "statusLine" | "theFactsSayIt";
 
 // Total by type. `theFactsSayIt` is a refusal naming a state: every verb is followed by a re-read,
 // which puts that state on the chip and the control reasons already.
 const PLACE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, VerbRefusalPlace> = {
   none: "theFactsSayIt",
   noInstanceConnected: "sharedNotice",
-  callerMayNotReachThisScene: "sharedNotice",
+  callerMayNotReachThisScene: "statusLine",
   noIdentityInThisNamespace: "sharedNotice",
   severalIdentitiesInThisNamespace: "sharedNotice",
   didNotReachWhisparr: "statusLine",
   instanceRefused: "statusLine",
-  instanceOffersNoQualityProfile: "add",
-  instanceOffersNoRootFolder: "add",
-  noAgreedRootForThisEntity: "add",
+  instanceOffersNoQualityProfile: "statusLine",
+  instanceOffersNoRootFolder: "statusLine",
+  noAgreedRootForThisEntity: "statusLine",
   whisparrHasNoEntryForScene: "theFactsSayIt",
   whisparrAlreadyHoldsThisScene: "theFactsSayIt",
   whisparrIsNotMonitoringThisScene: "theFactsSayIt",
@@ -245,14 +245,15 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
 
   const accent = ACCENT_FILL_IN[state];
   const stateReason = REASON_IN[state];
-  const addReason = place === "add" ? refused : stateReason.add;
 
   // The setup reason outranks every other: the server refuses all four until it clears. The
   // in-flight reason outranks every permanent one and disables all four, not just the pressed one:
   // all four mutate the same state the tab reads back.
   const reasonFor = (permanent: string | null) =>
     input.setupReason ?? (input.acting ? WAITING_FOR_WHISPARR : permanent);
-  const sharedReason = input.setupReason ?? (place === "sharedNotice" ? refused : null);
+  // An unknown status stops all four, and a reason in each control's hover text alone is not seen.
+  const unknown = state === "statusUnknown" ? MONITORING_COULD_NOT_BE_READ : null;
+  const sharedReason = input.setupReason ?? (place === "sharedNotice" ? refused : unknown);
 
   const control = (
     key: SceneControlKey,
@@ -272,7 +273,7 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
 
   return {
     controls: [
-      control("add", SCENE_ADD, "add", addReason),
+      control("add", SCENE_ADD, "add", stateReason.add),
       monitoring
         ? control("monitor", UNMONITOR_IN_WHISPARR, "unmonitor", stateReason.monitor)
         : control("monitor", MONITOR_IN_WHISPARR, "monitor", stateReason.monitor),
@@ -305,10 +306,9 @@ function statusLine(
 }
 
 /** Where the background run a Link my file press started has got to. */
-export type SceneLinkRun =
-  | { readonly state: "running" }
-  | { readonly state: "completed"; readonly summary: string | null }
-  | { readonly state: "stopped" };
+export interface SceneLinkRun {
+  readonly state: "running" | "completed" | "stopped";
+}
 
 export interface FileLinkInput {
   readonly view: SceneDetailView;
@@ -361,7 +361,7 @@ function fileLinkLine(input: FileLinkInput): SceneStatusLine | null {
     case "running":
       return { sentence: RUN_STARTED, failed: false };
     case "completed":
-      return { sentence: input.run.summary ?? RUN_FINISHED, failed: false };
+      return { sentence: RUN_FINISHED, failed: false };
     case "stopped":
       return { sentence: RUN_DID_NOT_FINISH, failed: true };
   }

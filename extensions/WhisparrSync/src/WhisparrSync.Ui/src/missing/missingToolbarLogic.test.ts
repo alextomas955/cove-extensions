@@ -39,7 +39,7 @@ describe("the count line states the provider's figures", () => {
     const parts = countLineParts(RECORDED.thePornDbAtTheCeiling);
 
     expect(parts).toEqual({ from: 1, to: 40, total: 10000, atCeiling: true });
-    expect(countLine(parts.from, parts.to, parts.total, parts.atCeiling)).toBe("1–40 of 10000+");
+    expect(countLine(parts.from, parts.to, parts.total, parts.atCeiling)).toBe("1–40 of 10,000+");
   });
 
   it("leaves an exact total unmarked", () => {

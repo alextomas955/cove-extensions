@@ -7,7 +7,7 @@ import {
   SETTINGS_ARE_BEING_READ,
   SETTINGS_COULD_NOT_BE_READ,
   SETTINGS_SAVED,
-  settingsSaveFailedSentence,
+  SETTINGS_SAVE_FAILED,
   UNSAVED_CHANGES,
 } from "./settingsCopy";
 import { connectionBlockReason, setupBlockReason } from "../common/lib/setupLogic";
@@ -147,6 +147,7 @@ function Connected({
         now={now}
         registration={{ view: registration.view, readFailed: registration.readFailed }}
         connectionControls={connecting ? connectionControls : null}
+        testAnswered={form.test.phase === "answered"}
         webhookForm={registers ? webhookForm : null}
         folderPrompts={
           asked.length === 0 ? null : <FolderPrompts folders={folders} lines={asked} />
@@ -166,6 +167,7 @@ function Connected({
           setupReason={setupBlockReason(setupRead, unavailableUntilCheckPasses)}
           connectionReason={connectionReason}
           syncRunning={sync.syncRunning}
+          runFailed={sync.runFailed}
           lastSyncedAt={sync.read?.lastSyncedAt ?? null}
           starting={sync.starting}
           refused={sync.refused}
@@ -236,7 +238,7 @@ const BAR_GUTTER = "96px";
 
 function saveOutcome(save: SaveState): SaveOutcome {
   if (save.status === "failed") {
-    return { kind: "failed", message: settingsSaveFailedSentence(save.message) };
+    return { kind: "failed", message: SETTINGS_SAVE_FAILED };
   }
   return save.status === "saved" ? { kind: "saved", message: SETTINGS_SAVED } : { kind: "none" };
 }

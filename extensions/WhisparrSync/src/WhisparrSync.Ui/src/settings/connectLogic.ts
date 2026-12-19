@@ -67,7 +67,7 @@ export type TransientTest =
   | { readonly phase: "none" }
   | { readonly phase: "running"; readonly address: string }
   | { readonly phase: "answered"; readonly address: string; readonly result: ConnectionTestView }
-  | { readonly phase: "failed"; readonly address: string; readonly message: string };
+  | { readonly phase: "failed"; readonly address: string };
 
 /** No test has been run, or the last one no longer describes the field. */
 export const NO_TRANSIENT_TEST: TransientTest = { phase: "none" };

@@ -19,6 +19,7 @@ import {
   FOLDER_SAVE_REMOVED,
   FOLDER_SAVE_STORED,
   FOLDER_UNDER_NO_LIBRARY_ROOT,
+  folderSaveNothingResolvedSentence,
 } from "./settingsCopy";
 
 // The wire type admits null for a folder whose stated path is working.
@@ -105,9 +106,10 @@ export function saveAnswerSentence(answer: FolderSaveAnswer): string {
     case "refused":
       // The server names a reason on every refusal. The wire type holds it nullable because the
       // settled outcomes carry none.
-      return refusal === null
-        ? folderAgreementTriedSentence(tried)
-        : [REFUSAL_SENTENCES[refusal], folderAgreementTriedSentence(tried)].join(" ");
+      if (refusal === null) return folderAgreementTriedSentence(tried);
+      return refusal === "nothingResolved"
+        ? folderSaveNothingResolvedSentence(tried)
+        : REFUSAL_SENTENCES[refusal];
   }
 }
 

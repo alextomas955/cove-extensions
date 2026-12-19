@@ -152,15 +152,31 @@ test.each([
     ],
   ],
 ] as const)(
-  "a page the extension cannot speak for draws no row of zeroes, %s",
+  "a page Whisparr could not be reached for states that on the row in place of figures, %s",
   async (_named, readings) => {
     showBadges();
 
     await pageOf([...readings], "instanceUnreachable");
 
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(rowText()).toBe("WhisparrCove could not reach Whisparr. Check that it is running.");
   },
 );
+
+test("a page whose status request failed says so on the row", async () => {
+  showBadges();
+  onRoute("POST", "library/video/status", () => Promise.reject(new Error("nothing answered")));
+  render(
+    <div>
+      <WhisparrVideoLibraryRow />
+      <WhisparrVideoCardBadge video={{ id: 1 }} />
+    </div>,
+  );
+  await answered("video", [1]);
+
+  expect(screen.getByRole("note").textContent).toBe(
+    "Cove could not read the Whisparr status. Reload the page to try again.",
+  );
+});
 
 test("a page refused because nothing is connected says so on the row, with a link to the settings tab", async () => {
   showBadges();
@@ -168,7 +184,7 @@ test("a page refused because nothing is connected says so on the row, with a lin
   await pageOf([null, null], "noInstanceConnected");
 
   expect(screen.getByRole("note").textContent).toBe(
-    "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
+    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   );
   expect(
     screen
@@ -216,7 +232,7 @@ test("a refused page left behind does not hide another kind's Not linked page", 
   // The row's figure and the two cards' chips.
   expect(
     screen.getAllByTitle(
-      "No usable StashDB link in Cove: none, or several that disagree. Your Whisparr finds studios only by StashDB, so it was never asked. Fix the link in Cove first.",
+      "No usable StashDB ID in Cove: none, or several that disagree. Your Whisparr finds studios only by StashDB ID, so it was never asked. Fix the StashDB ID in Cove.",
     ),
   ).toHaveLength(3);
 });
@@ -227,7 +243,7 @@ test("cards the instance answered nothing usable for are counted as unknown, not
   await pageOf([{ state: "statusUnknown" }, { state: "statusUnknown" }]);
 
   expect(rowText()).toContain(`2${STATE_STATUS_UNKNOWN}`);
-  expect(rowText()).toContain(`0${STATE_NOT_ADDED}`);
+  expect(rowText()).not.toContain(STATE_NOT_ADDED);
 });
 
 test("a file is counted beside the states it cross-cuts", async () => {
@@ -243,24 +259,12 @@ test("a file is counted beside the states it cross-cuts", async () => {
   expect(rowText()).toContain(`1${STATE_UNMONITORED}`);
 });
 
-test("the key keeps every entry at a count of zero, so it does not change as you page", async () => {
+test("a figure is drawn only where a card on the page is in it", async () => {
   showBadges();
 
-  await pageOf([{ state: "notAdded" }]);
+  await pageOf([{ state: "notAdded", inLibrary: false }]);
 
-  expect(rowText()).toContain(`0${STATE_MONITORED}`);
-  expect(rowText()).toContain(`0${STATE_UNMONITORED}`);
-  expect(rowText()).toContain(`0${STATE_EXCLUDED}`);
-  expect(rowText()).toContain(`0${FILE_MARKER.label}`);
-});
-
-test("the unknown state is drawn only where a card is in it", async () => {
-  showBadges();
-
-  await pageOf([{ state: "monitored" }]);
-
-  expect(rowText()).toContain(`1${STATE_MONITORED}`);
-  expect(rowText()).not.toContain(STATE_STATUS_UNKNOWN);
+  expect(rowText()).toBe(`Whisparr1${STATE_NOT_ADDED}`);
 });
 
 test("a display mode that mounts no card mounts no row either", () => {
@@ -312,7 +316,7 @@ test("the row counts the cards nothing could be asked about, and it and they nam
   // The row's figure and the two cards' chips.
   expect(
     screen.getAllByTitle(
-      "No usable StashDB link in Cove: none, or several that disagree. Your Whisparr finds scenes only by StashDB, so it was never asked. Fix the link in Cove first.",
+      "No usable StashDB ID in Cove: none, or several that disagree. Your Whisparr finds scenes only by StashDB ID, so it was never asked. Fix the StashDB ID in Cove.",
     ),
   ).toHaveLength(3);
 });

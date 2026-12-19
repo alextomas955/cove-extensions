@@ -118,7 +118,7 @@ test.each([
       await user.click(optionsRow("Imports and scans"));
       await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
     },
-    named: "The replacement-file behaviour is not saved yet.",
+    named: "What happens when Whisparr replaces a file is not saved yet.",
     sent: { ...NOTHING_ELSE, upgradeBehavior: "replace" },
   },
 ])("the save bar names $edited and saves only that", async ({ edit, named, sent }) => {
@@ -140,7 +140,7 @@ test("a closed options row shows what is stored, not an edit that is not saved o
   await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
   await user.click(screen.getByRole("switch", { name: "Link new files after each Cove scan" }));
   await user.click(optionsRow("Import webhook"));
-  const callback = screen.getByLabelText("Callback address");
+  const callback = screen.getByLabelText("Webhook URL");
   await user.clear(callback);
   await user.type(callback, "http://elsewhere:5073/callback");
 
@@ -158,7 +158,7 @@ test("while Cove checks a saved connection again, its fields stay in the first s
   );
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
-  await screen.findByRole("heading", { name: "3 steps left" });
+  await screen.findByLabelText("API key");
   const recheck = Promise.withResolvers<Response>();
   onRoute("GET", "setup", () => recheck.promise);
 
@@ -166,7 +166,7 @@ test("while Cove checks a saved connection again, its fields stay in the first s
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await screen.findByText("Settings saved.");
 
-  const status = screen.getByRole("region", { name: "Setup checks" });
+  const status = screen.getByRole("region", { name: "Set up Whisparr Sync" });
   expect(within(status).getByText("Cove is checking the Whisparr Sync setup.")).toBeDefined();
   expect(screen.getByLabelText("API key")).toBeDefined();
   expect(
@@ -219,7 +219,7 @@ test("a first run draws the files that did not arrive below the setup card", asy
 
   expect(
     screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
-  ).toEqual(["3 steps left", "Some files Whisparr imported are not in your Cove library"]);
+  ).toEqual(["Set up Whisparr Sync", "Some files Whisparr imported are not in your Cove library"]);
 });
 
 const SETTLED_FOLDER: FolderAgreementView = {
@@ -230,12 +230,12 @@ test.each([
   {
     state: "a ready setup",
     setup: null,
-    cards: ["Whisparr Sync is set up", "Sync your library to Whisparr", "Options"],
+    cards: ["Whisparr Sync is set up", "Library sync", "Options"],
     rows: [
       "Connectionhttp://whisparr:6969",
       "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
       "Imports and scansKeep both files. New files are not linked after a scan.",
-      "Where Whisparr holds your folders1 folder listed.",
+      "Folder paths in Whisparr1 folder listed.",
     ],
   },
   {
@@ -246,7 +246,7 @@ test.each([
       reason: "keyRejected",
       agreement: null,
     }),
-    cards: ["3 steps left", "Options"],
+    cards: ["Set up Whisparr Sync", "Options"],
     rows: [
       "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
       "Imports and scansKeep both files. New files are not linked after a scan.",
@@ -260,22 +260,22 @@ test.each([
       reason: "notRegistered",
       agreement: null,
     }),
-    cards: ["2 steps left", "Sync your library to Whisparr", "Options"],
+    cards: ["Set up Whisparr Sync", "Library sync", "Options"],
     rows: [
       "Connectionhttp://whisparr:6969",
       "Imports and scansKeep both files. New files are not linked after a scan.",
-      "Where Whisparr holds your folders1 folder listed.",
+      "Folder paths in Whisparr1 folder listed.",
     ],
   },
   {
     state: "a setup read that failed",
     setup: () => jsonResponse({}, 500),
-    cards: ["Setup checks", "Sync your library to Whisparr", "Options"],
+    cards: ["Set up Whisparr Sync", "Library sync", "Options"],
     rows: [
       "Connectionhttp://whisparr:6969",
       "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
       "Imports and scansKeep both files. New files are not linked after a scan.",
-      "Where Whisparr holds your folders1 folder listed.",
+      "Folder paths in Whisparr1 folder listed.",
     ],
   },
 ])(
@@ -311,7 +311,7 @@ test("a first run asks for the connection in the first of three steps, and Conne
 
   await connect();
 
-  expect(screen.getByRole("heading", { name: "3 steps left" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Set up Whisparr Sync" })).toBeDefined();
   const current = screen.getByRole("listitem", { current: "step" });
   expect(within(current).getByRole("heading", { name: "Connect to Whisparr" })).toBeDefined();
   expect(within(current).getByLabelText("Whisparr address")).toBeDefined();
@@ -345,10 +345,63 @@ test("a pair Whisparr turned down on a first run is not stored", async () => {
   await connect();
 
   expect(
-    await screen.findByText("Whisparr turned that API key down. Check the key and try again."),
+    await screen.findByText(
+      "Whisparr rejected the API key. Copy it from Whisparr's Settings → General.",
+    ),
   ).toBeDefined();
   expect(screen.getByRole("button", { name: "Connect" })).toBeDefined();
   expect(callsTo("PUT", "settings")).toEqual([]);
+});
+
+test("a first-run Connect whose save failed says so, and claims no connection", async () => {
+  onRoute("POST", "connection/test", CONNECTED);
+  onRoute("PUT", "settings", () => jsonResponse({ title: "Internal Server Error" }, 500));
+
+  await connect();
+
+  expect(
+    await screen.findByText(
+      "Whisparr answered, but Cove could not save the connection. Select Connect again.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(/^Connected to Whisparr/)).toBeNull();
+});
+
+test("a first run states beside Connect why it cannot be pressed yet", async () => {
+  onRoute("GET", "settings", NOTHING_STORED);
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  const reasonBeside = (reason: string) =>
+    screen.queryByText(reason, { selector: '[aria-hidden="true"] > span' });
+
+  await screen.findByLabelText("Whisparr address");
+  expect(reasonBeside("Enter the Whisparr address first.")).not.toBeNull();
+
+  await user.type(screen.getByLabelText("Whisparr address"), "http://whisparr:6969");
+  expect(reasonBeside("Enter the Whisparr API key to test this address.")).not.toBeNull();
+
+  await user.type(screen.getByLabelText("API key"), "the-key");
+  expect(document.querySelector('[aria-hidden="true"] > span')).toBeNull();
+});
+
+test("a Test answer in the connection step is not stated a second time by the step", async () => {
+  answerSetup(
+    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
+  );
+  onRoute("POST", "connection/test", { ...CONNECTED, kind: "keyRejected", version: null });
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  const rejected = /^Whisparr rejected the API key\./;
+  expect(await screen.findAllByText(rejected)).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Open in Whisparr" })).toBeDefined();
+
+  await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+  // The step's reason carries the link, and the Test answer does not.
+  await waitFor(() => {
+    expect(screen.queryByRole("link", { name: "Open in Whisparr" })).toBeNull();
+  });
+  expect(screen.getAllByText(rejected)).toHaveLength(1);
 });
 
 test("clearing the stored key returns to a first run that claims no connection", async () => {
@@ -387,8 +440,7 @@ test("a missing webhook is registered from the step that asks for it", async () 
   );
   render(withQueryClient(<WhisparrSyncPage />));
 
-  await screen.findByRole("heading", { name: "2 steps left" });
-  const current = screen.getByRole("listitem", { current: "step" });
+  const current = await screen.findByRole("listitem", { current: "step" });
   expect(
     within(current).getByRole("heading", { name: "Register the import webhook" }),
   ).toBeDefined();
@@ -417,11 +469,11 @@ test("a folder whose path a root folder check asks for is listed once, with that
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
 
-  await screen.findByRole("heading", { name: "1 step left" });
-  const asked = await screen.findByRole("region", { name: "Where Whisparr holds your folders" });
+  await screen.findByRole("heading", { name: "Set up Whisparr Sync" });
+  const asked = await screen.findByRole("region", { name: "Folder paths in Whisparr" });
   expect(asked.textContent).toContain("/other");
   expect(asked.textContent).not.toContain("/media");
-  await user.click(optionsRow("Where Whisparr holds your folders"));
+  await user.click(optionsRow("Folder paths in Whisparr"));
   const options = screen.getByRole("region", { name: "Options" });
   expect(options.textContent).toContain("/media");
   expect(options.textContent).not.toContain("/other");

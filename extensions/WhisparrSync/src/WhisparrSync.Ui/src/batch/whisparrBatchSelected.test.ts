@@ -299,7 +299,7 @@ test("a failed setup check is stated over the selection, offers no row and posts
   const { running } = await open("video", [1, 2]);
 
   expect(screen.getByRole("menu").textContent).toContain(
-    "Whisparr Sync is not set up. This check failed: Import webhook. Settings → Extensions → Whisparr Sync says what to change.",
+    "Whisparr Sync setup is not finished. The Import webhook check failed. Fix it in Settings → Extensions → Whisparr Sync.",
   );
   expect(labels()).toEqual([BULK_CLOSE]);
   await press(BULK_CLOSE);
@@ -315,7 +315,7 @@ test("a run the route refuses for an incomplete setup states this product's own 
           type: "urn:cove:extension:error:SETUP_INCOMPLETE",
           title: "Conflict",
           status: 409,
-          detail: "Nothing was sent to Whisparr. Whisparr Sync is not set up.",
+          detail: "Nothing was sent to Whisparr. Whisparr Sync setup is not finished.",
           code: "SETUP_INCOMPLETE",
         }),
         { status: 409, headers: { "Content-Type": "application/problem+json" } },

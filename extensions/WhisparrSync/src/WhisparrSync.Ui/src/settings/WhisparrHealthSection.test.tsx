@@ -52,6 +52,6 @@ test.each([
   mount(reply);
 
   expect(
-    await screen.findByText("Cove can't read Whisparr's health messages. Try again shortly."),
+    await screen.findByText("Cove could not read Whisparr's health messages. Try again shortly."),
   ).not.toBeNull();
 });

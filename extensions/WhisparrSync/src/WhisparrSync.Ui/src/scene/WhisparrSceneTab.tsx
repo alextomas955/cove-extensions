@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { Button, StatusText } from "@cove-extensions/ui-shared";
+import { Button, Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView } from "../wire";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
@@ -20,16 +20,18 @@ import { StateChip } from "../common/ui/StateChip";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import {
   downloadLine,
+  MONITORING_COULD_NOT_BE_READ,
   OPEN_IN_WHISPARR,
+  READ_IS_STALE,
   SCENE_FACT_CUTOFF,
   SCENE_FACT_DOWNLOAD,
   SCENE_FACT_PROFILE,
   SCENE_FACT_QUALITY,
   SCENE_HEADER_WHISPARR,
   SCENE_LINK_MY_FILE,
-  THE_STATUS_READ_DID_NOT_COMPLETE,
+  SCENE_PROFILE_NOT_READ,
   TRY_AGAIN,
-  WHISPARR_STATUS_COULD_NOT_BE_READ,
+  WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import { deriveFileLink, deriveSceneControls, sceneReadRefusal } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
@@ -40,7 +42,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const tryAgain = <TryAgain onClick={scene.retry} />;
   const couldNotBeRead = (
     <>
-      <StatusText kind="error">{WHISPARR_STATUS_COULD_NOT_BE_READ}</StatusText>
+      <RefusalNotice reason={MONITORING_COULD_NOT_BE_READ} affectedControls={1} />
       {tryAgain}
     </>
   );
@@ -51,7 +53,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
         state={deriveAsyncRegionState(scene.read)}
         outageNotice={
           <>
-            <StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>
+            <RefusalNotice reason={READ_IS_STALE} affectedControls={1} />
             {tryAgain}
           </>
         }
@@ -142,7 +144,10 @@ function SceneSurface({
         <StateChip state={panel.state} />
       </div>
       {view.profileReadDidNotComplete ? (
-        <StatusText kind="warning">{THE_STATUS_READ_DID_NOT_COMPLETE}</StatusText>
+        <>
+          <RefusalNotice reason={SCENE_PROFILE_NOT_READ} affectedControls={1} />
+          {tryAgain}
+        </>
       ) : null}
       <SceneFacts view={view} />
       {view.whisparrUrl == null ? null : (
@@ -160,7 +165,7 @@ function SceneSurface({
       )}
       {fileLink.warning === null ? null : (
         <div className="space-y-2">
-          <StatusText kind="warning">{fileLink.warning}</StatusText>
+          <RefusalNotice reason={fileLink.warning} affectedControls={1} />
           <DisabledControl
             name={SCENE_LINK_MY_FILE}
             onClick={scene.linkFile}
@@ -178,6 +183,7 @@ function SceneSurface({
       {panel.sharedReason === null ? null : (
         <RefusalNotice reason={panel.sharedReason} affectedControls={panel.affectedControls} />
       )}
+      {panel.state === "statusUnknown" ? tryAgain : null}
       <div className="space-y-2">
         <div className="rounded-lg border border-border">
           {panel.controls.map((control, index) => (
@@ -190,14 +196,19 @@ function SceneSurface({
                 onClick={() => {
                   scene.act(control.verb);
                 }}
-                variant={control.variant}
+                variant={control.reason === null ? control.variant : "ghost"}
                 fill
                 reason={control.reason}
               />
             </div>
           ))}
         </div>
-        {panel.statusLine === null ? null : (
+        {acting ? (
+          <span className="inline-flex items-center gap-2 text-xs text-secondary">
+            <Spinner />
+            {WAITING_FOR_WHISPARR}
+          </span>
+        ) : panel.statusLine === null ? null : (
           <StatusText kind={panel.statusLine.failed ? "error" : "success"}>
             <SettingsPathSentence sentence={panel.statusLine.sentence} />
           </StatusText>

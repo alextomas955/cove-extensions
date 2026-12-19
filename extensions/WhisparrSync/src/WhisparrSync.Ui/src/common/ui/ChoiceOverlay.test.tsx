@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -110,3 +110,28 @@ test.each([
     expect(answers).toEqual(expected);
   },
 );
+
+// jsdom lays nothing out, so the rows' height is stated. The viewport is jsdom's 1024 by 768.
+test.each([
+  { at: "the top", anchor: new DOMRect(400, 40, 160, 32), placed: { top: "76px", bottom: "" } },
+  { at: "the bottom", anchor: new DOMRect(400, 700, 160, 32), placed: { top: "", bottom: "72px" } },
+])("opens beside a control near $at of the window, on the side with room", ({ anchor, placed }) => {
+  const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(240);
+  onTestFinished(() => {
+    height.mockRestore();
+  });
+  render(
+    <ChoiceOverlay<ChoiceRow>
+      header={selectionMenuHeader(1)}
+      reason={null}
+      rows={ROWS}
+      cancelLabel="Cancel"
+      closeLabel="Close"
+      onChoose={() => undefined}
+      anchor={anchor}
+    />,
+  );
+
+  const { style } = screen.getByRole("menu");
+  expect({ top: style.top, bottom: style.bottom }).toEqual(placed);
+});

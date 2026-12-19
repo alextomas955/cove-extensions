@@ -112,6 +112,7 @@ export function EntityMonitorMenu({
   triggerRef,
   notice,
   whisparrUrl = null,
+  suspended = false,
   onSelect,
   onClose,
 }: Readonly<{
@@ -126,6 +127,11 @@ export function EntityMonitorMenu({
   notice?: string | null;
   /** The entity's page in Whisparr's web interface, or null where Whisparr holds no page for it. */
   whisparrUrl?: string | null;
+  /**
+   * A dialog over the menu has the keyboard and the pointer, so neither Escape nor a press in the
+   * dialog closes the menu under it.
+   */
+  suspended?: boolean;
   onSelect: (item: MonitorMenuItem) => void;
   onClose: () => void;
 }>) {
@@ -141,6 +147,7 @@ export function EntityMonitorMenu({
     // Off by default in menu mode. The trigger carries a mark and no word, so its accessible name
     // is the only name the control has and focus must not fall to the document.
     restoreFocus: true,
+    enabled: !suspended,
   });
 
   return createPortal(

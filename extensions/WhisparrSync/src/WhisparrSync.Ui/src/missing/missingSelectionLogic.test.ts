@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
+  runRefusalsOf,
   selectionActionsFor,
   selectionOutcomeIn,
   selectionOutcomeLine,
@@ -58,21 +59,57 @@ describe("selectionActionsFor", () => {
 });
 
 describe("selectionOutcomeLine", () => {
-  it("states nothing until a press has been refused", () => {
+  const line = (outcome: SelectionOutcome, refusals: { refused: number; total: number } | null) =>
+    selectionOutcomeLine(outcome, refusals, "StashDB", "this studio");
+
+  it("states nothing until a press has been refused or a run has left a scene unchanged", () => {
     const quiet: SelectionOutcome[] = [
       { kind: "atRest" },
       { kind: "inFlight" },
       { kind: "started", jobId: "a-job" },
     ];
     for (const outcome of quiet) {
-      expect(selectionOutcomeLine(outcome)).toBeNull();
+      expect(line(outcome, null)).toBeNull();
     }
   });
 
-  it("states that a refused run was not started", () => {
-    expect(selectionOutcomeLine({ kind: "refused", refusal: "notStarted" })).toBe(
-      RUN_WAS_NOT_STARTED,
-    );
+  it("states a refusal with the source and the entity named", () => {
+    expect(
+      line({ kind: "refused", sentence: "{provider} lists no scenes for {entity}." }, null),
+    ).toBe("StashDB lists no scenes for this studio.");
+  });
+
+  it.each([
+    [{ refused: 2, total: 3 }, "2 of 3 scenes were not changed."],
+    [{ refused: 1, total: 1200 }, "1 of 1,200 scenes was not changed."],
+  ])("states what a finished run left unchanged: %o", (refusals, expected) => {
+    expect(line({ kind: "atRest" }, refusals)).toBe(expected);
+  });
+});
+
+describe("runRefusalsOf", () => {
+  const ended = {
+    id: "job-1",
+    status: "completed",
+    progress: 100,
+    subTask: null,
+    error: null,
+  } as const;
+
+  it.each([
+    [1, 2, { refused: 2, total: 3 }],
+    [3, 0, null],
+  ])("reads %i applied and %i refused out of 3 as %o", (applied, refused, expected) => {
+    expect(
+      runRefusalsOf({
+        ...ended,
+        summary: null,
+        entitiesTotal: 3,
+        entitiesApplied: applied,
+        entitiesRefused: refused,
+        entitiesPassedOver: 0,
+      }),
+    ).toEqual(expected);
   });
 });
 
@@ -84,13 +121,17 @@ describe("selectionOutcomeIn", () => {
     });
   });
 
-  it("reads every refusal, and a run with no job, as one that never started", () => {
-    for (const answer of [
-      { jobId: null, refusal: "noInstanceConnected" },
-      { jobId: null, refusal: "providerUnreachable" },
-      { jobId: null, refusal: "none" },
-    ] as const) {
-      expect(selectionOutcomeIn(answer)).toEqual({ kind: "refused", refusal: "notStarted" });
-    }
+  it("states a refusal the way the grid states it", () => {
+    expect(selectionOutcomeIn({ jobId: null, refusal: "providerUnreachable" })).toEqual({
+      kind: "refused",
+      sentence: "Cove could not reach {provider} to check what is missing. Try again shortly.",
+    });
+  });
+
+  it("reads a run with no job and no refusal as one that never started", () => {
+    expect(selectionOutcomeIn({ jobId: null, refusal: "none" })).toEqual({
+      kind: "refused",
+      sentence: RUN_WAS_NOT_STARTED,
+    });
   });
 });

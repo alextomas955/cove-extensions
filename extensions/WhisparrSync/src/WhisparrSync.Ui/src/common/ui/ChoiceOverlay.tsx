@@ -2,9 +2,11 @@
  * The panel a selection's handler opens: one row per thing it can do, and a way out that sends
  * nothing.
  *
- * It is mounted imperatively, because a selection-bar handler has no tree to render into.
+ * A selection-bar handler mounts it imperatively, because it has no tree to render into and no
+ * control to open the panel beside, so the panel is centred against the viewport. A caller with a
+ * control passes where that control is, and the panel opens beside it.
  */
-import { useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useOverlayKeys } from "@cove-extensions/ui-shared";
 
@@ -27,6 +29,36 @@ export interface ChoiceRow {
  */
 const PANEL_WIDTH = 288;
 
+/** The host's own gap between a control and the panel it opens. */
+const OFFSET = 4;
+
+/** The host's own margin between a panel and the viewport edge. */
+const GUTTER = 8;
+
+const CENTRED: CSSProperties = { top: "20vh", left: "50%", transform: "translateX(-50%)" };
+
+function roomBelow(anchor: DOMRect): number {
+  return window.innerHeight - anchor.bottom - OFFSET - GUTTER;
+}
+
+function roomAbove(anchor: DOMRect): number {
+  return anchor.top - OFFSET - GUTTER;
+}
+
+// Centred on the control, and kept inside the viewport. A panel taller than its room scrolls.
+function besideAnchor(anchor: DOMRect, above: boolean): CSSProperties {
+  const centred = anchor.left + (anchor.width - PANEL_WIDTH) / 2;
+  const left = Math.max(GUTTER, Math.min(centred, window.innerWidth - PANEL_WIDTH - GUTTER));
+  return above
+    ? {
+        bottom: window.innerHeight - anchor.top + OFFSET,
+        left,
+        maxHeight: roomAbove(anchor),
+        overflowY: "auto",
+      }
+    : { top: anchor.bottom + OFFSET, left, maxHeight: roomBelow(anchor), overflowY: "auto" };
+}
+
 const ROW_CLASS =
   "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-card focus:bg-card focus:outline-none";
 
@@ -37,6 +69,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   cancelLabel,
   closeLabel,
   onChoose,
+  anchor,
 }: Readonly<{
   /** What heads the panel, and the name it announces. */
   header: string;
@@ -48,8 +81,19 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   closeLabel: string;
   /** Called with the chosen row, or null when the reader leaves without choosing. */
   onChoose: (row: TRow | null) => void;
+  /** Where the control that opened the panel is. Omit to centre the panel. */
+  anchor?: DOMRect;
 }>) {
   const panel = useRef<HTMLDivElement>(null);
+  const [above, setAbove] = useState(false);
+
+  // Measured before paint: the panel opens below the control unless its rows need more room than
+  // there is below and there is more above.
+  useLayoutEffect(() => {
+    if (anchor === undefined || panel.current === null) return;
+    const needed = panel.current.scrollHeight;
+    setAbove(needed > roomBelow(anchor) && roomAbove(anchor) > roomBelow(anchor));
+  }, [anchor]);
 
   useOverlayKeys(panel, {
     onClose: () => {
@@ -63,13 +107,9 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
       ref={panel}
       role="menu"
       aria-label={header}
-      // A host action opens the panel, so there is no control to anchor it to. It is centred
-      // against the viewport instead.
       style={{
         position: "fixed",
-        top: "20vh",
-        left: "50%",
-        transform: "translateX(-50%)",
+        ...(anchor === undefined ? CENTRED : besideAnchor(anchor, above)),
         width: PANEL_WIDTH,
         zIndex: 60,
       }}

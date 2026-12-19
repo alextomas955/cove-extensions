@@ -12,7 +12,6 @@ import {
   CONNECT_WEB_ADDRESS_HELPER,
   KEY_IS_SET,
   KEY_WILL_BE_REMOVED_ON_SAVE,
-  NEW_KEY_WILL_BE_SAVED,
 } from "./settingsCopy";
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { ConnectionControls } from "./ConnectionSection";
@@ -90,7 +89,10 @@ test("typing in the web address field hands the caller what was typed", async ()
 });
 
 test.each([
-  [CONNECT_ADDRESS, "Where Cove itself reaches Whisparr, including the port."],
+  [
+    CONNECT_ADDRESS,
+    "Where Cove itself reaches Whisparr, with the port, such as http://192.168.1.10:6969.",
+  ],
   [CONNECT_WEB_ADDRESS, CONNECT_WEB_ADDRESS_HELPER],
 ])("the field named %s is described by its helper text", (name, description) => {
   const { container: host } = render(section({}));
@@ -120,7 +122,7 @@ test("a connected test names the version Whisparr reported, and nothing else", (
   const line = [...host.querySelectorAll("span")].find((span) =>
     span.textContent.startsWith("Connected to"),
   );
-  expect(line?.textContent).toBe("Connected to Whisparr 5.0.0.1450");
+  expect(line?.textContent).toBe("Connected to Whisparr 5.0.0.1450.");
 });
 
 test("a pressed control reads as busy and cannot be pressed again", () => {
@@ -190,14 +192,14 @@ test("the key field refuses the credential a browser saved for this origin", () 
   );
 });
 
-test("what the next save will do to the key is stated apart from what is stored", () => {
+test("only a key the next save removes is stated apart from what is stored", () => {
   const { container: typed } = render(section({ draft: { ...NO_DRAFT, apiKey: "typed" } }));
   const { container: cleared } = render(section({ draft: { ...NO_DRAFT, keyCleared: true } }));
 
-  // The stored state stays on the field whichever the draft holds; the intent is the extra line.
+  // The stored state stays on the field whichever the draft holds; the removal is the extra line.
   expect(typed.textContent).toContain(KEY_IS_SET);
-  expect(typed.textContent).toContain(NEW_KEY_WILL_BE_SAVED);
+  expect(typed.textContent).not.toContain(KEY_WILL_BE_REMOVED_ON_SAVE);
 
+  expect(cleared.textContent).toContain(KEY_IS_SET);
   expect(cleared.textContent).toContain(KEY_WILL_BE_REMOVED_ON_SAVE);
-  expect(cleared.textContent).not.toContain(NEW_KEY_WILL_BE_SAVED);
 });

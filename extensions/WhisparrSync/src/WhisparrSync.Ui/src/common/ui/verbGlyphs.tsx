@@ -14,7 +14,7 @@
 import { CalendarClock, FileCheck2, Library, Plus, RefreshCw, Search, Undo2 } from "lucide-react";
 
 import type { RowIcon } from "./ChoiceOverlay";
-import { GLYPH } from "./StateGlyph";
+import { StateGlyph } from "./StateGlyph";
 import type { WhisparrEntityState } from "../../wire";
 import { STATE_VOCABULARY } from "./stateVocabularyLogic";
 
@@ -38,8 +38,12 @@ function decorative(Icon: typeof Plus): RowIcon {
   };
 }
 
+// Drawn as the state itself draws, filled or not, so a verb and its state are one shape.
 function stateMark(state: WhisparrEntityState): RowIcon {
-  return decorative(GLYPH[STATE_VOCABULARY[state].iconKey]);
+  const iconKey = STATE_VOCABULARY[state].iconKey;
+  return function StateVerbGlyph({ className }: Readonly<{ className?: string }>) {
+    return <StateGlyph iconKey={iconKey} className={className} />;
+  };
 }
 
 /**

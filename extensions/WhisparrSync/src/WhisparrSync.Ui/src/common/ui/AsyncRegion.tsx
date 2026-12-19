@@ -6,6 +6,15 @@ import type { ReactNode } from "react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import type { AsyncRegionState } from "./asyncRegionLogic";
+import { OFF_SCREEN } from "./offScreen";
+
+// The spinner is hidden from assistive technology, so the region says in words that it is reading.
+const READING = (
+  <div role="status" className="mt-8 flex justify-center">
+    <Spinner />
+    <span style={OFF_SCREEN}>Loading…</span>
+  </div>
+);
 
 export function AsyncRegion({
   state,
@@ -13,7 +22,7 @@ export function AsyncRegion({
   outageNotice,
   // Defaulted here, not in the branch, so an omitted slot takes the spinner and an explicit null
   // renders nothing. A coalesce in the branch would give a caller asking for nothing a spinner.
-  reading = <Spinner />,
+  reading = READING,
   content,
   empty,
   failed,

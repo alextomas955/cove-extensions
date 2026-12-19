@@ -4,8 +4,9 @@
  * A grid with no cards always names a cause, and only a cause a retry could clear offers one.
  */
 import {
+  catalogueNeverRead,
   ENTITY_NOT_IN_WHISPARR,
-  FULL_LIST_NOT_READ,
+  MISSING_LIST_NOT_LOADED,
   NOTHING_MISSING,
   NOTHING_WHISPARR_LISTS_IS_MISSING,
   NO_INSTANCE_CONNECTED,
@@ -16,24 +17,32 @@ import {
   ONLY_NEW_RELEASES_FOLLOWED,
   PROVIDER_UNREACHABLE,
   READ_IS_STALE,
-  SCENES_STILL_ARRIVING,
+  SCENES_NOT_ADDED_YET,
+  scenesStillArriving,
   SOURCE_LISTS_NO_SCENES,
   WHISPARR_CATALOGUE_NOT_READ,
   WHISPARR_EXCLUSIONS_NOT_READ,
 } from "../common/ui/copy";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView } from "../wire";
-import { catalogueGap, type ArrivalWatch, type EntityCatalogueReading } from "./missingIngestLogic";
+import {
+  catalogueGap,
+  type ArrivalWatch,
+  type CatalogueGap,
+  type EntityCatalogueReading,
+} from "./missingIngestLogic";
 
 export type MissingGridStateKind =
   | "nothingMissing"
   | "nothingWhisparrListsIsMissing"
   | "sourceListsNoScenes"
   | "scenesStillArriving"
+  | "scenesNotAddedYet"
   | "fullListNotRead"
   | "onlyNewReleasesFollowed"
   | "noScenesMatchTheseFilters"
   | "noTitlesMatch"
+  | "listNotLoaded"
   | "providerUnreachable"
   | "noMetadataProviderConfigured"
   | "noProviderIdForEntity"
@@ -55,6 +64,8 @@ export interface MissingGridState {
   readonly clearSearchIsOffered: boolean;
   /** The reason is cleared by adding the entity to Whisparr, which the surface offers. */
   readonly addIsOffered: boolean;
+  /** The reason is cleared by asking Whisparr to list every scene of the entity. */
+  readonly listEveryIsOffered: boolean;
   /**
    * No retry and no change of view could answer, so the grid is omitted rather than given an empty
    * state that would read as a factual zero.
@@ -66,6 +77,7 @@ const NEITHER_ESCAPE = {
   clearFiltersIsOffered: false,
   clearSearchIsOffered: false,
   addIsOffered: false,
+  listEveryIsOffered: false,
 } as const;
 
 // Total by type, so a kind added to the union fails this build.
@@ -93,20 +105,32 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
+  // Stated with the gap's counts, which `describeGridState` fills in. The list is read again on an
+  // interval while scenes arrive, so a Refresh would add nothing.
   scenesStillArriving: {
-    sentence: SCENES_STILL_ARRIVING,
+    sentence: "",
+    refreshIsOffered: false,
+    replacesTheGrid: true,
+    noAnswerIsPossible: false,
+    ...NEITHER_ESCAPE,
+  },
+  // The count stopped at zero, so the list is no longer read again on its own.
+  scenesNotAddedYet: {
+    sentence: SCENES_NOT_ADDED_YET,
     refreshIsOffered: true,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
-  // Offers no Refresh, which would answer the same until the line under the bar asks for the rest.
+  // Stated with the gap's counts. Offers List every scene in place of a Refresh, which would answer
+  // the same until Whisparr is asked for the rest.
   fullListNotRead: {
-    sentence: FULL_LIST_NOT_READ,
+    sentence: "",
     refreshIsOffered: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
+    listEveryIsOffered: true,
   },
   // The way out the sentence names starts with a change of scope, which takes the tab out of this
   // state. Until then a read answers the same.
@@ -125,6 +149,7 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     clearFiltersIsOffered: true,
     clearSearchIsOffered: false,
     addIsOffered: false,
+    listEveryIsOffered: false,
   },
   noTitlesMatch: {
     sentence: NO_TITLES_MATCH,
@@ -134,6 +159,15 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     clearFiltersIsOffered: false,
     clearSearchIsOffered: true,
     addIsOffered: false,
+    listEveryIsOffered: false,
+  },
+  // Cove's own route did not answer, so the metadata source was never asked.
+  listNotLoaded: {
+    sentence: MISSING_LIST_NOT_LOADED,
+    refreshIsOffered: true,
+    replacesTheGrid: true,
+    noAnswerIsPossible: false,
+    ...NEITHER_ESCAPE,
   },
   providerUnreachable: {
     sentence: PROVIDER_UNREACHABLE,
@@ -173,6 +207,7 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     clearFiltersIsOffered: false,
     clearSearchIsOffered: false,
     addIsOffered: true,
+    listEveryIsOffered: false,
   },
   whisparrCatalogueNotRead: {
     sentence: WHISPARR_CATALOGUE_NOT_READ,
@@ -220,7 +255,7 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
   const { read, view } = situation;
 
   if (read.failed) {
-    return read.hasContent ? "readIsStale" : "providerUnreachable";
+    return read.hasContent ? "readIsStale" : "listNotLoaded";
   }
   if (view === null) {
     return null;
@@ -282,14 +317,33 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
     case "stopped":
       return "nothingWhisparrListsIsMissing";
     case "arriving":
-      return "scenesStillArriving";
+      return situation.arrival?.settled === true ? "scenesNotAddedYet" : "scenesStillArriving";
     case undefined:
       return "nothingMissing";
   }
 }
 
-export function describeGridState(kind: MissingGridStateKind): MissingGridState {
-  return STATES[kind];
+const GAP_SENTENCE: Partial<
+  Record<MissingGridStateKind, (listed: number, counted: number) => string>
+> = {
+  scenesStillArriving,
+  fullListNotRead: catalogueNeverRead,
+};
+
+/**
+ * What `kind` states and offers.
+ *
+ * @param gap how far Whisparr's list falls short of the source's, which the two states a gap puts
+ *   the grid in state in their sentence
+ */
+export function describeGridState(
+  kind: MissingGridStateKind,
+  gap: CatalogueGap | null = null,
+): MissingGridState {
+  const counted = GAP_SENTENCE[kind];
+  return counted === undefined || gap === null
+    ? STATES[kind]
+    : { ...STATES[kind], sentence: counted(gap.listed, gap.counted) };
 }
 
 /** Fills every `{provider}` and `{entity}` placeholder of a sentence. */

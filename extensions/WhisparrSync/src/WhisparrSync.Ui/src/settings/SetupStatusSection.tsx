@@ -33,6 +33,7 @@ import {
 } from "../common/ui/copy";
 import { ConnectionFields, TestResult, type ConnectionFieldsProps } from "./ConnectionFields";
 import {
+  CONNECT_SAVE_FAILED,
   connectedInstanceSentence,
   HEALTH_NO_ISSUES,
   lastReachableSentence,
@@ -44,8 +45,6 @@ import {
   SETUP_STEP_CONNECT,
   SETUP_STEP_DONE,
   SETUP_STEP_WEBHOOK,
-  settingsSaveFailedSentence,
-  setupStepsLeftTitle,
   WEBHOOK_STATUS_NOT_READ,
 } from "./settingsCopy";
 import { testUnavailability, type TransientTest } from "./connectLogic";
@@ -81,6 +80,8 @@ interface CheckedSetupProps {
   registration: RegistrationRead;
   /** Drawn in the connection step while it is current, or null. */
   connectionControls: ReactNode;
+  /** A Test answer is on screen beside the connection controls, and states the failure itself. */
+  testAnswered: boolean;
   /** Drawn in the webhook step while it is current, or null. */
   webhookForm: ReactNode;
   /** Drawn in the checks step while a root folder check asks for a path, or null. */
@@ -99,7 +100,7 @@ export function SetupStatusSection(props: Readonly<SetupStatusSectionProps>) {
   if ("connect" in props) {
     const steps = setupSteps([]);
     return (
-      <SectionCard title={setupStepsLeftTitle(steps.left)}>
+      <SectionCard title={SETUP_TITLE}>
         <Steps steps={steps} connect={<ConnectForm {...props.connect} />} />
       </SectionCard>
     );
@@ -113,6 +114,7 @@ function CheckedSetup({
   now,
   registration,
   connectionControls,
+  testAnswered,
   webhookForm,
   folderPrompts,
 }: Readonly<CheckedSetupProps>) {
@@ -137,8 +139,6 @@ function CheckedSetup({
     const noHealthIssues = health.data?.outcome === "read" && health.data.messages.length === 0;
     title = SETUP_READY;
     description = noHealthIssues ? `${connected} ${HEALTH_NO_ISSUES}` : connected;
-  } else if (view !== null) {
-    title = setupStepsLeftTitle(steps.left);
   }
 
   return (
@@ -154,14 +154,20 @@ function CheckedSetup({
       }
       headerRight={checkAgain}
     >
+      {/* With no result on screen, the failed read's own sentence already says so. */}
+      {setup.checkFailed && view !== null ? (
+        <div>
+          <StatusText kind="error">{SETUP_CHECK_AGAIN_FAILED}</StatusText>
+        </div>
+      ) : null}
       <AsyncRegion
         state={deriveAsyncRegionState(setup.read)}
         // The connection fields stay under the sentence while a saved connection is checked again.
         reading={
-          <>
+          <div className="space-y-3">
             <StatusText kind="muted">{SETUP_IS_BEING_CHECKED}</StatusText>
             {connectionControls}
-          </>
+          </div>
         }
         outageNotice={<StatusText kind="error">{READ_IS_STALE}</StatusText>}
         content={
@@ -182,7 +188,7 @@ function CheckedSetup({
                 }}
                 connect={
                   <>
-                    {reasonOf("connection")}
+                    {testAnswered ? null : reasonOf("connection")}
                     {connectionUnreachable(items) ? (
                       <LastReachable settings={settings} now={now} />
                     ) : null}
@@ -211,18 +217,12 @@ function CheckedSetup({
         // states something.
         empty={<StatusText kind="error">{SETUP_COULD_NOT_BE_READ}</StatusText>}
         failed={
-          <>
+          <div className="space-y-3">
             <StatusText kind="error">{SETUP_COULD_NOT_BE_READ}</StatusText>
             {connectionControls}
-          </>
+          </div>
         }
       />
-      {/* With no result on screen, the failed read's own sentence already says so. */}
-      {setup.checkFailed && view !== null ? (
-        <div>
-          <StatusText kind="error">{SETUP_CHECK_AGAIN_FAILED}</StatusText>
-        </div>
-      ) : null}
     </SectionCard>
   );
 }
@@ -339,10 +339,18 @@ function ConnectForm({ test, save, onConnect, ...fields }: Readonly<ConnectFormP
       <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
         <DisabledControl name={SETUP_CONNECT} reason={reason} onClick={onConnect} />
         {connecting ? <Spinner /> : null}
-        <TestResult test={test} />
+        {/* The control's own name already carries the reason, so it is announced once. */}
+        {connecting || reason === null ? null : (
+          <span aria-hidden="true">
+            <StatusText kind="muted">{reason}</StatusText>
+          </span>
+        )}
+        {/* A save follows only a test that connected, so its failure replaces that result. */}
         {save.status === "failed" ? (
-          <StatusText kind="error">{settingsSaveFailedSentence(save.message)}</StatusText>
-        ) : null}
+          <StatusText kind="error">{CONNECT_SAVE_FAILED}</StatusText>
+        ) : (
+          <TestResult test={test} />
+        )}
       </div>
     </>
   );

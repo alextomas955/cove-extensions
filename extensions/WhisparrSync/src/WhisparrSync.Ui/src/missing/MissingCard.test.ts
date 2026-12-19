@@ -49,6 +49,7 @@ function mountCard(
     onSearch?: (providerSceneId: string) => void;
     selected?: boolean;
     setupReason?: string | null;
+    inARun?: boolean;
   } = {},
 ) {
   const { container } = render(
@@ -58,7 +59,7 @@ function mountCard(
       selecting: false,
       onToggleSelect: () => undefined,
       action: props.action ?? AT_REST,
-      inARun: false,
+      inARun: props.inARun ?? false,
       onMonitor: props.onMonitor ?? (() => undefined),
       onUnmonitor: props.onUnmonitor ?? (() => undefined),
       onSearch: props.onSearch ?? (() => undefined),
@@ -113,7 +114,7 @@ test("an unmonitor in the air keeps its own control, waiting", () => {
   );
 
   const waiting = within(container).getByRole<HTMLButtonElement>("button", {
-    name: `Unmonitor ${TITLE} in Whisparr. Waiting for Whisparr to answer the last thing you asked for.`,
+    name: `Unmonitor ${TITLE} in Whisparr. Waiting for Whisparr…`,
   });
   expect(waiting.disabled).toBe(true);
   expect(named(container, `Monitor ${TITLE} in Whisparr`)).toBeNull();
@@ -148,7 +149,7 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
   );
 
   const waiting = within(container).getByRole<HTMLButtonElement>("button", {
-    name: `Monitor ${TITLE} in Whisparr. Waiting for Whisparr to answer the last thing you asked for.`,
+    name: `Monitor ${TITLE} in Whisparr. Waiting for Whisparr…`,
   });
   expect(waiting.disabled).toBe(true);
 
@@ -156,10 +157,22 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
   expect(monitored).toEqual([]);
 });
 
+// A press over a scene a run is still writing would race the run.
+test("both verbs wait while a run is still working through the scene", () => {
+  const container = mountCard({}, { inARun: true });
+
+  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search Whisparr for ${TITLE}`]) {
+    const control = within(container).getByRole<HTMLButtonElement>("button", {
+      name: `${name}. Waiting for Whisparr…`,
+    });
+    expect(control.disabled, name).toBe(true);
+  }
+});
+
 test("both verbs are unavailable while a setup check fails, and say why", async () => {
   const pressed: string[] = [];
   const reason =
-    "Whisparr Sync is not set up. This check failed: Hard links. The Whisparr Sync settings say what to change.";
+    "Whisparr Sync setup is not finished. The Hard links check failed. Fix it in Settings → Extensions → Whisparr Sync.";
   const container = mountCard(
     {},
     {
@@ -243,9 +256,7 @@ test("a refused press states the reason beneath the verbs, in the tone the reaso
     { action: { ...AT_REST, refusal: "whisparrHasNoEntryForScene" } },
   );
 
-  const stated = within(container).getByText(
-    "Add this to Whisparr and monitor it before searching.",
-  );
+  const stated = within(container).getByText("Monitor this scene first, then search.");
   expect(stated.className).toContain("text-secondary");
 });
 
@@ -257,7 +268,7 @@ test("a refusal that names the settings path links to the settings page", () => 
   });
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
   expect(link.parentElement?.textContent).toBe(
-    'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.',
   );
 });
 

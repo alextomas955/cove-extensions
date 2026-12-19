@@ -122,7 +122,7 @@ test("each scene sharing one folder gets a folder of linked names, which neither
   expect(await distinctMediaUnder(cove, COVE_SHARED), "a file was copied").toBe(filesOnDisk);
 
   expect(run.summary).toContain(
-    `${String(scenes.length)} given a folder of their own, ${String(linkPaths.length)} linked`,
+    `${String(scenes.length)} folders created, ${String(linkPaths.length)} files linked`,
   );
 
   expect(await ignoreFileIn(cove, TREE_ROOT), "the ignore file does not exclude everything").toBe(

@@ -7,7 +7,6 @@
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
   whisparrSyncGetCallbackStatusOptions,
@@ -18,8 +17,13 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 
+/** What was put on the clipboard: the webhook URL, or the webhook secret for the header. */
+export type CopyTarget = "url" | "secret";
+
 export type CopyResult =
-  { readonly status: "idle" } | { readonly status: "copied" } | { readonly status: "failed" };
+  | { readonly status: "idle" }
+  | { readonly status: "copied"; readonly target: CopyTarget }
+  | { readonly status: "failed"; readonly target: CopyTarget };
 
 export interface UseRegistration {
   /** Null while the read is in flight, and after one that failed. */
@@ -29,7 +33,7 @@ export interface UseRegistration {
   readonly address: string;
   readonly editAddress: (next: string) => void;
   readonly registering: boolean;
-  readonly registerError: string | null;
+  readonly registerFailed: boolean;
   readonly register: () => void;
   readonly copy: () => void;
   /** Puts the callback secret on the clipboard, for the header of a webhook added by hand. */
@@ -65,42 +69,44 @@ export function useRegistration(): UseRegistration {
     registering.mutate({ body: { callbackAddress: address } });
   };
 
-  const writeToClipboard = (text: string) => {
+  const writeToClipboard = (text: string, target: CopyTarget) => {
     // The DOM types declare the clipboard as always present, but a Cove reached over plain http is
-    // not a secure context and has none, so the property access itself can throw. Only that access
-    // sits in the try; the write states its own rejection path.
-    let clipboard;
-    try {
-      clipboard = navigator.clipboard;
-    } catch {
-      setCopyResult({ status: "failed" });
+    // not a secure context, and there the browser does not expose the property at all.
+    if (!("clipboard" in navigator)) {
+      setCopyResult({ status: "failed", target });
       return;
     }
-    clipboard
+    navigator.clipboard
       .writeText(text)
       .then(() => {
-        setCopyResult({ status: "copied" });
+        setCopyResult({ status: "copied", target });
       })
       .catch(() => {
-        setCopyResult({ status: "failed" });
+        setCopyResult({ status: "failed", target });
       });
   };
 
   const copy = () => {
-    writeToClipboard(address);
+    writeToClipboard(address, "url");
   };
 
   const copySecret = () => {
-    if (query.data !== undefined) writeToClipboard(query.data.secret);
+    if (query.data !== undefined) writeToClipboard(query.data.secret, "secret");
+  };
+
+  // An outcome reported against an address that has since changed would describe another value.
+  const editAddress = (next: string) => {
+    setTyped(next);
+    setCopyResult({ status: "idle" });
   };
 
   return {
     view: query.data ?? null,
     readFailed: query.isError,
     address,
-    editAddress: setTyped,
+    editAddress,
     registering: registering.isPending,
-    registerError: registering.error === null ? null : errorText(registering.error),
+    registerFailed: registering.isError,
     register,
     copy,
     copySecret,

@@ -53,7 +53,7 @@ test("draws the settings path inside the sentence as a link to the settings page
   const link = screen.getByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
   expect(screen.getByRole("note").textContent).toBe(
-    "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
+    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   );
 
   await user.click(link);

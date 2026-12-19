@@ -22,8 +22,6 @@ export interface SetupSteps {
    * failures first.
    */
   readonly outstanding: readonly SetupCheckItem[];
-  /** How many steps are not done. */
-  readonly left: number;
 }
 
 /**
@@ -50,7 +48,6 @@ export function setupSteps(items: readonly SetupCheckItem[]): SetupSteps {
       ...rest.filter((item) => item.state === "failed"),
       ...rest.filter((item) => item.state === "warning"),
     ],
-    left: [connect, webhook, checks].filter((state) => state !== "done").length,
   };
 }
 

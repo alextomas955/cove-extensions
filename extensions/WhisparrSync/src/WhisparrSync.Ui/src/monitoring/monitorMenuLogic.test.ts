@@ -8,7 +8,6 @@ import {
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
   MENU_MONITOR,
   MENU_UNMONITOR,
-  MONITORING_COULD_NOT_BE_READ,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   WAITING_FOR_WHISPARR,
@@ -17,11 +16,9 @@ import { membersOf } from "../common/lib/totalTableLogic";
 import {
   bulkMonitorActions,
   controlNotice,
-  controlUnavailability,
   addsTheBackCatalogue,
   monitorMenu,
   routeFor,
-  type MonitorMenu,
   type MonitorMenuItem,
   type MonitorScopeChoice,
   type SecondaryAction,
@@ -31,30 +28,36 @@ import {
 // The kinds the menu is opened from. A tag has no Whisparr entry.
 const ENTITY_KINDS: readonly SelectableKind[] = ["studio", "performer"];
 
-// What each kind must state beneath the control, transcribed by hand from `common/ui/copy.ts`.
-// Importing the constants would make this table agree with the record under test.
+// What each kind states about a studio whose answer named no source, transcribed by hand from
+// `common/ui/copy.ts`. Importing the constants would make this table agree with the record under
+// test.
 //
 // Typed over the wire union, so a kind added to the enum fails the build here.
 const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   none: null,
-  notConfigured:
-    "No Whisparr instance is connected. Connect one under Settings → Extensions → Whisparr Sync.",
-  callerMayNotReachThisEntity: null,
-  noIdentityInThisNamespace: null,
-  severalIdentitiesInThisNamespace: null,
+  notConfigured: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
+  callerMayNotReachThisEntity:
+    "Your Cove account does not have access to this studio. Nothing was sent to Whisparr.",
+  noIdentityInThisNamespace:
+    "Cove has no ID for this studio from the source your Whisparr uses. Identify it in Cove.",
+  severalIdentitiesInThisNamespace:
+    "This studio has IDs from the source your Whisparr uses that disagree. Keep the right one and remove the others, on its page in Cove.",
   noQualityProfile: "Whisparr has no quality profile. Add one there and try again.",
-  noRootFolder: "Whisparr has no root folder. Add one there and try again.",
+  noRootFolder: "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
   noAgreedRootForThisEntity:
-    'Cove doesn\'t know where Whisparr keeps this folder. Enter its path under "Where Whisparr holds your folders" in Settings → Extensions → Whisparr Sync.',
-  didNotReachWhisparr: null,
-  instanceRefused: "Whisparr would not do this. Nothing here was changed.",
+    'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.',
+  didNotReachWhisparr: "Cove could not reach Whisparr. Check that it is running.",
+  instanceRefused:
+    "Whisparr refused this. Nothing was changed. The reason is in Whisparr's System → Log Files.",
   answerTooLargeToRead: "Whisparr's answer was too large to read. Reload for its current state.",
-  instanceHoldsNoSuchEntity: "Whisparr no longer holds this. Reload for its current state.",
+  instanceHoldsNoSuchEntity: "This is no longer in Whisparr. Reload for its current state.",
   instanceDidNotReportTheChange:
-    "Whisparr took the change but doesn't report it. Reload for its current state.",
+    "Whisparr took the change but does not report it. Reload for its current state.",
 };
 
 const MONITOR_REFUSAL_KINDS = membersOf(EXPECTED_NOTICE);
+
+const A_STUDIO_WITH_NO_SOURCE = { kind: "studio", source: null } as const;
 
 // An entity Whisparr monitors is one it holds, so a monitored view is held unless a test says not.
 function view(
@@ -124,7 +127,6 @@ describe("the studio menu", () => {
   it("holds exactly the two scope options while it is not monitored", () => {
     const menu = monitorMenu(view({ kind: "studio", monitored: false }), false, null);
 
-    expect(menu.available).toBe(true);
     expect(menu.items.map((item) => item.item)).toEqual(["scope", "scope"]);
   });
 
@@ -145,8 +147,8 @@ describe("the studio menu", () => {
     const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
 
     expect(menu.items.flatMap((item) => (item.item === "secondary" ? [item.label] : []))).toEqual([
-      "Add all missing",
-      "Reflect owned",
+      "Add my scenes",
+      "Link my files",
       "Search all monitored",
     ]);
   });
@@ -221,19 +223,9 @@ describe("a performer", () => {
 describe("one refusal, one sentence", () => {
   // A studio whose answer named no source. The next test pins the sentences that name one.
   it("gives every kind the wire enum carries its own sentence, or none for a refusal that is not one", () => {
-    const expected: Record<MonitorRefusalKind, string | null> = {
-      ...EXPECTED_NOTICE,
-      callerMayNotReachThisEntity: "Your account can't see this studio, so Cove left it alone.",
-      noIdentityInThisNamespace:
-        "Cove has no link for this studio from the source your Whisparr uses. Link it to that source in Cove first.",
-      severalIdentitiesInThisNamespace:
-        "This studio has conflicting links from the source your Whisparr uses. Keep the right one and remove the others, on its page in Cove.",
-      didNotReachWhisparr: "Couldn't reach Whisparr. Check that it is running.",
-    };
-
     for (const kind of MONITOR_REFUSAL_KINDS) {
       expect(monitorMenu(view({ kind: "studio", refusal: kind }), false, null).reason, kind).toBe(
-        expected[kind],
+        EXPECTED_NOTICE[kind],
       );
     }
   });
@@ -241,15 +233,15 @@ describe("one refusal, one sentence", () => {
   it.each([
     [
       "noIdentityInThisNamespace",
-      "Cove has no ThePornDB link for this performer, and your Whisparr finds performers only by ThePornDB. Link it to ThePornDB in Cove first.",
+      "Cove has no ThePornDB ID for this performer, and your Whisparr finds performers only by ThePornDB ID. Identify it against ThePornDB in Cove.",
     ],
     [
       "severalIdentitiesInThisNamespace",
-      "This performer has more than one ThePornDB link, naming different performers. Keep the right one and remove the others, on its page in Cove.",
+      "This performer has more than one ThePornDB ID, naming different performers. Keep the right one and remove the others, on its page in Cove.",
     ],
     [
       "callerMayNotReachThisEntity",
-      "Your account can't see this performer, so Cove left it alone.",
+      "Your Cove account does not have access to this performer. Nothing was sent to Whisparr.",
     ],
   ] as const)(
     "states %s against the entity and the source its answer named",
@@ -272,51 +264,46 @@ describe("one refusal, one sentence", () => {
       "instanceRefused",
     ] as const) {
       const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null);
-      expect(menu.available, kind).toBe(true);
       expect(menu.items.length, kind).toBeGreaterThan(0);
     }
   });
 
-  it("empties the menu for a refusal that means the entity cannot be monitored here", () => {
+  it("offers no row, only the sentence, for a refusal that means the entity cannot be monitored here", () => {
     for (const kind of [
+      "notConfigured",
+      "callerMayNotReachThisEntity",
       "noIdentityInThisNamespace",
+      "severalIdentitiesInThisNamespace",
       "didNotReachWhisparr",
     ] as const satisfies readonly MonitorRefusalKind[]) {
       const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null);
-      expect(menu.available, kind).toBe(false);
-      expect(menu.items, kind).toEqual([]);
+      expect(menu, kind).toEqual({ reason: EXPECTED_NOTICE[kind], items: [] });
     }
   });
 });
 
-describe("which refusal speaks beneath the control, and which speaks at it", () => {
-  it("gives a notice to every kind that leaves something to offer, and to no other", () => {
-    const noticeFor = (refusal: MonitorRefusalKind) =>
-      controlNotice({ failed: false, refusal, run: null });
+describe("what an action refusal states", () => {
+  it("gives every refused action its sentence, stated against the entity the action was for", () => {
     for (const kind of MONITOR_REFUSAL_KINDS) {
-      expect(noticeFor(kind), kind).toBe(EXPECTED_NOTICE[kind]);
+      expect(
+        controlNotice({ failed: false, refusal: kind, run: null, about: A_STUDIO_WITH_NO_SOURCE }),
+        kind,
+      ).toBe(EXPECTED_NOTICE[kind]);
     }
-
-    const speaking = MONITOR_REFUSAL_KINDS.filter((kind) => noticeFor(kind) !== null);
-    expect([...speaking].sort()).toEqual([
-      "answerTooLargeToRead",
-      "instanceDidNotReportTheChange",
-      "instanceHoldsNoSuchEntity",
-      "instanceRefused",
-      "noAgreedRootForThisEntity",
-      "noQualityProfile",
-      "noRootFolder",
-      "notConfigured",
-    ]);
   });
 
   it("speaks this extension's own read bound as this extension's, not as Whisparr declining", () => {
     expect(
       monitorMenu(view({ kind: "studio", refusal: "answerTooLargeToRead" }), false, null).reason,
     ).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
-    expect(controlNotice({ failed: false, refusal: "answerTooLargeToRead", run: null })).toBe(
-      INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
-    );
+    expect(
+      controlNotice({
+        failed: false,
+        refusal: "answerTooLargeToRead",
+        run: null,
+        about: A_STUDIO_WITH_NO_SOURCE,
+      }),
+    ).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
   });
 
   it("speaks an absent entry as an absence, not as Whisparr declining", () => {
@@ -324,9 +311,14 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
       monitorMenu(view({ kind: "studio", refusal: "instanceHoldsNoSuchEntity" }), false, null)
         .reason,
     ).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
-    expect(controlNotice({ failed: false, refusal: "instanceHoldsNoSuchEntity", run: null })).toBe(
-      INSTANCE_HOLDS_NO_SUCH_ENTRY,
-    );
+    expect(
+      controlNotice({
+        failed: false,
+        refusal: "instanceHoldsNoSuchEntity",
+        run: null,
+        about: A_STUDIO_WITH_NO_SOURCE,
+      }),
+    ).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
   });
 
   it("reads a failure ahead of a refusal notice", () => {
@@ -336,7 +328,7 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
         const expected = failed ? ACTION_DID_NOT_REACH_WHISPARR : notice;
 
         expect(
-          controlNotice({ failed, refusal, run: null }),
+          controlNotice({ failed, refusal, run: null, about: A_STUDIO_WITH_NO_SOURCE }),
           `${String(failed)} ${String(refusal)}`,
         ).toBe(expected);
       }
@@ -346,26 +338,36 @@ describe("which refusal speaks beneath the control, and which speaks at it", () 
 
 describe("what the control says about a run the last action started", () => {
   it.each([
-    [{ state: "running" } as const, "Started. Its progress is in Cove's job list."],
+    [{ state: "running" } as const, "The job started. Follow it in Settings → Operations → Jobs."],
     [{ state: "completed", summary: "3 linked, 0 refused." } as const, "3 linked, 0 refused."],
-    [{ state: "completed", summary: null } as const, "Finished. Cove's job list has the result."],
+    [
+      { state: "completed", summary: null } as const,
+      "The job finished. The result is in Settings → Operations → Jobs.",
+    ],
     [
       { state: "stopped" } as const,
-      "The run stopped before it finished. Cove's job list says why.",
+      "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
     ],
   ])("states %o as its own line", (run, expected) => {
-    expect(controlNotice({ failed: false, refusal: "none", run })).toBe(expected);
+    expect(
+      controlNotice({ failed: false, refusal: "none", run, about: A_STUDIO_WITH_NO_SOURCE }),
+    ).toBe(expected);
   });
 
   it("lets a refusal and a failure speak ahead of the run", () => {
     const run = { state: "running" } as const;
 
-    expect(controlNotice({ failed: true, refusal: "none", run })).toBe(
-      ACTION_DID_NOT_REACH_WHISPARR,
-    );
-    expect(controlNotice({ failed: false, refusal: "instanceRefused", run })).toBe(
-      EXPECTED_NOTICE.instanceRefused,
-    );
+    expect(
+      controlNotice({ failed: true, refusal: "none", run, about: A_STUDIO_WITH_NO_SOURCE }),
+    ).toBe(ACTION_DID_NOT_REACH_WHISPARR);
+    expect(
+      controlNotice({
+        failed: false,
+        refusal: "instanceRefused",
+        run,
+        about: A_STUDIO_WITH_NO_SOURCE,
+      }),
+    ).toBe(EXPECTED_NOTICE.instanceRefused);
   });
 });
 
@@ -385,7 +387,7 @@ describe("an action already on its way", () => {
 });
 
 describe("a setup check that fails", () => {
-  const SETUP_FAILED = "Whisparr Sync is not set up.";
+  const SETUP_FAILED = "Whisparr Sync setup is not finished.";
 
   // The server refuses every verb until the setup passes, and a wait clears on its own, so the setup
   // reason is the one each row states.
@@ -546,48 +548,5 @@ describe("no count reaches this layer", () => {
     for (const text of menu.items.map((item) => item.label)) {
       expect(/\d/.test(text), text).toBe(false);
     }
-  });
-});
-
-describe("why the control cannot be pressed", () => {
-  const offered: MonitorMenu = { available: true, reason: null, items: [] };
-  const withheld: MonitorMenu = {
-    available: false,
-    reason: "No instance is connected.",
-    items: [],
-  };
-
-  it("states the read failed, whatever the menu says", () => {
-    for (const menu of [null, offered, withheld]) {
-      expect(controlUnavailability({ status: "failed", outage: false }, menu)).toBe(
-        MONITORING_COULD_NOT_BE_READ,
-      );
-    }
-  });
-
-  // Dimmed while the read runs, and nothing stated: there is no fact yet to state, and the reader
-  // would hear a reason that the next moment withdraws.
-  it("names nothing while the read is still running", () => {
-    for (const menu of [null, offered, withheld]) {
-      expect(controlUnavailability({ status: "reading", outage: false }, menu)).toBeNull();
-    }
-  });
-
-  it("names nothing before the read answered, because no menu withholds anything yet", () => {
-    expect(controlUnavailability({ status: "content", outage: false }, null)).toBeNull();
-  });
-
-  it("passes the menu's own reason on where the menu withholds itself", () => {
-    expect(controlUnavailability({ status: "content", outage: false }, withheld)).toBe(
-      withheld.reason,
-    );
-    expect(controlUnavailability({ status: "content", outage: false }, offered)).toBeNull();
-  });
-
-  // A dimmed control with nothing to hear is the one state this rule exists to prevent.
-  it("falls back to the read sentence where the menu withholds itself and names no reason", () => {
-    expect(
-      controlUnavailability({ status: "content", outage: false }, { ...withheld, reason: null }),
-    ).toBe(MONITORING_COULD_NOT_BE_READ);
   });
 });

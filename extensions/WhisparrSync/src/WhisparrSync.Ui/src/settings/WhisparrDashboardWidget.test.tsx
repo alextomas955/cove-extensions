@@ -67,15 +67,10 @@ test.each([
 test("an instance not set up names the failed check and no queue", async () => {
   mount({ queueCount: null, lastImportAtUtc: null }, NOT_CONNECTED);
 
-  expect(await lines("No import has reached Cove yet.")).toEqual([
-    "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
-    "No import has reached Cove yet.",
+  expect(await lines("No import yet.")).toEqual([
+    "Whisparr Sync setup is not finished. The Whisparr connection check failed.",
+    "No import yet.",
   ]);
-  expect(
-    screen
-      .getByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
-      .getAttribute("href"),
-  ).toBe("/settings/whisparr-sync");
 });
 
 test("an instance whose webhook check failed still states the queue it read", async () => {
@@ -85,16 +80,16 @@ test("an instance whose webhook check failed still states the queue it read", as
   );
 
   expect(await lines("3 queue items.")).toEqual([
-    "Whisparr Sync is not set up. This check failed: Import webhook. Settings → Extensions → Whisparr Sync says what to change.",
+    "Whisparr Sync setup is not finished. The Import webhook check failed.",
     "3 queue items.",
-    "No import has reached Cove yet.",
+    "No import yet.",
   ]);
 });
 
 test("a failed read while the setup is incomplete adds no queue line", async () => {
   mount(() => jsonResponse({}, 500), NOT_CONNECTED);
 
-  await screen.findByText((text) => text.startsWith("Whisparr Sync is not set up."));
+  await screen.findByText((text) => text.startsWith("Whisparr Sync setup is not finished."));
   await act(() => Promise.resolve());
 
   expect(callsTo("GET", "activity")).toHaveLength(1);
@@ -108,7 +103,7 @@ test("a queue not read while Whisparr was unreachable is read again once the set
       { queueCount: null, lastImportAtUtc: null },
       setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
     );
-    await screen.findByText("No import has reached Cove yet.");
+    await screen.findByText("No import yet.");
 
     answerSetup(SETUP_READY);
     onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null });
@@ -128,9 +123,7 @@ test.each([
 ])("a queue that was not read is not shown as empty: %s", async (_, reply) => {
   mount(reply);
 
-  expect(
-    await screen.findByText("Cove can't read Whisparr's queue. Try again shortly."),
-  ).not.toBeNull();
+  expect(await screen.findByText("Cove could not read Whisparr's queue.")).not.toBeNull();
   expect(screen.queryByText("Queue is empty.")).toBeNull();
 });
 

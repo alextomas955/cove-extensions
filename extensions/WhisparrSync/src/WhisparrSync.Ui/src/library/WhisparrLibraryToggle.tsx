@@ -11,29 +11,12 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   HIDE_WHISPARR_STATUS,
   NO_PLACE_FOR_A_CARD_STATUS_HERE,
-  NO_WHISPARR_CONNECTED,
   SHOW_WHISPARR_STATUS,
-  THE_STATUS_READ_DID_NOT_COMPLETE,
-  WHISPARR_STATUS_COULD_NOT_BE_READ,
 } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
-import {
-  cardStatusRefusal,
-  registeredCardCount,
-  subscribeCardStatus,
-  type LibraryPageRefusal,
-} from "./cardStatusStore";
+import { cardStatusRefusal, registeredCardCount, subscribeCardStatus } from "./cardStatusStore";
+import { PAGE_REFUSAL_SENTENCES } from "./libraryTallyLogic";
 import { toggleLibraryStatus, useLibraryStatusOn } from "./libraryToggleStore";
-
-// The sentence each refusal states beside the control's name, or null where the page was answered.
-// Total by type, so a reason added to either vocabulary fails the build. Nothing connected is
-// settled before anything leaves Cove, so a sentence about reaching Whisparr is false for it.
-const REFUSAL_SENTENCES: Record<LibraryPageRefusal, string | null> = {
-  none: null,
-  noInstanceConnected: NO_WHISPARR_CONNECTED,
-  instanceUnreachable: WHISPARR_STATUS_COULD_NOT_BE_READ,
-  statusCouldNotBeRead: THE_STATUS_READ_DID_NOT_COMPLETE,
-};
 
 // A badge registers in its own effect and the coalescer folds the registrations one tick later, so
 // a count read as the control turns on is the count of badges that had not mounted yet.
@@ -75,7 +58,7 @@ export function WhisparrLibraryToggle({
   //
   // With no visible label the accessible name is the only name there is, so the name leads and the
   // reason follows it.
-  let pageReason = REFUSAL_SENTENCES[refusal];
+  let pageReason = PAGE_REFUSAL_SENTENCES[refusal];
   if (settled && registered === 0) {
     pageReason = !isLoading && totalCount > 0 ? NO_PLACE_FOR_A_CARD_STATUS_HERE : null;
   }

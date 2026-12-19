@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  whisparrSyncGetJobStatus,
   whisparrSyncGetMissingEntryOfferOptions,
   whisparrSyncGetMissingPage,
   whisparrSyncGetMissingPageOptions,
@@ -28,6 +29,7 @@ import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import { selectionRefusalSentence } from "../common/ui/selectionChoice";
 import {
   ARRIVAL_REREAD_MS,
   keepsRereading,
@@ -35,7 +37,7 @@ import {
 } from "./missingIngestLogic";
 import { runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
 import type { CardVerb } from "./missingCardLogic";
-import { selectionOutcomeIn } from "./missingSelectionLogic";
+import { runRefusalsOf, selectionOutcomeIn, type RunRefusals } from "./missingSelectionLogic";
 import { encodeFilters, type MissingView } from "./missingUrlLogic";
 import {
   createMissingStore,
@@ -95,7 +97,8 @@ export interface Missing {
   readonly markAll: (verb: MarkAllVerb) => void;
 
   /**
-   * Reads which ways the connected instance can be asked to add the entity.
+   * Reads which ways the connected instance can be asked to add the entity, and clears what the
+   * last add answered so its refusal does not stand beside the panel.
    *
    * Called when the panel opens rather than on mount, so a reader who never opens it costs no
    * request.
@@ -294,14 +297,16 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // The run marks scenes one at a time, so the pills it changes are read again once it has
     // stopped rather than painted from what was asked for. Until then the cards it covers say they
     // are being worked through.
-    void whenRunEnds(jobId).then(() => {
-      void invalidateEntity(entity);
-      store.runEnded(entity, jobId);
-    });
+    void whenRunEnds(jobId)
+      .then(() => refusalsOf(jobId))
+      .then((refusals) => {
+        void invalidateEntity(entity);
+        store.runEnded(entity, jobId, refusals);
+      });
   };
 
-  const bulkFailed = (entity: MissingEntity) => {
-    store.bulkSettled(entity, { kind: "refused", refusal: "notStarted" });
+  const bulkFailed = (entity: MissingEntity, error: unknown) => {
+    store.bulkSettled(entity, { kind: "refused", sentence: selectionRefusalSentence(error) });
   };
 
   const selection = useMutation({
@@ -329,7 +334,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     },
     onError: (error, { entity }) => {
       rereadSetup(error);
-      bulkFailed(entity);
+      bulkFailed(entity, error);
     },
   });
 
@@ -357,7 +362,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     },
     onError: (error, { entity }) => {
       rereadSetup(error);
-      bulkFailed(entity);
+      bulkFailed(entity, error);
     },
   });
 
@@ -416,11 +421,12 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   );
 
   const { refetch: refetchOffer } = offerQuery;
+  const { mutate: pressTrack, reset: resetTrack } = tracking;
   const readEntryOffer = useCallback(() => {
+    resetTrack();
     void refetchOffer();
-  }, [refetchOffer]);
+  }, [refetchOffer, resetTrack]);
 
-  const { mutate: pressTrack } = tracking;
   const trackEntity = useCallback(
     (mode: MissingEntryMode) => {
       pressTrack({ entity: { kind, coveId }, mode });
@@ -444,6 +450,17 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     trackEntity,
     track: trackOf(tracking),
   };
+}
+
+// The wait reports only that the run stopped, so its tally is read once more. A tally that cannot be
+// read states nothing: the run itself is reported in Cove's job list.
+async function refusalsOf(jobId: string): Promise<RunRefusals | null> {
+  try {
+    const { data } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true });
+    return runRefusalsOf(data);
+  } catch {
+    return null;
+  }
 }
 
 function entryOfferOf(query: {

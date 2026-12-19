@@ -9,7 +9,6 @@ import {
   CONNECT_TEST,
   CONNECT_TESTING,
   KEY_WILL_BE_REMOVED_ON_SAVE,
-  NEW_KEY_WILL_BE_SAVED,
 } from "./settingsCopy";
 import { testUnavailability, type TransientTest } from "./connectLogic";
 import { testsStoredConnection, type SettingsDraft } from "./settingsDraftLogic";
@@ -65,14 +64,9 @@ export function ConnectionControls({
   );
 }
 
-// What the next save would do to the key, which is a different statement from what is stored. Each
-// state is a distinct sentence, so nothing here is signalled by colour alone.
+// What the next save would do to the key, which is a different statement from what is stored.
 function KeyIntent({ draft }: Readonly<{ draft: SettingsDraft }>) {
-  if (draft.keyCleared) {
-    return <StatusText kind="warning">{KEY_WILL_BE_REMOVED_ON_SAVE}</StatusText>;
-  }
-  if (draft.apiKey !== "") {
-    return <StatusText kind="muted">{NEW_KEY_WILL_BE_SAVED}</StatusText>;
-  }
-  return null;
+  return draft.keyCleared ? (
+    <StatusText kind="warning">{KEY_WILL_BE_REMOVED_ON_SAVE}</StatusText>
+  ) : null;
 }

@@ -42,6 +42,11 @@ export interface UseSyncLibrary {
   readonly recountFailed: boolean;
   /** Whether a library sync is in flight, as the last read answered or as this page started it. */
   readonly syncRunning: boolean;
+  /**
+   * Whether the run this page started stopped with a status other than completed. A status read
+   * that failed is not counted: it says nothing about how the run ended.
+   */
+  readonly runFailed: boolean;
   /** The monitor choice as it stands, off on every load. */
   readonly monitorAlso: boolean;
   readonly chooseMonitorAlso: (checked: boolean) => void;
@@ -207,6 +212,11 @@ export function useSyncLibrary(): UseSyncLibrary {
     count,
     recountFailed,
     syncRunning: (read?.syncRunning ?? false) || (syncJob !== null && !syncStopped),
+    runFailed:
+      syncJob !== null &&
+      syncJobQuery.data !== undefined &&
+      runHasStopped(syncJobQuery.data.status) &&
+      syncJobQuery.data.status !== "completed",
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
     starting,

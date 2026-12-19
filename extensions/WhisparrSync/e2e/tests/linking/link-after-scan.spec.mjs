@@ -63,7 +63,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   expect(scan.status, `the scan was refused: ${scan.text}`).toBeLessThan(300);
 
   const unidentified =
-    "Files whose scene carries no identifier in the metadata source Whisparr uses were not handed to Whisparr.";
+    "Some files were not linked: their video has no ID from the metadata source your Whisparr uses.";
   expect(await linkJobSummaries(api, 1, "the job the scan starts")).toEqual([unidentified]);
   expect(await ownedFileRows(instance, entry.id)).toEqual([]);
 
@@ -82,7 +82,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
 
   expect(await linkJobSummaries(api, 2, "the job the identified scene starts")).toEqual([
     unidentified,
-    "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+    "1 folder created, 1 file linked, 1 imported by Whisparr.",
   ]);
   const { settled, value, note } = await fileRowsAfter(instance, entry.id);
   expect(settled, `Whisparr reports no file for the scene; last read: ${note}`).toBe(true);

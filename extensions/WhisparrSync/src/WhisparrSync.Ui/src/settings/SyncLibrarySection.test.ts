@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createElement } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
@@ -17,7 +17,7 @@ import {
   type SyncPreviewView,
   type WhisparrSyncSettingsView,
 } from "../wire";
-import { ACTION_REFRESH, RUN_WAS_NOT_STARTED } from "../common/ui/copy";
+import { RUN_WAS_NOT_STARTED, SETUP_COULD_NOT_BE_READ } from "../common/ui/copy";
 import {
   minutesAgo,
   SYNC_ALREADY_IN_WHISPARR,
@@ -27,11 +27,13 @@ import {
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NEEDS_A_COUNT_FIRST,
+  SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_LEFT_TO_SYNC,
   SYNC_COUNT,
+  SYNC_COUNT_AGAIN,
   SYNC_COUNTING,
-  SYNC_COUNTS_AGAIN_WHEN_IT_ENDS,
   SYNC_COUNT_DID_NOT_FINISH,
+  SYNC_DID_NOT_FINISH,
   SYNC_IS_COUNTING,
   SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
@@ -44,6 +46,7 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { SyncLibrarySection } = await import("./SyncLibrarySection");
 const { WhisparrSyncPage } = await import("./WhisparrSyncPage");
+const { useSyncLibrary } = await import("./useSyncLibrary");
 
 const NOW = Date.parse("2026-09-10T12:00:00Z");
 
@@ -73,7 +76,7 @@ const COUNTS: SyncPreviewView = {
 // Copied from the page, so a sentence composed with the wrong source reads differently here.
 const SKIPPED_LABEL = "Skipped, no StashDB ID";
 const SKIPPED_REASON =
-  "Whisparr finds scenes only by their StashDB ID, so Cove skips videos with no StashDB Remote ID. Use Cove's Tagger to match more videos to StashDB, then count again.";
+  "Whisparr finds scenes only by StashDB ID. Match these videos to StashDB with Cove's Tagger, then count again.";
 
 const NO_COUNTS: SyncPreviewRead = {
   view: null,
@@ -93,6 +96,7 @@ function section(overrides: {
   setupReason?: string | null;
   connectionReason?: string | null;
   syncRunning?: boolean;
+  runFailed?: boolean;
   lastSyncedAt?: string | null;
   starting?: boolean;
   refused?: boolean;
@@ -110,6 +114,7 @@ function section(overrides: {
     setupReason: overrides.setupReason ?? null,
     connectionReason: overrides.connectionReason ?? null,
     syncRunning: overrides.syncRunning ?? false,
+    runFailed: overrides.runFailed ?? false,
     lastSyncedAt: overrides.lastSyncedAt ?? null,
     starting: overrides.starting ?? false,
     refused: overrides.refused ?? false,
@@ -171,7 +176,7 @@ function startsWith(prefix: string): (name: string) => boolean {
 
 function countButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", {
-    name: (name) => name.startsWith(SYNC_COUNT) || name.startsWith(ACTION_REFRESH),
+    name: (name) => name.startsWith(SYNC_COUNT) || name.startsWith(SYNC_COUNT_AGAIN),
   });
 }
 
@@ -226,6 +231,13 @@ describe("the preview's four slots", () => {
     expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
   });
 
+  test("with nothing skipped only the count's age is stated", () => {
+    render(section({ counts: { ...COUNTS, skipped: 0 }, preview: CONTENT }));
+
+    expect(screen.getByText(`Counted ${minutesAgo(30)}.`)).toBeDefined();
+    expect(screen.queryByText(SKIPPED_REASON, { exact: false })).toBeNull();
+  });
+
   test("what Whisparr holds with no file is stated under what it holds", () => {
     render(
       section({
@@ -251,10 +263,11 @@ describe("the preview's four slots", () => {
     expect(figures()).toEqual(HELD_FIGURES);
   });
 
-  test("while a run is in flight with no counts held, the region says when they come back", () => {
+  test("while a run is in flight with no counts held, the region says a sync is running", () => {
     render(section({ syncRunning: true }));
 
-    expect(screen.getByText(SYNC_COUNTS_AGAIN_WHEN_IT_ENDS)).toBeDefined();
+    // Once in the region, and once as the reason the count control states.
+    expect(screen.getAllByText(SYNC_ALREADY_RUNNING)).toHaveLength(2);
     expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
   });
 });
@@ -266,7 +279,7 @@ describe("the count control", () => {
     unmount();
 
     render(section({ counts: COUNTS, preview: { status: "content", outage: false } }));
-    expect(countButton().textContent).toContain(ACTION_REFRESH);
+    expect(countButton().textContent).toContain(SYNC_COUNT_AGAIN);
   });
 
   test("while a count is in flight it cannot be pressed and its name carries the reason", () => {
@@ -275,8 +288,8 @@ describe("the count control", () => {
     const control = countButton();
     expect(control.disabled).toBe(true);
     expect(control.textContent).toContain(SYNC_IS_COUNTING);
-    // Two: the one the reading slot draws, and the one beside the control it cannot be pressed on.
-    expect(spinners()).toHaveLength(2);
+    // One, in the reading slot. A second beside the control would mark the same wait twice.
+    expect(spinners()).toHaveLength(1);
   });
 
   test("after a failed count it is pressable again, and the failure is not on it", async () => {
@@ -299,7 +312,7 @@ describe("the skipped figure", () => {
     render(section({ counts: COUNTS, preview: CONTENT }));
 
     const link = screen.getByRole<HTMLAnchorElement>("link", {
-      name: "Show the 1,648 skipped videos in Cove",
+      name: "Show these videos",
     });
     const target = new URL(link.getAttribute("href") ?? "", "https://cove.invalid");
     expect(target.pathname).toBe("/videos");
@@ -327,8 +340,8 @@ describe("the count control and the connection", () => {
       setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
     );
 
-    expect(screen.getByRole("heading", { name: "3 steps left" })).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Sync your library to Whisparr" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Set up Whisparr Sync" })).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Library sync" })).toBeNull();
   });
 
   test("while a later setup step is outstanding the page offers the count, and no sync", async () => {
@@ -341,6 +354,13 @@ describe("the count control and the connection", () => {
     expect(screen.getByText("You can sync when setup is done.")).toBeDefined();
     expect(screen.queryByRole("switch", { name: SYNC_ALSO_MONITOR })).toBeNull();
     expect(screen.queryByRole("button", { name: startsWith(SYNC_LIBRARY) })).toBeNull();
+  });
+
+  test("while the setup could not be read the card says so, not that setup is unfinished", () => {
+    render(section({ counts: COUNTS, preview: CONTENT, setupReason: SETUP_COULD_NOT_BE_READ }));
+
+    expect(screen.getByText(SETUP_COULD_NOT_BE_READ)).toBeDefined();
+    expect(screen.queryByText("You can sync when setup is done.")).toBeNull();
   });
 
   test("while a library sync runs it cannot be pressed, and says so", () => {
@@ -478,6 +498,7 @@ const EVERY_SYNC_REASON = [
   SYNC_IS_COUNTING,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
+  SYNC_NOTHING_IDENTIFIED,
 ];
 
 function reasonsStated(): string[] {
@@ -553,6 +574,20 @@ describe("the sync control states one reason at a time", () => {
     expect(syncButton().disabled).toBe(true);
   });
 
+  test("a count that identified no scene offers no monitor choice, and says there is nothing", () => {
+    render(
+      section({
+        counts: { ...COUNTS, notYetThere: 0, alreadyThere: 0 },
+        preview: CONTENT,
+        monitorAlso: true,
+      }),
+    );
+
+    expect(screen.queryByRole("switch", { name: SYNC_ALSO_MONITOR })).toBeNull();
+    expect(reasonsStated()).toEqual([SYNC_NOTHING_IDENTIFIED]);
+    expect(syncButton().disabled).toBe(true);
+  });
+
   test("a refused enqueue leaves it pressable, with the refusal beneath it", () => {
     render(section({ counts: COUNTS, preview: CONTENT, refused: true }));
 
@@ -581,8 +616,8 @@ describe("the confirmation in front of the run", () => {
     expect(opened.textContent).toContain(
       "Adds 5,898 new scenes to Whisparr and links your files to them",
     );
-    expect(opened.textContent).toContain("skipping 1,648 it can't identify");
-    expect(opened.textContent).toContain("downloads nothing.");
+    expect(opened.textContent).toContain("skipping 1,648 with no StashDB ID");
+    expect(opened.textContent).toContain("Nothing is monitored or downloaded.");
     // Its confirm control carries the same words as the control that opened it.
     expect(within(opened).getByRole("button", { name: SYNC_LIBRARY })).toBeDefined();
 
@@ -619,7 +654,7 @@ describe("the confirmation in front of the run", () => {
 
     await userEvent.click(syncButton());
 
-    expect(confirmDialog().textContent).toContain("Each is marked monitored.");
+    expect(confirmDialog().textContent).toContain("Whisparr monitors each one.");
     expect(confirmDialog().textContent).toContain(SYNC_MONITORED_MAY_UPGRADE);
   });
 });
@@ -654,7 +689,7 @@ describe("the run the section enqueues", () => {
     onRoute("GET", PREVIEW, { ...NO_COUNTS, syncRunning: true });
     await confirmSync(userEvent.setup());
 
-    expect(await screen.findByText(SYNC_COUNTS_AGAIN_WHEN_IT_ENDS)).toBeDefined();
+    expect(await screen.findAllByText(SYNC_ALREADY_RUNNING)).not.toHaveLength(0);
     expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
 
@@ -694,6 +729,41 @@ describe("the run the section enqueues", () => {
     await waitFor(() => {
       expect(callsTo("GET", PREVIEW)).toHaveLength(3);
     });
+  });
+});
+
+describe("a run that did not finish", () => {
+  test("the card says so", () => {
+    render(section({ counts: COUNTS, preview: CONTENT, runFailed: true }));
+
+    expect(screen.getByText(SYNC_DID_NOT_FINISH)).toBeDefined();
+  });
+
+  async function runEndingIn(status: "completed" | "failed" | "cancelled"): Promise<boolean> {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    onRoute("POST", RUN, { jobId: "run-3", refusal: "none" } satisfies SyncEnqueued);
+    onRoute("GET", "job-status/run-3", { id: "run-3", status });
+    const hook = renderHook(() => useSyncLibrary(), {
+      wrapper: ({ children }) => withQueryClient(children),
+    });
+    act(() => {
+      hook.result.current.sync();
+    });
+    await waitFor(() => {
+      expect(callsTo("GET", "job-status/run-3")).toHaveLength(1);
+      expect(hook.result.current.syncRunning).toBe(false);
+    });
+    return hook.result.current.runFailed;
+  }
+
+  test("is a run that stopped failed or cancelled, and not one that completed", async () => {
+    expect(await runEndingIn("failed")).toBe(true);
+    cleanup();
+    resetHost();
+    expect(await runEndingIn("cancelled")).toBe(true);
+    cleanup();
+    resetHost();
+    expect(await runEndingIn("completed")).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@
 // The overlay is mounted imperatively into the document rather than returned as a value, so a DOM
 // and the real mounter are both needed.
 import { test, expect, vi, afterEach, beforeEach } from "vitest";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -412,11 +412,99 @@ test("a failed setup check is stated, and nothing is offered", async () => {
 
   const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
   expect(link.parentElement?.textContent).toBe(
-    "Whisparr Sync is not set up. This check failed: Whisparr connection. Settings → Extensions → Whisparr Sync says what to change.",
+    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   );
   expect(labels()).toEqual([BULK_CLOSE]);
   await choose(BULK_CLOSE);
 
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(posts()).toEqual([]);
+});
+
+function jobEnded(over: Record<string, unknown>) {
+  return {
+    id: "job-1",
+    status: "completed",
+    progress: 1,
+    subTask: null,
+    error: null,
+    summary: null,
+    entitiesTotal: 2,
+    entitiesApplied: 2,
+    entitiesRefused: 0,
+    entitiesPassedOver: 0,
+    ...over,
+  };
+}
+
+// The status is read once by the wait for the run and once more for its result.
+async function runEnded(): Promise<void> {
+  await waitFor(
+    () => {
+      expect(callsTo("GET", "job-status/job-1").length).toBeGreaterThanOrEqual(2);
+    },
+    { timeout: 3000 },
+  );
+}
+
+async function monitorTwoStudios(): Promise<void> {
+  answerSetup(SETUP_READY);
+  const { running } = await open("studios", [7, 8]);
+  await choose(MENU_UNMONITOR);
+  await expect(running).resolves.toEqual({});
+}
+
+test.each([
+  [
+    "passed over",
+    jobEnded({
+      entitiesApplied: 1,
+      entitiesPassedOver: 1,
+      summary: "1 studio unmonitored, 1 skipped.",
+    }),
+    "1 studio unmonitored, 1 skipped.",
+  ],
+  [
+    "stopped short",
+    jobEnded({ status: "failed" }),
+    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+  ],
+])(
+  "a run that left part of the selection %s states its result over the selection",
+  async (_named, status, line) => {
+    onRoute("GET", "job-status/job-1", status);
+
+    await monitorTwoStudios();
+
+    const menu = await screen.findByRole(
+      "menu",
+      { name: selectionMenuHeader(2) },
+      { timeout: 3000 },
+    );
+    expect(menu.textContent).toContain(line);
+    await choose(BULK_CLOSE);
+  },
+);
+
+test("a run every selected entity took states nothing once it ends", async () => {
+  onRoute("GET", "job-status/job-1", jobEnded({}));
+
+  await monitorTwoStudios();
+  await runEnded();
+
+  expect(document.body.textContent).toBe("");
+});
+
+test("a run that ends after the reader moved to another page states nothing there", async () => {
+  onRoute("GET", "job-status/job-1", jobEnded({ entitiesApplied: 1, entitiesRefused: 1 }));
+  const start = window.location.href;
+
+  await monitorTwoStudios();
+  window.history.pushState(null, "", "/studios?page=2");
+  try {
+    await runEnded();
+    expect(document.body.textContent).toBe("");
+  } finally {
+    window.history.pushState(null, "", start);
+  }
 });

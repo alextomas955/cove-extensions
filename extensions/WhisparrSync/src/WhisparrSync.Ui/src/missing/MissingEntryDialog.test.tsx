@@ -20,7 +20,12 @@ function open(
   modes: MissingEntryMode[] = EVERY_MODE,
 ) {
   render(
-    <MissingEntryDialog kind={kind} choice={missingEntryChoice({ modes })} onChoose={chosen} />,
+    <MissingEntryDialog
+      kind={kind}
+      choice={missingEntryChoice({ modes })}
+      anchor={new DOMRect(40, 600, 160, 32)}
+      onChoose={chosen}
+    />,
   );
 }
 
@@ -28,10 +33,10 @@ test("offers one row per mode the instance named, and a way out", () => {
   open(() => undefined);
 
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
-    "Add without monitoringWhisparr will then list every scene it knows of. " +
-      "Nothing is monitored or downloaded until you say so.",
-    "Monitor new releasesWhisparr excludes every scene released before now. " +
-      "Choosing Monitor all scenes later does not bring them back.",
+    "Add without monitoringWhisparr lists every scene it knows of. " +
+      "Nothing is monitored or downloaded.",
+    "Monitor new releasesWhisparr excludes older scenes. " +
+      "Monitor all scenes does not bring them back.",
     "Monitor all scenes",
     "Cancel",
   ]);
@@ -64,13 +69,15 @@ test.each([
     expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
     const confirmation = screen.getByRole("dialog", { name: "Monitor all scenes" });
     expect(confirmation.textContent).toContain(
-      "Whisparr monitors every scene it lists that you do not own, and adds older scenes it has not excluded.",
+      "Whisparr monitors every scene it lists that you do not own, including older ones.",
     );
     expect(confirmation.textContent).toContain(
-      "Older scenes rarely appear in your indexers' RSS feeds, so use Search all monitored to look for them.",
+      "Older scenes rarely reach RSS feeds, so use Search all monitored to fetch them.",
     );
     expect(
-      confirmation.textContent.includes("Choosing Monitor new releases later does not undo this"),
+      confirmation.textContent.includes(
+        "Switching to Monitor new releases later does not undo this",
+      ),
     ).toBe(namesTheScope);
 
     await user.click(within(confirmation).getByRole("button", { name: "Monitor all scenes" }));
