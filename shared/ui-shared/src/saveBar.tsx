@@ -51,7 +51,7 @@ export function SaveBar({
       {/* py-3.5 is host-absent (Cove's own UI never uses it, so its prebuilt bundle omits it);
           inline the 0.875rem padding instead of shipping CSS. */}
       <div
-        className="pointer-events-auto flex w-full max-w-3xl items-center gap-4 rounded-2xl border border-border bg-card px-5 shadow-lg"
+        className="pointer-events-auto flex w-full max-w-3xl flex-wrap items-center gap-4 rounded-2xl border border-border bg-card px-5 shadow-lg"
         style={{ paddingTop: "0.875rem", paddingBottom: "0.875rem" }}
         aria-busy={saving}
       >
@@ -64,7 +64,9 @@ export function SaveBar({
           }`}
           style={failure !== null ? { backgroundColor: "var(--color-red-400)" } : undefined}
         />
-        <div className="min-w-0 flex-1">
+        {/* The minimum width is what makes the controls wrap below the sentence on a narrow screen:
+            with no minimum, a flex-1 item counts as zero width and the row never wraps. */}
+        <div className="min-w-56 flex-1">
           {failure !== null ? (
             <StatusText kind="error">{failure}</StatusText>
           ) : landed !== null ? (
@@ -73,15 +75,17 @@ export function SaveBar({
             summary
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <Button variant="ghost" onClick={onDiscard} disabled={saving}>
-            Discard
-          </Button>
-          <Button onClick={onSave} disabled={!canSave || saving}>
-            {saving ? <Spinner /> : null}
-            {saveLabel}
-          </Button>
-        </div>
+        {landed !== null ? null : (
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            <Button variant="ghost" onClick={onDiscard} disabled={saving}>
+              Discard
+            </Button>
+            <Button onClick={onSave} disabled={!canSave || saving}>
+              {saving ? <Spinner /> : null}
+              {saveLabel}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
