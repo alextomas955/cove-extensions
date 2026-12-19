@@ -18,13 +18,13 @@ Installing this release adds a **Whisparr Sync** tab under Settings → Extensio
   See [Setup check](./whisparr-sync/settings#setup-check).
 - **Connect to your Whisparr instance.** Enter its address and API key, then select **Connect**.
   Cove tests the pair before it stores it, and refuses an instance that is not Whisparr v5.
-- **Register the import webhook.** One click writes Cove's callback into the connected instance, or
-  you can copy the address and paste it into Whisparr yourself. The page says whether the
-  callback is registered, and whether anything has arrived through it.
-- **Take in what Whisparr imports.** A delivery through that callback is matched against your Cove
+- **Register the import webhook.** One click writes Cove's webhook into the connected instance, or
+  you can copy the webhook URL and paste it into Whisparr yourself. The page says whether the
+  webhook is registered, and whether anything has arrived through it.
+- **Import the files Whisparr downloads.** A delivery through that webhook is matched against your Cove
   library folders and the file is brought into your library. The tab lists each file Cove did not
-  take in, with the reason. Most have a **Try again** button.
-- **Sync your library to Whisparr.** A sync adds the scenes you already have to Whisparr and links
+  import, with the reason. Most have a **Try again** button.
+- **Sync library to Whisparr.** A sync adds the scenes you already have to Whisparr and links
   your files to them. Cove can also link new files after each of its library scans. See
   [Link the files you already own](./whisparr-sync/linking).
 
@@ -32,10 +32,10 @@ It also adds a Whisparr button to studio and performer pages, and one to those l
 
 - **Monitor a studio or a performer from its own page**, in one click, at either of two scopes.
   Monitoring itself asks Whisparr to search for nothing. The wider scope asks you to confirm first,
-  because Whisparr then adds and wants the back catalogue.
-- **Register the scenes Cove holds that Whisparr does not**, from that same menu. Nothing is
-  downloaded, and a scene Whisparr already holds is left alone.
-- **Ask Whisparr to link the files you already own into place**, from that same menu. It also runs
+  because Whisparr then adds and wants the back catalog.
+- **Add the scenes Cove has that Whisparr does not**, from that same menu, with **Add my scenes**.
+  Nothing is downloaded, and a scene already in Whisparr is left alone.
+- **Link the files you already own into place**, from that same menu, with **Link my files**. It also runs
   by itself when you turn monitoring on. Cove gives each file a second name in a folder it keeps
   for that entry inside your own library folders, so nothing is copied and none of your files move.
   Read [Link the files you already own](./whisparr-sync/linking) for what appears in those folders, what
@@ -44,13 +44,13 @@ It also adds a Whisparr button to studio and performer pages, and one to those l
   this menu that downloads.
 - **Unmonitor from the same menu.** It stops Whisparr wanting new scenes and retracts nothing that
   is already wanted.
-- **Do the same for a whole selection**, as one background job that reports in Cove's job list.
+- **Do the same for a whole selection**, as one background job that reports in **Settings → Operations → Jobs**.
 
 It also adds a **Missing** tab to studio and performer pages:
 
 - **Browse the scenes your Whisparr lists for the studio or performer and your library does not
   hold**, with a status pill on each scene saying whether it is wanted.
-- **Search, sort, filter and page through that catalogue**, and share the link you end up with.
+- **Search, sort, filter and page through that catalog**, and share the link you end up with.
 - **Mark one scene, a selection or the whole list wanted**, downloading nothing.
 - **Ask Whisparr to search for one scene or a selection of scenes**, the only actions on that tab
   that download.
@@ -69,7 +69,7 @@ Whisparr. Each scene card on the Missing tab has the same link.
 It also adds a button to the videos, studios and performers list toolbars:
 
 - **See what Whisparr holds for every card on the page**, as one small badge per card reading
-  Monitored, Unmonitored, Not added or Excluded. Your browser remembers whether the badges are on,
+  Monitored, Unmonitored, Not added, Excluded or Unknown. Your browser remembers whether the badges are on,
   and turning them on changes nothing in either system. Each card costs one request to your
   instance, so a full page takes a moment. Read [Show Whisparr status on library
   cards](./whisparr-sync/library-status) for where the badges cannot appear and what they deliberately leave
@@ -81,7 +81,7 @@ It also offers a **Whisparr** widget for Cove's home dashboard:
   when the last import arrived. See [Whisparr on your dashboard](./whisparr-sync/settings#whisparr-on-your-dashboard).
 
 Read [Monitor a studio or a performer](./whisparr-sync/monitoring) before the first time you press it: the
-wider scope makes Whisparr add and want the back catalogue, and narrowing the scope again does not
+wider scope makes Whisparr add and want the back catalog, and narrowing the scope again does not
 undo it.
 
 For every setting on the tab, see the [Settings reference](./whisparr-sync/settings).
@@ -99,7 +99,7 @@ For every setting on the tab, see the [Settings reference](./whisparr-sync/setti
 - **Your Whisparr API key stays on the server.** Cove holds it in a table this extension owns and
   never sends it to your browser. Once stored, the settings page tells you a key is set and nothing
   more; to change it, type a new one, and to remove it, use **Clear stored key**.
-- **One endpoint answers an anonymous caller, and only one.** The import callback at
+- **One endpoint answers an anonymous caller, and only one.** The import webhook at
   `/api/extensions/com.alextomas955.whisparrsync/callback` has to answer Whisparr, which is another
   application rather than a Cove user, so it is not behind a Cove permission. It is authenticated
   instead by a secret Cove mints and keeps server-side, and a delivery that does not present that
