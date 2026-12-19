@@ -50,7 +50,7 @@ public sealed class SceneLinkRouteTests
 
         var line = await RunAsync(host, coveId);
 
-        Assert.Equal("1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.", line);
+        Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr.", line);
         var moved = Assert.Single(Calls(host, nameof(IWhisparrClient.MoveEntityFolderAsync)));
         Assert.Equal(31, moved.EntityId);
         Assert.Equal(FolderOf(SceneId), moved.EntityFolder);
@@ -89,7 +89,7 @@ public sealed class SceneLinkRouteTests
         var line = await RunAsync(host, coveId);
 
         Assert.Equal(
-            "Some files were not handed to Whisparr: it holds no entry for the scenes they belong to.",
+            "Some files were not linked: Whisparr has no entry for their scenes.",
             line);
         Assert.Empty(host.TreeLinks.Links);
         Assert.DoesNotContain(

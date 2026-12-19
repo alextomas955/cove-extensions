@@ -54,14 +54,18 @@ public static class AddAllMissingJob
 
         if (run.Outcome == AddAllMissingRunOutcome.NothingToRegister)
         {
-            return "No scene here carries an identifier this Whisparr names entities by.";
+            return "No video here has an ID from the metadata source your Whisparr uses.";
         }
 
         var ending = run.Outcome == AddAllMissingRunOutcome.Cancelled ? ", then stopped" : string.Empty;
-
-        return string.Create(
+        var scenes = run.Registered == 1 ? "scene" : "scenes";
+        var counts = string.Create(
             CultureInfo.InvariantCulture,
-            $"{run.Registered} registered, {run.AlreadyHeld} already held, {run.Refused} refused{ending}.");
+            $"{run.Registered} {scenes} added to Whisparr, {run.AlreadyHeld} already there{ending}.");
+
+        return run.Refused == 0
+            ? counts
+            : counts + string.Create(CultureInfo.InvariantCulture, $" Whisparr refused {run.Refused}.");
     }
 
     private static AddAllMissingRun Untaken { get; } =

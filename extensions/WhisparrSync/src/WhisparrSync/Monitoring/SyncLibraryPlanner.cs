@@ -275,7 +275,7 @@ internal static class SyncLibraryPlanner
     internal static string LineFor(int offered, int total)
         => string.Create(CultureInfo.InvariantCulture, $"Scene {offered:N0} of {total:N0}");
 
-    // Counts, not a list of scenes. Registered, already held and refused are stated apart as
+    // Counts, not a list of scenes. Added, already in Whisparr and refused are stated apart as
     // different facts. Monitoring is named only where it was asked for, so a run with the choice
     // off says nothing about a flag it never set.
     internal static string SummaryOf(SyncLibraryRun run, bool monitoring)
@@ -284,7 +284,7 @@ internal static class SyncLibraryPlanner
 
         if (run.Outcome == SyncLibraryRunOutcome.NothingToRegister)
         {
-            return "No scene in the library carries an identifier this Whisparr names scenes by.";
+            return "No video in your library has an ID from the metadata source your Whisparr uses.";
         }
 
         var ending = run.Outcome == SyncLibraryRunOutcome.Cancelled ? ", then stopped" : string.Empty;
@@ -292,7 +292,7 @@ internal static class SyncLibraryPlanner
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{run.Registered:N0} {registered} registered, {run.AlreadyHeld:N0} already in "
+            $"{run.Registered:N0} {registered} added, {run.AlreadyHeld:N0} already in "
                 + $"Whisparr{Relocated(run)}, {run.Refused:N0} refused"
                 + $"{Monitoring(run, monitoring)}{ending}.");
     }

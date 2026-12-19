@@ -158,7 +158,7 @@ public sealed class SceneBatchJobTests
 
         // The whole line rather than a substring of it. A count's own digits can spell an id, so a
         // substring check cannot establish that no id is in the line, while an equality can.
-        Assert.Equal("1 applied, 0 already so, 0 refused.", progress.Summaries[^1]);
+        Assert.Equal("1 changed, 0 already done, 0 not changed.", progress.Summaries[^1]);
         Assert.DoesNotContain(SceneId, ReportedIn(progress), StringComparison.Ordinal);
     }
 
@@ -178,8 +178,8 @@ public sealed class SceneBatchJobTests
         await EnqueueAsync(host, "search", coveId);
         await host.Jobs.RunLastAsync(progress, TestCt);
 
-        Assert.Contains("0 applied", ReportedIn(progress), StringComparison.Ordinal);
-        Assert.Contains("1 refused", ReportedIn(progress), StringComparison.Ordinal);
+        Assert.Contains("0 changed", ReportedIn(progress), StringComparison.Ordinal);
+        Assert.Contains("1 not changed", ReportedIn(progress), StringComparison.Ordinal);
         Assert.Empty(host.Client.Acting);
         Assert.Equal(
             [
@@ -223,7 +223,7 @@ public sealed class SceneBatchJobTests
     // A scene the list already names is already in the state asked for, so no second exclusion is
     // sent for it and it is counted apart from an applied one.
     [Fact]
-    public async Task ExcludingSendsOnlyTheUnlistedSceneAndCountsAListedOneAsAlreadySo()
+    public async Task ExcludingSendsOnlyTheUnlistedSceneAndCountsAListedOneAsAlreadyDone()
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
@@ -240,7 +240,7 @@ public sealed class SceneBatchJobTests
         var sent = Assert.Single(host.Client.Acting);
         Assert.Equal(nameof(IWhisparrClient.AddSceneExclusionAsync), sent.Verb);
         Assert.Equal(HiddenSceneId, sent.ForeignId);
-        Assert.Equal("1 applied, 1 already so, 0 refused.", progress.Summaries[^1]);
+        Assert.Equal("1 changed, 1 already done, 0 not changed.", progress.Summaries[^1]);
         Assert.Equal(
             new ReportedUnit(
                 excluded.ToString(CultureInfo.InvariantCulture),
@@ -255,7 +255,7 @@ public sealed class SceneBatchJobTests
     // The removing route names the exclusion row's own identifier, not the scene's. A scene the list
     // does not name is already in the state asked for, so it is counted apart from a refusal.
     [Fact]
-    public async Task RemovingExclusionsTakesEachListedSceneOffByItsRowAndCountsAnUnlistedOneAsAlreadySo()
+    public async Task RemovingExclusionsTakesEachListedSceneOffByItsRowAndCountsAnUnlistedOneAsAlreadyDone()
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
@@ -272,7 +272,7 @@ public sealed class SceneBatchJobTests
         var sent = Assert.Single(host.Client.Acting);
         Assert.Equal(nameof(IWhisparrClient.RemoveSceneExclusionAsync), sent.Verb);
         Assert.Equal(57, sent.EntityId);
-        Assert.Equal("1 applied, 1 already so, 0 refused.", progress.Summaries[^1]);
+        Assert.Equal("1 changed, 1 already done, 0 not changed.", progress.Summaries[^1]);
         Assert.Equal(
             new ReportedUnit(
                 notExcluded.ToString(CultureInfo.InvariantCulture),
@@ -319,7 +319,7 @@ public sealed class SceneBatchJobTests
             host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
         Assert.Equal(SceneId, added.ForeignId);
         Assert.False(added.Monitored);
-        Assert.Equal("1 applied, 0 already so, 1 refused.", progress.Summaries[^1]);
+        Assert.Equal("1 changed, 0 already done, 1 not changed.", progress.Summaries[^1]);
     }
 
     // Read is the permission that decides whether Cove hides the scene from the account.

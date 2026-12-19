@@ -79,7 +79,7 @@ public sealed partial class WhisparrSync
 
         var started = jobs.Enqueue(
             OwnJobTypePrefix + SyncPreviewJob.JobId,
-            $"[{Name}] Count what a library sync would offer",
+            $"[{Name}] Count what would sync",
             (progress, runCt) => RunSyncPreviewAsync(scopes, progress, runCt),
             exclusive: false);
 
@@ -146,7 +146,7 @@ public sealed partial class WhisparrSync
 
         var started = jobs.Enqueue(
             OwnJobTypePrefix + SyncLibraryJob.JobId,
-            $"[{Name}] Offer every identified entry to Whisparr",
+            $"[{Name}] Sync library to Whisparr",
             (progress, runCt) => RunSyncLibraryAsync(alsoMonitor, scopes, progress, runCt),
             exclusive: false);
         counts.Forget();

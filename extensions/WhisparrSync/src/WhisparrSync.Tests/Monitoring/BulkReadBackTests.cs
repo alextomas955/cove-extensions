@@ -30,7 +30,7 @@ public sealed class BulkReadBackTests
     private const string NotHeld = "";
 
     [Fact]
-    public async Task AnAcceptedAddWhoseReadBackReportsNotMonitoredIsNotSucceededAndIsCountedAsRefused()
+    public async Task AnAcceptedAddWhoseReadBackReportsNotMonitoredIsNotSucceededAndIsCountedAsFailed()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client
@@ -50,7 +50,7 @@ public sealed class BulkReadBackTests
         var unit = Assert.Single(progress.Units);
         Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
         Assert.Equal(nameof(MonitorRefusalKind.InstanceDidNotReportTheChange), unit.Message);
-        Assert.Equal("0 applied, 1 refused.", Assert.Single(progress.Summaries));
+        Assert.Equal("0 studios monitored, 1 failed.", Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class BulkReadBackTests
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
         Assert.StartsWith(
-            "1 applied, 0 refused.", Assert.Single(progress.Summaries), StringComparison.Ordinal);
+            "1 studio monitored.", Assert.Single(progress.Summaries), StringComparison.Ordinal);
     }
 
     // A failed read-back leaves the instance state unknown, which is not evidence the monitor took.
@@ -89,7 +89,7 @@ public sealed class BulkReadBackTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
-        Assert.Equal("0 applied, 1 refused.", Assert.Single(progress.Summaries));
+        Assert.Equal("0 studios monitored, 1 failed.", Assert.Single(progress.Summaries));
     }
 
     [Fact]

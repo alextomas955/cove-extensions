@@ -187,6 +187,6 @@ public sealed partial class WhisparrSync
 
     private static string WaitingForCatalogueSentence(WhisparrEntityKind kind)
         => kind == WhisparrEntityKind.Performer
-            ? "Waiting for Whisparr to finish reading this performer's catalogue."
-            : "Waiting for Whisparr to finish reading this studio's catalogue.";
+            ? "Waiting for Whisparr to finish reading this performer's scene list."
+            : "Waiting for Whisparr to finish reading this studio's scene list.";
 }

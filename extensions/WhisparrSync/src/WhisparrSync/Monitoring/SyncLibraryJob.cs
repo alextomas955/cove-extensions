@@ -68,7 +68,7 @@ public static class SyncLibraryJob
 
     // Its own sentence, not the planner's: a run that reached no instance is a different fact from
     // a library carrying no identifier.
-    internal const string NoInstanceLine = "No Whisparr is connected, so no scene was offered.";
+    internal const string NoInstanceLine = "Whisparr is not connected, so no scene was added.";
 
     // Runs as System: the job carries no principal, and Cove's filters answer an anonymous reader
     // zero rows and no error, so the library would read as empty. The identifier stream is a

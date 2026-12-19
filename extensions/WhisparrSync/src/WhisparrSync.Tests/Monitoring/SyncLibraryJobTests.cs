@@ -38,9 +38,9 @@ public sealed class SyncLibraryJobTests
     [Fact]
     public void ABuildRefusedEveryLinkSaysSoRatherThanReportingACleanPass()
         => Assert.Equal(
-            "1 given a folder of their own, 0 recorded by Whisparr, 0 refused. Some files were "
-                + "not linked: the filesystem gave Cove no second name for them, and the user "
-                + "Cove runs as has to be able to write a file to be given one.",
+            "1 folder created, 0 imported by Whisparr. Some files were "
+                + "not linked: Cove could not create a hard link to them. Give the account Cove "
+                + "runs as write access to those files.",
             ReflectOwnedJob.SummaryOf(
                 SyncLibraryJob.ReportedBuild(
                     new TreeBuild(
@@ -114,7 +114,7 @@ public sealed class SyncLibraryJobTests
             Assert.DoesNotContain(forbidden, reported.SubTask!, StringComparison.OrdinalIgnoreCase);
         }
 
-        Assert.Contains("scenes registered", reported.Summary!, StringComparison.Ordinal);
+        Assert.Contains("scenes added", reported.Summary!, StringComparison.Ordinal);
     }
 
     // The projection copies whatever the host holds, so nothing downstream filters the phrasing

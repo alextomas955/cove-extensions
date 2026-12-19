@@ -22,7 +22,7 @@ public sealed class BulkReflectOwnedTests
 
         Assert.Equal(seeded.Scenes, host.Client.SceneStatuses);
         Assert.Equal(
-            "3 applied, 0 refused. 3 given a folder of their own, 3 linked, 3 recorded by Whisparr, 0 refused.",
+            "3 studios monitored. 3 folders created, 3 files linked, 3 imported by Whisparr.",
             Assert.Single(progress.Summaries));
     }
 
@@ -47,9 +47,9 @@ public sealed class BulkReflectOwnedTests
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
             progress.Units.Select(unit => unit.Outcome));
         Assert.Equal(
-            "3 applied, 0 refused. No files were handed to Whisparr. Whisparr Sync is not set up. "
-                + "This check failed: Import webhook. Settings → Extensions → Whisparr Sync shows each check "
-                + "and what to change.",
+            "3 studios monitored. No files were linked. Whisparr Sync setup is not "
+                + "finished. The Import webhook check failed. Finish it in Settings → Extensions → "
+                + "Whisparr Sync.",
             Assert.Single(progress.Summaries));
     }
 
@@ -66,7 +66,7 @@ public sealed class BulkReflectOwnedTests
 
         Assert.Empty(host.Client.SceneStatuses);
         Assert.Equal(
-            "2 applied, 0 refused. No files were handed to Whisparr. " + ConnectionChangedException.Reason,
+            "2 studios monitored. No files were linked. " + ConnectionChangedException.Reason,
             Assert.Single(progress.Summaries));
     }
 
@@ -102,7 +102,7 @@ public sealed class BulkReflectOwnedTests
             verb => verb
                 is nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)
                 or nameof(IWhisparrClient.AttachOwnedFilesAsync));
-        Assert.Equal("2 applied, 0 refused.", Assert.Single(progress.Summaries));
+        Assert.Equal("2 studios unmonitored.", Assert.Single(progress.Summaries));
     }
 
     // Linking starts once every entity is monitored, so an entity waiting on its catalogue read
@@ -129,8 +129,8 @@ public sealed class BulkReflectOwnedTests
             kept.Units.Select(unit => unit.Outcome));
         Assert.Equal([seeded.Scenes[0]], host.Client.SceneStatuses);
         Assert.Equal(
-            "3 applied, 0 refused. 1 given a folder of their own, 1 linked, 1 recorded by Whisparr, "
-                + "0 refused, then stopped.",
+            "3 studios monitored. 1 folder created, 1 file linked, 1 imported by Whisparr, "
+                + "then stopped.",
             kept.Summaries[^1]);
     }
 
@@ -151,7 +151,7 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal(
             [JobUnitOutcome.Succeeded, null], kept.Units.Select(unit => unit.Outcome));
         Assert.Empty(host.Client.SceneStatuses);
-        Assert.Equal("1 applied, 0 refused, then stopped.", Assert.Single(kept.Summaries));
+        Assert.Equal("1 studio monitored, then stopped.", Assert.Single(kept.Summaries));
     }
 
     private static async Task<MonitorHost> LinkingHost()

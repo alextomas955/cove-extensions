@@ -89,7 +89,7 @@ public sealed class ReflectOwnedNeverTransfersTests
 
         Assert.Empty(Commands(host));
         Assert.Equal(
-            "1 given a folder of their own, 2 linked, 0 recorded by Whisparr, 0 refused.",
+            "1 folder created, 2 files linked, 0 imported by Whisparr.",
             progress.Summaries[^1]);
     }
 

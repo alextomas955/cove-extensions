@@ -90,7 +90,7 @@ public sealed partial class WhisparrSync
 
         return jobs.Enqueue(
             OwnJobTypePrefix + ReflectOwnedJob.JobId,
-            $"[{Name}] Reflect owned, {entity}",
+            $"[{Name}] Link my files, {entity}",
             (progress, ct) => RunReflectOwnedAsync(kind, coveId, markListed, scopes, progress, ct),
             exclusive: true);
     }
