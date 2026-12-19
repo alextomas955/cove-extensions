@@ -3,6 +3,7 @@ using Cove.Core.Auth;
 using Cove.Plugins;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Api;
 using Renamer.Contracts;
 using Renamer.Options;
@@ -20,7 +21,7 @@ public sealed class PreviewEndpointTests
         var ext = RenamerFixture.Create();
         var store = new FakeStore();
         // "$title" keeps the seeded video, which has no height, from gaining a resolution suffix.
-        await new OptionsStore(store).SaveAsync(new RenamerOptions { FilenameTemplate = "$title" });
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(new RenamerOptions { FilenameTemplate = "$title" });
         ((IStatefulExtension)ext).SetStore(store);
         return ext;
     }

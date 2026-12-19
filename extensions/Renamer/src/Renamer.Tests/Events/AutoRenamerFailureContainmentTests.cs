@@ -2,12 +2,12 @@ using System.Data.Common;
 using Cove.Core.Events;
 using Cove.Data;
 using Cove.Plugins;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -99,7 +99,7 @@ public sealed class AutoRenamerFailureContainmentTests
     {
         using var dir = new TempDir();
         using var cts = new CancellationTokenSource();
-        await using var conn = new SqliteConnection("Data Source=:memory:");
+        await using var conn = CoveContextFactory.CreateConnection();
         await conn.OpenAsync();
         await using var db = new CoveContext(
             new DbContextOptionsBuilder<CoveContext>()
@@ -120,7 +120,7 @@ public sealed class AutoRenamerFailureContainmentTests
         services.AddSingleton<IEventBus>(new CapturingEventBus());
         services.AddSingleton<ILogger<Renamer>>(log);
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);

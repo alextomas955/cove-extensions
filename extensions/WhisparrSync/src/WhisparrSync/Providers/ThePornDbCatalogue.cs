@@ -1,0 +1,425 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Options;
+
+namespace WhisparrSync.Providers;
+
+// REST rather than the GraphQL address Cove is configured with: that surface answers a scene query
+// with the requested page size as its count and a null scene list, so a caller would state a page
+// size as a catalogue's size and never see an error. Every request is a GET on one of the routes
+// named here, and no member takes a path, verb or query key from a caller.
+internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
+{
+    internal const string ProviderName = "ThePornDB";
+
+    // Where ThePornDB shows a scene to a reader, which is neither where it serves its API nor the
+    // spelling identity rows are written under.
+    internal const string SiteBase = "https://theporndb.net";
+
+    // Where ThePornDB serves its API. It must never stand in for the identity spelling, or every
+    // scene in the library reads as missing. EndpointMatchGuard.SameSource does not catch that
+    // substitution, because both addresses share one registrable domain.
+    internal const string ApiBase = "https://api.theporndb.net";
+
+    // The exact-name walk is bounded by the search result, not by the library. A search is
+    // relevance-ordered, so an exact match not found within these pages is not found by reading on.
+    internal const int MaxLookupPages = 5;
+
+    // The provider's own parameter spelling.
+    private const string TagScopeKey = "tags";
+
+    internal const string NewestFirst = "recently_released";
+
+    private const string ScenesRoute = "scenes";
+    private const string SitesRoute = "sites";
+    private const string TagsRoute = "tags";
+    private const string PerformersRoute = "performers";
+
+    private readonly ProviderExchange _exchange;
+    private readonly ProviderEndpointPort _endpoints;
+    private readonly OptionsStore _options;
+    private readonly ILogger _log;
+
+    public ThePornDbCatalogue(
+        HttpClient http,
+        ProviderEndpointPort endpoints,
+        OptionsStore options,
+        ProviderPacer pacer,
+        ILogger log)
+    {
+        _exchange = new ProviderExchange(http, pacer, log, ProviderName);
+        _endpoints = endpoints;
+        _options = options;
+        _log = log;
+    }
+
+    // Explicit, so the constant above keeps the name a caller reads it by.
+    string IProviderCatalogue.ProviderName => ProviderName;
+
+    // The identifier this product carries is the one the site's own scene path takes. Whisparr
+    // composes the same path from the same uuid, so the shape is read off a client the provider
+    // already serves rather than guessed. A scene row's `url` is the studio's own address, not the
+    // provider's.
+    public string? SceneAddress(string providerSceneId)
+        => string.IsNullOrWhiteSpace(providerSceneId)
+            ? null
+            : $"{SiteBase}/movies/{Uri.EscapeDataString(providerSceneId)}";
+
+    public async Task<int?> ReadCatalogueSizeAsync(
+        ProviderCatalogueRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
+        if (resolved is null)
+        {
+            return null;
+        }
+
+        var scope = await ScopeForAsync(resolved, request, ct).ConfigureAwait(false);
+        if (scope is null)
+        {
+            return null;
+        }
+
+        var answered = (await AskAsync(resolved, ScenesRoute, scope, ct).ConfigureAwait(false)).Body;
+        return answered is null ? null : Number(Meta(answered.Value), "total") ?? 0;
+    }
+
+    // The scene route answers one row for the identifier Cove stores, carrying several pictures.
+    // `background` is the widescreen one, served from the provider's own store; `image` is the same
+    // shape but addresses the studio's site, which refuses some; `poster` is tall, so a card crops
+    // most of it away and it is the last resort. Null covers both a row naming no picture and a
+    // read that established nothing, which the card renders the same placeholder for.
+    public async Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct)
+    {
+        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
+        if (resolved is null)
+        {
+            return null;
+        }
+
+        var (_, entity) = await EntityAsync(resolved, ScenesRoute, providerSceneId, ct)
+            .ConfigureAwait(false);
+
+        return entity is null
+            ? null
+            : Sized(entity.Value, "background") ?? ProviderLookup.Text(entity.Value, "poster");
+    }
+
+    // The sized variants of one picture, narrowest first past the card's own width. A row carries
+    // the address as a plain string where the provider offers no variants of it.
+    private static string? Sized(JsonElement row, string property)
+    {
+        if (!row.TryGetProperty(property, out var sizes))
+        {
+            return null;
+        }
+
+        if (sizes.ValueKind == JsonValueKind.String)
+        {
+            return sizes.GetString() is { Length: > 0 } only ? only : null;
+        }
+
+        if (sizes.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var size in (string[])["medium", "large", "full", "small"])
+        {
+            if (ProviderLookup.Text(sizes, size) is { Length: > 0 } address)
+            {
+                return address;
+            }
+        }
+
+        return null;
+    }
+
+    // Each search route matches on a substring and orders by relevance, so the exact filter is this
+    // product's own. A tag answers the provider's numeric identifier, which the scene route
+    // accepts; a site and a performer answer the identifier Cove stores.
+    public async Task<ProviderIdentityLookup> LookUpByNameAsync(
+        WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(aliases);
+
+        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
+        if (resolved is null)
+        {
+            return ProviderIdentityLookup.NotReached;
+        }
+
+        return await ProviderLookup.FirstDecidedAsync(
+            name,
+            aliases,
+            candidate => SearchExactAsync(resolved, kind, candidate, ct)).ConfigureAwait(false);
+    }
+
+    private static JsonElement Meta(JsonElement answer)
+        => answer.TryGetProperty("meta", out var meta) && meta.ValueKind == JsonValueKind.Object
+            ? meta
+            : default;
+
+    private static int? Number(JsonElement row, string property)
+        => row.ValueKind == JsonValueKind.Object
+            && row.TryGetProperty(property, out var value)
+            && value.ValueKind == JsonValueKind.Number
+                ? value.GetInt32()
+                : null;
+
+    // An identifier the provider spells as a number on one route and as text on another.
+    private static string? Identifier(JsonElement row, string property)
+    {
+        if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty(property, out var value))
+        {
+            return null;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.GetInt32().ToString(CultureInfo.InvariantCulture),
+            _ => null,
+        };
+    }
+
+    private static bool IsNumeric(string value)
+        => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _);
+
+    private static string Query(params (string Key, string Value)[] pairs)
+    {
+        var composed = new StringBuilder();
+        foreach (var (key, value) in pairs)
+        {
+            composed.Append(composed.Length == 0 ? '?' : '&');
+            composed.Append(Uri.EscapeDataString(key));
+            composed.Append('=');
+            composed.Append(Uri.EscapeDataString(value));
+        }
+
+        return composed.ToString();
+    }
+
+    private async Task<ResolvedProvider?> ResolveProviderAsync(CancellationToken ct)
+    {
+        var stored = await _options.LoadAsync(ct).ConfigureAwait(false);
+        return _endpoints.Resolve(MetadataSource.ThePornDb, stored.MetadataProviderEndpoints);
+    }
+
+    // Null where the entity has no identifier the scene route accepts, which is an answer about this
+    // entity rather than about the provider. One row is asked for because the answer is the total
+    // beside the rows and never the rows themselves.
+    private async Task<string?> ScopeForAsync(
+        ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
+    {
+        var scoped = await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false);
+        return scoped is null
+            ? null
+            : Query(("page", "1"), ("per_page", "1"), ("orderBy", NewestFirst), scoped.Value);
+    }
+
+    // The provider reads the identifier out of the key and ignores the value, so the identifier is
+    // sent as both rather than a name being carried for a field nothing reads.
+    private static (string Key, string Value) TagPair(string tagId)
+        => ($"{TagScopeKey}[{tagId}]", tagId);
+
+    private async Task<(string Key, string Value)?> ScopeEntryAsync(
+        ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
+    {
+        var id = request.ProviderEntityId;
+        switch (request.Kind)
+        {
+            case WhisparrEntityKind.Tag:
+                // The tag routes carry no identifier segment, so a tag reaches this product only
+                // through the exact-name lookup, which answers the numeric identifier.
+                return IsNumeric(id) ? TagPair(id) : null;
+
+            case WhisparrEntityKind.Performer:
+                {
+                    var numeric = IsNumeric(id)
+                        ? id
+                        : await NumericIdAsync(resolved, PerformersRoute, id, "_id", ct)
+                            .ConfigureAwait(false);
+                    return numeric is null ? null : ("performer_id", numeric);
+                }
+
+            default:
+                {
+                    var numeric = IsNumeric(id)
+                        ? id
+                        : await NumericIdAsync(resolved, SitesRoute, id, "id", ct).ConfigureAwait(false);
+                    return numeric is null ? null : ("site_id", numeric);
+                }
+        }
+    }
+
+    // The scene route refuses the identifier Cove stores, so one read converts it. Nothing is held
+    // between requests: a cache here would answer for a source the host was reconfigured away from.
+    private async Task<string?> NumericIdAsync(
+        ResolvedProvider resolved,
+        string collection,
+        string storedId,
+        string property,
+        CancellationToken ct)
+    {
+        var (_, entity) = await EntityAsync(resolved, collection, storedId, ct)
+            .ConfigureAwait(false);
+
+        return entity is null ? null : Identifier(entity.Value, property);
+    }
+
+    // One row of one collection, addressed by the identifier Cove stores. The send is carried
+    // beside the row, so a caller can tell a row the provider states it has none of from a read
+    // that established nothing.
+    private async Task<(ProviderSend Send, JsonElement? Entity)> EntityAsync(
+        ResolvedProvider resolved, string collection, string storedId, CancellationToken ct)
+    {
+        var answered = await AskAsync(
+                resolved, $"{collection}/{Uri.EscapeDataString(storedId)}", string.Empty, ct)
+            .ConfigureAwait(false);
+
+        return answered.Body is { } body
+            && body.TryGetProperty("data", out var entity)
+            && entity.ValueKind == JsonValueKind.Object
+                ? (answered, entity)
+                : (answered, null);
+    }
+
+    private async Task<ProviderIdentityLookup> SearchExactAsync(
+        ResolvedProvider resolved, WhisparrEntityKind kind, string term, CancellationToken ct)
+    {
+        var (collection, property) = kind switch
+        {
+            WhisparrEntityKind.Tag => (TagsRoute, "id"),
+            WhisparrEntityKind.Performer => (PerformersRoute, "id"),
+            _ => (SitesRoute, "uuid"),
+        };
+
+        for (var page = 1; page <= MaxLookupPages; page++)
+        {
+            var answered = (await AskAsync(
+                        resolved,
+                        collection,
+                        Query(("q", term), ("page", page.ToString(CultureInfo.InvariantCulture))),
+                        ct)
+                    .ConfigureAwait(false)).Body;
+
+            if (answered is null)
+            {
+                return ProviderIdentityLookup.NotReached;
+            }
+
+            if (!answered.Value.TryGetProperty("data", out var rows)
+                || rows.ValueKind != JsonValueKind.Array)
+            {
+                return ProviderIdentityLookup.Unmatched;
+            }
+
+            if (MatchedOnThisPage(rows, term, property) is { } decided)
+            {
+                return decided;
+            }
+
+            if (page >= (Number(Meta(answered.Value), "last_page") ?? 1))
+            {
+                break;
+            }
+        }
+
+        return ProviderIdentityLookup.Unmatched;
+    }
+
+    // Null where the page named none, which is what makes the walk read the next one. Two rows
+    // carrying the term is ambiguous rather than a pick: the provider names both.
+    private static ProviderIdentityLookup? MatchedOnThisPage(
+        JsonElement rows, string term, string property)
+    {
+        var matched = new List<string>();
+        foreach (var row in rows.EnumerateArray())
+        {
+            if (string.Equals(ProviderLookup.Text(row, "name"), term, StringComparison.OrdinalIgnoreCase)
+                && Identifier(row, property) is { Length: > 0 } id)
+            {
+                matched.Add(id);
+            }
+        }
+
+        return matched.Count switch
+        {
+            0 => null,
+            1 => ProviderIdentityLookup.Matched(matched[0]),
+            _ => ProviderIdentityLookup.Ambiguous,
+        };
+    }
+
+    // No body where no catalogue arrived: no whole answer, a status that is not a success, or a
+    // body carrying the provider's own refusal. A refusal is never read as an empty catalogue.
+    private Task<ProviderSend> AskAsync(
+        ResolvedProvider resolved, string collection, string query, CancellationToken ct)
+        => _exchange.AskAsync(
+            resolved.MaxRequestsPerMinute,
+            () => Compose(resolved, collection, query),
+            (response, answered) => Parse(answered, response.IsSuccessStatusCode, response.StatusCode),
+            ct);
+
+    // The API address rather than the configured one: the configured spelling is where identity
+    // rows are stamped, and this provider serves no catalogue there.
+    private static HttpRequestMessage Compose(
+        ResolvedProvider resolved, string collection, string query)
+    {
+        var message = new HttpRequestMessage(
+            HttpMethod.Get, $"{ApiBase}/{collection}{query}");
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", resolved.ApiKey);
+        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        return message;
+    }
+
+    private ProviderSend Parse(string answered, bool wasSuccess, HttpStatusCode status)
+    {
+        // A failure status is the provider's own answer whatever the body says. ThePornDB puts a
+        // message member under its rate limit too, so reading the body first refuses a passing
+        // failure.
+        if (!wasSuccess)
+        {
+            return ProviderSend.From(status);
+        }
+
+        JsonDocument parsed;
+        try
+        {
+            parsed = JsonDocument.Parse(answered);
+        }
+        catch (JsonException)
+        {
+            WhisparrSyncLog.ProviderAnswerNotJson(_log, ProviderName);
+            return ProviderSend.Nothing;
+        }
+
+        using (parsed)
+        {
+            var root = parsed.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return ProviderSend.Nothing;
+            }
+
+            if (root.TryGetProperty("errors", out _) || root.TryGetProperty("message", out _))
+            {
+                WhisparrSyncLog.ProviderRefusedTheQuery(_log, ProviderName);
+                return ProviderSend.Refused;
+            }
+
+            return root.TryGetProperty("data", out _)
+                ? ProviderSend.Carrying(root.Clone())
+                : ProviderSend.Nothing;
+        }
+    }
+}

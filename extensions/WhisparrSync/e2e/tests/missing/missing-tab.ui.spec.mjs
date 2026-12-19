@@ -1,0 +1,148 @@
+// What the Missing tab takes from the Cove page around it: the address, the list shortcuts, the
+// range selection, the pager and the stylesheet that paints focus. Each page of scenes is answered
+// here, so no Whisparr is started.
+import { randomUUID } from "node:crypto";
+
+import { extensionRoute } from "../../lib/contract.mjs";
+import { missingCard, missingCards, missingPage, missingTab, visit } from "../../lib/steps.mjs";
+import { expect, seedCoveStudio, test } from "../../lib/whisparr-sync-fixtures.mjs";
+
+const SEARCH = "sunrise";
+const SORT = { value: "title", label: "Title" };
+const PERFORMER = { value: "first", label: "A performer" };
+const SCENES_ON_A_PAGE = 4;
+
+/** Answers the tab's own reads with two pages of scenes under a setup that passes. */
+async function openTheTab(page, baseUrl, api) {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const scenes = Array.from({ length: SCENES_ON_A_PAGE * 2 }, (_, index) =>
+    missingCard({ title: `Scene ${String(index)}`, sceneUrl: "https://source.invalid/scene" }),
+  );
+
+  await page.route(`**${extensionRoute("setup")}`, (route) =>
+    route.fulfill({ json: { ready: true, checkedAtUtc: "2026-01-01T00:00:00Z", items: [] } }),
+  );
+  await page.route(/\/missing\?/, (route) => {
+    const asked = Number(new URL(route.request().url()).searchParams.get("page"));
+    const from = (asked - 1) * SCENES_ON_A_PAGE;
+    return route.fulfill({
+      json: missingPage({
+        cards: scenes.slice(from, from + SCENES_ON_A_PAGE),
+        catalogueSize: scenes.length,
+        page: asked,
+        perPage: SCENES_ON_A_PAGE,
+        lastPage: 2,
+        rangeFrom: from + 1,
+        rangeTo: from + SCENES_ON_A_PAGE,
+        facets: [
+          { key: "performer", label: "Performer", values: [PERFORMER], reportedValueCount: 1 },
+        ],
+        sorts: [{ value: "releaseDate", label: "Release date" }, SORT],
+      }),
+    });
+  });
+
+  await visit(
+    page,
+    baseUrl,
+    `/studio/${String(studio.id)}`,
+    missingTab(page),
+    "the studio detail page",
+  );
+  await missingTab(page).click();
+  await expect(missingCards(page)).toHaveCount(SCENES_ON_A_PAGE);
+}
+
+const searchField = (page) => page.getByPlaceholder("Search titles");
+const sortControl = (page) => page.getByLabel("Sort", { exact: true });
+const performerControl = (page) => page.getByLabel("Performer", { exact: true });
+
+async function expectTheNarrowedView(page) {
+  await expect(searchField(page)).toHaveValue(SEARCH);
+  await expect(sortControl(page)).toHaveValue(SORT.value);
+  await expect(performerControl(page)).toHaveValue(PERFORMER.value);
+}
+
+test("the search, the ordering and the filter survive a reload and a change of tab", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  await openTheTab(page, baseUrl, api);
+
+  await searchField(page).fill(SEARCH);
+  await expect(page).toHaveURL((url) => url.searchParams.get("wsmQ") === SEARCH);
+  await sortControl(page).selectOption(SORT.value);
+  await performerControl(page).selectOption(PERFORMER.value);
+  await expect(page).toHaveURL((url) => url.searchParams.has("wsmFilters"));
+
+  await page.reload();
+  await missingTab(page).click();
+  await expectTheNarrowedView(page);
+
+  // Cove deletes the list keys of its own from the address on every tab change.
+  await page.getByRole("tab").first().click();
+  await expect(searchField(page)).toBeHidden();
+  await missingTab(page).click();
+  await expectTheNarrowedView(page);
+});
+
+test("Cove's list shortcuts, its range selection and its pager act on the tab's scenes, and every control shows focus", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  await openTheTab(page, baseUrl, api);
+  const cards = missingCards(page);
+  const selected = (count) => page.getByText(`${String(count)} selected`, { exact: true });
+  const anySelected = page.getByText(/^\d+ selected$/);
+  const tick = (index, options) =>
+    cards.nth(index).getByRole("button", { name: "Select scene" }).click(options);
+
+  await page.keyboard.press("s");
+  await page.keyboard.press("a");
+  await expect(selected(SCENES_ON_A_PAGE)).toBeVisible();
+  await page.keyboard.press("s");
+  await page.keyboard.press("n");
+  await expect(anySelected).toHaveCount(0);
+
+  await tick(1);
+  await tick(3, { modifiers: ["Shift"] });
+  await expect(selected(3)).toBeVisible();
+
+  await page.keyboard.press("s");
+  await page.keyboard.press("i");
+  await expect(selected(1)).toBeVisible();
+
+  // The ring and the accent border are classes the host stylesheet has to declare.
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const card = cards.first();
+  const controls = [
+    searchField(page),
+    sortControl(page),
+    performerControl(page),
+    button("Refresh"),
+    button("Select all"),
+    button("Invert"),
+    button("Monitor"),
+    card.getByRole("link").first(),
+    card.getByRole("button", { name: "Deselect scene" }),
+    card.getByRole("button", { name: /^Monitor / }),
+  ];
+  for (const control of controls) {
+    const drawn = () =>
+      control.evaluate((element) => {
+        const { boxShadow, borderColor, outlineStyle } = window.getComputedStyle(element);
+        return [boxShadow, borderColor, outlineStyle].join("|");
+      });
+    const unfocused = await drawn();
+    await control.focus();
+    await expect
+      .poll(drawn, { message: `${String(control)} looks the same with and without focus` })
+      .not.toBe(unfocused);
+  }
+
+  await page.getByRole("button", { name: "Next page" }).first().click();
+  await expect(cards.filter({ hasText: "Scene 4" })).toBeVisible();
+  await expect(anySelected).toHaveCount(0);
+});

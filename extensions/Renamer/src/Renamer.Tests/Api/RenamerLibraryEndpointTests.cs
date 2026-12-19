@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Contracts;
 using Renamer.Execution;
 using Renamer.Options;
@@ -39,7 +40,7 @@ public sealed class RenamerLibraryEndpointTests
         var store = new FakeStore();
         // Pin a stable title-only template so seeded (height-less) rows render a deterministic name,
         // independent of the shipped default template.
-        await new OptionsStore(store).SaveAsync(
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             renamerOptions ?? new RenamerOptions { FilenameTemplate = "$title" });
         ((IStatefulExtension)ext).SetStore(store);
         await ext.InitializeAsync(provider);

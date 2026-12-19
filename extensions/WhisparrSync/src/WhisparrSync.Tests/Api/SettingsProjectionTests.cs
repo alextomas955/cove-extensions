@@ -1,0 +1,70 @@
+using System.Text.Json;
+using Cove.Core.Auth;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Contracts;
+using WhisparrSync.Options;
+using WhisparrSync.Tests.TestSupport;
+using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+
+namespace WhisparrSync.Tests.Api;
+
+// The API key is write-only: these cases fix that nothing on the way out has anywhere to put it.
+public sealed class SettingsProjectionTests
+{
+    // The settings the host serializes an extension's responses with.
+    private static readonly JsonSerializerOptions HostJsonOptions = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task AStoredKeyReachesNeitherTheResponseNorTheStoredBlob()
+    {
+        const string key = "a4b8c1d5e9f20738a4b8c1d5e9f20738";
+        var store = new FakeStore();
+        var options = new OptionsStore(store, NullLogger.Instance);
+        using var tables = new ExtensionTables().Holding("http://whisparr:6969", key);
+        var credentials = tables.Credentials;
+
+        // A reading the blob keeps, so what the blob does not hold is read against a blob that holds
+        // something. Without it a save at this address stores nothing, and every absence would pass.
+        await options.SaveAsync(
+            new WhisparrSyncOptions
+            {
+                Connection = new WhisparrSyncConnection { RecordedVersion = "5.0.0.320" },
+            },
+            TestContext.Current.CancellationToken);
+
+        await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
+            new WhisparrSyncSettingsSaveRequest(
+                new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, key)),
+            FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
+            options,
+            new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
+            credentials,
+            TimeProvider.System,
+            TestContext.Current.CancellationToken);
+
+        var read = await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
+            FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
+            options,
+            credentials,
+            TestContext.Current.CancellationToken);
+
+        var body = JsonSerializer.Serialize(
+            Assert.IsAssignableFrom<IValueHttpResult>(Unwrap(read)).Value, HostJsonOptions);
+
+        // The control: the response does describe the connection the key belongs to, so its silence
+        // about the key is not just an empty answer.
+        Assert.Contains("http://whisparr:6969", body, StringComparison.Ordinal);
+        Assert.Contains("\"keyIsSet\":true", body, StringComparison.Ordinal);
+        Assert.DoesNotContain(key, body, StringComparison.OrdinalIgnoreCase);
+
+        // The blob holds neither the key nor the address: both live in the credential row, which
+        // the host's bulk extension-data route does not serve. The recorded version is the control,
+        // so the blob's silence about the two is not an empty answer.
+        var stored = await store.GetAllAsync(TestContext.Current.CancellationToken);
+        var blob = string.Join('\n', stored.Values);
+        Assert.Contains("5.0.0.320", blob, StringComparison.Ordinal);
+        Assert.DoesNotContain("whisparr:6969", blob, StringComparison.Ordinal);
+        Assert.DoesNotContain(key, blob, StringComparison.OrdinalIgnoreCase);
+    }
+}

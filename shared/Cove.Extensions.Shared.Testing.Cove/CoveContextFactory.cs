@@ -1,3 +1,4 @@
+using Cove.Core.Auth;
 using Cove.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -23,15 +24,20 @@ internal static class CoveContextFactory
     /// Opens an in-memory SQLite connection and builds a <see cref="CoveContext"/> over it, then calls
     /// <c>EnsureCreatedAsync()</c> so the relational schema - including the <c>(ParentFolderId, Basename)</c>
     /// unique index and real transaction support - is materialized. A null principal accessor is fine in
-    /// the save path.
+    /// the save path, and is the default.
     ///
     /// The open connection is what keeps the in-memory database alive for the context's lifetime, so the
     /// caller owns both returned disposables and must dispose them:
     /// <code>await db.DisposeAsync(); await conn.DisposeAsync();</code>
+    ///
+    /// Pass <paramref name="principalAccessor"/> to build a context that really ENFORCES Cove's
+    /// per-principal authorization query filters. A null accessor bypasses them, so a test whose
+    /// subject is the elevation must supply a real one and set an under-privileged principal on it.
     /// </summary>
-    public static async Task<(DbContext db, SqliteConnection conn)> CreateSqliteContextAsync()
+    public static async Task<(DbContext db, SqliteConnection conn)> CreateSqliteContextAsync(
+        ICurrentPrincipalAccessor? principalAccessor = null)
     {
-        var (db, connection) = CreateSqliteContextWithoutSchema();
+        var (db, connection) = CreateSqliteContextWithoutSchema(principalAccessor);
         await db.Database.EnsureCreatedAsync();
         return (db, connection);
     }
@@ -44,9 +50,10 @@ internal static class CoveContextFactory
     ///
     /// The caller owns both returned disposables, exactly as with <see cref="CreateSqliteContextAsync"/>.
     /// </summary>
-    public static (DbContext db, SqliteConnection conn) CreateSqliteContextWithoutSchema()
+    public static (DbContext db, SqliteConnection conn) CreateSqliteContextWithoutSchema(
+        ICurrentPrincipalAccessor? principalAccessor = null)
     {
-        var connection = new SqliteConnection("Data Source=:memory:");
+        var connection = CreateConnection();
         connection.Open();
 
         var options = new DbContextOptionsBuilder<CoveContext>()
@@ -59,6 +66,21 @@ internal static class CoveContextFactory
             .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>()
             .Options;
 
-        return (new CoveContext(options, principalAccessor: null), connection);
+        return (new CoveContext(options, principalAccessor), connection);
+    }
+
+    /// <summary>
+    /// A closed SQLite connection that can carry Cove's schema. Cove's check constraints call
+    /// PostgreSQL's <c>num_nonnulls</c>, which SQLite lacks, so <c>EnsureCreated</c> fails on a plain
+    /// connection. The function is registered before the connection opens and applies once it does.
+    /// </summary>
+    public static SqliteConnection CreateConnection(string connectionString = "Data Source=:memory:")
+    {
+        var connection = new SqliteConnection(connectionString);
+        connection.CreateFunction(
+            "num_nonnulls",
+            (object?[] args) => args.Count(arg => arg is not null and not DBNull),
+            isDeterministic: true);
+        return connection;
     }
 }

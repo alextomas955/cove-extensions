@@ -4,6 +4,7 @@ using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 
 namespace Renamer.Tests.TestSupport;
@@ -29,7 +30,7 @@ internal static class ExtensionHarness
         services.AddLibraryPaths(libraryPaths);
 
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(options);
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
 
         var extension = RenamerFixture.Create();
         ((IStatefulExtension)extension).SetStore(store);
@@ -66,7 +67,7 @@ internal static class ExtensionHarness
         }
 
         var store = new ConcurrentFakeStore();
-        await new OptionsStore(store).SaveAsync(options);
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
 
         var extension = RenamerFixture.Create();
         ((IStatefulExtension)extension).SetStore(store);

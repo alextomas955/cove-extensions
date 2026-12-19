@@ -1,0 +1,54 @@
+// Every claim is read back from Cove. The callback answers the same for a delivery that imported
+// nothing, so its status proves only that the delivery was accepted.
+//
+// Whisparr runs here because a delivery names no root folder, and the extension reads the roots
+// from the instance that reported it.
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { CALLBACK_ROUTE } from "../../lib/contract.mjs";
+import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
+import {
+  callbackSecret,
+  deliver,
+  deliveredRemoteId,
+  deliveryNaming,
+  placeForDelivery,
+  videoDetail,
+  videosIn,
+  whisparrCaller,
+} from "../../lib/steps.mjs";
+
+test.describe.configure({ timeout: SPEC_BUDGET_MS });
+
+// A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
+test.use({ setupReady: false, stashdbStub: true });
+
+test(
+  "a delivery is refused without the secret, and with it registers the file under the identity it named",
+  { tag: "@smoke" },
+  async ({ isolatedCove, connected }) => {
+    const { api } = connected;
+    const file = await placeForDelivery(isolatedCove);
+    const body = deliveryNaming({ path: file.reportedPath, size: file.size });
+
+    const refused = await whisparrCaller(() => isolatedCove.baseUrl).post(CALLBACK_ROUTE, body);
+    expect(refused.status, "a delivery with no secret was not refused").toBe(401);
+    expect(await videosIn(api), "a refused delivery registered a video").toEqual([]);
+
+    const delivered = await deliver(
+      whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
+      body,
+      "the callback refused a delivery with the secret",
+    );
+    // The caller is anonymous, so an answer that named the file would let it probe the disk.
+    expect(delivered.text).not.toContain(file.tail);
+
+    const registered = await videosIn(api);
+    expect(registered, "the delivery did not register exactly one video").toHaveLength(1);
+
+    const held = await videoDetail(api, registered[0].id);
+    expect(held.files.map((one) => one.path)).toEqual([file.covePath]);
+    expect(held.remoteIds).toEqual([
+      { endpoint: STASHDB_STUB_SERVER.endpoint, remoteId: deliveredRemoteId() },
+    ]);
+  },
+);

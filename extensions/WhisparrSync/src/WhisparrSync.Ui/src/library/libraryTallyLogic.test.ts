@@ -1,0 +1,45 @@
+// Each expectation is written out, not derived from the module: a count computed the same way
+// twice agrees with itself whatever it is counting.
+import { expect, test } from "vitest";
+
+import { tallyReadings } from "./libraryTallyLogic";
+
+test("the four states partition the cards that were answered for", () => {
+  const tally = tallyReadings([
+    { state: "monitored" },
+    { state: "unmonitored" },
+    { state: "notAdded" },
+    { state: "excluded" },
+  ]);
+
+  expect(tally.states).toEqual({
+    monitored: 1,
+    unmonitored: 1,
+    notAdded: 1,
+    excluded: 1,
+    statusUnknown: 0,
+  });
+  expect(tally.counted).toBe(4);
+});
+
+test("a card nothing can be said for is counted nowhere at all", () => {
+  const tally = tallyReadings([null, null, { state: "monitored" }]);
+
+  expect(tally.counted).toBe(1);
+  expect(tally.states.statusUnknown).toBe(0);
+});
+
+test("a file nothing established is not counted as one the instance does not hold", () => {
+  const tally = tallyReadings([{ state: "monitored" }, { state: "monitored", inLibrary: null }]);
+
+  expect(tally.inLibrary).toBe(0);
+  expect(tally.counted).toBe(2);
+});
+
+test("nothing on the page is every count at zero", () => {
+  const tally = tallyReadings([]);
+
+  expect(tally.counted).toBe(0);
+  expect(tally.inLibrary).toBe(0);
+  expect(Object.values(tally.states)).toEqual([0, 0, 0, 0, 0]);
+});

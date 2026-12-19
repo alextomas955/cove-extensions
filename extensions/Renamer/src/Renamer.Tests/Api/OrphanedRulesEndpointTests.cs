@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -23,7 +24,7 @@ public sealed class OrphanedRulesEndpointTests
     {
         var ext = RenamerFixture.Create();
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(options);
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
         ((IStatefulExtension)ext).SetStore(store);
 
         var services = new ServiceCollection();

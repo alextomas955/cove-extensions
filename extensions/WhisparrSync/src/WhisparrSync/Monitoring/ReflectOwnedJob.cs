@@ -1,0 +1,829 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Cove.Core.Interfaces;
+using Cove.Extensions.Shared;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using WhisparrSync.Addressing;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Import;
+using WhisparrSync.Library;
+using WhisparrSync.Linking;
+using WhisparrSync.Missing;
+using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Monitoring;
+
+// Resolved when the run starts, not when it was enqueued.
+internal sealed record ReflectOwnedAiming(
+    Func<string, CancellationToken, Task<AddressedFolder>> Address,
+    Func<JsonArray, CancellationToken, Task<bool>> Attach);
+
+// One entity's run, aimed once per run or once per selection. Source is the metadata source the
+// instance identifies scenes by. ReadHeld reads the instance's entry for one scene by its
+// identifier; Relocate moves that entry to the folder the run built for it. WaitForCatalogue holds
+// the run while the instance is still reading the entity's catalogue, which is where its entries
+// come from.
+internal sealed record EntityLinkAiming(
+    MetadataSource Source,
+    ReflectOwnedAiming Link,
+    TreeAiming Tree,
+    Func<string, CancellationToken, Task<SceneOnInstance>> ReadHeld,
+    Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
+    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadFile,
+    Func<MonitoredEntity, IJobProgress?, CancellationToken, Task> WaitForCatalogue);
+
+/// <summary>The reflect-owned job's id and the scene walk one entity's run goes through.</summary>
+public static class ReflectOwnedJob
+{
+    public const string JobId = "reflect-owned";
+
+    /// <summary>The job that links the files a Cove library scan added.</summary>
+    public const string AddedFilesJobId = "link-added-files";
+
+    internal const string MoreAddedFilesLeftSentence =
+        "Cove added more files than one job takes. The job after each later scan takes the next "
+        + "ones.";
+
+    // Names no scene: the line is durable. The mark stays before the file, so the file is not lost
+    // to a Whisparr that did not answer.
+    internal const string AddedFilesUnreadSentence =
+        "Whisparr's answer about some scenes could not be read, so the job stopped. The job after "
+        + "the next scan tries their files again.";
+
+    // Names no file, folder or site: the line is durable and must not grow with the library.
+    internal const string LeftUnderAnotherRootSentence =
+        "Some files were not linked: Whisparr has their scene under a different root folder from "
+        + "the files. Nothing was copied.";
+
+    // States that the check was not made, not that nothing was found to hand over. An instance that
+    // could not be asked answers the same empty root list as one declaring none, and an import
+    // across two roots copies the bytes in full.
+    internal const string NoRootToCompareSentence =
+        "No files were linked: Whisparr has no root folder, so Cove could not check whether an "
+        + "import would copy the data.";
+
+    // Names no file: the line is durable and must not grow with the library. A scene reaches this
+    // where the instance holds no entry for it, which a scope of new releases only leaves true of
+    // every older scene. The run never adds the entry itself, so that choice stands. The run's log
+    // line counts these scenes.
+    internal const string WithoutAnEntrySentence =
+        "Some files were not linked: Whisparr has no entry for their scenes.";
+
+    // Names no system's settings page: a file reaches this where the library identified its scene
+    // in another source, or in none.
+    internal const string NoIdentifiedSceneSentence =
+        "Some files were not linked: their video has no ID from the metadata source your Whisparr "
+        + "uses.";
+
+    // Names no file and no folder: the line is durable and must not grow with the library. It says
+    // what was not done rather than asking for anything, because the files are the reader's and
+    // this product removes only the names it wrote itself. A download the product could not place
+    // in the library appears here on every run, which is how a reader finds out about it.
+    internal const string NamesNotComposedHereSentence =
+        "Some files in the folders Whisparr was given were not put there by Cove, so they were "
+        + "left alone.";
+
+    // Names no file and no drive: the line is durable. It says nothing was copied because a copy is
+    // the act a reader would otherwise take for granted, and a copy is a second set of their bytes.
+    internal const string OnAnotherDeviceSentence =
+        "Some files were not linked: they are on a different drive from the studio's or "
+        + "performer's folder. Nothing was copied.";
+
+    // Names no file and no user: the line is durable. It states what the reader has to change,
+    // because the refusal is a property of the library's own permissions rather than of any one
+    // file, and every file under the same owner meets it.
+    internal const string LinksRefusedSentence =
+        "Some files were not linked: Cove could not create a hard link to them. Give the account "
+        + "Cove runs as write access to those files.";
+
+    // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
+    // anonymous reader with zero rows and no error, so an entity holding files would read as empty.
+    internal static Task<ReflectOwnedRun> RunAsync(
+        WhisparrEntityKind kind,
+        int coveId,
+        IServiceScopeFactory scopes,
+        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+        IJobProgress? progress,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(aiming);
+
+        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        {
+            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
+            {
+                return Untaken;
+            }
+
+            return await RunOneAsync(services, aimed, kind, coveId, progress, ct)
+                .ConfigureAwait(false);
+        });
+    }
+
+    // Takes an open services rather than opening its own scope: a selection is already inside one
+    // elevated to System.
+    //
+    // The instance's declared roots are read once for the run. A list that could not be
+    // established stops the run before a scene is read, because an import made without the
+    // comparison copies the bytes in full rather than linking them.
+    //
+    // Only scenes the instance already holds are handed over: the run reads each entry and never
+    // adds one, so a scope that excluded a scene stays in force. A scene's files attach to the
+    // entry by the instance's own id for it, never by what the instance parses out of a file name.
+    // A scene whose entry could not be moved into its folder attaches nothing, because an entry
+    // recorded elsewhere would have its files copied rather than linked.
+    internal static async Task<ReflectOwnedRun> RunOneAsync(
+        IServiceProvider services,
+        EntityLinkAiming aimed,
+        WhisparrEntityKind kind,
+        int coveId,
+        IJobProgress? progress,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(aimed);
+
+        var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
+            .ReadAsync(ct).ConfigureAwait(false);
+        if (instanceRoots is null)
+        {
+            return RootsUnread;
+        }
+
+        var tally = new LinkTally();
+        var scenes = new SceneTreeLinking(
+            aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+        var entity = new MonitoredEntity(kind, coveId);
+        var anyFolder = false;
+        var anyScene = false;
+
+        try
+        {
+            await aimed.WaitForCatalogue(entity, progress, ct).ConfigureAwait(false);
+
+            await foreach (var row in services.GetRequiredService<ILibrarySceneIdentityPort>()
+                .SceneIdentitiesByFolder(aimed.Source, [], entity, ct)
+                .WithCancellation(ct)
+                .ConfigureAwait(false))
+            {
+                anyFolder = true;
+                if (row is not { RemoteId: { } remoteId, Folder: { } folder })
+                {
+                    continue;
+                }
+
+                anyScene = true;
+                tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                    .ConfigureAwait(false)).Run);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
+        }
+
+        return anyFolder && !anyScene ? tally.Total with { NoIdentifiedScene = true } : tally.Total;
+    }
+
+    // Runs as System for the reason an entity's run does. The scene is placed by the folder its
+    // first file sits in, as an entity's run places it. No catalogue read is waited for: the
+    // instance already holds the scene's entry or it does not, and the run says which.
+    internal static Task<ReflectOwnedRun> RunSceneAsync(
+        int coveId,
+        string remoteId,
+        IServiceScopeFactory scopes,
+        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(aiming);
+
+        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        {
+            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
+            {
+                return Untaken;
+            }
+
+            var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
+                .ReadAsync(ct).ConfigureAwait(false);
+            if (instanceRoots is null)
+            {
+                return RootsUnread;
+            }
+
+            var folder = await services.GetRequiredService<ILibraryCardIdentityPort>()
+                .FolderOfAsync(coveId, ct).ConfigureAwait(false);
+            if (folder is null)
+            {
+                return Untaken;
+            }
+
+            var tally = new LinkTally();
+            var scenes = new SceneTreeLinking(
+                aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+            try
+            {
+                tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                    .ConfigureAwait(false)).Run);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
+            }
+
+            return tally.Total;
+        });
+    }
+
+    // Runs as System for the reason an entity's run does. Each scene whose file Cove added after the
+    // stored mark goes through the hand-over one scene's run gives it, in the order Cove added the
+    // files. The mark moves after each page Whisparr answered for in full, so a stop keeps what was
+    // linked and the next run starts after it. A file whose scene's answer could not be read stops
+    // the run with the mark just before that file, so the next run tries it again. The run after the
+    // third scan to stop at the same scene steps past it with one log line, so one scene Whisparr
+    // always fails on does not hold back every file after it. afterScan is false for a run that only
+    // a video's update started, and such a run adds nothing to that count: many of them can fail
+    // within one short outage. A save that turned the setting off while the run went is not undone:
+    // the mark only moves where one is stored. Left is the sentence that says why files after the
+    // mark remain, null where none do.
+    //
+    // After the files, the run hands over the scenes Cove identified since it last read Cove's
+    // identifier rows, so a file an earlier run passed with no identifier is linked. It reads up to
+    // the last row Cove held at the start of the run. A row added later is left to the run its own
+    // video.updated event starts. The first run only records that last row, because its file pass
+    // reaches every file added since the setting was turned on. A scene whose answer could not be
+    // read stops this pass before its row, and is stepped past on the same count, as a file is.
+    // readingThrough is told the last row the run reads, before it reads any.
+    //
+    // Two saves at once can commit their rows out of number order. So where Cove holds rows the run
+    // has not read, it waits after reading the last one, and a lower row still being saved at that
+    // moment is there when either pass reads identifiers.
+    internal static Task<(ReflectOwnedRun Run, string? Left)> RunAddedFilesAsync(
+        IServiceScopeFactory scopes,
+        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+        int pageSize,
+        bool afterScan,
+        Action<int> readingThrough,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(aiming);
+        ArgumentNullException.ThrowIfNull(readingThrough);
+
+        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        {
+            var options = services.GetRequiredService<OptionsWriting>();
+            if ((await options.Store.LoadAsync(ct).ConfigureAwait(false)).LinkAfterScan
+                    is not { } after
+                || await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
+            {
+                return (Untaken, null);
+            }
+
+            var lastRow = await services.GetRequiredService<ILibraryCardIdentityPort>()
+                .LastIdentifierRowAsync(ct).ConfigureAwait(false);
+            readingThrough(lastRow);
+            if (after.IdentifiedAfterRow is null)
+            {
+                await StartIdentifiedAtAsync(options, lastRow, ct).ConfigureAwait(false);
+            }
+
+            var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
+                .ReadAsync(ct).ConfigureAwait(false);
+            if (instanceRoots is null)
+            {
+                return (RootsUnread, null);
+            }
+
+            var tally = new LinkTally();
+            var scenes = new SceneTreeLinking(
+                aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+            var linking = new AddedFilesLinking(
+                services.GetRequiredService<ILibraryCardIdentityPort>(),
+                aimed,
+                scenes,
+                tally,
+                [],
+                afterScan);
+
+            try
+            {
+                if (after.IdentifiedAfterRow is not { } readRow || readRow < lastRow)
+                {
+                    await Task.Delay(
+                            IdentifierSaveAllowance, services.GetRequiredService<TimeProvider>(), ct)
+                        .ConfigureAwait(false);
+                }
+
+                var left = await LinkAddedPagesAsync(services, linking, after, pageSize, ct)
+                    .ConfigureAwait(false);
+                if (left is not AddedFilesUnreadSentence)
+                {
+                    left = await LinkIdentifiedPagesAsync(
+                            services, linking, after, lastRow, pageSize, ct)
+                        .ConfigureAwait(false) ?? left;
+                }
+
+                return (tally.Total, left);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return (tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled }, null);
+            }
+        });
+    }
+
+    // What both passes of one run share. HandedOver is the videos either has handed over.
+    private sealed record AddedFilesLinking(
+        ILibraryCardIdentityPort Cards,
+        EntityLinkAiming Aimed,
+        SceneTreeLinking Scenes,
+        LinkTally Tally,
+        HashSet<int> HandedOver,
+        bool AfterScan)
+    {
+        public int FailedRunsAt(FailingScene failing, string? storedRemoteId, int storedRuns)
+            => (failing.RemoteId == storedRemoteId ? storedRuns : 0) + (AfterScan ? 1 : 0);
+    }
+
+    private static async Task<string?> LinkAddedPagesAsync(
+        IServiceProvider services,
+        AddedFilesLinking linking,
+        LinkAfterScanMark after,
+        int pageSize,
+        CancellationToken ct)
+    {
+        var options = services.GetRequiredService<OptionsWriting>();
+
+        for (var page = 0; page < AddedFilePagesPerRun; page++)
+        {
+            var added = await linking.Cards.FilesAddedAfterAsync(after, pageSize, ct).ConfigureAwait(false);
+            if (added.Count == 0)
+            {
+                return null;
+            }
+
+            if (await HandOverPageAsync(linking, [.. added.Select(file => file.VideoId)], ct)
+                .ConfigureAwait(false) is { } failing)
+            {
+                var before = failing.Index == 0 ? after : MarkOf(added[failing.Index - 1]);
+                var failedRuns = linking.FailedRunsAt(failing, after.FailedRemoteId, after.FailedRuns);
+                if (!StepsPast(services, failing, failedRuns))
+                {
+                    await AdvanceMarkAsync(
+                            options,
+                            before with { FailedRuns = failedRuns, FailedRemoteId = failing.RemoteId },
+                            ct)
+                        .ConfigureAwait(false);
+                    return AddedFilesUnreadSentence;
+                }
+
+                after = MarkOf(added[failing.Index]);
+                await AdvanceMarkAsync(options, after, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            after = MarkOf(added[^1]);
+            await AdvanceMarkAsync(options, after, ct).ConfigureAwait(false);
+
+            if (added.Count < pageSize)
+            {
+                return null;
+            }
+        }
+
+        return (await linking.Cards.FilesAddedAfterAsync(after, 1, ct).ConfigureAwait(false)).Count > 0
+            ? MoreAddedFilesLeftSentence
+            : null;
+    }
+
+    private static async Task<string?> LinkIdentifiedPagesAsync(
+        IServiceProvider services,
+        AddedFilesLinking linking,
+        LinkAfterScanMark after,
+        int lastRow,
+        int pageSize,
+        CancellationToken ct)
+    {
+        var options = services.GetRequiredService<OptionsWriting>();
+
+        for (var page = 0; page < AddedFilePagesPerRun; page++)
+        {
+            var rows = await linking.Cards.IdentifierRowsAfterAsync(after, lastRow, pageSize, ct)
+                .ConfigureAwait(false);
+            if (await HandOverPageAsync(linking, [.. rows.Select(row => (int?)row.VideoId)], ct)
+                .ConfigureAwait(false) is { } failing)
+            {
+                var before = failing.Index == 0 ? after : ReadThrough(after, rows[failing.Index - 1].RowId);
+                var failedRuns = linking.FailedRunsAt(
+                    failing, after.IdentifiedFailedRemoteId, after.IdentifiedFailedRuns);
+                if (!StepsPast(services, failing, failedRuns))
+                {
+                    await AdvanceIdentifiedAsync(
+                            options,
+                            before with
+                            {
+                                IdentifiedFailedRuns = failedRuns,
+                                IdentifiedFailedRemoteId = failing.RemoteId,
+                            },
+                            ct)
+                        .ConfigureAwait(false);
+                    return AddedFilesUnreadSentence;
+                }
+
+                after = ReadThrough(after, rows[failing.Index].RowId);
+                await AdvanceIdentifiedAsync(options, after, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            after = ReadThrough(after, rows.Count < pageSize ? lastRow : rows[^1].RowId);
+            await AdvanceIdentifiedAsync(options, after, ct).ConfigureAwait(false);
+
+            if (rows.Count < pageSize)
+            {
+                return null;
+            }
+        }
+
+        return (await linking.Cards.IdentifierRowsAfterAsync(after, lastRow, 1, ct).ConfigureAwait(false))
+            .Count > 0
+            ? MoreAddedFilesLeftSentence
+            : null;
+    }
+
+    private static LinkAfterScanMark ReadThrough(LinkAfterScanMark mark, int row)
+        => mark with
+        {
+            IdentifiedAfterRow = row,
+            IdentifiedFailedRuns = 0,
+            IdentifiedFailedRemoteId = null,
+        };
+
+    // Before the first run the file position is still the moment the setting was turned on.
+    private static async Task StartIdentifiedAtAsync(
+        OptionsWriting options, int lastRow, CancellationToken ct)
+        => await options.Gate.MutateAsync(
+            options.Store,
+            stored => stored.LinkAfterScan is { IdentifiedAfterRow: null } mark
+                ? stored with
+                {
+                    LinkAfterScan = mark with { IdentifiedAfterRow = lastRow, SinceUtc = mark.AddedAtUtc },
+                }
+                : stored,
+            ct).ConfigureAwait(false);
+
+    // Moves the row position and its count of failed runs, and keeps the rest of the stored mark. A
+    // setting turned off and on again while the run went holds no row, and keeps none.
+    private static async Task AdvanceIdentifiedAsync(
+        OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
+        => await options.Gate.MutateAsync(
+            options.Store,
+            stored => stored.LinkAfterScan is { } mark
+                && mark.IdentifiedAfterRow <= reached.IdentifiedAfterRow
+                ? stored with
+                {
+                    LinkAfterScan = mark with
+                    {
+                        IdentifiedAfterRow = reached.IdentifiedAfterRow,
+                        IdentifiedFailedRuns = reached.IdentifiedFailedRuns,
+                        IdentifiedFailedRemoteId = reached.IdentifiedFailedRemoteId,
+                    },
+                }
+                : stored,
+            ct).ConfigureAwait(false);
+
+    private static LinkAfterScanMark MarkOf(AddedVideoFile file)
+        => new() { AddedAtUtc = file.AddedAtUtc, FileId = file.FileId };
+
+    // Logs the scene and answers true on the run that reaches the limit at it.
+    private static bool StepsPast(IServiceProvider services, FailingScene failing, int failedRuns)
+    {
+        if (failedRuns < FailedRunsBeforeSteppingPast)
+        {
+            return false;
+        }
+
+        WhisparrSyncLog.AddedFileSteppedPast(
+            services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(ReflectOwnedJob)),
+            failing.VideoId, failing.RemoteId, failedRuns);
+        return true;
+    }
+
+    private readonly record struct FailingScene(int Index, int VideoId, string RemoteId);
+
+    // The first entry of the page, in the page's order, whose scene's hand-over stopped on an answer
+    // that could not be read. No entry after it is handed over. An entry is the video a file or an
+    // identifier row belongs to, so one scene can fill several, and is handed over once in a run.
+    private static async Task<FailingScene?> HandOverPageAsync(
+        AddedFilesLinking linking,
+        IReadOnlyList<int?> page,
+        CancellationToken ct)
+    {
+        var (cards, aimed, scenes, tally, handedOver, _) = linking;
+        int[] videos = [.. page.OfType<int>().Distinct()];
+        var identified = (await cards.ResolveAsync(videos, aimed.Source, ct).ConfigureAwait(false))
+            .ToDictionary(scene => scene.CoveId, scene => scene.RemoteId);
+        if (identified.Count < videos.Length)
+        {
+            tally.Add(Untaken with { NoIdentifiedScene = true });
+        }
+
+        for (var index = 0; index < page.Count; index++)
+        {
+            if (page[index] is not { } videoId
+                || !identified.TryGetValue(videoId, out var remoteId)
+                || !handedOver.Add(videoId)
+                || await cards.FolderOfAsync(videoId, ct).ConfigureAwait(false) is not { } folder)
+            {
+                continue;
+            }
+
+            var (run, unread) = await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                .ConfigureAwait(false);
+            tally.Add(run);
+            if (unread)
+            {
+                return new FailingScene(index, videoId, remoteId);
+            }
+        }
+
+        return null;
+    }
+
+    // Moves the file position and its count of failed runs, and keeps the rest of the stored mark.
+    // A move to the same file keeps a stored count of failed runs, so each failing run can record it.
+    private static async Task AdvanceMarkAsync(
+        OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
+        => await options.Gate.MutateAsync(
+            options.Store,
+            stored => stored.LinkAfterScan is { } mark
+                && (mark.AddedAtUtc, mark.FileId).CompareTo((reached.AddedAtUtc, reached.FileId)) <= 0
+                ? stored with
+                {
+                    LinkAfterScan = mark with
+                    {
+                        AddedAtUtc = reached.AddedAtUtc,
+                        FileId = reached.FileId,
+                        FailedRuns = reached.FailedRuns,
+                        FailedRemoteId = reached.FailedRemoteId,
+                    },
+                }
+                : stored,
+            ct).ConfigureAwait(false);
+
+    internal const int FailedRunsBeforeSteppingPast = 3;
+
+    // Longer than Cove takes to save one scene.
+    private static readonly TimeSpan IdentifierSaveAllowance = TimeSpan.FromSeconds(2);
+
+    // One run reads at most this many pages, so a scan that added a large share of the library
+    // leaves the rest to the runs after the scans that follow it.
+    internal const int AddedFilePagesPerRun = 10;
+
+    // What one scene's hand-over adds to the run beyond what the tree linking tallies itself.
+    // Unread is a hand-over that stopped because Whisparr's answer about the entry, or about the
+    // move, could not be read, which a later try may get past. A refusal Whisparr stated is not.
+    private static async Task<(ReflectOwnedRun Run, bool Unread)> HandOverAsync(
+        EntityLinkAiming aimed,
+        SceneTreeLinking scenes,
+        string folder,
+        string remoteId,
+        CancellationToken ct)
+    {
+        var held = await aimed.ReadHeld(remoteId, ct).ConfigureAwait(false);
+        if (held.State is MissingSceneState.NotAdded)
+        {
+            return (Untaken with { ScenesWithoutAnEntry = 1 }, false);
+        }
+
+        if (held.InstanceId is not { } entityId)
+        {
+            return (
+                Untaken with { FoldersRefused = 1 },
+                held.State is MissingSceneState.StatusUnknown);
+        }
+
+        var placed = await scenes.PlaceAsync(folder, remoteId, ct).ConfigureAwait(false);
+        if (placed.Addressed is not { } addressed)
+        {
+            return (Untaken, false);
+        }
+
+        var relocated = await aimed.Relocate(held, placed.Placement, ct).ConfigureAwait(false);
+        if (relocated.Act is not (RelocationAct.AlreadyThere or RelocationAct.Moved))
+        {
+            return (
+                Untaken with { FoldersRefused = 1 },
+                relocated is { Act: RelocationAct.Declined, Answer: null or { StatusCode: >= 500 } });
+        }
+
+        await scenes.AttachInTreeAsync(addressed, entityId, ct).ConfigureAwait(false);
+
+        return (Untaken, false);
+    }
+
+    // Counts, never a list of folders: the line must not grow with the entity, and it would put
+    // filesystem paths in a durable place nothing needs them in.
+    internal static string SummaryOf(ReflectOwnedRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+
+        return LineFor(run, run.Outcome == ReflectOwnedRunOutcome.Cancelled);
+    }
+
+    // Read by the entity's own enqueued run and by a selection's linking step alike, so a selection
+    // cannot report a run in different words from a click.
+    // A run that reached the instance for nothing leads with why instead of its counts: two zeros
+    // read as a clean pass over every folder.
+    internal static string LineFor(ReflectOwnedRun run, bool cancelled)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+
+        var reasons = ReasonsIn(run);
+        var didNothing = run.FilesAttached == 0
+            && run.FoldersRefused == 0
+            && run.EntitiesGivenAFolder == 0
+            && LinkedIn(run) == 0
+            && run.LinksRemoved == 0
+            && run.LinksWaiting == 0;
+        if (didNothing && reasons.Length > 0)
+        {
+            return cancelled ? reasons + " The job was then stopped." : reasons;
+        }
+
+        var counts = CountsIn(run, cancelled);
+
+        return reasons.Length == 0 ? counts : counts + " " + reasons;
+    }
+
+    // Linked is a hard link in the tree; imported is Whisparr holding the file against an entry of
+    // its own. They are different acts and a run can do either without the other, so they are
+    // different figures rather than one word covering both.
+    //
+    // The imported figure is always stated, because a run that reached the instance and did nothing
+    // is itself a fact a reader acts on. Every other figure is left out where it is zero: a row of
+    // zeros says nothing and buries the one figure that is not.
+    private static string CountsIn(ReflectOwnedRun run, bool cancelled)
+    {
+        var counts = Figured(
+            string.Empty, run.EntitiesGivenAFolder, "folder created", "folders created");
+        counts = Figured(counts, LinkedIn(run), "file linked", "files linked");
+        counts += counts.Length == 0 ? string.Empty : ", ";
+        counts += string.Create(
+            CultureInfo.InvariantCulture, $"{run.FilesAttached:N0} imported by Whisparr");
+        counts = Figured(counts, run.FoldersRefused, "folder refused", "folders refused");
+        counts = Figured(counts, run.FilesRefused, "not imported", "not imported");
+        counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
+        counts = Figured(
+            counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
+
+        return counts + (cancelled ? ", then stopped." : ".");
+    }
+
+    // One figure for a name in place, whether this run made it or found it from an earlier one.
+    private static int LinkedIn(ReflectOwnedRun run) => run.LinksMade + run.LinksAlreadyThere;
+
+    // One paragraph, however many sentences the run carries.
+    private static string ReasonsIn(ReflectOwnedRun run)
+    {
+        var linked = run.FilesAttached > 0 || LinkedIn(run) > 0;
+        var reasons = Carrying(
+            NothingHandedOver(run),
+            (run.AddressRefusals ?? []).Count,
+            string.Join(
+                ' ', (run.AddressRefusals ?? []).Select(refusal => SentenceFor(refusal, linked))));
+
+        foreach (var root in run.RootsWithNoTree ?? [])
+        {
+            reasons = Carrying(reasons, 1, NoTreeSentence(root, linked));
+        }
+
+        reasons = Carrying(reasons, run.EntriesLeftUnderAnotherRoot, LeftUnderAnotherRootSentence);
+        reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
+        reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
+        reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
+
+        return Carrying(reasons, run.NamesNotComposedHere, NamesNotComposedHereSentence);
+    }
+
+    // One library root, named once. The roots are few and operator-created, and every entity under
+    // one that cannot be written inside meets the same refusal.
+    //
+    // A refusal naming no root speaks for the whole run only where the run linked nothing. Beside a
+    // non-zero count it has to be scoped to what it covers, or it contradicts the figure in front
+    // of it.
+    internal static string NoTreeSentence(string coveRoot, bool anythingLinked)
+    {
+        if (!string.IsNullOrWhiteSpace(coveRoot))
+        {
+            return "Nothing under " + coveRoot + " was linked: Cove cannot write inside that library "
+                + "folder.";
+        }
+
+        return (anythingLinked ? "Some files were not linked" : "Nothing was linked")
+            + ": Cove cannot write inside the library folder they are in.";
+    }
+
+    // A figure is carried where it is not zero, and reads as one clause among the counts.
+    private static string Figured(string counts, int figure, string one, string many)
+    {
+        if (figure == 0)
+        {
+            return counts;
+        }
+
+        var clause = string.Create(
+            CultureInfo.InvariantCulture, $"{figure:N0} {(figure == 1 ? one : many)}");
+
+        return counts.Length == 0 ? clause : counts + ", " + clause;
+    }
+
+    // Why nothing reached the instance at all, which is a different fact from a share of a run's
+    // files being left out, and is stated before any of those.
+    private static string NothingHandedOver(ReflectOwnedRun run)
+    {
+        if (run.RootsCouldNotBeRead)
+        {
+            return NoRootToCompareSentence;
+        }
+
+        return run.NoIdentifiedScene ? NoIdentifiedSceneSentence : string.Empty;
+    }
+
+    // One library root, named once, with at most one path tried under it. The roots are few and
+    // operator-created; the folders under them grow with the library.
+    //
+    // A refusal naming no root speaks for the whole run only where the run linked nothing. Beside a
+    // non-zero count it has to be scoped to the folders it covers, or it contradicts the figure in
+    // front of it: a library run links most of its folders and still carries one of these for every
+    // root it could not address.
+    internal static string SentenceFor(FolderAddressRefusal refusal, bool anythingLinked)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+
+        if (!string.IsNullOrWhiteSpace(refusal.CoveRoot))
+        {
+            return "Nothing under " + refusal.CoveRoot + " was linked: "
+                + Because(refusal.Refusal, refusal.Tried.Count > 0 ? refusal.Tried[0] : null);
+        }
+
+        var opening = anythingLinked
+            ? "Some folders were not linked"
+            : "Nothing was linked";
+
+        return opening + ": "
+            + Because(refusal.Refusal, refusal.Tried.Count > 0 ? refusal.Tried[0] : null);
+    }
+
+    // A sentence is carried where its count is not zero, and the run's reasons read as one
+    // paragraph however many of them there are.
+    private static string Carrying(string reasons, int counted, string sentence)
+    {
+        if (counted == 0)
+        {
+            return reasons;
+        }
+
+        return reasons.Length == 0 ? sentence : reasons + " " + sentence;
+    }
+
+    private static string Because(FolderAgreementRefusal refusal, string? tried)
+        => refusal switch
+        {
+            FolderAgreementRefusal.NothingResolved => tried is null
+                ? "Whisparr has no file of the right size at any path Cove asked about."
+                : "Whisparr has no file of the right size at " + tried + ".",
+            FolderAgreementRefusal.MoreThanOneResolved => tried is null
+                ? "Whisparr has a file of that size at more than one of the paths Cove asked about."
+                : "Whisparr has a file of that size at more than one of the paths Cove asked about, "
+                    + "including " + tried + ".",
+            FolderAgreementRefusal.InstanceDeclaresNoRoot
+                => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
+            FolderAgreementRefusal.NoFileToProbeWith
+                => "Cove has not scanned a video in that folder yet. Put one video in it and scan the "
+                    + "library.",
+            FolderAgreementRefusal.ProbeCouldNotBeRead => tried is null
+                ? "Whisparr's answer could not be read."
+                : "Whisparr's answer about " + tried + " could not be read.",
+            FolderAgreementRefusal.FolderUnderNoLibraryRoot
+                => "These folders are in none of Cove's library folders.",
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(refusal),
+                refusal,
+                "This refusal has no sentence written down for it."),
+        };
+
+    // Stands for a run that reached no scene for any reason. A reason a reader can act on rides on
+    // the record rather than on this instance.
+    internal static ReflectOwnedRun Untaken { get; } =
+        new(ReflectOwnedRunOutcome.Completed, 0, 0);
+
+    // The instance's declared roots could not be read, so nothing was handed over: an import made
+    // without the comparison copies the bytes in full rather than linking them.
+    internal static ReflectOwnedRun RootsUnread { get; } = Untaken with { RootsCouldNotBeRead = true };
+}

@@ -1,14 +1,153 @@
 // @vitest-environment jsdom
-// This test of a shared hook lives in the consuming package because `react` resolves only here.
-// The overlay hook's dialog mode on a bare panel, so nothing but the hook decides what a key does.
+// The overlay hook on bare panels, so nothing but the hook decides what a key does.
 import { test, expect, vi, afterEach } from "vitest";
 import { useRef, useState } from "react";
-import { render, screen, cleanup } from "@testing-library/react";
+import { act, render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { TagListInput, useOverlayKeys } from "@cove-extensions/ui-shared";
+import { TagListInput } from "./chips";
+import { useOverlayKeys } from "./overlay";
 
 afterEach(cleanup);
+
+// --- Menu mode ---
+
+function Menu(props: Readonly<{ rows: readonly { name: string; disabled?: boolean }[] }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useOverlayKeys(ref, { nav: "menu", onClose: () => undefined });
+  return (
+    <div ref={ref} role="menu">
+      {props.rows.map((row) => (
+        <button key={row.name} type="button" role="menuitem" disabled={row.disabled}>
+          {row.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const named = (name: string) => screen.getByRole("menuitem", { name });
+
+test("the arrow keys walk the rows and wrap from either end", async () => {
+  const user = userEvent.setup();
+  render(<Menu rows={[{ name: "First" }, { name: "Middle" }, { name: "Last" }]} />);
+
+  // Opening focuses the first row.
+  expect(document.activeElement).toBe(named("First"));
+
+  await user.keyboard("{ArrowDown}{ArrowDown}");
+  expect(document.activeElement).toBe(named("Last"));
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(named("First"));
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(named("Last"));
+});
+
+// A press that stops on the disabled row leaves the focus there for good, because a disabled button
+// ignores focus() and the next press then reads the same index back.
+test("the arrow keys pass a disabled row to reach the one after it", async () => {
+  const user = userEvent.setup();
+  render(
+    <Menu rows={[{ name: "First" }, { name: "Dimmed", disabled: true }, { name: "After" }]} />,
+  );
+
+  await user.keyboard("{ArrowDown}");
+
+  expect(document.activeElement).toBe(named("After"));
+});
+
+test("the arrow keys wrap past a disabled last row", async () => {
+  const user = userEvent.setup();
+  render(
+    <Menu
+      rows={[
+        { name: "First" },
+        { name: "Second", disabled: true },
+        { name: "Third" },
+        { name: "Last", disabled: true },
+      ]}
+    />,
+  );
+
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(named("Third"));
+
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(named("First"));
+});
+
+test("with every row disabled an arrow press moves nothing and raises nothing", async () => {
+  const user = userEvent.setup();
+  render(
+    <Menu
+      rows={[
+        { name: "First", disabled: true },
+        { name: "Last", disabled: true },
+      ]}
+    />,
+  );
+  const before = document.activeElement;
+
+  await user.keyboard("{ArrowDown}");
+
+  expect(document.activeElement).toBe(before);
+});
+
+// Focus outside the row list is the state a settled press leaves: the pressed row disables, the
+// browser moves focus to the document, and the rows re-enable. Both directions must enter the list
+// from there.
+test("an arrow press with the focus outside the rows enters the list at its own end", async () => {
+  const user = userEvent.setup();
+  render(<Menu rows={[{ name: "First" }, { name: "Middle" }, { name: "Last" }]} />);
+
+  act(() => {
+    named("First").blur();
+  });
+  expect(document.activeElement).toBe(document.body);
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(named("Last"));
+
+  act(() => {
+    named("Last").blur();
+  });
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(named("First"));
+});
+
+test("Escape closes the menu once, and no handler on the page underneath sees it", async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  const hostSaw: string[] = [];
+  const hostHandler = (event: KeyboardEvent) => {
+    hostSaw.push(event.key);
+  };
+  document.addEventListener("keydown", hostHandler);
+
+  function ClosingMenu() {
+    const ref = useRef<HTMLDivElement>(null);
+    useOverlayKeys(ref, { nav: "menu", onClose });
+    return (
+      <div ref={ref} role="menu">
+        <button type="button" role="menuitem">
+          Only
+        </button>
+      </div>
+    );
+  }
+
+  try {
+    render(<ClosingMenu />);
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(hostSaw).toEqual([]);
+  } finally {
+    document.removeEventListener("keydown", hostHandler);
+  }
+});
+
+// --- Dialog mode ---
 
 function Panel(props: Readonly<{ enabled: boolean; onClose: () => void }>) {
   const ref = useRef<HTMLDivElement>(null);
@@ -140,8 +279,8 @@ test("Escape closes again as soon as the panel is re-enabled", async () => {
   view.unmount();
 });
 
-// A dialog holding a control with an Escape of its own. `TagListInput` is the one in the shared
-// package: Escape there puts its suggestion list away without closing anything around it.
+// A dialog holding a control with an Escape of its own. `TagListInput` is the one in this package:
+// Escape there puts its suggestion list away without closing anything around it.
 function PanelWithCombobox(props: Readonly<{ onClose: () => void }>) {
   const ref = useRef<HTMLDivElement>(null);
   const [values, setValues] = useState<string[]>([]);

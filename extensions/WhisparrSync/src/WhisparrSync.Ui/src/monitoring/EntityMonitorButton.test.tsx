@@ -1,0 +1,994 @@
+// @vitest-environment jsdom
+import { test, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { withQueryClient } from "../common/lib/testQueryClient";
+import {
+  answerSetup,
+  createSetupQueryClient,
+  SETUP_READY,
+  setupFailing,
+} from "../common/lib/testSetup";
+import {
+  ACTION_ADD_ALL_MISSING,
+  ACTION_DID_NOT_REACH_WHISPARR,
+  ACTION_REFLECT_OWNED,
+  ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
+  ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
+  INSTANCE_OFFERS_NO_QUALITY_PROFILE,
+  INSTANCE_REFUSED,
+  MENU_MONITOR,
+  MENU_UNMONITOR,
+  SCOPE_ALL_SCENES,
+  SCOPE_FUTURE_SCENES,
+  WHISPARR_IN_WHISPARR_NOT_MONITORED,
+  WHISPARR_MONITORED,
+} from "../common/ui/copy";
+import {
+  whisparrSyncGetMissingPageQueryKey,
+  whisparrSyncGetMonitoringQueryKey,
+  type BulkJobState,
+  type EntityMonitoringView,
+} from "../wire";
+import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
+
+vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+
+// Each answer is a function called at request time, not a promise created ahead of one. A promise
+// that settles before anything reads it is reported as unhandled.
+type Answer = () => Promise<Response>;
+let readAnswer: Answer;
+let actionAnswer: Answer;
+
+const ENTITIES_MOUNTED = ["studio/1", "studio/42", "performer/7"];
+const VERBS = [
+  "monitor",
+  "unmonitor",
+  "scope",
+  "search-all-monitored",
+  "reflect-owned",
+  "add-all-missing",
+];
+
+beforeEach(() => {
+  resetHost();
+  readAnswer = () => jsonResponse(view());
+  actionAnswer = () => jsonResponse({ refusal: "none" });
+  for (const entity of ENTITIES_MOUNTED) {
+    onRoute("GET", `entity/${entity}/monitoring`, () => readAnswer());
+    for (const verb of VERBS) onRoute("POST", `entity/${entity}/${verb}`, () => actionAnswer());
+  }
+});
+
+afterEach(cleanup);
+
+function view(overrides: Partial<EntityMonitoringView> = {}): EntityMonitoringView {
+  return {
+    kind: "studio",
+    present: true,
+    monitored: false,
+    refusal: "none",
+    scope: null,
+    source: null,
+    ...overrides,
+  };
+}
+
+// A read or an action that never settles, which is the frame under test.
+const NEVER: Answer = () =>
+  new Promise(() => {
+    // intentionally never resolved
+  });
+
+function studio(id: number) {
+  return withQueryClient(<WhisparrStudioActions studio={{ id }} />, createSetupQueryClient());
+}
+
+function control(): HTMLButtonElement {
+  return screen.getByRole<HTMLButtonElement>("button", {
+    name: (name) => name.startsWith("Whisparr"),
+  });
+}
+
+// The mark, and the tick when the entity is monitored.
+function glyphs(): number {
+  return control().querySelectorAll("svg").length;
+}
+
+// Whole-class match. A substring check reports an absent class as present: the host's action-row
+// string already carries `hover:border-accent`, so a substring test for the monitored border
+// passes on the unmonitored control too.
+function hasClass(element: Element, cls: string): boolean {
+  return element.classList.contains(cls);
+}
+
+async function answered(): Promise<void> {
+  await waitFor(() => {
+    expect(control().disabled).toBe(false);
+  });
+}
+
+function posted(): string[] {
+  return hostCalls.filter((call) => call.method === "POST").map((call) => call.route);
+}
+
+function reads(): number {
+  return hostCalls.filter((call) => call.method === "GET" && call.route.endsWith("/monitoring"))
+    .length;
+}
+
+function jobStatus(status: BulkJobState, summary: string | null = null) {
+  return {
+    id: "job-1",
+    status,
+    progress: 0,
+    subTask: null,
+    error: null,
+    summary,
+    entitiesTotal: null,
+    entitiesApplied: null,
+    entitiesRefused: null,
+    entitiesPassedOver: null,
+  };
+}
+
+async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await answered();
+  await user.click(control());
+}
+
+test("the first frame draws the mark and no tick, and cannot be pressed", () => {
+  readAnswer = NEVER;
+
+  render(studio(1));
+
+  expect(glyphs()).toBe(1);
+  expect(hasClass(control(), "border-accent")).toBe(false);
+  expect(control().getAttribute("aria-label")).toBe("Whisparr");
+  expect(control().disabled).toBe(true);
+});
+
+test("a read answering not-monitored paints the mark and no tick", async () => {
+  readAnswer = () => jsonResponse(view({ present: false }));
+  render(studio(1));
+  await answered();
+
+  expect(glyphs()).toBe(1);
+  expect(hasClass(control(), "border-accent")).toBe(false);
+  expect(control().getAttribute("aria-label")).toBe("Whisparr: Not added");
+});
+
+// After an add without monitoring, the name says the add took.
+test("an entity Whisparr has and does not monitor is named apart from one it does not have", async () => {
+  render(studio(1));
+  await answered();
+
+  expect(control().getAttribute("aria-label")).toBe("Whisparr: Unmonitored");
+});
+
+test("the monitored state is a border and a tick, and no accent fill on the control itself", async () => {
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+
+  render(studio(1));
+  const button = await screen.findByRole("button", { name: WHISPARR_MONITORED });
+
+  // The state lives on the border plus the tick, never on the mark: a filled two-tone disc cannot
+  // inherit a colour.
+  expect(glyphs()).toBe(2);
+  expect(hasClass(button, "border-accent")).toBe(true);
+
+  // The tint that lifts the border is a layer behind the mark, which keeps a two-tone disc off a
+  // solid accent field.
+  expect(hasClass(button, "bg-accent")).toBe(false);
+  expect(hasClass(button, "bg-accent/10")).toBe(false);
+  const tint = button.querySelector("span.bg-accent\\/10");
+  expect(tint, "the accent tint is not drawn behind the mark").not.toBeNull();
+  expect(tint?.parentElement).toBe(button);
+});
+
+test("a failed read names no state, draws the mark with no tick, and its press states only that", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => Promise.reject(new Error("nothing answered"));
+
+  render(studio(1));
+  const button = await screen.findByRole<HTMLButtonElement>("button", {
+    name: "Whisparr: Unknown",
+  });
+
+  expect(glyphs()).toBe(1);
+  expect(hasClass(button, "border-accent")).toBe(false);
+  expect(button.disabled).toBe(false);
+
+  await user.click(button);
+
+  expect(screen.getByRole("status").textContent).toBe(
+    "Cove could not read the Whisparr status. Reload the page to try again.",
+  );
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(posted()).toEqual([]);
+});
+
+test.each([
+  [
+    "studio",
+    () => withQueryClient(<WhisparrStudioActions studio={{ id: 42 }} />, createSetupQueryClient()),
+    "entity/studio/42/monitoring",
+  ],
+  [
+    "performer",
+    () =>
+      withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />, createSetupQueryClient()),
+    "entity/performer/7/monitoring",
+  ],
+])("the %s control reads the mounted entity's monitoring once", async (_kind, node, route) => {
+  readAnswer = () => jsonResponse(view({ kind: _kind === "studio" ? "studio" : "performer" }));
+
+  render(node());
+  await answered();
+
+  expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([`GET ${route}`]);
+});
+
+// The host passes its whole entity object, which carries the library's own identity rows. Asserted
+// over everything that left rather than over one forbidden name, so a field nobody thought to
+// forbid fails here too.
+test("nothing but the Cove id off the host object reaches the instance", async () => {
+  const carried = { id: 42, stashId: "9f3c", tvdbId: 551, name: "Some Studio", foreignId: "abc" };
+  render(withQueryClient(<WhisparrStudioActions studio={carried} />, createSetupQueryClient()));
+  await answered();
+
+  const leaked = Object.entries(carried)
+    .filter(([field]) => field !== "id")
+    .map(([, value]) => String(value))
+    .filter((value) =>
+      hostCalls.some(
+        (one) => one.route.includes(value) || JSON.stringify(one.body ?? "").includes(value),
+      ),
+    );
+
+  expect(leaked, "a host field other than the id reached the instance").toEqual([]);
+  expect(hostCalls[0].route).toContain("/42/");
+});
+
+test("a press opens the menu and posts nothing, because monitoring lives in the menu", async () => {
+  const user = userEvent.setup();
+  render(studio(42));
+  await answered();
+  expect(screen.queryByRole("menu")).toBeNull();
+
+  await user.click(control());
+
+  expect(screen.getByRole("menu", { name: "Whisparr: Unmonitored" })).toBeTruthy();
+  expect(control().getAttribute("aria-expanded")).toBe("true");
+  expect(posted()).toEqual([]);
+});
+
+// A 390px phone, with the control's right edge 128px from the window's. Anchored to that edge, the
+// 288px menu would start off screen.
+test("on a narrow window the menu starts inside the window's left edge", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(window, "innerWidth", "get").mockReturnValue(390);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(222, 100, 40, 40),
+  );
+  try {
+    render(studio(1));
+    await openMenu(user);
+
+    expect(screen.getByRole("menu").parentElement?.style.right).toBe("94px");
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test("the menu of an entity Whisparr holds offers its Whisparr page as a link in a new tab", async () => {
+  const user = userEvent.setup();
+  readAnswer = () =>
+    jsonResponse(view({ whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4" }));
+  render(studio(42));
+  await answered();
+
+  await user.click(control());
+
+  const link = within(screen.getByRole("menu")).getByRole("menuitem", { name: "Open in Whisparr" });
+  expect(link.tagName).toBe("A");
+  expect(link.getAttribute("href")).toBe("http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noreferrer");
+});
+
+test("choosing Open in Whisparr closes the menu", async () => {
+  const user = userEvent.setup();
+  readAnswer = () =>
+    jsonResponse(view({ whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4" }));
+  render(studio(42));
+  await answered();
+  await user.click(control());
+
+  await user.click(screen.getByRole("menuitem", { name: "Open in Whisparr" }));
+
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(control().getAttribute("aria-expanded")).toBe("false");
+});
+
+test("the menu of an entity Whisparr does not hold offers no Whisparr page", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ present: false, whisparrUrl: null }));
+  render(studio(42));
+  await answered();
+
+  await user.click(control());
+
+  expect(
+    within(screen.getByRole("menu")).queryByRole("menuitem", { name: "Open in Whisparr" }),
+  ).toBeNull();
+});
+
+test("choosing a scope posts it, with no identifier of any kind, and reads the state back", async () => {
+  const user = userEvent.setup();
+  render(studio(42));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const [sent] = callsTo("POST", "entity/studio/42/monitor");
+  expect(posted()).toEqual(["entity/studio/42/monitor"]);
+  expect(sent.body).toEqual({ scope: "futureScenes" });
+
+  // The mount read, then one more after the action settled: what the entity now is comes from the
+  // instance, never from what the browser asked for.
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+});
+
+// Whisparr excludes the older scenes rather than adding them, and widening the scope does not undo
+// the exclusions, so the row says so before it is pressed.
+test("the new-releases row says Whisparr excludes older scenes for good", async () => {
+  const user = userEvent.setup();
+  render(studio(1));
+  await openMenu(user);
+
+  expect(
+    screen.getByRole("menuitemradio", {
+      name: SCOPE_FUTURE_SCENES,
+      description: "Whisparr excludes older scenes. Monitor all scenes does not bring them back.",
+    }),
+  ).toBeTruthy();
+});
+
+// Unmonitoring changes no scene, so the row says what stays wanted before it is pressed.
+test("the unmonitor row says the scenes Whisparr already monitors stay monitored", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(studio(1));
+  await openMenu(user);
+
+  expect(
+    screen.getByRole("menuitem", {
+      name: MENU_UNMONITOR,
+      description: "Scenes already monitored stay monitored and can still download.",
+    }),
+  ).toBeTruthy();
+});
+
+test("while Whisparr has not answered a press, the menu says it is waiting", async () => {
+  const user = userEvent.setup();
+  actionAnswer = NEVER;
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+
+  expect(screen.getByRole("status").textContent).toBe("Waiting for Whisparr…");
+});
+
+test("pressing the scope already selected sends nothing and asks nothing", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES, checked: true }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(posted()).toEqual([]);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("an item already on its way is not pressable again", async () => {
+  const user = userEvent.setup();
+  actionAnswer = NEVER;
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+
+  const rows = screen.getAllByRole<HTMLButtonElement>("menuitemradio");
+  expect(rows.every((row) => row.disabled)).toBe(true);
+  await user.click(rows[1]);
+
+  expect(posted()).toHaveLength(1);
+});
+
+test("each verb posts its own route rather than the monitor one", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(studio(1));
+  await openMenu(user);
+
+  // A scope change on a monitored entity must not share the monitor route: posting that route here
+  // would re-add an entity the instance already holds. All Scenes asks for the back catalogue, so it
+  // asks before it sends.
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
+  );
+  expect(posted()).toEqual(["entity/studio/1/scope"]);
+
+  expect(screen.getByRole("menu")).toBeTruthy();
+  await user.click(await screen.findByRole("menuitem", { name: MENU_UNMONITOR }));
+  expect(posted()).toEqual(["entity/studio/1/scope", "entity/studio/1/unmonitor"]);
+});
+
+test("add all missing is pressed at its own route", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
+
+  expect(posted()).toEqual(["entity/studio/1/add-all-missing"]);
+});
+
+test("a failed setup check disables every row and states the reason beneath them", async () => {
+  const user = userEvent.setup();
+  const failing = setupFailing({
+    kind: "hardLinks",
+    subject: null,
+    reason: "hardLinksOff",
+    agreement: null,
+  });
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(
+    withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, createSetupQueryClient(failing)),
+  );
+  await openMenu(user);
+
+  // Copied from the copy table, so a sentence drawn from the wrong check reads differently.
+  const reason =
+    "Whisparr Sync setup is not finished. The Hard links check failed. Fix it in Settings → Extensions → Whisparr Sync.";
+  const menu = within(screen.getByRole("menu"));
+  const rows = [
+    ...menu.getAllByRole<HTMLButtonElement>("menuitemradio"),
+    ...menu.getAllByRole<HTMLButtonElement>("menuitem"),
+  ];
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row.disabled, row.textContent).toBe(true);
+    expect(row.getAttribute("title"), row.textContent).toContain(reason);
+  }
+  expect(screen.getByRole("status").textContent).toBe(reason);
+  expect(
+    within(screen.getByRole("status"))
+      .getByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
+      .getAttribute("href"),
+  ).toBe("/settings/whisparr-sync");
+
+  await user.click(rows[0]);
+  expect(posted()).toEqual([]);
+});
+
+async function pressReflectOwned(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await openMenu(user);
+  await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+}
+
+test("an action the server answered and refused states the reason, until the next gesture", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
+  render(studio(1));
+
+  await pressReflectOwned(user);
+
+  expect((await screen.findByRole("status")).textContent).toBe(INSTANCE_REFUSED);
+  expect(posted()).toEqual(["entity/studio/1/reflect-owned"]);
+
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  await user.click(await screen.findByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+test("a run the action started is stated as started while it goes on", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  render(studio(1));
+
+  await pressReflectOwned(user);
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "The job started. Follow it in Settings → Operations → Jobs.",
+  );
+});
+
+test("a run that completed states its own result line and reads the entity again", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("completed", "2 linked, 0 refused."));
+  render(studio(1));
+
+  await pressReflectOwned(user);
+
+  expect(await screen.findByText("2 linked, 0 refused.")).toBeTruthy();
+  await waitFor(() => {
+    expect(reads()).toBe(3);
+  });
+});
+
+test.each([
+  ["a failure", () => Promise.reject(new Error("nothing answered")), ACTION_DID_NOT_REACH_WHISPARR],
+  [
+    "a refused action",
+    () => jsonResponse({ jobId: null, refusal: "instanceRefused" }),
+    INSTANCE_REFUSED,
+  ],
+])("%s notice appears exactly once whichever way the menu is", async (_named, answer, sentence) => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = answer;
+  render(studio(1));
+
+  await pressReflectOwned(user);
+  const notice = await screen.findByRole("status");
+
+  // With the menu open the notice shares the menu's placed container and follows the menu in it,
+  // so the two do not cover one another and the notice is not inside the menu role.
+  expect(notice.textContent).toBe(sentence);
+  const menu = screen.getByRole("menu");
+  expect(menu.contains(notice)).toBe(false);
+  expect(notice.parentElement).toBe(menu.parentElement);
+  expect(notice.classList.contains("fixed")).toBe(false);
+  expect(menu.parentElement?.style.top).not.toBe("");
+  expect(menu.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(
+    0,
+  );
+  // The notice leaves the subtree inside the host's clipping hero.
+  expect(control().parentElement?.contains(notice)).toBe(false);
+
+  await user.click(control());
+
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  expect(document.body.textContent.split(sentence)).toHaveLength(2);
+  expect(control().parentElement?.contains(screen.getByRole("status"))).toBe(false);
+});
+
+test.each([
+  [
+    "a press elsewhere on the page",
+    (user: ReturnType<typeof userEvent.setup>) => user.click(document.body),
+  ],
+  ["Escape", (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
+])("the notice beneath the closed control goes at %s", async (_named, dismiss) => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
+  render(studio(1));
+  await pressReflectOwned(user);
+  await screen.findByRole("status");
+  await user.click(control());
+  expect(screen.getByRole("status").textContent).toBe(INSTANCE_REFUSED);
+
+  await dismiss(user);
+
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("a job that stops after its started notice was dismissed still says so", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  let state: BulkJobState = "running";
+  onRoute("GET", "job-status/job-1", () => jsonResponse(jobStatus(state)));
+  render(studio(1));
+  await pressReflectOwned(user);
+  await user.click(control());
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "The job started. Follow it in Settings → Operations → Jobs.",
+  );
+
+  await user.click(document.body);
+  expect(screen.queryByRole("status")).toBeNull();
+  state = "failed";
+
+  await waitFor(
+    () => {
+      expect(screen.getByRole("status").textContent).toBe(
+        "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+      );
+    },
+    { timeout: 5_000 },
+  );
+});
+
+test("a press refused for no quality profile keeps its reason after the read back", async () => {
+  const user = userEvent.setup();
+  actionAnswer = () => jsonResponse(view({ refusal: "noQualityProfile" }));
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+
+  // The read that follows answers no refusal, because the read route composes no add.
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+  await answered();
+  expect(screen.getByRole("status").textContent).toBe(INSTANCE_OFFERS_NO_QUALITY_PROFILE);
+});
+
+// The answer that is not an entity view, so the refusal is read off a second route's own type.
+test("a refused add all missing states the reason, on an answer carrying no view at all", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
+
+  expect((await screen.findByRole("status")).textContent).toBe(INSTANCE_REFUSED);
+  await answered();
+});
+
+test("nothing pressed at all leaves no notice anywhere in the document", async () => {
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(studio(1));
+  await answered();
+
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+// The menu is available, so nothing is stated in the control's own name. Beneath the control the
+// sentence would stand on the page with no gesture behind it.
+test("a read answering that the instance declined states that in the menu only", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ refusal: "instanceRefused" }));
+  render(studio(1));
+  await answered();
+
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(control().getAttribute("aria-label")).toBe("Whisparr: Unknown");
+
+  await user.click(control());
+  const notice = screen.getByRole("status");
+  expect(notice.textContent).toBe(INSTANCE_REFUSED);
+  expect(notice.parentElement).toBe(screen.getByRole("menu").parentElement);
+});
+
+test("with nothing connected the control opens only the sentence that links to the settings tab", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ present: null, refusal: "notConfigured" }));
+  render(
+    withQueryClient(
+      <WhisparrStudioActions studio={{ id: 1 }} />,
+      createSetupQueryClient(
+        setupFailing({
+          kind: "connection",
+          subject: null,
+          reason: "notConfigured",
+          agreement: null,
+        }),
+      ),
+    ),
+  );
+  await answered();
+
+  await user.click(control());
+
+  expect(control().getAttribute("aria-label")).toBe("Whisparr: Not connected");
+  expect(screen.getByRole("status").textContent).toBe(
+    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
+  );
+  expect(
+    screen
+      .getByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
+      .getAttribute("href"),
+  ).toBe("/settings/whisparr-sync");
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
+test.each([
+  [
+    "did not reach Whisparr",
+    view({ refusal: "didNotReachWhisparr" }),
+    "Cove could not reach Whisparr. Check that it is running.",
+  ],
+  [
+    "found no ID from the instance's source",
+    view({ refusal: "noIdentityInThisNamespace", source: "stashDb" }),
+    "Cove has no StashDB ID for this studio, and your Whisparr finds studios only by StashDB ID. Identify it against StashDB in Cove.",
+  ],
+])(
+  "a read that %s names no state, and its press states why with nothing to choose",
+  async (_named, answer, sentence) => {
+    const user = userEvent.setup();
+    readAnswer = () => jsonResponse(answer);
+    render(studio(1));
+
+    const button = await screen.findByRole<HTMLButtonElement>("button", {
+      name: "Whisparr: Unknown",
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+
+    await user.click(button);
+
+    expect(screen.getByRole("status").textContent).toBe(sentence);
+    expect(screen.queryByRole("menu")).toBeNull();
+  },
+);
+
+test("a read that did not reach Whisparr is asked again until Whisparr answers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+    render(studio(1));
+    await screen.findByRole("button", {
+      name: (name) => name.startsWith("Whisparr: Unknown"),
+    });
+
+    readAnswer = () => jsonResponse(view());
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(
+      await screen.findByRole("button", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED }),
+    ).toBeTruthy();
+    expect(reads()).toBe(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a read that keeps not reaching Whisparr is asked a bounded number of times, then left", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+    render(studio(1));
+    await screen.findByRole("button", {
+      name: (name) => name.startsWith("Whisparr: Unknown"),
+    });
+
+    for (const [wait, expectedReads] of [
+      [4_900, 1],
+      [200, 2],
+      [10_000, 3],
+      [20_000, 4],
+      [40_000, 5],
+      [60_000, 6],
+    ] as const) {
+      await act(() => vi.advanceTimersByTimeAsync(wait));
+      await waitFor(() => {
+        expect(reads()).toBe(expectedReads);
+      });
+    }
+
+    await act(() => vi.advanceTimersByTimeAsync(7 * 60_000));
+    await waitFor(() => {
+      expect(reads()).toBe(13);
+    });
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
+    expect(reads()).toBe(13);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a setup reading whose connection check failed is read again until it passes", async () => {
+  const newReleasesRow = () =>
+    screen.getByRole<HTMLButtonElement>("menuitemradio", {
+      name: (name) => name.startsWith(SCOPE_FUTURE_SCENES),
+    });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const unreached = setupFailing({
+      kind: "connection",
+      subject: null,
+      reason: "unreachable",
+      agreement: null,
+    });
+    render(
+      withQueryClient(
+        <WhisparrStudioActions studio={{ id: 1 }} />,
+        createSetupQueryClient(unreached),
+      ),
+    );
+    answerSetup(SETUP_READY);
+    await openMenu(user);
+    expect(newReleasesRow().disabled).toBe(true);
+
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    await waitFor(() => {
+      expect(newReleasesRow().disabled).toBe(false);
+    });
+    expect(callsTo("GET", "setup")).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a setup reading whose key was turned down is not read again", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const rejected = setupFailing({
+      kind: "connection",
+      subject: null,
+      reason: "keyRejected",
+      agreement: null,
+    });
+    render(
+      withQueryClient(
+        <WhisparrStudioActions studio={{ id: 1 }} />,
+        createSetupQueryClient(rejected),
+      ),
+    );
+    await openMenu(user);
+
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(callsTo("GET", "setup")).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a read back that fails keeps the state it had on screen", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  render(studio(1));
+  await openMenu(user);
+
+  readAnswer = () => Promise.reject(new Error("nothing answered"));
+  await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+  await answered();
+
+  expect(control().getAttribute("aria-label")).toBe(WHISPARR_MONITORED);
+  expect(glyphs()).toBe(2);
+});
+
+// The host keeps this component across a navigation between two entity pages, so an action started
+// on the first can settle after the second has mounted.
+test("an action settling for an entity no longer on screen changes nothing on the one that is", async () => {
+  const user = userEvent.setup();
+  let settle: () => void = () => undefined;
+  actionAnswer = () =>
+    new Promise((resolve) => {
+      settle = () => {
+        resolve(jsonResponse({ jobId: null, refusal: "instanceRefused" }));
+      };
+    });
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  const client = createSetupQueryClient();
+  const { rerender } = render(
+    withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client),
+  );
+
+  await pressReflectOwned(user);
+  rerender(withQueryClient(<WhisparrStudioActions studio={{ id: 42 }} />, client));
+
+  // The second entity's own read, and its control pressable although the first one's action is out.
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/42/monitoring")).toHaveLength(1);
+  });
+  await answered();
+
+  // The first entity's answer invalidates its own read, which is how its settling is observed.
+  settle();
+  await waitFor(() => {
+    expect(
+      client.getQueryState(
+        whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 1 } }),
+      )?.isInvalidated,
+    ).toBe(true);
+  });
+
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(callsTo("GET", "entity/studio/42/monitoring")).toHaveLength(1);
+});
+
+// The Missing tab beside the control lists what the reader does not own, which every verb changes.
+test("an action that was carried out has the Missing tab of that entity alone read again", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  const client = createSetupQueryClient();
+  const thisPage = whisparrSyncGetMissingPageQueryKey({
+    path: { kind: "studio", coveId: 1 },
+    query: { page: 1 },
+  });
+  const otherPage = whisparrSyncGetMissingPageQueryKey({
+    path: { kind: "studio", coveId: 42 },
+    query: { page: 1 },
+  });
+  client.setQueryData(thisPage, {});
+  client.setQueryData(otherPage, {});
+  render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
+
+  await pressReflectOwned(user);
+
+  await waitFor(() => {
+    expect(client.getQueryState(thisPage)?.isInvalidated).toBe(true);
+  });
+  expect(client.getQueryState(otherPage)?.isInvalidated).toBe(false);
+});
+
+// A performer has no narrower scope, so its confirmation names no way back to one.
+test("a performer's Monitor asks before it sends and says nothing about narrowing a scope", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ kind: "performer" }));
+  render(
+    withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />, createSetupQueryClient()),
+  );
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: MENU_MONITOR }));
+
+  const dialog = screen.getByRole("dialog", { name: MENU_MONITOR });
+  expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
+  expect(dialog.textContent).not.toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
+  expect(posted()).toEqual([]);
+});
+
+test("All Scenes asks before it sends, and a cancel sends nothing", async () => {
+  const user = userEvent.setup();
+  render(studio(42));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
+
+  const dialog = screen.getByRole("dialog", { name: SCOPE_ALL_SCENES });
+  expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
+  expect(dialog.textContent).not.toContain("This covers");
+  expect(dialog.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
+  expect(posted()).toEqual([]);
+
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(posted()).toEqual([]);
+});
+
+test("standing by All Scenes posts the scope the row carries", async () => {
+  const user = userEvent.setup();
+  render(studio(42));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
+  );
+
+  expect(callsTo("POST", "entity/studio/42/monitor").map((call) => call.body)).toEqual([
+    { scope: "allScenes" },
+  ]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("menu")).toBeTruthy();
+});
