@@ -8,10 +8,10 @@
 import type { BulkJobStatus, MissingBulkEnqueued } from "../wire";
 import {
   DESELECT_ALL,
-  groupThousands,
   INVERT_SELECTION,
   RUN_WAS_NOT_STARTED,
   SELECT_ALL,
+  selectionRunFailed,
 } from "../common/ui/copy";
 import { describeGridState, fillNames } from "./missingStatesLogic";
 
@@ -80,12 +80,16 @@ export const SELECTION_AT_REST: SelectionOutcome = { kind: "atRest" };
 export interface RunRefusals {
   readonly refused: number;
   readonly total: number;
+  /** The job's own summary, or null where it wrote none. */
+  readonly summary: string | null;
 }
 
 /** What a finished run left unchanged, or null where it changed every scene it was given. */
 export function runRefusalsOf(status: BulkJobStatus): RunRefusals | null {
   const refused = status.entitiesRefused ?? 0;
-  return refused === 0 ? null : { refused, total: status.entitiesTotal ?? refused };
+  return refused === 0
+    ? null
+    : { refused, total: status.entitiesTotal ?? refused, summary: status.summary };
 }
 
 /**
@@ -100,8 +104,8 @@ export function selectionOutcomeLine(
 ): string | null {
   if (outcome.kind === "refused") return fillNames(outcome.sentence, provider, entityName);
   if (runRefusals === null) return null;
-  const { refused, total } = runRefusals;
-  return `${groupThousands(refused)} of ${groupThousands(total)} scenes ${refused === 1 ? "was" : "were"} not changed.`;
+  const { refused, total, summary } = runRefusals;
+  return summary ?? selectionRunFailed(refused, total);
 }
 
 /**

@@ -63,7 +63,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   expect(scan.status, `the scan was refused: ${scan.text}`).toBeLessThan(300);
 
   const unidentified =
-    "Some files were not linked: their video has no ID from the metadata source your Whisparr uses.";
+    "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.";
   expect(await linkJobSummaries(api, 1, "the job the scan starts")).toEqual([unidentified]);
   expect(await ownedFileRows(instance, entry.id)).toEqual([]);
 

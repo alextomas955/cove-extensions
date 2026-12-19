@@ -47,6 +47,7 @@ function form(
     },
     connectionReason,
     collapsed,
+    whisparrBase: "http://whisparr:6969",
   });
 }
 
@@ -57,13 +58,13 @@ test("a failed connection check takes the registration out, says why beside it, 
   render(form({}, reason));
 
   expect(
-    screen.getByRole<HTMLButtonElement>("button", {
-      name: /^Register again.*Unavailable until the Whisparr connection check passes\.$/,
-    }).disabled,
-  ).toBe(true);
-  // Once in the control's name, and once on screen, where a keyboard reader that cannot focus the
-  // disabled control still reads it.
-  expect(screen.getAllByText(reason)).toHaveLength(2);
+    screen
+      .getByRole<HTMLButtonElement>("button", {
+        name: /^Register again.*Unavailable until the Whisparr connection check passes\.$/,
+      })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+  expect(screen.getAllByText(reason)).toHaveLength(1);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Copy URL" }).disabled).toBe(false);
 });
 
@@ -114,7 +115,7 @@ test("a callback address on localhost is described by a warning in place of its 
   const register = within(host)
     .getAllByRole<HTMLButtonElement>("button")
     .find((button) => button.textContent.startsWith(WEBHOOK_REGISTER_AGAIN));
-  expect(register?.disabled).toBe(false);
+  expect(register?.getAttribute("aria-disabled")).toBeNull();
 });
 
 test("a callback address elsewhere is described by its helper", () => {
@@ -129,17 +130,17 @@ test("a callback address elsewhere is described by its helper", () => {
   ).toBeDefined();
 });
 
-test("the header a webhook added by hand needs is shown with its value and a control to copy it", async () => {
+test("the header a webhook added by hand needs is shown with its value masked and a control to copy it", async () => {
   const copied: string[] = [];
   const { container: host } = render(
     form({ copy: () => copied.push("url"), copySecret: () => copied.push("secret") }),
   );
 
   expect(host.textContent).toContain(
-    "To add the webhook in Whisparr yourself, paste the URL into Webhook URL. Under Headers, add this header too.",
+    'To add the webhook yourself, add a Webhook connection in Whisparr\'s Settings → Connect (opens in a new tab). Paste the URL into "Webhook URL". Add this header under "Headers".',
   );
-  expect(host.textContent).toContain("X-Cove-Whisparr-Sync-Secret");
-  expect(host.textContent).toContain("6d1f3a9c88b24e07");
+  expect(host.textContent).toContain("X-Cove-Whisparr-Sync-Secret••••••••");
+  expect(host.textContent).not.toContain("6d1f3a9c88b24e07");
 
   await userEvent.click(within(host).getByRole("button", { name: "Copy header value" }));
   expect(copied).toEqual(["secret"]);

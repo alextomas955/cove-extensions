@@ -100,8 +100,51 @@ describe("a count reads the same wherever it is rendered", () => {
 describe("the sentence for a catalogue still arriving names both figures", () => {
   it("names what Whisparr holds so far and what the source counts", () => {
     expect(copy.catalogueStillArriving(340, 1205)).toBe(
-      "Whisparr is still adding scenes: 340 of about 1,205 so far.",
+      "Whisparr is still adding scenes for {entity}. It has 340 of about 1,205 so far. This list updates by itself.",
     );
+  });
+});
+
+describe("the sentence for a catalogue Whisparr never read in full reads at zero", () => {
+  it("names the figures where Whisparr has some of the scenes", () => {
+    expect(copy.catalogueNeverRead(12, 340)).toBe(
+      "Whisparr has 12 of about 340 scenes for {entity}. Nothing is monitored or downloaded when you add the rest.",
+    );
+  });
+
+  it("says none rather than 0 where Whisparr has no scene yet", () => {
+    expect(copy.catalogueNeverRead(0, 340)).toBe(
+      "Whisparr has no scenes for {entity} yet. {provider} has about 340. Nothing is monitored or downloaded when you add them.",
+    );
+  });
+});
+
+describe("a connection failure reads the same on the test and on the setup check", () => {
+  it("names the address where one is known", () => {
+    expect(copy.connectionFailure("unreachable", "http://whisparr:6969")).toBe(
+      "Cove could not reach Whisparr at http://whisparr:6969. Start Whisparr, or correct the address.",
+    );
+    expect(copy.connectionFailure("notWhisparr", "http://whisparr:6969")).toBe(
+      "http://whisparr:6969 is not the Whisparr API. Check the address and any URL base.",
+    );
+  });
+
+  it("reads as a whole sentence where no address is known", () => {
+    expect(copy.connectionFailure("unreachable", null)).toBe(
+      "Cove could not reach Whisparr. Start Whisparr, or correct the address.",
+    );
+    expect(copy.SETUP_FAILURE.notWhisparr).toBe(
+      "The Whisparr address is not the Whisparr API. Check the address and any URL base.",
+    );
+  });
+});
+
+describe("the last sync line carries the job's own summary", () => {
+  it("ends on one period whether or not the summary ends on one", () => {
+    expect(settingsCopy.syncResultSentence("120 scenes added, 4 failed.", true)).toBe(
+      "120 scenes added, 4 failed. The reason for each is in Settings → Operations → Jobs.",
+    );
+    expect(settingsCopy.syncResultSentence("120 scenes added", false)).toBe("120 scenes added.");
   });
 });
 
@@ -183,7 +226,9 @@ describe("the confirmation names what the choice covers and what it costs", () =
     const message = copy.searchAllMonitoredConfirmation(40, "performer");
 
     expect(message).toContain("This covers 40 performers.");
-    expect(message).toContain(copy.SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK);
+    expect(message).toContain(
+      "Whisparr searches for every scene it monitors for these performers and downloads",
+    );
 
     // The search writes no flag, so the scope's consequences must not appear.
     expect(message).not.toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
@@ -193,7 +238,7 @@ describe("the confirmation names what the choice covers and what it costs", () =
     const message = copy.newReleasesConfirmation(3);
 
     expect(message).toContain("This covers 3 studios.");
-    expect(message).toContain("Whisparr adds any of these studios it does not have yet");
+    expect(message).toContain("Whisparr adds any of these studios it does not have. Cove links");
     expect(message).toContain(copy.NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES);
   });
 });

@@ -4,8 +4,9 @@
  *
  * Relative imports only, so this module runs with no environment.
  */
-import type { SetupCheckItem, SetupFailureReason } from "../wire";
+import type { SetupCheckItem } from "../wire";
 import {
+  connectionFailure,
   SETUP_FAILURE,
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
   SETUP_ROOT_NEEDS_A_STATED_PATH,
@@ -22,6 +23,8 @@ export interface SetupSteps {
    * failures first.
    */
   readonly outstanding: readonly SetupCheckItem[];
+  /** Whether a check of the current step failed, rather than having not run yet. */
+  readonly currentFailed: boolean;
 }
 
 /**
@@ -40,6 +43,13 @@ export function setupSteps(items: readonly SetupCheckItem[]): SetupSteps {
   const connect = after("done", connected);
   const webhook = after(connect, registered);
   const checks = after(webhook, rest.every(settled));
+  const failed = (step: readonly SetupCheckItem[]) => step.some(isDrawnAsFailed);
+  let currentFailed = false;
+  if (connect === "current")
+    currentFailed = failed(items.filter((item) => item.kind === "connection"));
+  else if (webhook === "current")
+    currentFailed = failed(items.filter((item) => item.kind === "callback"));
+  else if (checks === "current") currentFailed = failed(rest);
   return {
     connect,
     webhook,
@@ -48,7 +58,16 @@ export function setupSteps(items: readonly SetupCheckItem[]): SetupSteps {
       ...rest.filter((item) => item.state === "failed"),
       ...rest.filter((item) => item.state === "warning"),
     ],
+    currentFailed,
   };
+}
+
+/**
+ * Whether a check is drawn as a failure on its step. A webhook Whisparr does not have is the next
+ * thing to do on a first setup, not a fault, so it is drawn as the plain current step.
+ */
+export function isDrawnAsFailed(item: SetupCheckItem): boolean {
+  return item.state === "failed" && !(item.kind === "callback" && item.reason === "notRegistered");
 }
 
 function settled(item: SetupCheckItem): boolean {
@@ -60,9 +79,21 @@ function after(previous: StepState, done: boolean): StepState {
   return done ? "done" : "current";
 }
 
-/** What a failed or warning check says to change. */
-export function sentenceFor(item: SetupCheckItem): string | null {
+/**
+ * What a failed or warning check says to change.
+ *
+ * @param address the stored Whisparr address, which a connection failure names as the connection
+ *   test does
+ */
+export function sentenceFor(item: SetupCheckItem, address: string): string | null {
   if (item.reason === null) return null;
+  if (
+    item.reason === "unreachable" ||
+    item.reason === "keyRejected" ||
+    item.reason === "notWhisparr"
+  ) {
+    return connectionFailure(item.reason, address);
+  }
   if (item.agreement === null) return SETUP_FAILURE[item.reason];
   // The folder prompt under the checks states why Cove could not work the path out.
   return item.agreement === "noFileToProbeWith"
@@ -78,29 +109,15 @@ export function needsAStatedPath(items: readonly SetupCheckItem[]): boolean {
   );
 }
 
-// The routes Whisparr's own settings menu links to, for each reason a setting there explains.
-const WHISPARR_SETTINGS_PAGE: Partial<Record<SetupFailureReason, string>> = {
-  keyRejected: "general",
-  noRootFolders: "mediamanagement",
-  renamingOn: "mediamanagement",
-  hardLinksOff: "mediamanagement",
-  monitorNewItemsOff: "general",
-};
-
 /**
- * The page in Whisparr that holds the setting behind `reason`, or null where no setting there does.
- *
- * @param webAddress where a browser opens Whisparr, which counts as blank without an http scheme,
- *   as the server's own links to Whisparr read it
- * @param address where Cove reaches Whisparr, used while the web address is blank
+ * Where a browser opens Whisparr: the web address, or the connection address while the web address
+ * is blank. A web address with no http scheme counts as blank, as the server's own links read it.
  */
-export function whisparrSettingsHref(
-  reason: SetupFailureReason | null,
-  webAddress: string,
-  address: string,
-): string | null {
-  const page = reason === null ? undefined : WHISPARR_SETTINGS_PAGE[reason];
-  if (page === undefined) return null;
-  const base = /^https?:\/\//i.test(webAddress.trim()) ? webAddress.trim() : address;
-  return `${base.endsWith("/") ? base.slice(0, -1) : base}/settings/${page}`;
+export function whisparrBase(webAddress: string, address: string): string {
+  return /^https?:\/\//i.test(webAddress.trim()) ? webAddress.trim() : address;
+}
+
+/** Whether a typed web address is one a browser cannot open: not blank, and with no http scheme. */
+export function webAddressIsUnusable(webAddress: string): boolean {
+  return webAddress.trim() !== "" && !/^https?:\/\//i.test(webAddress.trim());
 }

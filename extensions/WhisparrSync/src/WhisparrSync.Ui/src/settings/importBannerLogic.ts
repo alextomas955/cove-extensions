@@ -10,8 +10,8 @@ import {
   IMPORT_CAUSE_NOT_PLACED,
   IMPORT_CAUSE_OUTSIDE_ROOT_FOLDERS,
   IMPORT_CAUSE_UNREADABLE,
-  importRefusalsUnderRootSentence,
-  importRefusalsWithNoReportedRootSentence,
+  IMPORT_REFUSALS_WITH_NO_ROOT_HEADING,
+  importRefusalsUnderRootHeading,
   importsPassedOverSentence,
 } from "./settingsCopy";
 import { describeInstant } from "./relativeTimeLogic";
@@ -72,8 +72,9 @@ export function hasAnythingToSay(view: ImportBannerView | null): boolean {
   return bannerLines(view).length > 0 || (view?.recordsContained ?? 0) > 0;
 }
 
+/** The heading of one root's group. The count is drawn beside it, not in it. */
 export function headingFor(line: ImportBannerRootLine): string {
   return line.root === NO_REPORTED_ROOT
-    ? importRefusalsWithNoReportedRootSentence(line.countSinceLastSuccess)
-    : importRefusalsUnderRootSentence(line.root, line.countSinceLastSuccess);
+    ? IMPORT_REFUSALS_WITH_NO_ROOT_HEADING
+    : importRefusalsUnderRootHeading(line.root);
 }

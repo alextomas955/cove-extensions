@@ -1,17 +1,30 @@
 /**
- * The panel a selection's handler opens: one row per thing it can do, and a way out that sends
- * nothing.
+ * The one Whisparr menu: a panel of rows to choose from, opened from the entity control, the
+ * Missing tab's add control or a selection bar.
  *
- * A selection-bar handler mounts it imperatively, because it has no tree to render into and no
- * control to open the panel beside, so the panel is centred against the viewport. A caller with a
- * control passes where that control is, and the panel opens beside it.
+ * Portaled to the document and placed against the viewport, because the host clips its entity hero
+ * and an overlay inside it would be cut to that rectangle.
+ *
+ * An unavailable row is `aria-disabled` rather than `disabled`, so the arrow keys still reach it and
+ * a reader hears its reason in its name. The answer to the last gesture sits inside the panel and
+ * outside the `menu` role, which admits menu items, groups and separators only.
  */
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { X } from "lucide-react";
-import { useOverlayKeys } from "@cove-extensions/ui-shared";
+import { Fragment, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ExternalLink, TriangleAlert, X } from "lucide-react";
+import {
+  HELPER_CLASS,
+  LABEL_CLASS,
+  Spinner,
+  StatusText,
+  useOverlayKeys,
+  type StatusKind,
+} from "@cove-extensions/ui-shared";
 
-import { SettingsPathSentence } from "./SettingsPathSentence";
-import { WhisparrLogo } from "./WhisparrLogo";
+import { nameWithReason } from "./copy";
+import { PlaceSentence } from "./PlaceSentence";
+import { PANEL_WIDTH, useAnchoredTo, type Anchor } from "./useAnchoredTo";
+import { WhisparrHeading } from "./WhisparrHeading";
 
 export type RowIcon = (props: Readonly<{ className?: string }>) => ReactNode;
 
@@ -19,153 +32,239 @@ export interface ChoiceRow {
   readonly key: string;
   readonly label: string;
   readonly icon: RowIcon;
-  /** What the row does that its name does not say, or null where the name says it all. */
+  /** What the row does that its name does not say. Read as its description, not its name. */
   readonly detail?: string | null;
+  /** Why the row cannot be chosen, or null where it can. */
+  readonly reason?: string | null;
+  /** The row's state where it is one of a set of exclusive options. Omitted on any other row. */
+  readonly checked?: boolean;
+  /** Draws a divider above the row, so it starts a group of its own. */
+  readonly startsGroup?: boolean;
 }
 
-/**
- * The panel's width in pixels, applied inline like the placement below. The host's Tailwind JIT
- * never scans this bundle, so a width class it does not already emit would not render.
- */
-const PANEL_WIDTH = 288;
-
-/** The host's own gap between a control and the panel it opens. */
-const OFFSET = 4;
-
-/** The host's own margin between a panel and the viewport edge. */
-const GUTTER = 8;
-
-const CENTRED: CSSProperties = { top: "20vh", left: "50%", transform: "translateX(-50%)" };
-
-function roomBelow(anchor: DOMRect): number {
-  return window.innerHeight - anchor.bottom - OFFSET - GUTTER;
+/** A row that opens a page in Whisparr in a new tab, drawn after the choices. */
+export interface ChoiceLink {
+  readonly key: string;
+  readonly label: string;
+  readonly href: string;
 }
 
-function roomAbove(anchor: DOMRect): number {
-  return anchor.top - OFFSET - GUTTER;
-}
-
-// Centred on the control, and kept inside the viewport. A panel taller than its room scrolls.
-function besideAnchor(anchor: DOMRect, above: boolean): CSSProperties {
-  const centred = anchor.left + (anchor.width - PANEL_WIDTH) / 2;
-  const left = Math.max(GUTTER, Math.min(centred, window.innerWidth - PANEL_WIDTH - GUTTER));
-  return above
-    ? {
-        bottom: window.innerHeight - anchor.top + OFFSET,
-        left,
-        maxHeight: roomAbove(anchor),
-        overflowY: "auto",
-      }
-    : { top: anchor.bottom + OFFSET, left, maxHeight: roomBelow(anchor), overflowY: "auto" };
+/** The sentence the panel states above its rows. */
+export interface ChoiceNotice {
+  readonly kind: StatusKind;
+  readonly sentence: string;
 }
 
 const ROW_CLASS =
-  "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-card focus:bg-card focus:outline-none";
+  "flex w-full items-start gap-2 px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-card focus-visible:bg-card-hover focus:outline-none";
+
+const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0 text-secondary";
+
+const RADIO_CLASS = "mt-1 h-3.5 w-3.5 shrink-0 rounded-full border";
+
+function Separator() {
+  return <div role="separator" className="my-1 border-t border-border" />;
+}
+
+function Row<TRow extends ChoiceRow>({
+  row,
+  radioColumn,
+  onChoose,
+}: Readonly<{
+  row: TRow;
+  /** Whether any row in the panel is a radio, so every row keeps the column and labels align. */
+  radioColumn: boolean;
+  onChoose: (row: TRow) => void;
+}>) {
+  const detailId = useId();
+  const reason = row.reason ?? null;
+  const detail = row.detail ?? null;
+  const named = reason === null ? undefined : nameWithReason(row.label, reason);
+
+  let radio: ReactNode = null;
+  if (row.checked !== undefined) {
+    radio = (
+      <span
+        className={`${RADIO_CLASS} ${row.checked ? "border-accent bg-accent" : "border-border"}`}
+      />
+    );
+  } else if (radioColumn) {
+    radio = <span className="h-3.5 w-3.5 shrink-0" />;
+  }
+
+  return (
+    <button
+      type="button"
+      role={row.checked === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={row.checked}
+      aria-disabled={reason === null ? undefined : "true"}
+      // The detail sits inside the button, so the name is stated and does not take it in.
+      aria-label={named ?? (detail === null ? undefined : row.label)}
+      aria-describedby={detail === null ? undefined : detailId}
+      title={named}
+      onClick={() => {
+        if (reason === null) onChoose(row);
+      }}
+      className={reason === null ? ROW_CLASS : `${ROW_CLASS} opacity-60`}
+    >
+      {radio}
+      <row.icon className={GLYPH_CLASS} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span>{row.label}</span>
+        {detail === null ? null : (
+          <span id={detailId} className={HELPER_CLASS}>
+            {detail}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
 
 export function ChoiceOverlay<TRow extends ChoiceRow>({
-  header,
-  reason,
+  name,
   rows,
-  cancelLabel,
+  links = [],
+  notice,
+  busy = false,
   closeLabel,
   onChoose,
   anchor,
 }: Readonly<{
-  /** What heads the panel, and the name it announces. */
-  header: string;
-  /** Why nothing is offered, or null when something is. */
-  reason: string | null;
+  /** The name the menu announces. The panel's visible heading is the product's name. */
+  name: string;
   rows: readonly TRow[];
-  cancelLabel: string;
-  /** Used in place of the cancel label when there are no rows. */
+  links?: readonly ChoiceLink[];
+  /** What the panel states above its rows, or null where there is nothing to say. */
+  notice: ChoiceNotice | null;
+  /** A spinner beside the notice while the panel waits for an answer. */
+  busy?: boolean;
+  /** The way out, drawn only on a panel with nothing to choose. */
   closeLabel: string;
   /** Called with the chosen row, or null when the reader leaves without choosing. */
   onChoose: (row: TRow | null) => void;
-  /** Where the control that opened the panel is. Omit to centre the panel. */
-  anchor?: DOMRect;
+  /**
+   * The control that opened the panel. An element is also left out of the outside presses that
+   * close the panel, so a press on it does not close and reopen it in one gesture. Omit to centre
+   * the panel.
+   */
+  anchor?: Anchor;
 }>) {
   const panel = useRef<HTMLDivElement>(null);
-  const [above, setAbove] = useState(false);
-
-  // Measured before paint: the panel opens below the control unless its rows need more room than
-  // there is below and there is more above.
-  useLayoutEffect(() => {
-    if (anchor === undefined || panel.current === null) return;
-    const needed = panel.current.scrollHeight;
-    setAbove(needed > roomBelow(anchor) && roomAbove(anchor) > roomBelow(anchor));
-  }, [anchor]);
+  const placement = useAnchoredTo(anchor, panel);
 
   useOverlayKeys(panel, {
     onClose: () => {
       onChoose(null);
     },
     nav: "menu",
+    excludeRefs: anchor !== undefined && "current" in anchor ? [anchor] : [],
+    restoreFocus: true,
   });
 
-  return (
+  // Rows that arrive after the panel opened replace the row that held focus, which leaves focus on
+  // the page. The first row takes it, so the panel and its live region stay mounted.
+  const rowKeys = rows.map((row) => row.key).join("\n");
+  useLayoutEffect(() => {
+    const root = panel.current;
+    if (root === null || root.contains(document.activeElement)) return;
+    root.querySelector<HTMLElement>('[role^="menuitem"]:not([disabled])')?.focus();
+  }, [rowKeys]);
+
+  const noticeId = useId();
+  const radioColumn = rows.some((row) => row.checked !== undefined);
+  const nothingToChoose = rows.length === 0 && links.length === 0;
+  const leave = () => {
+    onChoose(null);
+  };
+
+  // Mounted before any sentence arrives, because a screen reader announces a change to a region it
+  // already knows and not a region that appears with its text in it. A sentence the panel opens
+  // with is not announced, so the Close row it explains takes it as its description. Under the
+  // heading, so a panel taller than the window does not scroll it out of sight.
+  const status = (
+    <div
+      role="status"
+      aria-live="polite"
+      className={notice === null ? undefined : "mb-1 border-b border-border px-3 pb-2"}
+    >
+      {notice === null ? null : (
+        <span className="flex items-start gap-2">
+          {busy ? <Spinner className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : null}
+          {!busy && notice.kind === "warning" ? (
+            <TriangleAlert
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400"
+              aria-hidden="true"
+            />
+          ) : null}
+          <span id={noticeId}>
+            <StatusText kind={notice.kind}>
+              <PlaceSentence sentence={notice.sentence} onFollow={leave} />
+            </StatusText>
+          </span>
+        </span>
+      )}
+    </div>
+  );
+
+  return createPortal(
     <div
       ref={panel}
-      role="menu"
-      aria-label={header}
       style={{
         position: "fixed",
-        ...(anchor === undefined ? CENTRED : besideAnchor(anchor, above)),
+        ...placement.at,
         width: PANEL_WIDTH,
+        maxHeight: placement.availableHeight ?? undefined,
+        overflowY: "auto",
         zIndex: 60,
       }}
-      className="flex flex-col gap-1 rounded-lg border border-border bg-background p-1 shadow-lg"
+      className="flex flex-col rounded-lg border border-border bg-surface py-1 shadow-xl"
     >
-      <div className="flex items-center gap-2 px-3 py-2">
-        <WhisparrLogo className="h-4 w-4 text-secondary" />
-        <span className="text-xs font-semibold uppercase tracking-wide text-secondary">
-          {header}
-        </span>
+      <div className="px-3 py-2">
+        <WhisparrHeading className={LABEL_CLASS} />
       </div>
 
-      {reason === null ? null : (
-        <p className="px-3 py-2 text-xs text-secondary">
-          <SettingsPathSentence
-            sentence={reason}
-            onFollow={() => {
-              onChoose(null);
-            }}
-          />
-        </p>
-      )}
+      {status}
 
-      {rows.map((row) => (
-        <button
-          key={row.key}
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            onChoose(row);
-          }}
-          className={ROW_CLASS}
-        >
-          <row.icon className="h-4 w-4 text-secondary" />
-          <span className="flex flex-1 flex-col">
-            <span>{row.label}</span>
-            {row.detail === null || row.detail === undefined ? null : (
-              <span className="text-xs text-secondary">{row.detail}</span>
-            )}
-          </span>
-        </button>
-      ))}
+      <div role="menu" aria-label={name} className="flex flex-col">
+        {rows.map((row, index) => (
+          <Fragment key={row.key}>
+            {row.startsGroup === true && index > 0 ? <Separator /> : null}
+            <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
+          </Fragment>
+        ))}
 
-      {/* A menu role admits menu children only, so the way out carries one and the arrow keys
-          reach it. */}
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onChoose(null);
-        }}
-        className={ROW_CLASS}
-      >
-        <X className="h-4 w-4 text-secondary" />
-        <span className="flex-1">{rows.length === 0 ? closeLabel : cancelLabel}</span>
-      </button>
-    </div>
+        {links.length === 0 ? null : <Separator />}
+        {links.map((link) => (
+          <a
+            key={link.key}
+            role="menuitem"
+            href={link.href}
+            target="_blank"
+            rel="noreferrer"
+            onClick={leave}
+            className={ROW_CLASS}
+          >
+            {radioColumn ? <span className="h-3.5 w-3.5 shrink-0" /> : null}
+            <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
+            <span className="flex-1">{link.label}</span>
+          </a>
+        ))}
+
+        {nothingToChoose ? (
+          <button
+            type="button"
+            role="menuitem"
+            aria-describedby={notice === null ? undefined : noticeId}
+            onClick={leave}
+            className={ROW_CLASS}
+          >
+            <X className={GLYPH_CLASS} aria-hidden="true" />
+            <span className="flex-1">{closeLabel}</span>
+          </button>
+        ) : null}
+      </div>
+    </div>,
+    document.body,
   );
 }

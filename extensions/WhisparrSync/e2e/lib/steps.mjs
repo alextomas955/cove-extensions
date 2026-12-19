@@ -7,6 +7,7 @@ import { attemptUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
 import {
+  selectionPanelName,
   SETUP_CHECK_AGAIN,
   WHISPARR_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
@@ -166,7 +167,11 @@ export async function selectFirstCards(page, count, where, { onlyCards = false }
 
 /** The panel the bulk control opens over `selected` cards, by its accessible name. */
 export const chooserPanel = (page, selected) =>
-  page.getByRole("menu", { name: `Whisparr · ${String(selected)} selected` });
+  page.getByRole("menu", { name: selectionPanelName(selected), exact: true });
+
+/** Confirms the host's confirmation dialog, whose confirm button carries the action's own label. */
+export const confirmAction = (page, label) =>
+  page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
 
 /** The Missing tab, by the label the manifest advertises it under. */
 export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).first();

@@ -130,7 +130,7 @@ describe("what is stated beneath the action row", () => {
 
     expect(cardActionLine(sent)).toEqual({
       sentence: SCENE_SEARCH_IS_WITH_WHISPARR,
-      kind: "muted",
+      kind: "success",
     });
     expect(cardActionLine({ ...sent, failed: true })).toEqual({
       sentence: ACTION_DID_NOT_REACH_WHISPARR,

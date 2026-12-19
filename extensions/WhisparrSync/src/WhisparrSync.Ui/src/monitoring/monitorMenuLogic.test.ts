@@ -6,8 +6,6 @@ import {
   ACTION_DID_NOT_REACH_WHISPARR,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
-  MENU_MONITOR,
-  MENU_UNMONITOR,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   WAITING_FOR_WHISPARR,
@@ -16,7 +14,7 @@ import { membersOf } from "../common/lib/totalTableLogic";
 import {
   bulkMonitorActions,
   controlNotice,
-  addsTheBackCatalogue,
+  monitorConfirmation,
   monitorMenu,
   routeFor,
   type MonitorMenuItem,
@@ -28,34 +26,44 @@ import {
 // The kinds the menu is opened from. A tag has no Whisparr entry.
 const ENTITY_KINDS: readonly SelectableKind[] = ["studio", "performer"];
 
-// What each kind states about a studio whose answer named no source, transcribed by hand from
-// `common/ui/copy.ts`. Importing the constants would make this table agree with the record under
-// test.
+// What each kind states about a studio whose answer named no source, after an action, transcribed
+// by hand from the copy table. Importing the constants would make this table agree with the record
+// under test.
 //
 // Typed over the wire union, so a kind added to the enum fails the build here.
 const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   none: null,
   notConfigured: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   callerMayNotReachThisEntity:
-    "Your Cove account does not have access to this studio. Nothing was sent to Whisparr.",
+    "Your Cove account does not have access to this studio. Nothing was changed.",
   noIdentityInThisNamespace:
-    "Cove has no ID for this studio from the source your Whisparr uses. Identify it in Cove.",
+    'Cove has no ID for this studio from the metadata source Whisparr uses. Add it under "Remote IDs" in the studio\'s Edit dialog.',
   severalIdentitiesInThisNamespace:
-    "This studio has IDs from the source your Whisparr uses that disagree. Keep the right one and remove the others, on its page in Cove.",
-  noQualityProfile: "Whisparr has no quality profile. Add one there and try again.",
+    'This studio has IDs from the metadata source Whisparr uses that disagree. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
+  noQualityProfile: "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
   noRootFolder: "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
   noAgreedRootForThisEntity:
     'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.',
-  didNotReachWhisparr: "Cove could not reach Whisparr. Check that it is running.",
+  didNotReachWhisparr: "Cove could not reach Whisparr. Check that Whisparr is running.",
   instanceRefused:
-    "Whisparr refused this. Nothing was changed. The reason is in Whisparr's System → Log Files.",
-  answerTooLargeToRead: "Whisparr's answer was too large to read. Reload for its current state.",
-  instanceHoldsNoSuchEntity: "This is no longer in Whisparr. Reload for its current state.",
+    "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.",
+  answerTooLargeToRead: "Whisparr's answer is too large for Cove to read. Reload the page.",
+  instanceHoldsNoSuchEntity: "This is no longer in Whisparr. Reload the page.",
   instanceDidNotReportTheChange:
-    "Whisparr took the change but does not report it. Reload for its current state.",
+    "Whisparr accepted the change but does not show it yet. Reload the page.",
+};
+
+// A read changed nothing, so only the refusal that says so after an action reads differently.
+const EXPECTED_READ_NOTICE: Record<MonitorRefusalKind, string | null> = {
+  ...EXPECTED_NOTICE,
+  callerMayNotReachThisEntity: "Your Cove account does not have access to this studio.",
 };
 
 const MONITOR_REFUSAL_KINDS = membersOf(EXPECTED_NOTICE);
+
+function sentenceOf(notice: { sentence: string } | null): string | null {
+  return notice?.sentence ?? null;
+}
 
 const A_STUDIO_WITH_NO_SOURCE = { kind: "studio", source: null } as const;
 
@@ -96,7 +104,7 @@ describe("the item set is written down for every combination the wire enums allo
   });
 
   // An add without monitoring: Whisparr holds the catalogue and wants none of it.
-  it("offers all three secondary actions, and no unmonitor, on a held entity it does not monitor", () => {
+  it("offers all three secondary actions on a held entity it does not monitor", () => {
     for (const kind of ENTITY_KINDS) {
       const menu = monitorMenu(view({ kind, present: true, monitored: false }), false, null);
       expect(secondaries(menu.items), kind).toEqual([
@@ -104,11 +112,30 @@ describe("the item set is written down for every combination the wire enums allo
         "reflectOwned",
         "searchAllMonitored",
       ]);
-      expect(
-        menu.items.some((item) => item.item === "unmonitor"),
-        kind,
-      ).toBe(false);
     }
+  });
+
+  // Always offered, so the rows below it do not move under the pointer once the entity is monitored.
+  it.each([
+    ["studio", "Whisparr does not monitor this studio."],
+    ["performer", "Whisparr does not monitor this performer."],
+  ] as const)("offers an unavailable unmonitor row on a %s it does not monitor", (kind, reason) => {
+    for (const present of [false, true, null]) {
+      const menu = monitorMenu(view({ kind, present, monitored: false }), false, null);
+      const unmonitor = menu.items.find((item) => item.item === "unmonitor");
+
+      expect(unmonitor?.reason, String(present)).toBe(reason);
+    }
+  });
+
+  it("states what each secondary action does", () => {
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
+
+    expect(menu.items.flatMap((item) => (item.item === "secondary" ? [item.detail] : []))).toEqual([
+      "Adds the scenes Cove has that Whisparr does not. Nothing is downloaded.",
+      "Links the files you own to the scenes Whisparr has. Nothing is copied or moved.",
+      "Whisparr searches for every monitored scene and downloads what it finds.",
+    ]);
   });
 
   it("offers all three secondary actions on every monitored entity", () => {
@@ -124,10 +151,10 @@ describe("the item set is written down for every combination the wire enums allo
 });
 
 describe("the studio menu", () => {
-  it("holds exactly the two scope options while it is not monitored", () => {
+  it("holds the two scope options and the unmonitor item while it is not monitored", () => {
     const menu = monitorMenu(view({ kind: "studio", monitored: false }), false, null);
 
-    expect(menu.items.map((item) => item.item)).toEqual(["scope", "scope"]);
+    expect(menu.items.map((item) => item.item)).toEqual(["scope", "scope", "unmonitor"]);
   });
 
   it("holds the scope pair, the unmonitor item and the three actions once it is monitored", () => {
@@ -157,7 +184,8 @@ describe("the studio menu", () => {
     const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
     const unmonitor = menu.items.find((item) => item.item === "unmonitor");
 
-    expect(unmonitor?.label).toBe(MENU_UNMONITOR);
+    expect(unmonitor?.label).toBe("Unmonitor");
+    expect(unmonitor?.reason).toBeNull();
   });
 });
 
@@ -209,14 +237,14 @@ describe("a performer", () => {
     const menu = monitorMenu(view({ kind: "performer", monitored: false }), false, null);
 
     expect(scopeLabels(menu.items)).toEqual([]);
-    expect(menu.items.map((item) => item.item)).toEqual(["monitor"]);
+    expect(menu.items.map((item) => item.item)).toEqual(["monitor", "unmonitor"]);
   });
 
   it("names that one item for the verb rather than for a scope it is not offered", () => {
     const menu = monitorMenu(view({ kind: "performer", monitored: false }), false, null);
     const monitor = menu.items.find((item) => item.item === "monitor");
 
-    expect(monitor?.label).toBe(MENU_MONITOR);
+    expect(monitor?.label).toBe("Monitor");
   });
 });
 
@@ -225,7 +253,7 @@ describe("one refusal, one sentence", () => {
   it("gives every kind the wire enum carries its own sentence, or none for a refusal that is not one", () => {
     for (const kind of MONITOR_REFUSAL_KINDS) {
       expect(monitorMenu(view({ kind: "studio", refusal: kind }), false, null).reason, kind).toBe(
-        EXPECTED_NOTICE[kind],
+        EXPECTED_READ_NOTICE[kind],
       );
     }
   });
@@ -233,16 +261,13 @@ describe("one refusal, one sentence", () => {
   it.each([
     [
       "noIdentityInThisNamespace",
-      "Cove has no ThePornDB ID for this performer, and your Whisparr finds performers only by ThePornDB ID. Identify it against ThePornDB in Cove.",
+      'Cove has no ThePornDB ID for this performer. Whisparr finds performers only by ThePornDB ID. Add the ThePornDB ID under "Remote IDs" in the performer\'s Edit dialog.',
     ],
     [
       "severalIdentitiesInThisNamespace",
-      "This performer has more than one ThePornDB ID, naming different performers. Keep the right one and remove the others, on its page in Cove.",
+      'This performer has more than one ThePornDB ID. Remove the wrong ones under "Remote IDs" in the performer\'s Edit dialog.',
     ],
-    [
-      "callerMayNotReachThisEntity",
-      "Your Cove account does not have access to this performer. Nothing was sent to Whisparr.",
-    ],
+    ["callerMayNotReachThisEntity", "Your Cove account does not have access to this performer."],
   ] as const)(
     "states %s against the entity and the source its answer named",
     (refusal, sentence) => {
@@ -277,7 +302,7 @@ describe("one refusal, one sentence", () => {
       "didNotReachWhisparr",
     ] as const satisfies readonly MonitorRefusalKind[]) {
       const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null);
-      expect(menu, kind).toEqual({ reason: EXPECTED_NOTICE[kind], items: [] });
+      expect(menu, kind).toEqual({ reason: EXPECTED_READ_NOTICE[kind], items: [] });
     }
   });
 });
@@ -285,10 +310,15 @@ describe("one refusal, one sentence", () => {
 describe("what an action refusal states", () => {
   it("gives every refused action its sentence, stated against the entity the action was for", () => {
     for (const kind of MONITOR_REFUSAL_KINDS) {
-      expect(
-        controlNotice({ failed: false, refusal: kind, run: null, about: A_STUDIO_WITH_NO_SOURCE }),
-        kind,
-      ).toBe(EXPECTED_NOTICE[kind]);
+      const notice = controlNotice({
+        failed: false,
+        refusal: kind,
+        monitoredScope: null,
+        run: null,
+        about: A_STUDIO_WITH_NO_SOURCE,
+      });
+      expect(sentenceOf(notice), kind).toBe(EXPECTED_NOTICE[kind]);
+      if (notice !== null) expect(notice.kind, kind).toBe("error");
     }
   });
 
@@ -300,9 +330,10 @@ describe("what an action refusal states", () => {
       controlNotice({
         failed: false,
         refusal: "answerTooLargeToRead",
+        monitoredScope: null,
         run: null,
         about: A_STUDIO_WITH_NO_SOURCE,
-      }),
+      })?.sentence,
     ).toBe(INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ);
   });
 
@@ -315,9 +346,10 @@ describe("what an action refusal states", () => {
       controlNotice({
         failed: false,
         refusal: "instanceHoldsNoSuchEntity",
+        monitoredScope: null,
         run: null,
         about: A_STUDIO_WITH_NO_SOURCE,
-      }),
+      })?.sentence,
     ).toBe(INSTANCE_HOLDS_NO_SUCH_ENTRY);
   });
 
@@ -328,7 +360,15 @@ describe("what an action refusal states", () => {
         const expected = failed ? ACTION_DID_NOT_REACH_WHISPARR : notice;
 
         expect(
-          controlNotice({ failed, refusal, run: null, about: A_STUDIO_WITH_NO_SOURCE }),
+          sentenceOf(
+            controlNotice({
+              failed,
+              refusal,
+              monitoredScope: null,
+              run: null,
+              about: A_STUDIO_WITH_NO_SOURCE,
+            }),
+          ),
           `${String(failed)} ${String(refusal)}`,
         ).toBe(expected);
       }
@@ -338,36 +378,84 @@ describe("what an action refusal states", () => {
 
 describe("what the control says about a run the last action started", () => {
   it.each([
-    [{ state: "running" } as const, "The job started. Follow it in Settings → Operations → Jobs."],
-    [{ state: "completed", summary: "3 linked, 0 refused." } as const, "3 linked, 0 refused."],
+    [
+      { state: "running" } as const,
+      {
+        kind: "success",
+        sentence: "The job started. Its progress is in Settings → Operations → Jobs.",
+      },
+    ],
+    [
+      { state: "completed", summary: "3 files linked, 1 failed." } as const,
+      { kind: "muted", sentence: "3 files linked, 1 failed." },
+    ],
     [
       { state: "completed", summary: null } as const,
-      "The job finished. The result is in Settings → Operations → Jobs.",
+      {
+        kind: "muted",
+        sentence: "The job finished. The result is in Settings → Operations → Jobs.",
+      },
     ],
     [
       { state: "stopped" } as const,
-      "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+      {
+        kind: "warning",
+        sentence:
+          "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+      },
     ],
   ])("states %o as its own line", (run, expected) => {
     expect(
-      controlNotice({ failed: false, refusal: "none", run, about: A_STUDIO_WITH_NO_SOURCE }),
-    ).toBe(expected);
+      controlNotice({
+        failed: false,
+        refusal: "none",
+        monitoredScope: null,
+        run,
+        about: A_STUDIO_WITH_NO_SOURCE,
+      }),
+    ).toEqual(expected);
   });
 
   it("lets a refusal and a failure speak ahead of the run", () => {
     const run = { state: "running" } as const;
 
     expect(
-      controlNotice({ failed: true, refusal: "none", run, about: A_STUDIO_WITH_NO_SOURCE }),
-    ).toBe(ACTION_DID_NOT_REACH_WHISPARR);
-    expect(
       controlNotice({
-        failed: false,
-        refusal: "instanceRefused",
+        failed: true,
+        refusal: "none",
+        monitoredScope: null,
         run,
         about: A_STUDIO_WITH_NO_SOURCE,
       }),
+    ).toEqual({ kind: "error", sentence: ACTION_DID_NOT_REACH_WHISPARR });
+    expect(
+      sentenceOf(
+        controlNotice({
+          failed: false,
+          refusal: "instanceRefused",
+          monitoredScope: null,
+          run,
+          about: A_STUDIO_WITH_NO_SOURCE,
+        }),
+      ),
     ).toBe(EXPECTED_NOTICE.instanceRefused);
+  });
+});
+
+describe("what the control says about a change that started no run", () => {
+  it.each([
+    ["futureScenes", "Monitored: new releases."],
+    ["allScenes", "Monitored: all scenes."],
+  ] as const)("states the scope %s it left as the press's result", (scope, sentence) => {
+    expect(
+      controlNotice({
+        failed: false,
+        refusal: null,
+        monitoredScope: scope,
+        run: null,
+        about: A_STUDIO_WITH_NO_SOURCE,
+      }),
+    ).toEqual({ kind: "success", sentence });
   });
 });
 
@@ -500,44 +588,74 @@ describe("the verbs this build carries out", () => {
   });
 });
 
-describe("the choices that mark the back catalogue", () => {
-  it("asks for the back catalogue at the wider scope and at the performer's one plain item", () => {
-    const studio = monitorMenu(view({ kind: "studio" }), false, null);
-    const marking = studio.items.filter(addsTheBackCatalogue);
-    expect(marking.map((item) => item.label)).toEqual([SCOPE_ALL_SCENES]);
+// Copied from the copy table for one entity, so a row confirmed with the wrong sentence fails.
+const ALL_SCENES_FOR_ONE =
+  "Whisparr monitors every scene it has that you do not own, including older ones. Each one downloads when your indexers offer it. To get older scenes now, select Search all monitored.";
+const NOT_UNDONE = "Selecting Monitor new releases later does not undo this.";
+const NEW_RELEASES_FOR_ONE =
+  "Whisparr adds this studio if it does not have it. Cove links the files you own to it. Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.";
+const SEARCH_FOR_ONE =
+  "Whisparr searches for every scene it monitors for this studio and downloads what it finds. That uses indexer traffic and disk.";
 
-    const performer = monitorMenu(view({ kind: "performer" }), false, null);
-    expect(performer.items.filter(addsTheBackCatalogue).map((item) => item.item)).toEqual([
-      "monitor",
-    ]);
-  });
-
-  it("marks neither the narrower scope, the unmonitor item nor a secondary one", () => {
+describe("the rows that are confirmed before they are sent", () => {
+  it("confirms the two scopes and the search on a studio, and nothing else", () => {
     const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null);
-    const marking = menu.items
-      .filter((item) => item.item !== "scope" || item.scope !== "allScenes")
-      .filter(addsTheBackCatalogue);
 
-    expect(marking).toEqual([]);
+    expect(
+      Object.fromEntries(
+        menu.items.map((item) => [item.label, monitorConfirmation(item, 1, "studio")]),
+      ),
+    ).toEqual({
+      "Monitor new releases": NEW_RELEASES_FOR_ONE,
+      "Monitor all scenes": `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`,
+      Unmonitor: null,
+      "Add my scenes": null,
+      "Link my files": null,
+      "Search all monitored": SEARCH_FOR_ONE,
+    });
   });
 
-  it("carries the mark on every offered action", () => {
-    expect(
-      bulkMonitorActions("studio").map(
-        (action) => `${action.key}:${String(action.addsTheBackCatalogue)}`,
-      ),
-    ).toEqual([
-      "scope:futureScenes:false",
-      "scope:allScenes:true",
-      "unmonitor:false",
-      "secondary:searchAllMonitored:false",
-    ]);
+  // A performer has no narrower scope to go back to.
+  it("confirms a performer's one plain monitor item with no word about narrowing a scope", () => {
+    const menu = monitorMenu(view({ kind: "performer" }), false, null);
+    const monitor = menu.items.find((item) => item.item === "monitor");
+    if (monitor === undefined) throw new Error("the performer menu offers no monitor row");
 
+    expect(monitorConfirmation(monitor, 1, "performer")).toBe(ALL_SCENES_FOR_ONE);
+  });
+
+  it("confirms the same rows of a selection, counting what it covers", () => {
     expect(
-      bulkMonitorActions("performer").map(
-        (action) => `${action.key}:${String(action.addsTheBackCatalogue)}`,
-      ),
-    ).toEqual(["monitor:true", "unmonitor:false", "secondary:searchAllMonitored:false"]);
+      bulkMonitorActions("studio").map((action) => [
+        action.key,
+        monitorConfirmation(action.row, 2, "studio")?.startsWith("This covers 2 studios.") ?? null,
+      ]),
+    ).toEqual([
+      ["scope:futureScenes", true],
+      ["scope:allScenes", true],
+      ["unmonitor", null],
+      ["secondary:searchAllMonitored", true],
+    ]);
+  });
+});
+
+describe("a selection's rows", () => {
+  it("carry the details the entity menu states for the same rows", () => {
+    expect(bulkMonitorActions("studio").map((action) => [action.key, action.detail])).toEqual([
+      [
+        "scope:futureScenes",
+        "Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.",
+      ],
+      [
+        "scope:allScenes",
+        "Whisparr monitors the whole back catalogue and downloads each scene when your indexers offer it.",
+      ],
+      ["unmonitor", "Scenes already monitored stay monitored and can still download."],
+      [
+        "secondary:searchAllMonitored",
+        "Whisparr searches for every monitored scene and downloads what it finds.",
+      ],
+    ]);
   });
 });
 

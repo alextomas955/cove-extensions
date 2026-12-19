@@ -10,7 +10,7 @@ import {
   whisparrActivity,
 } from "../../lib/connected-fixture.mjs";
 import { monitorStudio } from "../../lib/reflect-owned-steps.mjs";
-import { monitoredMenu } from "../../lib/steps.mjs";
+import { confirmAction, monitoredMenu } from "../../lib/steps.mjs";
 
 const GESTURE_BUDGET_MS = 60_000;
 
@@ -33,6 +33,7 @@ test("the menu asks the instance to search what the entity monitors, and the ins
   await monitoredMenu(page)
     .getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED, exact: true })
     .click();
+  await confirmAction(page, ACTION_SEARCH_ALL_MONITORED);
 
   await expect.poll(searches, { timeout: GESTURE_BUDGET_MS }).not.toEqual([]);
 });

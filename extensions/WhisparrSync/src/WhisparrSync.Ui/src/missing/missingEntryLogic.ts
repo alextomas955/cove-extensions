@@ -8,6 +8,7 @@
 import {
   ADD_TO_WHISPARR_WITHOUT_MONITORING,
   ADD_TO_WHISPARR_TRACKS_ONLY,
+  ALL_SCENES_DETAIL,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   NO_INSTANCE_CONNECTED,
   SCOPE_ALL_SCENES,
@@ -15,6 +16,7 @@ import {
 } from "../common/ui/copy";
 import { membersOf } from "../common/lib/totalTableLogic";
 import type { MissingEntryMode, MissingEntryOffer } from "../wire";
+import { fillNames } from "./missingStatesLogic";
 
 /** What each mode is called, in the order the rows render. */
 const ENTRY_LABEL: Record<MissingEntryMode, string> = {
@@ -23,11 +25,11 @@ const ENTRY_LABEL: Record<MissingEntryMode, string> = {
   monitorAllScenes: SCOPE_ALL_SCENES,
 };
 
-/** What a row does that its name does not say. The wider scope asks for confirmation instead. */
-const ENTRY_DETAIL: Record<MissingEntryMode, string | null> = {
+/** What a row does that its name does not say. The wider scope also asks for confirmation. */
+const ENTRY_DETAIL: Record<MissingEntryMode, string> = {
   trackOnly: ADD_TO_WHISPARR_TRACKS_ONLY,
   monitorNewReleases: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
-  monitorAllScenes: null,
+  monitorAllScenes: ALL_SCENES_DETAIL,
 };
 
 /**
@@ -50,7 +52,7 @@ const ENTRY_MODE_ORDER: readonly MissingEntryMode[] = membersOf(ENTRY_LABEL);
 export interface MissingEntryRow {
   readonly mode: MissingEntryMode;
   readonly label: string;
-  readonly detail: string | null;
+  readonly detail: string;
   /** Whether choosing it asks Whisparr for the whole back catalogue. */
   readonly addsTheBackCatalogue: boolean;
 }
@@ -69,13 +71,19 @@ export interface MissingEntryChoice {
  * mounts this panel.
  *
  * @param offer what the entity's own offer read answered
+ * @param provider the source the page was read from, for a detail's `{provider}` slot
+ * @param entityName what a detail's `{entity}` slot reads as
  */
-export function missingEntryChoice(offer: MissingEntryOffer): MissingEntryChoice {
+export function missingEntryChoice(
+  offer: MissingEntryOffer,
+  provider: string,
+  entityName: string,
+): MissingEntryChoice {
   const named = new Set(offer.modes);
   const rows = ENTRY_MODE_ORDER.filter((mode) => named.has(mode)).map((mode) => ({
     mode,
     label: ENTRY_LABEL[mode],
-    detail: ENTRY_DETAIL[mode],
+    detail: fillNames(ENTRY_DETAIL[mode], provider, entityName),
     addsTheBackCatalogue: ADDS_THE_BACK_CATALOGUE[mode],
   }));
 

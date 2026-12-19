@@ -2,6 +2,8 @@
 import type {
   LibraryCardKind,
   MetadataSource,
+  MonitorScope,
+  SceneBatchVerb,
   SceneDownload,
   SceneDownloadStage,
   SetupCheckKind,
@@ -15,48 +17,35 @@ export const SHOW_WHISPARR_STATUS = "Show Whisparr status";
 /** The same control's name once the badges are on. */
 export const HIDE_WHISPARR_STATUS = "Hide Whisparr status";
 
-/** The row of counts under a list toolbar, named for what it counts. */
-export const WHISPARR_STATUS_ROW = "Whisparr";
-
 /** What the row's counts are over, stated on the row itself. */
-export const LIBRARY_COUNTS_ARE_FOR_THIS_PAGE =
-  "These counts are for the cards on this page, not for the whole library.";
+export const LIBRARY_COUNTS_ARE_FOR_THIS_PAGE = "These counts are for this page only.";
 
 /** The row while its cards are still being read. */
-export const CHECKING_WHISPARR = "Checking Whisparr…";
+export const CHECKING_WHISPARR = "Cove is checking Whisparr.";
 
 /**
  * Said beside the counts while cards are still being read, because a page is answered a batch at a
  * time and a running subtotal reads exactly like a finished one.
  */
-export const STILL_COUNTING = "still counting";
+export const STILL_COUNTING = "Cove is still counting.";
 
 /** The badges are on where the display mode draws none, said on the control that turned them on. */
 export const NO_PLACE_FOR_A_CARD_STATUS_HERE =
-  "Cards show a Whisparr status only in Grid mode. Switch to Grid to see it.";
+  "Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
 
-/**
- * The name every menu row carries, which is not the name the scene tab's control of the same verb
- * carries.
- */
-export const MENU_ADD = "Add";
-
-/** Sits beside {@link MENU_UNMONITOR}, so the pair reads as one axis at a glance. */
-export const MENU_MONITOR = "Monitor";
-
-export const MENU_UNMONITOR = "Unmonitor";
+/** Each scene verb's label, the same on every surface that offers it and in its job title. */
+export const VERB_LABEL: Record<SceneBatchVerb, string> = {
+  add: "Add",
+  monitor: "Monitor",
+  unmonitor: "Unmonitor",
+  search: "Search",
+  exclude: "Exclude",
+  removeExclusion: "Remove exclusion",
+};
 
 /** What unmonitoring a studio or performer leaves in place, stated where it is chosen. */
 export const UNMONITOR_KEEPS_MONITORED_SCENES =
   "Scenes already monitored stay monitored and can still download.";
-
-export const MENU_EXCLUDE = "Exclude";
-
-/** The undo of {@link MENU_EXCLUDE}. */
-export const MENU_REMOVE_EXCLUSION = "Remove exclusion";
-
-/** The scene tab's monitor control, while the instance is not monitoring the scene. */
-export const MONITOR_IN_WHISPARR = "Monitor in Whisparr";
 
 /**
  * The five names an entity's Whisparr state goes by, wherever one appears.
@@ -95,19 +84,53 @@ export const WHISPARR_STATUS_UNKNOWN = `Whisparr: ${STATE_STATUS_UNKNOWN}`;
 /** The same control's name while no Whisparr is connected. */
 export const WHISPARR_NOT_CONNECTED = "Whisparr: Not connected";
 
-/** The entity's monitored state could not be read, said beside a control that reads it again. */
-export const MONITORING_COULD_NOT_BE_READ = "Cove could not read the Whisparr status.";
+/** The same control's name when Cove holds no usable ID for the entity, so Whisparr was never asked. */
+export const WHISPARR_NO_USABLE_ID = "Whisparr: No usable ID";
+
+/** Each monitor scope as it reads after "Monitored". */
+const SCOPE_NAME: Record<MonitorScope, string> = {
+  futureScenes: "new releases",
+  allScenes: "all scenes",
+};
+
+/** The entity control's name once Whisparr monitors the entity, with the scope it monitors at. */
+export function whisparrMonitoredName(scope: MonitorScope): string {
+  return `${WHISPARR_MONITORED}, ${SCOPE_NAME[scope]}`;
+}
+
+/** The result line after a monitor scope was changed directly, with no job. */
+export function monitoredScopeResult(scope: MonitorScope): string {
+  return `${STATE_MONITORED}: ${SCOPE_NAME[scope]}.`;
+}
+
+/**
+ * Why the unmonitor row is unavailable while Whisparr monitors nothing for the entity.
+ *
+ * @param noun what the entity is, in the singular: studio or performer
+ */
+export function notMonitoredReason(noun: string): string {
+  return `Whisparr does not monitor this ${noun}.`;
+}
+
+/**
+ * The entity's Whisparr status could not be read, said beside a control that reads it again.
+ *
+ * @param noun what the entity is, in the singular: scene, studio or performer
+ */
+export function statusNotRead(noun: string): string {
+  return `Cove could not read this ${noun} from Whisparr.`;
+}
 
 /** The same failure, said where nothing on the surface reads it again. */
 export const STATUS_COULD_NOT_BE_READ_RELOAD =
-  "Cove could not read the Whisparr status. Reload the page to try again.";
+  "Cove could not read the Whisparr status. Reload the page.";
 
-/** An action that never reached the instance. */
+/** An action that did not finish. The failure can be in Cove's own route, so Whisparr is not named. */
 export const ACTION_DID_NOT_REACH_WHISPARR =
-  "The request did not finish. Nothing was changed. Try again.";
+  "Cove could not finish the change. Nothing was changed. Try again.";
 
 /** A background job the last action started, while it is still going. */
-export const RUN_STARTED = "The job started. Follow it in Settings → Operations → Jobs.";
+export const RUN_STARTED = "The job started. Its progress is in Settings → Operations → Jobs.";
 
 /** A job that completed and reported no result line of its own. */
 export const RUN_FINISHED = "The job finished. The result is in Settings → Operations → Jobs.";
@@ -121,25 +144,18 @@ export const SCOPE_FUTURE_SCENES = "Monitor new releases";
 
 /** What the narrower scope does to the older scenes, stated where the scope is chosen. */
 export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
-  "Whisparr excludes older scenes. Monitor all scenes does not bring them back.";
+  "Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.";
 
 /** The monitor verb at the wider scope, named for what it does with what Whisparr already lists. */
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
 /** What the wider scope costs, stated where the scope is chosen rather than after it is taken. */
 export const ALL_SCENES_ADDS_THE_BACK_CATALOGUE =
-  "Whisparr monitors every scene it lists that you do not own, including older ones. Each one downloads when your indexers offer it. Older scenes rarely reach RSS feeds, so use Search all monitored to fetch them.";
+  "Whisparr monitors every scene it has that you do not own, including older ones. Each one downloads when your indexers offer it. To get older scenes now, select Search all monitored.";
 
 /** That the wider scope is a one-way door, stated where the scope is chosen. */
 export const ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE =
-  "Switching to Monitor new releases later does not undo this.";
-
-/** What the search costs, stated where it is chosen rather than after it is taken. */
-export const SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK =
-  "Whisparr searches for every scene it monitors for the selection and downloads what it finds. That uses indexer traffic and disk.";
-
-/** The same scene tab control once the instance monitors the scene, in Whisparr's own word. */
-export const UNMONITOR_IN_WHISPARR = "Unmonitor in Whisparr";
+  "Selecting Monitor new releases later does not undo this.";
 
 /**
  * Why a selection larger than the bound did nothing.
@@ -151,10 +167,7 @@ export function bulkSelectionIsOverTheBoundSentence(bound: number): string {
 }
 
 /** Any other refusal of the whole gesture. */
-export const RUN_WAS_NOT_STARTED = "Cove could not start this. Nothing was changed. Try again.";
-
-/** The overlay's way out, on the choice it presents. */
-export const BULK_CANCEL = "Cancel";
+export const RUN_WAS_NOT_STARTED = "Cove could not start the job. Nothing was changed. Try again.";
 
 /** The overlay's way out when there is nothing to choose between. */
 export const BULK_CLOSE = "Close";
@@ -167,8 +180,26 @@ export const ACTION_ADD_ALL_MISSING = "Add my scenes";
 export const ACTION_REFLECT_OWNED = "Link my files";
 export const ACTION_SEARCH_ALL_MONITORED = "Search all monitored";
 
+/** What Add my scenes does, stated on its row. */
+export const ADD_MY_SCENES_DETAIL =
+  "Adds the scenes Cove has that Whisparr does not. Nothing is downloaded.";
+
+/** What Link my files does, stated on its row. */
+export const LINK_MY_FILES_DETAIL =
+  "Links the files you own to the scenes Whisparr has. Nothing is copied or moved.";
+
+/** What a Search all monitored row does, on every surface that offers it. */
+export const SEARCH_ALL_MONITORED_DETAIL =
+  "Whisparr searches for every monitored scene and downloads what it finds.";
+
+/** What the video selection's Add row does. */
+export const BULK_ADD_DETAIL = "Nothing is monitored or downloaded.";
+
+/** What the video selection's Monitor row covers. */
+export const BULK_MONITOR_DETAIL = "Only scenes that are in Whisparr are monitored.";
+
 /** Why a control is unavailable while the last thing asked for is still on its way. */
-export const WAITING_FOR_WHISPARR = "Waiting for Whisparr…";
+export const WAITING_FOR_WHISPARR = "Cove is waiting for Whisparr.";
 
 /** Where the settings page sits in Cove's menus. A sentence outside that page draws it as a link. */
 export const SETTINGS_PATH = "Settings → Extensions → Whisparr Sync";
@@ -177,12 +208,35 @@ export const SETTINGS_PATH = "Settings → Extensions → Whisparr Sync";
 export const NO_INSTANCE_CONNECTED = `Whisparr is not connected. Connect it in ${SETTINGS_PATH}.`;
 
 /**
- * The account that asked holds no read over the entity, so nothing was sent for it.
+ * The account that asked holds no read over the entity, said where a read was refused.
  *
- * @param noun what the entity is, in the singular: studio or performer
+ * @param noun what the entity is, in the singular: scene, studio or performer
+ */
+export function callerMayNotRead(noun: string): string {
+  return `Your Cove account does not have access to this ${noun}.`;
+}
+
+/**
+ * The same refusal, said where an action was refused.
+ *
+ * @param noun what the entity is, in the singular: scene, studio or performer
  */
 export function callerMayNotReach(noun: string): string {
-  return `Your Cove account does not have access to this ${noun}. Nothing was sent to Whisparr.`;
+  return `${callerMayNotRead(noun)} Nothing was changed.`;
+}
+
+/**
+ * Where Cove edits an entity's Remote IDs.
+ *
+ * @param noun what the entity is, in the singular: scene, studio, performer or tag
+ */
+function editPlaceOf(noun: "scene" | WhisparrEntityKind): string {
+  return noun === "scene" ? "the video's Edit tab" : `the ${noun}'s Edit dialog`;
+}
+
+// A tab takes "on", a dialog takes "in".
+function underRemoteIds(noun: "scene" | WhisparrEntityKind): string {
+  return `under "Remote IDs" ${noun === "scene" ? "on" : "in"} ${editPlaceOf(noun)}`;
 }
 
 /** Each metadata source as a reader knows it. */
@@ -197,12 +251,15 @@ export const SOURCE_NAME: Record<MetadataSource, string> = {
  * @param noun what the entity is, in the singular: scene, studio or performer
  * @param source the instance's source, or null where the answer named none
  */
-export function noLinkFromTheInstanceSource(noun: string, source: MetadataSource | null): string {
+export function noLinkFromTheInstanceSource(
+  noun: "scene" | WhisparrEntityKind,
+  source: MetadataSource | null,
+): string {
   if (source === null) {
-    return `Cove has no ID for this ${noun} from the source your Whisparr uses. Identify it in Cove.`;
+    return `Cove has no ID for this ${noun} from the metadata source Whisparr uses. Add it ${underRemoteIds(noun)}.`;
   }
   const name = SOURCE_NAME[source];
-  return `Cove has no ${name} ID for this ${noun}, and your Whisparr finds ${noun}s only by ${name} ID. Identify it against ${name} in Cove.`;
+  return `Cove has no ${name} ID for this ${noun}. Whisparr finds ${noun}s only by ${name} ID. Add the ${name} ID ${underRemoteIds(noun)}.`;
 }
 
 /**
@@ -213,19 +270,19 @@ export function noLinkFromTheInstanceSource(noun: string, source: MetadataSource
  * @param source the instance's source, or null where the answer named none
  */
 export function severalLinksFromTheInstanceSource(
-  noun: string,
+  noun: "scene" | WhisparrEntityKind,
   source: MetadataSource | null,
 ): string {
   const links =
     source === null
-      ? "IDs from the source your Whisparr uses that disagree"
-      : `more than one ${SOURCE_NAME[source]} ID, naming different ${noun}s`;
-  return `This ${noun} has ${links}. Keep the right one and remove the others, on its page in Cove.`;
+      ? "IDs from the metadata source Whisparr uses that disagree"
+      : `more than one ${SOURCE_NAME[source]} ID`;
+  return `This ${noun} has ${links}. Remove the wrong ones ${underRemoteIds(noun)}.`;
 }
 
 /** The instance offers no quality profile, so nothing could be composed to send. */
 export const INSTANCE_OFFERS_NO_QUALITY_PROFILE =
-  "Whisparr has no quality profile. Add one there and try again.";
+  "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.";
 
 /** The instance offers no library root, so nothing could be composed to send. */
 export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
@@ -235,39 +292,32 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
 export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "Folder paths in Whisparr" in ${SETTINGS_PATH}.`;
 
 /** The instance was asked and no whole answer arrived. */
-export const COULD_NOT_REACH_WHISPARR = "Cove could not reach Whisparr. Check that it is running.";
+export const COULD_NOT_REACH_WHISPARR =
+  "Cove could not reach Whisparr. Check that Whisparr is running.";
 
 /** Reads again a status that did not arrive. */
 export const TRY_AGAIN = "Try again";
 
 /** The instance answered and declined. */
 export const INSTANCE_REFUSED =
-  "Whisparr refused this. Nothing was changed. The reason is in Whisparr's System → Log Files.";
+  "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
 
 /** The instance answered, and the answer was past what this extension reads at once. */
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
-  "Whisparr's answer was too large to read. Reload for its current state.";
+  "Whisparr's answer is too large for Cove to read. Reload the page.";
 
 /** The instance answered, and holds no such entry. */
-export const INSTANCE_HOLDS_NO_SUCH_ENTRY =
-  "This is no longer in Whisparr. Reload for its current state.";
+export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
 
 /** The change was accepted, and the read taken straight after it does not report it. */
 export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
-  "Whisparr took the change but does not report it. Reload for its current state.";
+  "Whisparr accepted the change but does not show it yet. Reload the page.";
 
 /**
  * A search asked for on an entity Whisparr does not hold. A true statement, not a failure, so it
  * renders differently from a failed request.
  */
-export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first, then search.";
-
-/** The scene tab's read did not reach the instance. The tab draws Try again beneath it. */
-export const SCENE_COULD_NOT_REACH_WHISPARR =
-  "Cove could not reach Whisparr to read this scene. Check that it is running.";
-
-/** The product's own name, drawn beside the state chip in the scene tab's header. */
-export const SCENE_HEADER_WHISPARR = "Whisparr";
+export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first.";
 
 /**
  * The accessible name of the product's mark, which carries no text of its own.
@@ -289,8 +339,20 @@ export const SCENE_PROFILE_NOT_READ = "Cove could not read the quality profile f
 /** The label on the scene tab's cutoff row, which the profile above it resolves. */
 export const SCENE_FACT_CUTOFF = "Cutoff";
 
-/** The label on the scene tab's download row, which states where the scene is in Whisparr's queue. */
-export const SCENE_FACT_DOWNLOAD = "Download";
+/** The label on the scene tab's queue row, in Whisparr's word for it. */
+export const SCENE_FACT_DOWNLOAD = "Queue";
+
+/** The label on the scene tab's file row, on a scene Whisparr has. */
+export const SCENE_FACT_FILE = "File";
+
+/** The file row's value while Whisparr has a file for the scene. */
+export const SCENE_FILE_IN_WHISPARR = "In Whisparr";
+
+/**
+ * The file row's value while Whisparr has no file for the scene. Not "Missing": Cove can have the
+ * file while Whisparr does not.
+ */
+export const SCENE_FILE_NOT_IN_WHISPARR = "Not in Whisparr";
 
 // Whisparr's own queue words, in this product's sentence case.
 const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
@@ -318,37 +380,26 @@ export function downloadLine(download: SceneDownload): string {
   return download.percent === null ? stage : `${stage} ${String(download.percent)}%`;
 }
 
-/** The scene tab's add control. */
-export const SCENE_ADD = "Add to Whisparr";
-
-/** The scene tab's search control, named as both surfaces name it. */
-export const SCENE_SEARCH = "Search now";
-
-/** The excluding half of the tab's one exclusion control. */
-export const SCENE_EXCLUDE = "Exclude from Whisparr";
-
-/** The removing half of the same control, which is what the reader sees once it is excluded. */
-export const SCENE_REMOVE_EXCLUSION = "Remove exclusion";
-
-/** A search asked for on a scene the instance holds no entry for, on the scene's own tab. */
-export const SCENE_SEARCH_NEEDS_AN_ENTRY = "Add this to Whisparr before searching for it.";
-
-/** The monitor control's own no-entry sentence, which names monitoring rather than searching. */
-export const SCENE_MONITOR_NEEDS_AN_ENTRY = "Add this to Whisparr before monitoring it.";
+/** Why monitor and search are unavailable on a scene Whisparr does not have. */
+export const SCENE_NEEDS_AN_ENTRY = "Add this scene to Whisparr first.";
 
 /** The add control's reason once the instance holds the scene. */
 export const SCENE_IS_ALREADY_IN_WHISPARR = "This scene is already in Whisparr.";
 
 /** Why the other three controls are unavailable on an excluded scene. */
 export const SCENE_IS_ON_THE_EXCLUSION_LIST =
-  "This scene is excluded in Whisparr, so Cove will not add, monitor or search for it. Remove the exclusion first.";
+  "This scene is excluded in Whisparr. Select Remove exclusion to add, monitor or search it.";
 
 /** The scene tab's control that hands the file Cove holds to Whisparr's entry for the scene. */
 export const SCENE_LINK_MY_FILE = "Link my file";
 
-/** Why the scene tab offers Link my file, in Whisparr's word for an entry with no file. */
-export const SCENE_FILE_NOT_IN_WHISPARR =
-  "Whisparr lists this scene as missing, but Cove has the file. A monitored scene downloads when your indexers offer it.";
+/** Why the scene tab offers Link my file on a scene Whisparr monitors. */
+export const SCENE_FILE_NOT_IN_WHISPARR_MONITORED =
+  "Whisparr has no file for this scene, but Cove has one. Whisparr downloads the scene when your indexers offer it. Select Link my file to stop this.";
+
+/** Why the scene tab offers Link my file on a scene Whisparr does not monitor. */
+export const SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED =
+  "Whisparr has no file for this scene, but Cove has one. Select Link my file to give Whisparr the file.";
 
 /** What confirms a search, read back off the instance by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR =
@@ -360,46 +411,41 @@ export const SCENE_SEARCH_IS_WITH_WHISPARR =
  * @param bound the count the route refused above, read off its own refusal
  */
 export function batchSearchIsOverTheBoundSentence(bound: number): string {
-  return `Select ${String(bound)} or fewer scenes at a time. Nothing was sent.`;
+  return `Select ${String(bound)} or fewer scenes at a time. Nothing was changed.`;
 }
 
 /** What a `{provider}` slot reads as before any page has answered. */
-export const THE_METADATA_SOURCE = "your metadata source";
+export const THE_METADATA_SOURCE = "the metadata source";
+
+/** The step a Missing-tab failure ends on. The toolbar's Refresh reads the list again. */
+export const SELECT_REFRESH_TO_TRY_AGAIN = "Select Refresh to try again.";
 
 /** A missing-check whose provider did not answer. */
-export const PROVIDER_UNREACHABLE =
-  "Cove could not reach {provider} to check what is missing. Try again shortly.";
+export const PROVIDER_UNREACHABLE = `Cove could not reach {provider}. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
 
 /** The first read of the list failed and nothing is on screen. */
-export const MISSING_LIST_NOT_LOADED = "Cove could not load this list. Try again shortly.";
+export const MISSING_LIST_NOT_LOADED = `Cove could not read this list. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
+
+/** Why Refresh is unavailable while the list is being read again. */
+export const MISSING_LIST_IS_BEING_READ = "Cove is reading the list.";
 
 /** A missing-check that succeeded and found nothing missing. Only for a check that did succeed. */
-export const NOTHING_MISSING = "You own every scene {provider} lists for {entity}.";
+export const NOTHING_MISSING = "You own every scene {provider} has for {entity}.";
 
 /** Nothing missing from a list Whisparr has stopped adding to short of the provider's count. */
-export const NOTHING_WHISPARR_LISTS_IS_MISSING = "You own every scene Whisparr lists for {entity}.";
+export const NOTHING_WHISPARR_LISTS_IS_MISSING = "You own every scene Whisparr has for {entity}.";
 
 /** An empty list for an entity the provider counts no scenes for. */
 export const SOURCE_LISTS_NO_SCENES =
-  "{provider} lists no scenes for {entity}. Check that {entity} has the right ID in Cove.";
-
-/**
- * An empty list while Whisparr still lists fewer scenes than the provider counts.
- *
- * @param listed how many scenes Whisparr lists for the entity
- * @param counted how many the metadata source counts in the same catalogue
- */
-export function scenesStillArriving(listed: number, counted: number): string {
-  return `Whisparr is still adding the scenes {provider} lists for {entity}: ${groupThousands(listed)} of about ${groupThousands(counted)} so far. This list updates by itself.`;
-}
+  '{provider} has no scenes for {entity}. Check the ID under "Remote IDs" in its Edit dialog.';
 
 /** An empty list while Whisparr lists none of the provider's scenes and its count stopped moving. */
 export const SCENES_NOT_ADDED_YET =
-  "Whisparr has not added the scenes {provider} lists for {entity} yet. Refresh in a while.";
+  "Whisparr has not added the scenes {provider} has for {entity} yet. Select Refresh later.";
 
 /** An empty list for an entity Whisparr follows for new releases only. */
 export const ONLY_NEW_RELEASES_FOLLOWED =
-  "Whisparr monitors only new releases for {entity}, so it excludes the older scenes {provider} lists. To get them, select the Whisparr button beside Edit and select Monitor all scenes. Then, in Whisparr, remove those scenes in Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.";
+  "Whisparr monitors only new releases for {entity}. The older scenes are on its exclusion list. To get them, select the Whisparr button beside Edit, then select Monitor all scenes. Then remove the scenes in Whisparr's Settings → Import Lists → Import List Exclusions. Then select Refresh & Scan on the studio's page in Whisparr.";
 
 /** Cove names no metadata source, so there is nothing to read a catalogue from. */
 export const NO_METADATA_PROVIDER_CONFIGURED =
@@ -407,22 +453,29 @@ export const NO_METADATA_PROVIDER_CONFIGURED =
 
 /** The entity carries no identifier the provider issued, and its name matched nothing exactly. */
 export const NO_PROVIDER_ID_FOR_ENTITY =
-  "Cove has no ID from {provider} for {entity}. Identify it in Cove first.";
+  'Cove has no {provider} ID for {entity}. Add it under "Remote IDs" in its Edit dialog.';
 
-/** The page did not say whether it is a studio's, a performer's or a tag's. */
+/** The page did not say whether it is a studio's or a performer's. */
 export const MISSING_PAGE_KIND_UNKNOWN =
-  "Cove could not tell which studio, performer or tag this page is for.";
+  "Cove could not tell which studio or performer this page is for. Reload the page.";
 
 /**
  * Whisparr holds no entry for the entity, so it lists no scenes under it. The surface offers the
  * add that makes the list exist.
  */
 export const ENTITY_NOT_IN_WHISPARR =
-  "Whisparr does not have {entity} yet, so it lists no scenes to compare against your library.";
+  "Whisparr does not have {entity}. Add it to see which of its scenes you do not have.";
 
-/** What the add offered beside that sentence does, stated before it is pressed. */
+/**
+ * What the add offered beside that sentence does, stated before it is pressed. Not "every scene":
+ * Whisparr adds no excluded scene, and its catalogue can stop short of the source's count.
+ */
 export const ADD_TO_WHISPARR_TRACKS_ONLY =
-  "Whisparr lists every scene it knows of. Nothing is monitored or downloaded.";
+  "Whisparr adds {entity} and its scenes. Nothing is monitored or downloaded.";
+
+/** What a Monitor all scenes row does, on every surface that offers it. */
+export const ALL_SCENES_DETAIL =
+  "Whisparr monitors the whole back catalogue and downloads each scene when your indexers offer it.";
 
 /** What heads the panel of ways the entity can be added. */
 export const ADD_TO_WHISPARR = "Add to Whisparr";
@@ -437,27 +490,24 @@ export const ADD_TO_WHISPARR_WITHOUT_MONITORING = "Add without monitoring";
 export const ADDING_TO_WHISPARR = "Adding…";
 
 /** Cove's own read of the ways to add the entity did not arrive. */
-export const ENTRY_OFFER_NOT_READ = "Cove could not load the ways to add this. Try again.";
+export const ENTRY_OFFER_NOT_READ = "Cove could not read the add options. Try again.";
 
 /** The instance was asked for the entity's scenes and nothing whole arrived. */
-export const WHISPARR_CATALOGUE_NOT_READ =
-  "Cove could not read what Whisparr lists for {entity}. Try again shortly.";
+export const WHISPARR_CATALOGUE_NOT_READ = `Cove could not read the scenes Whisparr has for {entity}. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
 
 /**
  * The instance was asked which scenes it excludes and nothing whole arrived, so the list below
  * carries the scenes this reader excluded as well as the ones missing.
  */
-export const WHISPARR_EXCLUSIONS_NOT_READ =
-  "Cove could not read what you excluded in Whisparr, so this list may include scenes you excluded. " +
-  "Try again shortly.";
+export const WHISPARR_EXCLUSIONS_NOT_READ = `Cove could not read Whisparr's exclusion list. This list can include scenes you excluded. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
 
 /** The instance declares no profile or no root, so no add could be composed. */
 export const WHISPARR_HOLDS_NO_ADD_DEFAULTS =
-  "Whisparr needs a quality profile and a root folder. Add both in Whisparr first.";
+  "Whisparr needs a quality profile and a root folder. Add them in Whisparr's Settings → Profiles and Whisparr's Settings → Media Management.";
 
 /** The add was sent and did not take, said on the control that sent it. */
 export const ADD_TO_WHISPARR_DID_NOT_TAKE =
-  "Whisparr did not add {entity}. Nothing was changed; try again shortly.";
+  "Whisparr did not add {entity}. Nothing was changed. Try again.";
 
 /** A title search over the whole catalogue that matched nothing. Renders with a way to clear it. */
 export const NO_TITLES_MATCH = "No titles match that search.";
@@ -490,22 +540,26 @@ export const MARKER_NOT_LINKED = "No usable ID";
  * @param source the source the page was read in, or null where the answer named none
  */
 export function notLinkedReason(kind: LibraryCardKind, source: MetadataSource | null): string {
+  const noun = kind === "video" ? "scene" : kind;
   if (source === null) {
-    return "No usable ID in Cove from the source your Whisparr uses: none, or several that disagree. Whisparr was never asked. Fix the ID in Cove.";
+    return `Cove has no usable ID for this ${noun} from the metadata source Whisparr uses. Check the IDs ${underRemoteIds(noun)}.`;
   }
   const name = SOURCE_NAME[source];
-  const noun = kind === "video" ? "scene" : kind;
-  return `No usable ${name} ID in Cove: none, or several that disagree. Your Whisparr finds ${noun}s only by ${name} ID, so it was never asked. Fix the ${name} ID in Cove.`;
+  return `Cove has no usable ${name} ID for this ${noun}. Whisparr finds ${noun}s only by ${name} ID. Check the IDs ${underRemoteIds(noun)}.`;
 }
 
 /** The catalogue tab's own name, drawn at the left of its toolbar. */
 export const MISSING_TAB_HEADING = "Missing";
 
-/** The name of the card control that ticks one scene, which carries no text of its own. */
-export const MISSING_SELECT_SCENE = "Select scene";
+/** The name of the card control that ticks one scene, with the scene's title. */
+export function selectSceneName(title: string): string {
+  return `Select ${title}`;
+}
 
-/** The same control once the scene is ticked. */
-export const MISSING_DESELECT_SCENE = "Deselect scene";
+/** The same control's name once the scene is ticked. */
+export function deselectSceneName(title: string): string {
+  return `Deselect ${title}`;
+}
 
 /** The control the empty state offers that puts the whole catalogue back. */
 export const MISSING_CLEAR_FILTERS = "Clear filters";
@@ -538,19 +592,6 @@ export const DESELECT_ALL = "Deselect all";
 export const INVERT_SELECTION = "Invert";
 
 /**
- * The two verbs the selection bar offers over the ticked scenes.
- *
- * Declared apart from the menu rows of the same verb, so renaming a row leaves the bar alone.
- */
-export const SELECTION_MONITOR = "Monitor";
-
-/** @see SELECTION_MONITOR */
-export const SELECTION_UNMONITOR = "Unmonitor";
-
-/** The selection bar's one verb that downloads, so it is confirmed first. */
-export const SELECTION_SEARCH = "Search";
-
-/**
  * What a card's footer counts, or null where it counts nothing. A zero is left out rather than
  * rendered, because it would read as a measurement of the scene.
  */
@@ -559,36 +600,34 @@ export function cardCountsLine(tagCount: number): string | null {
   return `${String(tagCount)} ${tagCount === 1 ? "tag" : "tags"}`;
 }
 
-/** The name of the card control that monitors one scene. */
-export function monitorSceneName(title: string): string {
-  return `Monitor ${title} in Whisparr`;
+/**
+ * What the card's Monitor and Unmonitor controls announce after their label, so one card's control
+ * is told from the next.
+ */
+export function sceneInWhisparrSuffix(title: string): string {
+  return `${title} in Whisparr`;
 }
 
-/** The name of the card control that stops Whisparr monitoring one scene. */
-export function unmonitorSceneName(title: string): string {
-  return `Unmonitor ${title} in Whisparr`;
+/** What the card's Search control announces after its label, under the same rule. */
+export function searchSceneSuffix(title: string): string {
+  return `Whisparr for ${title}`;
 }
 
 /**
- * The visible labels on a card's controls. Each control's accessible name starts with its label and
- * adds the scene's title, so two cards' controls are told apart.
+ * The name of the card link that opens one scene where its source shows it.
+ *
+ * @param provider the source the page was read from, or the generic name before it answers
  */
-export const CARD_MONITOR = "Monitor";
-
-/** @see CARD_MONITOR */
-export const CARD_UNMONITOR = "Unmonitor";
-
-/** @see CARD_MONITOR */
-export const CARD_SEARCH = "Search";
-
-/** The name of the card control that asks Whisparr to look for one scene, under the same rule. */
-export function searchSceneName(title: string): string {
-  return `Search Whisparr for ${title}`;
+export function openSceneName(title: string, provider: string = THE_METADATA_SOURCE): string {
+  return `Open ${title} at ${provider}`;
 }
 
-/** The name of the card link that opens one scene where its source shows it. */
-export function openSceneName(title: string): string {
-  return `Open ${title} at your metadata source`;
+/** The off-screen text after a link that opens a new tab. */
+export const OPENS_IN_A_NEW_TAB = "(opens in a new tab)";
+
+/** The name of the Wiki link beside one Whisparr health message, unique per message. */
+export function wikiLinkName(message: string): string {
+  return `Wiki: ${message} ${OPENS_IN_A_NEW_TAB}`;
 }
 
 /** The link that opens an item's own page in Whisparr's web interface, in a new tab. */
@@ -642,7 +681,7 @@ export function groupThousands(n: number): string {
  * @param counted how many the metadata source counts in the same catalogue
  */
 export function catalogueStillArriving(listed: number, counted: number): string {
-  return `Whisparr is still adding scenes: ${groupThousands(listed)} of about ${groupThousands(counted)} so far.`;
+  return `Whisparr is still adding scenes for {entity}. It has ${groupThousands(listed)} of about ${groupThousands(counted)} so far. This list updates by itself.`;
 }
 
 /**
@@ -653,18 +692,14 @@ export function catalogueStillArriving(listed: number, counted: number): string 
  * @param counted how many the metadata source counts in the same catalogue
  */
 export function catalogueNeverRead(listed: number, counted: number): string {
-  return `Whisparr lists ${groupThousands(listed)} of about ${groupThousands(counted)}, because it was never asked for the rest. Listing them monitors and downloads nothing.`;
+  if (listed === 0) {
+    return `Whisparr has no scenes for {entity} yet. {provider} has about ${groupThousands(counted)}. Nothing is monitored or downloaded when you add them.`;
+  }
+  return `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} scenes for {entity}. Nothing is monitored or downloaded when you add the rest.`;
 }
 
-/** Asks Whisparr to read in the entity's whole scene list. */
-export const LIST_EVERY_SCENE = "List every scene";
-
-/** The same control while the request is in flight. */
-export const ASKING_FOR_EVERY_SCENE = "Asking…";
-
 /** The request did not take, said beside the control that sent it. */
-export const LIST_EVERY_SCENE_DID_NOT_TAKE =
-  "Whisparr did not take the request. Try again shortly.";
+export const LIST_EVERY_SCENE_DID_NOT_TAKE = "Whisparr did not add the scenes. Try again.";
 
 /**
  * What the tab states once Whisparr has stopped adding scenes short of the source's count.
@@ -673,7 +708,7 @@ export const LIST_EVERY_SCENE_DID_NOT_TAKE =
  * @param counted how many the metadata source counts in the same catalogue
  */
 export function catalogueStoppedShort(listed: number, counted: number): string {
-  return `Whisparr lists ${groupThousands(listed)} of about ${groupThousands(counted)}. Scenes on its Import List Exclusions are not listed.`;
+  return `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} scenes. It does not add scenes that are on its Import List Exclusions.`;
 }
 
 /** How many scenes are ticked. */
@@ -681,9 +716,9 @@ export function selectionCount(n: number): string {
   return n === 1 ? "1 selected" : `${String(n)} selected`;
 }
 
-/** What heads the selection popover, and the name the panel announces. */
-export function selectionMenuHeader(n: number): string {
-  return `Whisparr · ${selectionCount(n)}`;
+/** The name the selection panel announces. Its visible header is the product's name alone. */
+export function selectionPanelName(n: number): string {
+  return `Whisparr, ${selectionCount(n)}`;
 }
 
 /** How many entities a choice covers, or nothing where it covers one. */
@@ -735,6 +770,9 @@ export function unmonitorAllConfirmation(count: number): string {
 /** Why the whole-catalogue control is unavailable: the list it would mark is empty. */
 export const MONITOR_ALL_HAS_NOTHING_TO_MARK = "This list has no scenes.";
 
+/** Why the same control is unavailable where the list read was refused, which also reads as size 0. */
+export const MONITOR_ALL_LIST_NOT_READ = "Cove could not read this list.";
+
 /**
  * What the confirmation in front of the search states.
  *
@@ -742,7 +780,11 @@ export const MONITOR_ALL_HAS_NOTHING_TO_MARK = "This list has no scenes.";
  * @param kind the kind of entity the choice covers
  */
 export function searchAllMonitoredConfirmation(count: number, kind: WhisparrEntityKind): string {
-  return [...entitiesCovered(count, kind), SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK].join(" ");
+  const covered = count === 1 ? `this ${kind}` : `these ${kind}s`;
+  return [
+    ...entitiesCovered(count, kind),
+    `Whisparr searches for every scene it monitors for ${covered} and downloads what it finds. That uses indexer traffic and disk.`,
+  ].join(" ");
 }
 
 /**
@@ -754,7 +796,9 @@ export function searchAllMonitoredConfirmation(count: number, kind: WhisparrEnti
 export function newReleasesConfirmation(count: number): string {
   return [
     ...entitiesCovered(count, "studio"),
-    "Whisparr adds any of these studios it does not have yet, and Cove links the files you own to them.",
+    count === 1
+      ? "Whisparr adds this studio if it does not have it. Cove links the files you own to it."
+      : "Whisparr adds any of these studios it does not have. Cove links the files you own to them.",
     NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   ].join(" ");
 }
@@ -763,7 +807,7 @@ export function newReleasesConfirmation(count: number): string {
 export function sceneSearchConfirmation(count: number): string {
   return [
     ...entitiesCovered(count, "scene"),
-    "Whisparr searches for each selected scene it monitors and downloads what it finds. That uses indexer traffic and disk.",
+    "Whisparr searches for each selected scene that it monitors and downloads what it finds. That uses indexer traffic and disk.",
   ].join(" ");
 }
 
@@ -771,7 +815,7 @@ export function sceneSearchConfirmation(count: number): string {
 export function missingSearchConfirmation(count: number): string {
   return [
     ...entitiesCovered(count, "scene"),
-    "Whisparr searches every indexer for each selected scene it has an entry for and downloads what it finds. That uses indexer traffic and disk.",
+    "Whisparr searches for each selected scene that it has and downloads what it finds. That uses indexer traffic and disk.",
   ].join(" ");
 }
 
@@ -779,13 +823,67 @@ export function missingSearchConfirmation(count: number): string {
 export function sceneExcludeConfirmation(count: number): string {
   return [
     ...entitiesCovered(count, "scene"),
-    `Whisparr will not add an excluded scene again, even for a studio or performer it monitors. To undo it, select the scenes again and choose ${MENU_REMOVE_EXCLUSION}.`,
+    `Whisparr does not add an excluded scene again, even for a monitored studio or performer. To undo this, select the scenes and select ${VERB_LABEL.removeExclusion}.`,
+  ].join(" ");
+}
+
+/** What the confirmation in front of a selection's monitor states. */
+export function sceneMonitorConfirmation(count: number): string {
+  return [
+    ...entitiesCovered(count, "scene"),
+    "Whisparr monitors each one it has and downloads it when your indexers offer it.",
   ].join(" ");
 }
 
 /** A refresh that failed over content already on screen. */
-export const READ_IS_STALE =
-  "Cove could not check this just now. These are the last values it read.";
+export const READ_IS_STALE = "Cove could not read this again. These are the last values it read.";
+
+/** A region's content has not arrived yet. */
+export const LOADING = "Loading…";
+
+/**
+ * How many scenes of a selection run failed, where the job reported no summary of its own.
+ *
+ * @param failed how many scenes Whisparr refused or did not answer for
+ * @param total how many scenes the run covered
+ */
+export function selectionRunFailed(failed: number, total: number): string {
+  return `${groupThousands(failed)} of ${groupThousands(total)} ${total === 1 ? "scene" : "scenes"} failed. The reason is in Settings → Operations → Jobs.`;
+}
+
+/**
+ * An address field holds no scheme Cove can send a request over.
+ *
+ * @param field the field's own label
+ */
+export function fullAddressNeeded(field: string): string {
+  return `Enter the full ${field}, with http:// or https://.`;
+}
+
+/** A key Whisparr turned down, stated beside the key field, whose helper says where the key is. */
+export const KEY_REFUSED = "Whisparr refused the API key.";
+
+/**
+ * A connection failure, worded the same for the connection test and for the stored setup check.
+ *
+ * @param reason why the connection failed
+ * @param address the address Cove tried, or null where the surface does not hold it
+ */
+export function connectionFailure(
+  reason: "unreachable" | "keyRejected" | "notWhisparr",
+  address: string | null,
+): string {
+  switch (reason) {
+    case "unreachable":
+      return address === null
+        ? "Cove could not reach Whisparr. Start Whisparr, or correct the address."
+        : `Cove could not reach Whisparr at ${address}. Start Whisparr, or correct the address.`;
+    case "keyRejected":
+      return `${KEY_REFUSED} Copy the API key from Whisparr's Settings → General.`;
+    case "notWhisparr":
+      return `${address ?? "The Whisparr address"} is not the Whisparr API. Check the address and any URL base.`;
+  }
+}
 
 /**
  * What each setup check is called, on the checklist and in the reason a control states. The
@@ -810,15 +908,15 @@ export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
  */
 export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   notConfigured: "Enter Whisparr's address and API key.",
-  unreachable: "Nothing answered at the Whisparr address. Start Whisparr, or correct the address.",
-  keyRejected: "Whisparr rejected the API key. Copy it from Whisparr's Settings → General.",
-  notWhisparr: "The Whisparr address is not the Whisparr API. Check the address and any URL base.",
+  unreachable: connectionFailure("unreachable", null),
+  keyRejected: connectionFailure("keyRejected", null),
+  notWhisparr: connectionFailure("notWhisparr", null),
   versionNotManaged: "The address answers as an app other than Whisparr v5. Connect Whisparr v5.",
-  sourceUnread: `Finish Whisparr's first-time setup and choose ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}.`,
+  sourceUnread: `Finish the first-time setup in Whisparr and select ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}.`,
   rootsUnreadable: "Cove could not read Whisparr's root folders.",
   noRootFolders: "Add a root folder in Whisparr's Settings → Media Management.",
   rootNotInCoveLibrary:
-    "Add this folder in Cove's Settings → Library → Paths & Storage, or remove it from Whisparr.",
+    "Add this folder in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.",
   renamingOn:
     'Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management.',
   renamingUnreadable: "Cove could not read Whisparr's renaming settings.",
@@ -828,7 +926,7 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   notWritable: "Give the account Cove runs as write access to this library path.",
   linkRefused:
     "Cove can write here, but this drive does not allow hard links. Move the library to a drive that does.",
-  notRegistered: "Whisparr uses the webhook to tell Cove about each import.",
+  notRegistered: "Whisparr does not have Cove's import webhook yet.",
   registrationUnreadable: "Cove could not read Whisparr's connections.",
   noMetadataServer:
     "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers.",
@@ -842,7 +940,7 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
  * folder prompt under the check lists that library path, so a stated path can settle it.
  */
 export const SETUP_ROOT_NEEDS_A_STATED_PATH =
-  "Enter the path Whisparr uses for the library folder that holds this root folder.";
+  'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.';
 
 /**
  * A root folder that matched no library path while a library path held no scanned video, so Cove
@@ -850,10 +948,13 @@ export const SETUP_ROOT_NEEDS_A_STATED_PATH =
  * refused for the same reason.
  */
 export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
-  "Put one video in the library folder that holds this root folder, then scan the library.";
+  "Add one video to the library path that holds this root folder. Then scan the library.";
 
 /** What the setup card marks a check that warns with. */
 export const SETUP_WARNING = "Warning";
+
+/** What the setup card marks a check that failed with. */
+export const SETUP_FAILED = "Failed";
 
 /** The disclosure holding the checks that passed. */
 export function setupPassedChecks(count: number): string {
@@ -872,9 +973,13 @@ export const SETUP_READY = "Whisparr Sync is set up";
 /** The checks have not answered yet. */
 export const SETUP_IS_BEING_CHECKED = "Cove is checking the Whisparr Sync setup.";
 
-/** The checks did not answer. */
+/** The checks did not answer, said on the settings page, where Check again sits. */
 export const SETUP_COULD_NOT_BE_READ =
-  "Cove could not check the Whisparr Sync setup. Try again shortly.";
+  "Cove could not check the Whisparr Sync setup. Select Check again.";
+
+/** The checks did not answer, said off the settings page, where no Check again control is. */
+export const SETUP_COULD_NOT_BE_READ_ELSEWHERE =
+  "Cove could not check the Whisparr Sync setup. Reload the page.";
 
 /** The checks ran again, and that run did not answer. */
 export const SETUP_CHECK_AGAIN_FAILED =
@@ -890,7 +995,7 @@ export function setupIncompleteReason(kind: SetupCheckKind | undefined): string 
   if (kind === undefined) {
     return `Whisparr Sync setup is not finished. Finish it in ${SETTINGS_PATH}.`;
   }
-  return `Whisparr Sync setup is not finished. The ${SETUP_CHECK_NAME[kind]} check failed. Fix it in ${SETTINGS_PATH}.`;
+  return `Whisparr Sync setup is not finished. The ${SETUP_CHECK_NAME[kind]} check failed. Finish it in ${SETTINGS_PATH}.`;
 }
 
 /**
@@ -905,5 +1010,5 @@ export function unavailableUntilCheckPasses(kind: SetupCheckKind | undefined): s
     : `Unavailable until the ${SETUP_CHECK_NAME[kind]} check passes.`;
 }
 
-/** Why the server refused a run: a setup check failed when it was asked. */
-export const SETUP_INCOMPLETE_REFUSED = `Whisparr Sync setup is not finished, so nothing was sent to Whisparr. Finish it in ${SETTINGS_PATH}.`;
+/** Why the server refused a run: a setup check failed when it was asked. In the server's order. */
+export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setup is not finished. Finish it in ${SETTINGS_PATH}.`;

@@ -66,8 +66,8 @@ export const CARD_ACTION_AT_REST: CardActionState = {
 
 export interface CardLine {
   readonly sentence: string;
-  /** Muted for a legitimate answer, error for everything else. */
-  readonly kind: "error" | "muted";
+  /** Success for a search Whisparr took, muted for another legitimate answer, error otherwise. */
+  readonly kind: "error" | "muted" | "success";
 }
 
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
@@ -96,7 +96,7 @@ export function cardActionLine(action: CardActionState): CardLine | null {
   if (action.refusal !== null) {
     return LINE_FOR[action.refusal];
   }
-  return action.searchSent ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "muted" } : null;
+  return action.searchSent ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" } : null;
 }
 
 /**

@@ -15,13 +15,13 @@ import {
  *
  * Registered with no imports is its own rendering, muted rather than a warning: a registration has
  * already passed Whisparr's own test post to the address, and no import is the normal state until
- * Whisparr imports a file.
+ * Whisparr imports a file. A registration that delivers is a standing state, so it is muted too.
  */
 type RegistrationRendering = "notCheckedYet" | "notRegistered" | "registeredWithNoEvents";
 
 interface RegistrationDescription {
   readonly sentence: string;
-  readonly tone: "success" | "warning" | "muted";
+  readonly tone: "warning" | "muted";
 }
 
 // Total by type, so a rendering added to the union fails the build instead of compiling silently.
@@ -50,7 +50,7 @@ export function describeRegistration(view: CallbackView, nowMs: number): Registr
             sentence: callbackLastImportSentence(
               describeInstant(view.lastImportAtUtc, nowMs) ?? view.lastImportAtUtc,
             ),
-            tone: "success",
+            tone: "muted",
           };
   }
 }

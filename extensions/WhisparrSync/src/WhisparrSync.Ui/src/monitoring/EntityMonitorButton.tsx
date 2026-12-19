@@ -9,36 +9,45 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Spinner } from "@cove-extensions/ui-shared";
 
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { ChoiceOverlay, type ChoiceRow, type RowIcon } from "../common/ui/ChoiceOverlay";
 import {
-  allScenesConfirmation,
+  BULK_CLOSE,
+  nameWithReason,
+  OPEN_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
+  whisparrMonitoredName,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
+  WHISPARR_NO_USABLE_ID,
   WHISPARR_NOT_CONNECTED,
   WHISPARR_NOT_MONITORED,
   WHISPARR_STATUS_UNKNOWN,
   WHISPARR_UNREAD,
 } from "../common/ui/copy";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import { useAnchoredTo } from "../common/ui/useAnchoredTo";
+import { VERB_GLYPH } from "../common/ui/verbGlyphs";
+import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import type { EntityMonitoringView, MonitorEntityRequest } from "../wire";
-import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
-import { EntityMonitorMenu, NOTICE_SURFACE_CLASS } from "./EntityMonitorMenu";
-import { ConfirmDialog } from "@cove/runtime/components";
 import {
   controlNotice,
-  addsTheBackCatalogue,
+  monitorConfirmation,
   monitorMenu,
+  monitorMenuItemKey,
   READ_FAILED_MENU,
   routeFor,
   type MonitorActionRoute,
   type MonitorMenu,
   type MonitorMenuItem,
+  type MonitorMenuItemKey,
+  type Notice,
   type SelectableKind,
 } from "./monitorMenuLogic";
-import { useAnchoredTo } from "./useAnchoredTo";
-import { WhisparrMark } from "./WhisparrMark";
 import { useMonitoring } from "./useMonitoring";
 
 /**
@@ -50,16 +59,46 @@ import { useMonitoring } from "./useMonitoring";
  * grey.
  */
 const HERO_ACTION_BUTTON_CLASS =
-  "inline-flex h-10 w-10 items-center justify-center rounded-lg border bg-card transition-colors";
+  "inline-flex h-10 w-10 items-center justify-center rounded-lg border bg-card text-secondary transition-colors";
 
-// What the control looks like while its first read is on its way: dimmed, with its hover response
-// held back, so it does not read as pressable.
 const HERO_ACTION_ENABLED_CLASS = "hover:border-accent hover:text-foreground";
-const HERO_ACTION_DISABLED_CLASS = "opacity-50";
 
 // The cursor cannot come from a class. The host declares `cursor: pointer` on every button outside
 // any layer, and an unlayered declaration beats every layered utility whatever its specificity.
 const CURSOR_FOR_A_DEAD_CONTROL = { cursor: "not-allowed" } as const;
+
+/** The surface an outcome is drawn on beneath the closed control, the same as the menu's own. */
+const NOTICE_SURFACE_CLASS = "rounded-lg border border-border bg-surface px-3 py-2 shadow-xl";
+
+/**
+ * The glyph each item draws, read from the shared verb it carries out, so one verb keeps one glyph
+ * wherever it is offered. Total by type, so an item added later fails the build rather than drawing
+ * no glyph.
+ */
+export const MONITOR_ITEM_ICON: Record<MonitorMenuItemKey, RowIcon> = {
+  "scope:futureScenes": VERB_GLYPH.monitorNewReleases,
+  "scope:allScenes": VERB_GLYPH.monitorBackCatalogue,
+  monitor: VERB_GLYPH.monitor,
+  unmonitor: VERB_GLYPH.unmonitor,
+  "secondary:addAllMissing": VERB_GLYPH.add,
+  "secondary:reflectOwned": VERB_GLYPH.reflectOwned,
+  "secondary:searchAllMonitored": VERB_GLYPH.search,
+};
+
+type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
+
+function choiceOf(item: MonitorMenuItem): MenuChoice {
+  const key = monitorMenuItemKey(item);
+  return {
+    key,
+    label: item.label,
+    icon: MONITOR_ITEM_ICON[key],
+    detail: item.detail,
+    reason: item.reason,
+    checked: item.item === "scope" ? item.selected : undefined,
+    item,
+  };
+}
 
 // An item expressing no scope sends none rather than a default.
 function bodyFor(item: MonitorMenuItem): MonitorEntityRequest {
@@ -79,9 +118,21 @@ export function WhisparrPerformerActions({ performer }: Readonly<{ performer: { 
 // apart from one it does not, so an add without monitoring is heard to have taken.
 function controlName(view: EntityMonitoringView | null, readFailed: boolean): string {
   if (view === null) return readFailed ? WHISPARR_STATUS_UNKNOWN : WHISPARR_UNREAD;
-  if (view.refusal === "notConfigured") return WHISPARR_NOT_CONNECTED;
-  if (view.refusal !== "none") return WHISPARR_STATUS_UNKNOWN;
-  if (view.monitored) return WHISPARR_MONITORED;
+  switch (view.refusal) {
+    case "none":
+      break;
+    case "notConfigured":
+      return WHISPARR_NOT_CONNECTED;
+    // Whisparr was never asked, so its state is not unknown.
+    case "noIdentityInThisNamespace":
+    case "severalIdentitiesInThisNamespace":
+      return WHISPARR_NO_USABLE_ID;
+    default:
+      return WHISPARR_STATUS_UNKNOWN;
+  }
+  if (view.monitored) {
+    return view.scope === null ? WHISPARR_MONITORED : whisparrMonitoredName(view.scope);
+  }
   return view.present === true ? WHISPARR_IN_WHISPARR_NOT_MONITORED : WHISPARR_NOT_MONITORED;
 }
 
@@ -95,16 +146,18 @@ function EntityMonitorControl({
   const [confirming, setConfirming] = useState<{
     item: MonitorMenuItem;
     route: MonitorActionRoute;
+    message: string;
   } | null>(null);
   // The notice a press or an Escape away from it took off the screen. A later sentence, such as the
   // end of the job behind it, shows again. The job is still followed, so the entity is read again
   // when it ends.
   const [dismissedSentence, setDismissedSentence] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const noticeRef = useRef<HTMLParagraphElement>(null);
-  const placement = useAnchoredTo(triggerRef);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const placement = useAnchoredTo(triggerRef, noticeRef);
 
   const view = monitoring.view;
+  const whisparrUrl = view?.whisparrUrl ?? null;
   const monitored = view?.monitored === true;
   const region = deriveAsyncRegionState(monitoring.read);
   const name = controlName(view, region.status === "failed");
@@ -114,26 +167,39 @@ function EntityMonitorControl({
   // The action or the read that follows it, so no second gesture starts before the first settles.
   const inFlight = monitoring.acting || (monitoring.read.reading && view !== null);
   // A failed read still opens, so the reason is stated on screen rather than only in a hover title
-  // that a touch reader never sees and a disabled button keeps out of the tab order.
+  // that a touch reader never sees.
   let menu: MonitorMenu | null = null;
   if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setupReason);
   else if (region.status === "failed") menu = READ_FAILED_MENU;
 
   // Only a first read still on its way leaves nothing to open.
-  const cannotBePressed = menu === null;
+  const waiting = menu === null;
 
   // What the reader's own last gesture did.
   const notice = controlNotice({
     failed: monitoring.actionFailed,
     refusal: monitoring.actionRefusal,
+    monitoredScope: monitoring.monitoredScope,
     run: monitoring.run,
     about: { kind, source: view?.source ?? null },
   });
-  const outcome = notice === dismissedSentence ? null : notice;
+  const outcome = notice === null || notice.sentence === dismissedSentence ? null : notice;
 
   // One representation of "the menu is on screen", so the notice's two homes cannot both render.
   const openMenu = open ? menu : null;
   const standaloneNotice = openMenu === null ? outcome : null;
+
+  // Inside the panel, above the rows it reports on. The view's own refusal and the setup reason are
+  // stated here only, where the rows they concern are on screen, rather than beside the control on
+  // every entity page.
+  let menuNotice: Notice | null = outcome;
+  if (menuNotice === null && monitoring.acting) {
+    menuNotice = { kind: "muted", sentence: WAITING_FOR_WHISPARR };
+  }
+  const standingReason = openMenu?.reason ?? setupReason;
+  if (menuNotice === null && standingReason !== null) {
+    menuNotice = { kind: "warning", sentence: standingReason };
+  }
 
   const act = (route: MonitorActionRoute, item: MonitorMenuItem) => {
     setDismissedSentence(null);
@@ -142,15 +208,16 @@ function EntityMonitorControl({
 
   // In the capture phase, which the press or key that closed the menu has already passed, so the
   // notice that gesture moves beneath the control stays until the next one.
+  const standaloneSentence = standaloneNotice?.sentence ?? null;
   useEffect(() => {
-    if (standaloneNotice === null) return;
+    if (standaloneSentence === null) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (noticeRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
-      setDismissedSentence(standaloneNotice);
+      setDismissedSentence(standaloneSentence);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDismissedSentence(standaloneNotice);
+      if (event.key === "Escape") setDismissedSentence(standaloneSentence);
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
@@ -158,7 +225,9 @@ function EntityMonitorControl({
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [standaloneNotice]);
+  }, [standaloneSentence]);
+
+  const label = waiting ? nameWithReason(name, WAITING_FOR_WHISPARR) : name;
 
   return (
     <div>
@@ -169,26 +238,28 @@ function EntityMonitorControl({
           "relative",
           HERO_ACTION_BUTTON_CLASS,
           monitored ? "border-accent" : "border-border",
-          cannotBePressed ? HERO_ACTION_DISABLED_CLASS : HERO_ACTION_ENABLED_CLASS,
+          waiting ? "opacity-60" : HERO_ACTION_ENABLED_CLASS,
         ].join(" ")}
-        style={cannotBePressed ? CURSOR_FOR_A_DEAD_CONTROL : undefined}
-        disabled={cannotBePressed}
+        style={waiting ? CURSOR_FOR_A_DEAD_CONTROL : undefined}
+        aria-disabled={waiting ? "true" : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         // With no visible label the accessible name is the only name the control has. The hover
         // text is that same string.
-        aria-label={name}
-        title={name}
+        aria-label={label}
+        title={label}
         onClick={() => {
-          setOpen(!open);
+          if (!waiting) setOpen(!open);
         }}
       >
-        {showsMonitored ? (
-          // The mark is a filled two-tone disc, so it can neither invert on a fill nor dim. A tint
-          // behind it lifts the border without competing with the mark's own colour.
-          <span className="absolute inset-0 rounded-lg bg-accent/10" />
-        ) : null}
-        <WhisparrMark className="relative h-5 w-5" />
+        {showsMonitored ? <span className="absolute inset-0 rounded-lg bg-accent/10" /> : null}
+        {waiting ? (
+          <Spinner className="relative h-4 w-4" />
+        ) : (
+          <span aria-hidden="true" className="relative flex">
+            <WhisparrLogo className="h-4 w-4" />
+          </span>
+        )}
         {showsMonitored ? (
           <svg
             viewBox="0 0 24 24"
@@ -208,79 +279,72 @@ function EntityMonitorControl({
       </button>
 
       {openMenu === null ? null : (
-        <EntityMonitorMenu
-          menu={openMenu}
-          label={name}
-          triggerRef={triggerRef}
-          // Inside the menu's own container, so it sits below the rows it reports on rather than
-          // over them. The view's own refusal and the setup reason are stated here only, where the
-          // rows they concern are on screen, rather than beside the control on every entity page.
-          notice={
-            outcome ??
-            (monitoring.acting ? WAITING_FOR_WHISPARR : null) ??
-            openMenu.reason ??
-            setupReason
+        <ChoiceOverlay<MenuChoice>
+          name={name}
+          rows={openMenu.items.map(choiceOf)}
+          links={
+            whisparrUrl === null
+              ? []
+              : [{ key: "whisparr", label: OPEN_IN_WHISPARR, href: whisparrUrl }]
           }
-          whisparrUrl={view?.whisparrUrl ?? null}
-          // Open under the confirmation, so a confirmed action reports where every other one does.
-          suspended={confirming !== null}
+          notice={menuNotice}
+          closeLabel={BULK_CLOSE}
+          anchor={triggerRef}
           // The menu stays open while the action runs and every item disables until the state has
-          // been read back, so what the reader sees next is what the instance answered.
-          onSelect={(item) => {
+          // been read back, so what the reader sees next is what the instance answered. A link
+          // answers null, which closes the menu.
+          onChoose={(choice) => {
+            if (choice === null) {
+              setOpen(false);
+              return;
+            }
+            const { item } = choice;
             if (item.item === "scope" && item.selected) return;
             const route = routeFor(item, monitored);
-            if (addsTheBackCatalogue(item)) {
-              setConfirming({ item, route });
+            const message = monitorConfirmation(item, 1, kind);
+            // The menu closes first: it draws above the dialog's backdrop. A confirmed action then
+            // reports beneath the control.
+            if (message !== null) {
+              setOpen(false);
+              setConfirming({ item, route, message });
               return;
             }
             act(route, item);
           }}
-          onClose={() => {
-            setOpen(false);
+        />
+      )}
+
+      {confirming === null ? null : (
+        <PortaledConfirm
+          label={confirming.item.label}
+          message={confirming.message}
+          // Every confirmed row starts downloads or cannot be undone from Cove.
+          destructive
+          onConfirm={() => {
+            act(confirming.route, confirming.item);
+            setConfirming(null);
+            triggerRef.current?.focus();
+          }}
+          onCancel={() => {
+            setConfirming(null);
+            triggerRef.current?.focus();
           }}
         />
       )}
 
-      {confirming === null
-        ? null
-        : // Portaled for the reason the menu is: the host's hero clips its children, and the
-          // dialog's own `fixed inset-0` would be cut to that rectangle rather than cover the page.
-          createPortal(
-            <ConfirmDialog
-              open
-              // Red, because no later choice takes back the scenes it marks wanted.
-              destructive
-              title={confirming.item.label}
-              confirmLabel={confirming.item.label}
-              message={allScenesConfirmation(1, kind)}
-              onConfirm={() => {
-                act(confirming.route, confirming.item);
-                setConfirming(null);
-              }}
-              onCancel={() => {
-                setConfirming(null);
-              }}
-            />,
-            document.body,
-          )}
-
-      {standaloneNotice === null
-        ? null
-        : // Beneath the control rather than in place of it: the control reports what the entity is
-          // and this reports what the last gesture did. Portaled for the reason the menu is, since
-          // `z-50` does not escape the clipping hero. With the menu open its container holds this
-          // instead.
-          createPortal(
-            <p
-              ref={noticeRef}
-              role="status"
-              style={placement.at}
-              className={`fixed z-50 w-72 ${NOTICE_SURFACE_CLASS}`}
-            >
-              <SettingsPathSentence sentence={standaloneNotice} />
-            </p>,
-            document.body,
-          )}
+      {/* Beneath the control rather than in place of it: the control reports what the entity is and
+          this reports what the last gesture did. Portaled for the reason the menu is, since `z-50`
+          does not escape the clipping hero. With the menu open the panel holds this instead. */}
+      {createPortal(
+        <div ref={noticeRef} style={placement.at} className="fixed z-50 w-72">
+          <OutcomeLine
+            kind={standaloneNotice?.kind ?? "muted"}
+            sentence={standaloneSentence}
+            className={standaloneNotice === null ? undefined : NOTICE_SURFACE_CLASS}
+          />
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

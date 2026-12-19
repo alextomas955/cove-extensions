@@ -12,8 +12,9 @@ import {
   ACTION_REFLECT_OWNED,
   SCOPE_FUTURE_SCENES,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
+  WHISPARR_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { monitoredMenu, visit } from "./steps.mjs";
+import { confirmAction, monitoredMenu, visit } from "./steps.mjs";
 import { changeMediaManagement, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
@@ -85,14 +86,21 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
   await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
   await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  await confirmAction(page, SCOPE_FUTURE_SCENES);
   await pollUntil(studioMonitored, (monitored) => monitored === true, {
     timeoutMs: GESTURE_BUDGET_MS,
     label: "the instance's own row after the monitor gesture",
   });
+  // The confirmation closed the menu, so it is opened again on the control as it now reads.
+  const monitored = page
+    .getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) })
+    .first();
   await expect(
-    monitoredMenu(page),
-    "the menu closed on the monitor gesture, so the rows a monitored entity offers are out of reach",
+    monitored,
+    "the control does not report the studio as monitored, so the rows a monitored entity offers are out of reach",
   ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  await monitored.click();
+  await expect(monitoredMenu(page), "the monitored control opened no menu").toBeVisible();
 }
 
 /** Presses the reflect-owned row and answers what the browser itself received. */

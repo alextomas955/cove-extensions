@@ -68,7 +68,7 @@ test("each replacement choice states what it does to the file Cove holds, and ch
   const keepBoth = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep both files",
     description:
-      "The scene lists both files until Cove's next scan finds the old one gone. Cove removes nothing from disk.",
+      "The scene has both files until Cove's next scan finds the old one gone. Cove removes nothing from disk.",
   });
   const keepNew = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep only the new file",

@@ -9,33 +9,40 @@
  * replaced by a withdraw control.
  */
 import {
+  Button,
   CardSection,
   CollapsibleSection,
   Field,
+  HELPER_CLASS,
   INPUT_CLASS,
   Spinner,
   StatusPill,
   StatusText,
+  VALUE_MONO_CLASS,
 } from "@cove-extensions/ui-shared";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import type { FolderAgreementRootLine } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { PlaceSentence } from "../common/ui/PlaceSentence";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph, type GlyphKey } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { READ_IS_STALE, TRY_AGAIN } from "../common/ui/copy";
+import { DISCLOSURE_SUMMARY_CLASS } from "../common/ui/textRoles";
 import {
   folderAgreementCountSummary,
   folderAgreementTriedSummary,
   FOLDER_AGREEMENT_CANCEL,
   FOLDER_AGREEMENT_CHANGE,
   FOLDER_AGREEMENT_DESCRIPTION,
-  FOLDER_AGREEMENT_FOUND_BY_COVE,
-  FOLDER_AGREEMENT_NO_PATH_YET,
   FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_PATH_HELPER,
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_SAVE_IS_RUNNING,
+  FOLDER_AGREEMENT_READING,
   FOLDER_AGREEMENT_TITLE,
   FOLDER_AGREEMENT_UNREADABLE,
   FOLDER_AGREEMENT_WITHDRAW,
@@ -78,21 +85,38 @@ export function FolderPrompts(props: Readonly<FolderPromptsProps>) {
 }
 
 export function FolderAgreementSection({ folders, lines }: Readonly<FolderPromptsProps>) {
+  const { read } = folders;
   return (
     <AsyncRegion
       // A failed read must still draw something. Drawing nothing reads as no folders outstanding.
       // With rows held, the ones not listed here are in the status card.
-      available={lines.length > 0 || (folders.read.failed && !folders.read.hasContent)}
-      state={deriveAsyncRegionState(folders.read)}
-      reading={null}
+      available={lines.length > 0 || (!read.hasContent && (read.failed || read.reading))}
+      state={deriveAsyncRegionState(read)}
+      reading={
+        <div className="flex items-center gap-3 px-4 py-3">
+          <Spinner />
+          <StatusText kind="muted">{FOLDER_AGREEMENT_READING}</StatusText>
+        </div>
+      }
       empty={null}
+      outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
       failed={
-        <CollapsibleSection title={FOLDER_AGREEMENT_TITLE} defaultOpen>
-          <StatusText kind="error">{FOLDER_AGREEMENT_UNREADABLE}</StatusText>
+        <CollapsibleSection key="failed" title={FOLDER_AGREEMENT_TITLE} defaultOpen>
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="alert">
+              <StatusText kind="error" size="sm">
+                {FOLDER_AGREEMENT_UNREADABLE}
+              </StatusText>
+            </p>
+            <Button variant="ghost" onClick={folders.reread}>
+              {TRY_AGAIN}
+            </Button>
+          </div>
         </CollapsibleSection>
       }
       content={
         <CollapsibleSection
+          key="content"
           title={FOLDER_AGREEMENT_TITLE}
           summary={folderAgreementCountSummary(lines.length)}
           defaultOpen={lines.some((line) => stateOf(line) === "needsAPath")}
@@ -147,6 +171,12 @@ function Prompt({
   onWithdraw: (root: string) => void;
 }>) {
   const [opened, setOpened] = useState(false);
+  const pathField = useRef<HTMLInputElement>(null);
+  const answerId = useId();
+  // Change opens the field so the path can be typed, so the field takes the focus it opens with.
+  useEffect(() => {
+    if (opened) pathField.current?.focus();
+  }, [opened]);
   const state = stateOf(line);
   const reason = reasonFor(line);
   const blockedReason = saving || blocked ? FOLDER_AGREEMENT_SAVE_IS_RUNNING : null;
@@ -168,21 +198,20 @@ function Prompt({
         </StatusPill>
         {/* One unit, so a narrow row wraps the pair under the pill rather than between its halves. */}
         <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-          <span className="font-mono text-sm text-primary">{line.root}</span>
-          <span className="text-muted">→</span>
-          {line.mapping === null ? (
-            <span className="text-sm text-muted">
-              {state === "settled" ? FOLDER_AGREEMENT_FOUND_BY_COVE : FOLDER_AGREEMENT_NO_PATH_YET}
-            </span>
-          ) : (
-            <span className="font-mono text-sm text-primary">{line.mapping}</span>
+          <span className={VALUE_MONO_CLASS}>{line.root}</span>
+          {line.mapping === null ? null : (
+            <>
+              <span className="text-muted">→</span>
+              <span className={VALUE_MONO_CLASS}>{line.mapping}</span>
+            </>
           )}
         </span>
         {state === "settled" ? (
           <button
             type="button"
             aria-label={`${opened ? FOLDER_AGREEMENT_CANCEL : FOLDER_AGREEMENT_CHANGE} ${line.root}`}
-            className="ml-auto rounded px-2 py-0.5 text-xs text-secondary hover:text-primary"
+            aria-expanded={opened}
+            className="ml-auto rounded px-2 py-0.5 text-xs text-secondary hover:text-foreground"
             onClick={() => {
               if (!opened) onPathChange(line.root, line.mapping ?? "");
               setOpened(!opened);
@@ -193,14 +222,18 @@ function Prompt({
         ) : null}
       </div>
 
-      {reason === null ? null : <p className="text-xs text-secondary">{reason}</p>}
+      {reason === null ? null : (
+        <p className={HELPER_CLASS}>
+          <PlaceSentence sentence={reason} />
+        </p>
+      )}
 
       {line.pathsTried.length === 0 ? null : (
-        <details className="text-xs text-muted">
-          <summary className="cursor-pointer">
+        <details>
+          <summary className={DISCLOSURE_SUMMARY_CLASS}>
             {folderAgreementTriedSummary(line.pathsTried.length)}
           </summary>
-          <ul className="mt-1 list-none space-y-0.5 font-mono">
+          <ul className={`mt-1 list-none space-y-0.5 font-mono ${HELPER_CLASS}`}>
             {line.pathsTried.map((path) => (
               <li key={path}>{path}</li>
             ))}
@@ -219,10 +252,13 @@ function Prompt({
             {(id, describedBy) => (
               <div className="flex flex-wrap items-center gap-2">
                 <input
+                  ref={pathField}
                   id={id}
                   type="text"
                   aria-label={`${FOLDER_AGREEMENT_PATH}: ${line.root}`}
-                  aria-describedby={describedBy}
+                  aria-describedby={
+                    describedBy === undefined ? answerId : `${describedBy} ${answerId}`
+                  }
                   value={draft}
                   disabled={blockedReason !== null}
                   onChange={(e) => {
@@ -235,11 +271,11 @@ function Prompt({
                   nameSuffix={line.root}
                   variant="ghost"
                   reason={blockedReason}
+                  busy={saving}
                   onClick={() => {
                     onSave(line.root);
                   }}
                 />
-                {saving ? <Spinner /> : null}
               </div>
             )}
           </Field>
@@ -260,11 +296,12 @@ function Prompt({
         </div>
       ) : null}
 
-      {answer === null ? null : (
-        <StatusText kind={saveSettled(answer) ? "success" : "error"}>
-          {saveAnswerSentence(answer)}
-        </StatusText>
-      )}
+      <div id={answerId}>
+        <OutcomeLine
+          kind={answer !== null && saveSettled(answer) ? "success" : "error"}
+          sentence={answer === null ? null : saveAnswerSentence(answer)}
+        />
+      </div>
     </li>
   );
 }

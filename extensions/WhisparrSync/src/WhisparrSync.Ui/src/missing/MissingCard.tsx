@@ -12,27 +12,24 @@
  * and nothing is stored.
  */
 import type { ReactNode } from "react";
-import { Check, ExternalLink, ImageOff, User } from "lucide-react";
-import { Spinner, StatusText, type StatusKind } from "@cove-extensions/ui-shared";
+import { Check, ExternalLink, Film, User } from "lucide-react";
+import { BUTTON_CLASS, StatusText, type StatusKind } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
+import { DisabledControl } from "../common/ui/DisabledControl";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import {
-  CARD_MONITOR,
-  CARD_SEARCH,
-  CARD_UNMONITOR,
+  deselectSceneName,
   downloadLine,
-  MISSING_DESELECT_SCENE,
-  MISSING_SELECT_SCENE,
-  monitorSceneName,
-  nameWithReason,
   openInWhisparrName,
   openSceneName,
-  searchSceneName,
-  unmonitorSceneName,
+  sceneInWhisparrSuffix,
+  searchSceneSuffix,
+  selectSceneName,
+  VERB_LABEL,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import type {
@@ -51,9 +48,7 @@ import {
   type CardActionState,
   type CardRows,
 } from "./missingCardLogic";
-// Type-only, so it is erased at build and adds no runtime import of the host barrel. A wrong
-// export name in a runtime import throws at bundle load; an erased type cannot reach load.
-import type { MultiSelectToggleOptions } from "@cove/runtime/components";
+import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
 
 // `rounded` and not `rounded-xl`: under the glass component style the host declares a `border`
 // shorthand on `.rounded-xl.border.border-border`, which resets border colour and box shadow.
@@ -78,8 +73,15 @@ const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
 
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
-const ACTION_CLASS = `inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border px-2 text-xs text-secondary transition-colors hover:border-accent hover:text-foreground ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
 const GLYPH_CLASS = "h-3.5 w-3.5";
+
+// Added to the shared ghost button, to fit three controls across a card. A host utility that
+// conflicts with one in the ghost class wins by its place in the host stylesheet, not by its place
+// here, so only the smaller text size, which the stylesheet orders later, is changed.
+const CARD_ACTION_SIZE = "shrink-0 text-xs";
+
+// The link beside the verbs is drawn as one of them.
+const LINK_ACTION_CLASS = `inline-flex ${BUTTON_CLASS.ghost} ${CARD_ACTION_SIZE}`;
 
 // A stage that needs the reader to act stands out from one that is still moving along.
 const DOWNLOAD_KIND: Record<SceneDownloadStage, StatusKind> = {
@@ -102,6 +104,7 @@ const CHIP_NAME_WIDTH = { maxWidth: "80px" };
 
 export function MissingCard({
   card,
+  provider,
   selected,
   selecting,
   onToggleSelect,
@@ -113,6 +116,8 @@ export function MissingCard({
   setupReason,
 }: Readonly<{
   card: MissingCardView;
+  /** The source the page was read from, which the cover and title lead out to. */
+  provider: string;
   selected: boolean;
   /** A selection is in progress, so every card shows its control rather than only the hovered one. */
   selecting: boolean;
@@ -140,14 +145,18 @@ export function MissingCard({
   return (
     <article className={selected ? CARD_SELECTED_CLASS : CARD_CLASS}>
       <div className={CARD_MEDIA_CLASS}>
+        {/* The title leads to the same address, so the cover is no second stop for the keyboard. */}
         <AtTheSource
           url={card.sceneUrl}
           title={card.title}
-          className={`block h-full w-full ${FOCUS_RING}`}
+          provider={provider}
+          hidden
+          className="block h-full w-full"
         >
           <Cover coverUrl={card.coverUrl} title={card.title} />
         </AtTheSource>
         <SelectionToggle
+          title={card.title}
           selected={selected}
           selecting={selecting}
           onToggleSelect={onToggleSelect}
@@ -155,14 +164,26 @@ export function MissingCard({
       </div>
       <div className={CARD_BODY_CLASS}>
         <h3 className={CARD_TITLE_CLASS} title={card.title}>
-          <AtTheSource url={card.sceneUrl} title={card.title} className={FOCUS_RING}>
+          <AtTheSource
+            url={card.sceneUrl}
+            title={card.title}
+            provider={provider}
+            className={FOCUS_RING}
+          >
             {card.title}
           </AtTheSource>
         </h3>
         <CardBodyRows rows={rows} />
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-          {working ? <WorkingChip /> : <StateChip state={pillState} />}
-          <div className="flex shrink-0 items-center gap-1.5">
+        <div className="mt-auto flex flex-col gap-1.5 border-t border-border/50 pt-2">
+          <div>{working ? <WorkingChip /> : <StateChip state={pillState} />}</div>
+          {card.download == null ? null : (
+            <p>
+              <StatusText kind={DOWNLOAD_KIND[card.download.stage]}>
+                {downloadLine(card.download)}
+              </StatusText>
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5">
             {card.whisparrUrl == null ? null : (
               <a
                 href={card.whisparrUrl}
@@ -170,15 +191,15 @@ export function MissingCard({
                 rel="noreferrer"
                 aria-label={openInWhisparrName(card.title)}
                 title={openInWhisparrName(card.title)}
-                className={ACTION_CLASS}
+                className={LINK_ACTION_CLASS}
               >
                 <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
               </a>
             )}
             {toggle === "monitor" ? (
               <CardAction
-                label={CARD_MONITOR}
-                name={monitorSceneName(card.title)}
+                label={VERB_LABEL.monitor}
+                nameSuffix={sceneInWhisparrSuffix(card.title)}
                 glyph={VERB_GLYPH.monitor}
                 waiting={action.inFlight === "monitor"}
                 inARun={inARun}
@@ -189,8 +210,8 @@ export function MissingCard({
               />
             ) : (
               <CardAction
-                label={CARD_UNMONITOR}
-                name={unmonitorSceneName(card.title)}
+                label={VERB_LABEL.unmonitor}
+                nameSuffix={sceneInWhisparrSuffix(card.title)}
                 glyph={VERB_GLYPH.unmonitor}
                 waiting={action.inFlight === "unmonitor"}
                 inARun={inARun}
@@ -201,8 +222,8 @@ export function MissingCard({
               />
             )}
             <CardAction
-              label={CARD_SEARCH}
-              name={searchSceneName(card.title)}
+              label={VERB_LABEL.search}
+              nameSuffix={searchSceneSuffix(card.title)}
               glyph={VERB_GLYPH.search}
               waiting={action.inFlight === "search"}
               inARun={inARun}
@@ -212,22 +233,8 @@ export function MissingCard({
               }}
             />
           </div>
+          <OutcomeLine kind={line?.kind ?? "muted"} sentence={line?.sentence ?? null} />
         </div>
-        {card.download == null ? null : (
-          <p>
-            <StatusText kind={DOWNLOAD_KIND[card.download.stage]}>
-              {downloadLine(card.download)}
-            </StatusText>
-          </p>
-        )}
-        {/* Mounted before any answer, so a screen reader announces the answer when it arrives. */}
-        <p role="status" aria-live="polite" className={line === null ? undefined : "mt-1"}>
-          {line === null ? null : (
-            <StatusText kind={line.kind}>
-              <SettingsPathSentence sentence={line.sentence} />
-            </StatusText>
-          )}
-        </p>
       </div>
     </article>
   );
@@ -239,11 +246,16 @@ export function MissingCard({
 function AtTheSource({
   url,
   title,
+  provider,
+  hidden = false,
   className,
   children,
 }: Readonly<{
   url: string | null;
   title: string;
+  provider: string;
+  /** Kept out of the tab order and the accessibility tree, for a second link to one address. */
+  hidden?: boolean;
   className: string;
   children: ReactNode;
 }>) {
@@ -256,7 +268,9 @@ function AtTheSource({
       href={url}
       target="_blank"
       rel="noreferrer"
-      aria-label={openSceneName(title)}
+      aria-hidden={hidden ? "true" : undefined}
+      tabIndex={hidden ? -1 : undefined}
+      aria-label={hidden ? undefined : openSceneName(title, provider)}
       className={className}
     >
       {children}
@@ -264,21 +278,17 @@ function AtTheSource({
   );
 }
 
-// The name is stated rather than taken from the label, so it carries the scene's title and tells
-// one card's control from the next. It starts with the label, so a reader who speaks the visible
-// word reaches it. While it is unavailable the name carries the reason, for a reader who cannot
-// see the spinner or the hover text.
 function CardAction({
   label,
-  name,
-  glyph: Glyph,
+  nameSuffix,
+  glyph,
   waiting,
   inARun,
   setupReason,
   onPress,
 }: Readonly<{
   label: string;
-  name: string;
+  nameSuffix: string;
   glyph: RowIcon;
   /** This verb's own press is waiting on Whisparr. */
   waiting: boolean;
@@ -287,19 +297,17 @@ function CardAction({
   setupReason: string | null;
   onPress: () => void;
 }>) {
-  const reason = setupReason ?? (waiting || inARun ? WAITING_FOR_WHISPARR : null);
   return (
-    <button
-      type="button"
-      aria-label={reason === null ? name : nameWithReason(name, reason)}
-      title={reason ?? name}
-      disabled={reason !== null}
+    <DisabledControl
+      name={label}
+      nameSuffix={nameSuffix}
+      glyph={glyph}
+      variant="ghost"
+      busy={waiting}
+      reason={setupReason ?? (waiting || inARun ? WAITING_FOR_WHISPARR : null)}
+      className={CARD_ACTION_SIZE}
       onClick={onPress}
-      className={ACTION_CLASS}
-    >
-      {waiting ? <Spinner className={GLYPH_CLASS} /> : <Glyph className={GLYPH_CLASS} />}
-      {label}
-    </button>
+    />
   );
 }
 
@@ -331,12 +339,12 @@ function Cover({ coverUrl, title }: Readonly<{ coverUrl: string | null; title: s
         aria-label={title}
         className="flex h-full w-full items-center justify-center bg-card"
       >
-        <ImageOff className="h-8 w-8 text-muted" aria-hidden="true" />
+        <Film className="h-8 w-8 text-muted" aria-hidden="true" />
       </div>
     );
   }
 
-  return <img src={coverUrl} alt={title} loading="lazy" className="h-full w-full object-cover" />;
+  return <CoverImage src={coverUrl} alt={title} loading="lazy" className="h-full w-full" />;
 }
 
 // A provider performer carries no Cove id, so there is no page for a chip to lead to. The
@@ -374,10 +382,12 @@ function PerformerChips({ performers }: Readonly<{ performers: readonly MissingP
 // Cove's own control is revealed on hover alone, so the focus state reveals it too for a reader
 // who never hovers.
 function SelectionToggle({
+  title,
   selected,
   selecting,
   onToggleSelect,
 }: Readonly<{
+  title: string;
   selected: boolean;
   selecting: boolean;
   onToggleSelect: (options?: MultiSelectToggleOptions<string>) => void;
@@ -388,7 +398,7 @@ function SelectionToggle({
     <button
       type="button"
       aria-pressed={selected}
-      aria-label={selected ? MISSING_DESELECT_SCENE : MISSING_SELECT_SCENE}
+      aria-label={selected ? deselectSceneName(title) : selectSceneName(title)}
       onClick={(event) => {
         onToggleSelect({ range: event.shiftKey });
       }}

@@ -5,6 +5,7 @@
 import type { SetupCheckKind, SetupCheckView } from "../../wire";
 import {
   SETUP_COULD_NOT_BE_READ,
+  SETUP_COULD_NOT_BE_READ_ELSEWHERE,
   SETUP_IS_BEING_CHECKED,
   setupIncompleteReason,
   unavailableUntilCheckPasses,
@@ -25,12 +26,14 @@ export interface SetupRead {
  * answer after a later read fails. Before any answer there is nothing to say a check passed.
  *
  * @param sentence how the failed check is named, which differs on the page that lists the checks
+ * @param unread what a failed read says, which names Check again only on the page that has it
  */
 export function setupBlockReason(
   read: SetupRead,
   sentence: (kind: SetupCheckKind | undefined) => string = setupIncompleteReason,
+  unread: string = SETUP_COULD_NOT_BE_READ_ELSEWHERE,
 ): string | null {
-  if (read.failed) return SETUP_COULD_NOT_BE_READ;
+  if (read.failed) return unread;
   if (read.view === null) return SETUP_IS_BEING_CHECKED;
   if (read.view.ready) return null;
   const failed = read.view.items.filter((item) => item.state === "failed");

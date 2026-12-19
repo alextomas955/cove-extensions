@@ -126,7 +126,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
       : status.data === undefined || !runHasStopped(status.data.status)
         ? { state: "running" }
         : status.data.status === "completed"
-          ? { state: "completed" }
+          ? { state: "completed", summary: status.data.summary }
           : { state: "stopped" };
 
   // The run ends long after the answer that started it, and what it changes is the scene's file.

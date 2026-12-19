@@ -234,7 +234,7 @@ describe("a completion while a second run is still going", () => {
 
 // The end of a run reads the page again, and every landed read puts the selection back at rest.
 describe("what a finished run left unchanged", () => {
-  const REFUSALS = { refused: 2, total: 3 };
+  const REFUSALS = { refused: 2, total: 3, summary: null };
 
   it("outlasts the read the run's end sets off", () => {
     const store = createMissingStore();

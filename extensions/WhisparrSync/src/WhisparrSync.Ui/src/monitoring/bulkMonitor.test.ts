@@ -29,22 +29,33 @@ const {
   ACTION_SEARCH_ALL_MONITORED,
   ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
   ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
-  BULK_CANCEL,
   BULK_CLOSE,
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
-  MENU_MONITOR,
-  MENU_UNMONITOR,
   SCOPE_ALL_SCENES,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SCOPE_FUTURE_SCENES,
-  SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK,
-  selectionMenuHeader,
-  SETUP_COULD_NOT_BE_READ,
+  SETUP_COULD_NOT_BE_READ_ELSEWHERE,
+  SETUP_IS_BEING_CHECKED,
 } = await import("../common/ui/copy");
+
+const MONITOR = "Monitor";
+const UNMONITOR = "Unmonitor";
 
 function labels(): string[] {
   return screen.getAllByRole("menuitem").map((row) => row.textContent);
+}
+
+// The panel the menu sits in, which also holds the sentence it states.
+function panel(menu: HTMLElement = screen.getByRole("menu")): HTMLElement {
+  if (menu.parentElement === null) throw new Error("the menu has no panel");
+  return menu.parentElement;
+}
+
+// Leaves the choice once its rows have arrived, which is after the setup read settles.
+async function leave(): Promise<void> {
+  await screen.findByRole("menuitem", { name: UNMONITOR });
+  await userEvent.keyboard("{Escape}");
 }
 
 // A row of the choice the handler opens. Found rather than got: it mounts after the setup read
@@ -128,7 +139,7 @@ test("the read asks for the setup and names no entity in the selection", async (
   answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8, 9]);
-  await choose(BULK_CANCEL);
+  await leave();
   await running;
 
   expect(hostCalls[0]).toMatchObject({ method: "GET", route: SETUP, body: undefined });
@@ -139,11 +150,52 @@ test("leaving without choosing returns the cancelled result and posts nothing", 
   answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
-  expect(await screen.findByRole("menu", { name: selectionMenuHeader(1) })).toBeTruthy();
-  await choose(BULK_CANCEL);
+  expect(await screen.findByRole("menu", { name: "Whisparr, 1 selected" })).toBeTruthy();
+  await leave();
 
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(posts()).toEqual([]);
+});
+
+test("the panel opens at once and says the setup is being checked until it answers", async () => {
+  onRoute(
+    "GET",
+    SETUP,
+    () =>
+      new Promise<Response>(() => {
+        // intentionally never resolved
+      }),
+  );
+
+  const { running } = await open("studios", [7]);
+
+  expect(within(panel()).getByRole("status").textContent).toBe(SETUP_IS_BEING_CHECKED);
+  expect(labels()).toEqual([BULK_CLOSE]);
+  await choose(BULK_CLOSE);
+
+  await expect(running).resolves.toEqual({ cancelled: true });
+  expect(posts()).toEqual([]);
+});
+
+// The handler is called with no event, so the button still holding focus is the anchor.
+test("the panel opens under the selection-bar button that was pressed, and focus goes back to it", async () => {
+  answerSetup(SETUP_READY);
+  const bar = document.createElement("div");
+  bar.className = "list-page-selection-anchor";
+  const pressed = document.createElement("button");
+  pressed.textContent = "Whisparr";
+  pressed.getBoundingClientRect = () => new DOMRect(300, 100, 90, 24);
+  bar.append(pressed);
+  document.body.append(bar);
+  pressed.focus();
+
+  const { running } = await open("studios", [7]);
+  await screen.findByRole("menuitem", { name: UNMONITOR });
+
+  expect(panel().style.top).toBe("128px");
+  await userEvent.keyboard("{Escape}");
+  await running;
+  expect(document.activeElement).toBe(pressed);
 });
 
 test("the chosen verb and scope reach the body", async () => {
@@ -164,7 +216,7 @@ test("unmonitoring sends its own verb and no scope", async () => {
   answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
-  await choose(MENU_UNMONITOR);
+  await choose(UNMONITOR);
   await running;
 
   expect(posts().map((call) => call.body)).toEqual([
@@ -190,7 +242,7 @@ test("a failed setup read states the reason, offers nothing and posts nothing", 
 
   const { running } = await open("studios", [7]);
 
-  expect(await screen.findByText(SETUP_COULD_NOT_BE_READ)).toBeTruthy();
+  expect(await screen.findByText(SETUP_COULD_NOT_BE_READ_ELSEWHERE)).toBeTruthy();
   expect(labels()).toEqual([BULK_CLOSE]);
   await choose(BULK_CLOSE);
 
@@ -205,15 +257,29 @@ test("offers the search row last and neither of the other two secondary actions"
 
   const { running } = await open("studios", [7]);
 
-  await screen.findByRole("menu");
+  await screen.findByRole("menuitem", { name: UNMONITOR });
   expect(labels()).toEqual([
-    SCOPE_FUTURE_SCENES,
-    SCOPE_ALL_SCENES,
-    MENU_UNMONITOR,
-    ACTION_SEARCH_ALL_MONITORED,
-    BULK_CANCEL,
+    `${SCOPE_FUTURE_SCENES}${NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES}`,
+    `${SCOPE_ALL_SCENES}Whisparr monitors the whole back catalogue and downloads each scene when your indexers offer it.`,
+    `${UNMONITOR}Scenes already monitored stay monitored and can still download.`,
+    `${ACTION_SEARCH_ALL_MONITORED}Whisparr searches for every monitored scene and downloads what it finds.`,
   ]);
-  await choose(BULK_CANCEL);
+  await leave();
+  await running;
+});
+
+test("states on each row what the single studio menu states", async () => {
+  answerSetup(SETUP_READY);
+
+  const { running } = await open("studios", [7]);
+
+  expect(
+    await screen.findByRole("menuitem", {
+      name: UNMONITOR,
+      description: "Scenes already monitored stay monitored and can still download.",
+    }),
+  ).toBeTruthy();
+  await leave();
   await running;
 });
 
@@ -321,7 +387,7 @@ test.each([
   },
   {
     entityType: "performers",
-    row: MENU_MONITOR,
+    row: MONITOR,
     covers: "This covers 2 performers.",
     namesTheScope: false,
   },
@@ -365,7 +431,7 @@ test("choosing the search posts nothing until the confirmation is answered", asy
   await choose(ACTION_SEARCH_ALL_MONITORED);
 
   expect((await screen.findByRole("dialog")).textContent).toContain(
-    SEARCH_ALL_MONITORED_SPENDS_TRAFFIC_AND_DISK,
+    "Whisparr searches for every scene it monitors for these studios and downloads",
   );
   expect(document.body.textContent).toContain("This covers 2 studios.");
   expect(posts()).toEqual([]);
@@ -394,9 +460,10 @@ test("heads the panel with the product's name and the count, and draws no paragr
 
   const { running } = await open("studios", [7, 8, 9]);
 
-  const menu = await screen.findByRole("menu", { name: selectionMenuHeader(3) });
+  const menu = await screen.findByRole("menu", { name: "Whisparr, 3 selected" });
   expect(menu.querySelectorAll("p")).toHaveLength(0);
-  await choose(BULK_CANCEL);
+  expect(panel(menu).firstElementChild?.textContent).toBe("Whisparr");
+  await leave();
   await running;
 });
 
@@ -405,8 +472,10 @@ test("states a refusal over the selection it was refused for", async () => {
 
   const { running } = await open("studios", [7, 8, 9]);
 
-  const menu = await screen.findByRole("menu", { name: selectionMenuHeader(3) });
-  expect(menu.textContent).toContain(SETUP_COULD_NOT_BE_READ);
+  const menu = await screen.findByRole("menu", { name: "Whisparr, 3 selected" });
+  await waitFor(() => {
+    expect(panel(menu).textContent).toContain(SETUP_COULD_NOT_BE_READ_ELSEWHERE);
+  });
   await choose(BULK_CLOSE);
   await running;
 });
@@ -458,7 +527,7 @@ async function runEnded(): Promise<void> {
 async function monitorTwoStudios(): Promise<void> {
   answerSetup(SETUP_READY);
   const { running } = await open("studios", [7, 8]);
-  await choose(MENU_UNMONITOR);
+  await choose(UNMONITOR);
   await expect(running).resolves.toEqual({});
 }
 
@@ -486,10 +555,10 @@ test.each([
 
     const menu = await screen.findByRole(
       "menu",
-      { name: selectionMenuHeader(2) },
+      { name: "Whisparr, 2 selected" },
       { timeout: 3000 },
     );
-    expect(menu.textContent).toContain(line);
+    expect(panel(menu).textContent).toContain(line);
     await choose(BULK_CLOSE);
   },
 );

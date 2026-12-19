@@ -14,7 +14,14 @@ import {
   whisparrEntity,
 } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { cardToggles, chooserPanel, followJob, selectFirstCards, visit } from "../../lib/steps.mjs";
+import {
+  cardToggles,
+  chooserPanel,
+  confirmAction,
+  followJob,
+  selectFirstCards,
+  visit,
+} from "../../lib/steps.mjs";
 
 const BULK_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
@@ -61,17 +68,25 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
   await selectFirstCards(page, studioForeignIds.length, "the studios page", { onlyCards: true });
   await bulkButton(page).click({ timeout: BULK_BUTTON_BUDGET_MS });
 
-  await chooserPanel(page, studioForeignIds.length)
-    .getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true })
-    .click();
+  // The host calls the handler with no event, so the panel finds the pressed button by its focus.
+  const chooser = chooserPanel(page, studioForeignIds.length);
+  await expect(chooser).toBeVisible();
+  const pressed = await bulkButton(page).boundingBox();
+  const panel = await chooser.locator("xpath=..").boundingBox();
+  expect(
+    {
+      rightEdge: Math.round(panel.x + panel.width - (pressed.x + pressed.width)),
+      gapBelow: Math.round(panel.y - (pressed.y + pressed.height)),
+    },
+    "the panel did not open under the selection-bar button that was pressed",
+  ).toEqual({ rightEdge: 0, gapBelow: 4 });
+
+  await chooser.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   const enqueued = page.waitForResponse(
     (response) => new URL(response.url()).pathname === extensionRoute("entities/bulk-monitor"),
     { timeout: ENQUEUE_BUDGET_MS },
   );
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: SCOPE_FUTURE_SCENES, exact: true })
-    .click();
+  await confirmAction(page, SCOPE_FUTURE_SCENES);
   const { jobId } = await (await enqueued).json();
 
   expect(await followJob(api, jobId, "the bulk monitor job")).toMatchObject({

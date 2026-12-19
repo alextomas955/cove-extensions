@@ -77,7 +77,7 @@ describe("the sentence the bar shows", () => {
       unsavedFields(STORED, { ...SAVED_DRAFT, upgradeBehavior: "replace" }),
     );
 
-    expect(summary).toContain("What happens when Whisparr replaces a file");
+    expect(summary).toContain('"When Whisparr replaces a file" is not saved yet.');
   });
 
   it("says nothing at all while nothing is unsaved", () => {

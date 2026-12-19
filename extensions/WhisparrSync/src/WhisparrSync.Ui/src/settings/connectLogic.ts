@@ -6,13 +6,14 @@
  * `import type`, which erases at runtime.
  */
 import type { ConnectionFailureKind, ConnectionTestView } from "../wire";
+import { connectionFailure, fullAddressNeeded, KEY_REFUSED } from "../common/ui/copy";
 import {
-  CONNECT_KEY_REJECTED,
+  CONNECT_ADDRESS,
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
-  CONNECT_NOT_CONFIGURED,
-  connectNotTheWhisparrApiSentence,
-  connectUnreachableSentence,
+  CONNECT_TEST_DID_NOT_RUN,
+  connectedSentence,
+  connectTestingSentence,
   connectVersionNotManagedSentence,
   TEST_IS_STILL_RUNNING,
 } from "./settingsCopy";
@@ -25,13 +26,13 @@ export function sentenceForKind(
 ): string {
   switch (kind) {
     case "notConfigured":
-      return CONNECT_NOT_CONFIGURED;
+      return fullAddressNeeded(CONNECT_ADDRESS);
     case "unreachable":
-      return connectUnreachableSentence(values.address);
+      return connectionFailure("unreachable", values.address);
     case "keyRejected":
-      return CONNECT_KEY_REJECTED;
+      return KEY_REFUSED;
     case "notTheWhisparrApi":
-      return connectNotTheWhisparrApiSentence(values.address);
+      return connectionFailure("notWhisparr", values.address);
     case "versionNotManaged":
       return connectVersionNotManagedSentence(values.version, values.otherApplication);
   }
@@ -110,4 +111,42 @@ export function testUnavailability({
   if (address.trim() === "") return CONNECT_NEEDS_AN_ADDRESS_FIRST;
   if (!testsStored && apiKey === "") return CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS;
   return null;
+}
+
+/**
+ * The field a test answer blames, so that field is marked: the key for a refused key, the address
+ * for an answer that came from the wrong place or from nowhere. Null where no field is at fault.
+ */
+export function invalidFieldOf(test: TransientTest): "address" | "key" | null {
+  if (test.phase !== "answered") return null;
+  switch (test.result.kind) {
+    case "keyRejected":
+      return "key";
+    case "unreachable":
+    case "notTheWhisparrApi":
+    case "versionNotManaged":
+      return "address";
+    case "connected":
+    case "notConfigured":
+      return null;
+  }
+}
+
+/** What the last test says beside its control, or a null sentence while there is none. */
+export function testOutcome(test: TransientTest): {
+  kind: "muted" | "error" | "success";
+  sentence: string | null;
+} {
+  switch (test.phase) {
+    case "none":
+      return { kind: "muted", sentence: null };
+    case "running":
+      return { kind: "muted", sentence: connectTestingSentence(test.address) };
+    case "failed":
+      return { kind: "error", sentence: CONNECT_TEST_DID_NOT_RUN };
+    case "answered":
+      return test.result.kind === "connected"
+        ? { kind: "success", sentence: connectedSentence(test.result.version) }
+        : { kind: "error", sentence: sentenceForKind(test.result.kind, test.result) };
+  }
 }

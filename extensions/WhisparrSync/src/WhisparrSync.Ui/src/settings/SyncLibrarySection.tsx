@@ -5,22 +5,32 @@
  * whether the run failed reaches this component.
  */
 import { useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { SectionCard, Spinner, StatusText } from "@cove-extensions/ui-shared";
+import {
+  HELPER_CLASS,
+  SectionCard,
+  Spinner,
+  StatusText,
+  Toggle,
+  type StatusKind,
+} from "@cove-extensions/ui-shared";
 
 import type { SyncPreviewView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
-import { DisabledToggle } from "../common/ui/DisabledToggle";
-import { RUN_WAS_NOT_STARTED, SETUP_COULD_NOT_BE_READ, groupThousands } from "../common/ui/copy";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { InAppLink, PlaceSentence } from "../common/ui/PlaceSentence";
+import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import { RUN_WAS_NOT_STARTED, groupThousands } from "../common/ui/copy";
+import { OFF_SCREEN } from "../common/ui/offScreen";
+import { EMPTY_STATE_CLASS } from "../common/ui/textRoles";
 import {
-  SYNC_AFTER_SETUP,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITOR,
-  SYNC_COUNTING,
   SYNC_COUNT_DID_NOT_FINISH,
+  SYNC_COUNTED_BEFORE_LAST_SYNC,
   SYNC_DID_NOT_FINISH,
+  SYNC_IS_COUNTING,
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NOTHING_COUNTED_YET,
@@ -32,11 +42,11 @@ import {
   syncCountedSentence,
   syncLastSyncedSentence,
   syncNoFileRecordedSentence,
+  syncResultSentence,
   syncSkippedLabel,
   syncSkippedReason,
 } from "./settingsCopy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { ConfirmDialog } from "@cove/runtime/components";
 import { describeInstant } from "./relativeTimeLogic";
 import {
   countControl,
@@ -46,6 +56,7 @@ import {
   syncDisabledReason,
   type SyncControlState,
 } from "./syncLibraryLogic";
+import type { SyncRunResult } from "./useSyncLibrary";
 
 export interface SyncLibrarySectionProps {
   counts: SyncPreviewView | null;
@@ -64,6 +75,8 @@ export interface SyncLibrarySectionProps {
   syncRunning: boolean;
   /** Whether the run this page started stopped with a status other than completed. */
   runFailed: boolean;
+  /** What the run this page started reported when it completed, or null. */
+  runResult: SyncRunResult | null;
   /** When a library run last finished, or null where none has. */
   lastSyncedAt: string | null;
   /** Whether the enqueue request itself is in flight. */
@@ -86,6 +99,7 @@ export function SyncLibrarySection({
   connectionReason,
   syncRunning,
   runFailed,
+  runResult,
   lastSyncedAt,
   starting,
   refused,
@@ -111,9 +125,18 @@ export function SyncLibrarySection({
     monitorAlso,
   };
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
-  const syncReason = syncDisabledReason(state);
-  const syncOffered = setupReason === null && counts !== null;
   const identified = counts !== null && counts.notYetThere + counts.alreadyThere > 0;
+  const toggleReason = monitorToggleReason(state);
+  const syncReason = syncDisabledReason(state);
+
+  let outcome: { kind: StatusKind; sentence: string | null } = { kind: "muted", sentence: null };
+  if (refused) outcome = { kind: "error", sentence: RUN_WAS_NOT_STARTED };
+  else if (runFailed) outcome = { kind: "error", sentence: SYNC_DID_NOT_FINISH };
+  else if (runResult !== null)
+    outcome = {
+      kind: runResult.partial ? "warning" : "success",
+      sentence: syncResultSentence(runResult.summary, runResult.partial),
+    };
 
   return (
     <SectionCard title={SYNC_TITLE} description={SYNC_REGISTERS_THE_SCENES_YOU_OWN}>
@@ -123,104 +146,112 @@ export function SyncLibrarySection({
           reading={
             <div className="flex items-center gap-3">
               <Spinner />
-              <StatusText kind="muted">{SYNC_COUNTING}</StatusText>
+              <StatusText kind="muted">{SYNC_IS_COUNTING}</StatusText>
             </div>
           }
-          content={counts === null ? null : <Counts counts={counts} now={now} />}
+          content={
+            counts === null ? null : (
+              <Counts counts={counts} now={now} beforeLastSync={recountFailed} />
+            )
+          }
+          // While a run takes the counts again, the line under the controls says so.
           empty={
-            <StatusText kind="muted">
-              {syncRunning ? SYNC_ALREADY_RUNNING : SYNC_NOTHING_COUNTED_YET}
-            </StatusText>
+            syncRunning ? null : <p className={EMPTY_STATE_CLASS}>{SYNC_NOTHING_COUNTED_YET}</p>
           }
           outageNotice={<StatusText kind="error">{failure}</StatusText>}
           failed={<StatusText kind="error">{failure}</StatusText>}
         />
       </div>
 
-      {syncOffered && identified ? (
-        <DisabledToggle
-          label={SYNC_ALSO_MONITOR}
-          helper={SYNC_MONITORED_MAY_UPGRADE}
-          checked={monitorAlso}
-          onChange={onMonitorAlso}
-          reason={monitorToggleReason(state)}
-        />
+      {setupReason === null && identified ? (
+        // The reason goes off-screen inside the switch's own label as well as on a hover title,
+        // which reaches a pointer alone. A `<button>` is labelable, so the label's text in order is
+        // the switch's accessible name.
+        <div title={toggleReason ?? undefined}>
+          <Toggle
+            label={
+              toggleReason === null ? (
+                SYNC_ALSO_MONITOR
+              ) : (
+                <>
+                  {SYNC_ALSO_MONITOR}
+                  <span style={OFF_SCREEN}>{toggleReason}</span>
+                </>
+              )
+            }
+            helper={SYNC_MONITORED_MAY_UPGRADE}
+            checked={monitorAlso}
+            onChange={onMonitorAlso}
+            disabled={toggleReason !== null}
+          />
+        </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3" aria-busy={counting}>
+      <div className="flex flex-wrap items-center gap-3" aria-busy={counting || starting}>
         <DisabledControl
           name={control.name}
           variant="ghost"
           reason={control.reason}
           onClick={onCount}
         />
-        {syncOffered ? (
-          <DisabledControl
-            name={SYNC_LIBRARY}
-            variant="primary"
-            reason={syncReason}
-            onClick={() => {
-              setConfirming(true);
-            }}
-          />
-        ) : null}
-        {/* The control's own name already carries the reason, so it is announced once. */}
-        {!syncOffered || syncReason === null ? null : (
-          <span aria-hidden="true">
-            <StatusText kind="muted">{syncReason}</StatusText>
-          </span>
-        )}
-        {setupReason === null ? null : (
-          <StatusText kind="muted">
-            {setupReason === SETUP_COULD_NOT_BE_READ ? setupReason : SYNC_AFTER_SETUP}
-          </StatusText>
-        )}
-        {runFailed ? <StatusText kind="error">{SYNC_DID_NOT_FINISH}</StatusText> : null}
-        {refused ? <StatusText kind="error">{RUN_WAS_NOT_STARTED}</StatusText> : null}
-        {lastSynced === null ? null : (
-          <StatusText kind="muted">{syncLastSyncedSentence(lastSynced)}</StatusText>
-        )}
+        <DisabledControl
+          name={SYNC_LIBRARY}
+          variant="primary"
+          reason={syncReason}
+          busy={starting}
+          // A count or a run in flight is already stated in the card, once.
+          showReason={syncReason !== SYNC_IS_COUNTING && syncReason !== SYNC_ALREADY_RUNNING}
+          onClick={() => {
+            setConfirming(true);
+          }}
+        />
       </div>
+      <OutcomeLine kind={outcome.kind} sentence={outcome.sentence} />
+      {syncRunning ? (
+        <div className="flex items-center gap-3">
+          <Spinner />
+          <StatusText kind="muted">
+            <PlaceSentence sentence={SYNC_ALREADY_RUNNING} />
+          </StatusText>
+        </div>
+      ) : lastSynced === null ? null : (
+        <p>
+          <StatusText kind="muted">{syncLastSyncedSentence(lastSynced)}</StatusText>
+        </p>
+      )}
 
-      {!confirming || counts === null
-        ? null
-        : // Portaled to the document body. Otherwise an ancestor of this tab becomes the containing
-          // block of a dialog positioned against the viewport, and clips it to the settings column.
-          createPortal(
-            <ConfirmDialog
-              open
-              // The host defaults this to true and paints the confirm button red. Registering
-              // scenes deletes nothing and starts no download, so red would be wrong.
-              destructive={false}
-              title={SYNC_LIBRARY}
-              confirmLabel={SYNC_LIBRARY}
-              message={syncConfirmation(counts, counts.source, monitorAlso)}
-              onConfirm={() => {
-                setConfirming(false);
-                onSync();
-              }}
-              onCancel={() => {
-                setConfirming(false);
-              }}
-            />,
-            document.body,
-          )}
+      {!confirming || counts === null ? null : (
+        <PortaledConfirm
+          label={SYNC_LIBRARY}
+          message={syncConfirmation(counts, counts.source, monitorAlso)}
+          // With monitoring on, Whisparr may download upgrades for the scenes it marks.
+          destructive={monitorAlso}
+          onConfirm={() => {
+            setConfirming(false);
+            onSync();
+          }}
+          onCancel={() => {
+            setConfirming(false);
+          }}
+        />
+      )}
     </SectionCard>
   );
 }
 
-function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number }>) {
+function Counts({
+  counts,
+  now,
+  beforeLastSync,
+}: Readonly<{ counts: SyncPreviewView; now: number; beforeLastSync: boolean }>) {
   const age = describeInstant(counts.countedAt, now);
-  const note = [
-    age === null ? null : syncCountedSentence(age),
-    counts.skipped === 0 ? null : syncSkippedReason(counts.source),
-  ]
-    .filter((sentence) => sentence !== null)
-    .join(" ");
+  let note: string | null = age === null ? null : syncCountedSentence(age);
+  if (beforeLastSync) note = SYNC_COUNTED_BEFORE_LAST_SYNC;
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {/* One row per figure on a narrow page, where three columns leave each label a word wide. */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <Figure label={SYNC_NOT_YET_IN_WHISPARR} value={counts.notYetThere} />
         <Figure label={SYNC_ALREADY_IN_WHISPARR} value={counts.alreadyThere}>
           {counts.withNoFileRecorded === 0
@@ -229,17 +260,20 @@ function Counts({ counts, now }: Readonly<{ counts: SyncPreviewView; now: number
         </Figure>
         <Figure label={syncSkippedLabel(counts.source)} value={counts.skipped}>
           {counts.skipped === 0 ? null : (
-            <a href={skippedVideosHref(counts.endpoint)} className="text-accent hover:underline">
-              {SYNC_SHOW_SKIPPED_VIDEOS}
-            </a>
+            <>
+              <InAppLink href={skippedVideosHref(counts.endpoint)}>
+                {SYNC_SHOW_SKIPPED_VIDEOS}
+              </InAppLink>
+              <span className="mt-1 block">{syncSkippedReason(counts.source)}</span>
+            </>
           )}
         </Figure>
       </div>
 
-      {note === "" ? null : (
-        <div>
+      {note === null ? null : (
+        <p>
           <StatusText kind="muted">{note}</StatusText>
-        </div>
+        </p>
       )}
     </>
   );
@@ -251,10 +285,15 @@ function Figure({
   children,
 }: Readonly<{ label: string; value: number; children?: ReactNode }>) {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3">
-      <p className="text-sm text-secondary">{label}</p>
-      <p className="text-2xl font-semibold text-foreground">{groupThousands(value)}</p>
-      <p className="text-xs text-secondary">{children}</p>
+    <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3">
+      {/* A label wider than the column puts the value on the next line, as in Cove's metric card. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+        <p className="text-xs uppercase tracking-[0.16em] text-muted sm:w-full">{label}</p>
+        <p className="text-xl font-semibold text-foreground sm:text-2xl">{groupThousands(value)}</p>
+      </div>
+      {children === null || children === undefined ? null : (
+        <p className={`mt-1 ${HELPER_CLASS}`}>{children}</p>
+      )}
     </div>
   );
 }

@@ -20,12 +20,18 @@ import {
   SETTLE_DWELL_MS,
   STASHDB_ENDPOINT,
 } from "../../lib/contract.mjs";
-import { cardToggles, chooserPanel, hostJobs, selectFirstCards, visit } from "../../lib/steps.mjs";
+import {
+  cardToggles,
+  chooserPanel,
+  confirmAction,
+  hostJobs,
+  selectFirstCards,
+  visit,
+} from "../../lib/steps.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
 const BATCH_BUTTON_LABEL = "Whisparr";
 const MONITOR = "Monitor";
-const CANCEL = "Cancel";
 
 const BATCH_ROUTE = extensionRoute("scenes/batch");
 const SCENE_BATCH_JOB_TYPE = `ext:${EXTENSION_ID}:scene-batch`;
@@ -84,7 +90,8 @@ test.describe("scene batch", () => {
     ).toBeVisible({ timeout: BATCH_BUTTON_BUDGET_MS });
 
     await batchButton(page).click();
-    await chooserRow(page, CANCEL).click({ timeout: ROW_BUDGET_MS });
+    await expect(chooserPanel(page, SEEDED_SCENES)).toBeVisible({ timeout: ROW_BUDGET_MS });
+    await page.keyboard.press("Escape");
     await expect(chooserPanel(page, SEEDED_SCENES)).toBeHidden();
     expect(batchRequests, "cancelling reached the batch route").toEqual([]);
     await expect(selectedCards(page), "cancelling cleared the selection").toHaveCount(
@@ -97,6 +104,7 @@ test.describe("scene batch", () => {
       { timeout: ENQUEUE_BUDGET_MS },
     );
     await chooserRow(page, MONITOR).click({ timeout: ROW_BUDGET_MS });
+    await confirmAction(page, MONITOR);
     expect((await enqueued).status(), "the batch route refused the run").toBeLessThan(400);
 
     const {

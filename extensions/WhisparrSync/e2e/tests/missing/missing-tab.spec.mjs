@@ -2,7 +2,7 @@
 // requests leaves on the instance.
 import { randomUUID } from "node:crypto";
 
-import { LIST_EVERY_SCENE } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { ADD_TO_WHISPARR_WITHOUT_MONITORING } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   expect,
   seedCovePerformer,
@@ -17,8 +17,8 @@ const CATALOGUE_BUDGET_MS = 90_000;
 const GESTURE_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-// The source counts the studio's scenes, and List every scene is offered only while it counts more
-// than Whisparr lists.
+// The source counts the studio's scenes, and Add without monitoring is offered only while it counts
+// more than Whisparr has.
 test.use({ stashdbStub: true });
 
 /** Whether the instance monitors each of `scenes`, in their order. */
@@ -34,7 +34,7 @@ test("the tab is on the studio and performer pages, and its presses reach the in
 }) => {
   const { api, instance, run, whisparr } = connected;
 
-  // An identifier the real source does not know, so the read List every scene starts brings in
+  // An identifier the real source does not know, so the read Add without monitoring starts brings in
   // nothing.
   const remoteId = randomUUID();
   const { studio, catalogue } = await seedHeldStudio(api, whisparr, {
@@ -78,9 +78,12 @@ test("the tab is on the studio and performer pages, and its presses reach the in
 
   // The other two, as one run.
   for (const scene of others) {
-    await cardOf(scene).getByRole("button", { name: "Select scene" }).click();
+    await cardOf(scene)
+      .getByRole("button", { name: `Select ${scene.title}` })
+      .click();
   }
   await page.getByRole("button", { name: "Monitor", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
   await expect
     .poll(() => monitoredOnInstance(instance, catalogue), { timeout: GESTURE_BUDGET_MS })
     .toEqual([true, true, true]);
@@ -92,7 +95,7 @@ test("the tab is on the studio and performer pages, and its presses reach the in
     return { monitored: held?.monitored, newItems: held?.whisparrMonitorNewItems };
   };
   expect(await studioFlags()).toEqual({ monitored: false, newItems: true });
-  await page.getByRole("button", { name: LIST_EVERY_SCENE, exact: true }).click();
+  await page.getByRole("button", { name: ADD_TO_WHISPARR_WITHOUT_MONITORING, exact: true }).click();
   await expect
     .poll(studioFlags, { timeout: GESTURE_BUDGET_MS })
     .toEqual({ monitored: true, newItems: false });

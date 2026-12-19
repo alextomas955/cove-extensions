@@ -64,3 +64,15 @@ export const PAGE_REFUSAL_SENTENCES: Readonly<Record<LibraryPageRefusal, string 
   instanceUnreachable: COULD_NOT_REACH_WHISPARR,
   statusCouldNotBeRead: STATUS_COULD_NOT_BE_READ_RELOAD,
 };
+
+/**
+ * Whether the host reports cards on the page while none of them mounted a badge, which is a display
+ * mode with no card slot. A page with no cards, such as a filter that matched nothing, is not one.
+ */
+export function cardsHaveNoSlot(page: {
+  readonly registered: number;
+  readonly totalCount: number;
+  readonly isLoading: boolean;
+}): boolean {
+  return page.registered === 0 && !page.isLoading && page.totalCount > 0;
+}

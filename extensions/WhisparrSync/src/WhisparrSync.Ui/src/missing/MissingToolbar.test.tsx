@@ -9,12 +9,15 @@ import { searchSettleDelayMs } from "./missingToolbarLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
 import {
   ACTION_REFRESH,
+  MISSING_LIST_IS_BEING_READ,
   MISSING_MONITOR_ALL,
   MISSING_SORT_MENU,
   MISSING_UNMONITOR_ALL,
   MONITOR_ALL_HAS_NOTHING_TO_MARK,
+  MONITOR_ALL_LIST_NOT_READ,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
+import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingFacetMenu, MissingPageView, MissingSortOption } from "../wire";
 
 type ToolbarProps = Parameters<typeof MissingToolbar>[0];
@@ -26,6 +29,10 @@ function OnTheAddress(props: Omit<ToolbarProps, "view" | "onView">) {
 }
 
 const SORTS: MissingSortOption[] = [{ value: "DATE-DESC", label: "Newest first" }];
+
+const READ: AsyncRead = { reading: false, failed: false, hasContent: true };
+
+const NOT_YET_READ: AsyncRead = { reading: true, failed: false, hasContent: false };
 
 afterEach(() => {
   cleanup();
@@ -39,6 +46,8 @@ function mountToolbar(
     catalogueSize?: number;
     view?: Partial<MissingPageView>;
     runUnderWay?: boolean;
+    read?: AsyncRead;
+    noCatalogue?: boolean;
   } = {},
   onMonitorAll: () => void = () => undefined,
   setupReason: string | null = null,
@@ -51,14 +60,17 @@ function mountToolbar(
       onUnmonitorAll={onUnmonitorAll}
       setupReason={setupReason}
       runUnderWay={over.runUnderWay ?? false}
-      catalogue={{
-        kind: over.kind ?? "studio",
-        view: {
-          ...missingPage({ facets, sorts: SORTS }),
-          catalogueSize: over.catalogueSize ?? 0,
-          ...over.view,
-        },
-      }}
+      kind={over.kind ?? "studio"}
+      read={over.read ?? READ}
+      catalogue={
+        over.noCatalogue === true
+          ? undefined
+          : {
+              ...missingPage({ facets, sorts: SORTS }),
+              catalogueSize: over.catalogueSize ?? 0,
+              ...over.view,
+            }
+      }
     />,
   );
 }
@@ -184,32 +196,6 @@ test("the ordering control names the ordering in force", () => {
   expect(valueShown(MISSING_SORT_MENU)).toBe("Newest first");
 });
 
-// jsdom applies no host stylesheet, so what a control draws is only readable from its classes.
-// Naming no utility keeps this true whatever Cove spells them.
-function fillUtilities(drawn: Element): string[] {
-  return [...drawn.classList].filter(
-    (name) => name.startsWith("bg-") || name.startsWith("shadow-"),
-  );
-}
-
-// Refresh and Monitor all read no value, so they take no fill of their own. A dropdown is a
-// field, and Cove fills one.
-test("the actions draw no fill of their own, and the dropdowns do", () => {
-  mountToolbar([YEAR], { catalogueSize: 665 });
-
-  for (const label of [ACTION_REFRESH, MISSING_MONITOR_ALL]) {
-    expect(
-      fillUtilities(screen.getByRole("button", { name: label })),
-      `${label} draws a fill`,
-    ).toEqual([]);
-  }
-
-  expect(
-    fillUtilities(screen.getByRole("combobox", { name: "Year" })).length,
-    "the facet control draws no fill",
-  ).toBeGreaterThan(0);
-});
-
 test("no year control is offered when the source provides no year facet", () => {
   mountToolbar([PERFORMER]);
 
@@ -221,20 +207,42 @@ test("a performer page offers an enabled whole-catalogue control", () => {
   mountToolbar([PERFORMER], { kind: "performer", catalogueSize: 12 });
 
   expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: MISSING_MONITOR_ALL }).disabled,
-  ).toBe(false);
+    screen.getByRole("button", { name: MISSING_MONITOR_ALL }).getAttribute("aria-disabled"),
+  ).toBeNull();
 });
 
-// A search that matches nothing, an empty catalogue and a refused read all answer size 0.
-test("an empty list disables both whole-catalogue controls and says why", () => {
-  mountToolbar([YEAR], { catalogueSize: 0 });
+// A refused read answers size 0 as well, so the size alone would call an unread list empty.
+test.each([
+  ["an empty list", { catalogueSize: 0 }, MONITOR_ALL_HAS_NOTHING_TO_MARK],
+  [
+    "a refused read",
+    { catalogueSize: 0, view: { refusal: "providerUnreachable" as const } },
+    MONITOR_ALL_LIST_NOT_READ,
+  ],
+  [
+    "a first read that failed",
+    { noCatalogue: true, read: { reading: false, failed: true, hasContent: false } },
+    MONITOR_ALL_LIST_NOT_READ,
+  ],
+  [
+    "a first read still in flight",
+    { noCatalogue: true, read: NOT_YET_READ },
+    MISSING_LIST_IS_BEING_READ,
+  ],
+])("%s keeps both whole-catalogue controls visible and says why", async (_, over, reason) => {
+  const user = userEvent.setup();
+  let pressed = 0;
+  mountToolbar([YEAR], over, () => {
+    pressed++;
+  });
 
   for (const label of [MISSING_MONITOR_ALL, MISSING_UNMONITOR_ALL]) {
-    const control = screen.getByRole<HTMLButtonElement>("button", {
-      name: `${label} ${MONITOR_ALL_HAS_NOTHING_TO_MARK}`,
-    });
-    expect(control.disabled, label).toBe(true);
+    const control = screen.getByRole("button", { name: `${label}. ${reason}` });
+    expect(control.getAttribute("aria-disabled"), label).toBe("true");
   }
+  await user.click(screen.getByRole("button", { name: `${MISSING_MONITOR_ALL}. ${reason}` }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(pressed).toBe(0);
 });
 
 // A second run over the same list would overlap the one still marking it.
@@ -242,11 +250,34 @@ test("both whole-catalogue controls wait while a run this browser started is sti
   mountToolbar([YEAR], { catalogueSize: 12, runUnderWay: true });
 
   for (const label of [MISSING_MONITOR_ALL, MISSING_UNMONITOR_ALL]) {
-    const control = screen.getByRole<HTMLButtonElement>("button", {
-      name: `${label} ${WAITING_FOR_WHISPARR}`,
-    });
-    expect(control.disabled, label).toBe(true);
+    const control = screen.getByRole("button", { name: `${label}. ${WAITING_FOR_WHISPARR}` });
+    expect(control.getAttribute("aria-disabled"), label).toBe("true");
   }
+});
+
+test("Refresh waits while the list is being read, and says so", async () => {
+  const user = userEvent.setup();
+  let refreshed = 0;
+  render(
+    <OnTheAddress
+      onRefresh={() => {
+        refreshed++;
+      }}
+      onMonitorAll={() => undefined}
+      onUnmonitorAll={() => undefined}
+      setupReason={null}
+      runUnderWay={false}
+      kind="studio"
+      read={NOT_YET_READ}
+    />,
+  );
+
+  const control = screen.getByRole("button", {
+    name: `${ACTION_REFRESH}. ${MISSING_LIST_IS_BEING_READ}`,
+  });
+  expect(control.getAttribute("aria-disabled")).toBe("true");
+  await user.click(control);
+  expect(refreshed).toBe(0);
 });
 
 // Fake timers, so the settle delay costs no wall-clock time. Only the two the settle delay uses:
@@ -280,6 +311,8 @@ test("clearing the search from outside the box leaves it cleared after the settl
             onUnmonitorAll={() => undefined}
             setupReason={null}
             runUnderWay={false}
+            kind="studio"
+            read={READ}
           />
           <button
             type="button"
@@ -295,7 +328,7 @@ test("clearing the search from outside the box leaves it cleared after the settl
 
     render(<Shell />);
 
-    const box = screen.getByRole<HTMLInputElement>("textbox");
+    const box = screen.getByRole<HTMLInputElement>("textbox", { name: "Search titles" });
     await user.type(box, "harbor");
     settle();
     expect(window.location.search).toContain("harbor");
@@ -321,6 +354,8 @@ test("a typed search is written once typing settles, and not before", async () =
         onUnmonitorAll={() => undefined}
         setupReason={null}
         runUnderWay={false}
+        kind="studio"
+        read={READ}
       />,
     );
 
@@ -350,11 +385,9 @@ test("monitor all is unavailable while a setup check fails, and names that reaso
     reason,
   );
 
-  const control = screen.getByRole<HTMLButtonElement>("button", {
-    name: `${MISSING_MONITOR_ALL} ${reason}`,
-  });
-  expect(control.disabled).toBe(true);
-  expect(control.title).toBe(reason);
+  const control = screen.getByRole("button", { name: `${MISSING_MONITOR_ALL}. ${reason}` });
+  expect(control.getAttribute("aria-disabled")).toBe("true");
+  expect(control.title).toBe(`${MISSING_MONITOR_ALL}. ${reason}`);
   await user.click(control);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(pressed).toBe(0);

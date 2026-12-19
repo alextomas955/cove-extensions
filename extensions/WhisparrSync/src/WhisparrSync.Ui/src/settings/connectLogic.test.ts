@@ -71,13 +71,13 @@ describe("what each refusal names", () => {
 
   it("sends an unreachable address to the address and to Whisparr, not to waiting", () => {
     expect(sentenceForKind("unreachable", NAMED)).toBe(
-      "Nothing answered at http://whisparr:6969. Start Whisparr, or correct the address.",
+      "Cove could not reach Whisparr at http://whisparr:6969. Start Whisparr, or correct the address.",
     );
   });
 
   it("tells an earlier Whisparr that only v5 works", () => {
     expect(sentenceForKind("versionNotManaged", { ...NAMED, version: "3.0.1.1234" })).toBe(
-      "That address is Whisparr 3.0.1.1234. Whisparr Sync needs Whisparr v5.",
+      "That address is Whisparr 3.0.1.1234. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
     );
   });
 

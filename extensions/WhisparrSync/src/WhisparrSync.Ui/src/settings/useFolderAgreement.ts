@@ -34,6 +34,8 @@ export interface UseFolderAgreement {
   readonly save: (root: string) => void;
   /** Takes the path in force off `root`, ignoring what is typed under it. */
   readonly withdraw: (root: string) => void;
+  /** Reads the folders again. */
+  readonly reread: () => void;
 }
 
 export function useFolderAgreement(): UseFolderAgreement {
@@ -86,6 +88,9 @@ export function useFolderAgreement(): UseFolderAgreement {
     },
     withdraw: (root) => {
       put(root, "");
+    },
+    reread: () => {
+      void query.refetch();
     },
   };
 }

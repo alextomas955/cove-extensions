@@ -18,7 +18,7 @@ const { COULD_NOT_REACH_WHISPARR, HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } =
   await import("../common/ui/copy");
 
 const NO_PLACE_FOR_A_BADGE =
-  "Hide Whisparr status. Cards show a Whisparr status only in Grid mode. Switch to Grid to see it.";
+  "Hide Whisparr status. Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
 
 const REFUSED = `${HIDE_WHISPARR_STATUS}. ${COULD_NOT_REACH_WHISPARR}`;
 

@@ -11,18 +11,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
-  ASKING_FOR_EVERY_SCENE,
+  ADD_TO_WHISPARR_WITHOUT_MONITORING,
+  ADDING_TO_WHISPARR,
   catalogueNeverRead,
   catalogueStillArriving,
   catalogueStoppedShort,
   ENTRY_OFFER_NOT_READ,
-  LIST_EVERY_SCENE,
   LIST_EVERY_SCENE_DID_NOT_TAKE,
   MISSING_PAGE_KIND_UNKNOWN,
   MISSING_PAGES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_PROVIDER_ID_FOR_ENTITY,
   THE_METADATA_SOURCE,
+  WAITING_FOR_WHISPARR,
   WHISPARR_HOLDS_NO_ADD_DEFAULTS,
 } from "../common/ui/copy";
 import { catalogueGap, type CatalogueGap } from "./missingIngestLogic";
@@ -34,12 +35,14 @@ import type { MissingTrackOutcome, WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
-import { OFF_SCREEN } from "../common/ui/offScreen";
+import { DisabledControl } from "../common/ui/DisabledControl";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
+import { EMPTY_STATE_CLASS } from "../common/ui/textRoles";
 import { MissingGrid } from "./MissingGrid";
 import { clampToReachable, pagerTotalFor } from "./missingPageLogic";
 import { MissingSelectionBar } from "./MissingSelectionBar";
-import { MissingToolbar } from "./MissingToolbar";
+import { MissingToolbar, TOOLBAR_ACTION_CLASS } from "./MissingToolbar";
 import { useMissing } from "./useMissing";
 import { useMissingUrlState } from "./useMissingUrlState";
 
@@ -71,7 +74,7 @@ export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>)
   const kind = readEntityKind(window.location.pathname);
 
   if (kind === null) {
-    return <p className="text-sm text-muted">{MISSING_PAGE_KIND_UNKNOWN}</p>;
+    return <p className={EMPTY_STATE_CLASS}>{MISSING_PAGE_KIND_UNKNOWN}</p>;
   }
 
   return <MissingTabFor kind={kind} coveId={entityId} />;
@@ -135,11 +138,13 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     gridKind === "scenesStillArriving" ||
     gridKind === "scenesNotAddedYet";
 
-  const listEveryScene = (
-    <ListEveryScene
+  // The gap line draws it at the toolbar's size, and the panel in place of the grid at its own.
+  const addWithoutMonitoring = (className?: string) => (
+    <AddWithoutMonitoring
       inFlight={track.kind === "inFlight"}
       refused={track.kind === "refused"}
       setupReason={setupReason}
+      className={className}
       onPress={() => {
         trackEntity("trackOnly");
       }}
@@ -169,57 +174,59 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       {/* With nothing connected there is no list to search, refresh or mark, so the grid's
           sentence stands alone. */}
       {gridSaysNotConnected ? null : (
-        <MissingToolbar
-          view={view}
-          onView={setView}
-          onRefresh={refresh}
-          onMonitorAll={() => {
-            markAll("monitor");
-          }}
-          onUnmonitorAll={() => {
-            markAll("unmonitor");
-          }}
-          catalogue={page === null ? undefined : { kind, view: page }}
-          setupReason={setupReason}
-          runUnderWay={runUnderWay}
-        />
+        <>
+          <MissingToolbar
+            view={view}
+            onView={setView}
+            onRefresh={refresh}
+            onMonitorAll={() => {
+              markAll("monitor");
+            }}
+            onUnmonitorAll={() => {
+              markAll("unmonitor");
+            }}
+            kind={kind}
+            catalogue={page ?? undefined}
+            read={state.read}
+            setupReason={setupReason}
+            runUnderWay={runUnderWay}
+          />
+          <MissingSelectionBar
+            loadedPageIds={loadedPageIds}
+            selected={selectedIds}
+            outcome={state.bulk}
+            line={selectionOutcomeLine(state.bulk, state.runRefusals, provider, entityName)}
+            runUnderWay={runUnderWay}
+            onSelect={onSelect}
+            onUnmonitorSelection={() => {
+              pressSelection("unmonitor", [...selectedIds]);
+            }}
+            onMonitorSelection={() => {
+              pressSelection("monitor", [...selectedIds]);
+            }}
+            onSearchSelection={() => {
+              pressSelection("search", [...selectedIds]);
+            }}
+            setupReason={setupReason}
+          />
+        </>
       )}
       {/* Stated once for the tab. Each control it disables carries it too, off screen. With nothing
           connected the grid already says so in place of the cards, so the tab states it there only. */}
       {setupReason === null || gridSaysNotConnected ? null : (
         <div className="mb-3">
-          <RefusalNotice reason={setupReason} affectedControls={1} />
+          <RefusalNotice reason={setupReason} />
         </div>
       )}
       {/* Under the bar carrying the range, because it qualifies that figure: the list is short
           while Whisparr is still reading the entity's catalogue in, or for good once it stopped. */}
       {gap === null || gapIsStatedByTheGrid ? null : (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-secondary">
           <p role="status" aria-live="polite">
-            {GAP_SENTENCE[gap.cause](gap.listed, gap.counted)}
+            {fillNames(GAP_SENTENCE[gap.cause](gap.listed, gap.counted), provider, entityName)}
           </p>
-          {gap.cause === "neverRead" ? listEveryScene : null}
+          {gap.cause === "neverRead" ? addWithoutMonitoring(TOOLBAR_ACTION_CLASS) : null}
         </div>
-      )}
-      {gridSaysNotConnected ? null : (
-        <MissingSelectionBar
-          loadedPageIds={loadedPageIds}
-          selected={selectedIds}
-          outcome={state.bulk}
-          line={selectionOutcomeLine(state.bulk, state.runRefusals, provider, entityName)}
-          runUnderWay={runUnderWay}
-          onSelect={onSelect}
-          onUnmonitorSelection={() => {
-            pressSelection("unmonitor", [...selectedIds]);
-          }}
-          onMonitorSelection={() => {
-            pressSelection("monitor", [...selectedIds]);
-          }}
-          onSearchSelection={() => {
-            pressSelection("search", [...selectedIds]);
-          }}
-          setupReason={setupReason}
-        />
       )}
       <MissingGrid
         read={state.read}
@@ -229,26 +236,30 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         surroundings={{
           provider,
           entityName,
-          onRefresh: refresh,
-          listEveryScene,
+          addWithoutMonitoring: addWithoutMonitoring(),
           add: {
             onAdd: (anchor) => {
               setChoosingAt(anchor);
               readEntryOffer();
             },
             inFlight: track.kind === "inFlight",
+            offerReading: entryOffer.kind === "reading",
             setupReason,
             refusal:
               track.kind === "refused"
                 ? fillNames(TRACK_REFUSAL[track.outcome], provider, entityName)
                 : null,
           },
-          onClearFilters: () => {
-            setView({ ...view, filters: {} });
-          },
-          onClearSearch: () => {
-            setView({ ...view, q: "" });
-          },
+          onClearFilters: filtersActive
+            ? () => {
+                setView({ ...view, filters: {} });
+              }
+            : null,
+          onClearSearch: searchActive
+            ? () => {
+                setView({ ...view, q: "" });
+              }
+            : null,
         }}
         cards={{
           selected: selectedIds,
@@ -277,7 +288,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           kind={kind}
           anchor={choosingAt}
           choice={
-            entryOffer.kind === "read" ? missingEntryChoice(entryOffer.offer) : OFFER_NOT_READ
+            entryOffer.kind === "read"
+              ? missingEntryChoice(entryOffer.offer, provider, entityName)
+              : OFFER_NOT_READ
           }
           onChoose={(mode) => {
             setChoosingAt(null);
@@ -301,35 +314,31 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   );
 }
 
-function ListEveryScene({
+function AddWithoutMonitoring({
   inFlight,
   refused,
   setupReason,
+  className,
   onPress,
 }: Readonly<{
   inFlight: boolean;
   refused: boolean;
   /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
+  className: string | undefined;
   onPress: () => void;
 }>) {
   return (
     <>
-      <button
-        type="button"
+      <DisabledControl
+        name={inFlight ? ADDING_TO_WHISPARR : ADD_TO_WHISPARR_WITHOUT_MONITORING}
+        variant="ghost"
+        busy={inFlight}
+        reason={setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null)}
+        className={className}
         onClick={onPress}
-        disabled={inFlight || setupReason !== null}
-        title={setupReason ?? undefined}
-        className="rounded border border-border px-2.5 py-1.5 text-sm text-foreground hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60"
-      >
-        {inFlight ? ASKING_FOR_EVERY_SCENE : LIST_EVERY_SCENE}
-        {setupReason === null ? null : <span style={OFF_SCREEN}>{setupReason}</span>}
-      </button>
-      {refused ? (
-        <p role="status" aria-live="polite" className="text-red-400">
-          {LIST_EVERY_SCENE_DID_NOT_TAKE}
-        </p>
-      ) : null}
+      />
+      <OutcomeLine kind="error" sentence={refused ? LIST_EVERY_SCENE_DID_NOT_TAKE : null} />
     </>
   );
 }

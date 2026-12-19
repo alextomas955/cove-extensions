@@ -4,10 +4,11 @@ import { createElement } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { lineFor, viewOf } from "../common/lib/testImportBanner";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { ACTION_DID_NOT_REACH_WHISPARR, TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import type { ImportBannerView } from "../wire";
 import {
   IMPORT_CAUSE_AMBIGUOUS,
@@ -31,6 +32,7 @@ const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
 const STILL_READING: AsyncRead = { reading: true, failed: false, hasContent: false };
 
 const NOW_MS = Date.parse("2026-08-31T09:00:00Z");
+const WHISPARR_BASE = "http://whisparr:6969";
 
 function show(read: AsyncRead, view: ImportBannerView | null) {
   const { container } = render(
@@ -38,9 +40,13 @@ function show(read: AsyncRead, view: ImportBannerView | null) {
       read,
       view,
       now: NOW_MS,
+      whisparrBase: WHISPARR_BASE,
+      onReread: () => undefined,
       onDismiss: () => undefined,
       dismissing: false,
+      dismissFailed: false,
       onRetry: () => undefined,
+      retryFailed: null,
       retrying: null,
       notTakenAgain: null,
     }),
@@ -123,9 +129,13 @@ test("only a file listed with its delivery offers Try again", () => {
         ],
       }),
       now: NOW_MS,
+      whisparrBase: WHISPARR_BASE,
+      onReread: () => undefined,
       onDismiss: () => undefined,
       dismissing: false,
+      dismissFailed: false,
       onRetry: () => undefined,
+      retryFailed: null,
       retrying: null,
       notTakenAgain: null,
     }),
@@ -134,8 +144,10 @@ test("only a file listed with its delivery offers Try again", () => {
   const [kept, older] = screen
     .getAllByRole("listitem")
     .filter((item) => item.textContent.startsWith("/whisparr-media/"));
-  expect(within(kept).getByRole("button", { name: IMPORT_TRY_AGAIN })).toBeTruthy();
-  expect(within(older).queryByRole("button", { name: IMPORT_TRY_AGAIN })).toBeNull();
+  expect(
+    within(kept).getByRole("button", { name: tryAgainFor("/whisparr-media/kept.mp4") }),
+  ).toBeTruthy();
+  expect(within(older).queryByRole("button", { name: /^Try again/ })).toBeNull();
 });
 
 test("while one file runs again, no file offers Try again", () => {
@@ -151,17 +163,24 @@ test("while one file runs again, no file offers Try again", () => {
         ],
       }),
       now: NOW_MS,
+      whisparrBase: WHISPARR_BASE,
+      onReread: () => undefined,
       onDismiss: () => undefined,
       dismissing: false,
+      dismissFailed: false,
       onRetry: () => undefined,
+      retryFailed: null,
       retrying: { root: "/whisparr-media", path: "/whisparr-media/a.mp4" },
       notTakenAgain: null,
     }),
   );
 
-  const buttons = screen.getAllByRole("button", { name: IMPORT_TRY_AGAIN });
+  const buttons = screen.getAllByRole("button", { name: /^Try again/ });
   expect(buttons).toHaveLength(2);
-  for (const button of buttons) expect(button).toHaveProperty("disabled", true);
+  for (const button of buttons) {
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.getAttribute("aria-label")).toContain(WAITING_FOR_WHISPARR);
+  }
 });
 
 test("the count is the stored integer rather than the number of paths listed", () => {
@@ -179,7 +198,7 @@ test("a containment with no root refused at all still puts a block on the screen
 
   expect(view.blocks.length).toBe(1);
   expect(view.rootLines.length).toBe(0);
-  expect(view.text).toContain("3 files");
+  expect(view.text).toContain("3 earlier files");
   expect(view.text).toContain(minutesAgo(30));
   expect(view.text).toContain(IMPORT_BLOCK_HEADING);
 });
@@ -194,7 +213,7 @@ test("a containment and a refused root share ONE block", () => {
   expect(view.blocks.length).toBe(1);
   expect(view.rootLines.length).toBe(1);
   expect(view.text).toContain(IMPORT_BLOCK_HEADING);
-  expect(view.text).toContain("2 files");
+  expect(view.text).toContain("2 earlier files");
 });
 
 function ConnectedBanner() {
@@ -203,9 +222,13 @@ function ConnectedBanner() {
     read: banner.read,
     view: banner.view,
     now: NOW_MS,
+    whisparrBase: WHISPARR_BASE,
+    onReread: banner.reread,
     onDismiss: banner.dismiss,
     dismissing: banner.dismissing,
+    dismissFailed: banner.dismissFailed,
     onRetry: banner.retry,
+    retryFailed: banner.retryFailed,
     retrying: banner.retrying,
     notTakenAgain: banner.notTakenAgain,
   });
@@ -244,6 +267,12 @@ test("Cancel in front of Dismiss all clears nothing", async () => {
   expect(callsTo("DELETE", "import/banner")).toHaveLength(0);
 });
 
+const tryAgainFor = (path: string) => `${IMPORT_TRY_AGAIN} ${path}`;
+
+// A sentence that names a place is split around its link, so it is matched on the whole line.
+const sentence = (text: string) => (_: string, element: Element | null) =>
+  element?.tagName === "SPAN" && element.textContent === text;
+
 const RETRYABLE: ImportBannerView = viewOf({
   root: "/whisparr-media",
   countSinceLastSuccess: 1,
@@ -257,7 +286,9 @@ test("Try again names the file, and a file still refused says so on its line", a
   const user = userEvent.setup();
   render(withQueryClient(createElement(ConnectedBanner)));
 
-  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+  await user.click(
+    await screen.findByRole("button", { name: tryAgainFor("/whisparr-media/a.mp4") }),
+  );
 
   expect(await screen.findByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeTruthy();
   expect(callsTo("POST", "import/banner/retry").map((call) => call.body)).toEqual([
@@ -282,7 +313,9 @@ test("a file refused again for a cause on another line shows the note on its new
   const user = userEvent.setup();
   render(withQueryClient(createElement(ConnectedBanner)));
 
-  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+  await user.click(
+    await screen.findByRole("button", { name: tryAgainFor("/whisparr-media/a.mp4") }),
+  );
 
   const line = (await screen.findByText(IMPORT_TRIED_AGAIN_REFUSED)).closest("li");
   expect(line?.textContent).toContain(IMPORT_CAUSE_NOT_FOUND);
@@ -298,7 +331,9 @@ test("Try again that takes the file in takes its line off the screen", async () 
   const user = userEvent.setup();
   render(withQueryClient(createElement(ConnectedBanner)));
 
-  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+  await user.click(
+    await screen.findByRole("button", { name: tryAgainFor("/whisparr-media/a.mp4") }),
+  );
 
   await waitFor(() => {
     expect(screen.queryByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeNull();
@@ -313,8 +348,41 @@ test("a file held for a metadata server says so on its line", async () => {
   const user = userEvent.setup();
   render(withQueryClient(createElement(ConnectedBanner)));
 
-  await user.click(await screen.findByRole("button", { name: IMPORT_TRY_AGAIN }));
+  await user.click(
+    await screen.findByRole("button", { name: tryAgainFor("/whisparr-media/a.mp4") }),
+  );
 
-  expect(await screen.findByText(IMPORT_TRIED_AGAIN_HELD)).toBeTruthy();
+  expect(await screen.findByText(sentence(IMPORT_TRIED_AGAIN_HELD))).toBeTruthy();
   expect(screen.queryByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeNull();
+});
+
+test("a dismiss that does not reach Cove says so on the block, and the block stays", async () => {
+  resetHost();
+  onRoute("GET", "import/banner", viewOf(lineFor("/whisparr-media", 2, 1)));
+  onRoute("DELETE", "import/banner", () => jsonResponse({}, 500));
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: IMPORT_DISMISS }));
+  await user.click(
+    within(screen.getByRole("dialog", { name: IMPORT_DISMISS })).getByRole("button", {
+      name: IMPORT_DISMISS,
+    }),
+  );
+
+  const block = screen.getByRole("region", { name: IMPORT_BLOCK_HEADING });
+  expect(await within(block).findByText(ACTION_DID_NOT_REACH_WHISPARR)).toBeTruthy();
+});
+
+test("a block that could not be read offers Try again, which reads it again", async () => {
+  resetHost();
+  onRoute("GET", "import/banner", () => jsonResponse({}, 500));
+  const user = userEvent.setup();
+  render(withQueryClient(createElement(ConnectedBanner)));
+
+  await user.click(await screen.findByRole("button", { name: TRY_AGAIN }));
+
+  await waitFor(() => {
+    expect(callsTo("GET", "import/banner")).toHaveLength(2);
+  });
 });

@@ -92,9 +92,10 @@ describe("the confirmation names the figures and the consequence", () => {
     );
   });
 
+  // The switch's helper states the upgrade, so the confirmation leaves it out.
   it("names what monitoring does", () => {
     expect(syncConfirmation(LIBRARY, "stashDb", true)).toBe(
-      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.",
+      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one.",
     );
   });
 
