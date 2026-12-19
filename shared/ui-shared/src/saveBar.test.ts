@@ -130,6 +130,12 @@ test("a save that landed is reported once nothing is left unsaved", async () => 
   expect(host.textContent).toContain("Saved.");
 });
 
+test("a save that landed offers no control, because nothing is left to save or discard", async () => {
+  const host = await render(bar({ dirty: false, outcome: { kind: "saved", message: "Saved." } }));
+
+  expect(host.querySelectorAll("button")).toHaveLength(0);
+});
+
 test("an edit after a save that landed replaces that report with the unsaved summary", async () => {
   const host = await render(bar({ dirty: true, outcome: { kind: "saved", message: "Saved." } }));
 
