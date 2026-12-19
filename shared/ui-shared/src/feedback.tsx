@@ -139,8 +139,21 @@ const STATUS_CLASS: Readonly<Record<StatusKind, string>> = {
   muted: "text-secondary",
 };
 
-export function StatusText({ kind, children }: { kind: StatusKind; children: ReactNode }) {
-  return <span className={`text-xs ${STATUS_CLASS[kind]}`}>{children}</span>;
+/** `size="sm"` is for a view-level failure or a section's main state; the default sits beside a control. */
+export function StatusText({
+  kind,
+  size = "xs",
+  children,
+}: {
+  kind: StatusKind;
+  size?: "xs" | "sm";
+  children: ReactNode;
+}) {
+  return (
+    <span className={`${size === "sm" ? "text-sm" : "text-xs"} ${STATUS_CLASS[kind]}`}>
+      {children}
+    </span>
+  );
 }
 
 /** The one busy mark. `className` sizes it where a chip or a button row needs it smaller. */

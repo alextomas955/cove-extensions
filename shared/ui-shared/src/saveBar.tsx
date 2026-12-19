@@ -67,13 +67,16 @@ export function SaveBar({
         {/* The minimum width is what makes the controls wrap below the sentence on a narrow screen:
             with no minimum, a flex-1 item counts as zero width and the row never wraps. */}
         <div className="min-w-56 flex-1">
-          {failure !== null ? (
-            <StatusText kind="error">{failure}</StatusText>
-          ) : landed !== null ? (
-            <StatusText kind="success">{landed}</StatusText>
-          ) : (
-            summary
-          )}
+          {failure === null && landed === null ? summary : null}
+          {/* Mounted with the bar and empty until a save answers: a live region announces only text
+              inserted after it is in the tree. */}
+          <div role="status" aria-live="polite">
+            {failure !== null ? (
+              <StatusText kind="error">{failure}</StatusText>
+            ) : landed !== null ? (
+              <StatusText kind="success">{landed}</StatusText>
+            ) : null}
+          </div>
         </div>
         {landed !== null ? null : (
           <div className="ml-auto flex shrink-0 items-center gap-3">

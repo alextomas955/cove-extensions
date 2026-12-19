@@ -30,7 +30,14 @@ export const INPUT_CLASS =
 /** Sentinel `value` for the "Custom…" option in {@link ExampleSelect}. */
 const CUSTOM_SENTINEL = "__custom__";
 
-const MICRO_LABEL_CLASS = "mb-1 block text-xs font-medium uppercase tracking-wide text-muted";
+/** A field label, a read-only fact label or a menu header. Spacing is the caller's. */
+export const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
+
+/** A helper or cause line under a control. Spacing is the caller's. */
+export const HELPER_CLASS = "text-xs text-secondary";
+
+/** A read-only value, path or key. */
+export const VALUE_MONO_CLASS = "font-mono text-sm text-foreground";
 
 // Names a group of controls, so it stays quieter than the section title containing it.
 const GROUP_LABEL_CLASS = "mb-1 block text-sm text-secondary";
@@ -38,8 +45,8 @@ const GROUP_LABEL_CLASS = "mb-1 block text-sm text-secondary";
 /** How a {@link Field} or {@link FieldGroup} draws its label. */
 export type FieldLabelStyle = "micro" | "group";
 
-const LABEL_CLASS: Record<FieldLabelStyle, string> = {
-  micro: MICRO_LABEL_CLASS,
+const FIELD_LABEL_CLASS: Record<FieldLabelStyle, string> = {
+  micro: `mb-1 block ${LABEL_CLASS}`,
   group: GROUP_LABEL_CLASS,
 };
 
@@ -71,13 +78,13 @@ export function Field({
   return (
     <div className="block text-sm">
       {label ? (
-        <label htmlFor={controlId} className={LABEL_CLASS[labelStyle]}>
+        <label htmlFor={controlId} className={FIELD_LABEL_CLASS[labelStyle]}>
           {label}
         </label>
       ) : null}
       {children(controlId, helper ? helperId : undefined)}
       {helper ? (
-        <span id={helperId} className="mt-1 block text-xs text-secondary">
+        <span id={helperId} className={`mt-1 block ${HELPER_CLASS}`}>
           {helper}
         </span>
       ) : null}
@@ -117,13 +124,13 @@ export function FieldGroup({
       aria-describedby={helper ? helperId : undefined}
     >
       {label ? (
-        <span id={labelId} className={LABEL_CLASS[labelStyle]}>
+        <span id={labelId} className={FIELD_LABEL_CLASS[labelStyle]}>
           {label}
         </span>
       ) : null}
       {children}
       {helper ? (
-        <span id={helperId} className="mt-1 block text-xs text-secondary">
+        <span id={helperId} className={`mt-1 block ${HELPER_CLASS}`}>
           {helper}
         </span>
       ) : null}
@@ -141,6 +148,7 @@ export function TextInput({
   ariaLabel,
   id,
   describedBy,
+  invalid,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -151,8 +159,12 @@ export function TextInput({
   // For an input inside a group rather than under a label of its own: a group's name does not reach it.
   ariaLabel?: string;
   id?: string;
-  /** Id of the text describing this control, which {@link Field} hands to its caller. */
+  /**
+   * Ids of the texts describing this control, space-separated. {@link Field} hands its caller the
+   * helper's.
+   */
   describedBy?: string;
+  invalid?: boolean;
 }) {
   return (
     <input
@@ -163,6 +175,7 @@ export function TextInput({
       placeholder={placeholder}
       aria-label={ariaLabel}
       aria-describedby={describedBy}
+      aria-invalid={invalid}
       onChange={(e) => {
         onChange(e.target.value);
       }}
@@ -391,13 +404,26 @@ export function Toggle({
         {label ? <span>{label}</span> : null}
       </label>
       {helper ? (
-        <p id={helperId} className="mt-1 text-xs text-secondary">
+        <p id={helperId} className={`mt-1 ${HELPER_CLASS}`}>
           {helper}
         </p>
       ) : null}
     </div>
   );
 }
+
+// `focus:` and not `focus-visible:`: the host stylesheet declares no focus-visible ring utility, so
+// that spelling paints nothing.
+const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
+
+/**
+ * The two button looks, without the display and width classes, so a control that draws its own
+ * `<button>` matches {@link Button}.
+ */
+export const BUTTON_CLASS: Readonly<Record<"primary" | "ghost", string>> = {
+  primary: `items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_RING}`,
+  ghost: `items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_RING}`,
+};
 
 export function Button({
   variant = "primary",
@@ -413,16 +439,14 @@ export function Button({
   /** Draw the button as a full-width bar with its contents centred. */
   fill?: boolean;
 }) {
-  // `focus:` and not `focus-visible:`: the host stylesheet declares no focus-visible ring utility,
-  // so that spelling paints nothing.
-  const focusRing = "focus:outline-none focus:ring-2 focus:ring-accent";
   const box = fill ? "flex w-full justify-center" : "inline-flex";
-  const className =
-    variant === "ghost"
-      ? `${box} items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60 ${focusRing}`
-      : `${box} items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60 ${focusRing}`;
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={className}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${box} ${BUTTON_CLASS[variant]}`}
+    >
       {children}
     </button>
   );

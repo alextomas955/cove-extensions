@@ -155,3 +155,27 @@ test("the three states read differently with no colour read", async () => {
   expect(new Set(sentences).size).toBe(3);
   for (const sentence of sentences) expect(sentence).not.toBe("");
 });
+
+// A live region announces only text inserted after it is mounted, so it has to be there, empty,
+// before the save answers.
+test("the outcome region is present and silent before a save answers", async () => {
+  const host = await render(bar({ dirty: true }));
+
+  const region = host.querySelector('[role="status"]');
+  expect(region?.getAttribute("aria-live")).toBe("polite");
+  expect(region?.textContent).toBe("");
+});
+
+test("a failed save is written into the outcome region", async () => {
+  const host = await render(
+    bar({ outcome: { kind: "failed", message: "Cove could not save: 500 boom" } }),
+  );
+
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Cove could not save: 500 boom");
+});
+
+test("a save that landed is written into the outcome region", async () => {
+  const host = await render(bar({ dirty: false, outcome: { kind: "saved", message: "Saved." } }));
+
+  expect(host.querySelector('[role="status"]')?.textContent).toBe("Saved.");
+});
