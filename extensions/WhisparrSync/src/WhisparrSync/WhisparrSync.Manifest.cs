@@ -76,7 +76,7 @@ public sealed partial class WhisparrSync
             .AddSettingsTab(
                 key: SettingsTabKey,
                 label: "Whisparr Sync",
-                description: "Keep Cove in step with the Whisparr instance you configure.",
+                description: "Connects Cove to a Whisparr v5 instance.",
                 order: 100,
                 layout: SettingsTabLayout.Page)
             .AddSettingsSection(

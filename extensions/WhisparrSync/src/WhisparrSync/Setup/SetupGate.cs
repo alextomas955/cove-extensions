@@ -42,7 +42,7 @@ internal static class SetupGate
             return answered;
         });
 
-    internal const string NothingSentSentence = "Nothing was sent to Whisparr.";
+    internal const string NothingChangedSentence = "Nothing was changed.";
 
     /// <summary>Why a refused request or run did nothing, naming the first failing check.</summary>
     /// <remarks>The caller states first what was not done.</remarks>
@@ -86,7 +86,7 @@ internal static class SetupGate
                 {
                     return new ConflictProblem(
                         ProblemCode,
-                        NothingSentSentence + " " + IncompleteSentence(reading.View));
+                        NothingChangedSentence + " " + IncompleteSentence(reading.View));
                 }
 
                 services.GetRequiredService<WhisparrAccess>().CheckedAddress = reading.Address;

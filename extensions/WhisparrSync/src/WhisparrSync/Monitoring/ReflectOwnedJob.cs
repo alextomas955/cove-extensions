@@ -70,12 +70,12 @@ public static class ReflectOwnedJob
     // every older scene. The run never adds the entry itself, so that choice stands. The run's log
     // line counts these scenes.
     internal const string WithoutAnEntrySentence =
-        "Some files were not linked: Whisparr has no entry for their scenes.";
+        "Some files were not linked. Whisparr does not have their scenes.";
 
     // Names no system's settings page: a file reaches this where the library identified its scene
     // in another source, or in none.
     internal const string NoIdentifiedSceneSentence =
-        "Some files were not linked: their video has no ID from the metadata source your Whisparr "
+        "Some files were not linked. Their videos have no ID from the metadata source Whisparr "
         + "uses.";
 
     // Names no file and no folder: the line is durable and must not grow with the library. It says
@@ -653,7 +653,7 @@ public static class ReflectOwnedJob
             && run.LinksWaiting == 0;
         if (didNothing && reasons.Length > 0)
         {
-            return cancelled ? reasons + " The job was then stopped." : reasons;
+            return cancelled ? reasons + " The job stopped." : reasons;
         }
 
         var counts = CountsIn(run, cancelled);
@@ -722,11 +722,11 @@ public static class ReflectOwnedJob
         if (!string.IsNullOrWhiteSpace(coveRoot))
         {
             return "Nothing under " + coveRoot + " was linked: Cove cannot write inside that library "
-                + "folder.";
+                + "path.";
         }
 
         return (anythingLinked ? "Some files were not linked" : "Nothing was linked")
-            + ": Cove cannot write inside the library folder they are in.";
+            + ": Cove cannot write inside the library path they are in.";
     }
 
     // A figure is carried where it is not zero, and reads as one clause among the counts.
@@ -805,13 +805,13 @@ public static class ReflectOwnedJob
             FolderAgreementRefusal.InstanceDeclaresNoRoot
                 => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
             FolderAgreementRefusal.NoFileToProbeWith
-                => "Cove has not scanned a video in that folder yet. Put one video in it and scan the "
+                => "Cove has not scanned a video in that folder yet. Add one video to it and scan the "
                     + "library.",
             FolderAgreementRefusal.ProbeCouldNotBeRead => tried is null
-                ? "Whisparr's answer could not be read."
-                : "Whisparr's answer about " + tried + " could not be read.",
+                ? "Cove could not read Whisparr's answer."
+                : "Cove could not read Whisparr's answer about " + tried + ".",
             FolderAgreementRefusal.FolderUnderNoLibraryRoot
-                => "These folders are in none of Cove's library folders.",
+                => "These folders are not in a Cove library path.",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal),
                 refusal,

@@ -34,10 +34,10 @@ internal static class MissingBulkSearch
                 CultureInfo.InvariantCulture,
                 $"Whisparr is searching for {Scenes(run.Searched)}.{WithoutAnEntry(run.WithoutAnEntry)}"),
             MissingBulkSearchOutcome.NothingToSearch
-                => "Nothing was searched: Whisparr has no entry for any selected scene.",
+                => "Nothing was searched. Whisparr does not have the selected scenes.",
             MissingBulkSearchOutcome.NotReached
-                => "Nothing was searched, because Whisparr could not be reached.",
-            _ => "Nothing was searched: Whisparr declined the search.",
+                => "Nothing was searched. Cove could not reach Whisparr.",
+            _ => "Nothing was searched. Whisparr refused the search.",
         };
     }
 
@@ -48,9 +48,9 @@ internal static class MissingBulkSearch
         => count switch
         {
             0 => string.Empty,
-            1 => " 1 has no Whisparr entry and was not searched.",
+            1 => " 1 skipped because Whisparr does not have it.",
             _ => string.Create(
                 CultureInfo.InvariantCulture,
-                $" {count} have no Whisparr entry and were not searched."),
+                $" {count} skipped because Whisparr does not have them."),
         };
 }

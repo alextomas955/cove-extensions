@@ -1,4 +1,3 @@
-using System.Globalization;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
@@ -54,18 +53,15 @@ public static class AddAllMissingJob
 
         if (run.Outcome == AddAllMissingRunOutcome.NothingToRegister)
         {
-            return "No video here has an ID from the metadata source your Whisparr uses.";
+            return "Nothing was added. No video has an ID from the metadata source Whisparr uses.";
         }
 
         var ending = run.Outcome == AddAllMissingRunOutcome.Cancelled ? ", then stopped" : string.Empty;
-        var scenes = run.Registered == 1 ? "scene" : "scenes";
-        var counts = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{run.Registered} {scenes} added to Whisparr, {run.AlreadyHeld} already there{ending}.");
-
-        return run.Refused == 0
-            ? counts
-            : counts + string.Create(CultureInfo.InvariantCulture, $" Whisparr refused {run.Refused}.");
+        return SummaryCounts.Figures(
+                (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
+                (run.AlreadyHeld, "already in Whisparr"),
+                (run.Refused, "failed"))
+            + ending + ".";
     }
 
     private static AddAllMissingRun Untaken { get; } =

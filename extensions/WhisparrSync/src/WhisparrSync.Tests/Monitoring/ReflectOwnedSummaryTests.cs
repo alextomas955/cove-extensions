@@ -62,14 +62,14 @@ public sealed class ReflectOwnedSummaryTests
     [Fact]
     public void ARunWhoseScenesWhisparrHoldsNoEntryForSaysWhyRatherThanOnlyZero()
         => Assert.Equal(
-            "Some files were not linked: Whisparr has no entry for their scenes.",
+            "Some files were not linked. Whisparr does not have their scenes.",
             ReflectOwnedJob.SummaryOf(
                 new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 0, 0, ScenesWithoutAnEntry: 4)));
 
     [Fact]
     public void ARunThatFoundNoIdentifiedSceneSaysSoRatherThanOnlyZero()
         => Assert.Equal(
-            "Some files were not linked: their video has no ID from the metadata source your "
+            "Some files were not linked. Their videos have no ID from the metadata source "
                 + "Whisparr uses.",
             ReflectOwnedJob.SummaryOf(
                 new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 0, 0, NoIdentifiedScene: true)));
@@ -109,13 +109,13 @@ public sealed class ReflectOwnedSummaryTests
         "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.")]
     [InlineData(
         FolderAgreementRefusal.NoFileToProbeWith,
-        "Cove has not scanned a video in that folder yet. Put one video in it and scan the library.")]
+        "Cove has not scanned a video in that folder yet. Add one video to it and scan the library.")]
     [InlineData(
         FolderAgreementRefusal.ProbeCouldNotBeRead,
-        "Whisparr's answer about " + Tried + " could not be read.")]
+        "Cove could not read Whisparr's answer about " + Tried + ".")]
     [InlineData(
         FolderAgreementRefusal.FolderUnderNoLibraryRoot,
-        "These folders are in none of Cove's library folders.")]
+        "These folders are not in a Cove library path.")]
     public void EachReasonAFolderCannotBeAddressedHasItsOwnSentence(
         FolderAgreementRefusal refusal, string because)
         => Assert.Equal(Under + because, ReflectOwnedJob.SummaryOf(Run(0, 0, Refused(refusal))));
@@ -155,7 +155,7 @@ public sealed class ReflectOwnedSummaryTests
             1,
             [Refused(FolderAgreementRefusal.NothingResolved)]);
 
-        Assert.Contains("then stopped", ReflectOwnedJob.SummaryOf(run), StringComparison.Ordinal);
+        Assert.EndsWith(" The job stopped.", ReflectOwnedJob.SummaryOf(run), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -245,8 +245,8 @@ public sealed class ReflectOwnedSummaryTests
             Completed with { RootsWithNoTree = ["/data", "/data2"] });
 
         Assert.Equal(
-            "Nothing under /data was linked: Cove cannot write inside that library folder. "
-                + "Nothing under /data2 was linked: Cove cannot write inside that library folder.",
+            "Nothing under /data was linked: Cove cannot write inside that library path. "
+                + "Nothing under /data2 was linked: Cove cannot write inside that library path.",
             line);
     }
 
@@ -264,7 +264,7 @@ public sealed class ReflectOwnedSummaryTests
 
         Assert.Equal(
             "1 folder created, 3 files linked, 3 imported by Whisparr. "
-                + "Nothing under /data2 was linked: Cove cannot write inside that library folder.",
+                + "Nothing under /data2 was linked: Cove cannot write inside that library path.",
             line);
     }
 

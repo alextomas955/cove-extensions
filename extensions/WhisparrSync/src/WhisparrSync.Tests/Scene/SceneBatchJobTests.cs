@@ -58,7 +58,7 @@ public sealed class SceneBatchJobTests
 
         Assert.Equal(0, reached);
         Assert.Equal(SceneBatchJob.Untaken, run);
-        Assert.Contains("nothing was done", SceneBatchJob.SummaryOf(run), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Nothing was selected.", SceneBatchJob.SummaryOf(run, SceneBatchVerb.Add));
     }
 
     // A background run carries no principal of its own, and Cove's per-principal query filters
@@ -123,27 +123,55 @@ public sealed class SceneBatchJobTests
         Assert.Equal([1, 2], acted);
         Assert.Equal(SceneBatchRunOutcome.Cancelled, run.Outcome);
         Assert.Equal(2, run.Applied);
-        Assert.Equal(0, run.Refused);
-        Assert.Contains("then stopped", SceneBatchJob.SummaryOf(run), StringComparison.Ordinal);
+        Assert.Equal(0, run.Failed);
+        Assert.Equal("2 scenes added, then stopped.", SceneBatchJob.SummaryOf(run, SceneBatchVerb.Add));
     }
 
+    // Skipped and failed are counted as the unit outcomes classify them, so the line and the host's
+    // job view agree: a scene refused before the instance was asked is skipped, and one the
+    // instance refused or never answered for is failed.
     [Fact]
-    public async Task ASceneTheInstanceAlreadyHoldsIsCountedApartFromARefusal()
+    public async Task EachRefusalIsCountedUnderTheOutcomeItsUnitReports()
     {
         var answers = new Queue<SceneRefusalKind>(
         [
             SceneRefusalKind.None,
             SceneRefusalKind.WhisparrAlreadyHoldsThisScene,
+            SceneRefusalKind.WhisparrHasNoEntryForScene,
             SceneRefusalKind.InstanceRefused,
+            SceneRefusalKind.DidNotReachWhisparr,
         ]);
 
         var run = await RunOverAsync(
-            [1, 2, 3], (_, _) => Task.FromResult(answers.Dequeue()), TestCt);
+            [1, 2, 3, 4, 5], (_, _) => Task.FromResult(answers.Dequeue()), TestCt);
 
         Assert.Equal(1, run.Applied);
         Assert.Equal(1, run.AlreadyInThatState);
-        Assert.Equal(1, run.Refused);
+        Assert.Equal(1, run.Skipped);
+        Assert.Equal(2, run.Failed);
     }
+
+    [Theory]
+    [InlineData(SceneBatchVerb.Add, "2 scenes added, 1 already in Whisparr, 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Monitor, "2 scenes monitored, 1 already monitored, 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Unmonitor, "2 scenes unmonitored, 1 already unmonitored, 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Search, "2 scenes searched, 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Exclude, "2 scenes excluded, 1 already excluded, 3 skipped, 4 failed.")]
+    [InlineData(
+        SceneBatchVerb.RemoveExclusion,
+        "2 scenes removed from the exclusion list, 1 already not excluded, 3 skipped, 4 failed.")]
+    public void TheLineNamesTheVerbItCarriedOut(SceneBatchVerb verb, string expected)
+        => Assert.Equal(
+            expected,
+            SceneBatchJob.SummaryOf(new SceneBatchRun(SceneBatchRunOutcome.Completed, 2, 1, 3, 4), verb));
+
+    // The first figure stands at zero, so the line still says what the run did.
+    [Fact]
+    public void ALaterZeroFigureIsLeftOut()
+        => Assert.Equal(
+            "0 scenes monitored, 1 failed.",
+            SceneBatchJob.SummaryOf(
+                new SceneBatchRun(SceneBatchRunOutcome.Completed, 0, 0, 0, 1), SceneBatchVerb.Monitor));
 
     [Fact]
     public async Task TheRunsOneLineReportsCountsAndNamesNoScene()
@@ -158,7 +186,7 @@ public sealed class SceneBatchJobTests
 
         // The whole line rather than a substring of it. A count's own digits can spell an id, so a
         // substring check cannot establish that no id is in the line, while an equality can.
-        Assert.Equal("1 changed, 0 already done, 0 not changed.", progress.Summaries[^1]);
+        Assert.Equal("1 scene added.", progress.Summaries[^1]);
         Assert.DoesNotContain(SceneId, ReportedIn(progress), StringComparison.Ordinal);
     }
 
@@ -168,7 +196,7 @@ public sealed class SceneBatchJobTests
     [Theory]
     [InlineData(NoSceneRow, nameof(SceneRefusalKind.WhisparrHasNoEntryForScene))]
     [InlineData("""[{"id":812,"monitored":false}]""", nameof(SceneRefusalKind.WhisparrIsNotMonitoringThisScene))]
-    public async Task ASearchOverASceneOutsideItsScopeCountsItAsRefusedAndSendsNothing(
+    public async Task ASearchOverASceneOutsideItsScopeCountsItAsSkippedAndSendsNothing(
         string row, string refusal)
     {
         var progress = new RecordingJobProgress();
@@ -178,8 +206,7 @@ public sealed class SceneBatchJobTests
         await EnqueueAsync(host, "search", coveId);
         await host.Jobs.RunLastAsync(progress, TestCt);
 
-        Assert.Contains("0 changed", ReportedIn(progress), StringComparison.Ordinal);
-        Assert.Contains("1 not changed", ReportedIn(progress), StringComparison.Ordinal);
+        Assert.Equal("0 scenes searched, 1 skipped.", ReportedIn(progress));
         Assert.Empty(host.Client.Acting);
         Assert.Equal(
             [
@@ -240,7 +267,7 @@ public sealed class SceneBatchJobTests
         var sent = Assert.Single(host.Client.Acting);
         Assert.Equal(nameof(IWhisparrClient.AddSceneExclusionAsync), sent.Verb);
         Assert.Equal(HiddenSceneId, sent.ForeignId);
-        Assert.Equal("1 changed, 1 already done, 0 not changed.", progress.Summaries[^1]);
+        Assert.Equal("1 scene excluded, 1 already excluded.", progress.Summaries[^1]);
         Assert.Equal(
             new ReportedUnit(
                 excluded.ToString(CultureInfo.InvariantCulture),
@@ -272,7 +299,8 @@ public sealed class SceneBatchJobTests
         var sent = Assert.Single(host.Client.Acting);
         Assert.Equal(nameof(IWhisparrClient.RemoveSceneExclusionAsync), sent.Verb);
         Assert.Equal(57, sent.EntityId);
-        Assert.Equal("1 changed, 1 already done, 0 not changed.", progress.Summaries[^1]);
+        Assert.Equal(
+            "1 scene removed from the exclusion list, 1 already not excluded.", progress.Summaries[^1]);
         Assert.Equal(
             new ReportedUnit(
                 notExcluded.ToString(CultureInfo.InvariantCulture),
@@ -319,7 +347,7 @@ public sealed class SceneBatchJobTests
             host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
         Assert.Equal(SceneId, added.ForeignId);
         Assert.False(added.Monitored);
-        Assert.Equal("1 changed, 0 already done, 1 not changed.", progress.Summaries[^1]);
+        Assert.Equal("1 scene added, 1 skipped.", progress.Summaries[^1]);
     }
 
     // Read is the permission that decides whether Cove hides the scene from the account.

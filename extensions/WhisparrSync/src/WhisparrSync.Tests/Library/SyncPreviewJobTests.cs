@@ -212,8 +212,8 @@ public sealed class SyncPreviewJobTests
     public void TheJobLineStatesEachFigureAndTheOneDrawnFromAnother()
     {
         Assert.Equal(
-            "1,200 not yet in Whisparr, 3,400 already there with no file recorded for 56 of them, "
-                + "7 carrying no metadata id.",
+            "1,200 not yet in Whisparr, 3,400 already in Whisparr (56 with no file recorded), "
+                + "7 skipped with no StashDB ID.",
             SyncPreviewJob.SummaryOf(
                 new SyncPreviewView(
                     1200, 3400, 7, 56, DateTimeOffset.UtcNow, MetadataSource.StashDb, IdentityEndpoint.StashDb)));

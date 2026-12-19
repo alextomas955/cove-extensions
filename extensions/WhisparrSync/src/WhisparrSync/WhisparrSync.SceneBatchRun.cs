@@ -33,7 +33,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
 
         // Set after the last unit, so the host shows this line rather than its own unit tally.
-        progress.SetSummary(SceneBatchJob.SummaryOf(run));
+        progress.SetSummary(SceneBatchJob.SummaryOf(run, verb));
         ct.ThrowIfCancellationRequested();
 
         Task<IReadOnlyList<int>> ReachAsync(

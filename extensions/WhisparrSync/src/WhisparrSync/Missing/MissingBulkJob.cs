@@ -109,26 +109,28 @@ public static class MissingBulkJob
 
         if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
         {
-            return $"Nothing was {did}: Cove found no scene to send to Whisparr.";
+            return $"Nothing was {did}. Cove found no scene to send to Whisparr.";
         }
 
         var ending = run.Outcome == MissingBulkRunOutcome.Cancelled ? ", then stopped" : string.Empty;
 
         if (run.Outcome == MissingBulkRunOutcome.ScenesNotRead)
         {
-            return $"Nothing was {did}, because the list of missing scenes could not be read.";
+            return $"Nothing was {did}. Cove could not read the list of missing scenes.";
         }
 
         if (run.Outcome == MissingBulkRunOutcome.EverythingRefused)
         {
             return string.Create(
                 CultureInfo.InvariantCulture,
-                $"Nothing was {did}: Whisparr refused all {run.Refused}.");
+                $"Nothing was {did}. Whisparr refused all {run.Refused} {SummaryCounts.Scenes(run.Refused)}.");
         }
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{run.Marked} {did}, {run.AlreadyHeld} already {did}, {run.Refused} refused{ending}.");
+        return SummaryCounts.Figures(
+                (run.Marked, $"{SummaryCounts.Scenes(run.Marked)} {did}"),
+                (run.AlreadyHeld, $"already {did}"),
+                (run.Refused, "failed"))
+            + ending + ".";
     }
 
     // Repeats are dropped before any request: a page's selection can carry one identifier twice,

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
@@ -16,8 +15,10 @@ internal enum SceneBatchRunOutcome
 }
 
 // Counts only: a member listing the identifiers would grow with the selection.
+// Failed splits as the run's unit outcomes do. The host counts an already-state scene as skipped, so
+// its skipped figure is Skipped plus AlreadyInThatState.
 internal sealed record SceneBatchRun(
-    SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Refused);
+    SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Skipped, int Failed);
 
 /// <summary>The scene batch job's id and the scene loop one selection's run goes through.</summary>
 public static class SceneBatchJob
@@ -53,7 +54,8 @@ public static class SceneBatchJob
 
         var applied = 0;
         var alreadyInThatState = 0;
-        var refused = 0;
+        var skipped = 0;
+        var failed = 0;
 
         var completed = await SelectionRun.RunAsync(
                 selected,
@@ -71,8 +73,11 @@ public static class SceneBatchJob
                         case SceneBatchTally.AlreadyInThatState:
                             alreadyInThatState++;
                             break;
+                        case SceneBatchTally.Skipped:
+                            skipped++;
+                            break;
                         default:
-                            refused++;
+                            failed++;
                             break;
                     }
 
@@ -86,43 +91,65 @@ public static class SceneBatchJob
             completed ? SceneBatchRunOutcome.Completed : SceneBatchRunOutcome.Cancelled,
             applied,
             alreadyInThatState,
-            refused);
+            skipped,
+            failed);
     }
 
     // Counts, never a list: a sentence naming every scene would grow with the selection. The
     // per-scene answers are the run's own units.
-    internal static string SummaryOf(SceneBatchRun run)
+    internal static string SummaryOf(SceneBatchRun run, SceneBatchVerb verb)
     {
         ArgumentNullException.ThrowIfNull(run);
 
         if (run.Outcome == SceneBatchRunOutcome.NothingToDo)
         {
-            return "Nothing was selected, so nothing was done.";
+            return "Nothing was selected.";
         }
 
         var ending = run.Outcome == SceneBatchRunOutcome.Cancelled ? ", then stopped" : string.Empty;
 
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{run.Applied} changed, {run.AlreadyInThatState} already done, "
-                + $"{run.Refused} not changed{ending}.");
+        // No refusal a search meets is an already state, so its line names none.
+        var (past, state) = verb switch
+        {
+            SceneBatchVerb.Add => ("added", "in Whisparr"),
+            SceneBatchVerb.Monitor => ("monitored", "monitored"),
+            SceneBatchVerb.Unmonitor => ("unmonitored", "unmonitored"),
+            SceneBatchVerb.Search => ("searched", null),
+            SceneBatchVerb.Exclude => ("excluded", "excluded"),
+            SceneBatchVerb.RemoveExclusion => ("removed from the exclusion list", "not excluded"),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(verb), verb, "This verb has no summary words written down for it."),
+        };
+
+        var applied = (run.Applied, $"{SummaryCounts.Scenes(run.Applied)} {past}");
+        var skipped = (run.Skipped, "skipped");
+        var failed = (run.Failed, "failed");
+
+        var counts = state is null
+            ? SummaryCounts.Figures(applied, skipped, failed)
+            : SummaryCounts.Figures(
+                applied, (run.AlreadyInThatState, "already " + state), skipped, failed);
+
+        return counts + ending + ".";
     }
 
     internal static SceneBatchRun Untaken { get; } =
-        new(SceneBatchRunOutcome.NothingToDo, 0, 0, 0);
+        new(SceneBatchRunOutcome.NothingToDo, 0, 0, 0, 0);
 
     private enum SceneBatchTally
     {
         Applied,
         AlreadyInThatState,
-        Refused,
+        Skipped,
+        Failed,
     }
 
     // Every member is named, so a refusal kind added without an arm throws rather than arriving
     // under whichever count a fallthrough chose.
     // Three outcomes are neither applied nor refused: an add the instance already holds, an exclude
-    // the list already names, and a remove exclusion the list does not name. An instance holding no
-    // entry, one it is not monitoring, or one it excludes, is refused: the verb was not applied.
+    // the list already names, and a remove exclusion the list does not name. Every other refusal
+    // splits as UnitOutcomeFor does: one taken before contacting the instance is skipped, and an
+    // answer from the instance or a request that produced none is failed.
     private static SceneBatchTally TallyFor(SceneRefusalKind refusal)
         => refusal switch
         {
@@ -130,18 +157,18 @@ public static class SceneBatchJob
             SceneRefusalKind.WhisparrAlreadyHoldsThisScene
                 or SceneRefusalKind.SceneIsAlreadyExcluded
                 or SceneRefusalKind.SceneIsNotExcluded => SceneBatchTally.AlreadyInThatState,
+            SceneRefusalKind.DidNotReachWhisparr
+                or SceneRefusalKind.InstanceRefused => SceneBatchTally.Failed,
             SceneRefusalKind.NoInstanceConnected
                 or SceneRefusalKind.CallerMayNotReachThisScene
                 or SceneRefusalKind.NoIdentityInThisNamespace
                 or SceneRefusalKind.SeveralIdentitiesInThisNamespace
-                or SceneRefusalKind.DidNotReachWhisparr
-                or SceneRefusalKind.InstanceRefused
                 or SceneRefusalKind.InstanceOffersNoQualityProfile
                 or SceneRefusalKind.InstanceOffersNoRootFolder
                 or SceneRefusalKind.NoAgreedRootForThisEntity
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
                 or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
-                or SceneRefusalKind.SceneIsExcluded => SceneBatchTally.Refused,
+                or SceneRefusalKind.SceneIsExcluded => SceneBatchTally.Skipped,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no count written down for it."),
         };
