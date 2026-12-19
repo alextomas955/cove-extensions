@@ -9,7 +9,7 @@ gives each file you own a second name in a folder it keeps for that scene or stu
 Whisparr the entry lives there. Nothing is copied, nothing of yours is renamed, and none of your
 files move.
 
-This runs when you press **Link my files** on a studio or a performer, when you turn monitoring on,
+This runs when you select **Link my files** on a studio or a performer, when you turn monitoring on,
 and as part of a library run from the **Whisparr Sync** settings tab. It also runs after each Cove
 library scan, if you turn that on. See
 [Link new files after each Cove scan](#link-new-files-after-each-cove-scan).
@@ -29,7 +29,7 @@ settings tab lists each check that fails. Three of its checks govern linking:
   on, Whisparr moves what it imports out of the folder Cove made for it.
 - **Hard links**: Whisparr's **Use Hardlinks instead of Copy** must be on. With it off, Whisparr
   copies every file in full and your library uses twice the disk.
-- **Library write access**: Cove must be able to write in each library folder that matches a Whisparr root
+- **Library write access**: Cove must be able to write in each library path that matches a Whisparr root
   folder, and give a file a second name there.
 
 A run checks the setup again when it starts. If a check fails then, the run sends nothing to
@@ -48,9 +48,9 @@ second name back.
 looks like `38-200000007e4de.mp4`. That is deliberate: a file's identity does not change when you
 rename it, so renaming your own file never makes a second copy appear in Whisparr.
 
-## What appears in your library folders
+## What appears in your library paths
 
-At the top of each library folder that holds files being linked, Cove creates one folder named
+At the top of each library path that holds files being linked, Cove creates one folder named
 `.wsync`. Inside it is one folder per
 entry Whisparr holds, named for the identifier Whisparr knows that entry by, and inside each of
 those is one second name per file you own for it.
@@ -100,17 +100,17 @@ says what each line means and what to do.
 
 ## Starting the run that finishes the job
 
-On the settings tab, press **Count again** in **Library sync** once the catalogs have loaded.
+On the settings tab, select **Count again** in **Library sync** once the catalogs have loaded.
 Under **Already in Whisparr**, the page says how many entries have no file recorded. While there are
 any, the **Sync library to Whisparr** button stays available, even when there is nothing left to
-add. Press it, and the sync hands those files over.
+add. Select it, and the sync hands those files over.
 
 Whisparr's catalog read takes as long as it takes, so a second run may still find some
 outstanding. Count again later and run again.
 
 ## Link new files after each Cove scan
 
-A file you add to Cove later is not linked until a run reaches it. Until then, Whisparr lists that
+A file you add to Cove later is not linked until a run reaches it. Until then, Whisparr shows that
 scene as missing, and a monitored missing scene downloads again.
 
 To link new files as Cove finds them:
@@ -122,15 +122,15 @@ To link new files as Cove finds them:
 
 After each Cove library scan that added files, Cove now starts a background job named
 **[Whisparr Sync] Link the files a Cove scan added**. It links each new file the way **Link my
-file** links one scene. Follow it in **Settings → Operations → Jobs**.
+file** links one scene. Its progress is in **Settings → Operations → Jobs**.
 
 - The job links only files Cove adds after you save the setting. Sync the library once for the files
   you already had.
-- The job links a file only if Cove has identified its scene and Whisparr already holds that scene.
+- The job links a file only if Cove has identified its scene and Whisparr already has that scene.
   A scan adds a file before you identify it, so the job often skips it and says _Some files were
-  not linked: their video has no ID from the metadata source your Whisparr uses._
+  not linked. Their videos have no ID from the metadata source Whisparr uses._
 - When you identify that scene in Cove later, the same job starts again and links the file. If you
-  correct an ID the scene already had, the job can miss the change. Press **Link my file**
+  correct an ID the scene already had, the job can miss the change. Select **Link my file**
   on the scene's **Whisparr** tab instead.
 - The job adds no scene to Whisparr and downloads nothing.
 - One job takes at most 1,000 new files, and at most 1,000 scenes you identified later. If more are
@@ -140,7 +140,7 @@ file** links one scene. Follow it in **Settings → Operations → Jobs**.
   about some scenes could not be read, so the job stopped. The job after the next scan tries their
   files again._ If the jobs after three Cove scans stop at the same scene, the third one skips that
   scene and goes on with the files after it. A job that starts because you identified a scene does
-  not count toward the three. Cove's log then names the skipped scene. Press **Link my file** on its
+  not count toward the three. Cove's log then names the skipped scene. Select **Link my file** on its
   **Whisparr** tab to link it later.
 - While a [setup check](./settings#setup-check) fails, the job sends nothing to Whisparr. It
   tries the same files again after the next scan.

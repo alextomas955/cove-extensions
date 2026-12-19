@@ -2,7 +2,7 @@
 id: quick-start
 title: Quick start
 sidebar_position: 1
-description: Install Whisparr Sync, connect your Whisparr, add your library, monitor a studio and see a download arrive in Cove.
+description: Install Whisparr Sync, connect Whisparr, add your library, monitor a studio and see a download arrive in Cove.
 ---
 
 This guide takes you from installing Whisparr Sync to a scene that Whisparr downloads and Cove takes
@@ -13,8 +13,8 @@ into your library.
 - Cove 1.8.0 or newer.
 - Whisparr v5, with its first-time setup finished. Whisparr v5 has no release channel yet, so use a
   develop build.
-- A Whisparr root folder that is one of your Cove library folders, or a folder inside one.
-- In Cove, a metadata server for the source your Whisparr uses, StashDB or ThePornDB, with its API
+- A Whisparr root folder that is one of your Cove library paths, or a folder inside one.
+- In Cove, a metadata server for the source Whisparr uses, StashDB or ThePornDB, with its API
   key. Add it under **Settings → Data Sources & Data → Metadata Servers**.
 
 ## 1. Install Whisparr Sync
@@ -44,7 +44,7 @@ If the page does not change, it says why beside **Connect**. See
 At the top of the page, step 2, **Register the import webhook**, is now the current step. Select
 **Register in Whisparr**.
 
-![The second setup step, Register the import webhook, with the Register in Whisparr button above the folded option to use another URL.](./img/import-webhook.jpg)
+![The second setup step, Register the import webhook, with the Register in Whisparr button above the folded option to change the URL.](./img/import-webhook.jpg)
 
 The step is marked done. Whisparr now tells Cove each time it imports a file.
 
@@ -71,8 +71,8 @@ downloads nothing.
 3. Select **Sync library to Whisparr**.
 4. In the confirmation, select **Sync library to Whisparr**.
 
-The sync runs in the background. Follow it in **Settings → Operations → Jobs**. A video with no ID from the
-source your Whisparr uses is skipped. See [Library sync](./settings#library-sync).
+The sync runs in the background. Its progress is in **Settings → Operations → Jobs**. A video with no
+ID from the source Whisparr uses is skipped. See [Library sync](./settings#library-sync).
 
 ## 6. Monitor a studio
 
@@ -82,6 +82,7 @@ source your Whisparr uses is skipped. See [Library sync](./settings#library-sync
    ![The Whisparr button's menu open on a studio page, with Monitor new releases at the top and Open in Whisparr at the bottom.](./img/whisparr-menu.jpg)
 
 3. Select **Monitor new releases**.
+4. In the confirmation, select **Monitor new releases**.
 
 The button gains a tick. With Whisparr's **Monitor New Items** on, Whisparr now downloads each new
 scene from this studio when your indexers offer it. Cove also links the files you own for the studio into Whisparr. To monitor the back
@@ -90,14 +91,14 @@ catalog too, or a performer, see [Monitor a studio or a performer](./monitoring)
 ## 7. Download one scene
 
 A studio monitored with **Monitor new releases** has no older scenes to download. To see a download
-now, use a studio Whisparr does not hold yet. The library sync in step 5 adds the studio of each
+now, use a studio Whisparr does not have yet. The library sync in step 5 adds the studio of each
 scene it syncs to Whisparr, so choose a studio none of your synced scenes belong to.
 
 1. Open that studio's page in Cove, and select its **Missing** tab.
-2. Check that the tab says _Whisparr does not have this studio yet, so it lists no scenes to compare
-   against your library._ If it shows anything else, open another studio.
+2. Check that the tab says _Whisparr does not have this studio. Add it to see which of its scenes
+   you do not have._ If it shows anything else, open another studio.
 
-   ![The Missing tab of a studio Whisparr does not hold, with the Add to Whisparr button.](./img/missing-not-in-whisparr.jpg)
+   ![The Missing tab of a studio Whisparr does not have, with the Add to Whisparr button.](./img/missing-not-in-whisparr.jpg)
 
 3. Select **Add to Whisparr…**.
 4. Select **Add without monitoring**.
