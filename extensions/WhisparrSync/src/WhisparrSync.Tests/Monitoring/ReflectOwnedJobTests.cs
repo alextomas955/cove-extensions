@@ -17,11 +17,11 @@ namespace WhisparrSync.Tests.Monitoring;
 // agree with a sentence that changed underneath it.
 public sealed class ReflectOwnedJobTests
 {
-    private const string AttachedNothing = "0 recorded by Whisparr, 0 refused.";
+    private const string AttachedNothing = "0 imported by Whisparr.";
 
     private const string NoRootToCompare =
-        "No files were handed to Whisparr: it declared no root folder, so whether an import would "
-        + "copy the data could not be checked.";
+        "No files were linked: Whisparr has no root folder, so Cove could not check whether an "
+        + "import would copy the data.";
 
     // The root list is what the cross-root guard compares against, and an import that crosses two
     // roots copies the bytes in full. A run that linked with the guard unapplied would read the

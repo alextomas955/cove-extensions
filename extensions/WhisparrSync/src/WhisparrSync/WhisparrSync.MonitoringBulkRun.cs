@@ -40,8 +40,9 @@ public sealed partial class WhisparrSync
         // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
         // and the reader still sees what it managed to do.
         var summary = acting.Linking.SetupRefusal is { } refused
-            ? MonitoringBulkJob.SummaryOf(run) + " No files were handed to Whisparr. " + refused
-            : MonitoringBulkJob.SummaryOf(run, acting.Linking.Summary);
+            ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb)
+                + " No files were linked. " + refused
+            : MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.Linking.Summary);
         if (acting.Linking.Marking is { } marked)
         {
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);

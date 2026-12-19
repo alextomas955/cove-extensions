@@ -4,7 +4,7 @@ using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// A run that reached the instance for nothing has both counts at zero, and "0 recorded by Whisparr, 0 refused."
+// A run that reached the instance for nothing has both counts at zero, and "0 imported by Whisparr."
 // reads as a clean pass over every folder. This line is the only place the run is reported, so the
 // reason has to be in it. Every expected sentence is transcribed by hand: one composed from the
 // member under test would agree with a sentence that changed underneath it.
@@ -16,7 +16,7 @@ public sealed class ReflectOwnedSummaryTests
 
     private const string Tried = "/data/Blue Harbor/scene 1.mp4";
 
-    private const string Under = "Nothing under " + CoveRoot + " could be handed to Whisparr: ";
+    private const string Under = "Nothing under " + CoveRoot + " was linked: ";
 
     [Fact]
     public void ARunThatAddressedNothingReportsTheReasonRatherThanACountOfZero()
@@ -24,7 +24,7 @@ public sealed class ReflectOwnedSummaryTests
         var line = ReflectOwnedJob.SummaryOf(
             Run(0, 0, Refused(FolderAgreementRefusal.NothingResolved)));
 
-        Assert.Equal(Under + "Whisparr holds nothing at " + Tried + ".", line);
+        Assert.Equal(Under + "Whisparr has no file of the right size at " + Tried + ".", line);
     }
 
     [Fact]
@@ -34,12 +34,12 @@ public sealed class ReflectOwnedSummaryTests
             Run(2, 1, Refused(FolderAgreementRefusal.NothingResolved)));
 
         Assert.Equal(
-            "2 recorded by Whisparr, 1 refused. " + Under + "Whisparr holds nothing at " + Tried + ".", line);
+            "2 imported by Whisparr, 1 folder refused. " + Under + "Whisparr has no file of the right size at " + Tried + ".", line);
     }
 
     [Fact]
     public void ARunThatAddressedEveryFolderKeepsItsCounts()
-        => Assert.Equal("0 recorded by Whisparr, 0 refused.", ReflectOwnedJob.SummaryOf(Run(0, 0)));
+        => Assert.Equal("0 imported by Whisparr.", ReflectOwnedJob.SummaryOf(Run(0, 0)));
 
     // A folder holding files this product did not put there is the state a reader may have to act
     // on: a download it could not place in the library stays there and is reported on every run.
@@ -47,7 +47,7 @@ public sealed class ReflectOwnedSummaryTests
     [Fact]
     public void ARunThatFoundFilesItDidNotPutThereSaysSoBesideItsCounts()
         => Assert.Equal(
-            "2 recorded by Whisparr, 0 refused. Some files in the folders Whisparr was given were "
+            "2 imported by Whisparr. Some files in the folders Whisparr was given were "
                 + "not put there by Cove, so they were left alone.",
             ReflectOwnedJob.SummaryOf(
                 new ReflectOwnedRun(
@@ -62,15 +62,15 @@ public sealed class ReflectOwnedSummaryTests
     [Fact]
     public void ARunWhoseScenesWhisparrHoldsNoEntryForSaysWhyRatherThanOnlyZero()
         => Assert.Equal(
-            "Some files were not handed to Whisparr: it holds no entry for the scenes they belong to.",
+            "Some files were not linked: Whisparr has no entry for their scenes.",
             ReflectOwnedJob.SummaryOf(
                 new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 0, 0, ScenesWithoutAnEntry: 4)));
 
     [Fact]
     public void ARunThatFoundNoIdentifiedSceneSaysSoRatherThanOnlyZero()
         => Assert.Equal(
-            "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
-                + "handed to Whisparr.",
+            "Some files were not linked: their video has no ID from the metadata source your "
+                + "Whisparr uses.",
             ReflectOwnedJob.SummaryOf(
                 new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 0, 0, NoIdentifiedScene: true)));
 
@@ -90,32 +90,32 @@ public sealed class ReflectOwnedSummaryTests
                 "H:/Second", FolderAgreementRefusal.InstanceDeclaresNoRoot, [])));
 
         Assert.Equal(
-            Under + "Whisparr holds nothing at " + Tried + ". "
-                + "Nothing under H:/Second could be handed to Whisparr: "
-                + "Whisparr declares no root folder to build a path under.",
+            Under + "Whisparr has no file of the right size at " + Tried + ". "
+                + "Nothing under H:/Second was linked: "
+                + "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
             line);
     }
 
     [Theory]
     [InlineData(
         FolderAgreementRefusal.NothingResolved,
-        "Whisparr holds nothing at " + Tried + ".")]
+        "Whisparr has no file of the right size at " + Tried + ".")]
     [InlineData(
         FolderAgreementRefusal.MoreThanOneResolved,
-        "Whisparr holds a file of that size at more than one of the paths asked about, including "
-            + Tried + ".")]
+        "Whisparr has a file of that size at more than one of the paths Cove asked about, "
+            + "including " + Tried + ".")]
     [InlineData(
         FolderAgreementRefusal.InstanceDeclaresNoRoot,
-        "Whisparr declares no root folder to build a path under.")]
+        "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.")]
     [InlineData(
         FolderAgreementRefusal.NoFileToProbeWith,
-        "Cove holds no file under it to establish Whisparr's spelling of it from.")]
+        "Cove has not scanned a video in that folder yet. Put one video in it and scan the library.")]
     [InlineData(
         FolderAgreementRefusal.ProbeCouldNotBeRead,
         "Whisparr's answer about " + Tried + " could not be read.")]
     [InlineData(
         FolderAgreementRefusal.FolderUnderNoLibraryRoot,
-        "Cove holds these folders under none of its library paths.")]
+        "These folders are in none of Cove's library folders.")]
     public void EachReasonAFolderCannotBeAddressedHasItsOwnSentence(
         FolderAgreementRefusal refusal, string because)
         => Assert.Equal(Under + because, ReflectOwnedJob.SummaryOf(Run(0, 0, Refused(refusal))));
@@ -133,9 +133,9 @@ public sealed class ReflectOwnedSummaryTests
             new FolderAddressRefusal(
                 string.Empty, FolderAgreementRefusal.FolderUnderNoLibraryRoot, [])));
 
-        Assert.StartsWith("6,015 recorded by Whisparr, 0 refused.", line, StringComparison.Ordinal);
-        Assert.DoesNotContain("Nothing could be handed to Whisparr", line, StringComparison.Ordinal);
-        Assert.Contains("Some folders were not handed to Whisparr", line, StringComparison.Ordinal);
+        Assert.StartsWith("6,015 imported by Whisparr.", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nothing was linked", line, StringComparison.Ordinal);
+        Assert.Contains("Some folders were not linked", line, StringComparison.Ordinal);
     }
 
     // The figure is files. A run linking many files from few folders states the files, because the
@@ -143,7 +143,7 @@ public sealed class ReflectOwnedSummaryTests
     [Fact]
     public void TheCountStatesFilesRatherThanTheFoldersTheyCameFrom()
         => Assert.StartsWith(
-            "2 recorded by Whisparr,", ReflectOwnedJob.SummaryOf(Run(2, 0)), StringComparison.Ordinal);
+            "2 imported by Whisparr.", ReflectOwnedJob.SummaryOf(Run(2, 0)), StringComparison.Ordinal);
 
     [Fact]
     public void AStoppedRunThatAddressedNothingStillSaysItWasStopped()
@@ -164,24 +164,24 @@ public sealed class ReflectOwnedSummaryTests
         var line = ReflectOwnedJob.SummaryOf(LeftUnderAnotherRoot(0, 0, 3));
 
         Assert.Equal(
-            "Some files were not handed to Whisparr: it holds their scene under a different "
-                + "root from the files, and nothing was copied.",
+            "Some files were not linked: Whisparr has their scene under a different root folder "
+                + "from the files. Nothing was copied.",
             line);
     }
 
     [Fact]
     public void ARunThatLinkedSomeAndLeftOthersUnderAnotherRootReportsBoth()
         => Assert.Equal(
-            "2 recorded by Whisparr, 1 refused. Some files were not handed to Whisparr: it "
-                + "holds their scene under a different root from the files, and nothing was copied.",
+            "2 imported by Whisparr, 1 folder refused. Some files were not linked: Whisparr has "
+                + "their scene under a different root folder from the files. Nothing was copied.",
             ReflectOwnedJob.SummaryOf(LeftUnderAnotherRoot(2, 1, 4)));
 
     [Fact]
     public void ARunWithBothReasonsReportsTheRootItCouldNotAddressAndThenWhatItLeftOut()
         => Assert.Equal(
-            Under + "Whisparr holds nothing at " + Tried + ". "
-                + "Some files were not handed to Whisparr: it holds their scene under a "
-                + "different root from the files, and nothing was copied.",
+            Under + "Whisparr has no file of the right size at " + Tried + ". "
+                + "Some files were not linked: Whisparr has their scene under a different root "
+                + "folder from the files. Nothing was copied.",
             ReflectOwnedJob.SummaryOf(
                 new ReflectOwnedRun(
                     ReflectOwnedRunOutcome.Completed,
@@ -199,7 +199,7 @@ public sealed class ReflectOwnedSummaryTests
             Completed with { EntitiesGivenAFolder = 12, LinksMade = 31, FilesAttached = 31 });
 
         Assert.Equal(
-            "12 given a folder of their own, 31 linked, 31 recorded by Whisparr, 0 refused.",
+            "12 folders created, 31 files linked, 31 imported by Whisparr.",
             line);
     }
 
@@ -207,13 +207,13 @@ public sealed class ReflectOwnedSummaryTests
     [Fact]
     public void ARunThatTookNamesBackSaysHowMany()
         => Assert.Equal(
-            "0 recorded by Whisparr, 0 refused, 4 taken back.",
+            "0 imported by Whisparr, 4 links removed.",
             ReflectOwnedJob.SummaryOf(Completed with { LinksRemoved = 4 }));
 
     [Fact]
     public void ARunThatLeftNamesWaitingSaysHowMany()
         => Assert.Equal(
-            "0 recorded by Whisparr, 0 refused, 2 left until they settle.",
+            "0 imported by Whisparr, 2 waiting for a later job.",
             ReflectOwnedJob.SummaryOf(Completed with { LinksWaiting = 2 }));
 
     // What was linked before the stop stays linked, so the line reports it and reads as stopped
@@ -231,7 +231,7 @@ public sealed class ReflectOwnedSummaryTests
             });
 
         Assert.Equal(
-            "1 given a folder of their own, 2 linked, 2 recorded by Whisparr, 0 refused, "
+            "1 folder created, 2 files linked, 2 imported by Whisparr, "
                 + "then stopped.",
             line);
     }
@@ -245,9 +245,8 @@ public sealed class ReflectOwnedSummaryTests
             Completed with { RootsWithNoTree = ["/data", "/data2"] });
 
         Assert.Equal(
-            "Nothing under /data was given a folder of its own: Cove could not write inside that "
-                + "library path. Nothing under /data2 was given a folder of its own: Cove could "
-                + "not write inside that library path.",
+            "Nothing under /data was linked: Cove cannot write inside that library folder. "
+                + "Nothing under /data2 was linked: Cove cannot write inside that library folder.",
             line);
     }
 
@@ -264,9 +263,8 @@ public sealed class ReflectOwnedSummaryTests
             });
 
         Assert.Equal(
-            "1 given a folder of their own, 3 linked, 3 recorded by Whisparr, 0 refused. "
-                + "Nothing under /data2 was given a folder of its own: Cove could not write "
-                + "inside that library path.",
+            "1 folder created, 3 files linked, 3 imported by Whisparr. "
+                + "Nothing under /data2 was linked: Cove cannot write inside that library folder.",
             line);
     }
 
@@ -275,8 +273,8 @@ public sealed class ReflectOwnedSummaryTests
     [Fact]
     public void ARunThatMetFilesOnAnotherDriveSaysSoAndSaysNothingWasCopied()
         => Assert.Equal(
-            "1 linked, 1 recorded by Whisparr, 0 refused. Some files were not linked: they "
-                + "are not on the drive Cove keeps their entity's folder on, and nothing was "
+            "1 file linked, 1 imported by Whisparr. Some files were not linked: they "
+                + "are on a different drive from the studio's or performer's folder. Nothing was "
                 + "copied.",
             ReflectOwnedJob.SummaryOf(
                 Completed with

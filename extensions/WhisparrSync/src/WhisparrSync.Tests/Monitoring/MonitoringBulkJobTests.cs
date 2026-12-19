@@ -154,18 +154,37 @@ public sealed class MonitoringBulkJobTests
             progress.Units.Select(unit => unit.Outcome));
     }
 
-    // The figure a reader compares against what was applied is the files Whisparr recorded. A
+    // The figure a reader compares against what was applied is the files Whisparr imported. A
     // folder count in its place understates a selection by orders of magnitude.
     [Fact]
-    public void ASelectionsLinkingLineStatesTheFilesRecordedRatherThanTheFolders()
+    public void ASelectionsLinkingLineStatesTheFilesImportedRatherThanTheFolders()
     {
         var run = MonitorBulkRun.Completed([new MonitorBulkOutcome(7, MonitorRefusalKind.None)]);
 
         var summary = MonitoringBulkJob.SummaryOf(
             run,
+            WhisparrEntityKind.Studio,
+            MonitorBulkVerb.Monitor,
             ReflectOwnedJob.Untaken with { FilesAttached = 9 });
 
-        Assert.Contains("9 recorded by Whisparr", summary, StringComparison.Ordinal);
+        Assert.Contains("9 imported by Whisparr", summary, StringComparison.Ordinal);
+    }
+
+    // A skip never reached Whisparr, so counting it with the failures sends the reader to look for
+    // an error Whisparr never returned.
+    [Fact]
+    public void TheSummaryCountsASkipApartFromAFailure()
+    {
+        var run = MonitorBulkRun.Completed(
+        [
+            new MonitorBulkOutcome(1, MonitorRefusalKind.None),
+            new MonitorBulkOutcome(2, MonitorRefusalKind.NoIdentityInThisNamespace),
+            new MonitorBulkOutcome(3, MonitorRefusalKind.InstanceRefused),
+        ]);
+
+        Assert.Equal(
+            "1 performer unmonitored, 1 skipped, 1 failed.",
+            MonitoringBulkJob.SummaryOf(run, WhisparrEntityKind.Performer, MonitorBulkVerb.Unmonitor));
     }
 
     private static Task<MonitorBulkRun> RunAsync(

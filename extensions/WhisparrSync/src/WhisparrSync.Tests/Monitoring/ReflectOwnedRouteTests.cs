@@ -30,7 +30,7 @@ public sealed class ReflectOwnedRouteTests
         """{"id":2,"foreignId":"9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10","monitored":true}""";
 
     private const string LinkedAndRecorded =
-        "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.";
+        "1 folder created, 1 file linked, 1 imported by Whisparr.";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -58,7 +58,7 @@ public sealed class ReflectOwnedRouteTests
         await host.ReflectOwnedAsync("studio", studioId);
 
         Assert.Equal(
-            "[Whisparr Sync] Reflect owned, Studio 1", Assert.Single(host.Jobs.Enqueued).Description);
+            "[Whisparr Sync] Link my files, Studio 1", Assert.Single(host.Jobs.Enqueued).Description);
     }
 
     [Fact]
@@ -91,8 +91,8 @@ public sealed class ReflectOwnedRouteTests
 
         Assert.Equal(sentByTheRoute, host.Client.Verbs.Count);
         Assert.Equal(
-            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Import webhook. "
-            + "Settings → Extensions → Whisparr Sync shows each check and what to change.",
+            "Nothing was sent to Whisparr. Whisparr Sync setup is not finished. The Import webhook "
+            + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
             progress.Summaries[^1]);
     }
 
@@ -141,7 +141,7 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
 
         Assert.Equal(
-            "[Whisparr Sync] Reflect owned, Studio 1", Assert.Single(host.Jobs.Enqueued).Description);
+            "[Whisparr Sync] Link my files, Studio 1", Assert.Single(host.Jobs.Enqueued).Description);
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public sealed class ReflectOwnedRouteTests
         var line = await RunAsync(host, "studio", studioId);
 
         Assert.Equal(
-            "Some files were not handed to Whisparr: it holds no entry for the scenes they belong to.",
+            "Some files were not linked: Whisparr has no entry for their scenes.",
             line);
         Assert.Equal([Scene], host.Client.SceneStatuses);
         Assert.Empty(host.TreeLinks.Links);
@@ -266,7 +266,7 @@ public sealed class ReflectOwnedRouteTests
         var line = await RunAsync(host, "studio", studioId);
 
         Assert.Equal(
-            "1 given a folder of their own, 1 linked, 0 recorded by Whisparr, 1 refused.", line);
+            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused.", line);
         Assert.Empty(AttachedRows(host));
     }
 
@@ -312,8 +312,8 @@ public sealed class ReflectOwnedRouteTests
         var line = await RunAsync(host, "studio", studioId, shareTheMount: false);
 
         Assert.StartsWith(
-            "1 given a folder of their own, 1 linked, 0 recorded by Whisparr, 0 refused. "
-                + "Nothing under /library could be handed to Whisparr: Whisparr holds nothing at ",
+            "1 folder created, 1 file linked, 0 imported by Whisparr. "
+                + "Nothing under /library was linked: Whisparr has no file of the right size at ",
             line,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -335,8 +335,7 @@ public sealed class ReflectOwnedRouteTests
         var line = await RunAsync(host, "studio", studioId);
 
         Assert.Equal(
-            "Nothing could be handed to Whisparr: Cove holds these folders under none of its "
-                + "library paths.",
+            "Nothing was linked: These folders are in none of Cove's library folders.",
             line);
         Assert.Empty(host.TreeLinks.Links);
         Assert.DoesNotContain(
@@ -355,8 +354,8 @@ public sealed class ReflectOwnedRouteTests
         var line = await RunAsync(host, "studio", studioId);
 
         Assert.Equal(
-            "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
-                + "handed to Whisparr.",
+            "Some files were not linked: their video has no ID from the metadata source your "
+                + "Whisparr uses.",
             line);
         Assert.Empty(host.Client.SceneStatuses);
     }
@@ -369,7 +368,7 @@ public sealed class ReflectOwnedRouteTests
 
         var line = await RunAsync(host, "studio", studioId);
 
-        Assert.Equal("0 recorded by Whisparr, 0 refused.", line);
+        Assert.Equal("0 imported by Whisparr.", line);
         Assert.Empty(host.Client.SceneStatuses);
     }
 
@@ -413,7 +412,7 @@ public sealed class ReflectOwnedRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
-            (0d, "Waiting for Whisparr to finish reading this studio's catalogue."),
+            (0d, "Waiting for Whisparr to finish reading this studio's scene list."),
             progress.Reports[0]);
     }
 

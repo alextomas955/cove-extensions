@@ -78,7 +78,7 @@ public sealed class AddedFilesLinkTests
         host.Services.GetRequiredService<SetupReadingHold>().Drop();
 
         Assert.Equal(
-            "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+            "1 folder created, 1 file linked, 1 imported by Whisparr.",
             await ScanAndRunAsync(host));
         Assert.Equal([SceneAfter], host.Client.SceneStatuses);
     }
@@ -99,7 +99,7 @@ public sealed class AddedFilesLinkTests
 
         var line = await RunAsync(host);
 
-        Assert.Equal("1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.", line);
+        Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr.", line);
         Assert.Equal([SceneAfter], host.Client.SceneStatuses);
         Assert.Equal(
             new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
@@ -142,8 +142,8 @@ public sealed class AddedFilesLinkTests
         var line = await RunAsync(host);
 
         Assert.EndsWith(
-            " 1 refused. Whisparr's answer about some scenes could not be read, so the job "
-                + "stopped. The run after the next scan tries their files again.",
+            " 1 folder refused. Whisparr's answer about some scenes could not be read, so the job "
+                + "stopped. The job after the next scan tries their files again.",
             line);
         Assert.Equal((Mark, 0, 1), await StoredPositionAsync(host));
     }
@@ -174,7 +174,7 @@ public sealed class AddedFilesLinkTests
 
         var third = await ScanAndRunAsync(host);
 
-        Assert.Equal("1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 1 refused.", third);
+        Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr, 1 folder refused.", third);
         Assert.Equal([SceneBefore, SceneBefore, SceneBefore, SceneAfter], host.Client.SceneStatuses);
         Assert.Equal(
             new DateTimeOffset(2026, 3, 2, 0, 0, 0, TimeSpan.Zero),
@@ -196,7 +196,7 @@ public sealed class AddedFilesLinkTests
         var line = await RerunAsync(host);
         Assert.Null(clock.OnWait);
         Assert.Equal(2, host.Jobs.Enqueued.Count);
-        Assert.Equal("1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.", line);
+        Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr.", line);
 
         await UpdatedAsync(host, fresh);
 
@@ -219,8 +219,8 @@ public sealed class AddedFilesLinkTests
         await UpdatedAsync(host, other);
 
         Assert.Equal(
-            "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 1 refused. Whisparr's "
-                + "answer about some scenes could not be read, so the job stopped. The run after the "
+            "1 folder created, 1 file linked, 1 imported by Whisparr, 1 folder refused. Whisparr's "
+                + "answer about some scenes could not be read, so the job stopped. The job after the "
                 + "next scan tries their files again.",
             await RerunAsync(host));
         var enqueued = host.Jobs.Enqueued.Count;
@@ -228,7 +228,7 @@ public sealed class AddedFilesLinkTests
         Assert.Equal(enqueued + 1, host.Jobs.Enqueued.Count);
 
         Assert.Equal(
-            "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+            "1 folder created, 1 file linked, 1 imported by Whisparr.",
             await RerunAsync(host));
         Assert.Equal([SceneAfter, SceneBefore, SceneBefore], host.Client.SceneStatuses);
     }
@@ -253,11 +253,11 @@ public sealed class AddedFilesLinkTests
         await ScanAndRunAsync(host);
         Assert.Equal([SceneAfter, SceneAfter], host.Client.SceneStatuses);
 
-        Assert.StartsWith("0 recorded by Whisparr, 2 refused. ", await ScanAndRunAsync(host));
+        Assert.StartsWith("0 imported by Whisparr, 2 folders refused. ", await ScanAndRunAsync(host));
         Assert.Equal([SceneAfter, SceneAfter, SceneAfter, SceneBefore], host.Client.SceneStatuses);
 
         Assert.Equal(
-            "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+            "1 folder created, 1 file linked, 1 imported by Whisparr.",
             await RerunAsync(host));
         Assert.Equal(
             [SceneAfter, SceneAfter, SceneAfter, SceneBefore, SceneBefore], host.Client.SceneStatuses);
@@ -333,7 +333,7 @@ public sealed class AddedFilesLinkTests
 
         await ScanAndRunAsync(host);
         Assert.Equal(
-            "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+            "1 folder created, 1 file linked, 1 imported by Whisparr.",
             await ScanAndRunAsync(host));
 
         Assert.Equal([SceneBefore, SceneBefore, SceneAfter, SceneAfter], host.Client.SceneStatuses);
@@ -417,7 +417,7 @@ public sealed class AddedFilesLinkTests
 
         Assert.Equal(3, host.Jobs.Enqueued.Count);
         Assert.EndsWith(
-            " Cove added more files than one run takes. The run after each later scan takes the "
+            " Cove added more files than one job takes. The job after each later scan takes the "
                 + "next ones.",
             await RerunAsync(host));
         Assert.Equal(10, host.Client.SceneStatuses.Count);
@@ -501,12 +501,12 @@ public sealed class AddedFilesLinkTests
     [Theory]
     [InlineData(
         10,
-        "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
-            + "handed to Whisparr.")]
+        "Some files were not linked: their video has no ID from the metadata source your "
+            + "Whisparr uses.")]
     [InlineData(
         11,
-        "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
-            + "handed to Whisparr. Cove added more files than one run takes. The run after each "
+        "Some files were not linked: their video has no ID from the metadata source your "
+            + "Whisparr uses. Cove added more files than one job takes. The job after each "
             + "later scan takes the next ones.")]
     public async Task ARunStopsAtItsPageLimitAndTheMarkStaysAtTheLastPageItRead(
         int files, string expected)
@@ -557,8 +557,8 @@ public sealed class AddedFilesLinkTests
         await MarkAsync(host, Mark);
 
         Assert.Equal(
-            "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
-                + "handed to Whisparr.",
+            "Some files were not linked: their video has no ID from the metadata source your "
+                + "Whisparr uses.",
             await RunAsync(host));
         await host.Extension.InitializeAsync(host.Services, TestCt);
         return (fresh, old);

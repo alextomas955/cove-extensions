@@ -71,7 +71,7 @@ public sealed class AddAllMissingRouteTests
         await host.AddAllMissingViewAsync("performer", performerId);
 
         Assert.Equal(
-            "[Whisparr Sync] Add all missing, Performer 1",
+            "[Whisparr Sync] Add my scenes, Performer 1",
             Assert.Single(host.Jobs.Enqueued).Description);
     }
 
@@ -181,8 +181,8 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(9, refresh.EntityId);
         Assert.Equal(WhisparrEntityKind.Studio, refresh.Kind);
         Assert.Equal(
-            "2 registered, 0 already held, 0 refused. "
-                + "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.",
+            "2 scenes added to Whisparr, 0 already there. "
+                + "1 folder created, 1 file linked, 1 imported by Whisparr.",
             Assert.Single(progress.Summaries));
     }
 

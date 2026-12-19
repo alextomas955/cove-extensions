@@ -44,39 +44,39 @@ public static class ReflectOwnedJob
     public const string AddedFilesJobId = "link-added-files";
 
     internal const string MoreAddedFilesLeftSentence =
-        "Cove added more files than one run takes. The run after each later scan takes the next "
+        "Cove added more files than one job takes. The job after each later scan takes the next "
         + "ones.";
 
     // Names no scene: the line is durable. The mark stays before the file, so the file is not lost
     // to a Whisparr that did not answer.
     internal const string AddedFilesUnreadSentence =
-        "Whisparr's answer about some scenes could not be read, so the job stopped. The run after "
+        "Whisparr's answer about some scenes could not be read, so the job stopped. The job after "
         + "the next scan tries their files again.";
 
     // Names no file, folder or site: the line is durable and must not grow with the library.
     internal const string LeftUnderAnotherRootSentence =
-        "Some files were not handed to Whisparr: it holds their scene under a different root from "
-        + "the files, and nothing was copied.";
+        "Some files were not linked: Whisparr has their scene under a different root folder from "
+        + "the files. Nothing was copied.";
 
     // States that the check was not made, not that nothing was found to hand over. An instance that
     // could not be asked answers the same empty root list as one declaring none, and an import
     // across two roots copies the bytes in full.
     internal const string NoRootToCompareSentence =
-        "No files were handed to Whisparr: it declared no root folder, so whether an import would "
-        + "copy the data could not be checked.";
+        "No files were linked: Whisparr has no root folder, so Cove could not check whether an "
+        + "import would copy the data.";
 
     // Names no file: the line is durable and must not grow with the library. A scene reaches this
     // where the instance holds no entry for it, which a scope of new releases only leaves true of
     // every older scene. The run never adds the entry itself, so that choice stands. The run's log
     // line counts these scenes.
     internal const string WithoutAnEntrySentence =
-        "Some files were not handed to Whisparr: it holds no entry for the scenes they belong to.";
+        "Some files were not linked: Whisparr has no entry for their scenes.";
 
     // Names no system's settings page: a file reaches this where the library identified its scene
     // in another source, or in none.
     internal const string NoIdentifiedSceneSentence =
-        "Files whose scene carries no identifier in the metadata source Whisparr uses were not "
-        + "handed to Whisparr.";
+        "Some files were not linked: their video has no ID from the metadata source your Whisparr "
+        + "uses.";
 
     // Names no file and no folder: the line is durable and must not grow with the library. It says
     // what was not done rather than asking for anything, because the files are the reader's and
@@ -89,15 +89,15 @@ public static class ReflectOwnedJob
     // Names no file and no drive: the line is durable. It says nothing was copied because a copy is
     // the act a reader would otherwise take for granted, and a copy is a second set of their bytes.
     internal const string OnAnotherDeviceSentence =
-        "Some files were not linked: they are not on the drive Cove keeps their entity's folder "
-        + "on, and nothing was copied.";
+        "Some files were not linked: they are on a different drive from the studio's or "
+        + "performer's folder. Nothing was copied.";
 
     // Names no file and no user: the line is durable. It states what the reader has to change,
     // because the refusal is a property of the library's own permissions rather than of any one
     // file, and every file under the same owner meets it.
     internal const string LinksRefusedSentence =
-        "Some files were not linked: the filesystem gave Cove no second name for them, and the "
-        + "user Cove runs as has to be able to write a file to be given one.";
+        "Some files were not linked: Cove could not create a hard link to them. Give the account "
+        + "Cove runs as write access to those files.";
 
     // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
     // anonymous reader with zero rows and no error, so an entity holding files would read as empty.
@@ -653,7 +653,7 @@ public static class ReflectOwnedJob
             && run.LinksWaiting == 0;
         if (didNothing && reasons.Length > 0)
         {
-            return cancelled ? reasons + " The run was then stopped." : reasons;
+            return cancelled ? reasons + " The job was then stopped." : reasons;
         }
 
         var counts = CountsIn(run, cancelled);
@@ -661,24 +661,26 @@ public static class ReflectOwnedJob
         return reasons.Length == 0 ? counts : counts + " " + reasons;
     }
 
-    // Linked is a second name in the tree; recorded is Whisparr holding the file against an entry
-    // of its own. They are different acts and a run can do either without the other, so they are
+    // Linked is a hard link in the tree; imported is Whisparr holding the file against an entry of
+    // its own. They are different acts and a run can do either without the other, so they are
     // different figures rather than one word covering both.
     //
-    // The recorded pair is always stated, because a run that reached the instance and did nothing
+    // The imported figure is always stated, because a run that reached the instance and did nothing
     // is itself a fact a reader acts on. Every other figure is left out where it is zero: a row of
     // zeros says nothing and buries the one figure that is not.
     private static string CountsIn(ReflectOwnedRun run, bool cancelled)
     {
-        var counts = Figured(string.Empty, run.EntitiesGivenAFolder, "given a folder of their own");
-        counts = Figured(counts, LinkedIn(run), "linked");
+        var counts = Figured(
+            string.Empty, run.EntitiesGivenAFolder, "folder created", "folders created");
+        counts = Figured(counts, LinkedIn(run), "file linked", "files linked");
         counts += counts.Length == 0 ? string.Empty : ", ";
         counts += string.Create(
-            CultureInfo.InvariantCulture,
-            $"{run.FilesAttached:N0} recorded by Whisparr, {run.FoldersRefused:N0} refused");
-        counts = Figured(counts, run.FilesRefused, "not recorded");
-        counts = Figured(counts, run.LinksRemoved, "taken back");
-        counts = Figured(counts, run.LinksWaiting, "left until they settle");
+            CultureInfo.InvariantCulture, $"{run.FilesAttached:N0} imported by Whisparr");
+        counts = Figured(counts, run.FoldersRefused, "folder refused", "folders refused");
+        counts = Figured(counts, run.FilesRefused, "not imported", "not imported");
+        counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
+        counts = Figured(
+            counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
 
         return counts + (cancelled ? ", then stopped." : ".");
     }
@@ -719,24 +721,24 @@ public static class ReflectOwnedJob
     {
         if (!string.IsNullOrWhiteSpace(coveRoot))
         {
-            return "Nothing under " + coveRoot + " was given a folder of its own: Cove could not "
-                + "write inside that library path.";
+            return "Nothing under " + coveRoot + " was linked: Cove cannot write inside that library "
+                + "folder.";
         }
 
-        return (anythingLinked ? "Some entities were" : "No entity was")
-            + " given a folder of its own: Cove could not write inside the library path they sit "
-            + "under.";
+        return (anythingLinked ? "Some files were not linked" : "Nothing was linked")
+            + ": Cove cannot write inside the library folder they are in.";
     }
 
     // A figure is carried where it is not zero, and reads as one clause among the counts.
-    private static string Figured(string counts, int figure, string what)
+    private static string Figured(string counts, int figure, string one, string many)
     {
         if (figure == 0)
         {
             return counts;
         }
 
-        var clause = string.Create(CultureInfo.InvariantCulture, $"{figure:N0} {what}");
+        var clause = string.Create(
+            CultureInfo.InvariantCulture, $"{figure:N0} {(figure == 1 ? one : many)}");
 
         return counts.Length == 0 ? clause : counts + ", " + clause;
     }
@@ -766,13 +768,13 @@ public static class ReflectOwnedJob
 
         if (!string.IsNullOrWhiteSpace(refusal.CoveRoot))
         {
-            return "Nothing under " + refusal.CoveRoot + " could be handed to Whisparr: "
+            return "Nothing under " + refusal.CoveRoot + " was linked: "
                 + Because(refusal.Refusal, refusal.Tried.Count > 0 ? refusal.Tried[0] : null);
         }
 
         var opening = anythingLinked
-            ? "Some folders were not handed to Whisparr"
-            : "Nothing could be handed to Whisparr";
+            ? "Some folders were not linked"
+            : "Nothing was linked";
 
         return opening + ": "
             + Because(refusal.Refusal, refusal.Tried.Count > 0 ? refusal.Tried[0] : null);
@@ -794,21 +796,22 @@ public static class ReflectOwnedJob
         => refusal switch
         {
             FolderAgreementRefusal.NothingResolved => tried is null
-                ? "Whisparr holds nothing at the paths it was asked about."
-                : "Whisparr holds nothing at " + tried + ".",
+                ? "Whisparr has no file of the right size at any path Cove asked about."
+                : "Whisparr has no file of the right size at " + tried + ".",
             FolderAgreementRefusal.MoreThanOneResolved => tried is null
-                ? "Whisparr holds a file of that size at more than one of the paths asked about."
-                : "Whisparr holds a file of that size at more than one of the paths asked about, "
+                ? "Whisparr has a file of that size at more than one of the paths Cove asked about."
+                : "Whisparr has a file of that size at more than one of the paths Cove asked about, "
                     + "including " + tried + ".",
             FolderAgreementRefusal.InstanceDeclaresNoRoot
-                => "Whisparr declares no root folder to build a path under.",
+                => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
             FolderAgreementRefusal.NoFileToProbeWith
-                => "Cove holds no file under it to establish Whisparr's spelling of it from.",
+                => "Cove has not scanned a video in that folder yet. Put one video in it and scan the "
+                    + "library.",
             FolderAgreementRefusal.ProbeCouldNotBeRead => tried is null
                 ? "Whisparr's answer could not be read."
                 : "Whisparr's answer about " + tried + " could not be read.",
             FolderAgreementRefusal.FolderUnderNoLibraryRoot
-                => "Cove holds these folders under none of its library paths.",
+                => "These folders are in none of Cove's library folders.",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal),
                 refusal,

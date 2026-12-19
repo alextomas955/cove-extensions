@@ -50,11 +50,11 @@ internal static class SetupGate
     {
         ArgumentNullException.ThrowIfNull(view);
 
-        return "Whisparr Sync is not set up. "
+        return "Whisparr Sync setup is not finished. "
             + (FirstFailing(view) is { } failing
-                ? "This check failed: " + Named(failing.Kind) + ". "
+                ? "The " + Named(failing.Kind) + " check failed. "
                 : string.Empty)
-            + "Settings → Extensions → Whisparr Sync shows each check and what to change.";
+            + "Finish it in Settings → Extensions → Whisparr Sync.";
     }
 
     // The settings page makes the connection its first step and the webhook its second, so the

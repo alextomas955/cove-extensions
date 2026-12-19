@@ -158,8 +158,8 @@ public sealed class RegisteredInItsOwnFolderTests
         Assert.Contains(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"{FoldersInTree(host):N0} given a folder of their own, "
-                    + $"{host.TreeLinks.Links.Count:N0} linked"),
+                $"{FoldersInTree(host):N0} folders created, "
+                    + $"{host.TreeLinks.Links.Count:N0} files linked"),
             ending,
             StringComparison.Ordinal);
     }

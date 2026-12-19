@@ -228,8 +228,8 @@ public sealed class SyncLibraryRouteTests
 
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
-            "Nothing was sent to Whisparr. Whisparr Sync is not set up. This check failed: Import webhook. "
-                + "Settings → Extensions → Whisparr Sync shows each check and what to change.",
+            "Nothing was sent to Whisparr. Whisparr Sync setup is not finished. The Import webhook "
+                + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
     }
 

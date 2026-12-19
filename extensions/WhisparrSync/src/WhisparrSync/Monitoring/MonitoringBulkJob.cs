@@ -176,7 +176,12 @@ public static class MonitoringBulkJob
     // The linking work is reported apart from the monitor outcomes, because a monitor that took
     // while linking was passed over is not a refused monitor. Linking runs after every monitor, so
     // a stop while linking is stated on the linking line rather than on the monitor counts.
-    internal static string SummaryOf(MonitorBulkRun run, ReflectOwnedRun? linking = null)
+    // A zero skipped or failed figure is left out, so the line leads with what was done.
+    internal static string SummaryOf(
+        MonitorBulkRun run,
+        WhisparrEntityKind kind,
+        MonitorBulkVerb verb,
+        ReflectOwnedRun? linking = null)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -185,12 +190,43 @@ public static class MonitoringBulkJob
             return "Nothing was selected, so nothing was done.";
         }
 
-        var applied = run.Outcomes.Count(outcome => outcome.Refusal == MonitorRefusalKind.None);
-        var refused = run.Outcomes.Count - applied;
+        var succeeded = run.Outcomes.Count(
+            outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Succeeded);
+        var skipped = run.Outcomes.Count(
+            outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Skipped);
+        var failed = run.Outcomes.Count(
+            outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Failed);
+
+        var noun = (kind, succeeded == 1) switch
+        {
+            (WhisparrEntityKind.Studio, true) => "studio",
+            (WhisparrEntityKind.Studio, false) => "studios",
+            (_, true) => "performer",
+            (_, false) => "performers",
+        };
+        var done = verb switch
+        {
+            MonitorBulkVerb.Monitor => "monitored",
+            MonitorBulkVerb.Unmonitor => "unmonitored",
+            MonitorBulkVerb.SearchAllMonitored => "searched",
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(verb), verb, "This verb has no past tense written down for it."),
+        };
+
+        var counts = string.Create(CultureInfo.InvariantCulture, $"{succeeded} {noun} {done}");
+        if (skipped > 0)
+        {
+            counts += string.Create(CultureInfo.InvariantCulture, $", {skipped} skipped");
+        }
+
+        if (failed > 0)
+        {
+            counts += string.Create(CultureInfo.InvariantCulture, $", {failed} failed");
+        }
+
         var ending = run.Outcome == MonitorBulkOutcomeKind.Cancelled ? ", then stopped" : string.Empty;
 
-        return string.Create(
-                CultureInfo.InvariantCulture, $"{applied} applied, {refused} refused{ending}.")
+        return counts + ending + "."
             + (linking is { } linked
                 ? " " + ReflectOwnedJob.SummaryOf(linked)
                 : string.Empty);

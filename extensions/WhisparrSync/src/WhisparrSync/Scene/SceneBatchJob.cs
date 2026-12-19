@@ -104,7 +104,8 @@ public static class SceneBatchJob
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{run.Applied} applied, {run.AlreadyInThatState} already so, {run.Refused} refused{ending}.");
+            $"{run.Applied} changed, {run.AlreadyInThatState} already done, "
+                + $"{run.Refused} not changed{ending}.");
     }
 
     internal static SceneBatchRun Untaken { get; } =

@@ -107,7 +107,7 @@ public sealed class SyncLibraryPlannerTests
         }
 
         Assert.Contains("Scene 3 of 3", said);
-        Assert.Contains("scenes registered", progress.Summaries[0], StringComparison.Ordinal);
+        Assert.Contains("scenes added", progress.Summaries[0], StringComparison.Ordinal);
     }
 
     // The host removes a completed unit's state only on disposal, so undisposed units leave one
@@ -207,7 +207,7 @@ public sealed class SyncLibraryPlannerTests
         Assert.Empty(progress.DeclaredUnitCounts);
         Assert.Empty(progress.Units);
         Assert.Equal(
-            "No scene in the library carries an identifier this Whisparr names scenes by.",
+            "No video in your library has an ID from the metadata source your Whisparr uses.",
             Assert.Single(progress.Summaries));
     }
 
