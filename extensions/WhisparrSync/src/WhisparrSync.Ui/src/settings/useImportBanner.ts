@@ -10,19 +10,26 @@ import {
   type ImportRetryOutcome,
   type ImportRetryRequest,
 } from "../wire";
+import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 
 export interface ImportBannerRead {
   readonly read: AsyncRead;
   /** Null before any read has answered, so "nothing has answered yet" is not "nothing is wrong". */
   readonly view: ImportBannerView | null;
-  /** Clears what the block lists. A failure is reported by the host. */
+  /** Reads the block again. */
+  readonly reread: () => void;
+  /** Clears what the block lists. */
   readonly dismiss: () => void;
   readonly dismissing: boolean;
-  /** Runs the import again for one listed file. A failure is reported by the host. */
+  /** Whether the last dismiss did not reach Cove. */
+  readonly dismissFailed: boolean;
+  /** Runs the import again for one listed file. */
   readonly retry: (target: ImportRetryRequest) => void;
   /** The file whose import is running again, or null. */
   readonly retrying: ImportRetryRequest | null;
+  /** The file whose last run again did not reach Cove, or null. */
+  readonly retryFailed: string | null;
   /**
    * The file the last run did not take in, and whether it was held rather than refused, or null.
    * A refused file may now be listed on another line.
@@ -48,12 +55,14 @@ export function useImportBanner(): ImportBannerRead {
   const query = useQuery(whisparrSyncGetImportBannerOptions());
   const clearing = useMutation({
     ...whisparrSyncDismissImportBannerMutation(),
+    meta: OWN_FEEDBACK,
     onSuccess: (cleared) => {
       queryClient.setQueryData(whisparrSyncGetImportBannerQueryKey(), cleared);
     },
   });
   const retrying = useMutation({
     ...whisparrSyncRetryImportMutation(),
+    meta: OWN_FEEDBACK,
     onSuccess: (result) => {
       queryClient.setQueryData(whisparrSyncGetImportBannerQueryKey(), result.banner);
     },
@@ -63,14 +72,19 @@ export function useImportBanner(): ImportBannerRead {
     // screen.
     read: asyncReadOf(query),
     view: query.data ?? null,
+    reread: () => {
+      void query.refetch();
+    },
     dismiss: () => {
       if (!clearing.isPending) clearing.mutate({});
     },
     dismissing: clearing.isPending,
+    dismissFailed: clearing.isError,
     retry: (target) => {
       if (!retrying.isPending) retrying.mutate({ body: target });
     },
     retrying: retrying.isPending ? retrying.variables.body : null,
+    retryFailed: retrying.isError ? retrying.variables.body.path : null,
     notTakenAgain: notTakenAgain(retrying.data?.outcome, retrying.variables?.body),
   };
 }

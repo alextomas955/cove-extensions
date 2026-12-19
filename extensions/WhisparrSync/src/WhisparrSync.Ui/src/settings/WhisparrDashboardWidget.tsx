@@ -1,34 +1,48 @@
 /**
  * The dashboard widget: whether Whisparr Sync is set up, what Whisparr's queue holds, and when the
  * last import arrived, with the way to the settings page where each is acted on.
+ *
+ * Drawn as Cove draws its own Home sections: a heading row with the control on the right, and the
+ * rows under it with no card around them.
  */
+import { useId, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, SectionCard } from "@cove-extensions/ui-shared";
+import { Button, LABEL_CLASS, StatusPill, StatusText } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncGetActivityOptions, type WhisparrActivityView } from "../wire";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { StateGlyph } from "../common/ui/StateGlyph";
+import { SETUP_COULD_NOT_BE_READ_ELSEWHERE, SETUP_IS_BEING_CHECKED } from "../common/ui/copy";
 import { describeInstant } from "./relativeTimeLogic";
 import { useNow } from "./useNow";
 import {
-  WIDGET_NO_IMPORT_YET,
+  WIDGET_LAST_IMPORT,
+  WIDGET_NO_IMPORT,
   WIDGET_OPEN_SETTINGS,
-  WIDGET_QUEUE_UNREADABLE,
-  WIDGET_SET_UP,
+  WIDGET_QUEUE,
+  WIDGET_QUEUE_NOT_READ,
+  WIDGET_SETUP,
+  WIDGET_SETUP_NOT_FINISHED,
+  WIDGET_SETUP_READY,
   WIDGET_TITLE,
-  widgetLastImportSentence,
-  widgetQueueSentence,
-  widgetSetupIncomplete,
+  WIDGET_VALUE_PENDING,
+  widgetCheckFailed,
+  widgetQueueValue,
 } from "./settingsCopy";
 
 // The host resolves a settings tab from the `tab` query parameter, which it writes from
 // `detailTab`. The value is the settings tab key the manifest registers.
 const SETTINGS_ROUTE = { page: "settings", detailTab: "whisparr-sync" };
 
+const PENDING = <span className="text-muted">{WIDGET_VALUE_PENDING}</span>;
+const NOT_READ = <span className="text-amber-400">{WIDGET_QUEUE_NOT_READ}</span>;
+
 export function WhisparrDashboardWidget({
   onNavigate,
 }: Readonly<{ onNavigate: (route: typeof SETTINGS_ROUTE) => void }>) {
-  const setupReason = useSetupReadiness(widgetSetupIncomplete);
+  const headingId = useId();
+  const setupReason = useSetupReadiness(widgetCheckFailed);
   // An unread queue is shown only once every setup check passes, so only then is it read again.
   const reconnectPoll = useReconnectPoll<WhisparrActivityView>(
     (state) =>
@@ -41,47 +55,81 @@ export function WhisparrDashboardWidget({
   const now = useNow();
   const view = activity.data;
 
-  let queue: string | null = null;
-  let lastImport: string | null = null;
-  if (view !== undefined) {
-    // An unread queue while the setup is incomplete adds nothing to the setup sentence above it.
-    if (view.queueCount !== null) queue = widgetQueueSentence(view.queueCount);
-    else if (setupReason === null) queue = WIDGET_QUEUE_UNREADABLE;
+  const checking = setupReason === SETUP_IS_BEING_CHECKED;
+  const unread = setupReason === SETUP_COULD_NOT_BE_READ_ELSEWHERE;
+  // An unread setup is not known to be unfinished.
+  const notFinished = setupReason !== null && !checking && !unread;
 
+  let setup: ReactNode = PENDING;
+  if (setupReason === null) {
+    setup = (
+      <StatusPill variant="green" shape="tag" icon={<StateGlyph iconKey="check" />}>
+        {WIDGET_SETUP_READY}
+      </StatusPill>
+    );
+  } else if (unread) {
+    setup = <span className="text-secondary">{WIDGET_QUEUE_NOT_READ}</span>;
+  } else if (notFinished) {
+    setup = (
+      <div className="space-y-1">
+        <StatusPill variant="red" shape="tag" icon={<StateGlyph iconKey="ban" />}>
+          {WIDGET_SETUP_NOT_FINISHED}
+        </StatusPill>
+        <p>
+          <StatusText kind="error">{setupReason}</StatusText>
+        </p>
+      </div>
+    );
+  }
+
+  let queue: ReactNode = PENDING;
+  let lastImport: ReactNode = PENDING;
+  if (view !== undefined) {
+    queue = view.queueCount === null ? NOT_READ : widgetQueueValue(view.queueCount);
     lastImport =
       view.lastImportAtUtc === null
-        ? WIDGET_NO_IMPORT_YET
-        : widgetLastImportSentence(
-            describeInstant(view.lastImportAtUtc, now) ?? view.lastImportAtUtc,
-          );
-  } else if (activity.isError && setupReason === null) {
-    queue = WIDGET_QUEUE_UNREADABLE;
+        ? WIDGET_NO_IMPORT
+        : (describeInstant(view.lastImportAtUtc, now) ?? view.lastImportAtUtc);
+  } else if (activity.isError) {
+    queue = NOT_READ;
+    lastImport = NOT_READ;
   }
 
   return (
-    <SectionCard title={WIDGET_TITLE}>
-      <ul className="mb-4 list-none space-y-2 text-sm text-foreground">
-        {/* StatusText is a smaller size than the list, so the tones are set on the lines. */}
-        {setupReason === null ? (
-          <li className="text-green-400">{WIDGET_SET_UP}</li>
-        ) : (
-          <li className="text-amber-400">{setupReason}</li>
+    <section aria-labelledby={headingId}>
+      {/* Cove's Home section header insets its row by `px-1`. */}
+      <div className="mb-2 flex items-center justify-between gap-4 px-1">
+        <h2 id={headingId} className="text-base font-semibold text-foreground">
+          {WIDGET_TITLE}
+        </h2>
+        <Button
+          variant={notFinished ? "primary" : "ghost"}
+          onClick={() => {
+            onNavigate(SETTINGS_ROUTE);
+          }}
+        >
+          {WIDGET_OPEN_SETTINGS}
+        </Button>
+      </div>
+      <dl className="space-y-2 px-1">
+        <Row label={WIDGET_SETUP}>{setup}</Row>
+        {/* Until the setup is finished the queue and the last import add nothing to the step. */}
+        {notFinished ? null : (
+          <>
+            <Row label={WIDGET_QUEUE}>{queue}</Row>
+            <Row label={WIDGET_LAST_IMPORT}>{lastImport}</Row>
+          </>
         )}
-        {queue === null ? null : (
-          <li className={queue === WIDGET_QUEUE_UNREADABLE ? "text-amber-400" : undefined}>
-            {queue}
-          </li>
-        )}
-        {lastImport === null ? null : <li>{lastImport}</li>}
-      </ul>
-      <Button
-        variant="ghost"
-        onClick={() => {
-          onNavigate(SETTINGS_ROUTE);
-        }}
-      >
-        {WIDGET_OPEN_SETTINGS}
-      </Button>
-    </SectionCard>
+      </dl>
+    </section>
+  );
+}
+
+function Row({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+  return (
+    <div className="flex items-baseline gap-3">
+      <dt className={`w-28 shrink-0 ${LABEL_CLASS}`}>{label}</dt>
+      <dd className="min-w-0 text-sm text-foreground">{children}</dd>
+    </div>
   );
 }

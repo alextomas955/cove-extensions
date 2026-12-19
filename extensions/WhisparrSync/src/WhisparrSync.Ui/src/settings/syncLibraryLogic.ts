@@ -11,7 +11,6 @@ import {
   SYNC_COUNT_AGAIN,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
-  SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_LEFT_TO_SYNC,
@@ -97,9 +96,8 @@ export function syncConfirmation(
 ): string {
   const covers = syncOffersScenes(counts.notYetThere, counts.alreadyThere);
   const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped, source);
-  const monitoring = monitorAlso
-    ? `${SYNC_ALSO_MONITORS_EACH} ${SYNC_MONITORED_MAY_UPGRADE}`
-    : SYNC_NOTHING_MONITORED_OR_DOWNLOADED;
+  // The switch's own helper states that a monitored scene may upgrade, so this does not repeat it.
+  const monitoring = monitorAlso ? SYNC_ALSO_MONITORS_EACH : SYNC_NOTHING_MONITORED_OR_DOWNLOADED;
   return `${covers}${skips}. ${monitoring}`;
 }
 

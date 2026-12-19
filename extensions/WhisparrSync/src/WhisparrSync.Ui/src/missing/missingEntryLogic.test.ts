@@ -4,13 +4,16 @@ import { NO_INSTANCE_CONNECTED } from "../common/ui/copy";
 import type { MissingEntryOffer } from "../wire";
 import { missingEntryChoice } from "./missingEntryLogic";
 
+const choiceOver = (offer: MissingEntryOffer) =>
+  missingEntryChoice(offer, "StashDB", "this studio");
+
 const CONNECTED: MissingEntryOffer = {
   modes: ["trackOnly", "monitorNewReleases", "monitorAllScenes"],
 };
 
 describe("the ways one entity can be added", () => {
   it("names the three modes in its own order, the cheapest first", () => {
-    const choice = missingEntryChoice(CONNECTED);
+    const choice = choiceOver(CONNECTED);
 
     expect(choice.rows.map((row) => row.mode)).toEqual([
       "trackOnly",
@@ -28,7 +31,7 @@ describe("the ways one entity can be added", () => {
   // The order is this module's own, so the cheap option does not move under the cursor when the
   // server answers the same modes in another order.
   it("keeps that order whatever order the offer named the modes in", () => {
-    const choice = missingEntryChoice({
+    const choice = choiceOver({
       ...CONNECTED,
       modes: ["monitorAllScenes", "trackOnly", "monitorNewReleases"],
     });
@@ -41,7 +44,7 @@ describe("the ways one entity can be added", () => {
   });
 
   it("offers no scope choice where the offer named one monitor mode", () => {
-    const choice = missingEntryChoice({ ...CONNECTED, modes: ["trackOnly", "monitorAllScenes"] });
+    const choice = choiceOver({ ...CONNECTED, modes: ["trackOnly", "monitorAllScenes"] });
 
     expect(choice.rows.map((row) => row.mode)).toEqual(["trackOnly", "monitorAllScenes"]);
     expect(choice.rows.map((row) => row.label)).toEqual([
@@ -50,8 +53,16 @@ describe("the ways one entity can be added", () => {
     ]);
   });
 
+  it("says what each row does, with the entity named", () => {
+    expect(choiceOver(CONNECTED).rows.map((row) => row.detail)).toEqual([
+      "Whisparr adds this studio and its scenes. Nothing is monitored or downloaded.",
+      "Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.",
+      "Whisparr monitors the whole back catalogue and downloads each scene when your indexers offer it.",
+    ]);
+  });
+
   it("asks for the back catalogue on one row and on no other", () => {
-    const marking = missingEntryChoice(CONNECTED)
+    const marking = choiceOver(CONNECTED)
       .rows.filter((row) => row.addsTheBackCatalogue)
       .map((row) => row.mode);
 
@@ -59,7 +70,7 @@ describe("the ways one entity can be added", () => {
   });
 
   it("says no instance is connected where the offer names no mode", () => {
-    const choice = missingEntryChoice({ modes: [] });
+    const choice = choiceOver({ modes: [] });
 
     expect(choice.rows).toEqual([]);
     expect(choice.reason).toBe(NO_INSTANCE_CONNECTED);

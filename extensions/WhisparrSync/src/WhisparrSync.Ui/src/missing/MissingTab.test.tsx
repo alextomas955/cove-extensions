@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -17,8 +17,10 @@ import type { MissingPageView, MonitorScope, SetupCheckView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
-vi.mock("@cove/runtime/components", () => ({
-  ConfirmDialog: () => null,
+vi.mock("@cove/runtime/components", async (importOriginal) => ({
+  ConfirmDialog: (await importOriginal<typeof import("@cove/runtime/components")>()).ConfirmDialog,
+  CoverImage: () => null,
+  EntityCardGrid: ({ children }: { children: ReactNode }) => children,
   DetailListPagination: () => null,
   useKeySequence: () => undefined,
   // A tick and a clear. Cove's own range selection is not modelled.
@@ -39,6 +41,11 @@ vi.mock("@cove/runtime/components", () => ({
 
 const { WhisparrMissingTab } = await import("./MissingTab");
 const copy = await import("../common/ui/copy");
+
+/** The line the tab states while Whisparr is still adding the studio's scenes. */
+function stillAdding(listed: string, counted: string): string {
+  return `Whisparr is still adding scenes for this studio. It has ${listed} of about ${counted} so far. This list updates by itself.`;
+}
 
 beforeEach(() => {
   resetHost();
@@ -88,7 +95,7 @@ test("states both figures while Whisparr lists fewer than the source counts", as
     }),
   );
 
-  expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+  expect(await screen.findByText(stillAdding("340", "1,205"))).toBeDefined();
 });
 
 // The server holds the instance's list between page reads. Refresh is the read that asks for it
@@ -110,10 +117,10 @@ test("Refresh reads the instance's list again, and the first read takes the held
     ),
   );
 
-  expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+  expect(await screen.findByText(stillAdding("340", "1,205"))).toBeDefined();
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
-  expect(await screen.findByText(copy.catalogueStillArriving(600, 1205))).toBeDefined();
+  expect(await screen.findByText(stillAdding("600", "1,205"))).toBeDefined();
 });
 
 // After Whisparr comes back, the setup reading and the monitoring read still hold the answers from
@@ -175,16 +182,16 @@ test("reads the list again on its own, from the instance, while Whisparr is stil
       }),
     ),
   );
-  expect(await screen.findByText(copy.catalogueStillArriving(340, 1205))).toBeDefined();
+  expect(await screen.findByText(stillAdding("340", "1,205"))).toBeDefined();
 
   await advance(15_000);
 
-  expect(await screen.findByText(copy.catalogueStillArriving(600, 1205))).toBeDefined();
+  expect(await screen.findByText(stillAdding("600", "1,205"))).toBeDefined();
 });
 
 // Whisparr creates a studio by itself when one of its scenes is added, and never reads in the rest of
 // its list. The count then holds still for as long as the tab is open before the reader asks.
-test("offers to list every scene of a studio Whisparr never read, then follows the list as it grows", async () => {
+test("offers to add the rest of a studio's scenes Whisparr never read, then follows the list as it grows", async () => {
   fakeClock();
   const listing = (instanceCatalogueCount: number) =>
     missingPage({ instanceCatalogueCount, providerCatalogueCount: 1231 });
@@ -207,42 +214,32 @@ test("offers to list every scene of a studio Whisparr never read, then follows t
 
   expect(
     await screen.findByText(
-      "Whisparr lists 2 of about 1,231, because it was never asked for the rest. Listing them monitors and downloads nothing.",
+      "Whisparr has 2 of about 1,231 scenes for this studio. Nothing is monitored or downloaded when you add the rest.",
     ),
   ).toBeDefined();
   await advance(180_000);
 
-  fireEvent.click(screen.getByRole("button", { name: "List every scene" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add without monitoring" }));
 
-  expect(
-    await screen.findByText(
-      "Whisparr is still adding the scenes a source lists for this studio: 2 of about 1,231 so far. This list updates by itself.",
-    ),
-  ).toBeDefined();
+  expect(await screen.findByText(stillAdding("2", "1,231"))).toBeDefined();
   expect(callsTo("POST", "entity/studio/7/missing/track")[0].body).toEqual({ mode: "trackOnly" });
   onRoute("GET", MISSING, listing(600));
   await advance(15_000);
-  expect(
-    await screen.findByText(
-      "Whisparr is still adding the scenes a source lists for this studio: 600 of about 1,231 so far. This list updates by itself.",
-    ),
-  ).toBeDefined();
-  // The list reads itself again, so the sentence offers no Refresh beside the toolbar's own.
-  expect(screen.getAllByRole("button", { name: "Refresh" })).toHaveLength(1);
+  expect(await screen.findByText(stillAdding("600", "1,231"))).toBeDefined();
 });
 
 // One exclusion in Whisparr keeps its list short of the source's count for good, so a count that
 // stops moving is taken as final rather than as scenes still to come.
-test("stops reading once the count stops moving, and says excluded scenes are not listed", async () => {
+test("stops reading once the count stops moving, and says excluded scenes are not added", async () => {
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 1204 }));
-  expect(await screen.findByText(copy.catalogueStillArriving(1204, 1205))).toBeDefined();
+  expect(await screen.findByText(stillAdding("1,204", "1,205"))).toBeDefined();
 
   for (let read = 0; read < 8; read++) await advance(15_000);
 
   expect(
     await screen.findByText(
-      "Whisparr lists 1,204 of about 1,205. Scenes on its Import List Exclusions are not listed.",
+      "Whisparr has 1,204 of about 1,205 scenes. It does not add scenes that are on its Import List Exclusions.",
     ),
   ).toBeDefined();
   const reads = callsTo("GET", MISSING).length;
@@ -257,34 +254,29 @@ test("says only new releases are followed and how to get the older scenes, under
 
   expect(
     await screen.findByText(
-      "Whisparr monitors only new releases for this studio, so it excludes the older scenes a source lists. To get them, select the Whisparr button beside Edit and select Monitor all scenes. Then, in Whisparr, remove those scenes in Settings → Import Lists → Import List Exclusions, and select Refresh & Scan on the studio's page.",
+      "Whisparr monitors only new releases for this studio. The older scenes are on its exclusion list. To get them, select the Whisparr button beside Edit, then select Monitor all scenes. Then remove the scenes in Whisparr's Settings → Import Lists → Import List Exclusions. Then select Refresh & Scan on the studio's page in Whisparr.",
     ),
   ).toBeDefined();
-  expect(screen.queryByText(copy.catalogueStillArriving(0, 3806))).toBeNull();
-  // The toolbar's own. The sentence offers none, since a read answers the same until the scope
-  // changes.
-  expect(screen.getAllByRole("button", { name: "Refresh" })).toHaveLength(1);
+  expect(screen.queryByText(stillAdding("0", "3,806"))).toBeNull();
 });
 
-test("says the source lists no scenes, rather than that every scene is owned, when it counts none", async () => {
+test("says the source has no scenes, rather than that every scene is owned, when it counts none", async () => {
   tabOver(missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 0 }));
 
   expect(
     await screen.findByText(
-      "a source lists no scenes for this studio. Check that this studio has the right ID in Cove.",
+      'a source has no scenes for this studio. Check the ID under "Remote IDs" in its Edit dialog.',
     ),
   ).toBeDefined();
 });
 
-test("says the list could not be read when Whisparr did not answer, rather than that every scene is owned", async () => {
+test("alerts that the list could not be read when Whisparr did not answer, rather than that every scene is owned", async () => {
   tabOver(missingPage({ refusal: "whisparrCatalogueNotRead" }));
 
-  expect(
-    await screen.findByText(
-      "Cove could not read what Whisparr lists for this studio. Try again shortly.",
-    ),
-  ).toBeDefined();
-  expect(screen.queryByText("You own every scene a source lists for this studio.")).toBeNull();
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Cove could not read the scenes Whisparr has for this studio. Select Refresh to try again.",
+  );
+  expect(screen.queryByText("You own every scene a source has for this studio.")).toBeNull();
 });
 
 // Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
@@ -293,7 +285,7 @@ test("says every scene is owned when a studio has nothing missing", async () => 
   tabOver(missingPage({ instanceCatalogueCount: 12, providerCatalogueCount: 12 }));
 
   expect(
-    await screen.findByText("You own every scene a source lists for this studio."),
+    await screen.findByText("You own every scene a source has for this studio."),
   ).toBeDefined();
 });
 
@@ -316,7 +308,7 @@ test("a Refresh that fails keeps the cards on screen and says they are the last 
 
   expect(
     await screen.findByText(
-      "Cove could not check this just now. These are the last values it read.",
+      "Cove could not read this again. These are the last values it read. Select Refresh to try again.",
     ),
   ).toBeDefined();
   expect(screen.getByText(CARD.title)).toBeDefined();
@@ -335,37 +327,42 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
 
   const [pressed, neighbour] = await screen.findAllByRole("article");
   const monitorIn = (card: HTMLElement) =>
-    within(card).getByRole<HTMLButtonElement>("button", { name: /^Monitor / });
-  await user.click(monitorIn(pressed));
+    within(card)
+      .getByRole("button", { name: /^Monitor / })
+      .getAttribute("aria-disabled");
+  await user.click(within(pressed).getByRole("button", { name: /^Monitor / }));
 
-  expect(monitorIn(pressed).disabled).toBe(true);
+  expect(monitorIn(pressed)).toBe("true");
   expect(within(pressed).getByText("Working")).toBeDefined();
   expect(within(pressed).queryByText("Monitored")).toBeNull();
-  expect(monitorIn(neighbour).disabled).toBe(false);
+  expect(monitorIn(neighbour)).toBeNull();
 
   answer.resolve(await jsonResponse({ state: "notAdded", refusal: "instanceRefused" }));
 
   expect(
     await within(pressed).findByText(
-      "Whisparr refused this. Nothing was changed. The reason is in Whisparr's System → Log Files.",
+      "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.",
     ),
   ).toBeDefined();
   expect(within(pressed).queryByText("Monitored")).toBeNull();
-  expect(monitorIn(pressed).disabled).toBe(false);
+  expect(monitorIn(pressed)).toBeNull();
 });
+
+async function monitorTheSelection(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+  await user.click(screen.getByRole("button", { name: "Monitor" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Monitor" }));
+}
 
 test("a run that was not started says why and keeps the ticks", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: null, refusal: "providerUnreachable" });
 
-  await user.click(await screen.findByRole("button", { name: "Select scene" }));
-  await user.click(screen.getByRole("button", { name: "Monitor" }));
+  await monitorTheSelection(user);
 
   expect(
-    await screen.findByText(
-      "Cove could not reach a source to check what is missing. Try again shortly.",
-    ),
+    await screen.findByText("Cove could not reach a source. Select Refresh to try again."),
   ).toBeDefined();
   expect(screen.getByText("1 selected")).toBeDefined();
 });
@@ -387,10 +384,13 @@ test("a run that left scenes unchanged says how many once it has ended", async (
     entitiesPassedOver: 0,
   });
 
-  await user.click(await screen.findByRole("button", { name: "Select scene" }));
-  await user.click(screen.getByRole("button", { name: "Monitor" }));
+  await monitorTheSelection(user);
 
-  expect(await screen.findByText("2 of 3 scenes were not changed.")).toBeDefined();
+  await waitFor(() => {
+    expect(sentences()).toContain(
+      "2 of 3 scenes failed. The reason is in Settings → Operations → Jobs.",
+    );
+  });
 });
 
 test("a page read without the exclusions shows its cards and warns they may include excluded scenes", async () => {
@@ -407,7 +407,7 @@ test("a page read without the exclusions shows its cards and warns they may incl
   expect(await screen.findByText(CARD.title)).toBeDefined();
   expect(
     screen.getByText(
-      "Cove could not read what you excluded in Whisparr, so this list may include scenes you excluded. Try again shortly.",
+      "Cove could not read Whisparr's exclusion list. This list can include scenes you excluded. Select Refresh to try again.",
     ),
   ).toBeDefined();
 });
@@ -433,7 +433,8 @@ test("a refused add names the page's source, and opening the panel again clears 
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", { outcome: "noIdentifier" });
-  const refusal = "Cove has no ID from StashDB for this studio. Identify it in Cove first.";
+  const refusal =
+    'Cove has no StashDB ID for this studio. Add it under "Remote IDs" in its Edit dialog.';
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
@@ -442,12 +443,23 @@ test("a refused add names the page's source, and opening the panel again clears 
   onRoute("GET", "entity/studio/7/missing/entry", () => jsonResponse(null, 500));
   await user.click(screen.getByRole("button", { name: "Add to Whisparr…" }));
 
-  expect(
-    await within(await screen.findByRole("menu")).findByText(
-      "Cove could not load the ways to add this. Try again.",
-    ),
-  ).toBeDefined();
+  expect(await screen.findByText("Cove could not read the add options. Try again.")).toBeDefined();
   expect(screen.queryByText(refusal)).toBeNull();
+});
+
+test("while the add options are read, Add to Whisparr… cannot be pressed again and says why", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "entity/studio/7/missing/entry", () => new Promise<Response>(() => undefined));
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+
+  const reading = await screen.findByRole("button", {
+    name: "Add to Whisparr…. Cove is waiting for Whisparr.",
+  });
+  expect(reading.getAttribute("aria-disabled")).toBe("true");
+  await user.click(reading);
+  expect(callsTo("GET", "entity/studio/7/missing/entry")).toHaveLength(1);
 });
 
 test("a page that names no studio, performer or tag says so", () => {
@@ -455,7 +467,9 @@ test("a page that names no studio, performer or tag says so", () => {
   render(withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(SETUP_READY)));
 
   expect(
-    screen.getByText("Cove could not tell which studio, performer or tag this page is for."),
+    screen.getByText(
+      "Cove could not tell which studio or performer this page is for. Reload the page.",
+    ),
   ).toBeDefined();
 });
 
@@ -472,6 +486,13 @@ test("a search that matches nothing offers Clear search, which reads the list wi
   await userEvent.setup().click(await screen.findByRole("button", { name: "Clear search" }));
 
   expect(await screen.findByText(CARD.title)).toBeDefined();
+});
+
+test("a search and a facet that together match nothing offer to clear either", async () => {
+  tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=nothing&wsmFilters=year%3A2024");
+
+  expect(await screen.findByRole("button", { name: "Clear filters" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Clear search" })).toBeDefined();
 });
 
 test("an address past the end of the list opens the last page", async () => {
@@ -519,13 +540,13 @@ test("with nothing connected the tab says so once, in place of the cards and the
     setupFailing({ kind: "connection", subject: null, reason: "notConfigured", agreement: null }),
   );
 
-  await screen.findByText(
-    (_content, element) =>
-      element?.tagName === "P" &&
-      element.textContent ===
-        "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
-  );
-  expect(screen.queryByRole("note")).toBeNull();
+  // The toolbar draws until the page answers that nothing is connected.
+  await waitFor(() => {
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+  expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([
+    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
+  ]);
   expect(
     screen.getAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
   ).toHaveLength(1);
@@ -552,15 +573,15 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
   );
 
   const reason =
-    "Whisparr Sync setup is not finished. The Root folder check failed. Fix it in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. The Root folder check failed. Finish it in Settings → Extensions → Whisparr Sync.";
   expect((await screen.findByRole("note")).textContent).toBe(reason);
-  const monitor = await screen.findByRole<HTMLButtonElement>("button", {
+  const monitor = await screen.findByRole("button", {
     name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,
   });
-  expect(monitor.disabled).toBe(true);
+  expect(monitor.getAttribute("aria-disabled")).toBe("true");
   expect(
-    screen.getByRole<HTMLButtonElement>("button", {
-      name: `${copy.MISSING_MONITOR_ALL} ${reason}`,
-    }).disabled,
-  ).toBe(true);
+    screen
+      .getByRole("button", { name: `${copy.MISSING_MONITOR_ALL}. ${reason}` })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
 });

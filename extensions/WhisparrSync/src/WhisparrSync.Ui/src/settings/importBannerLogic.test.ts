@@ -46,19 +46,19 @@ describe("the files the catch-up passed over", () => {
     const line = passedOverLine(passedOver(3, "2026-08-31T08:30:00Z"), NOW_MS);
 
     expect(line).not.toBeNull();
-    expect(line).toContain("3 files");
+    expect(line).toContain("3 earlier files");
     expect(line).toContain(minutesAgo(30));
   });
 
   it("agrees with the count for one file", () => {
     const line = passedOverLine(passedOver(1, null), NOW_MS) ?? "";
 
-    expect(line).toContain("1 file ");
-    expect(line).not.toContain("1 files");
+    expect(line).toContain("1 earlier file ");
+    expect(line).not.toContain("1 earlier files");
   });
 
   it("says the catch-up will not return to them, because the mark never does", () => {
-    expect(passedOverLine(passedOver(2, null), NOW_MS)).toContain("will not try them again");
+    expect(passedOverLine(passedOver(2, null), NOW_MS)).toContain("does not try them again");
   });
 
   it("leaves out the age when none was recorded", () => {
@@ -85,24 +85,18 @@ describe("the order the roots read in", () => {
 });
 
 describe("how a root's line is headed", () => {
-  it("names the root and the stored count", () => {
+  it("names the root, and leaves the count to the figure beside it", () => {
     const heading = headingFor(lineFor("/whisparr-media", 12, 3));
 
     expect(heading).toContain("/whisparr-media");
-    expect(heading).toContain("12");
+    expect(heading).not.toContain("12");
   });
 
-  it("reads as a sentence for the line no root was reported for", () => {
+  it("names the absence of a root for the line no root was reported for", () => {
     const heading = headingFor(lineFor(NO_REPORTED_ROOT, 4, 1));
 
     expect(heading.trim(), "the blank key reached the reader as itself").not.toBe("");
-    expect(heading).toContain("4");
     // A blank key rendered as itself would leave a double space in the heading.
     expect(heading).not.toContain("  ");
-  });
-
-  it("agrees with the count for one file", () => {
-    expect(headingFor(lineFor("/whisparr-media", 1, 1))).toContain("1 file ");
-    expect(headingFor(lineFor(NO_REPORTED_ROOT, 1, 1))).toContain("1 file ");
   });
 });

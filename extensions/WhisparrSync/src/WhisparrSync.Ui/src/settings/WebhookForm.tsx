@@ -9,9 +9,13 @@
  * honours only its scheme, host, port and path prefix.
  */
 import { useId, useState } from "react";
-import { Field, Spinner, StatusText, TextInput } from "@cove-extensions/ui-shared";
+import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../common/ui/DisabledControl";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { PlaceSentence } from "../common/ui/PlaceSentence";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
+import { DISCLOSURE_SUMMARY_CLASS } from "../common/ui/textRoles";
 import {
   CALLBACK_ADDRESS_IS_LOCAL,
   NOTHING_TO_REGISTER,
@@ -30,6 +34,7 @@ import {
   webhookRefusedSentence,
   WEBHOOK_REGISTRATION_FAILED,
   WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
+  WEBHOOK_SECRET_MASK,
 } from "./settingsCopy";
 import type { CopyResult, CopyTarget, UseRegistration } from "./useRegistration";
 import { callbackAddressIsLocal, registerRefusal } from "./registrationLogic";
@@ -38,12 +43,15 @@ export function WebhookForm({
   registration,
   connectionReason,
   collapsed,
+  whisparrBase,
 }: Readonly<{
   registration: UseRegistration;
   /** Why nothing can be registered while the connection check fails, or null once it passed. */
   connectionReason: string | null;
   /** Folds the address and the by-hand details under a disclosure, leaving Register in view. */
   collapsed: boolean;
+  /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
+  whisparrBase: string;
 }>) {
   const { view, address, registering, registerFailed } = registration;
   const refusal = view?.refusal ?? null;
@@ -55,26 +63,27 @@ export function WebhookForm({
   const localNoteId = useId();
   const reason = registerRefusal({ connectionReason, registering, address });
 
-  // A disabled button cannot take focus, so its off-screen reason never reaches a keyboard reader.
-  // The visible copy is hidden from the accessibility tree, where the control's name carries it.
-  // While the registration runs, the control's name and the spinner already say so.
+  let registerAnswer: string | null = null;
+  if (registerFailed) registerAnswer = WEBHOOK_REGISTRATION_FAILED;
+  else if (refusal !== null) registerAnswer = webhookRefusedSentence(refusal);
+
+  // Directly above the control it warns about.
+  const lockOutNote =
+    view !== null && !view.registrationIsSafe ? (
+      <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />
+    ) : null;
+
   const registerControl = (
-    <>
-      <DisabledControl
-        name={
-          registering ? WEBHOOK_REGISTERING : collapsed ? WEBHOOK_REGISTER : WEBHOOK_REGISTER_AGAIN
-        }
-        variant={collapsed ? "primary" : "ghost"}
-        reason={reason}
-        onClick={registration.register}
-      />
-      {registering ? <Spinner /> : null}
-      {reason === null || registering ? null : (
-        <span aria-hidden="true">
-          <StatusText kind="muted">{reason}</StatusText>
-        </span>
-      )}
-    </>
+    <DisabledControl
+      name={
+        registering ? WEBHOOK_REGISTERING : collapsed ? WEBHOOK_REGISTER : WEBHOOK_REGISTER_AGAIN
+      }
+      variant={collapsed ? "primary" : "ghost"}
+      reason={reason}
+      busy={registering}
+      showReason
+      onClick={registration.register}
+    />
   );
 
   const details = (
@@ -82,40 +91,49 @@ export function WebhookForm({
       <div className="space-y-1">
         <Field label={WEBHOOK_ADDRESS} helper={local ? undefined : WEBHOOK_ADDRESS_HELPER}>
           {(id, describedBy) => (
-            <TextInput
-              id={id}
-              describedBy={local ? localNoteId : describedBy}
-              value={address}
-              onChange={registration.editAddress}
-              mono
-            />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <TextInput
+                  id={id}
+                  describedBy={local ? localNoteId : describedBy}
+                  value={address}
+                  onChange={registration.editAddress}
+                  mono
+                />
+              </div>
+              <DisabledControl
+                name={WEBHOOK_COPY}
+                variant="ghost"
+                reason={address.trim() === "" ? NOTHING_TO_REGISTER : null}
+                showReason
+                onClick={registration.copy}
+              />
+              <CopyOutcome result={registration.copyResult} target="url" />
+            </div>
           )}
         </Field>
         {local ? (
-          <div role="note" id={localNoteId}>
-            <StatusText kind="warning">{CALLBACK_ADDRESS_IS_LOCAL}</StatusText>
+          <div id={localNoteId}>
+            <RefusalNotice reason={CALLBACK_ADDRESS_IS_LOCAL} />
           </div>
         ) : null}
       </div>
-      <div
-        className="flex flex-wrap items-center gap-3"
-        aria-busy={collapsed ? undefined : registering}
-      >
-        <DisabledControl
-          name={WEBHOOK_COPY}
-          variant="ghost"
-          reason={address.trim() === "" ? NOTHING_TO_REGISTER : null}
-          onClick={registration.copy}
-        />
-        <CopyOutcome result={registration.copyResult} target="url" />
-        {collapsed ? null : registerControl}
-      </div>
+      {collapsed ? null : (
+        <div className="space-y-2">
+          {lockOutNote}
+          <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
+            {registerControl}
+          </div>
+        </div>
+      )}
       {view === null ? null : (
         <div className="space-y-1">
-          <StatusText kind="muted">{WEBHOOK_BY_HAND}</StatusText>
+          <p className={HELPER_CLASS}>
+            <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} />
+          </p>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-sm text-primary">{view.secretHeader}</span>
-            <span className="break-all font-mono text-sm text-primary">{view.secret}</span>
+            <span className={VALUE_MONO_CLASS}>{view.secretHeader}</span>
+            <span className={VALUE_MONO_CLASS}>{WEBHOOK_SECRET_MASK}</span>
             <DisabledControl
               name={WEBHOOK_COPY_SECRET}
               variant="ghost"
@@ -131,30 +149,18 @@ export function WebhookForm({
 
   return (
     <div className="space-y-3">
-      {view !== null && !view.registrationIsSafe ? (
-        <div role="note">
-          <StatusText kind="warning">{REGISTRATION_WOULD_LOCK_COVE_DOWN}</StatusText>
-        </div>
-      ) : null}
-
       {collapsed ? (
-        <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
-          {registerControl}
+        <div className="space-y-2">
+          {lockOutNote}
+          <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
+            {registerControl}
+          </div>
         </div>
       ) : (
         details
       )}
 
-      {registerFailed ? (
-        <div>
-          <StatusText kind="error">{WEBHOOK_REGISTRATION_FAILED}</StatusText>
-        </div>
-      ) : null}
-      {refusal === null ? null : (
-        <div>
-          <StatusText kind="error">{webhookRefusedSentence(refusal)}</StatusText>
-        </div>
-      )}
+      <OutcomeLine kind="error" sentence={registerAnswer} />
 
       {collapsed ? (
         <details
@@ -163,7 +169,7 @@ export function WebhookForm({
             setOpened(event.currentTarget.open);
           }}
         >
-          <summary className="cursor-pointer text-sm text-accent">{WEBHOOK_MORE}</summary>
+          <summary className={DISCLOSURE_SUMMARY_CLASS}>{WEBHOOK_MORE}</summary>
           <div className="mt-3">{details}</div>
         </details>
       ) : null}
@@ -172,13 +178,14 @@ export function WebhookForm({
 }
 
 function CopyOutcome({ result, target }: Readonly<{ result: CopyResult; target: CopyTarget }>) {
-  if (result.status === "idle" || result.target !== target) return null;
-  if (result.status === "copied") {
-    return <StatusText kind="success">{WEBHOOK_ADDRESS_COPIED}</StatusText>;
+  let sentence: string | null = null;
+  if (result.status !== "idle" && result.target === target) {
+    if (result.status === "copied") sentence = WEBHOOK_ADDRESS_COPIED;
+    else
+      sentence =
+        target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED;
   }
   return (
-    <StatusText kind="error">
-      {target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED}
-    </StatusText>
+    <OutcomeLine kind={result.status === "copied" ? "success" : "error"} sentence={sentence} />
   );
 }

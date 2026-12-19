@@ -12,9 +12,9 @@ import {
   FOLDER_AGREEMENT_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
+import { SETTINGS_PAGE_PATH, SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
 import { monitorStudio, pressReflectOwned } from "../../lib/reflect-owned-steps.mjs";
-import { checkSetupAgain, followJob, monitoredMenu, visit } from "../../lib/steps.mjs";
+import { followJob, monitoredMenu, visit } from "../../lib/steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -91,7 +91,8 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   };
 
   await test.step("a root no library path agrees with fails the setup check", async () => {
-    expect((await checkSetupAgain(page, baseUrl)).items).toContainEqual(
+    // The webhook is not registered yet, so the page is at that step and offers no Check again.
+    expect((await api.post(SETUP_CHECK_ROUTE, {})).json.items).toContainEqual(
       expect.objectContaining({
         kind: "rootFolders",
         state: "failed",

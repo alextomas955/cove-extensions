@@ -5,27 +5,23 @@ import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   callerMayNotReach,
+  COULD_NOT_REACH_WHISPARR,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
-  MONITOR_IN_WHISPARR,
-  MONITORING_COULD_NOT_BE_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_INSTANCE_CONNECTED,
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
   RUN_STARTED,
-  SCENE_ADD,
-  SCENE_COULD_NOT_REACH_WHISPARR,
-  SCENE_EXCLUDE,
+  SCENE_FILE_NOT_IN_WHISPARR_MONITORED,
+  SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED,
   SCENE_IS_ALREADY_IN_WHISPARR,
   SCENE_IS_ON_THE_EXCLUSION_LIST,
-  SCENE_MONITOR_NEEDS_AN_ENTRY,
-  SCENE_REMOVE_EXCLUSION,
-  SCENE_SEARCH,
+  SCENE_NEEDS_AN_ENTRY,
   SCENE_SEARCH_IS_WITH_WHISPARR,
-  SCENE_SEARCH_NEEDS_AN_ENTRY,
-  UNMONITOR_IN_WHISPARR,
+  statusNotRead,
+  VERB_LABEL,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import {
@@ -38,13 +34,16 @@ import {
 
 // The views built here name no source, so a missing link names none either.
 const NO_LINK_FROM_AN_UNNAMED_SOURCE =
-  "Cove has no ID for this scene from the source your Whisparr uses. Identify it in Cove.";
+  'Cove has no ID for this scene from the metadata source Whisparr uses. Add it under "Remote IDs" on the video\'s Edit tab.';
+
+const SCENE_NOT_READ = statusNotRead("scene");
 
 const EVERY_STATE = Object.keys(STATE_VOCABULARY) as WhisparrEntityState[];
 
 function input(
   state: WhisparrEntityState,
   over: Partial<Omit<SceneControlInput, "view">> = {},
+  coveFileNotInWhisparr = false,
 ): SceneControlInput {
   return {
     view: {
@@ -54,7 +53,7 @@ function input(
       cutoffName: null,
       profileReadDidNotComplete: false,
       source: null,
-      coveFileNotInWhisparr: false,
+      coveFileNotInWhisparr,
       state,
     },
     acting: false,
@@ -84,26 +83,27 @@ describe("a scene the instance does not hold", () => {
   it("offers the add control with the accent fill and nothing to hear", () => {
     expect(deriveSceneControls(input("notAdded")).controls[0]).toEqual({
       key: "add",
-      label: SCENE_ADD,
+      label: VERB_LABEL.add,
       variant: "primary",
       reason: null,
       verb: "add",
     });
   });
 
-  it("stops monitor and search, each in its own words, and leaves exclude open", () => {
-    expect(reasons("notAdded")).toEqual([
-      null,
-      SCENE_MONITOR_NEEDS_AN_ENTRY,
-      SCENE_SEARCH_NEEDS_AN_ENTRY,
-      null,
-    ]);
+  it("stops monitor and search and leaves exclude open", () => {
+    expect(reasons("notAdded")).toEqual([null, SCENE_NEEDS_AN_ENTRY, SCENE_NEEDS_AN_ENTRY, null]);
     expect(labels("notAdded")).toEqual([
-      SCENE_ADD,
-      MONITOR_IN_WHISPARR,
-      SCENE_SEARCH,
-      SCENE_EXCLUDE,
+      VERB_LABEL.add,
+      VERB_LABEL.monitor,
+      VERB_LABEL.search,
+      VERB_LABEL.exclude,
     ]);
+  });
+
+  it("states the reason it stops two controls for once, over the two", () => {
+    const controls = deriveSceneControls(input("notAdded"));
+    expect(controls.sharedReason).toBe(SCENE_NEEDS_AN_ENTRY);
+    expect(controls.affectedControls).toBe(2);
   });
 });
 
@@ -121,10 +121,10 @@ describe("a scene the instance monitors", () => {
 
   it("names the unmonitoring half and leaves search and exclude open", () => {
     expect(labels("monitored")).toEqual([
-      SCENE_ADD,
-      UNMONITOR_IN_WHISPARR,
-      SCENE_SEARCH,
-      SCENE_EXCLUDE,
+      VERB_LABEL.add,
+      VERB_LABEL.unmonitor,
+      VERB_LABEL.search,
+      VERB_LABEL.exclude,
     ]);
     expect(reasons("monitored")).toEqual([SCENE_IS_ALREADY_IN_WHISPARR, null, null, null]);
     expect(verbs("monitored")).toEqual(["add", "unmonitor", "search", "exclude"]);
@@ -132,14 +132,15 @@ describe("a scene the instance monitors", () => {
 });
 
 describe("a scene on the instance's exclusion list", () => {
-  it("becomes the removing half, with the accent fill, and stops the other three", () => {
+  it("becomes the removing half, with no accent fill, and stops the other three", () => {
     expect(deriveSceneControls(input("excluded")).controls[3]).toEqual({
       key: "exclude",
-      label: SCENE_REMOVE_EXCLUSION,
-      variant: "primary",
+      label: VERB_LABEL.removeExclusion,
+      variant: "ghost",
       reason: null,
       verb: "removeExclusion",
     });
+    expect(primaries("excluded")).toEqual([]);
     expect(reasons("excluded")).toEqual([
       SCENE_IS_ON_THE_EXCLUSION_LIST,
       SCENE_IS_ON_THE_EXCLUSION_LIST,
@@ -148,26 +149,32 @@ describe("a scene on the instance's exclusion list", () => {
     ]);
   });
 
+  it("states the reason it stops three controls for once, over the three", () => {
+    const controls = deriveSceneControls(input("excluded"));
+    expect(controls.sharedReason).toBe(SCENE_IS_ON_THE_EXCLUSION_LIST);
+    expect(controls.affectedControls).toBe(3);
+  });
+
   it("never shows both labels of the one exclusion control", () => {
-    expect(labels("excluded")).not.toContain(SCENE_EXCLUDE);
-    expect(labels("monitored")).not.toContain(SCENE_REMOVE_EXCLUSION);
+    expect(labels("excluded")).not.toContain(VERB_LABEL.exclude);
+    expect(labels("monitored")).not.toContain(VERB_LABEL.removeExclusion);
   });
 });
 
 describe("a scene whose state was not established", () => {
   it("stops all four, each carrying a reason of its own, and fills none", () => {
     expect(reasons("statusUnknown")).toEqual([
-      MONITORING_COULD_NOT_BE_READ,
-      MONITORING_COULD_NOT_BE_READ,
-      MONITORING_COULD_NOT_BE_READ,
-      MONITORING_COULD_NOT_BE_READ,
+      SCENE_NOT_READ,
+      SCENE_NOT_READ,
+      SCENE_NOT_READ,
+      SCENE_NOT_READ,
     ]);
     expect(primaries("statusUnknown")).toEqual([]);
   });
 
   it("states that reason once, over all four, where a reader sees it without hovering", () => {
     const controls = deriveSceneControls(input("statusUnknown"));
-    expect(controls.sharedReason).toBe(MONITORING_COULD_NOT_BE_READ);
+    expect(controls.sharedReason).toBe(SCENE_NOT_READ);
     expect(controls.affectedControls).toBe(4);
   });
 });
@@ -200,7 +207,7 @@ describe("a refusal is stated in one place", () => {
       const controls = deriveSceneControls(input("notAdded", { actionRefusal: kind }));
 
       expect(controls.statusLine).toEqual({ sentence, failed: true });
-      expect(controls.sharedReason).toBeNull();
+      expect(controls.sharedReason).toBe(SCENE_NEEDS_AN_ENTRY);
       expect(reasons("notAdded", { actionRefusal: kind })).toEqual(reasons("notAdded"));
     },
   );
@@ -276,7 +283,7 @@ describe("the control set covers the vocabulary and fills at most one control", 
       const { controls } = deriveSceneControls(input(state));
       expect(
         controls.some(
-          (control) => control.variant === "primary" && control.label === SCENE_EXCLUDE,
+          (control) => control.variant === "primary" && control.label === VERB_LABEL.exclude,
         ),
         state,
       ).toBe(false);
@@ -296,7 +303,7 @@ describe("the control set covers the vocabulary and fills at most one control", 
 describe("what a read's own refusal states", () => {
   it("states the read sentence for a refusal a read can answer, over all four surfaces", () => {
     expect(sceneReadRefusal("didNotReachWhisparr", null)).toEqual({
-      sentence: SCENE_COULD_NOT_REACH_WHISPARR,
+      sentence: COULD_NOT_REACH_WHISPARR,
       affectedControls: 4,
     });
   });
@@ -380,12 +387,40 @@ describe("the Link my file control", () => {
     ["a press that never arrived", { failed: true }, ACTION_DID_NOT_REACH_WHISPARR, true],
     ["a refused press", { refusal: "noInstanceConnected" }, NO_INSTANCE_CONNECTED, true],
     ["a run still going", { run: { state: "running" } }, RUN_STARTED, false],
-    ["a run that finished", { run: { state: "completed" } }, RUN_FINISHED, false],
+    [
+      "a run that finished with no summary",
+      { run: { state: "completed", summary: null } },
+      RUN_FINISHED,
+      false,
+    ],
+    [
+      "a run that finished with its summary",
+      { run: { state: "completed", summary: "1 linked." } },
+      "1 linked.",
+      false,
+    ],
     ["a run that stopped", { run: { state: "stopped" } }, RUN_DID_NOT_FINISH, true],
   ])("states %s beneath it", (_named, over, sentence, failed) => {
     expect(deriveFileLink(linking(over)).statusLine).toEqual(
       sentence === null ? null : { sentence, failed },
     );
+  });
+
+  it.each([
+    ["monitored", SCENE_FILE_NOT_IN_WHISPARR_MONITORED],
+    ["unmonitored", SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED],
+  ] as const)("warns of the file on a %s scene in that state's words", (state, sentence) => {
+    expect(deriveFileLink(linking({ view: input(state, {}, true).view })).warning).toBe(sentence);
+  });
+
+  it("leaves the four controls unfilled while it is offered", () => {
+    for (const state of EVERY_STATE) {
+      const controls = deriveSceneControls(input(state, {}, true)).controls;
+      expect(
+        controls.filter((control) => control.variant === "primary"),
+        state,
+      ).toEqual([]);
+    }
   });
 
   it("cannot be pressed again while its run is going", () => {

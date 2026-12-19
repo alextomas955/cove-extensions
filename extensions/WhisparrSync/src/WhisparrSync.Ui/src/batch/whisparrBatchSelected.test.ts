@@ -2,7 +2,7 @@
 // A DOM is needed because the overlay is mounted imperatively into the document rather than
 // returned as a value.
 import { test, expect, vi, afterEach, beforeEach } from "vitest";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, type HostCall, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
@@ -55,22 +55,25 @@ function tooMany(code: string, max?: number): Promise<Response> {
 const { sceneBatchSelected } = await import("./whisparrBatchSelected");
 const {
   batchSearchIsOverTheBoundSentence,
-  BULK_CANCEL,
   BULK_CLOSE,
   bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
-  MENU_ADD,
-  MENU_EXCLUDE,
-  MENU_MONITOR,
-  MENU_REMOVE_EXCLUSION,
-  MENU_UNMONITOR,
-  SCENE_SEARCH,
-  selectionMenuHeader,
   SETUP_INCOMPLETE_REFUSED,
 } = await import("../common/ui/copy");
 
+// The rows' names, copied from the copy table.
+const ADD = "Add";
+const SEARCH = "Search";
+
 function labels(): string[] {
-  return screen.getAllByRole("menuitem").map((item) => item.textContent);
+  return screen
+    .getAllByRole("menuitem")
+    .map((item) => item.getAttribute("aria-label") ?? item.textContent);
+}
+
+// The panel the menu sits in, which also holds the sentence it states.
+function panelText(): string {
+  return screen.getByRole("menu").parentElement?.textContent ?? "";
 }
 
 async function press(label: string): Promise<void> {
@@ -94,7 +97,10 @@ async function open(
   });
 
   if (started === undefined) throw new Error("the handler never started");
-  await screen.findByRole("menu");
+  // The panel opens at once, and its rows or its reason arrive with the setup read.
+  await waitFor(() => {
+    expect(screen.queryByText("Cove is checking the Whisparr Sync setup.")).toBeNull();
+  });
   return { running: started };
 }
 
@@ -102,10 +108,10 @@ async function refusedWith(reply: () => Promise<Response>): Promise<string> {
   onRoute("POST", BATCH, reply);
 
   const { running } = await open("video", [1, 2]);
-  await press(SCENE_SEARCH);
-  await answerDialog(SCENE_SEARCH);
+  await press(SEARCH);
+  await answerDialog(SEARCH);
   await screen.findByRole("menuitem", { name: BULK_CLOSE });
-  const stated = screen.getByRole("menu").textContent;
+  const stated = panelText();
   await press(BULK_CLOSE);
   await expect(running).resolves.toEqual({ cancelled: true });
 
@@ -142,28 +148,52 @@ test("an empty selection answers cancelled and opens nothing", async () => {
   expect(batchPosts()).toEqual([]);
 });
 
-test("offers the six rows in their fixed order, headed by the count", async () => {
+test("offers the six rows in their fixed order and three groups, named with the count", async () => {
   const { running } = await open("video", [1, 2]);
 
   expect(labels()).toEqual([
-    MENU_ADD,
-    MENU_MONITOR,
-    MENU_UNMONITOR,
-    SCENE_SEARCH,
-    MENU_EXCLUDE,
-    MENU_REMOVE_EXCLUSION,
-    BULK_CANCEL,
+    "Add",
+    "Monitor",
+    "Unmonitor",
+    "Search",
+    "Exclude",
+    "Remove exclusion",
   ]);
-  expect(screen.getByRole("menu", { name: selectionMenuHeader(2) })).toBeDefined();
+  const menu = screen.getByRole("menu", { name: "Whisparr, 2 selected" });
+  expect(
+    within(menu)
+      .getAllByRole("separator")
+      .map((separator) => separator.nextElementSibling?.textContent),
+  ).toEqual(["Search", "Exclude"]);
   expect(screen.queryAllByRole("paragraph")).toHaveLength(0);
 
-  await press(BULK_CANCEL);
+  await userEvent.keyboard("{Escape}");
+  await running;
+});
+
+test("Add and Monitor each say what they leave alone", async () => {
+  const { running } = await open("video", [1, 2]);
+
+  expect(
+    screen.getByRole("menuitem", {
+      name: "Add",
+      description: "Nothing is monitored or downloaded.",
+    }),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("menuitem", {
+      name: "Monitor",
+      description: "Only scenes that are in Whisparr are monitored.",
+    }),
+  ).toBeDefined();
+
+  await userEvent.keyboard("{Escape}");
   await running;
 });
 
 test("leaving without choosing answers cancelled and sends nothing", async () => {
   const { running } = await open("video", [1, 2]);
-  await press(BULK_CANCEL);
+  await userEvent.keyboard("{Escape}");
 
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(batchPosts()).toEqual([]);
@@ -171,7 +201,7 @@ test("leaving without choosing answers cancelled and sends nothing", async () =>
 
 test("a chosen row posts once, in the spelling the route binds", async () => {
   const { running } = await open("video", [7, 8]);
-  await press(MENU_ADD);
+  await press(ADD);
 
   await expect(running).resolves.toEqual({});
   expect(batchPosts().map((call) => call.body)).toEqual([
@@ -193,16 +223,22 @@ test("Remove exclusion is the undo, so it posts on the first press with no confi
 
 test.each([
   {
-    label: "Search now",
+    label: "Monitor",
+    verb: "monitor",
+    states:
+      "This covers 2 scenes. Whisparr monitors each one it has and downloads it when your indexers offer it.",
+  },
+  {
+    label: "Search",
     verb: "search",
     states:
-      "This covers 2 scenes. Whisparr searches for each selected scene it monitors and downloads what it finds. That uses indexer traffic and disk.",
+      "This covers 2 scenes. Whisparr searches for each selected scene that it monitors and downloads what it finds. That uses indexer traffic and disk.",
   },
   {
     label: "Exclude",
     verb: "exclude",
     states:
-      "This covers 2 scenes. Whisparr will not add an excluded scene again, even for a studio or performer it monitors. To undo it, select the scenes again and choose Remove exclusion.",
+      "This covers 2 scenes. Whisparr does not add an excluded scene again, even for a monitored studio or performer. To undo this, select the scenes and select Remove exclusion.",
   },
 ])("$label is confirmed with what it does before it posts", async ({ label, verb, states }) => {
   const declined = await open("video", [7, 8]);
@@ -298,10 +334,12 @@ test("a failed setup check is stated over the selection, offers no row and posts
 
   const { running } = await open("video", [1, 2]);
 
-  expect(screen.getByRole("menu").textContent).toContain(
-    "Whisparr Sync setup is not finished. The Import webhook check failed. Fix it in Settings → Extensions → Whisparr Sync.",
-  );
+  const sentence =
+    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish it in Settings → Extensions → Whisparr Sync.";
+  expect(panelText()).toContain(sentence);
   expect(labels()).toEqual([BULK_CLOSE]);
+  // The row that takes focus carries the reason, so a screen reader hears why there is no choice.
+  expect(screen.getByRole("menuitem", { name: BULK_CLOSE, description: sentence })).toBeTruthy();
   await press(BULK_CLOSE);
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(batchPosts()).toEqual([]);
@@ -315,7 +353,8 @@ test("a run the route refuses for an incomplete setup states this product's own 
           type: "urn:cove:extension:error:SETUP_INCOMPLETE",
           title: "Conflict",
           status: 409,
-          detail: "Nothing was sent to Whisparr. Whisparr Sync setup is not finished.",
+          detail:
+            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook check failed. Finish it in Settings → Extensions → Whisparr Sync.",
           code: "SETUP_INCOMPLETE",
         }),
         { status: 409, headers: { "Content-Type": "application/problem+json" } },
@@ -324,5 +363,51 @@ test("a run the route refuses for an incomplete setup states this product's own 
   );
 
   expect(stated).toContain(SETUP_INCOMPLETE_REFUSED);
-  expect(stated).not.toContain("Nothing was sent to Whisparr. Whisparr Sync");
+  expect(stated).not.toContain("The Import webhook check failed.");
+});
+
+// The cards say which scene, so the line names none. Its own run id, so no run an earlier test
+// started reads this one's status.
+test("a run that left part of the selection unchanged states its summary over the selection", async () => {
+  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-partial" }, 202));
+  onRoute("GET", "job-status/job-partial", {
+    id: "job-partial",
+    status: "completed",
+    summary: "1 scene added, 1 failed.",
+    entitiesRefused: 1,
+    entitiesPassedOver: 0,
+  });
+
+  const { running } = await open("video", [7, 8]);
+  await press(ADD);
+  await expect(running).resolves.toEqual({});
+
+  const menu = await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+  expect(menu.parentElement?.textContent).toContain("1 scene added, 1 failed.");
+  await press(BULK_CLOSE);
+});
+
+// The host counts a scene already in the asked-for state as skipped.
+test("a run whose unchanged scenes were all already in that state states nothing", async () => {
+  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-already" }, 202));
+  onRoute("GET", "job-status/job-already", {
+    id: "job-already",
+    status: "completed",
+    summary: "0 scenes added, 2 already in Whisparr.",
+    entitiesRefused: 0,
+    entitiesPassedOver: 2,
+  });
+
+  const { running } = await open("video", [7, 8]);
+  await press(ADD);
+  await expect(running).resolves.toEqual({});
+
+  // One read waits for the end, the second reads the result.
+  await waitFor(() => {
+    expect(callsTo("GET", "job-status/job-already").length).toBeGreaterThanOrEqual(2);
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(screen.queryByRole("menu")).toBeNull();
 });

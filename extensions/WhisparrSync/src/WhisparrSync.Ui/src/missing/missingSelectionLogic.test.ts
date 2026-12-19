@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
+import { PROVIDER_UNREACHABLE, RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
   runRefusalsOf,
+  type RunRefusals,
   selectionActionsFor,
   selectionOutcomeIn,
   selectionOutcomeLine,
@@ -59,7 +60,7 @@ describe("selectionActionsFor", () => {
 });
 
 describe("selectionOutcomeLine", () => {
-  const line = (outcome: SelectionOutcome, refusals: { refused: number; total: number } | null) =>
+  const line = (outcome: SelectionOutcome, refusals: RunRefusals | null) =>
     selectionOutcomeLine(outcome, refusals, "StashDB", "this studio");
 
   it("states nothing until a press has been refused or a run has left a scene unchanged", () => {
@@ -80,8 +81,18 @@ describe("selectionOutcomeLine", () => {
   });
 
   it.each([
-    [{ refused: 2, total: 3 }, "2 of 3 scenes were not changed."],
-    [{ refused: 1, total: 1200 }, "1 of 1,200 scenes was not changed."],
+    [
+      { refused: 2, total: 3, summary: null },
+      "2 of 3 scenes failed. The reason is in Settings → Operations → Jobs.",
+    ],
+    [
+      { refused: 1, total: 1200, summary: null },
+      "1 of 1,200 scenes failed. The reason is in Settings → Operations → Jobs.",
+    ],
+    [
+      { refused: 2, total: 3, summary: "1 scene monitored, 2 failed." },
+      "1 scene monitored, 2 failed.",
+    ],
   ])("states what a finished run left unchanged: %o", (refusals, expected) => {
     expect(line({ kind: "atRest" }, refusals)).toBe(expected);
   });
@@ -97,13 +108,13 @@ describe("runRefusalsOf", () => {
   } as const;
 
   it.each([
-    [1, 2, { refused: 2, total: 3 }],
+    [1, 2, { refused: 2, total: 3, summary: "1 scene monitored, 2 failed." }],
     [3, 0, null],
   ])("reads %i applied and %i refused out of 3 as %o", (applied, refused, expected) => {
     expect(
       runRefusalsOf({
         ...ended,
-        summary: null,
+        summary: "1 scene monitored, 2 failed.",
         entitiesTotal: 3,
         entitiesApplied: applied,
         entitiesRefused: refused,
@@ -124,7 +135,7 @@ describe("selectionOutcomeIn", () => {
   it("states a refusal the way the grid states it", () => {
     expect(selectionOutcomeIn({ jobId: null, refusal: "providerUnreachable" })).toEqual({
       kind: "refused",
-      sentence: "Cove could not reach {provider} to check what is missing. Try again shortly.",
+      sentence: PROVIDER_UNREACHABLE,
     });
   });
 

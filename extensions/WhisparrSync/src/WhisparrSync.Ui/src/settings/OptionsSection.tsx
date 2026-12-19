@@ -7,7 +7,13 @@
  * sentences say so.
  */
 import { useId, type ReactNode } from "react";
-import { CollapsibleSection, SectionCard, Toggle } from "@cove-extensions/ui-shared";
+import {
+  CollapsibleSection,
+  HELPER_CLASS,
+  LABEL_CLASS,
+  SectionCard,
+  Toggle,
+} from "@cove-extensions/ui-shared";
 
 import type { UpgradeBehavior } from "../wire";
 import {
@@ -106,10 +112,10 @@ function Choices({
 }: Readonly<{ behavior: UpgradeBehavior; onChange: (next: UpgradeBehavior) => void }>) {
   const name = useId();
 
-  // A label at body size, not a heading: the row title above it is the heading of this block.
+  // A field label, not a heading: the row title above it is the heading of this block.
   return (
     <div className="space-y-3">
-      <p id={`${name}-title`} className="text-sm font-semibold text-foreground">
+      <p id={`${name}-title`} className={`mb-1 block ${LABEL_CLASS}`}>
         {UPGRADE_TITLE}
       </p>
       <div role="radiogroup" aria-labelledby={`${name}-title`} className="space-y-3">
@@ -129,10 +135,10 @@ function Choices({
                 className="mt-1 accent-accent"
               />
               <div>
-                <label htmlFor={id} className="text-sm text-foreground">
+                <label htmlFor={id} className="text-sm text-secondary">
                   {choice.label}
                 </label>
-                <p id={`${id}-consequence`} className="mt-1 text-xs text-secondary">
+                <p id={`${id}-consequence`} className={`mt-1 ${HELPER_CLASS}`}>
                   {choice.consequence}
                 </p>
               </div>

@@ -17,11 +17,12 @@ import { visit } from "../../lib/steps.mjs";
 // The shipped sentences, typed by hand because their wording is asserted here.
 const SHOW_STATUS = "Show Whisparr status";
 const HIDE_STATUS = "Hide Whisparr status";
-const COULD_NOT_BE_READ = "Cove could not reach Whisparr. Check that it is running.";
+const COULD_NOT_BE_READ = "Cove could not reach Whisparr. Check that Whisparr is running.";
 const NO_PLACE_FOR_A_BADGE =
-  "Cards show a Whisparr status only in Grid mode. Switch to Grid to see it.";
-const COUNTS_ARE_FOR_THIS_PAGE =
-  "These counts are for the cards on this page, not for the whole library.";
+  "Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
+const COUNTS_ARE_FOR_THIS_PAGE = "These counts are for this page only.";
+const NOT_LINKED_SCENE_REASON =
+  'Cove has no usable StashDB ID for this scene. Whisparr finds scenes only by StashDB ID. Check the IDs under "Remote IDs" on the video\'s Edit tab.';
 
 const STUDIO_STATUS_ROUTE = extensionRoute("library/studio/status");
 const SCENE_STATUS_ROUTE = extensionRoute("library/video/status");
@@ -48,7 +49,9 @@ const statusToggle = (page) =>
 const badges = (scope) => scope.locator(".card-extension").filter({ hasText: /\S/ });
 const entityCards = (page) => page.locator(".entity-card");
 const videoCards = (page) => page.locator(".video-card");
-const statusRow = (page) => page.locator(`[role=status][title="${COUNTS_ARE_FOR_THIS_PAGE}"]`);
+// The row states its scope beside the figures, and the live copy of it is not a span.
+const statusRow = (page) =>
+  page.locator(`span:text-is("${COUNTS_ARE_FOR_THIS_PAGE}")`).locator("xpath=ancestor::div[1]");
 const cardTitles = (page) => videoCards(page).locator(".card-title").allInnerTexts();
 
 async function openList(page, baseUrl, path, cards) {
@@ -159,6 +162,14 @@ test.describe("library status", () => {
       for (const count of [/1\s*Monitored/, /1\s*Not added/, /1\s*Excluded/, /1\s*No usable ID/]) {
         await expect(statusRow(page)).toContainText(count);
       }
+
+      // The fix is reachable without a pointer: the chip takes focus and is described by it.
+      const notLinked = badges(videoCards(page).filter({ hasText: unlinked.title })).locator(
+        "[tabindex='0']",
+      );
+      await notLinked.focus();
+      await expect(notLinked).toBeFocused();
+      await expect(notLinked).toHaveAccessibleDescription(NOT_LINKED_SCENE_REASON);
     });
 
     // The browser keeps the badges on from one page to the next, so no later page is pressed.
@@ -175,6 +186,10 @@ test.describe("library status", () => {
           statusToggle(page),
           `the control does not say why ${mode} shows no badge`,
         ).toHaveAttribute("aria-label", `${HIDE_STATUS}. ${NO_PLACE_FOR_A_BADGE}`);
+        await expect(
+          page.locator(`span:text-is("${NO_PLACE_FOR_A_BADGE}")`),
+          `the row does not say why ${mode} shows no badge`,
+        ).toBeVisible();
       }
 
       await page.getByRole("button", { name: "Grid", exact: true }).click();

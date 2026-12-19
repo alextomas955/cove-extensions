@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { SetupCheckItem, SetupCheckKind, SetupCheckState, SetupFailureReason } from "../wire";
-import { setupSteps } from "./setupStatusLogic";
+import { sentenceFor, setupSteps, webAddressIsUnusable, whisparrBase } from "./setupStatusLogic";
 
 function check(
   kind: SetupCheckKind,
@@ -49,7 +49,7 @@ test.each([
     expected: { connect: "done", webhook: "done", checks: "done" },
   },
 ])("$reading puts each step where the reading leaves it", ({ items, expected }) => {
-  const { outstanding: _, ...steps } = setupSteps(items);
+  const { outstanding: _, currentFailed: __, ...steps } = setupSteps(items);
   expect(steps).toEqual(expected);
 });
 
@@ -64,4 +64,56 @@ test("the checks step lists what fails, then what warns, and neither the connect
   ]);
 
   expect(outstanding).toEqual([RENAMING_ON, MONITOR_OFF]);
+});
+
+test.each([
+  { reading: "no reading, while no connection is stored", items: [], failed: false },
+  {
+    reading: "a connection that fails",
+    items: [check("connection", "failed", "unreachable"), check("callback", "notRun")],
+    failed: true,
+  },
+  {
+    reading: "a webhook not registered, which is the next thing to do",
+    items: [check("connection", "passed"), check("callback", "failed", "notRegistered")],
+    failed: false,
+  },
+  {
+    reading: "a webhook registration Cove could not read",
+    items: [check("connection", "passed"), check("callback", "failed", "registrationUnreadable")],
+    failed: true,
+  },
+  {
+    reading: "a later check that has not run",
+    items: [
+      check("connection", "passed"),
+      check("callback", "passed"),
+      check("renaming", "notRun"),
+    ],
+    failed: false,
+  },
+])("the current step is marked failed for $reading: $failed", ({ items, failed }) => {
+  expect(setupSteps(items).currentFailed).toBe(failed);
+});
+
+test("a connection that fails names the stored address, as the connection test does", () => {
+  expect(
+    sentenceFor(check("connection", "failed", "unreachable"), "http://whisparr:6969"),
+  ).toContain("http://whisparr:6969");
+});
+
+test.each([
+  { webAddress: "", base: "http://whisparr:6969" },
+  { webAddress: "whisparr.lan", base: "http://whisparr:6969" },
+  { webAddress: " https://whisparr.example ", base: "https://whisparr.example" },
+])("links open Whisparr at $base for the web address '$webAddress'", ({ webAddress, base }) => {
+  expect(whisparrBase(webAddress, "http://whisparr:6969")).toBe(base);
+});
+
+test.each([
+  { webAddress: "", unusable: false },
+  { webAddress: "whisparr.lan:6969", unusable: true },
+  { webAddress: "http://whisparr.lan", unusable: false },
+])("the web address '$webAddress' is unusable: $unusable", ({ webAddress, unusable }) => {
+  expect(webAddressIsUnusable(webAddress)).toBe(unusable);
 });

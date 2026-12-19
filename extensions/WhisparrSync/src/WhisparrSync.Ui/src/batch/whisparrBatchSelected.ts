@@ -10,17 +10,15 @@
  */
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
-import { announceWhenRunEnds } from "../common/lib/cardsChanged";
-import { whisparrSyncSceneBatch } from "../wire";
+import { reportWhenRunEnds } from "../common/lib/runReport";
+import { whisparrSyncSceneBatch, type SceneBatchVerb } from "../wire";
 import {
-  MENU_ADD,
-  MENU_EXCLUDE,
-  MENU_MONITOR,
-  MENU_REMOVE_EXCLUSION,
-  MENU_UNMONITOR,
-  SCENE_SEARCH,
+  BULK_ADD_DETAIL,
+  BULK_MONITOR_DETAIL,
   sceneExcludeConfirmation,
+  sceneMonitorConfirmation,
   sceneSearchConfirmation,
+  VERB_LABEL,
 } from "../common/ui/copy";
 import {
   chooseForSelection,
@@ -35,24 +33,34 @@ import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 // singular.
 const VIDEOS_SELECTION_TYPE = "video";
 
-// The order is the invariant: safest first, the only row that can download fourth, and the two rows
-// that change what Whisparr accepts in future last, the undo after the verb it undoes.
+// The order is the invariant, in three groups: adding and monitoring, then the search, the only row
+// that downloads at once, then the two rows that change what Whisparr accepts in future, the undo
+// after the verb it undoes.
 const ROWS = (
   [
-    { label: MENU_ADD, verb: "add" },
-    { label: MENU_MONITOR, verb: "monitor" },
-    { label: MENU_UNMONITOR, verb: "unmonitor" },
-    { label: SCENE_SEARCH, verb: "search" },
-    { label: MENU_EXCLUDE, verb: "exclude" },
-    { label: MENU_REMOVE_EXCLUSION, verb: "removeExclusion" },
+    { verb: "add", detail: BULK_ADD_DETAIL, startsGroup: false },
+    { verb: "monitor", detail: BULK_MONITOR_DETAIL, startsGroup: false },
+    { verb: "unmonitor", detail: null, startsGroup: false },
+    { verb: "search", detail: null, startsGroup: true },
+    { verb: "exclude", detail: null, startsGroup: true },
+    { verb: "removeExclusion", detail: null, startsGroup: false },
   ] as const
-).map((row) => ({ ...row, key: row.verb, icon: VERB_GLYPH[row.verb] }));
+).map((row) => ({
+  ...row,
+  key: row.verb,
+  label: VERB_LABEL[row.verb],
+  icon: VERB_GLYPH[row.verb],
+}));
 
-// Search downloads and an exclusion changes what Whisparr accepts, so both are confirmed. Removing
-// an exclusion is the undo, so it is not.
-const CONFIRMATION: Partial<Record<(typeof ROWS)[number]["verb"], (count: number) => string>> = {
-  search: sceneSearchConfirmation,
-  exclude: sceneExcludeConfirmation,
+// Monitor and search download, and an exclusion changes what Whisparr accepts, so all three are
+// confirmed. Only the two that download paint the confirm button red. Unmonitor and removing an
+// exclusion are the undo, so they are not confirmed.
+const CONFIRMATION: Partial<
+  Record<SceneBatchVerb, { message: (count: number) => string; destructive: boolean }>
+> = {
+  monitor: { message: sceneMonitorConfirmation, destructive: true },
+  search: { message: sceneSearchConfirmation, destructive: true },
+  exclude: { message: sceneExcludeConfirmation, destructive: false },
 };
 
 export async function sceneBatchSelected(
@@ -69,8 +77,15 @@ export async function sceneBatchSelected(
     return { cancelled: true };
   }
 
-  const confirmation = CONFIRMATION[chosen.verb]?.(payload.entityIds.length);
-  if (confirmation !== undefined && !(await confirmChoice(chosen.label, confirmation))) {
+  const confirmation = CONFIRMATION[chosen.verb];
+  if (
+    confirmation !== undefined &&
+    !(await confirmChoice(
+      chosen.label,
+      confirmation.message(payload.entityIds.length),
+      confirmation.destructive,
+    ))
+  ) {
     return { cancelled: true };
   }
 
@@ -86,13 +101,17 @@ export async function sceneBatchSelected(
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay, where the choice was made.
-    await chooseForSelection([], payload.entityIds.length, selectionRefusalSentence(refusal));
+    await chooseForSelection(
+      [],
+      payload.entityIds.length,
+      selectionRefusalSentence(refusal),
+      "error",
+    );
     return { cancelled: true };
   }
 
-  // Not awaited: the run is the host's job drawer's to report, and the badges under the selection
-  // bar are this bundle's to repaint once it has finished.
-  void announceWhenRunEnds("video", payload.entityIds, jobId);
+  // Not awaited: awaiting it would hold the selection bar for the length of the run.
+  void reportWhenRunEnds("video", payload.entityIds, jobId);
 
   return {};
 }

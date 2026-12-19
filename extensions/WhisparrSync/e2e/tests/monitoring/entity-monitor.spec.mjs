@@ -5,14 +5,20 @@ import { randomUUID } from "node:crypto";
 
 import {
   ACTION_ADD_ALL_MISSING,
-  MENU_UNMONITOR,
   SCOPE_FUTURE_SCENES,
+  VERB_LABEL,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
-  WHISPARR_STATUS_UNKNOWN,
+  WHISPARR_NO_USABLE_ID,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { extensionRoute, SETTLE_DWELL_MS, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { followJob, hostEditButton, monitoredMenu, visit } from "../../lib/steps.mjs";
+import {
+  confirmAction,
+  followJob,
+  hostEditButton,
+  monitoredMenu,
+  visit,
+} from "../../lib/steps.mjs";
 import {
   expect,
   searching,
@@ -27,7 +33,7 @@ import {
 
 // Typed by hand, because its wording is asserted.
 const NO_STASHDB_LINK_FOR_THIS_STUDIO =
-  "Cove has no StashDB ID for this studio, and your Whisparr finds studios only by StashDB ID. Identify it against StashDB in Cove.";
+  'Cove has no StashDB ID for this studio. Whisparr finds studios only by StashDB ID. Add the StashDB ID under "Remote IDs" in the studio\'s Edit dialog.';
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
@@ -87,7 +93,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     hostEditButton(page),
     "the unlinked studio's detail page",
   );
-  const refused = controlReading(page, WHISPARR_STATUS_UNKNOWN);
+  const refused = controlReading(page, WHISPARR_NO_USABLE_ID);
   await expect(refused).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
   await refused.click();
   await expect(
@@ -111,6 +117,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
 
   await held.click();
   await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  await confirmAction(page, SCOPE_FUTURE_SCENES);
 
   await expect.poll(studioMonitored, { timeout: GESTURE_BUDGET_MS }).toBe(true);
   await expect
@@ -124,12 +131,14 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
       { timeout: GESTURE_BUDGET_MS },
     )
     .toEqual({ monitored: true, refusal: "none" });
-  await expect(controlReading(page, WHISPARR_MONITORED)).toBeVisible({
-    timeout: GESTURE_BUDGET_MS,
-  });
+  // A confirmed row closes the menu before its dialog opens, so it is opened again.
+  const monitored = controlReading(page, WHISPARR_MONITORED);
+  await expect(monitored).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  await expect(monitoredMenu(page)).toBeHidden();
+  await monitored.click();
 
-  // The menu stays open across an action. The instance refuses an identifier its metadata source
-  // does not know, so the one scene is offered and refused.
+  // The menu stays open across an action it does not confirm. The instance refuses an identifier
+  // its metadata source does not know, so the one scene is offered and refused.
   const enqueued = page.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith("/add-all-missing"),
   );
@@ -138,8 +147,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     .click();
   const { jobId } = await (await enqueued).json();
   expect(await followJob(api, jobId, "the add-all-missing run")).toMatchObject({
-    summary:
-      "0 scenes added to Whisparr, 0 already there. Whisparr refused 1. 0 imported by Whisparr.",
+    summary: "0 scenes added, 1 failed. 0 imported by Whisparr.",
   });
 
   // Watched for a while, because a command the instance has not issued yet reads the same as one it
@@ -149,7 +157,9 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   expect(searching(after.commandNames)).toEqual([]);
   expect(after.queueTotal).toBe(before.queueTotal);
 
-  await monitoredMenu(page).getByRole("menuitem", { name: MENU_UNMONITOR, exact: true }).click();
+  await monitoredMenu(page)
+    .getByRole("menuitem", { name: VERB_LABEL.unmonitor, exact: true })
+    .click();
   await expect.poll(studioMonitored, { timeout: GESTURE_BUDGET_MS }).toBe(false);
   await expect(held).toBeVisible({ timeout: GESTURE_BUDGET_MS });
 });

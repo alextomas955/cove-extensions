@@ -23,6 +23,10 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 // reading never holds the broken check alone.
 test.use({ stashdbStub: true });
 
+// Each sentence ends on a Whisparr place, which is drawn as a link that carries an off-screen
+// "(opens in a new tab)" before the final full stop.
+const drawnFailure = (reason) => SETUP_FAILURE[reason].replace(/\.$/, "");
+
 /** Runs the check again and asserts that only the named check fails, and that the current step lists it. */
 async function expectOnlyFailing(page, baseUrl, kind, reason) {
   const failed = await checkSetupAgain(page, baseUrl);
@@ -39,7 +43,7 @@ async function expectOnlyFailing(page, baseUrl, kind, reason) {
   await expect(
     step,
     "the current step does not say what to change in Whisparr, so a reader cannot fix it",
-  ).toContainText(SETUP_FAILURE[reason]);
+  ).toContainText(drawnFailure(reason));
 }
 
 test("renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and restoring both passes", async ({
@@ -77,9 +81,10 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
   await expect(
     menu.getByRole("menuitemradio", { name: new RegExp(`^${SCOPE_FUTURE_SCENES}`) }),
   ).toBeDisabled();
-  // The host clips its entity hero, where the control sits. A ratio of one misses on a fractional
-  // pixel.
-  await expect(menu).toBeInViewport({ ratio: 0.99 });
+  // The host clips its entity hero, where the control sits. The panel around the menu is what must
+  // be on screen: on a short window it scrolls the rows inside it. A ratio of one misses on a
+  // fractional pixel.
+  await expect(menu.locator("xpath=..")).toBeInViewport({ ratio: 0.99 });
   await expect(page.getByRole("status").filter({ hasText: blockSentence })).toBeInViewport({
     ratio: 0.99,
   });
@@ -97,7 +102,7 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
   await expect(page.getByText(SETUP_READY, { exact: true })).toBeVisible({
     timeout: CONTROL_BUDGET_MS,
   });
-  await expect(page.getByText(SETUP_FAILURE.hardLinksOff)).toHaveCount(0);
+  await expect(page.getByText(drawnFailure("hardLinksOff"))).toHaveCount(0);
 
   await monitorStudio(page, baseUrl, studio, studioMonitored);
 });

@@ -39,61 +39,76 @@ function mount(
   render(withQueryClient(<WhisparrDashboardWidget onNavigate={onNavigate} />));
 }
 
-async function lines(waitFor: string): Promise<(string | null)[]> {
-  await screen.findByText(waitFor);
-  return screen.getAllByRole("listitem").map((item) => item.textContent);
+// Each row as its label and value.
+function rows(): string[] {
+  const values = screen.getAllByRole("definition");
+  return screen
+    .getAllByRole("term")
+    .map((term, at) => `${term.textContent}: ${values[at].textContent}`);
 }
 
 test("a set up instance states its queue and the last import", async () => {
   mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT });
 
-  expect(await lines("3 queue items.")).toEqual([
-    "Whisparr Sync is set up.",
-    "3 queue items.",
-    "Last import: 14 Mar 2026.",
-  ]);
+  await screen.findByText("3 items");
+  expect(rows()).toEqual(["Setup: Ready", "Queue: 3 items", "Last import: 14 Mar 2026"]);
+});
+
+test("each row shows its label and a pending value while its read has not answered", async () => {
+  mount(() => new Promise<Response>(() => undefined));
+
+  await screen.findByText("Ready");
+  expect(rows()).toEqual(["Setup: Ready", "Queue: …", "Last import: …"]);
 });
 
 test.each([
-  [0, "Queue is empty."],
-  [1, "1 queue item."],
-  [1234, "1,234 queue items."],
-])("a queue of %i reads in Whisparr's words: %s", async (queueCount, sentence) => {
+  [0, "Empty"],
+  [1, "1 item"],
+  [1234, "1,234 items"],
+])("a queue of %i reads: %s", async (queueCount, value) => {
   mount({ queueCount, lastImportAtUtc: null });
 
-  expect(await screen.findByText(sentence)).not.toBeNull();
+  expect(await screen.findByText(value)).not.toBeNull();
 });
 
-test("an instance not set up names the failed check and no queue", async () => {
-  mount({ queueCount: null, lastImportAtUtc: null }, NOT_CONNECTED);
-
-  expect(await lines("No import yet.")).toEqual([
-    "Whisparr Sync setup is not finished. The Whisparr connection check failed.",
-    "No import yet.",
-  ]);
-});
-
-test("an instance whose webhook check failed still states the queue it read", async () => {
-  mount(
-    { queueCount: 3, lastImportAtUtc: null },
+test.each([
+  ["connection", NOT_CONNECTED, "The Whisparr connection check failed."],
+  [
+    "webhook",
     setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+    "The Import webhook check failed.",
+  ],
+])(
+  "an instance whose %s check failed shows only the setup row, naming the check",
+  async (_, setup, named) => {
+    mount({ queueCount: 3, lastImportAtUtc: null }, setup);
 
-  expect(await lines("3 queue items.")).toEqual([
-    "Whisparr Sync setup is not finished. The Import webhook check failed.",
-    "3 queue items.",
-    "No import yet.",
-  ]);
+    await screen.findByText(named);
+    expect(rows()).toEqual([`Setup: Not finished${named}`]);
+  },
+);
+
+test("a setup that could not be read is not shown as unfinished", async () => {
+  mount({ queueCount: 3, lastImportAtUtc: null });
+  onRoute("GET", "setup", () => jsonResponse({}, 500));
+
+  await screen.findByText("Could not read");
+  await screen.findByText("3 items");
+  expect(rows()).toEqual(["Setup: Could not read", "Queue: 3 items", "Last import: None yet"]);
+  expect(screen.getByText("Could not read").className).not.toContain("amber");
+  expect(screen.getByRole("button", { name: "Open settings" }).className).not.toContain(
+    "bg-accent",
+  );
 });
 
-test("a failed read while the setup is incomplete adds no queue line", async () => {
+test("a failed read while the setup is incomplete is not read again", async () => {
   mount(() => jsonResponse({}, 500), NOT_CONNECTED);
 
-  await screen.findByText((text) => text.startsWith("Whisparr Sync setup is not finished."));
+  await screen.findByText("Not finished");
   await act(() => Promise.resolve());
 
   expect(callsTo("GET", "activity")).toHaveLength(1);
-  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(rows()).toHaveLength(1);
 });
 
 test("a queue not read while Whisparr was unreachable is read again once the setup passes", async () => {
@@ -103,36 +118,41 @@ test("a queue not read while Whisparr was unreachable is read again once the set
       { queueCount: null, lastImportAtUtc: null },
       setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
     );
-    await screen.findByText("No import yet.");
+    await screen.findByText("Not finished");
 
     answerSetup(SETUP_READY);
     onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null });
     await act(() => vi.advanceTimersByTimeAsync(5_000));
-    await screen.findByText("Whisparr Sync is set up.");
+    await screen.findByText("Ready");
     await act(() => vi.advanceTimersByTimeAsync(5_000));
 
-    expect(await screen.findByText("3 queue items.")).not.toBeNull();
+    expect(await screen.findByText("3 items")).not.toBeNull();
   } finally {
     vi.useRealTimers();
   }
 });
 
 test.each([
-  ["Whisparr gave no count", () => jsonResponse({ queueCount: null, lastImportAtUtc: null })],
-  ["the route failed", () => jsonResponse({}, 500)],
-])("a queue that was not read is not shown as empty: %s", async (_, reply) => {
+  [
+    "Whisparr gave no count",
+    () => jsonResponse({ queueCount: null, lastImportAtUtc: null }),
+    "Last import: None yet",
+  ],
+  ["the route failed", () => jsonResponse({}, 500), "Last import: Could not read"],
+])("a queue that was not read is not shown as empty: %s", async (_, reply, lastImport) => {
   mount(reply);
 
-  expect(await screen.findByText("Cove could not read Whisparr's queue.")).not.toBeNull();
-  expect(screen.queryByText("Queue is empty.")).toBeNull();
+  await screen.findByText("Ready");
+  await screen.findAllByText("Could not read");
+  expect(rows()).toEqual(["Setup: Ready", "Queue: Could not read", lastImport]);
 });
 
-test("the settings link opens this extension's settings tab", async () => {
+test("the settings button opens this extension's settings tab", async () => {
   const user = userEvent.setup();
   const onNavigate = vi.fn();
   mount({ queueCount: 0, lastImportAtUtc: null }, undefined, onNavigate);
 
-  await user.click(screen.getByRole("button", { name: "Open Whisparr Sync settings" }));
+  await user.click(screen.getByRole("button", { name: "Open settings" }));
 
   expect(onNavigate).toHaveBeenCalledWith({ page: "settings", detailTab: "whisparr-sync" });
 });

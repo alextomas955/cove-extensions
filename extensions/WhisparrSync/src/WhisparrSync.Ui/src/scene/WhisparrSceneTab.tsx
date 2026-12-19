@@ -5,31 +5,32 @@
  * a host-emitted utility class, because an extension CSS bundle is page-global and would leak
  * onto every host page.
  */
-import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { Button, Spinner, StatusText } from "@cove-extensions/ui-shared";
+import { LABEL_CLASS, Spinner } from "@cove-extensions/ui-shared";
 
-import type { SceneDetailView } from "../wire";
+import type { SceneDetailView, WhisparrEntityState } from "../wire";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
-import { SettingsPathSentence } from "../common/ui/SettingsPathSentence";
 import { StateChip } from "../common/ui/StateChip";
-import { WhisparrLogo } from "../common/ui/WhisparrLogo";
+import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
   downloadLine,
-  MONITORING_COULD_NOT_BE_READ,
   OPEN_IN_WHISPARR,
   READ_IS_STALE,
   SCENE_FACT_CUTOFF,
   SCENE_FACT_DOWNLOAD,
+  SCENE_FACT_FILE,
   SCENE_FACT_PROFILE,
   SCENE_FACT_QUALITY,
-  SCENE_HEADER_WHISPARR,
+  SCENE_FILE_IN_WHISPARR,
+  SCENE_FILE_NOT_IN_WHISPARR,
   SCENE_LINK_MY_FILE,
   SCENE_PROFILE_NOT_READ,
+  statusNotRead,
   TRY_AGAIN,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
@@ -39,31 +40,34 @@ import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const scene = useSceneDetail(entityId);
   const setupReason = useSetupReadiness();
-  const tryAgain = <TryAgain onClick={scene.retry} />;
+  const region = deriveAsyncRegionState(scene.read);
+  const view = scene.view;
+  const chip: WhisparrEntityState | null =
+    view?.state ?? (region.status === "reading" ? null : "statusUnknown");
   const couldNotBeRead = (
     <>
-      <RefusalNotice reason={MONITORING_COULD_NOT_BE_READ} affectedControls={1} />
-      {tryAgain}
+      <RefusalNotice reason={statusNotRead("scene")} />
+      <TryAgain onClick={scene.retry} />
     </>
   );
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3>
+          <WhisparrHeading className="text-sm font-semibold uppercase tracking-wide text-muted" />
+        </h3>
+        {chip === null ? null : <StateChip state={chip} />}
+      </div>
       <AsyncRegion
-        state={deriveAsyncRegionState(scene.read)}
-        outageNotice={
-          <>
-            <RefusalNotice reason={READ_IS_STALE} affectedControls={1} />
-            {tryAgain}
-          </>
-        }
+        state={region}
         content={
-          scene.view === null ? null : (
+          view === null ? null : (
             <SceneSurface
               scene={scene}
-              view={scene.view}
+              view={view}
+              stale={region.outage}
               setupReason={setupReason}
-              tryAgain={tryAgain}
             />
           )
         }
@@ -77,35 +81,43 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
 }
 
 function TryAgain({ onClick }: Readonly<{ onClick: () => void }>) {
+  return <DisabledControl name={TRY_AGAIN} reason={null} onClick={onClick} variant="ghost" fill />;
+}
+
+// Only an answer that came back incomplete can change when asked again. A refusal for any other
+// reason answers the same way.
+function answersAgain(view: SceneDetailView): boolean {
+  if (view.refusal === "didNotReachWhisparr") return true;
   return (
-    <div>
-      <Button variant="ghost" onClick={onClick}>
-        {TRY_AGAIN}
-      </Button>
-    </div>
+    view.refusal === "none" && (view.profileReadDidNotComplete || view.state === "statusUnknown")
   );
 }
 
 function SceneSurface({
   scene,
   view,
+  stale,
   setupReason,
-  tryAgain,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
+  /** The last read failed, so these are the values the read before it answered. */
+  stale: boolean;
   setupReason: string | null;
-  tryAgain: ReactNode;
 }>) {
+  const tryAgain = stale || answersAgain(view) ? <TryAgain onClick={scene.retry} /> : null;
+  const staleNotice = stale ? <RefusalNotice reason={READ_IS_STALE} /> : null;
+
   const refusedRead = sceneReadRefusal(view.refusal, view.source);
   if (refusedRead.sentence !== null) {
     return (
       <>
+        {staleNotice}
         <RefusalNotice
           reason={refusedRead.sentence}
           affectedControls={refusedRead.affectedControls}
         />
-        {view.refusal === "didNotReachWhisparr" ? tryAgain : null}
+        {tryAgain}
       </>
     );
   }
@@ -130,25 +142,12 @@ function SceneSurface({
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          {/* The logo declares the same accessible name as the word beside it, so the pair would
-              otherwise announce twice. */}
-          <span aria-hidden="true" className="flex">
-            <WhisparrLogo className="h-4 w-4" />
-          </span>
-          <span className="text-xs font-semibold uppercase tracking-wide text-secondary">
-            {SCENE_HEADER_WHISPARR}
-          </span>
-        </div>
-        <StateChip state={panel.state} />
-      </div>
-      {view.profileReadDidNotComplete ? (
-        <>
-          <RefusalNotice reason={SCENE_PROFILE_NOT_READ} affectedControls={1} />
-          {tryAgain}
-        </>
-      ) : null}
+      {staleNotice}
+      {view.profileReadDidNotComplete ? <RefusalNotice reason={SCENE_PROFILE_NOT_READ} /> : null}
+      {panel.sharedReason === null ? null : (
+        <RefusalNotice reason={panel.sharedReason} affectedControls={panel.affectedControls} />
+      )}
+      {tryAgain}
       <SceneFacts view={view} />
       {view.whisparrUrl == null ? null : (
         <div>
@@ -165,62 +164,64 @@ function SceneSurface({
       )}
       {fileLink.warning === null ? null : (
         <div className="space-y-2">
-          <RefusalNotice reason={fileLink.warning} affectedControls={1} />
+          <RefusalNotice reason={fileLink.warning} />
           <DisabledControl
             name={SCENE_LINK_MY_FILE}
             onClick={scene.linkFile}
-            variant="ghost"
+            variant={fileLink.reason === null ? "primary" : "ghost"}
             fill
             reason={fileLink.reason}
           />
         </div>
       )}
-      {fileLink.statusLine === null ? null : (
-        <StatusText kind={fileLink.statusLine.failed ? "error" : "success"}>
-          <SettingsPathSentence sentence={fileLink.statusLine.sentence} />
-        </StatusText>
-      )}
-      {panel.sharedReason === null ? null : (
-        <RefusalNotice reason={panel.sharedReason} affectedControls={panel.affectedControls} />
-      )}
-      {panel.state === "statusUnknown" ? tryAgain : null}
       <div className="space-y-2">
-        <div className="rounded-lg border border-border">
-          {panel.controls.map((control, index) => (
-            <div
-              key={control.key}
-              className={index === 0 ? "px-3 py-2" : "border-t border-border px-3 py-2"}
-            >
-              <DisabledControl
-                name={control.label}
-                onClick={() => {
-                  scene.act(control.verb);
-                }}
-                variant={control.reason === null ? control.variant : "ghost"}
-                fill
-                reason={control.reason}
-              />
-            </div>
-          ))}
+        {panel.controls.map((control) => (
+          <DisabledControl
+            key={control.key}
+            name={control.label}
+            onClick={() => {
+              scene.act(control.verb);
+            }}
+            variant={control.reason === null ? control.variant : "ghost"}
+            fill
+            reason={control.reason}
+          />
+        ))}
+        {/* Last in the tab, so the always-mounted lines leave no gap while they are empty. */}
+        <div>
+          {acting ? (
+            <span className="inline-flex items-center gap-2 text-xs text-secondary">
+              <Spinner />
+              {WAITING_FOR_WHISPARR}
+            </span>
+          ) : null}
+          <OutcomeLine
+            kind={fileLink.statusLine?.failed ? "error" : "success"}
+            sentence={fileLink.statusLine?.sentence ?? null}
+          />
+          <OutcomeLine
+            kind={panel.statusLine?.failed ? "error" : "success"}
+            sentence={acting ? null : (panel.statusLine?.sentence ?? null)}
+          />
         </div>
-        {acting ? (
-          <span className="inline-flex items-center gap-2 text-xs text-secondary">
-            <Spinner />
-            {WAITING_FOR_WHISPARR}
-          </span>
-        ) : panel.statusLine === null ? null : (
-          <StatusText kind={panel.statusLine.failed ? "error" : "success"}>
-            <SettingsPathSentence sentence={panel.statusLine.sentence} />
-          </StatusText>
-        )}
       </div>
     </>
   );
 }
 
+// Only a scene Whisparr has can have a file there. The read names the file's quality only when
+// Whisparr has the file.
+function fileFact(view: SceneDetailView): string | null {
+  if (view.state !== "monitored" && view.state !== "unmonitored") return null;
+  return view.coveFileNotInWhisparr || view.qualityName === null
+    ? SCENE_FILE_NOT_IN_WHISPARR
+    : SCENE_FILE_IN_WHISPARR;
+}
+
 function SceneFacts({ view }: Readonly<{ view: SceneDetailView }>) {
   const facts = (
     [
+      [SCENE_FACT_FILE, fileFact(view)],
       [SCENE_FACT_QUALITY, view.qualityName],
       [SCENE_FACT_PROFILE, view.qualityProfileName],
       [SCENE_FACT_CUTOFF, view.cutoffName],
@@ -231,7 +232,7 @@ function SceneFacts({ view }: Readonly<{ view: SceneDetailView }>) {
   if (facts.length === 0) return null;
 
   return (
-    <dl className="space-y-2 rounded-lg border border-border bg-card px-3 py-2">
+    <dl className="space-y-2">
       {facts.map((fact) => (
         <FactRow key={fact.label} label={fact.label} named={fact.named} />
       ))}
@@ -242,7 +243,7 @@ function SceneFacts({ view }: Readonly<{ view: SceneDetailView }>) {
 function FactRow({ label, named }: Readonly<{ label: string; named: string }>) {
   return (
     <div className="flex items-center gap-3">
-      <dt className="text-xs text-secondary">{label}</dt>
+      <dt className={LABEL_CLASS}>{label}</dt>
       {/* An instance-supplied name has no length bound, so it truncates and carries the whole of
           itself in the title. */}
       <dd className="min-w-0 flex-1 truncate text-right text-sm text-foreground" title={named}>

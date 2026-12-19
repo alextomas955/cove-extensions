@@ -1,17 +1,11 @@
 /** The stored connection's fields, its test, and the removal of its key. */
-import { Spinner, StatusText } from "@cove-extensions/ui-shared";
+import { useId } from "react";
 
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { ConnectionFields, TestResult, type ConnectionFieldsProps } from "./ConnectionFields";
-import {
-  CONNECT_CLEAR_STORED_KEY,
-  CONNECT_KEEP_STORED_KEY,
-  CONNECT_TEST,
-  CONNECT_TESTING,
-  KEY_WILL_BE_REMOVED_ON_SAVE,
-} from "./settingsCopy";
+import { CONNECT_TEST, CONNECT_TESTING } from "./settingsCopy";
 import { testUnavailability, type TransientTest } from "./connectLogic";
-import { testsStoredConnection, type SettingsDraft } from "./settingsDraftLogic";
+import { testsStoredConnection } from "./settingsDraftLogic";
 
 export interface ConnectionControlsProps extends ConnectionFieldsProps {
   test: TransientTest;
@@ -26,6 +20,7 @@ export function ConnectionControls({
   ...fields
 }: Readonly<ConnectionControlsProps>) {
   const { settings, draft } = fields;
+  const resultId = useId();
   const testing = test.phase === "running";
   const testReason = testUnavailability({
     running: testing,
@@ -36,37 +31,23 @@ export function ConnectionControls({
 
   return (
     <>
-      <ConnectionFields {...fields} />
+      <ConnectionFields
+        {...fields}
+        test={test}
+        resultId={resultId}
+        onClearStoredKey={onClearStoredKey}
+      />
 
       <div className="flex flex-wrap items-center gap-3" aria-busy={testing}>
         <DisabledControl
           name={testing ? CONNECT_TESTING : CONNECT_TEST}
           variant="ghost"
           reason={testReason}
+          busy={testing}
           onClick={onTest}
         />
-        {testing ? <Spinner /> : null}
-        <TestResult test={test} />
-
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <KeyIntent draft={draft} />
-          <DisabledControl
-            name={draft.keyCleared ? CONNECT_KEEP_STORED_KEY : CONNECT_CLEAR_STORED_KEY}
-            variant="ghost"
-            reason={null}
-            onClick={() => {
-              onClearStoredKey(!draft.keyCleared);
-            }}
-          />
-        </div>
+        <TestResult test={test} id={resultId} />
       </div>
     </>
   );
-}
-
-// What the next save would do to the key, which is a different statement from what is stored.
-function KeyIntent({ draft }: Readonly<{ draft: SettingsDraft }>) {
-  return draft.keyCleared ? (
-    <StatusText kind="warning">{KEY_WILL_BE_REMOVED_ON_SAVE}</StatusText>
-  ) : null;
 }

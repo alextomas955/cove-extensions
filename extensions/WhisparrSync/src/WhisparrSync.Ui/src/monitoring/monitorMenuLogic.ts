@@ -15,6 +15,9 @@ import type {
 import {
   ACTION_ADD_ALL_MISSING,
   ACTION_DID_NOT_REACH_WHISPARR,
+  ADD_MY_SCENES_DETAIL,
+  ALL_SCENES_DETAIL,
+  allScenesConfirmation,
   ACTION_REFLECT_OWNED,
   ACTION_SEARCH_ALL_MONITORED,
   COULD_NOT_REACH_WHISPARR,
@@ -24,21 +27,27 @@ import {
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
-  MENU_MONITOR,
-  MENU_UNMONITOR,
+  LINK_MY_FILES_DETAIL,
+  monitoredScopeResult,
   UNMONITOR_KEEPS_MONITORED_SCENES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  callerMayNotRead,
   callerMayNotReach,
+  newReleasesConfirmation,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
+  notMonitoredReason,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  SEARCH_ALL_MONITORED_DETAIL,
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
   RUN_STARTED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
+  searchAllMonitoredConfirmation,
   severalLinksFromTheInstanceSource,
   STATUS_COULD_NOT_BE_READ_RELOAD,
+  VERB_LABEL,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import { membersOf } from "../common/lib/totalTableLogic";
@@ -65,10 +74,12 @@ interface MenuItemFace {
   readonly label: string;
   /** The one sentence saying why it cannot be pressed, or null when it can. */
   readonly reason: string | null;
+  /** What the item does that its name does not say, or null where the name says it all. */
+  readonly detail: string | null;
 }
 
 /** Which row an item is, apart from how it reads. The menu and the selection overlay share it. */
-type MenuRow =
+export type MenuRow =
   | { readonly item: "scope"; readonly scope: MonitorScopeChoice }
   | { readonly item: "monitor" }
   | { readonly item: "unmonitor" }
@@ -80,15 +91,9 @@ export type MonitorMenuItem =
       readonly item: "scope";
       readonly scope: MonitorScopeChoice;
       readonly selected: boolean;
-      /** What the scope does that its name does not say, or null. */
-      readonly detail: string | null;
     })
   | (MenuItemFace & { readonly item: "monitor" })
-  | (MenuItemFace & {
-      readonly item: "unmonitor";
-      /** What stays wanted, which the verb's name does not say. */
-      readonly detail: string;
-    })
+  | (MenuItemFace & { readonly item: "unmonitor" })
   | (MenuItemFace & { readonly item: "secondary"; readonly action: SecondaryAction });
 
 /** What the control offers for one entity. */
@@ -174,6 +179,13 @@ const SECONDARY_LABEL: Record<SecondaryAction, string> = {
   searchAllMonitored: ACTION_SEARCH_ALL_MONITORED,
 };
 
+// The two that both read as "put what I own into Whisparr" say which they are.
+const SECONDARY_DETAIL: Record<SecondaryAction, string | null> = {
+  addAllMissing: ADD_MY_SCENES_DETAIL,
+  reflectOwned: LINK_MY_FILES_DETAIL,
+  searchAllMonitored: SEARCH_ALL_MONITORED_DETAIL,
+};
+
 // Only reached for an entity not yet monitored.
 const MONITOR_ROUTE = "monitor";
 
@@ -205,6 +217,9 @@ export type MonitorActionRoute =
 export interface MonitorActionAnswer {
   readonly refusal: MonitorRefusalKind;
   readonly jobId?: string | null;
+  /** Answered by the routes that change the entity directly, which answer its view. */
+  readonly monitored?: boolean;
+  readonly scope?: MonitorScope | null;
 }
 
 /** The background run the last action started: still going, completed, or stopped short. */
@@ -228,7 +243,7 @@ const SCOPE_LABEL: Record<MonitorScopeChoice, string> = {
 // The wider scope asks for confirmation instead.
 const SCOPE_DETAIL: Record<MonitorScopeChoice, string | null> = {
   futureScenes: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
-  allScenes: null,
+  allScenes: ALL_SCENES_DETAIL,
 };
 
 /**
@@ -246,14 +261,19 @@ const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL)
  * How `kind` reads, and whether it leaves anything to offer.
  *
  * @param about the entity the refusal is about, and the source its answer named
+ * @param after whether a read or an action was refused. Only an action can have changed nothing.
  */
 function describeMonitorRefusal(
   kind: MonitorRefusalKind,
   about: Pick<EntityMonitoringView, "kind" | "source">,
+  after: "read" | "action",
 ): MonitorRefusal {
   switch (kind) {
     case "callerMayNotReachThisEntity":
-      return { ...REFUSALS[kind], sentence: callerMayNotReach(about.kind) };
+      return {
+        ...REFUSALS[kind],
+        sentence: after === "read" ? callerMayNotRead(about.kind) : callerMayNotReach(about.kind),
+      };
     case "noIdentityInThisNamespace":
       return { ...REFUSALS[kind], sentence: noLinkFromTheInstanceSource(about.kind, about.source) };
     case "severalIdentitiesInThisNamespace":
@@ -272,44 +292,85 @@ function describeMonitorRefusal(
  * True of the wider scope row, and of the standalone monitor row, which is what a kind expressing no
  * scope pair is offered and covers the back catalogue with no scope to name.
  */
-export function addsTheBackCatalogue(item: MenuRow): boolean {
+function addsTheBackCatalogue(item: MenuRow): boolean {
   return item.item === "monitor" || (item.item === "scope" && item.scope === "allScenes");
 }
 
 /**
- * The one sentence the last gesture leaves, or null where there is none.
+ * What the confirmation in front of `item` states, or null where it is sent on the first press.
+ *
+ * Every row confirmed here starts downloads or cannot be undone from Cove: the wider scope asks for
+ * a whole back catalogue, the narrower one adds studios and excludes their older scenes, and the
+ * search downloads. Unmonitor is the undo, so it is not confirmed.
+ *
+ * @param count how many entities the choice covers
+ * @param kind the kind of entity the choice covers
+ */
+export function monitorConfirmation(
+  item: MenuRow,
+  count: number,
+  kind: SelectableKind,
+): string | null {
+  if (addsTheBackCatalogue(item)) return allScenesConfirmation(count, kind);
+  if (item.item === "scope") return newReleasesConfirmation(count);
+  if (item.item === "secondary" && item.action === "searchAllMonitored") {
+    return searchAllMonitoredConfirmation(count, kind);
+  }
+  return null;
+}
+
+/** The tone a notice is stated in. The same members as the shared status kinds. */
+type NoticeKind = "success" | "error" | "muted" | "warning";
+
+/** A sentence and the tone it is stated in. */
+export interface Notice {
+  readonly kind: NoticeKind;
+  readonly sentence: string;
+}
+
+/**
+ * What the last gesture leaves, or null where there is nothing to say.
  *
  * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
- * A run is reported only once neither applies, and a completed one states its own result line.
+ * A direct change states the scope it left, and a run is reported once neither applies, a completed
+ * one with its own result line.
  *
+ * @param monitoredScope the scope an action that started no run left the entity monitored at, or
+ * null
  * @param about the entity the gesture was for, and the source its read named, which a refusal
  * about the entity's identity is stated against
  */
 export function controlNotice({
   failed,
   refusal,
+  monitoredScope,
   run,
   about,
 }: {
   failed: boolean;
   refusal: MonitorRefusalKind | null;
+  monitoredScope: MonitorScopeChoice | null;
   run: EntityRun | null;
   about: Pick<EntityMonitoringView, "kind" | "source">;
-}): string | null {
-  if (failed) return ACTION_DID_NOT_REACH_WHISPARR;
+}): Notice | null {
+  if (failed) return { kind: "error", sentence: ACTION_DID_NOT_REACH_WHISPARR };
   if (refusal !== null && refusal !== "none") {
-    return describeMonitorRefusal(refusal, about).sentence;
+    const sentence = describeMonitorRefusal(refusal, about, "action").sentence;
+    return sentence === null ? null : { kind: "error", sentence };
+  }
+  if (monitoredScope !== null) {
+    return { kind: "success", sentence: monitoredScopeResult(monitoredScope) };
   }
 
   switch (run?.state) {
     case undefined:
       return null;
     case "running":
-      return RUN_STARTED;
+      return { kind: "success", sentence: RUN_STARTED };
     case "completed":
-      return run.summary ?? RUN_FINISHED;
+      return { kind: "muted", sentence: run.summary ?? RUN_FINISHED };
     case "stopped":
-      return RUN_DID_NOT_FINISH;
+      return { kind: "warning", sentence: RUN_DID_NOT_FINISH };
   }
 }
 
@@ -327,7 +388,7 @@ export function monitorMenu(
   inFlight: boolean,
   setupReason: string | null,
 ): MonitorMenu {
-  const refusal = describeMonitorRefusal(view.refusal, view);
+  const refusal = describeMonitorRefusal(view.refusal, view, "read");
 
   // One sentence, and the server's kind chooses it.
   const reason = refusal.sentence;
@@ -335,10 +396,8 @@ export function monitorMenu(
     return { reason, items: [] };
   }
 
-  const face = (label: string) => ({
-    label,
-    reason: setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null),
-  });
+  const blocked = setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null);
+  const face = (label: string, detail: string | null) => ({ label, reason: blocked, detail });
 
   // The same two rows mean two different things. On an unmonitored entity they are the monitor
   // gesture, and no row is marked because nothing is monitored yet. On a monitored entity they
@@ -346,11 +405,10 @@ export function monitorMenu(
   const offersAScopePair = OFFERS_A_SCOPE_PAIR[view.kind];
   const scopes: MonitorMenuItem[] = offersAScopePair
     ? SCOPE_ORDER.map((scope) => ({
-        ...face(SCOPE_LABEL[scope]),
+        ...face(SCOPE_LABEL[scope], SCOPE_DETAIL[scope]),
         item: "scope" as const,
         scope,
         selected: view.monitored && scope === view.scope,
-        detail: SCOPE_DETAIL[scope],
       }))
     : [];
 
@@ -358,32 +416,30 @@ export function monitorMenu(
     scopes.length === 0 && !view.monitored
       ? [
           {
-            ...face(MENU_MONITOR),
+            ...face(VERB_LABEL.monitor, null),
             item: "monitor" as const,
           },
         ]
       : [];
 
-  const unmonitor: MonitorMenuItem[] = view.monitored
-    ? [
-        {
-          ...face(MENU_UNMONITOR),
-          item: "unmonitor" as const,
-          detail: UNMONITOR_KEEPS_MONITORED_SCENES,
-        },
-      ]
-    : [];
+  // Offered whatever the state, so the rows below it do not move under the pointer once the entity
+  // is monitored.
+  const unmonitor: MonitorMenuItem = {
+    ...face(VERB_LABEL.unmonitor, UNMONITOR_KEEPS_MONITORED_SCENES),
+    reason: blocked ?? (view.monitored ? null : notMonitoredReason(view.kind)),
+    item: "unmonitor",
+  };
 
   const secondary: MonitorMenuItem[] =
     view.present === true
       ? SECONDARY_ACTIONS.map((action) => ({
-          ...face(SECONDARY_LABEL[action]),
+          ...face(SECONDARY_LABEL[action], SECONDARY_DETAIL[action]),
           item: "secondary" as const,
           action,
         }))
       : [];
 
-  return { reason, items: [...scopes, ...monitorItem, ...unmonitor, ...secondary] };
+  return { reason, items: [...scopes, ...monitorItem, unmonitor, ...secondary] };
 }
 
 /**
@@ -439,8 +495,10 @@ export interface BulkMonitorAction {
   readonly verb: BulkVerb;
   /** The scope the request carries, or null where the verb expresses none. */
   readonly scope: MonitorScopeChoice | null;
-  /** Whether pressing it asks Whisparr for the whole back catalogue. */
-  readonly addsTheBackCatalogue: boolean;
+  /** The same detail the entity menu states for this row. */
+  readonly detail: string | null;
+  /** Which menu row this is, which decides its confirmation. */
+  readonly row: MenuRow;
 }
 
 /**
@@ -463,27 +521,28 @@ const SECONDARY_BULK_VERB: Record<SecondaryAction, BulkVerb | null> = {
  * @param kind the entity kind of the selection
  */
 export function bulkMonitorActions(kind: SelectableKind): readonly BulkMonitorAction[] {
-  // The key and the back-catalogue flag come from the row, through the same rules the menu uses.
+  // The key comes from the row, through the same rules the menu uses.
   const action = (
     row: MenuRow,
     label: string,
+    detail: string | null,
     verb: BulkVerb,
     scope: MonitorScopeChoice | null,
-  ): BulkMonitorAction => ({
-    key: monitorMenuItemKey(row),
-    label,
-    verb,
-    scope,
-    addsTheBackCatalogue: addsTheBackCatalogue(row),
-  });
+  ): BulkMonitorAction => ({ key: monitorMenuItemKey(row), label, verb, scope, detail, row });
 
   const monitor = OFFERS_A_SCOPE_PAIR[kind]
     ? SCOPE_ORDER.map((scope) =>
-        action({ item: "scope", scope }, SCOPE_LABEL[scope], "monitor", scope),
+        action({ item: "scope", scope }, SCOPE_LABEL[scope], SCOPE_DETAIL[scope], "monitor", scope),
       )
-    : [action({ item: "monitor" }, MENU_MONITOR, "monitor", null)];
+    : [action({ item: "monitor" }, VERB_LABEL.monitor, null, "monitor", null)];
 
-  const unmonitor = action({ item: "unmonitor" }, MENU_UNMONITOR, "unmonitor", null);
+  const unmonitor = action(
+    { item: "unmonitor" },
+    VERB_LABEL.unmonitor,
+    UNMONITOR_KEEPS_MONITORED_SCENES,
+    "unmonitor",
+    null,
+  );
 
   const secondary = SECONDARY_ACTIONS.flatMap((secondaryAction) => {
     const verb = SECONDARY_BULK_VERB[secondaryAction];
@@ -493,6 +552,7 @@ export function bulkMonitorActions(kind: SelectableKind): readonly BulkMonitorAc
           action(
             { item: "secondary", action: secondaryAction },
             SECONDARY_LABEL[secondaryAction],
+            SECONDARY_DETAIL[secondaryAction],
             verb,
             null,
           ),

@@ -77,7 +77,7 @@ test("typing in the web address field hands the caller what was typed", async ()
 test.each([
   [
     CONNECT_ADDRESS,
-    "Where Cove itself reaches Whisparr, with the port, such as http://192.168.1.10:6969.",
+    "Enter the address Cove uses to reach Whisparr, such as http://192.168.1.10:6969.",
   ],
   [CONNECT_WEB_ADDRESS, CONNECT_WEB_ADDRESS_HELPER],
 ])("the field named %s is described by its helper text", (name, description) => {
@@ -85,6 +85,21 @@ test.each([
 
   const field = within(host).getByRole("textbox", { name });
   expect(within(host).queryByRole("textbox", { description })).toBe(field);
+});
+
+test("a web address with no scheme is marked and described by what it needs", () => {
+  const { container: host } = render(
+    section({ draft: { ...NO_DRAFT, webAddress: "whisparr.lan" } }),
+  );
+
+  const field = within(host).getByRole("textbox", { name: CONNECT_WEB_ADDRESS });
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  expect(
+    within(host).queryByRole("textbox", {
+      description: (text) =>
+        text.endsWith("Enter the full Whisparr web address, with http:// or https://."),
+    }),
+  ).toBe(field);
 });
 
 test("a connected test names the version Whisparr reported, and nothing else", () => {
@@ -111,6 +126,80 @@ test("a connected test names the version Whisparr reported, and nothing else", (
   expect(line?.textContent).toBe("Connected to Whisparr 5.0.0.1450.");
 });
 
+test.each([
+  {
+    kind: "keyRejected" as const,
+    blamed: CONNECT_API_KEY,
+    other: CONNECT_ADDRESS,
+    answer: "Whisparr refused the API key.",
+  },
+  {
+    kind: "unreachable" as const,
+    blamed: CONNECT_ADDRESS,
+    other: CONNECT_API_KEY,
+    answer: "Cove could not reach Whisparr at http://whisparr:6969.",
+  },
+])(
+  "a $kind test marks the field it blames and points it at the answer",
+  ({ kind, blamed, other, answer }) => {
+    const { container: host } = render(
+      section({
+        test: {
+          phase: "answered",
+          address: "http://whisparr:6969",
+          result: {
+            kind,
+            version: null,
+            branch: null,
+            otherApplication: null,
+            address: "http://whisparr:6969",
+            missingSetting: null,
+          },
+        },
+      }),
+    );
+
+    const field = within(host).getByLabelText(blamed);
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    const described = (field.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "");
+    expect(described.filter((text) => text.startsWith(answer))).toHaveLength(1);
+    expect(within(host).getByLabelText(other).getAttribute("aria-invalid")).not.toBe("true");
+  },
+);
+
+test("after a refused key the key field says where the key is, and draws no stored-key pill", () => {
+  const { container: host } = render(
+    section({
+      test: {
+        phase: "answered",
+        address: "http://whisparr:6969",
+        result: {
+          kind: "keyRejected",
+          version: null,
+          branch: null,
+          otherApplication: null,
+          address: "http://whisparr:6969",
+          missingSetting: null,
+        },
+      },
+    }),
+  );
+
+  const field = within(host).getByLabelText(CONNECT_API_KEY);
+  const described = (field.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent ?? "");
+  expect(described).toEqual([
+    "Enter the API key from Whisparr's Settings → General.",
+    "Whisparr refused the API key.",
+  ]);
+  expect([...host.querySelectorAll("span")].some((span) => span.textContent === KEY_IS_SET)).toBe(
+    false,
+  );
+});
+
 test("a pressed control reads as busy and cannot be pressed again", () => {
   const { container: host } = render(
     section({ test: { phase: "running", address: "http://whisparr:6969" } }),
@@ -124,9 +213,10 @@ test("a pressed control reads as busy and cannot be pressed again", () => {
 
   const pressed = busy?.querySelector("button");
   expect(pressed?.textContent).toContain(CONNECT_TESTING);
-  expect(pressed?.disabled, "the control could be pressed a second time while in flight").toBe(
-    true,
-  );
+  expect(
+    pressed?.getAttribute("aria-disabled"),
+    "the control could be pressed a second time while in flight",
+  ).toBe("true");
 });
 
 test("the key pill reports that a key is set without disclosing any of it", () => {

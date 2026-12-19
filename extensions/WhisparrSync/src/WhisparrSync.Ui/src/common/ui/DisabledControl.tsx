@@ -1,49 +1,96 @@
 /**
- * A control that may be disabled, and that says why when it is.
+ * A control that may be unavailable, and that says why when it is.
  *
- * The host's `Button` carries no `title` and no `aria-*` prop, so the accessible name is composed
- * from its contents: the name first, then the reason. The reason is off-screen, so many controls
- * sharing one reason do not each draw it. A screen states a shared reason once, through
- * `RefusalNotice`.
+ * An unavailable control is `aria-disabled` and ignores the press rather than `disabled`, so it
+ * keeps focus and a keyboard reader hears its reason. Its title and accessible name are both
+ * `<name>. <reason>`.
+ *
+ * It draws its own `<button>` because the shared `Button` takes no `aria-*`, `ref` or class. The
+ * classes come from the same `BUTTON_CLASS` record, so the two cannot drift apart.
  */
-import { Button } from "@cove-extensions/ui-shared";
+import type { ReactNode, Ref } from "react";
+import { BUTTON_CLASS, Spinner, StatusText } from "@cove-extensions/ui-shared";
 
-import { OFF_SCREEN } from "./offScreen";
+import { nameWithReason } from "./copy";
+
+const GLYPH_CLASS = "h-3.5 w-3.5 shrink-0";
 
 export function DisabledControl({
   name,
-  onClick,
-  variant,
-  fill,
-  reason,
   nameSuffix,
+  reason,
+  onClick,
+  variant = "primary",
+  fill = false,
+  glyph: Glyph,
+  busy = false,
+  showReason = false,
+  className,
+  ref,
 }: Readonly<{
   /** Announced first, and drawn on screen. */
   name: string;
   /**
-   * Announced after the name and off-screen, for a control repeated per row that has to say which
+   * Announced after the name and not drawn, for a control repeated per row that has to say which
    * row it acts on.
    */
   nameSuffix?: string;
-  onClick: () => void;
-  variant?: "primary" | "ghost";
-  /** Draw the control as a full-width bar. */
-  fill?: boolean;
   /**
    * Why the control is unavailable, or null when it is available. A reason disables and an absent
-   * reason enables, so a disabled control with no reason cannot be expressed.
+   * reason enables, so an unavailable control with no reason cannot be expressed.
    */
   reason: string | null;
+  /** Receives the control's own rectangle, for a panel anchored to it. */
+  onClick: (rect: DOMRect) => void;
+  /** "plain" draws only `className`, for a control set in a bar that draws its own. */
+  variant?: "primary" | "ghost" | "plain";
+  /** Draw the control as a full-width bar. */
+  fill?: boolean;
+  /** Drawn before the name. */
+  glyph?: (props: Readonly<{ className?: string }>) => ReactNode;
+  /** A spinner takes the glyph's place while the control's own request runs. */
+  busy?: boolean;
+  /**
+   * Also draw the reason beside the control, hidden from assistive technology because the name
+   * already carries it. Not drawn while busy, where the spinner says the same.
+   */
+  showReason?: boolean;
+  /** Appended after the variant's classes. */
+  className?: string;
+  ref?: Ref<HTMLButtonElement>;
 }>) {
-  const disabled = reason !== null;
+  const unavailable = reason !== null;
+  const named = nameSuffix === undefined ? name : `${name} ${nameSuffix}`;
+  const label = unavailable ? nameWithReason(named, reason) : named;
+  const box = fill ? "flex w-full justify-center" : "inline-flex";
 
   return (
-    <span title={reason ?? undefined} className={fill === true ? "flex w-full" : "inline-flex"}>
-      <Button variant={variant} onClick={onClick} disabled={disabled} fill={fill}>
+    <>
+      <button
+        ref={ref}
+        type="button"
+        aria-disabled={unavailable ? "true" : undefined}
+        aria-label={label === name ? undefined : label}
+        title={unavailable ? label : undefined}
+        className={[box, variant === "plain" ? null : BUTTON_CLASS[variant], className]
+          .filter((part) => part != null)
+          .join(" ")}
+        onClick={(event) => {
+          if (!unavailable) onClick(event.currentTarget.getBoundingClientRect());
+        }}
+      >
+        {busy ? (
+          <Spinner className={GLYPH_CLASS} />
+        ) : Glyph === undefined ? null : (
+          <Glyph className={GLYPH_CLASS} />
+        )}
         {name}
-        {nameSuffix === undefined ? null : <span style={OFF_SCREEN}> {nameSuffix}</span>}
-        {disabled ? <span style={OFF_SCREEN}>{reason}</span> : null}
-      </Button>
-    </span>
+      </button>
+      {showReason && unavailable && !busy ? (
+        <span aria-hidden="true">
+          <StatusText kind="muted">{reason}</StatusText>
+        </span>
+      ) : null}
+    </>
   );
 }

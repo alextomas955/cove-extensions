@@ -7,7 +7,7 @@ import { SETUP_READY, setupFailing } from "./testSetup";
 const CONNECTION_FAILED =
   "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.";
 const WEBHOOK_FAILED =
-  "Whisparr Sync setup is not finished. The Import webhook check failed. Fix it in Settings → Extensions → Whisparr Sync.";
+  "Whisparr Sync setup is not finished. The Import webhook check failed. Finish it in Settings → Extensions → Whisparr Sync.";
 
 const CALLBACK_ONLY = setupFailing({
   kind: "callback",
@@ -16,7 +16,7 @@ const CALLBACK_ONLY = setupFailing({
   agreement: null,
 });
 const RENAMING_FAILED =
-  "Whisparr Sync setup is not finished. The File renaming check failed. Fix it in Settings → Extensions → Whisparr Sync.";
+  "Whisparr Sync setup is not finished. The File renaming check failed. Finish it in Settings → Extensions → Whisparr Sync.";
 
 const RENAMING_THEN_CALLBACK = {
   ...CALLBACK_ONLY,
@@ -58,14 +58,14 @@ describe("the reason a control that changes Whisparr states", () => {
       "Cove is checking the Whisparr Sync setup.",
     );
     expect(setupBlockReason({ view: null, failed: true })).toBe(
-      "Cove could not check the Whisparr Sync setup. Try again shortly.",
+      "Cove could not check the Whisparr Sync setup. Reload the page.",
     );
   });
 
   // The query keeps its last answer after a later read fails.
   it("holds the controls when a read fails after a ready answer", () => {
     expect(setupBlockReason({ view: SETUP_READY, failed: true })).toBe(
-      "Cove could not check the Whisparr Sync setup. Try again shortly.",
+      "Cove could not check the Whisparr Sync setup. Reload the page.",
     );
   });
 });
@@ -90,7 +90,7 @@ describe("the reason the webhook registration states", () => {
 
   it("holds the registration when a read fails after an answer", () => {
     expect(connectionBlockReason({ view: CALLBACK_ONLY, failed: true })).toBe(
-      "Cove could not check the Whisparr Sync setup. Try again shortly.",
+      "Cove could not check the Whisparr Sync setup. Select Check again.",
     );
   });
 });

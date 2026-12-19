@@ -21,6 +21,7 @@ import {
   type EntityMonitoringView,
   type MonitorEntityRequest,
   type MonitorRefusalKind,
+  type MonitorScope,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
@@ -56,6 +57,11 @@ export interface Monitoring {
    * answers with no refusal.
    */
   readonly actionRefusal: MonitorRefusalKind | null;
+  /**
+   * The scope the last action left the entity monitored at, where that action changed the entity
+   * directly rather than starting a run. Null otherwise.
+   */
+  readonly monitoredScope: MonitorScope | null;
   /** The background run the last action started, or null where it started none. */
   readonly run: EntityRun | null;
   /**
@@ -140,6 +146,15 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const answer = own && mutation.isSuccess ? mutation.data : null;
   const actionRefusal = answer !== null && answer.refusal !== "none" ? answer.refusal : null;
   const jobId = answer?.jobId ?? null;
+  const verb = own ? mutation.variables?.verb : undefined;
+  const monitoredScope =
+    answer !== null &&
+    actionRefusal === null &&
+    jobId === null &&
+    (verb === "monitor" || verb === "scope") &&
+    answer.monitored === true
+      ? (answer.scope ?? null)
+      : null;
 
   const status = useQuery({
     ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
@@ -174,6 +189,7 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     // A setup refusal is stated by the setup reading it brings in, not as a failure to try again.
     actionFailed: own && mutation.isError && !isSetupRefusal(mutation.error),
     actionRefusal,
+    monitoredScope,
     run,
     act: (verb, body) => {
       mutation.mutate({ entity: { kind, coveId }, verb, body });

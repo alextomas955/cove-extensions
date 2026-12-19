@@ -5,26 +5,33 @@
  * The API key travels in only. No prop can carry a stored key, so the pill reports presence and
  * never a value.
  */
+import { useId } from "react";
 import { Field, INPUT_CLASS, StatusPill, StatusText, TextInput } from "@cove-extensions/ui-shared";
 
 import type { WhisparrSyncSettingsView } from "../wire";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
+import { fullAddressNeeded } from "../common/ui/copy";
+import { DISCLOSURE_SUMMARY_CLASS } from "../common/ui/textRoles";
 import {
   CONNECT_ADDRESS,
   CONNECT_ADDRESS_HELPER,
   CONNECT_API_KEY,
   CONNECT_API_KEY_HELPER,
+  CONNECT_API_KEY_REENTER,
   CONNECT_API_KEY_WHERE,
+  CONNECT_CLEAR_STORED_KEY,
+  CONNECT_KEEP_STORED_KEY,
   CONNECT_WEB_ADDRESS,
   CONNECT_WEB_ADDRESS_HELPER,
   CONNECT_WEB_ADDRESS_SUMMARY,
-  connectedSentence,
-  CONNECT_TEST_DID_NOT_RUN,
-  connectTestingSentence,
   KEY_IS_SET,
+  KEY_WILL_BE_REMOVED_ON_SAVE,
 } from "./settingsCopy";
-import { sentenceForKind, type TransientTest } from "./connectLogic";
+import { invalidFieldOf, testOutcome, type TransientTest } from "./connectLogic";
 import type { SettingsDraft } from "./settingsDraftLogic";
+import { webAddressIsUnusable } from "./setupStatusLogic";
 
 export interface ConnectionFieldsProps {
   settings: WhisparrSyncSettingsView;
@@ -40,58 +47,103 @@ export function ConnectionFields({
   onAddressChange,
   onKeyChange,
   onWebAddressChange,
-}: Readonly<ConnectionFieldsProps>) {
+  test,
+  resultId,
+  onClearStoredKey,
+}: Readonly<
+  ConnectionFieldsProps & {
+    /** The last test, whose answer marks the field it blames. */
+    test: TransientTest;
+    /** The id of the test answer, which describes the field it blames. */
+    resultId: string;
+    /** Offers to drop the stored key at the next save. */
+    onClearStoredKey?: (cleared: boolean) => void;
+  }
+>) {
   const { keyIsSet } = settings.connection;
+  const invalid = invalidFieldOf(test);
+  const webAddressErrorId = useId();
+  const webAddressUnusable = webAddressIsUnusable(draft.webAddress);
+  let keyHelper = keyIsSet ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_WHERE;
+  if (invalid === "key") keyHelper = CONNECT_API_KEY_REENTER;
 
   return (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field label={CONNECT_ADDRESS} helper={CONNECT_ADDRESS_HELPER}>
-          {(id, describedBy) => (
+          {(id, helperId) => (
             <TextInput
               id={id}
-              describedBy={describedBy}
+              describedBy={idList(helperId, invalid === "address" ? resultId : undefined)}
+              invalid={invalid === "address" ? true : undefined}
               value={draft.address}
               onChange={onAddressChange}
             />
           )}
         </Field>
 
-        <Field
-          label={CONNECT_API_KEY}
-          helper={keyIsSet ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_WHERE}
-        >
-          {(id, describedBy) => (
-            <KeyField
-              id={id}
-              describedBy={describedBy}
-              value={draft.apiKey}
-              keyIsSet={keyIsSet}
-              onChange={onKeyChange}
-            />
+        <div>
+          <Field label={CONNECT_API_KEY} helper={keyHelper}>
+            {(id, helperId) => (
+              <KeyField
+                id={id}
+                describedBy={idList(helperId, invalid === "key" ? resultId : undefined)}
+                invalid={invalid === "key"}
+                value={draft.apiKey}
+                // A refused key is not one to keep, so the stored-key pill is not drawn beside it.
+                keyIsSet={keyIsSet && invalid !== "key"}
+                onChange={onKeyChange}
+              />
+            )}
+          </Field>
+          {onClearStoredKey === undefined ? null : (
+            <div className="mt-1 space-y-1">
+              <button
+                type="button"
+                className="text-xs text-accent hover:underline"
+                onClick={() => {
+                  onClearStoredKey(!draft.keyCleared);
+                }}
+              >
+                {draft.keyCleared ? CONNECT_KEEP_STORED_KEY : CONNECT_CLEAR_STORED_KEY}
+              </button>
+              {/* What the next save would do to the key, which is not what is stored. */}
+              {draft.keyCleared ? <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} /> : null}
+            </div>
           )}
-        </Field>
+        </div>
       </div>
 
       <details open={settings.webAddress !== ""}>
-        <summary className="cursor-pointer text-sm text-accent">
-          {CONNECT_WEB_ADDRESS_SUMMARY}
-        </summary>
+        <summary className={DISCLOSURE_SUMMARY_CLASS}>{CONNECT_WEB_ADDRESS_SUMMARY}</summary>
         <div className="mt-3">
           <Field label={CONNECT_WEB_ADDRESS} helper={CONNECT_WEB_ADDRESS_HELPER}>
-            {(id, describedBy) => (
+            {(id, helperId) => (
               <TextInput
                 id={id}
-                describedBy={describedBy}
+                describedBy={idList(helperId, webAddressUnusable ? webAddressErrorId : undefined)}
+                invalid={webAddressUnusable ? true : undefined}
                 value={draft.webAddress}
                 onChange={onWebAddressChange}
               />
             )}
           </Field>
+          {/* Said, not refused: a save still stores it, and links then use the Whisparr address. */}
+          {webAddressUnusable ? (
+            <p id={webAddressErrorId} className="mt-1">
+              <StatusText kind="error">{fullAddressNeeded(CONNECT_WEB_ADDRESS)}</StatusText>
+            </p>
+          ) : null}
         </div>
       </details>
     </>
   );
+}
+
+// The ids that describe a field, as `aria-describedby` takes them, or undefined where there are none.
+function idList(...ids: readonly (string | undefined)[]): string | undefined {
+  const present = ids.filter((id) => id !== undefined);
+  return present.length === 0 ? undefined : present.join(" ");
 }
 
 /**
@@ -106,6 +158,7 @@ const KEY_FIELD_PADDING_RIGHT_PX = KEY_PILL_WIDTH_PX + KEY_PILL_OFFSET_PX + 8;
 function KeyField({
   id,
   describedBy,
+  invalid,
   value,
   keyIsSet,
   onChange,
@@ -113,6 +166,7 @@ function KeyField({
   /** The id the enclosing `Field` owns, so the label names this input. */
   id: string;
   describedBy: string | undefined;
+  invalid: boolean;
   value: string;
   keyIsSet: boolean;
   onChange: (next: string) => void;
@@ -122,6 +176,7 @@ function KeyField({
       <input
         id={id}
         aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         type="password"
         value={value}
         onChange={(e) => {
@@ -139,7 +194,7 @@ function KeyField({
         // `-translate-y-1/2` sets `translate`, not `transform`. The pill takes no pointer events, so
         // a press over it reaches the field beneath.
         <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">
-          <StatusPill variant="green" icon={<StateGlyph iconKey="check" />}>
+          <StatusPill variant="gray" icon={<StateGlyph iconKey="check" />}>
             {KEY_IS_SET}
           </StatusPill>
         </span>
@@ -148,21 +203,21 @@ function KeyField({
   );
 }
 
-export function TestResult({ test }: Readonly<{ test: TransientTest }>) {
-  if (test.phase === "none") {
-    return null;
-  }
-  if (test.phase === "running") {
-    return <StatusText kind="muted">{connectTestingSentence(test.address)}</StatusText>;
-  }
-  if (test.phase === "failed") {
-    return <StatusText kind="error">{CONNECT_TEST_DID_NOT_RUN}</StatusText>;
-  }
-
-  const { result } = test;
-  if (result.kind === "connected") {
-    return <StatusText kind="success">{connectedSentence(result.version)}</StatusText>;
-  }
-
-  return <StatusText kind="error">{sentenceForKind(result.kind, result)}</StatusText>;
+/**
+ * What the last test answered. The region is always mounted, so an answer is announced.
+ *
+ * @param failure a failure after the test, such as a save, which replaces its answer
+ */
+export function TestResult({
+  test,
+  id,
+  failure = null,
+}: Readonly<{ test: TransientTest; id: string; failure?: string | null }>) {
+  const outcome =
+    failure === null ? testOutcome(test) : { kind: "error" as const, sentence: failure };
+  return (
+    <div id={id}>
+      <OutcomeLine kind={outcome.kind} sentence={outcome.sentence} />
+    </div>
+  );
 }

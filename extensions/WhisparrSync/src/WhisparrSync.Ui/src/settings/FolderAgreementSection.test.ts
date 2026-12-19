@@ -10,8 +10,6 @@ import type { FolderAgreementRootLine, FolderAgreementView } from "../wire";
 import {
   FOLDER_AGREEMENT_CANCEL,
   FOLDER_AGREEMENT_CHANGE,
-  FOLDER_AGREEMENT_FOUND_BY_COVE,
-  FOLDER_AGREEMENT_NO_PATH_YET,
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
   FOLDER_AGREEMENT_PATH,
@@ -125,7 +123,8 @@ async function mount() {
         ? null
         : within(row).queryByRole("button", { name: `${FOLDER_AGREEMENT_CANCEL} ${root}` });
     },
-    buttonNamesFor: (root: string) => buttonsFor(root).map((button) => button.textContent),
+    buttonNamesFor: (root: string) =>
+      buttonsFor(root).map((button) => button.getAttribute("aria-label") ?? button.textContent),
     text: () => container.textContent,
   };
 }
@@ -190,7 +189,7 @@ test.each([
 
     const page = await mount();
 
-    expect(page.row().textContent).toBe(`${FOLDER_AGREEMENT_TITLE}2 folders listed.`);
+    expect(page.row().textContent).toBe(`${FOLDER_AGREEMENT_TITLE}2 folders.`);
     expect(page.row().getAttribute("aria-expanded")).toBe(opened);
   },
 );
@@ -217,14 +216,17 @@ test("a folder whose stated path is working reads as settled, with its field beh
   expect(page.changeFor("/media")).not.toBeNull();
 });
 
-test("Change opens the field holding the path in force, so saving it unedited keeps that path", async () => {
+test("Change opens and focuses the field holding the path in force, so saving it unedited keeps that path", async () => {
   reads = [viewOf(settledLineFor("/media", "/data/media"))];
   saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media/scene/clip.mp4"] } };
 
   const page = await mount();
   await page.open();
+  expect(page.changeFor("/media")?.getAttribute("aria-expanded")).toBe("false");
   await press(page.user, page.changeFor("/media"));
 
+  expect(page.cancelFor("/media")?.getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(page.inputFor("/media"));
   expect(page.inputFor("/media")?.value).toBe("/data/media");
   expect(screen.getByText(FOLDER_AGREEMENT_PATH_HELPER)).toBeDefined();
 
@@ -263,14 +265,14 @@ test("a field with no path in force has a visible label and no blank-field advic
   expect(screen.queryByText(FOLDER_AGREEMENT_PATH_HELPER)).toBeNull();
 });
 
-test("a settled folder with no stated path says Cove found its path, not that it has none", async () => {
+test("a settled folder with no stated path shows no arrow to a path it does not have", async () => {
   reads = [viewOf({ root: "/clips", refusal: null, pathsTried: [], mapping: null })];
 
   const page = await mount();
   await page.open();
 
-  expect(page.text()).toContain(FOLDER_AGREEMENT_FOUND_BY_COVE);
-  expect(page.text()).not.toContain(FOLDER_AGREEMENT_NO_PATH_YET);
+  expect(page.text()).toContain("/clips");
+  expect(page.text()).not.toContain("→");
 });
 
 test("each row's controls name the folder they act on", async () => {
@@ -299,12 +301,12 @@ test("a folder nothing resolved for and one whose path works show a field each",
   await typeInto(page, "/archive", "/data/archive");
   await press(page.user, page.saveFor("/archive"));
 
-  expect(page.saveFor("/media")?.hasAttribute("disabled")).toBe(true);
+  expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBe("true");
 
   settle({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/archive"] });
 
   await waitFor(() => {
-    expect(page.saveFor("/media")?.hasAttribute("disabled")).toBe(false);
+    expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull();
   });
 });
 
@@ -463,13 +465,13 @@ test("the field and the control cannot act while that folder's save is in flight
   await press(page.user, page.saveFor("/media"));
 
   expect(page.inputFor("/media")?.hasAttribute("disabled")).toBe(true);
-  expect(page.saveFor("/media")?.hasAttribute("disabled")).toBe(true);
+  expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBe("true");
   expect(page.promptFor("/media")?.querySelector("svg.animate-spin")).not.toBeNull();
 
   settle({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] });
 
   await waitFor(() => {
-    expect(page.saveFor("/media")?.hasAttribute("disabled")).toBe(false);
+    expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull();
   });
 });
 
@@ -481,6 +483,11 @@ test("a read that failed says so rather than reading as a page with no problems"
   expect(page.row().getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByText(FOLDER_AGREEMENT_UNREADABLE)).toBeTruthy();
   expect(page.prompts().length).toBe(0);
+
+  reads = [viewOf(lineFor("/media"))];
+  await press(page.user, screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByText("/media")).toBeTruthy();
 });
 
 test("no row asks for an accent control, whatever each row is asking for", async () => {

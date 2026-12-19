@@ -3,10 +3,10 @@
 // shared table's marks.
 import { afterEach, expect, test, vi } from "vitest";
 import { useState } from "react";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { SELECTION_MONITOR, SELECTION_SEARCH, SELECTION_UNMONITOR } from "../common/ui/copy";
+import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { MissingSelectionBar } from "./MissingSelectionBar";
 import type { SelectionOutcome } from "./missingSelectionLogic";
@@ -26,8 +26,8 @@ function markIn(element: Element): string {
 
 function barWithOneTicked(
   setupReason: string | null = null,
-  onMonitor = () => undefined,
-  onSearch = () => undefined,
+  onMonitor: () => void = () => undefined,
+  onSearch: () => void = () => undefined,
   selected: ReadonlySet<string> = new Set(["s-1"]),
 ) {
   render(
@@ -57,7 +57,7 @@ function tableMark(verb: "monitor" | "unmonitor"): string {
 test("the bar draws the monitor verb's own mark", () => {
   barWithOneTicked();
 
-  expect(markIn(screen.getByRole("button", { name: SELECTION_MONITOR }))).toBe(
+  expect(markIn(screen.getByRole("button", { name: VERB_LABEL.monitor }))).toBe(
     tableMark("monitor"),
   );
 });
@@ -65,59 +65,9 @@ test("the bar draws the monitor verb's own mark", () => {
 test("the bar draws the unmonitor verb's own mark", () => {
   barWithOneTicked();
 
-  expect(markIn(screen.getByRole("button", { name: SELECTION_UNMONITOR }))).toBe(
+  expect(markIn(screen.getByRole("button", { name: VERB_LABEL.unmonitor }))).toBe(
     tableMark("unmonitor"),
   );
-});
-
-// A press disables the verb it was made on, the browser blurs a control it disables, and a refused
-// run leaves the reader with nowhere to press again from.
-test("focus returns to the verb a refused run was pressed from", async () => {
-  const user = userEvent.setup();
-  let settle: (() => void) | undefined;
-
-  function Harness() {
-    const [outcome, setOutcome] = useState<SelectionOutcome>({ kind: "atRest" });
-    settle = () => {
-      setOutcome({ kind: "refused", sentence: "Nothing was changed." });
-    };
-    return (
-      <MissingSelectionBar
-        loadedPageIds={["s-1"]}
-        selected={new Set(["s-1"])}
-        outcome={outcome}
-        line={null}
-        runUnderWay={false}
-        onSelect={() => undefined}
-        onMonitorSelection={() => {
-          setOutcome({ kind: "inFlight" });
-        }}
-        onUnmonitorSelection={() => undefined}
-        onSearchSelection={() => undefined}
-        setupReason={null}
-      />
-    );
-  }
-
-  render(<Harness />);
-
-  await user.click(screen.getByRole("button", { name: SELECTION_MONITOR }));
-  // Every browser blurs a control the moment it is disabled, leaving focus on the body. jsdom
-  // leaves focus where it is and ignores `blur()` on a disabled element, so the state the bar has
-  // to repair is reached by dropping focus off an element that is removed.
-  const goes = document.createElement("input");
-  document.body.append(goes);
-  goes.focus();
-  goes.remove();
-  expect(document.activeElement, "the press was set up with focus still somewhere").toBe(
-    document.body,
-  );
-
-  act(() => {
-    settle?.();
-  });
-
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: SELECTION_MONITOR }));
 });
 
 // Every verb waits on the run, but a spinner on all three reads as three runs.
@@ -145,37 +95,53 @@ test("only the verb that was pressed spins while its run is under way", async ()
   }
 
   render(<Harness />);
-  const before = markIn(screen.getByRole("button", { name: SELECTION_MONITOR }));
-  await user.click(screen.getByRole("button", { name: SELECTION_MONITOR }));
-
-  expect(markIn(screen.getByRole("button", { name: /^Monitor / }))).not.toBe(before);
-  expect(markIn(screen.getByRole("button", { name: /^Unmonitor / }))).toBe(tableMark("unmonitor"));
-});
-
-test("search states the count and what it costs, and sends only once confirmed", async () => {
-  const user = userEvent.setup();
-  let searched = 0;
-  barWithOneTicked(
-    null,
-    () => undefined,
-    () => {
-      searched++;
-    },
-    new Set(["s-1", "s-2", "s-3"]),
+  const before = markIn(screen.getByRole("button", { name: VERB_LABEL.monitor }));
+  await user.click(screen.getByRole("button", { name: VERB_LABEL.monitor }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: VERB_LABEL.monitor }),
   );
 
-  await user.click(screen.getByRole("button", { name: SELECTION_SEARCH }));
-
-  const dialog = screen.getByRole("dialog", { name: SELECTION_SEARCH });
-  expect(dialog.textContent).toContain(
-    "This covers 3 scenes. Whisparr searches every indexer for each selected scene it has an entry for and downloads what it finds. That uses indexer traffic and disk.",
-  );
-  expect(searched).toBe(0);
-
-  await user.click(within(dialog).getByRole("button", { name: SELECTION_SEARCH }));
-  expect(searched).toBe(1);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  const waiting = (label: string) =>
+    screen.getByRole("button", { name: `${label}. ${WAITING_FOR_WHISPARR}` });
+  expect(markIn(waiting(VERB_LABEL.monitor))).not.toBe(before);
+  expect(markIn(waiting(VERB_LABEL.unmonitor))).toBe(tableMark("unmonitor"));
 });
+
+// The two verbs that download state what they cost before anything is sent.
+test.each([
+  {
+    verb: "monitor" as const,
+    message:
+      "This covers 3 scenes. Whisparr monitors each one it has and downloads it when your indexers offer it.",
+  },
+  {
+    verb: "search" as const,
+    message:
+      "This covers 3 scenes. Whisparr searches for each selected scene that it has and downloads what it finds. That uses indexer traffic and disk.",
+  },
+])(
+  "$verb states the count and what it costs, and sends only once confirmed",
+  async ({ verb, message }) => {
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    barWithOneTicked(
+      null,
+      () => sent.push("monitor"),
+      () => sent.push("search"),
+      new Set(["s-1", "s-2", "s-3"]),
+    );
+
+    await user.click(screen.getByRole("button", { name: VERB_LABEL[verb] }));
+
+    const dialog = screen.getByRole("dialog", { name: VERB_LABEL[verb] });
+    expect(dialog.textContent).toContain(message);
+    expect(sent).toEqual([]);
+
+    await user.click(within(dialog).getByRole("button", { name: VERB_LABEL[verb] }));
+    expect(sent).toEqual([verb]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  },
+);
 
 test("cancelling the search confirmation sends nothing", async () => {
   const user = userEvent.setup();
@@ -188,9 +154,9 @@ test("cancelling the search confirmation sends nothing", async () => {
     },
   );
 
-  await user.click(screen.getByRole("button", { name: SELECTION_SEARCH }));
+  await user.click(screen.getByRole("button", { name: VERB_LABEL.search }));
   await user.click(
-    within(screen.getByRole("dialog", { name: SELECTION_SEARCH })).getByRole("button", {
+    within(screen.getByRole("dialog", { name: VERB_LABEL.search })).getByRole("button", {
       name: "Cancel",
     }),
   );
@@ -208,11 +174,12 @@ test("every verb is unavailable while a setup check fails, and names that reason
     pressed++;
   });
 
-  for (const verb of [SELECTION_MONITOR, SELECTION_UNMONITOR, SELECTION_SEARCH]) {
-    const control = screen.getByRole<HTMLButtonElement>("button", { name: `${verb} ${reason}` });
-    expect(control.disabled, verb).toBe(true);
-    expect(control.title, verb).toBe(reason);
+  for (const verb of [VERB_LABEL.monitor, VERB_LABEL.unmonitor, VERB_LABEL.search]) {
+    const control = screen.getByRole("button", { name: `${verb}. ${reason}` });
+    expect(control.getAttribute("aria-disabled"), verb).toBe("true");
+    expect(control.title, verb).toBe(`${verb}. ${reason}`);
   }
-  await user.click(screen.getByRole("button", { name: `${SELECTION_MONITOR} ${reason}` }));
+  await user.click(screen.getByRole("button", { name: `${VERB_LABEL.monitor}. ${reason}` }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(pressed).toBe(0);
 });

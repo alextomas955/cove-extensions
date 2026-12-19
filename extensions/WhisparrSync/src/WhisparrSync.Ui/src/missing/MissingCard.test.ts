@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createElement } from "react";
 import { cleanup, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,8 +7,6 @@ import userEvent from "@testing-library/user-event";
 import { missingCard } from "../common/lib/testMissing";
 import type { MissingCard as MissingCardView, MissingSceneState } from "../wire";
 import {
-  MISSING_DESELECT_SCENE,
-  MISSING_SELECT_SCENE,
   STATE_MONITORED,
   STATE_NOT_ADDED,
   STATE_STATUS_UNKNOWN,
@@ -40,6 +38,14 @@ const AT_REST: CardActionState = {
 
 afterEach(cleanup);
 
+vi.mock("@cove/runtime/components", async (importOriginal) => {
+  const { createElement: create } = await import("react");
+  return {
+    ...(await importOriginal<object>()),
+    CoverImage: (props: Record<string, unknown>) => create("img", props),
+  };
+});
+
 function mountCard(
   over: Partial<MissingCardView> = {},
   props: {
@@ -55,6 +61,7 @@ function mountCard(
   const { container } = render(
     createElement(MissingCard, {
       card: { ...SCENE, ...over },
+      provider: "StashDB",
       selected: props.selected ?? false,
       selecting: false,
       onToggleSelect: () => undefined,
@@ -113,10 +120,10 @@ test("an unmonitor in the air keeps its own control, waiting", () => {
     { action: { ...AT_REST, inFlight: "unmonitor", optimistic: "unmonitored" } },
   );
 
-  const waiting = within(container).getByRole<HTMLButtonElement>("button", {
-    name: `Unmonitor ${TITLE} in Whisparr. Waiting for Whisparr…`,
+  const waiting = within(container).getByRole("button", {
+    name: `Unmonitor ${TITLE} in Whisparr. Cove is waiting for Whisparr.`,
   });
-  expect(waiting.disabled).toBe(true);
+  expect(waiting.getAttribute("aria-disabled")).toBe("true");
   expect(named(container, `Monitor ${TITLE} in Whisparr`)).toBeNull();
 });
 
@@ -148,10 +155,10 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
     },
   );
 
-  const waiting = within(container).getByRole<HTMLButtonElement>("button", {
-    name: `Monitor ${TITLE} in Whisparr. Waiting for Whisparr…`,
+  const waiting = within(container).getByRole("button", {
+    name: `Monitor ${TITLE} in Whisparr. Cove is waiting for Whisparr.`,
   });
-  expect(waiting.disabled).toBe(true);
+  expect(waiting.getAttribute("aria-disabled")).toBe("true");
 
   await userEvent.click(waiting);
   expect(monitored).toEqual([]);
@@ -162,10 +169,10 @@ test("both verbs wait while a run is still working through the scene", () => {
   const container = mountCard({}, { inARun: true });
 
   for (const name of [`Monitor ${TITLE} in Whisparr`, `Search Whisparr for ${TITLE}`]) {
-    const control = within(container).getByRole<HTMLButtonElement>("button", {
-      name: `${name}. Waiting for Whisparr…`,
+    const control = within(container).getByRole("button", {
+      name: `${name}. Cove is waiting for Whisparr.`,
     });
-    expect(control.disabled, name).toBe(true);
+    expect(control.getAttribute("aria-disabled"), name).toBe("true");
   }
 });
 
@@ -183,11 +190,9 @@ test("both verbs are unavailable while a setup check fails, and say why", async 
   );
 
   for (const name of [`Monitor ${TITLE} in Whisparr`, `Search Whisparr for ${TITLE}`]) {
-    const control = within(container).getByRole<HTMLButtonElement>("button", {
-      name: `${name}. ${reason}`,
-    });
-    expect(control.disabled, name).toBe(true);
-    expect(control.title, name).toBe(reason);
+    const control = within(container).getByRole("button", { name: `${name}. ${reason}` });
+    expect(control.getAttribute("aria-disabled"), name).toBe("true");
+    expect(control.title, name).toBe(`${name}. ${reason}`);
     await userEvent.click(control);
   }
   expect(pressed).toEqual([]);
@@ -200,10 +205,8 @@ test("the other verb is unaffected while one is in the air", async () => {
     { action: { ...AT_REST, inFlight: "monitor" }, onSearch: (id) => searched.push(id) },
   );
 
-  const search = within(container).getByRole<HTMLButtonElement>("button", {
-    name: `Search Whisparr for ${TITLE}`,
-  });
-  expect(search.disabled).toBe(false);
+  const search = within(container).getByRole("button", { name: `Search Whisparr for ${TITLE}` });
+  expect(search.getAttribute("aria-disabled")).toBeNull();
 
   await userEvent.click(search);
   expect(searched).toEqual([SCENE_ID]);
@@ -214,8 +217,8 @@ test("nothing on a settled card is dimmed", () => {
 
   expect(
     within(container)
-      .getAllByRole<HTMLButtonElement>("button")
-      .filter((control) => control.disabled),
+      .getAllByRole("button")
+      .filter((control) => control.getAttribute("aria-disabled") === "true"),
   ).toEqual([]);
 });
 
@@ -256,7 +259,7 @@ test("a refused press states the reason beneath the verbs, in the tone the reaso
     { action: { ...AT_REST, refusal: "whisparrHasNoEntryForScene" } },
   );
 
-  const stated = within(container).getByText("Monitor this scene first, then search.");
+  const stated = within(container).getByText("Monitor this scene first.");
   expect(stated.className).toContain("text-secondary");
 });
 
@@ -272,13 +275,13 @@ test("a refusal that names the settings path links to the settings page", () => 
   );
 });
 
-test("a search Whisparr took is confirmed beneath the verbs", () => {
+test("a search Whisparr took is confirmed beneath the verbs, as a success", () => {
   const container = mountCard({}, { action: { ...AT_REST, searchSent: true } });
 
   const stated = within(container).getByText(
     "Whisparr is searching for this scene. What it downloads appears in Cove after the import.",
   );
-  expect(stated.className).toContain("text-secondary");
+  expect(stated.className).toContain("text-green-400");
 });
 
 test("a description from the source is drawn as text, never as markup", () => {
@@ -289,29 +292,34 @@ test("a description from the source is drawn as text, never as markup", () => {
   expect(container.textContent).toContain("<b>bold</b> and <script>run()</script>");
 });
 
-test("the selection control names the gesture it offers", () => {
+test("the selection control names the gesture it offers and the scene", () => {
   const offered = mountCard();
-  expect(named(offered, MISSING_SELECT_SCENE)).not.toBeNull();
+  expect(named(offered, `Select ${TITLE}`)).not.toBeNull();
 
   const ticked = mountCard({}, { selected: true });
-  const control = named(ticked, MISSING_DESELECT_SCENE);
+  const control = named(ticked, `Deselect ${TITLE}`);
   expect(control?.getAttribute("aria-pressed")).toBe("true");
 });
 
-test("the cover and the title lead to the address the source named, in a new tab", () => {
+test("the title leads to the address the source named, in a new tab", () => {
   const container = mountCard();
 
-  const links = within(container).getAllByRole("link");
-  expect(links.length).toBe(2);
-  for (const link of links) {
-    expect(link.getAttribute("href")).toBe("https://a.source.invalid/scenes/3ac7838f");
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toBe("noreferrer");
-    expect(link.getAttribute("aria-label")).toBe(`Open ${TITLE} at your metadata source`);
-  }
+  const link = within(container).getByRole("link", { name: `Open ${TITLE} at StashDB` });
+  expect(link.getAttribute("href")).toBe("https://a.source.invalid/scenes/3ac7838f");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noreferrer");
+  expect(link.textContent).toBe(TITLE);
+});
 
-  expect(links[0]?.querySelector("img")?.getAttribute("alt")).toBe(TITLE);
-  expect(links[1]?.textContent).toBe(TITLE);
+// The title already leads there, so a second named stop on the same address would be heard twice.
+test("the cover leads to the same address without a stop of its own", () => {
+  const container = mountCard();
+
+  const cover = container.querySelector("img")?.closest("a");
+  expect(cover?.getAttribute("href")).toBe("https://a.source.invalid/scenes/3ac7838f");
+  expect(cover?.getAttribute("aria-hidden")).toBe("true");
+  expect(cover?.getAttribute("tabindex")).toBe("-1");
+  expect(within(container).getAllByRole("link")).toHaveLength(1);
 });
 
 test("a scene Whisparr holds an entry for offers its Whisparr page in a new tab", () => {
@@ -344,7 +352,7 @@ test("no control the card offers sits inside the link", () => {
 test("Tab reaches the card's controls in reading order", async () => {
   const container = mountCard({ whisparrUrl: "http://whisparr:6969/movie/11" });
   const user = userEvent.setup();
-  const controls = container.querySelectorAll("button, a");
+  const controls = container.querySelectorAll('button, a:not([tabindex="-1"])');
   const reached: (string | null)[] = [];
 
   while (reached.length < controls.length) {
@@ -353,9 +361,8 @@ test("Tab reaches the card's controls in reading order", async () => {
   }
 
   expect(reached).toEqual([
-    `Open ${TITLE} at your metadata source`,
-    "Select scene",
-    `Open ${TITLE} at your metadata source`,
+    `Select ${TITLE}`,
+    `Open ${TITLE} at StashDB`,
     `Open ${TITLE} in Whisparr`,
     `Monitor ${TITLE} in Whisparr`,
     `Search Whisparr for ${TITLE}`,
@@ -366,8 +373,8 @@ test("Tab reaches the card's controls in reading order", async () => {
 test("every control carries the focus ring", () => {
   const container = mountCard();
 
-  const controls = [...container.querySelectorAll("button, a")];
-  expect(controls.length).toBe(5);
+  const controls = [...container.querySelectorAll('button, a:not([tabindex="-1"])')];
+  expect(controls.length).toBe(4);
   for (const control of controls) {
     expect(control.className, control.getAttribute("aria-label") ?? "").toContain(
       "focus:ring-2 focus:ring-accent",

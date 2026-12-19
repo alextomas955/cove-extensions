@@ -101,10 +101,10 @@ test("the page reports a wrong key, stores a connection and a callback address, 
     await panel.keyField.fill(WRONG_KEY);
     await panel.connectButton.click();
 
-    await expect(page.getByText("Whisparr rejected the API key.")).toBeVisible({
+    await expect(page.getByText("Whisparr refused the API key.")).toBeVisible({
       timeout: ANSWER_BUDGET_MS,
     });
-    await expect(page.getByText("Nothing answered at")).toHaveCount(0);
+    await expect(page.getByText("Cove could not reach Whisparr at")).toHaveCount(0);
     expect((await storedConnection()).keyIsSet, "a refused key was stored").toBe(false);
   });
 

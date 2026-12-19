@@ -13,34 +13,31 @@ import type {
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   callerMayNotReach,
+  COULD_NOT_REACH_WHISPARR,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
-  MONITOR_IN_WHISPARR,
-  MONITORING_COULD_NOT_BE_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
   RUN_STARTED,
-  SCENE_ADD,
-  SCENE_COULD_NOT_REACH_WHISPARR,
-  SCENE_EXCLUDE,
-  SCENE_FILE_NOT_IN_WHISPARR,
+  SCENE_FILE_NOT_IN_WHISPARR_MONITORED,
+  SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED,
   SCENE_IS_ALREADY_IN_WHISPARR,
   SCENE_IS_ON_THE_EXCLUSION_LIST,
-  SCENE_MONITOR_NEEDS_AN_ENTRY,
-  SCENE_REMOVE_EXCLUSION,
-  SCENE_SEARCH,
+  SCENE_NEEDS_AN_ENTRY,
   SCENE_SEARCH_IS_WITH_WHISPARR,
-  SCENE_SEARCH_NEEDS_AN_ENTRY,
   severalLinksFromTheInstanceSource,
-  UNMONITOR_IN_WHISPARR,
+  statusNotRead,
+  VERB_LABEL,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 
 const CALLER_MAY_NOT_REACH_THIS_SCENE = callerMayNotReach("scene");
+
+const SCENE_NOT_READ = statusNotRead("scene");
 
 export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
 
@@ -93,7 +90,7 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   callerMayNotReachThisScene: null,
   noIdentityInThisNamespace: null,
   severalIdentitiesInThisNamespace: null,
-  didNotReachWhisparr: SCENE_COULD_NOT_REACH_WHISPARR,
+  didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: null,
   instanceOffersNoRootFolder: null,
@@ -150,13 +147,13 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   sceneIsAlreadyExcluded: null,
 };
 
-// Total by type, so a sixth state fails this build. Never search and never the excluding half: a
-// search can download a file, and an accent fill would invite that press.
+// Total by type, so a sixth state fails this build. Never search and never the exclusion control: a
+// search can download a file, and an exclusion, made or removed, is the reader's own choice.
 const ACCENT_FILL_IN: Record<WhisparrEntityState, SceneControlKey | null> = {
   notAdded: "add",
   unmonitored: "monitor",
   monitored: null,
-  excluded: "exclude",
+  excluded: null,
   statusUnknown: null,
 };
 
@@ -164,8 +161,8 @@ const ACCENT_FILL_IN: Record<WhisparrEntityState, SceneControlKey | null> = {
 const REASON_IN: Record<WhisparrEntityState, Record<SceneControlKey, string | null>> = {
   notAdded: {
     add: null,
-    monitor: SCENE_MONITOR_NEEDS_AN_ENTRY,
-    search: SCENE_SEARCH_NEEDS_AN_ENTRY,
+    monitor: SCENE_NEEDS_AN_ENTRY,
+    search: SCENE_NEEDS_AN_ENTRY,
     exclude: null,
   },
   unmonitored: {
@@ -187,10 +184,10 @@ const REASON_IN: Record<WhisparrEntityState, Record<SceneControlKey, string | nu
     exclude: null,
   },
   statusUnknown: {
-    add: MONITORING_COULD_NOT_BE_READ,
-    monitor: MONITORING_COULD_NOT_BE_READ,
-    search: MONITORING_COULD_NOT_BE_READ,
-    exclude: MONITORING_COULD_NOT_BE_READ,
+    add: SCENE_NOT_READ,
+    monitor: SCENE_NOT_READ,
+    search: SCENE_NOT_READ,
+    exclude: SCENE_NOT_READ,
   },
 };
 
@@ -243,7 +240,9 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
       ? null
       : namingTheSource(refusal, view.source, SENTENCE_FOR_A_VERB_REFUSAL[refusal]);
 
-  const accent = ACCENT_FILL_IN[state];
+  // While Whisparr lacks the file Cove has, Link my file takes the fill: monitoring the scene then
+  // would download a file the reader already owns.
+  const accent = view.coveFileNotInWhisparr ? null : ACCENT_FILL_IN[state];
   const stateReason = REASON_IN[state];
 
   // The setup reason outranks every other: the server refuses all four until it clears. The
@@ -251,9 +250,13 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
   // all four mutate the same state the tab reads back.
   const reasonFor = (permanent: string | null) =>
     input.setupReason ?? (input.acting ? WAITING_FOR_WHISPARR : permanent);
-  // An unknown status stops all four, and a reason in each control's hover text alone is not seen.
-  const unknown = state === "statusUnknown" ? MONITORING_COULD_NOT_BE_READ : null;
-  const sharedReason = input.setupReason ?? (place === "sharedNotice" ? refused : unknown);
+  // A state stops its controls for one reason, so a reason on two or more is stated once above them.
+  const blocked = Object.values(stateReason).filter((reason) => reason !== null);
+  const sharedByState = blocked.length < 2 ? null : blocked[0];
+  const sharedReason =
+    input.setupReason ?? (place === "sharedNotice" ? refused : null) ?? sharedByState;
+  const affectedControls =
+    sharedReason === null ? 0 : sharedReason === sharedByState ? blocked.length : EVERY_CONTROL;
 
   const control = (
     key: SceneControlKey,
@@ -273,18 +276,23 @@ export function deriveSceneControls(input: SceneControlInput): SceneControlState
 
   return {
     controls: [
-      control("add", SCENE_ADD, "add", stateReason.add),
+      control("add", VERB_LABEL.add, "add", stateReason.add),
       monitoring
-        ? control("monitor", UNMONITOR_IN_WHISPARR, "unmonitor", stateReason.monitor)
-        : control("monitor", MONITOR_IN_WHISPARR, "monitor", stateReason.monitor),
-      control("search", SCENE_SEARCH, "search", place === "search" ? refused : stateReason.search),
+        ? control("monitor", VERB_LABEL.unmonitor, "unmonitor", stateReason.monitor)
+        : control("monitor", VERB_LABEL.monitor, "monitor", stateReason.monitor),
+      control(
+        "search",
+        VERB_LABEL.search,
+        "search",
+        place === "search" ? refused : stateReason.search,
+      ),
       // One control with two labels, so the tab never shows both.
       excluded
-        ? control("exclude", SCENE_REMOVE_EXCLUSION, "removeExclusion", stateReason.exclude)
-        : control("exclude", SCENE_EXCLUDE, "exclude", stateReason.exclude),
+        ? control("exclude", VERB_LABEL.removeExclusion, "removeExclusion", stateReason.exclude)
+        : control("exclude", VERB_LABEL.exclude, "exclude", stateReason.exclude),
     ],
     sharedReason,
-    affectedControls: sharedReason === null ? 0 : EVERY_CONTROL,
+    affectedControls,
     statusLine: statusLine(input, place, refused),
     state,
   };
@@ -306,9 +314,9 @@ function statusLine(
 }
 
 /** Where the background run a Link my file press started has got to. */
-export interface SceneLinkRun {
-  readonly state: "running" | "completed" | "stopped";
-}
+export type SceneLinkRun =
+  | { readonly state: "running" | "stopped" }
+  | { readonly state: "completed"; readonly summary: string | null };
 
 export interface FileLinkInput {
   readonly view: SceneDetailView;
@@ -338,7 +346,11 @@ export interface FileLinkState {
 export function deriveFileLink(input: FileLinkInput): FileLinkState {
   const running = input.run?.state === "running";
   return {
-    warning: input.view.coveFileNotInWhisparr ? SCENE_FILE_NOT_IN_WHISPARR : null,
+    warning: input.view.coveFileNotInWhisparr
+      ? input.view.state === "monitored"
+        ? SCENE_FILE_NOT_IN_WHISPARR_MONITORED
+        : SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED
+      : null,
     reason: input.setupReason ?? (input.acting || running ? WAITING_FOR_WHISPARR : null),
     statusLine: fileLinkLine(input),
   };
@@ -361,7 +373,7 @@ function fileLinkLine(input: FileLinkInput): SceneStatusLine | null {
     case "running":
       return { sentence: RUN_STARTED, failed: false };
     case "completed":
-      return { sentence: RUN_FINISHED, failed: false };
+      return { sentence: input.run.summary ?? RUN_FINISHED, failed: false };
     case "stopped":
       return { sentence: RUN_DID_NOT_FINISH, failed: true };
   }

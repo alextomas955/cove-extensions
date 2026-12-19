@@ -91,6 +91,12 @@ const UNREACHABLE = reading(
   check("callback", "notRun"),
 );
 
+const RENAMING_ON = reading(
+  check("connection", "passed"),
+  check("callback", "passed"),
+  check("renaming", "failed", "renamingOn"),
+);
+
 // The numbered steps, each read as one line of text.
 async function steps(): Promise<(string | null)[]> {
   const [list] = await screen.findAllByRole("list");
@@ -126,20 +132,21 @@ test("a setting left to change is listed in the current third step, after two do
   expect(await steps()).toEqual([
     "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
     "DoneRegister the import webhookImport webhook registered. Last import: 2 min ago.",
-    "3Check folders and Whisparr settings" +
-      "Root folder/mnt/other" +
-      "Enter the path Whisparr uses for the library folder that holds this root folder." +
-      "File renaming" +
-      'Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management. ' +
-      "Open in Whisparr" +
+    "FailedCheck folders and Whisparr settings" +
+      "FailedRoot folder/mnt/other" +
+      'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.' +
+      "FailedFile renaming" +
+      'Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management (opens in a new tab).' +
       "WarningMonitor New Items" +
-      'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes. ' +
-      "Open in Whisparr",
+      'Turn on "Monitor New Items" in Whisparr\'s Settings → General (opens in a new tab) so that Whisparr downloads new scenes.' +
+      "Check again",
   ]);
-  expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(/^3Check folders/);
-  expect(screen.getAllByRole<HTMLAnchorElement>("link", { name: "Open in Whisparr" })[0].href).toBe(
-    "http://localhost:6969/settings/mediamanagement",
+  expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(
+    /^FailedCheck folders/,
   );
+  expect(
+    screen.getByRole<HTMLAnchorElement>("link", { name: /Settings → Media Management/ }).href,
+  ).toBe("http://localhost:6969/settings/mediamanagement");
 });
 
 test("a missing webhook makes registering the current step, and the settings after it wait", async () => {
@@ -160,7 +167,7 @@ test("a missing webhook makes registering the current step, and the settings aft
   expect(await steps()).toEqual([
     "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
     "2Register the import webhook" +
-      "Whisparr uses the webhook to tell Cove about each import." +
+      "Whisparr does not have Cove's import webhook yet." +
       "Register in Whisparr",
     "3Check folders and Whisparr settings",
   ]);
@@ -170,12 +177,12 @@ test.each([
   {
     agreement: "noFileToProbeWith" as const,
     sentence:
-      "Put one video in the library folder that holds this root folder, then scan the library.",
+      "Add one video to the library path that holds this root folder. Then scan the library.",
   },
   {
     agreement: null,
     sentence:
-      "Add this folder in Cove's Settings → Library → Paths & Storage, or remove it from Whisparr.",
+      "Add this folder in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.",
   },
 ])(
   "a root folder no library path holds, with agreement $agreement, says what to do",
@@ -194,7 +201,7 @@ test.each([
     render(withQueryClient(<Status />));
 
     expect((await steps())[2]).toBe(
-      `3Check folders and Whisparr settingsRoot folder/data/media${sentence}`,
+      `FailedCheck folders and Whisparr settingsFailedRoot folder/data/media${sentence}Check again`,
     );
   },
 );
@@ -226,12 +233,12 @@ test.each([
   {
     reason: "unreachable",
     line:
-      "Nothing answered at the Whisparr address. Start Whisparr, or correct the address." +
-      "Whisparr last answered a connection test 10 min ago.",
+      "Cove could not reach Whisparr at http://whisparr:6969. Start Whisparr, or correct the address." +
+      "Last successful connection test: 10 min ago.",
   },
   {
     reason: "keyRejected",
-    line: "Whisparr rejected the API key. Copy it from Whisparr's Settings → General. Open in Whisparr",
+    line: "Whisparr refused the API key. Copy the API key from Whisparr's Settings → General (opens in a new tab).",
   },
 ] as const)(
   "a connection that fails as $reason makes connecting the current step, with its reason and its controls",
@@ -249,48 +256,27 @@ test.each([
 
     expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
     expect(await steps()).toEqual([
-      "1Connect to Whisparr" + line + "Test connection",
+      "FailedConnect to Whisparr" + line + "Test connection",
       "2Register the import webhook",
       "3Check folders and Whisparr settings",
     ]);
   },
 );
 
-test("names the connected Whisparr and that it reports no issues once no check fails", async () => {
+test("a ready setup names the connected Whisparr", async () => {
   onRoute("GET", "setup", SETUP_READY);
   render(withQueryClient(<Status />));
 
   expect(await screen.findByText("Whisparr Sync is set up")).toBeTruthy();
-  expect(
-    await screen.findByText(
-      "Whisparr 3.4.0.1500 at http://whisparr:6969. Whisparr reports no issues.",
-    ),
-  ).toBeTruthy();
-});
-
-test("claims nothing about Whisparr's own issues when Cove could not read them", async () => {
-  onRoute("GET", "setup", SETUP_READY);
-  onRoute("GET", "whisparr-health", {
-    outcome: "didNotReachWhisparr",
-    messages: [],
-  } satisfies WhisparrHealthView);
-  render(withQueryClient(<Status />));
-
   expect(await screen.findByText("Whisparr 3.4.0.1500 at http://whisparr:6969.")).toBeTruthy();
-  await waitFor(() => {
-    expect(callsTo("GET", "whisparr-health")).toHaveLength(1);
-  });
-  expect(screen.queryByText(/Whisparr reports no issues/)).toBeNull();
 });
 
 test("Check again takes a fresh reading and shows it in place of the held one", async () => {
   const user = userEvent.setup();
-  onRoute("GET", "setup", UNREACHABLE);
+  onRoute("GET", "setup", RENAMING_ON);
   onRoute("POST", "setup/check", SETUP_READY);
   render(withQueryClient(<Status />));
-  await screen.findByRole("heading", { name: "Set up Whisparr Sync" });
-
-  await user.click(screen.getByRole("button", { name: "Check again" }));
+  await user.click(await screen.findByRole("button", { name: "Check again" }));
 
   expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeTruthy();
   expect(callsTo("POST", "setup/check")).toHaveLength(1);
@@ -304,19 +290,17 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
 
 test("a Check again that failed says so and keeps the last result on screen", async () => {
   const user = userEvent.setup();
-  onRoute("GET", "setup", UNREACHABLE);
+  onRoute("GET", "setup", RENAMING_ON);
   onRoute("POST", "setup/check", () => jsonResponse({ title: "Internal Server Error" }, 500));
   render(withQueryClient(<Status />));
-  await screen.findByRole("heading", { name: "Set up Whisparr Sync" });
-
-  await user.click(screen.getByRole("button", { name: "Check again" }));
+  await user.click(await screen.findByRole("button", { name: "Check again" }));
 
   const failure = await screen.findByText(
     "Cove could not run the checks again. This is the last result.",
   );
   const step = screen.getByRole("listitem", { current: "step" });
-  expect(step.textContent).toMatch(/^1Connect to Whisparr/);
-  // Under the header that holds Check again, not at the foot of the card.
+  expect(step.textContent).toMatch(/^FailedCheck folders/);
+  // At the top of the card, not at the foot.
   expect(failure.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
@@ -325,7 +309,7 @@ test("a setup read that failed says the setup could not be checked", async () =>
   render(withQueryClient(<Status />));
 
   expect(
-    await screen.findByText("Cove could not check the Whisparr Sync setup. Try again shortly."),
+    await screen.findByText("Cove could not check the Whisparr Sync setup. Select Check again."),
   ).toBeTruthy();
   expect(screen.queryByRole("list")).toBeNull();
 });
@@ -336,7 +320,7 @@ test("a Check again that failed with no result on screen adds nothing about a la
   onRoute("GET", "setup", () => Promise.reject(new Error("nothing answered")));
   onRoute("POST", "setup/check", () => jsonResponse({ title: "Internal Server Error" }, 500));
   render(withQueryClient(<Status />));
-  await screen.findByText("Cove could not check the Whisparr Sync setup. Try again shortly.");
+  await screen.findByText("Cove could not check the Whisparr Sync setup. Select Check again.");
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -356,23 +340,39 @@ const WEBHOOK_MISSING = reading(
 test.each([
   { at: "the connection step", view: UNREACHABLE },
   { at: "the webhook step", view: WEBHOOK_MISSING },
-  {
-    at: "the checks step",
-    view: reading(
-      check("connection", "passed"),
-      check("callback", "passed"),
-      check("renaming", "failed", "renamingOn"),
-    ),
+])(
+  "at $at, the step's own control is the only test and Check again is absent",
+  async ({ view }) => {
+    onRoute("GET", "setup", view);
+    render(
+      withQueryClient(<Status webhookForm={<button type="button">Register in Whisparr</button>} />),
+    );
+
+    await screen.findByRole("listitem", { current: "step" });
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   },
-  { at: "a ready setup", view: SETUP_READY },
-])("at $at, Check again is in the card's header and in no step", async ({ view }) => {
-  onRoute("GET", "setup", view);
+);
+
+test("at the checks step, Check again is in the step and not in the card's header", async () => {
+  onRoute("GET", "setup", RENAMING_ON);
+  render(withQueryClient(<Status />));
+
+  const control = await screen.findByRole("button", { name: "Check again" });
+  expect(screen.getAllByRole("button", { name: "Check again" })).toHaveLength(1);
+  expect(control.closest("header")).toBeNull();
+  expect(control.closest("li")).toBe(screen.getByRole("listitem", { current: "step" }));
+});
+
+test.each([
+  { at: "a ready setup", answer: () => jsonResponse(SETUP_READY) },
+  { at: "a setup read that failed", answer: () => Promise.reject(new Error("nothing answered")) },
+])("at $at, Check again is in the card's header", async ({ answer }) => {
+  onRoute("GET", "setup", answer);
   render(withQueryClient(<Status />));
 
   const control = await screen.findByRole("button", { name: "Check again" });
   expect(screen.getAllByRole("button", { name: "Check again" })).toHaveLength(1);
   expect(control.closest("header")).not.toBeNull();
-  expect(control.closest("li")).toBeNull();
 });
 
 test.each([
@@ -394,7 +394,7 @@ test.each([
   {
     named: "a status that could not be read",
     registration: { view: null, readFailed: true },
-    sentence: "Cove could not read the webhook status.",
+    sentence: "Cove could not read the webhook status. Select Check again.",
   },
 ])(
   "a ready setup states the import webhook's status: $named",
@@ -421,7 +421,7 @@ test("a delivery that carried the secret in the address adds the standing note u
   );
 
   expect((await screen.findByRole("note")).textContent).toBe(
-    "The webhook secret travels in the URL, where proxies can log it. To move it to a header, select Register again in Options → Import webhook.",
+    "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Register again in Options → Import webhook.",
   );
 });
 
@@ -431,7 +431,7 @@ test("Whisparr's health is listed under the steps, and not while the connection 
     outcome: "read",
     messages: [{ level: "error", message: "Unable to communicate with SABnzbd.", wikiUrl: null }],
   } satisfies WhisparrHealthView);
-  onRoute("GET", "setup", WEBHOOK_MISSING);
+  onRoute("GET", "setup", RENAMING_ON);
   onRoute("POST", "setup/check", UNREACHABLE);
   render(withQueryClient(<Status />));
 

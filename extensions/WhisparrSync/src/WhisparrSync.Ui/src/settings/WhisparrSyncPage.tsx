@@ -1,6 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { SaveBar, SectionCard, StatusText, type SaveOutcome } from "@cove-extensions/ui-shared";
+import {
+  Button,
+  HELPER_CLASS,
+  SaveBar,
+  SectionCard,
+  Spinner,
+  StatusText,
+  SUBTITLE_CLASS,
+  type SaveOutcome,
+} from "@cove-extensions/ui-shared";
 
 import { whisparrSyncGetSettingsOptions, type WhisparrSyncSettingsView } from "../wire";
 import {
@@ -11,8 +20,9 @@ import {
   UNSAVED_CHANGES,
 } from "./settingsCopy";
 import { connectionBlockReason, setupBlockReason } from "../common/lib/setupLogic";
-import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { unavailableUntilCheckPasses } from "../common/ui/copy";
+import { AsyncRegion } from "../common/ui/AsyncRegion";
+import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { SETUP_COULD_NOT_BE_READ, TRY_AGAIN, unavailableUntilCheckPasses } from "../common/ui/copy";
 import { ConnectionControls } from "./ConnectionSection";
 import { FolderAgreementSection, FolderPrompts } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
@@ -22,7 +32,7 @@ import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WebhookForm } from "./WebhookForm";
 import { stateOf } from "./folderAgreementLogic";
 import { isFirstRun, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
-import { needsAStatedPath, setupSteps } from "./setupStatusLogic";
+import { needsAStatedPath, setupSteps, whisparrBase } from "./setupStatusLogic";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useNow } from "./useNow";
@@ -43,18 +53,41 @@ import { useSyncLibrary } from "./useSyncLibrary";
 export function WhisparrSyncPage() {
   const query = useQuery(whisparrSyncGetSettingsOptions());
 
-  if (query.data === undefined) {
-    return (
-      <SectionCard>
-        {query.isError ? (
-          <StatusText kind="error">{SETTINGS_COULD_NOT_BE_READ}</StatusText>
-        ) : (
-          <StatusText kind="muted">{SETTINGS_ARE_BEING_READ}</StatusText>
-        )}
-      </SectionCard>
-    );
-  }
-  return <Settings settings={query.data} />;
+  return (
+    <AsyncRegion
+      state={deriveAsyncRegionState(asyncReadOf(query))}
+      reading={
+        <SectionCard>
+          <div className="flex items-center gap-3">
+            <Spinner />
+            <StatusText kind="muted">{SETTINGS_ARE_BEING_READ}</StatusText>
+          </div>
+        </SectionCard>
+      }
+      content={query.data === undefined ? null : <Settings settings={query.data} />}
+      // Every answer carries the settings, so there is no empty answer to draw.
+      empty={null}
+      failed={
+        <SectionCard>
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="alert">
+              <StatusText kind="error" size="sm">
+                {SETTINGS_COULD_NOT_BE_READ}
+              </StatusText>
+            </p>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                void query.refetch();
+              }}
+            >
+              {TRY_AGAIN}
+            </Button>
+          </div>
+        </SectionCard>
+      }
+    />
+  );
 }
 
 function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) {
@@ -80,7 +113,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
               onConnect: form.connect,
             }}
           />
-          <Banner now={now} />
+          <Banner now={now} settings={settings} />
         </>
       ) : (
         <Connected settings={settings} form={form} now={now} />
@@ -117,6 +150,7 @@ function Connected({
       registration={registration}
       connectionReason={connectionReason}
       collapsed={registers}
+      whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
     />
   );
 
@@ -154,20 +188,25 @@ function Connected({
         }
       />
 
-      <Banner now={now} />
+      <Banner now={now} settings={settings} />
 
       {connecting ? null : (
         <SyncLibrarySection
-          counts={sync.read?.view ?? null}
+          counts={sync.counts}
           preview={deriveAsyncRegionState(sync.preview)}
           counting={sync.counting}
           recountFailed={sync.recountFailed}
           now={now}
           onCount={sync.count}
-          setupReason={setupBlockReason(setupRead, unavailableUntilCheckPasses)}
+          setupReason={setupBlockReason(
+            setupRead,
+            unavailableUntilCheckPasses,
+            SETUP_COULD_NOT_BE_READ,
+          )}
           connectionReason={connectionReason}
           syncRunning={sync.syncRunning}
           runFailed={sync.runFailed}
+          runResult={sync.runResult}
           lastSyncedAt={sync.read?.lastSyncedAt ?? null}
           starting={sync.starting}
           refused={sync.refused}
@@ -184,7 +223,8 @@ function Connected({
         webhookForm={registers ? null : webhookForm}
         folders={
           // The folder read asks Whisparr, so it has nothing to show while the connection fails.
-          connecting ? null : (
+          // While the setup card asks for a path, the folders are there and not here.
+          connecting || asked.length > 0 ? null : (
             <FolderAgreementSection
               folders={folders}
               lines={lines.filter((line) => !asked.includes(line))}
@@ -205,8 +245,8 @@ function Connected({
         canSave
         summary={
           <>
-            <div className="text-sm font-semibold text-foreground">{UNSAVED_CHANGES}</div>
-            <div className="mt-0.5 text-xs text-secondary">{unsavedSummary(unsaved)}</div>
+            <div className={SUBTITLE_CLASS}>{UNSAVED_CHANGES}</div>
+            <div className={`mt-0.5 ${HELPER_CLASS}`}>{unsavedSummary(unsaved)}</div>
           </>
         }
         outcome={saveOutcome(form.save)}
@@ -217,17 +257,21 @@ function Connected({
   );
 }
 
-function Banner({ now }: Readonly<{ now: number }>) {
+function Banner({ now, settings }: Readonly<{ now: number; settings: WhisparrSyncSettingsView }>) {
   const banner = useImportBanner();
   return (
     <ImportBanner
       read={banner.read}
       view={banner.view}
       now={now}
+      whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
+      onReread={banner.reread}
       onDismiss={banner.dismiss}
       dismissing={banner.dismissing}
+      dismissFailed={banner.dismissFailed}
       onRetry={banner.retry}
       retrying={banner.retrying}
+      retryFailed={banner.retryFailed}
       notTakenAgain={banner.notTakenAgain}
     />
   );

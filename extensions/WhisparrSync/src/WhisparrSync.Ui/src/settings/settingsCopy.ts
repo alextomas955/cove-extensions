@@ -30,38 +30,38 @@ export const IMPORT_TRIED_AGAIN_REFUSED = "Cove tried again and could not import
 
 /** The import ran again and was held: Cove has no metadata server for Whisparr's source. */
 export const IMPORT_TRIED_AGAIN_HELD =
-  "On hold until you add a metadata server in Settings → Data Sources & Data → Metadata Servers.";
+  "Cove holds this file until you add a metadata server in Settings → Data Sources & Data → Metadata Servers.";
 
 /** The read behind the block failed, so whether any import was refused is not known. */
 export const IMPORT_REPORT_UNREADABLE =
   "Cove could not read what happened to the files Whisparr imported.";
 
-/** No Cove library folder holds the reported file at all. */
+/** No Cove library path holds the reported file at all. */
 export const IMPORT_CAUSE_NOT_FOUND =
-  "No Cove library folder contains this file. Add its folder in Cove's Settings → Library → Paths & Storage.";
+  "No Cove library path holds this file. Add its folder in Settings → Library → Paths & Storage.";
 
-/** The reported name is under more than one library folder, so none was chosen. */
+/** The reported name is under more than one library path, so none was chosen. */
 export const IMPORT_CAUSE_AMBIGUOUS =
-  "This name is under more than one of your library folders, so Cove did not choose between them.";
+  "This file is under more than one library path. Cove did not import it. Change the library paths in Settings → Library → Paths & Storage so that they do not overlap.";
 
 /** The file was found where it was reported and Cove's own import would not take it. */
-export const IMPORT_CAUSE_UNREADABLE = "Cove's import refused this file.";
+export const IMPORT_CAUSE_UNREADABLE =
+  "Cove could not import this file. The reason is in Settings → System Info → Logs.";
 
 /** A download that landed in the folders Cove keeps for Whisparr and could not be moved on. */
 export const IMPORT_CAUSE_NOT_PLACED =
-  "Cove could not place this file in your library, so it stayed where Whisparr put it.";
+  "Cove could not move this file into your library. It is still where Whisparr put it.";
 
 /** The reported path is under none of the root folders Whisparr declares. */
 export const IMPORT_CAUSE_OUTSIDE_ROOT_FOLDERS =
-  "Whisparr imported this file outside its root folders. Add its folder as a root folder in Whisparr.";
+  "Whisparr imported this file outside its root folders. Add its folder as a root folder in Whisparr's Settings → Media Management.";
 
 /** Whisparr could not be asked for its root folders, or has none. */
 export const IMPORT_CAUSE_NO_ROOT_FOLDERS =
   "Cove could not read any root folder from Whisparr when this file arrived.";
 
-/** Cove had no library folder to look in. */
-export const IMPORT_CAUSE_NO_LIBRARY_FOLDERS =
-  "Cove had no library folder to look in when this file arrived.";
+/** Cove had no library path to look in. */
+export const IMPORT_CAUSE_NO_LIBRARY_FOLDERS = "Cove had no library path when this file arrived.";
 
 /** Cove's own import could not be reached. */
 export const IMPORT_CAUSE_IMPORT_UNAVAILABLE =
@@ -69,24 +69,23 @@ export const IMPORT_CAUSE_IMPORT_UNAVAILABLE =
 
 /** Two or more Cove videos carry the identifier the delivery named. */
 export const IMPORT_CAUSE_AMBIGUOUS_IDENTITY =
-  "More than one Cove video has this scene's ID. Merge the duplicates in Cove.";
+  "More than one Cove video has this scene's ID. Select those videos on the Videos page and select Merge.";
 
 /** Cove holds the file with no scene, and no Cove scene carries an identifier the delivery named. */
 export const IMPORT_CAUSE_HELD_WITHOUT_SCENE =
-  "Cove could not tell which scene this file belongs to, so it did not import it.";
+  "Cove could not tell which scene this file belongs to. Cove did not import it.";
 
-function filesAreNotInYourLibrary(count: number, where: string): string {
-  return `${String(count)} ${count === 1 ? "file" : "files"}${where} ${count === 1 ? "is" : "are"} not in your library.`;
+/** Heads one Whisparr root folder's outstanding refusals. */
+export function importRefusalsUnderRootHeading(root: string): string {
+  return `Under ${root}`;
 }
 
-/** One Whisparr root folder's outstanding refusals. */
-export function importRefusalsUnderRootSentence(root: string, count: number): string {
-  return filesAreNotInYourLibrary(count, ` under ${root}`);
-}
+/** Heads the refusals no Whisparr root folder is at fault for. */
+export const IMPORT_REFUSALS_WITH_NO_ROOT_HEADING = "Not under a Whisparr root folder";
 
-/** Refusals no Whisparr root folder is at fault for. Each listed file names its own cause. */
-export function importRefusalsWithNoReportedRootSentence(count: number): string {
-  return filesAreNotInYourLibrary(count, "");
+/** How many files a refusal group holds, drawn beside its heading. */
+export function importRefusalsCount(count: number): string {
+  return `${groupThousands(count)} ${count === 1 ? "file" : "files"}`;
 }
 
 /**
@@ -95,9 +94,10 @@ export function importRefusalsWithNoReportedRootSentence(count: number): string 
  * @param when how long ago the last one was reported, as the page words an age
  */
 export function importsPassedOverSentence(count: number, when: string | null): string {
-  const files = count === 1 ? "file" : "files";
-  const them = count === 1 ? "it" : "them";
-  const passedOver = `Cove could not import ${String(count)} ${files} Whisparr reported and will not try ${them} again.`;
+  const passedOver =
+    count === 1
+      ? "Cove did not import 1 earlier file from Whisparr. It is not shown here, and Cove does not try it again."
+      : `Cove did not import ${groupThousands(count)} earlier files from Whisparr. They are not shown here, and Cove does not try them again.`;
   return when === null ? passedOver : `${passedOver} Last one: ${when}.`;
 }
 
@@ -105,15 +105,18 @@ export function importsPassedOverSentence(count: number, when: string | null): s
 export const FOLDER_AGREEMENT_TITLE = "Folder paths in Whisparr";
 
 /** What the section is for. */
-export const FOLDER_AGREEMENT_DESCRIPTION = "Whisparr reaches your files at its own paths.";
+export const FOLDER_AGREEMENT_DESCRIPTION =
+  "Enter the path Whisparr uses for each library path that Cove cannot match.";
+
+/** The read behind the section is in flight. */
+export const FOLDER_AGREEMENT_READING = "Cove is reading the folder paths.";
 
 /** The read behind the section failed, so which folders are listed is not known. */
-export const FOLDER_AGREEMENT_UNREADABLE =
-  "Cove could not read the folder paths in Whisparr. Reload the page to try again.";
+export const FOLDER_AGREEMENT_UNREADABLE = "Cove could not read the folder paths in Whisparr.";
 
 /** The closed folder row's summary: how many folders it lists. */
 export function folderAgreementCountSummary(count: number): string {
-  return count === 1 ? "1 folder listed." : `${String(count)} folders listed.`;
+  return count === 1 ? "1 folder." : `${String(count)} folders.`;
 }
 
 /** What the reader types: where the connected instance holds this one folder. */
@@ -143,17 +146,11 @@ export const FOLDER_AGREEMENT_SAVE_IS_RUNNING = "Cove is checking this path with
  */
 export const FOLDER_AGREEMENT_SETTLED = "Path found";
 
-/** Stands where the Whisparr path would be on a settled folder with no stated path. */
-export const FOLDER_AGREEMENT_FOUND_BY_COVE = "found by Cove";
-
 /** Cove could not work the path out, and a stated one would settle it. */
 export const FOLDER_AGREEMENT_NEEDS_A_PATH = "Needs a path";
 
 /** Nothing under the folder can be asked about, so no stated path would change anything. */
 export const FOLDER_AGREEMENT_NOTHING_TO_SETTLE = "Needs a scanned video";
-
-/** Stands where a folder's Whisparr path would be, so a row always reads as a pair. */
-export const FOLDER_AGREEMENT_NO_PATH_YET = "no path yet";
 
 /** No candidate path held a file of the size the library holds. */
 export const FOLDER_NOTHING_RESOLVED =
@@ -168,15 +165,15 @@ export const FOLDER_INSTANCE_DECLARES_NO_ROOT = INSTANCE_OFFERS_NO_ROOT_FOLDER;
 
 /** Cove holds no file under this folder to establish the agreement from. Nothing is misconfigured. */
 export const FOLDER_NO_FILE_TO_PROBE_WITH =
-  "Add a video to this folder, scan the library, then press Check again.";
+  "Add one video to this folder and scan the library. Then select Check again.";
 
 /** The instance was asked and its answer could not be read, which is not an answer of no. */
 export const FOLDER_PROBE_COULD_NOT_BE_READ =
-  "Whisparr did not answer when Cove asked about this folder.";
+  "Cove could not read Whisparr's answer about this folder.";
 
-/** The folder sits under none of the host's own library folders. */
+/** The folder sits under none of the host's own library paths. */
 export const FOLDER_UNDER_NO_LIBRARY_ROOT =
-  "This folder is under none of Cove's own library folders.";
+  "This folder is not in a Cove library path. Add it in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.";
 
 /** The probe run against a stated path resolved, so the path is now in use. */
 export const FOLDER_SAVE_STORED = "Path saved.";
@@ -184,13 +181,13 @@ export const FOLDER_SAVE_STORED = "Path saved.";
 /** A blank path removed the stated one, so Cove works the path out for itself again. */
 export const FOLDER_SAVE_REMOVED = "Path removed. Cove finds the path itself again.";
 
-/** The path named is none of Cove's own library folders, so it could never be asked about. */
+/** The path named is none of Cove's own library paths, so it could never be asked about. */
 export const FOLDER_SAVE_NOT_A_LIBRARY_ROOT =
-  "That is none of Cove's own library folders, so nothing was saved.";
+  "That folder is not a Cove library path. Nothing was saved.";
 
 /** No instance is connected, so the path could not be put to one. */
 export const FOLDER_SAVE_NOT_CONFIGURED =
-  "Whisparr is not connected, so Cove could not check that path.";
+  "Whisparr is not connected. Cove could not check the path.";
 
 /** The save itself did not reach Cove, so nothing was established either way. */
 export const FOLDER_SAVE_DID_NOT_REACH = "Cove could not save that path. Nothing was changed.";
@@ -234,7 +231,7 @@ export const WEBHOOK_ADDRESS_HELPER =
   "Change the URL only if Whisparr reaches Cove by a different name than your browser does. Leave the path as it is.";
 
 /** Opens the URL and the by-hand details, which most people never need. */
-export const WEBHOOK_MORE = "Use another URL, or add the webhook by hand";
+export const WEBHOOK_MORE = "Change the URL, or add the webhook yourself";
 
 /** The control that puts the URL on the clipboard, for pasting into Whisparr by hand. */
 export const WEBHOOK_COPY = "Copy URL";
@@ -244,7 +241,10 @@ export const WEBHOOK_COPY = "Copy URL";
  * header rather than the address, where proxies can log it.
  */
 export const WEBHOOK_BY_HAND =
-  "To add the webhook in Whisparr yourself, paste the URL into Webhook URL. Under Headers, add this header too.";
+  'To add the webhook yourself, add a Webhook connection in Whisparr\'s Settings → Connect. Paste the URL into "Webhook URL". Add this header under "Headers".';
+
+/** Stands where the webhook secret would be. The secret is copied, never shown. */
+export const WEBHOOK_SECRET_MASK = "••••••••";
 
 /** The control that puts the header's value, the webhook secret, on the clipboard. */
 export const WEBHOOK_COPY_SECRET = "Copy header value";
@@ -259,7 +259,8 @@ export const WEBHOOK_REGISTER = "Register in Whisparr";
 export const WEBHOOK_REGISTER_AGAIN = "Register again";
 
 /** That read failed, which is not the same as the instance holding no webhook. */
-export const WEBHOOK_STATUS_NOT_READ = "Cove could not read the webhook status.";
+export const WEBHOOK_STATUS_NOT_READ =
+  "Cove could not read the webhook status. Select Check again.";
 
 /** The URL is on the clipboard. */
 export const WEBHOOK_ADDRESS_COPIED = "Copied.";
@@ -283,7 +284,7 @@ export const WEBHOOK_REGISTRATION_FAILED = "Cove could not register the webhook.
  * @param refusal what the instance said, in its own spelling
  */
 export function webhookRefusedSentence(refusal: string): string {
-  return `Whisparr did not add the webhook. Check the webhook URL. Whisparr said: ${refusal}`;
+  return `Whisparr refused the webhook. Check the webhook URL. Whisparr said: ${refusal}`;
 }
 
 /**
@@ -324,7 +325,7 @@ export function callbackLastImportSentence(when: string): string {
  * and the host's own trusted-host list, so this is a warning rather than a refusal.
  */
 export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
-  "Set a password in Settings → Security & Access first. Registering can turn on Cove's sign-in and sign you out.";
+  "Registering can turn on Cove's sign-in and sign you out. Check that you know your Cove password first.";
 
 /**
  * The webhook URL names this machine. Said as a warning rather than a refusal: a Whisparr on the
@@ -334,7 +335,7 @@ export const CALLBACK_ADDRESS_IS_LOCAL =
   "A Whisparr in a container cannot reach this URL. Enter the name Whisparr reaches Cove at, such as host.docker.internal.";
 
 /** Why the register control cannot be pressed while the one already asked for is unanswered. */
-export const REGISTRATION_IS_STILL_RUNNING = "This registration is still running.";
+export const REGISTRATION_IS_STILL_RUNNING = "The registration is running.";
 
 /** Why there is nothing to register or copy: no URL has been typed. */
 export const NOTHING_TO_REGISTER = "Enter the webhook URL first.";
@@ -345,7 +346,7 @@ export const NOTHING_TO_REGISTER = "Enter the webhook URL first.";
  * There is no dismiss control. The note goes when the fact goes.
  */
 export const LESS_PRIVATE_FORM_NOTE =
-  "The webhook secret travels in the URL, where proxies can log it. To move it to a header, select Register again in Options → Import webhook.";
+  "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Register again in Options → Import webhook.";
 
 /** Heads the choice of what a replacement file does to a scene Cove already holds. */
 export const UPGRADE_TITLE = "When Whisparr replaces a file";
@@ -358,7 +359,7 @@ export const UPGRADE_KEEP_ONLY_THE_NEW_FILE = "Keep only the new file";
 
 /** What the default upgrade behavior does, in the terms the reader sees the result in. */
 export const UPGRADE_KEEPS_BOTH_FILES =
-  "The scene lists both files until Cove's next scan finds the old one gone. Cove removes nothing from disk.";
+  "The scene has both files until Cove's next scan finds the old one gone. Cove removes nothing from disk.";
 
 /** What the other upgrade behaviour does. */
 export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
@@ -373,24 +374,6 @@ export function importsAndScansSummary(behavior: UpgradeBehavior, linkAfterScan:
   return `${kept}. ${linked}`;
 }
 
-/** Nothing was tried, because the address has no scheme Cove can send a request over. */
-export const CONNECT_NOT_CONFIGURED =
-  "Enter the full Whisparr address, starting with http:// or https://, then try again.";
-
-/** Something answered and turned the key down. Sends the user to the key, not to the address. */
-export const CONNECT_KEY_REJECTED =
-  "Whisparr rejected the API key. Copy it from Whisparr's Settings → General.";
-
-/** Nothing answered at all. Sends the user to the address and to Whisparr itself. */
-export function connectUnreachableSentence(address: string | null): string {
-  return `Nothing answered at ${address ?? "the Whisparr address"}. Start Whisparr, or correct the address.`;
-}
-
-/** Something answered, but not as the Whisparr API. */
-export function connectNotTheWhisparrApiSentence(address: string | null): string {
-  return `${address ?? "The Whisparr address"} is not the Whisparr API. Check the address and any URL base.`;
-}
-
 /**
  * The Whisparr API answered on a version this product does not manage, or another application
  * answered in its place.
@@ -401,15 +384,15 @@ export function connectVersionNotManagedSentence(
 ): string {
   const found = version ?? "an unnamed version";
   return otherApplication === null
-    ? `That address is Whisparr ${found}. Whisparr Sync needs Whisparr v5.`
-    : `That address is ${otherApplication} ${found}. Enter your Whisparr v5 address.`;
+    ? `That address is Whisparr ${found}. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.`
+    : `That address is ${otherApplication} ${found}. Enter the Whisparr v5 address.`;
 }
 
 /** The row holding the instance Cove works against. */
 export const CONNECT_TITLE = "Connection";
 
 /** Why the test cannot be started again while the one already asked for is unanswered. */
-export const TEST_IS_STILL_RUNNING = "This test is still running.";
+export const TEST_IS_STILL_RUNNING = "The test is running.";
 
 /** Why there is nothing to test: no address has been typed, so nothing could be reached. */
 export const CONNECT_NEEDS_AN_ADDRESS_FIRST = "Enter the Whisparr address first.";
@@ -426,7 +409,7 @@ export const CONNECT_ADDRESS = "Whisparr address";
 
 /** What the address field takes, including the part a reader leaves out most often. */
 export const CONNECT_ADDRESS_HELPER =
-  "Where Cove itself reaches Whisparr, with the port, such as http://192.168.1.10:6969."; // NOSONAR
+  "Enter the address Cove uses to reach Whisparr, such as http://192.168.1.10:6969."; // NOSONAR
 
 /** What the reader types: the key the instance issued. */
 export const CONNECT_API_KEY = "API key";
@@ -435,17 +418,20 @@ export const CONNECT_API_KEY = "API key";
 export const CONNECT_API_KEY_HELPER = "Leave blank to keep the stored key.";
 
 /** Where the key is found, stated while none is stored. */
-export const CONNECT_API_KEY_WHERE = "In Whisparr's Settings → General.";
+export const CONNECT_API_KEY_WHERE = "Copy the API key from Whisparr's Settings → General.";
+
+/** Where the key is found, stated in place of the other two once Whisparr refused the key. */
+export const CONNECT_API_KEY_REENTER = "Enter the API key from Whisparr's Settings → General.";
 
 /** The disclosure holding the web address, which most readers leave alone. */
-export const CONNECT_WEB_ADDRESS_SUMMARY = "My browser opens Whisparr at another address";
+export const CONNECT_WEB_ADDRESS_SUMMARY = "Use a different address for Open in Whisparr links";
 
 /** What the reader types: where a browser opens Whisparr's own pages. */
 export const CONNECT_WEB_ADDRESS = "Whisparr web address";
 
 /** What the web address is for, and what leaving it blank does. */
 export const CONNECT_WEB_ADDRESS_HELPER =
-  "Where your browser opens Whisparr, for the Open in Whisparr links. Include http:// or https://. Leave blank to use the Whisparr address.";
+  "Enter the address your browser uses to open Whisparr, with http:// or https://. Leave blank to use the Whisparr address.";
 
 /** The control that drops the stored key at the next save. */
 export const CONNECT_CLEAR_STORED_KEY = "Clear stored key";
@@ -460,7 +446,7 @@ export const CONNECT_TESTING = "Testing…";
 export const CONNECT_TEST = "Test connection";
 
 /** What the next save does to the key, where the draft drops it. */
-export const KEY_WILL_BE_REMOVED_ON_SAVE = "Key will be removed when you save";
+export const KEY_WILL_BE_REMOVED_ON_SAVE = "The key is removed when you save.";
 
 /**
  * What the test is working on, said while it runs.
@@ -468,7 +454,7 @@ export const KEY_WILL_BE_REMOVED_ON_SAVE = "Key will be removed when you save";
  * @param address the address being tested, as the form holds it
  */
 export function connectTestingSentence(address: string): string {
-  return `Testing ${address}`;
+  return `Cove is testing ${address}.`;
 }
 
 /** The test itself never ran, which says nothing about the instance. */
@@ -490,8 +476,8 @@ export function connectedSentence(version: string | null): string {
 export const CONNECT_SAVE_FAILED =
   "Whisparr answered, but Cove could not save the connection. Select Connect again.";
 
-/** That a key is held. Never any part of the key itself. */
-export const KEY_IS_SET = "Key is set";
+/** That a key is held, which says nothing about whether it is valid. Never any part of the key. */
+export const KEY_IS_SET = "Key stored";
 
 /**
  * Which instance Cove works with, under the sentence that says the setup is complete.
@@ -510,17 +496,17 @@ export function connectedInstanceSentence(version: string | null, address: strin
  * @param when how long ago it answered, as the page words an age
  */
 export function lastReachableSentence(when: string): string {
-  return `Whisparr last answered a connection test ${when}.`;
+  return `Last successful connection test: ${when}.`;
 }
-
-/** The link to the page in Whisparr that holds the setting a check names. */
-export const OPEN_WHISPARR_SETTINGS = "Open in Whisparr";
 
 /** The first setup step. */
 export const SETUP_STEP_CONNECT = "Connect to Whisparr";
 
 /** The control that takes the first step while no connection is stored. */
 export const SETUP_CONNECT = "Connect";
+
+/** The same control while its test and save run. */
+export const SETUP_CONNECTING = "Connecting…";
 
 /** The second setup step. */
 export const SETUP_STEP_WEBHOOK = "Register the import webhook";
@@ -544,7 +530,8 @@ export const FIELD_NAME_API_KEY = "the API key";
 export const FIELD_NAME_WEB_ADDRESS = "the Whisparr web address";
 
 /** @see FIELD_NAME_ADDRESS */
-export const FIELD_NAME_UPGRADE_BEHAVIOR = "what happens when Whisparr replaces a file";
+// A label that reads as a clause, so it is quoted as the field it names.
+export const FIELD_NAME_UPGRADE_BEHAVIOR = `"${UPGRADE_TITLE}"`;
 
 /** @see FIELD_NAME_ADDRESS */
 export const FIELD_NAME_LINK_AFTER_SCAN = "linking new files after a scan";
@@ -568,11 +555,10 @@ export const SETTINGS_SAVED = "Settings saved.";
 export const SETTINGS_SAVE_FAILED = "Cove could not save the settings. Try again.";
 
 /** The whole page until the stored settings have arrived. */
-export const SETTINGS_ARE_BEING_READ = "Reading the stored settings…";
+export const SETTINGS_ARE_BEING_READ = "Cove is reading the settings.";
 
 /** The whole page where the stored settings could not be read. */
-export const SETTINGS_COULD_NOT_BE_READ =
-  "Cove could not read the Whisparr Sync settings. Reload the page to try again.";
+export const SETTINGS_COULD_NOT_BE_READ = "Cove could not read the Whisparr Sync settings.";
 
 /** The card holding how much of the library the instance knows about, named at its head. */
 export const SYNC_TITLE = "Library sync";
@@ -612,7 +598,7 @@ export function syncNoFileRecordedSentence(count: number): string {
  */
 export function syncSkippedReason(source: MetadataSource): string {
   const name = SOURCE_NAME[source];
-  return `Whisparr finds scenes only by ${name} ID. Match these videos to ${name} with Cove's Tagger, then count again.`;
+  return `Whisparr finds scenes only by ${name} ID. Add ${name} IDs to these videos in the Tagger view of Videos. Then select Count again.`;
 }
 
 /** The name of the link from the skipped figure to the videos it counts. */
@@ -624,14 +610,14 @@ export const SYNC_SHOW_SKIPPED_VIDEOS = "Show these videos";
  * @param when how long ago the count was taken, as the page words an age
  */
 export function syncCountedSentence(when: string): string {
-  return `Counted ${when}.`;
+  return `Last count: ${when}.`;
 }
 
-/** While the count runs. */
-export const SYNC_COUNTING = "Counting what would sync.";
+/** Stands in place of the count's age while the count after the last sync did not finish. */
+export const SYNC_COUNTED_BEFORE_LAST_SYNC = "These figures are from before the last sync.";
 
 /** Before any count. */
-export const SYNC_NOTHING_COUNTED_YET = "Nothing has been counted yet.";
+export const SYNC_NOTHING_COUNTED_YET = "Cove has not counted your library yet.";
 
 /** A count that did not finish, however it failed. */
 export const SYNC_COUNT_DID_NOT_FINISH = "Cove could not finish the count. Try again.";
@@ -648,17 +634,13 @@ export const SYNC_LIBRARY = "Sync library to Whisparr";
 
 /** What the sync card offers, stated under its title. */
 export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
-  "Add the scenes you have to Whisparr and link your files to them. Whisparr then does not list them as missing.";
-
-/** Why the sync card offers only a count while a setup step is outstanding. */
-export const SYNC_AFTER_SETUP = "You can sync when setup is done.";
+  "Add the scenes you have to Whisparr and link your files to them. Whisparr then does not show them as missing.";
 
 /** The monitor choice, made at press time rather than stored. */
 export const SYNC_ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 
 /** Why the sync control cannot be pressed before a count exists. */
-export const SYNC_NEEDS_A_COUNT_FIRST =
-  "Count what would sync first, so this can say how many scenes it will add.";
+export const SYNC_NEEDS_A_COUNT_FIRST = "Count what would sync first.";
 
 /**
  * Why there is nothing for the sync control to do.
@@ -675,7 +657,7 @@ export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.
 
 /** Why nothing on the sync side can act while a run is in flight. Points at the progress surface. */
 export const SYNC_ALREADY_RUNNING =
-  "A library sync is already running. Follow it in Settings → Operations → Jobs.";
+  "The library sync is running. Its progress is in Settings → Operations → Jobs.";
 
 /** The last sync job stopped with a status other than completed. */
 export const SYNC_DID_NOT_FINISH =
@@ -690,7 +672,18 @@ export const SYNC_IS_STARTING = "Cove is starting the sync.";
  * @param when how long ago it finished, as the page words an age
  */
 export function syncLastSyncedSentence(when: string): string {
-  return `Last synced ${when}.`;
+  return `Last sync: ${when}.`;
+}
+
+/**
+ * What the last sync changed, in the job's own summary, beside the line that says when it ran.
+ *
+ * @param summary the job's summary line, which the server ends with a period
+ * @param failed whether any scene failed, whose reasons only the job holds
+ */
+export function syncResultSentence(summary: string, failed: boolean): string {
+  const line = `${summary}${summary.endsWith(".") ? "" : "."}`;
+  return failed ? `${line} The reason for each is in Settings → Operations → Jobs.` : line;
 }
 
 /**
@@ -774,58 +767,61 @@ export function dateSentence(day: number, monthIndex: number, year: number): str
 /** The heading over the list of Whisparr's own health messages, in Whisparr's word. */
 export const HEALTH_TITLE = "Whisparr health";
 
-/** Whisparr answered with no problem to report. */
-export const HEALTH_NO_ISSUES = "Whisparr reports no issues.";
-
 /** The health read produced no list. */
-export const HEALTH_UNREADABLE =
-  "Cove could not read Whisparr's health messages. Try again shortly.";
+export const HEALTH_UNREADABLE = "Cove could not read Whisparr's health messages.";
 
 /** The link beside a message to the page Whisparr names for it, in Whisparr's word. */
 export const HEALTH_WIKI = "Wiki";
 
 /** The dashboard widget's heading, and the name it is offered under. */
-export const WIDGET_TITLE = "Whisparr";
+export const WIDGET_TITLE = "Whisparr Sync";
 
-/** Every setup check passed or only warned. */
-export const WIDGET_SET_UP = "Whisparr Sync is set up.";
+/** The widget's row labels. */
+export const WIDGET_SETUP = "Setup";
+
+/** @see WIDGET_SETUP */
+export const WIDGET_QUEUE = "Queue";
+
+/** @see WIDGET_SETUP */
+export const WIDGET_LAST_IMPORT = "Last import";
+
+/** A row's value before its read answers. */
+export const WIDGET_VALUE_PENDING = "…";
+
+/** The setup row's value once no check fails. */
+export const WIDGET_SETUP_READY = "Ready";
+
+/** The setup row's value while a check fails. */
+export const WIDGET_SETUP_NOT_FINISHED = "Not finished";
 
 /**
- * A setup check failed. The widget's own button opens the settings page, so the line names no path.
+ * The line under a setup row that is not finished. The widget's own button opens the settings
+ * page, so the line names no path.
  *
- * @param kind the check of the step the reader is on, or undefined when the failed check is unnamed
+ * @param kind the check that failed, or undefined when the failed check is unnamed
  */
-export function widgetSetupIncomplete(kind: SetupCheckKind | undefined): string {
+export function widgetCheckFailed(kind: SetupCheckKind | undefined): string {
   return kind === undefined
-    ? "Whisparr Sync setup is not finished."
-    : `Whisparr Sync setup is not finished. The ${SETUP_CHECK_NAME[kind]} check failed.`;
+    ? "A setup check failed."
+    : `The ${SETUP_CHECK_NAME[kind]} check failed.`;
 }
 
 /**
- * How many downloads Whisparr's queue holds, in Whisparr's own words for its queue.
+ * The queue row's value, in Whisparr's own count of its queue.
  *
  * @param count the number Whisparr's own queue badge shows by default
  */
-export function widgetQueueSentence(count: number): string {
-  if (count === 0) return "Queue is empty.";
-  if (count === 1) return "1 queue item.";
-  return `${groupThousands(count)} queue items.`;
+export function widgetQueueValue(count: number): string {
+  if (count === 0) return "Empty";
+  if (count === 1) return "1 item";
+  return `${groupThousands(count)} items`;
 }
 
-/** Whisparr is set up and its queue did not answer. */
-export const WIDGET_QUEUE_UNREADABLE = "Cove could not read Whisparr's queue.";
+/** The queue row's value when Whisparr's queue did not answer. */
+export const WIDGET_QUEUE_NOT_READ = "Could not read";
 
-/**
- * When the last import reached Cove.
- *
- * @param when how long ago it arrived, as the page words an age
- */
-export function widgetLastImportSentence(when: string): string {
-  return `Last import: ${when}.`;
-}
-
-/** No import has reached Cove through the webhook. */
-export const WIDGET_NO_IMPORT_YET = "No import yet.";
+/** The last import row's value before any import reached Cove. */
+export const WIDGET_NO_IMPORT = "None yet";
 
 /** Opens this extension's settings page, where each problem is stated and fixed. */
-export const WIDGET_OPEN_SETTINGS = "Open Whisparr Sync settings";
+export const WIDGET_OPEN_SETTINGS = "Open settings";

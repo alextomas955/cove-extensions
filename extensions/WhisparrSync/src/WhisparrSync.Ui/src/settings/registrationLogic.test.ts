@@ -85,7 +85,7 @@ describe("registered with no import arriving", () => {
         }),
         NOW,
       ),
-    ).toEqual({ sentence: "Import webhook registered. Last import: 10 min ago.", tone: "success" });
+    ).toEqual({ sentence: "Import webhook registered. Last import: 10 min ago.", tone: "muted" });
   });
 });
 

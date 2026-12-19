@@ -20,6 +20,7 @@ import {
   whisparrSyncStartSyncPreviewMutation,
   whisparrSyncStartSyncRunMutation,
   type SyncPreviewRead,
+  type SyncPreviewView,
 } from "../wire";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 
@@ -33,8 +34,21 @@ const POLL_MS = 1500;
 
 const PREVIEW_KEY = whisparrSyncGetSyncPreviewQueryKey();
 
+/** What a sync this page started reported when it completed. */
+export interface SyncRunResult {
+  /** The job's own summary line. */
+  readonly summary: string;
+  /** Whether any scene failed. */
+  readonly partial: boolean;
+}
+
 export interface UseSyncLibrary {
   readonly read: SyncPreviewRead | null;
+  /**
+   * The counts to show: the ones read, or while a sync runs or its count after did not finish, the
+   * last ones this page read before it.
+   */
+  readonly counts: SyncPreviewView | null;
   readonly preview: AsyncRead;
   readonly counting: boolean;
   readonly count: () => void;
@@ -47,6 +61,8 @@ export interface UseSyncLibrary {
    * that failed is not counted: it says nothing about how the run ended.
    */
   readonly runFailed: boolean;
+  /** What the run this page started reported when it completed, or null. */
+  readonly runResult: SyncRunResult | null;
   /** The monitor choice as it stands, off on every load. */
   readonly monitorAlso: boolean;
   readonly chooseMonitorAlso: (checked: boolean) => void;
@@ -63,6 +79,7 @@ export function useSyncLibrary(): UseSyncLibrary {
   const [countRefusedAt, setCountRefusedAt] = useState<number | null>(null);
   const [monitorAlso, setMonitorAlso] = useState(MONITOR_ALSO_ON_LOAD);
   const [syncJob, setSyncJob] = useState<string | null>(null);
+  const [lastCounts, setLastCounts] = useState<SyncPreviewView | null>(null);
 
   const jobQuery = useQuery({
     ...whisparrSyncGetJobStatusOptions({ path: { jobId: countJob ?? "" } }),
@@ -194,29 +211,41 @@ export function useSyncLibrary(): UseSyncLibrary {
   // A failed mount read leaves the preview empty rather than failed, because the count control
   // beside it is the way on from both.
   const read = previewQuery.data ?? null;
+  const readCounts = read?.view ?? null;
+  if (readCounts !== null && readCounts !== lastCounts) setLastCounts(readCounts);
   // A count started from this page answers for itself from then on.
   const recountFailed =
     (read?.recountFailed ?? false) && countJob === null && countRefusedAt === null && !counting;
+  const syncRunning = (read?.syncRunning ?? false) || (syncJob !== null && !syncStopped);
+  // The server forgets the counts while a run takes them again, so the figures stay as they were
+  // rather than leaving the section while the run lasts.
+  const counts = readCounts ?? (syncRunning || recountFailed ? lastCounts : null);
   const preview: AsyncRead = {
     reading: counting || previewQuery.isPending,
     // A failed count stands until the next count or run starts. The counts are read again whenever
     // the window regains focus, and a later read of no counts would otherwise erase the failure.
     failed: countFailedAt !== null || recountFailed,
-    hasContent: read !== null && read.view !== null,
+    hasContent: counts !== null,
   };
+  const run = syncJob === null ? undefined : syncJobQuery.data;
 
   return {
     read,
+    counts,
     preview,
     counting,
     count,
     recountFailed,
-    syncRunning: (read?.syncRunning ?? false) || (syncJob !== null && !syncStopped),
-    runFailed:
-      syncJob !== null &&
-      syncJobQuery.data !== undefined &&
-      runHasStopped(syncJobQuery.data.status) &&
-      syncJobQuery.data.status !== "completed",
+    syncRunning,
+    runFailed: run !== undefined && runHasStopped(run.status) && run.status !== "completed",
+    runResult:
+      run?.status === "completed" && run.summary !== null
+        ? {
+            summary: run.summary,
+            // A sync counts a scene Whisparr already had as skipped, which is not a fault.
+            partial: (run.entitiesRefused ?? 0) > 0,
+          }
+        : null,
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
     starting,

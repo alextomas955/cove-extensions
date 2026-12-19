@@ -21,19 +21,21 @@ const MONITORED = "Monitored";
 const UNMONITORED = "Unmonitored";
 const NOT_ADDED = "Not added";
 const EXCLUDED = "Excluded";
-const ADD = "Add to Whisparr";
-const MONITOR = "Monitor in Whisparr";
-const UNMONITOR = "Unmonitor in Whisparr";
-const SEARCH = "Search now";
-const EXCLUDE = "Exclude from Whisparr";
+const ADD = "Add";
+const MONITOR = "Monitor";
+const UNMONITOR = "Unmonitor";
+const SEARCH = "Search";
+const EXCLUDE = "Exclude";
 const REMOVE_EXCLUSION = "Remove exclusion";
 const INSTANCE_REFUSED =
-  "Whisparr refused this. Nothing was changed. The reason is in Whisparr's System → Log Files.";
+  "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
 const SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 const LINK_MY_FILE = "Link my file";
-const FILE_NOT_IN_WHISPARR =
-  "Whisparr lists this scene as missing, but Cove has the file. A monitored scene downloads when your indexers offer it.";
-const LINK_RESULT = "The job finished. The result is in Settings → Operations → Jobs.";
+// The warning goes on to name what happens next, which differs between a monitored scene and an
+// unmonitored one.
+const FILE_NOT_IN_WHISPARR = "Whisparr has no file for this scene, but Cove has one.";
+// The run's own summary counts the file it linked.
+const LINK_RESULT = /\blinked\b/;
 
 const LONG_PROFILE_NAME =
   "A quality profile a reader named at length, far wider than the narrowest page offered";
@@ -203,7 +205,7 @@ test.describe("scene tab", () => {
     }
   });
 
-  test("add, monitor, search now and exclude act on the instance", async ({
+  test("add, monitor, search and exclude act on the instance", async ({
     page,
     baseUrl,
     connected,
@@ -241,7 +243,7 @@ test.describe("scene tab", () => {
       ]);
     });
 
-    await test.step("search now", async () => {
+    await test.step("search", async () => {
       await sceneControl(page, SEARCH).click();
       await expect(page.getByText(SEARCH_IS_WITH_WHISPARR)).toBeVisible({
         timeout: REGION_BUDGET_MS,
@@ -279,7 +281,7 @@ test.describe("scene tab", () => {
 
       await openSceneTab(page, baseUrl, owned.video.id);
 
-      const warning = page.getByText(FILE_NOT_IN_WHISPARR, { exact: true });
+      const warning = page.getByText(FILE_NOT_IN_WHISPARR);
       await expect(
         warning,
         "the tab does not warn about a scene the instance holds with no file",
@@ -289,7 +291,7 @@ test.describe("scene tab", () => {
         new URL(response.url()).pathname.endsWith(`/scene/${String(owned.video.id)}`),
       );
       await sceneControl(page, LINK_MY_FILE).click();
-      const result = page.getByText(LINK_RESULT, { exact: true });
+      const result = page.getByRole("status").filter({ hasText: LINK_RESULT });
       await expect(result, "the run did not report that it finished").toBeVisible({
         timeout: LINK_RUN_BUDGET_MS,
       });

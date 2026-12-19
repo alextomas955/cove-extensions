@@ -2,19 +2,55 @@
  * The Whisparr status on one library card, for all three card kinds.
  *
  * The host clips this box, so the badge is one row and never wraps. A card with no reading draws
- * nothing; the reason is stated once for the page on the toolbar control.
+ * nothing; the reason is stated once for the page on the row above the cards.
  */
+import { useId, type ReactNode } from "react";
 import { StatusPill } from "@cove-extensions/ui-shared";
 
+import { notLinkedReason } from "../common/ui/copy";
+import { OFF_SCREEN } from "../common/ui/offScreen";
 import { StateChip } from "../common/ui/StateChip";
 import { StateGlyph } from "../common/ui/StateGlyph";
-import { FILE_MARKER } from "../common/ui/stateVocabularyLogic";
+import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import type { LibraryCardKind } from "../wire";
 import { badgeChipFor } from "./badgeChipLogic";
-import { NotLinkedChip } from "./NotLinkedChip";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useCardStatus } from "./useCardStatus";
+
+// The video card mounts the slot bare, so the badge draws the card body's own padding and its
+// left edge lines up with the title. The studio and performer tiles already pad the slot.
+const BADGE_CLASS: Record<LibraryCardKind, string> = {
+  video: "flex items-center gap-1.5 border-t border-border/50 px-2.5 py-1.5",
+  studio: "flex items-center gap-1.5",
+  performer: "flex items-center gap-1.5",
+};
+
+/**
+ * A mark whose reason a keyboard or touch reader can reach: it takes focus and is described by the
+ * reason, which is also its hover title.
+ */
+export function ReasonedMark({
+  reason,
+  children,
+}: Readonly<{ reason: string; children: ReactNode }>) {
+  const reasonId = useId();
+  return (
+    <>
+      <span
+        tabIndex={0}
+        aria-describedby={reasonId}
+        title={reason}
+        className="inline-flex rounded-full"
+      >
+        {children}
+      </span>
+      <span id={reasonId} style={OFF_SCREEN}>
+        {reason}
+      </span>
+    </>
+  );
+}
 
 function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; coveId: number }>) {
   const on = useLibraryStatusOn();
@@ -29,12 +65,21 @@ function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; cov
   }
 
   return (
-    // The padding is the card body's own, so the badge's left edge lines up with the title above it.
-    <div className="flex items-center gap-1.5 border-t border-border/50 px-2.5 py-1.5">
+    <div className={BADGE_CLASS[kind]}>
       {chip === "working" ? (
         <WorkingChip />
       ) : chip === "notLinked" ? (
-        <NotLinkedChip kind={kind} source={source} />
+        // Not a state the instance is in: the library carries no ID Whisparr could name this entity
+        // by, so the instance was never asked. Drawn rather than left blank, because a card with no
+        // badge among cards that have one cannot be told from one still being read.
+        <ReasonedMark reason={notLinkedReason(kind, source)}>
+          <StatusPill
+            variant={NOT_LINKED_MARKER.variant}
+            icon={<StateGlyph iconKey={NOT_LINKED_MARKER.iconKey} />}
+          >
+            {NOT_LINKED_MARKER.label}
+          </StatusPill>
+        </ReasonedMark>
       ) : state === null ? null : (
         <>
           <StateChip state={state} />

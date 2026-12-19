@@ -3,8 +3,7 @@ import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ChoiceOverlay, type ChoiceRow } from "./ChoiceOverlay";
-import { SETUP_INCOMPLETE_REFUSED, selectionMenuHeader } from "./copy";
+import { ChoiceOverlay, type ChoiceLink, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
 vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
@@ -18,15 +17,28 @@ const ROWS: ChoiceRow[] = [
   { key: "second", label: "Second", icon: GLYPH },
 ];
 
-function draw(rows: readonly ChoiceRow[], chosen: (row: ChoiceRow | null) => void, count = 1) {
+function draw({
+  rows = ROWS,
+  notice = null,
+  links,
+  anchor,
+  chosen = () => undefined,
+}: {
+  rows?: readonly ChoiceRow[];
+  notice?: ChoiceNotice | null;
+  links?: readonly ChoiceLink[];
+  anchor?: DOMRect;
+  chosen?: (row: ChoiceRow | null) => void;
+}) {
   render(
     <ChoiceOverlay<ChoiceRow>
-      header={selectionMenuHeader(count)}
-      reason={rows.length === 0 ? "Nothing was sent." : null}
+      name="Whisparr, 2 selected"
       rows={rows}
-      cancelLabel="Cancel"
+      links={links}
+      notice={notice}
       closeLabel="Close"
       onChoose={chosen}
+      anchor={anchor}
     />,
   );
 }
@@ -35,74 +47,168 @@ function items(): HTMLElement[] {
   return screen.getAllByRole("menuitem");
 }
 
-test("draws a glyph and a name per row, and nothing else inside one", () => {
-  draw(ROWS, () => undefined);
+test("draws a glyph and a name per row, and no way out beside the rows", () => {
+  draw({});
 
-  expect(items().map((item) => item.textContent)).toEqual(["First", "Second", "Cancel"]);
+  expect(items().map((item) => item.textContent)).toEqual(["First", "Second"]);
   expect(
     items().every((item) => item.querySelectorAll("svg").length === 1),
     "every row carries exactly one glyph",
   ).toBe(true);
-  expect(within(screen.getByRole("menu")).queryAllByRole("paragraph")).toHaveLength(0);
 });
 
-test.each([12, 1])(
-  "heads the panel with the mark, the product's name and the count at %i",
-  (selected) => {
-    draw(ROWS, () => undefined, selected);
+test("announces the name it is given and heads the panel with the product's name only", () => {
+  draw({});
 
-    const panel = screen.getByRole("menu", { name: `Whisparr · ${String(selected)} selected` });
-    expect(within(panel).getByText(selectionMenuHeader(selected))).toBeDefined();
-  },
-);
+  const menu = screen.getByRole("menu", { name: "Whisparr, 2 selected" });
+  const panel = menu.parentElement;
+  if (panel === null) throw new Error("the menu has no panel");
+  expect(panel.firstElementChild?.textContent).toBe("Whisparr");
+});
 
-test("states the refusal when it is given no rows, and its way out reads Close", () => {
-  draw([], () => undefined);
+test("states the notice with nothing to choose, and its way out reads Close", () => {
+  draw({ rows: [], notice: { kind: "error", sentence: "Nothing was changed." } });
 
   expect(items().map((item) => item.textContent)).toEqual(["Close"]);
-  expect(screen.getByText("Nothing was sent.")).toBeDefined();
+  expect(screen.getByRole("status").textContent).toBe("Nothing was changed.");
+});
+
+// A `menu` role admits menu items, groups and separators only, and a screen reader may drop a
+// status paragraph inside one.
+test("states the notice in the panel, outside the menu role", () => {
+  draw({ notice: { kind: "warning", sentence: "Cove is waiting for Whisparr." } });
+
+  const status = screen.getByRole("status");
+  const menu = screen.getByRole("menu");
+  expect(status.textContent).toBe("Cove is waiting for Whisparr.");
+  expect(menu.contains(status)).toBe(false);
+  expect(status.parentElement).toBe(menu.parentElement);
 });
 
 test("answers the chosen row", async () => {
   const user = userEvent.setup();
   const answers: (ChoiceRow | null)[] = [];
-  draw(ROWS, (row) => answers.push(row));
+  draw({ chosen: (row) => answers.push(row) });
 
   await user.click(screen.getByRole("menuitem", { name: "Second" }));
 
   expect(answers).toEqual([ROWS[1]]);
 });
 
-test("answers the absent value on the way out and on Escape", async () => {
+test("answers the absent value on Escape", async () => {
   const user = userEvent.setup();
   const answers: (ChoiceRow | null)[] = [];
-  draw(ROWS, (row) => answers.push(row));
+  draw({ chosen: (row) => answers.push(row) });
 
-  await user.click(screen.getByRole("menuitem", { name: "Cancel" }));
   await user.keyboard("{Escape}");
 
-  expect(answers).toEqual([null, null]);
+  expect(answers).toEqual([null]);
+});
+
+test("an unavailable row says why in its name, is reached by the arrow keys and answers nothing", async () => {
+  const user = userEvent.setup();
+  const answers: (ChoiceRow | null)[] = [];
+  draw({
+    rows: [
+      ROWS[0],
+      {
+        key: "off",
+        label: "Unmonitor",
+        icon: GLYPH,
+        reason: "Whisparr does not monitor this studio.",
+      },
+    ],
+    chosen: (row) => answers.push(row),
+  });
+
+  const row = screen.getByRole("menuitem", {
+    name: "Unmonitor. Whisparr does not monitor this studio.",
+  });
+  expect(row.getAttribute("aria-disabled")).toBe("true");
+
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(row);
+
+  await user.click(row);
+  expect(answers).toEqual([]);
+});
+
+test("a row's detail is its description, not part of its name", () => {
+  draw({
+    rows: [
+      { key: "add", label: "Add", icon: GLYPH, detail: "Nothing is monitored or downloaded." },
+    ],
+  });
+
+  expect(
+    screen.getByRole("menuitem", {
+      name: "Add",
+      description: "Nothing is monitored or downloaded.",
+    }),
+  ).toBeDefined();
+});
+
+test("a row in a set of exclusive options carries the radio role and its state", () => {
+  draw({
+    rows: [
+      { key: "a", label: "Monitor new releases", icon: GLYPH, checked: true },
+      { key: "b", label: "Monitor all scenes", icon: GLYPH, checked: false },
+      { key: "c", label: "Unmonitor", icon: GLYPH },
+    ],
+  });
+
+  expect(
+    screen.getAllByRole("menuitemradio").map((row) => row.getAttribute("aria-checked")),
+  ).toEqual(["true", "false"]);
+  expect(items().map((item) => item.textContent)).toEqual(["Unmonitor"]);
+});
+
+test("a row that starts a group is set apart by a separator", () => {
+  draw({ rows: [ROWS[0], { ...ROWS[1], startsGroup: true }] });
+
+  const menu = screen.getByRole("menu");
+  const [separator] = within(menu).getAllByRole("separator");
+  expect(separator.previousElementSibling?.textContent).toBe("First");
+  expect(separator.nextElementSibling?.textContent).toBe("Second");
+});
+
+test("a link opens its page in a new tab after a separator, and closes the panel", async () => {
+  const user = userEvent.setup();
+  const answers: (ChoiceRow | null)[] = [];
+  draw({
+    links: [{ key: "w", label: "Open in Whisparr", href: "http://whisparr:6969/studio/1" }],
+    chosen: (row) => answers.push(row),
+  });
+
+  const link = screen.getByRole("menuitem", { name: "Open in Whisparr" });
+  expect(link.getAttribute("href")).toBe("http://whisparr:6969/studio/1");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.previousElementSibling?.getAttribute("role")).toBe("separator");
+
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+  });
+  await user.click(link);
+  expect(answers).toEqual([null]);
 });
 
 test.each([
   [true, [null]],
   [false, []],
 ])(
-  "following the settings link in the refusal closes the panel when the page changed: %s",
+  "following the settings link in the notice closes the panel when the page changed: %s",
   async (pageChanged, expected) => {
     const user = userEvent.setup();
     navigateToUrl.mockReturnValueOnce(pageChanged);
     const answers: (ChoiceRow | null)[] = [];
-    render(
-      <ChoiceOverlay<ChoiceRow>
-        header={selectionMenuHeader(1)}
-        reason={SETUP_INCOMPLETE_REFUSED}
-        rows={[]}
-        cancelLabel="Cancel"
-        closeLabel="Close"
-        onChoose={(row) => answers.push(row)}
-      />,
-    );
+    draw({
+      rows: [],
+      notice: {
+        kind: "warning",
+        sentence: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
+      },
+      chosen: (row) => answers.push(row),
+    });
 
     await user.click(screen.getByRole("link", { name: "Settings → Extensions → Whisparr Sync" }));
 
@@ -120,18 +226,18 @@ test.each([
   onTestFinished(() => {
     height.mockRestore();
   });
-  render(
-    <ChoiceOverlay<ChoiceRow>
-      header={selectionMenuHeader(1)}
-      reason={null}
-      rows={ROWS}
-      cancelLabel="Cancel"
-      closeLabel="Close"
-      onChoose={() => undefined}
-      anchor={anchor}
-    />,
-  );
+  draw({ anchor });
 
-  const { style } = screen.getByRole("menu");
-  expect({ top: style.top, bottom: style.bottom }).toEqual(placed);
+  const panel = screen.getByRole("menu").parentElement;
+  expect({ top: panel?.style.top, bottom: panel?.style.bottom }).toEqual(placed);
+});
+
+test("opens below a control with room under it, even where there is more room above", () => {
+  const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(120);
+  onTestFinished(() => {
+    height.mockRestore();
+  });
+  draw({ anchor: new DOMRect(400, 500, 160, 32) });
+
+  expect(screen.getByRole("menu").parentElement?.style.top).toBe("536px");
 });

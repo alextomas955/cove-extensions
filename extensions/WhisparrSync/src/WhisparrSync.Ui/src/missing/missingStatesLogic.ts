@@ -1,10 +1,11 @@
 /**
  * Which of the grid's stated reasons is in force, and what each one offers.
  *
- * A grid with no cards always names a cause, and only a cause a retry could clear offers one.
+ * A grid with no cards always names a cause.
  */
 import {
   catalogueNeverRead,
+  catalogueStillArriving,
   ENTITY_NOT_IN_WHISPARR,
   MISSING_LIST_NOT_LOADED,
   NOTHING_MISSING,
@@ -17,8 +18,8 @@ import {
   ONLY_NEW_RELEASES_FOLLOWED,
   PROVIDER_UNREACHABLE,
   READ_IS_STALE,
+  SELECT_REFRESH_TO_TRY_AGAIN,
   SCENES_NOT_ADDED_YET,
-  scenesStillArriving,
   SOURCE_LISTS_NO_SCENES,
   WHISPARR_CATALOGUE_NOT_READ,
   WHISPARR_EXCLUSIONS_NOT_READ,
@@ -54,8 +55,8 @@ export type MissingGridStateKind =
 
 export interface MissingGridState {
   readonly sentence: string;
-  /** Whether asking again could give a different answer. */
-  readonly refreshIsOffered: boolean;
+  /** A read failed, so the sentence is announced as an alert. */
+  readonly failed: boolean;
   /** The sentence stands in the grid's place rather than above a page of cards. */
   readonly replacesTheGrid: boolean;
   /** The reason is cleared by dropping the facet selections. */
@@ -64,7 +65,7 @@ export interface MissingGridState {
   readonly clearSearchIsOffered: boolean;
   /** The reason is cleared by adding the entity to Whisparr, which the surface offers. */
   readonly addIsOffered: boolean;
-  /** The reason is cleared by asking Whisparr to list every scene of the entity. */
+  /** The reason is cleared by asking Whisparr to add the rest of the entity's scenes. */
   readonly listEveryIsOffered: boolean;
   /**
    * No retry and no change of view could answer, so the grid is omitted rather than given an empty
@@ -84,7 +85,7 @@ const NEITHER_ESCAPE = {
 const STATES: Record<MissingGridStateKind, MissingGridState> = {
   nothingMissing: {
     sentence: NOTHING_MISSING,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
@@ -92,24 +93,22 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   // Whisparr stopped short of the source's count, so the scenes it did not list are not owned.
   nothingWhisparrListsIsMissing: {
     sentence: NOTHING_WHISPARR_LISTS_IS_MISSING,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
-  // Offers Refresh for after the link is corrected.
   sourceListsNoScenes: {
     sentence: SOURCE_LISTS_NO_SCENES,
-    refreshIsOffered: true,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
-  // Stated with the gap's counts, which `describeGridState` fills in. The list is read again on an
-  // interval while scenes arrive, so a Refresh would add nothing.
+  // Stated with the gap's counts, which `describeGridState` fills in.
   scenesStillArriving: {
     sentence: "",
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
@@ -117,16 +116,15 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   // The count stopped at zero, so the list is no longer read again on its own.
   scenesNotAddedYet: {
     sentence: SCENES_NOT_ADDED_YET,
-    refreshIsOffered: true,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
-  // Stated with the gap's counts. Offers List every scene in place of a Refresh, which would answer
-  // the same until Whisparr is asked for the rest.
+  // Stated with the gap's counts. A read answers the same until Whisparr is asked for the rest.
   fullListNotRead: {
     sentence: "",
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
@@ -136,24 +134,25 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   // state. Until then a read answers the same.
   onlyNewReleasesFollowed: {
     sentence: ONLY_NEW_RELEASES_FOLLOWED,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   noScenesMatchTheseFilters: {
     sentence: NO_SCENES_MATCH_THESE_FILTERS,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     clearFiltersIsOffered: true,
-    clearSearchIsOffered: false,
+    // Drawn only while a search narrows the list as well.
+    clearSearchIsOffered: true,
     addIsOffered: false,
     listEveryIsOffered: false,
   },
   noTitlesMatch: {
     sentence: NO_TITLES_MATCH,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     clearFiltersIsOffered: false,
@@ -164,35 +163,35 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   // Cove's own route did not answer, so the metadata source was never asked.
   listNotLoaded: {
     sentence: MISSING_LIST_NOT_LOADED,
-    refreshIsOffered: true,
+    failed: true,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   providerUnreachable: {
     sentence: PROVIDER_UNREACHABLE,
-    refreshIsOffered: true,
+    failed: true,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   noMetadataProviderConfigured: {
     sentence: NO_METADATA_PROVIDER_CONFIGURED,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: true,
     ...NEITHER_ESCAPE,
   },
   noProviderIdForEntity: {
     sentence: NO_PROVIDER_ID_FOR_ENTITY,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: true,
     ...NEITHER_ESCAPE,
   },
   noInstanceConnected: {
     sentence: NO_INSTANCE_CONNECTED,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: true,
     ...NEITHER_ESCAPE,
@@ -201,7 +200,7 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   // holds, so nothing else here can produce a list.
   entityNotInWhisparr: {
     sentence: ENTITY_NOT_IN_WHISPARR,
-    refreshIsOffered: false,
+    failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     clearFiltersIsOffered: false,
@@ -211,14 +210,14 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
   },
   whisparrCatalogueNotRead: {
     sentence: WHISPARR_CATALOGUE_NOT_READ,
-    refreshIsOffered: true,
+    failed: true,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
   whisparrExclusionsNotRead: {
     sentence: WHISPARR_EXCLUSIONS_NOT_READ,
-    refreshIsOffered: true,
+    failed: false,
     // Stated above the cards, not in their place: the catalogue was read and only the exclusion
     // subtraction was lost, so the list is still worth showing with what is wrong with it said.
     replacesTheGrid: false,
@@ -226,8 +225,8 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     ...NEITHER_ESCAPE,
   },
   readIsStale: {
-    sentence: READ_IS_STALE,
-    refreshIsOffered: true,
+    sentence: `${READ_IS_STALE} ${SELECT_REFRESH_TO_TRY_AGAIN}`,
+    failed: false,
     replacesTheGrid: false,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
@@ -326,7 +325,7 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
 const GAP_SENTENCE: Partial<
   Record<MissingGridStateKind, (listed: number, counted: number) => string>
 > = {
-  scenesStillArriving,
+  scenesStillArriving: catalogueStillArriving,
   fullListNotRead: catalogueNeverRead,
 };
 

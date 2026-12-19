@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { missingCard, missingPage } from "../common/lib/testMissing";
 import type { MissingCard, MissingPageView, MissingRefusalKind } from "../wire";
-import {
-  deriveGridState,
-  describeGridState,
-  type MissingGridSituation,
-} from "./missingStatesLogic";
+import { deriveGridState, type MissingGridSituation } from "./missingStatesLogic";
 
 const CARD = missingCard();
 
@@ -58,7 +54,7 @@ describe("every situation the grid cannot show cards in says which one it is", (
     expect(kind).toBe("scenesStillArriving");
   });
 
-  it("offers Refresh, not an update by itself, once Whisparr's count stopped at zero", () => {
+  it("says the list is not added yet, not that it updates by itself, once Whisparr's count stopped at zero", () => {
     const neverImported = {
       ...pageOf([], "none"),
       instanceCatalogueCount: 0,
@@ -70,7 +66,6 @@ describe("every situation the grid cannot show cards in says which one it is", (
     );
 
     expect(kind).toBe("scenesNotAddedYet");
-    expect(describeGridState("scenesNotAddedYet").refreshIsOffered).toBe(true);
   });
 
   it("says the reader owns what Whisparr lists, not what the source lists, once Whisparr stopped short", () => {

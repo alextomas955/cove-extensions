@@ -8,15 +8,15 @@
 import { TriangleAlert } from "lucide-react";
 import { StatusText } from "@cove-extensions/ui-shared";
 
-import { SettingsPathSentence } from "./SettingsPathSentence";
+import { PlaceSentence } from "./PlaceSentence";
 
 export function RefusalNotice({
   reason,
-  affectedControls,
+  affectedControls = 1,
 }: Readonly<{
   reason: string;
   /** How many controls on this screen the reason applies to. */
-  affectedControls: number;
+  affectedControls?: number;
 }>) {
   if (affectedControls < 1) {
     return null;
@@ -29,7 +29,7 @@ export function RefusalNotice({
     <div role="note" className="flex items-start gap-2 text-amber-400">
       <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <StatusText kind="warning">
-        <SettingsPathSentence sentence={reason} />
+        <PlaceSentence sentence={reason} />
       </StatusText>
     </div>
   );

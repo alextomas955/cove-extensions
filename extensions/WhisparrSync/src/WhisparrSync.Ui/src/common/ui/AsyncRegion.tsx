@@ -6,13 +6,14 @@ import type { ReactNode } from "react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import type { AsyncRegionState } from "./asyncRegionLogic";
+import { LOADING } from "./copy";
 import { OFF_SCREEN } from "./offScreen";
 
 // The spinner is hidden from assistive technology, so the region says in words that it is reading.
 const READING = (
   <div role="status" className="mt-8 flex justify-center">
     <Spinner />
-    <span style={OFF_SCREEN}>Loading…</span>
+    <span style={OFF_SCREEN}>{LOADING}</span>
   </div>
 );
 

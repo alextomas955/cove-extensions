@@ -5,15 +5,30 @@
  * own.
  */
 import { useState } from "react";
-import { createPortal } from "react-dom";
-import { ConfirmDialog } from "@cove/runtime/components";
-import { Button, SectionCard, StatusText } from "@cove-extensions/ui-shared";
+import {
+  Button,
+  HELPER_CLASS,
+  SectionCard,
+  StatusText,
+  SUBTITLE_CLASS,
+} from "@cove-extensions/ui-shared";
 
 import type { ImportBannerView, ImportRetryRequest } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
+import { DisabledControl } from "../common/ui/DisabledControl";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { PlaceSentence } from "../common/ui/PlaceSentence";
+import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import {
+  ACTION_DID_NOT_REACH_WHISPARR,
+  READ_IS_STALE,
+  TRY_AGAIN,
+  WAITING_FOR_WHISPARR,
+} from "../common/ui/copy";
 import {
   IMPORT_DISMISS,
   IMPORT_DISMISS_CONFIRM,
@@ -22,6 +37,7 @@ import {
   IMPORT_TRIED_AGAIN_HELD,
   IMPORT_TRIED_AGAIN_REFUSED,
   IMPORT_TRY_AGAIN,
+  importRefusalsCount,
 } from "./settingsCopy";
 import {
   bannerLines,
@@ -37,11 +53,18 @@ export interface ImportBannerProps {
   view: ImportBannerView | null;
   /** The instant the recorded ages are measured against, in epoch milliseconds. */
   now: number;
+  /** Where a browser opens Whisparr, so a Whisparr page a cause names is a link. */
+  whisparrBase: string;
+  onReread: () => void;
   onDismiss: () => void;
   dismissing: boolean;
+  /** Whether the last dismiss did not reach Cove. */
+  dismissFailed: boolean;
   onRetry: (target: ImportRetryRequest) => void;
   /** The file whose import is running again, or null. */
   retrying: ImportRetryRequest | null;
+  /** The file whose last run again did not reach Cove, or null. */
+  retryFailed: string | null;
   /** The file the last run did not take in, or null. */
   notTakenAgain: NotTakenAgain | null;
 }
@@ -50,10 +73,14 @@ export function ImportBanner({
   read,
   view,
   now,
+  whisparrBase,
+  onReread,
   onDismiss,
   dismissing,
+  dismissFailed,
   onRetry,
   retrying,
+  retryFailed,
   notTakenAgain,
 }: Readonly<ImportBannerProps>) {
   const lines = bannerLines(view);
@@ -68,10 +95,18 @@ export function ImportBanner({
       available={hasAnythingToSay(view) || read.failed}
       reading={null}
       empty={null}
+      outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
       failed={
         <SectionCard>
-          <div role="alert">
-            <StatusText kind="error">{IMPORT_REPORT_UNREADABLE}</StatusText>
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="alert">
+              <StatusText kind="error" size="sm">
+                {IMPORT_REPORT_UNREADABLE}
+              </StatusText>
+            </p>
+            <Button variant="ghost" onClick={onReread}>
+              {TRY_AGAIN}
+            </Button>
           </div>
         </SectionCard>
       }
@@ -84,20 +119,29 @@ export function ImportBanner({
             </span>
           }
           headerRight={
-            <Button
+            <DisabledControl
+              name={IMPORT_DISMISS}
               variant="ghost"
+              reason={dismissing ? WAITING_FOR_WHISPARR : null}
+              busy={dismissing}
               onClick={() => {
                 setConfirming(true);
               }}
-              disabled={dismissing}
-            >
-              {IMPORT_DISMISS}
-            </Button>
+            />
           }
         >
+          <OutcomeLine
+            kind="error"
+            sentence={dismissFailed ? ACTION_DID_NOT_REACH_WHISPARR : null}
+          />
           {lines.map((line) => (
             <div key={line.root}>
-              <p className="text-sm text-foreground">{headingFor(line)}</p>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <h4 className={SUBTITLE_CLASS}>{headingFor(line)}</h4>
+                <span className="text-xs text-muted">
+                  {importRefusalsCount(line.countSinceLastSuccess)}
+                </span>
+              </div>
               <ul className="mt-3 list-none space-y-3">
                 {line.newestPaths.map((path) => (
                   <li
@@ -107,30 +151,31 @@ export function ImportBanner({
                     {/* Two blocks rather than one line: a path can contain spaces, so a space
                           does not read as a boundary between it and the cause. */}
                     <div className="min-w-0 flex-1">
-                      <p className="break-words font-mono text-sm text-foreground">{path.path}</p>
-                      <p className="mt-1 text-sm text-secondary">{CAUSE_SENTENCES[path.cause]}</p>
+                      <p className="break-words font-mono text-sm text-secondary">{path.path}</p>
+                      <p className={`mt-1 ${HELPER_CLASS}`}>
+                        <PlaceSentence
+                          sentence={CAUSE_SENTENCES[path.cause]}
+                          whisparrBase={whisparrBase}
+                        />
+                      </p>
                       {/* By path alone: a refusal can move the file to another line. */}
-                      {notTakenAgain?.path === path.path ? (
-                        <p
-                          role="alert"
-                          className={`mt-1 text-sm ${notTakenAgain.held ? "text-amber-400" : "text-red-400"}`}
-                        >
-                          {notTakenAgain.held
-                            ? IMPORT_TRIED_AGAIN_HELD
-                            : IMPORT_TRIED_AGAIN_REFUSED}
-                        </p>
-                      ) : null}
+                      <RetryOutcome
+                        path={path.path}
+                        retryFailed={retryFailed}
+                        notTakenAgain={notTakenAgain}
+                      />
                     </div>
                     {path.canRetry ? (
-                      <Button
+                      <DisabledControl
+                        name={IMPORT_TRY_AGAIN}
+                        nameSuffix={path.path}
                         variant="ghost"
+                        reason={retrying === null ? null : WAITING_FOR_WHISPARR}
+                        busy={retrying?.path === path.path}
                         onClick={() => {
                           onRetry({ root: line.root, path: path.path });
                         }}
-                        disabled={retrying !== null}
-                      >
-                        {IMPORT_TRY_AGAIN}
-                      </Button>
+                      />
                     ) : null}
                   </li>
                 ))}
@@ -140,26 +185,39 @@ export function ImportBanner({
 
           {passedOver === null ? null : <p className="text-sm text-secondary">{passedOver}</p>}
 
-          {confirming
-            ? createPortal(
-                <ConfirmDialog
-                  open
-                  title={IMPORT_DISMISS}
-                  confirmLabel={IMPORT_DISMISS}
-                  message={IMPORT_DISMISS_CONFIRM}
-                  onConfirm={() => {
-                    setConfirming(false);
-                    onDismiss();
-                  }}
-                  onCancel={() => {
-                    setConfirming(false);
-                  }}
-                />,
-                document.body,
-              )
-            : null}
+          {confirming ? (
+            <PortaledConfirm
+              label={IMPORT_DISMISS}
+              message={IMPORT_DISMISS_CONFIRM}
+              // No control in Cove lists the dismissed files again.
+              destructive
+              onConfirm={() => {
+                setConfirming(false);
+                onDismiss();
+              }}
+              onCancel={() => {
+                setConfirming(false);
+              }}
+            />
+          ) : null}
         </SectionCard>
       }
     />
   );
+}
+
+function RetryOutcome({
+  path,
+  retryFailed,
+  notTakenAgain,
+}: Readonly<{ path: string; retryFailed: string | null; notTakenAgain: NotTakenAgain | null }>) {
+  let kind: "error" | "warning" = "error";
+  let sentence: string | null = null;
+  if (retryFailed === path) {
+    sentence = ACTION_DID_NOT_REACH_WHISPARR;
+  } else if (notTakenAgain?.path === path) {
+    kind = notTakenAgain.held ? "warning" : "error";
+    sentence = notTakenAgain.held ? IMPORT_TRIED_AGAIN_HELD : IMPORT_TRIED_AGAIN_REFUSED;
+  }
+  return <OutcomeLine kind={kind} sentence={sentence} className="mt-1" />;
 }

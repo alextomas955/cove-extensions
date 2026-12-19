@@ -1,18 +1,17 @@
 /**
  * The panel the catalogue tab's add control opens: one row per way the connected instance can be
- * asked to add the entity, and a way out that sends nothing.
+ * asked to add the entity.
  *
  * Nothing leaves the browser from here. The chosen mode is handed back, and the row that asks for the
  * back catalogue is handed back only once the confirmation in front of it has been accepted.
  */
 import { useState } from "react";
-import { createPortal } from "react-dom";
 
-import { ADD_TO_WHISPARR, BULK_CANCEL, BULK_CLOSE, allScenesConfirmation } from "../common/ui/copy";
+import { ADD_TO_WHISPARR, BULK_CLOSE, allScenesConfirmation } from "../common/ui/copy";
 import { ChoiceOverlay, type RowIcon } from "../common/ui/ChoiceOverlay";
+import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
-import { ConfirmDialog } from "@cove/runtime/components";
 import type { MissingEntryChoice, MissingEntryRow } from "./missingEntryLogic";
 
 // Every row here covers the one entity whose page the tab is open on.
@@ -51,39 +50,13 @@ export function MissingEntryDialog({
     icon: ROW_ICON[row.mode],
   }));
 
-  // Portaled for the reason the entity menu's own panel is: a host hero clips its children, and a
-  // panel placed against the viewport would be cut to that rectangle rather than cover the page.
-  return createPortal(
-    confirming === null ? (
-      <ChoiceOverlay<EntryChoiceRow>
-        header={ADD_TO_WHISPARR}
-        reason={choice.reason}
-        rows={rows}
-        cancelLabel={BULK_CANCEL}
-        closeLabel={BULK_CLOSE}
-        anchor={anchor}
-        onChoose={(row) => {
-          if (row === null) {
-            onChoose(null);
-            return;
-          }
-
-          if (row.addsTheBackCatalogue) {
-            setConfirming(row);
-            return;
-          }
-
-          onChoose(row.mode);
-        }}
-      />
-    ) : (
-      <ConfirmDialog
-        open
-        // Red, because no later choice takes back the scenes it marks wanted.
-        destructive
-        title={confirming.label}
-        confirmLabel={confirming.label}
+  if (confirming !== null) {
+    return (
+      <PortaledConfirm
+        label={confirming.label}
         message={allScenesConfirmation(ONE_ENTITY, kind)}
+        // No later choice takes back the scenes it marks wanted.
+        destructive
         onConfirm={() => {
           onChoose(confirming.mode);
         }}
@@ -91,7 +64,29 @@ export function MissingEntryDialog({
           setConfirming(null);
         }}
       />
-    ),
-    document.body,
+    );
+  }
+
+  return (
+    <ChoiceOverlay<EntryChoiceRow>
+      name={ADD_TO_WHISPARR}
+      rows={rows}
+      notice={choice.reason === null ? null : { kind: "warning", sentence: choice.reason }}
+      closeLabel={BULK_CLOSE}
+      anchor={anchor}
+      onChoose={(row) => {
+        if (row === null) {
+          onChoose(null);
+          return;
+        }
+
+        if (row.addsTheBackCatalogue) {
+          setConfirming(row);
+          return;
+        }
+
+        onChoose(row.mode);
+      }}
+    />
   );
 }

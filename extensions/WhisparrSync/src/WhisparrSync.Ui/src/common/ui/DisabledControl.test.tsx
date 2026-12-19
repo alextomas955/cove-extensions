@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-// A button with no aria-label takes its accessible name from its contents in document order: the
-// name first, then the off-screen reason.
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { visibleText } from "../lib/visibleText";
 import { WAITING_FOR_WHISPARR } from "./copy";
@@ -13,37 +12,49 @@ afterEach(cleanup);
 const NAME = "Monitor";
 const REASON = WAITING_FOR_WHISPARR;
 
-test("the reason is not drawn on screen beside every control", () => {
-  render(<DisabledControl name={NAME} reason={REASON} onClick={() => undefined} />);
-
-  const carrier = screen.getByText(REASON);
-  expect(carrier.style.position).toBe("absolute");
-  expect(carrier.style.width).toBe("1px");
-});
-
-test("an enabled control announces only its own name", () => {
+test("an available control announces only its own name and has no title", () => {
   const { container } = render(
     <DisabledControl name={NAME} reason={null} onClick={() => undefined} />,
   );
 
   const button = screen.getByRole("button", { name: NAME });
-  expect(button).toHaveProperty("disabled", false);
+  expect(button.getAttribute("aria-disabled")).toBeNull();
   expect(container.querySelector("[title]")).toBeNull();
 });
 
-test("a control with an empty reason still announces its own name", () => {
-  render(<DisabledControl name={NAME} reason="" onClick={() => undefined} />);
-
-  expect(screen.getByRole("button", { name: new RegExp(`^${NAME}`) })).toBeDefined();
-});
-
-test("the name is what is drawn on screen and the reason alone is what hovers", () => {
+test("an unavailable control is named and titled with its name then its reason, and draws only the name", () => {
   render(<DisabledControl name={NAME} reason={REASON} onClick={() => undefined} />);
 
-  const button = screen.getByRole("button", { name: `${NAME} ${REASON}` });
-  expect(button).toHaveProperty("disabled", true);
+  const button = screen.getByRole("button", { name: `${NAME}. ${REASON}` });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(button.getAttribute("title")).toBe(`${NAME}. ${REASON}`);
   expect(visibleText(button)).toBe(NAME);
-  expect(screen.getByTitle(REASON)).toBeDefined();
+});
+
+test("an unavailable control keeps focus and ignores the press", async () => {
+  const user = userEvent.setup();
+  const onClick = vi.fn();
+  render(<DisabledControl name={NAME} reason={REASON} onClick={onClick} />);
+
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("button"));
+  await user.keyboard("{Enter}");
+  await user.click(screen.getByRole("button"));
+
+  expect(onClick).not.toHaveBeenCalled();
+});
+
+test("an available control hands its own rectangle to the press", async () => {
+  const user = userEvent.setup();
+  const onClick = vi.fn();
+  render(<DisabledControl name={NAME} reason={null} onClick={onClick} />);
+  const button = screen.getByRole("button");
+  const rect = new DOMRect(10, 20, 30, 40);
+  button.getBoundingClientRect = () => rect;
+
+  await user.click(button);
+
+  expect(onClick.mock.calls).toEqual([[rect]]);
 });
 
 test("a name suffix is announced after the name and before the reason, and not drawn on screen", () => {
@@ -56,6 +67,24 @@ test("a name suffix is announced after the name and before the reason, and not d
     />,
   );
 
-  const button = screen.getByRole("button", { name: `${NAME} /data/scenes ${REASON}` });
+  const button = screen.getByRole("button", { name: `${NAME} /data/scenes. ${REASON}` });
   expect(visibleText(button)).toBe(NAME);
+});
+
+test("a shown reason is drawn beside the control and announced only through its name", () => {
+  const { container } = render(
+    <DisabledControl name={NAME} reason={REASON} showReason onClick={() => undefined} />,
+  );
+
+  expect(visibleText(container)).toContain(REASON);
+  expect(screen.getByText(REASON).closest("[aria-hidden='true']")).not.toBeNull();
+});
+
+test("a shown reason gives way to the spinner while the control is busy", () => {
+  const { container } = render(
+    <DisabledControl name={NAME} reason={REASON} showReason busy onClick={() => undefined} />,
+  );
+
+  expect(screen.queryByText(REASON)).toBeNull();
+  expect(container.querySelector("button svg")).not.toBeNull();
 });
