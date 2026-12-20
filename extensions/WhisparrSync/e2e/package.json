@@ -9,6 +9,6 @@
   },
   "dependencies": {
     "@cove-extensions/e2e": "*",
-    "testcontainers": "^12.2.2"
+    "testcontainers": "^12.2.3"
   }
 }
