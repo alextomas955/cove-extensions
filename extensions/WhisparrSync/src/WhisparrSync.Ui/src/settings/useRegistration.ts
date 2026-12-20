@@ -59,8 +59,9 @@ export function useRegistration(): UseRegistration {
     ...whisparrSyncRegisterCallbackMutation(),
     meta: OWN_FEEDBACK,
     onSuccess: (answer) => {
-      // The edit is stored, so the answer's address is authoritative again.
-      setTyped(null);
+      // An edit Whisparr took is stored, so the answer's address is authoritative again. One it
+      // refused is not stored, and stays in the field to be corrected.
+      if (answer.refusal === null) setTyped(null);
       queryClient.setQueryData(whisparrSyncGetCallbackStatusQueryKey(), answer);
     },
     // The server drops its held setup reading once the registration has answered, whatever it

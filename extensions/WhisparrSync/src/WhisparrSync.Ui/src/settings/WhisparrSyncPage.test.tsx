@@ -496,6 +496,32 @@ test("Whisparr's refusal of a registration stays on the page after the setup and
   expect(screen.queryByText(refused)).toBeNull();
 });
 
+test("a webhook URL Whisparr refused stays in the field, and the Import webhook row keeps the address Whisparr holds", async () => {
+  onRoute("POST", "callback/register", {
+    ...CALLBACK,
+    status: "notRegistered",
+    refusal: "the write answered 500: Connection refused (no-such-host:5073)",
+  } satisfies CallbackView);
+  const user = await openPage();
+  await user.click(optionsRow("Import webhook"));
+  const field = screen.getByLabelText<HTMLInputElement>("Webhook URL");
+  await user.clear(field);
+  await user.type(field, "http://no-such-host:5073/api/extensions/whisparrsync/callback");
+
+  await user.click(screen.getByRole("button", { name: "Register again" }));
+
+  expect(
+    await screen.findByText(
+      "Whisparr refused the webhook. Check the webhook URL. Whisparr said: the write answered 500: Connection refused (no-such-host:5073)",
+    ),
+  ).toBeDefined();
+  expect(field.value).toBe("http://no-such-host:5073/api/extensions/whisparrsync/callback");
+  await user.click(optionsRow("Import webhook"));
+  expect(optionsRow("Import webhook").textContent).toBe(
+    "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
+  );
+});
+
 test("a folder whose path a root folder check asks for is listed with that check, and Options has no folders row", async () => {
   answerSetup(
     setupFailing({

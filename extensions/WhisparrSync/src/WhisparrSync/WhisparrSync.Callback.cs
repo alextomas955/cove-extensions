@@ -251,16 +251,12 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(request);
 
-        // Stored even when it equals the host this request arrived on. What storing it buys is that a
-        // later request from a different host does not move the address.
         var edited = CallbackAddress.HostPartOf(request.CallbackAddress, extensionId);
-        var stored = edited.Length > 0
-            ? await gate.MutateAsync(options, current => current with { CallbackHost = edited }, ct)
-                .ConfigureAwait(false)
-            : await options.LoadAsync(ct).ConfigureAwait(false);
+        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
 
         var secret = await secrets.EnsureAsync(clock.GetUtcNow(), ct).ConfigureAwait(false);
-        var host = CallbackAddress.ResolveHost(stored.CallbackHost, RequestHostOf(http));
+        var host = CallbackAddress.ResolveHost(
+            edited.Length > 0 ? edited : stored.CallbackHost, RequestHostOf(http));
 
         // The address comes from the row that holds the key, so a registration cannot write this
         // product's secret into the instance a save is moving away from. Refused here rather than by
@@ -295,19 +291,25 @@ public sealed partial class WhisparrSync
         // has to commit in, and the secret-position write is one such writer on every delivery.
         // A writer that moved the address in that window leaves the status unwritten: it describes
         // an instance the row no longer names.
+        //
+        // The edited host is stored only once Whisparr holds it, even when it equals the host this
+        // request arrived on, so a later request from a different host does not move the address.
+        // A refused one is not stored, so the page goes on naming the address Whisparr delivers to.
+        var keepHost = edited.Length > 0 && outcome.Refusal is null;
         var persisted = await ConnectionTester.FoldCheckingAddressAsync(
             gate,
             options,
             credentials,
             binding.BaseAddress.ToString(),
-            (fresh, stillThere) => stillThere
-                ? fresh with
-                {
-                    Connection = (fresh.Connection ?? new WhisparrSyncConnection())
+            (fresh, stillThere) => fresh with
+            {
+                CallbackHost = keepHost ? edited : fresh.CallbackHost,
+                Connection = stillThere
+                    ? (fresh.Connection ?? new WhisparrSyncConnection())
                         with
-                    { CallbackRegistration = outcome.Status },
-                }
-                : fresh,
+                    { CallbackRegistration = outcome.Status }
+                    : fresh.Connection,
+            },
             ct).ConfigureAwait(false);
 
         return TypedResults.Ok(
@@ -315,7 +317,7 @@ public sealed partial class WhisparrSync
                 persisted,
                 extensionId,
                 secret,
-                host,
+                CallbackAddress.ResolveHost(persisted.CallbackHost, RequestHostOf(http)),
                 outcome.Refusal,
                 !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
     }

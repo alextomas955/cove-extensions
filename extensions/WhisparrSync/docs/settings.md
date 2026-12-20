@@ -266,7 +266,9 @@ points at `localhost` or `127.0.0.1`, or when Whisparr refuses a registration.
 
 Correct the URL when Whisparr reaches Cove somewhere other than you do - a different host name
 inside a container network, or Cove behind a reverse proxy on a subpath. Leave the path as it is.
-Your correction is stored when you register, so it survives a page refresh.
+Your correction is stored when Whisparr accepts the registration, so it survives a page refresh. A URL
+Whisparr refuses is not stored: it stays in the field for you to correct, and the closed row goes on
+showing the URL Whisparr still holds.
 
 When the URL points at `localhost` or `127.0.0.1`, the page warns you under the field: a Whisparr in a container
 cannot reach Cove there. You can still register it, because a Whisparr on the same machine outside a
