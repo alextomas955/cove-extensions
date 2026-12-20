@@ -275,7 +275,10 @@ deletes it, and a Cove scan does not remove it from Cove. What to do depends on 
 With **Keep both files**, the scene still holds the old file:
 
 1. Open the scene, then its **File Info** tab.
-2. On the new file, select **Set as primary**. Cove does not offer to delete the file it plays.
+2. On the new file, select **Set as primary**. Cove opens the **Set primary video file** dialog.
+   Nothing changes until you select **Set as primary** in that dialog. If the scene has timed
+   content, such as segments or clip videos, and the two files do not match, the dialog asks what
+   to do with that content instead. Cove does not offer to delete the file it plays.
 3. On the old file, select **Delete video file** and confirm.
 4. When Cove asks whether to also delete the file from disk, confirm. Cove asks only an account
    that may delete video files.
