@@ -21,6 +21,9 @@ internal sealed record SyncRegistration(
             AddAllMissingPlanner.Classify(answered),
             answered,
             MonitoringProjector.EntityIdIn(answered?.Body));
+
+    // The instance said it holds the scene before any add was sent.
+    internal static SyncRegistration Held { get; } = new(SceneRegistration.AlreadyHeld, null, null);
 }
 
 // Counts only, so nothing here grows with the library. Refused is the instance declining to flag a
