@@ -16,10 +16,12 @@ namespace WhisparrSync.Linking;
 /// reader's files.
 /// </para>
 /// <para>
-/// Which device a path is on is read off the attempt and never off a comparison of declared roots.
-/// Two paths under one root can sit on two devices, so the platform's refusal is the only reading
-/// that is true of the filesystem rather than of the configuration, and the fallback is what
-/// follows that reading rather than a prediction made before it.
+/// Whether the item's own folder can take the name is read off the attempt and never off a
+/// comparison of declared roots. Two paths under one root can sit on two devices, and the item's
+/// folder can be gone or closed to this account, so the platform's refusal is the only reading
+/// that is true of the filesystem rather than of the configuration. Any refusal there falls back
+/// to the top of the root, except a name already held: a link never overwrites, so the fallback
+/// cannot replace a file.
 /// </para>
 /// <para>
 /// Pure, and holds nothing: one arrival costs at most two link attempts and two identity reads,
@@ -79,10 +81,8 @@ internal static class ArrivalPlacementStep
                     return HoldsTheSameFile(links, arrivalPath, destination)
                         ? destination
                         : null;
-                case LinkOutcome.OnAnotherDevice:
-                    continue;
                 default:
-                    return null;
+                    continue;
             }
         }
 

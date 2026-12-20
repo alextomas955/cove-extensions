@@ -84,6 +84,24 @@ public sealed class ArrivalPlacementStepTests
             port.Calls.Where(call => call.Verb == "link"));
     }
 
+    // The item's folder is gone since the library last read it, or the account may not write in it.
+    // The top of the root is still a place the library reads, and a link there overwrites nothing.
+    [Theory]
+    [InlineData(LinkOutcome.SourceNotThere)]
+    [InlineData(LinkOutcome.Refused)]
+    public async Task ADestinationBesideTheItemThePlatformRefusesFallsBackToTheTopOfTheRoot(
+        LinkOutcome beside)
+    {
+        var port = Arrived();
+        port.Place(ItemFile, TheItemsFile, Changed);
+        port.AnswerLink(BesideTheItem, beside);
+        port.AnswerLink(AtTheTopOfTheRoot, LinkOutcome.Linked);
+
+        var placement = await PlaceAsync(port, Arrival, ItemFile);
+
+        Assert.Equal(AtTheTopOfTheRoot, placement);
+    }
+
     // The second delivery of one arrival. The name is there and holds the arrival's own bytes,
     // which is the placement already done rather than something in the way of it.
     [Fact]
