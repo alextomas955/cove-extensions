@@ -430,3 +430,22 @@ permissions in its role:
 Without `system.settings.write`, Cove does not show this tab. Opening its address shows your own
 account page instead, so `extensions.configure` alone does not reach these settings. No default
 Viewer or Member role holds either permission.
+
+## Uninstall Whisparr Sync
+
+Cove keeps an extension's data when you uninstall it. After you uninstall Whisparr Sync:
+
+- Cove's database still holds its settings, the Whisparr address, the Whisparr API key and the
+  webhook secret. If you install Whisparr Sync again, they come back.
+- Whisparr still has the **Cove Whisparr Sync** webhook connection. Its calls to Cove fail.
+
+To also remove the API key and the webhook connection:
+
+1. On this tab, under **Options**, open **Connection** and select **Clear stored key**.
+2. Select **Save changes**.
+3. In Whisparr, go to **Settings → Connect** and select **Cove Whisparr Sync**.
+4. Select **Delete**, then select **Delete** in the confirmation.
+5. In Cove, go to **Settings → Extensions → Installed Extensions**.
+6. Beside **Whisparr Sync**, select **Uninstall**, then select **Uninstall** in the confirmation.
+
+The webhook secret has no control on this tab, so it stays in Cove's database.
