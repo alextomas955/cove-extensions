@@ -10,6 +10,7 @@
  * `border` shorthand resets the colour.
  */
 import { useMemo, useState, type ReactNode } from "react";
+import { HueText } from "@cove-extensions/ui-shared";
 import {
   missingSearchConfirmation,
   sceneMonitorConfirmation,
@@ -44,10 +45,11 @@ const VERB_BOX = `items-center gap-1 rounded px-2 py-0.5 text-xs aria-disabled:o
 type Verb = "monitor" | "unmonitor" | "search";
 
 // Cove's own bar tints the verbs that change an item in the accent, and the one that downloads cyan.
+// The cyan is inherited from a wrapper, which follows a light theme where Cove's class does not.
 const VERB_CLASS: Record<Verb, string> = {
   monitor: `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`,
   unmonitor: `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`,
-  search: `${VERB_BOX} text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/20`,
+  search: `${VERB_BOX} hover:bg-cyan-900/20`,
 };
 
 // The two verbs that download are confirmed first.
@@ -125,17 +127,20 @@ export function MissingSelectionBar({
   );
   useKeySequence(bindings);
 
-  const verbControl = (verb: Verb, onPress: () => void): ReactNode => (
-    <DisabledControl
-      name={VERB_LABEL[verb]}
-      variant="plain"
-      glyph={VERB_GLYPH[verb]}
-      busy={inFlight && spinning === verb}
-      reason={reason}
-      className={VERB_CLASS[verb]}
-      onClick={onPress}
-    />
-  );
+  const verbControl = (verb: Verb, onPress: () => void): ReactNode => {
+    const control = (
+      <DisabledControl
+        name={VERB_LABEL[verb]}
+        variant="plain"
+        glyph={VERB_GLYPH[verb]}
+        busy={inFlight && spinning === verb}
+        reason={reason}
+        className={VERB_CLASS[verb]}
+        onClick={onPress}
+      />
+    );
+    return verb === "search" ? <HueText hue="cyan">{control}</HueText> : control;
+  };
 
   return (
     <div className="mb-3">

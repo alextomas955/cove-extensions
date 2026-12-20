@@ -401,7 +401,7 @@ test("a save that did not resolve leaves the prompt standing and says what was t
   const answer = await screen.findByText(
     "Whisparr has no file of the right size under /wrong/media. Check the path and save again.",
   );
-  expect(answer.className).toContain("text-red-400");
+  expect(answer.style.color).toBe("var(--color-red-400)");
   expect(page.prompts().length).toBe(1);
 });
 
@@ -414,7 +414,7 @@ test("a stored path reads as a success, and Change then opens the field holding 
   await press(page.user, page.saveFor("/media"));
 
   const answer = await screen.findByText(FOLDER_SAVE_STORED);
-  expect(answer.className).toContain("text-green-400");
+  expect(answer.style.color).toBe("var(--color-green-400)");
   await waitFor(() => {
     expect(page.changeFor("/media")).not.toBeNull();
   });

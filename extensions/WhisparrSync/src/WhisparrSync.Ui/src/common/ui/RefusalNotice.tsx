@@ -6,7 +6,7 @@
  * not in force.
  */
 import { TriangleAlert } from "lucide-react";
-import { StatusText } from "@cove-extensions/ui-shared";
+import { hueColor, StatusText, useLightScheme } from "@cove-extensions/ui-shared";
 
 import { PlaceSentence } from "./PlaceSentence";
 
@@ -18,6 +18,7 @@ export function RefusalNotice({
   /** How many controls on this screen the reason applies to. */
   affectedControls?: number;
 }>) {
+  const light = useLightScheme();
   if (affectedControls < 1) {
     return null;
   }
@@ -26,7 +27,7 @@ export function RefusalNotice({
   // remark about the one below it. The host emits no tinted amber surface, so a notice that wanted
   // its own field would have to ship CSS.
   return (
-    <div role="note" className="flex items-start gap-2 text-amber-400">
+    <div role="note" className="flex items-start gap-2" style={{ color: hueColor("amber", light) }}>
       <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <StatusText kind="warning">
         <PlaceSentence sentence={reason} />
