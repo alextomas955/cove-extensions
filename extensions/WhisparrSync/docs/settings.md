@@ -182,7 +182,9 @@ names the check that failed, such as _Unavailable until the Import webhook check
 | Also monitor your scenes in Whisparr | Shown once setup is finished and a count found identified scenes. Off each time the page loads. When on, the sync also monitors each scene it adds or finds. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.                                                           |
 | Sync library to Whisparr             | Available once every [setup check](#setup-check) passes and a count exists. Unavailable while a count runs. Asks you to confirm, then runs in the background. Its progress is in **Settings → Operations → Jobs**. Nothing is downloaded.                                                                                     |
 
-The card shows how old the count is, such as _Last count: 5 min ago._ A count that could not finish
+The card shows how old the count is, such as _Last count: 5 min ago._ When a count you started
+finishes, the card states what it found under the controls, such as _Count finished: 5,898 not yet in
+Whisparr, 0 already in Whisparr, 1,648 skipped with no StashDB ID._ A count that could not finish
 says so, until you count again or start a sync. While the sync runs, the last figures stay on screen
 and the card says _The library sync is running. Its progress is in Settings → Operations → Jobs._
 Cove counts again when the sync ends. If that count cannot finish, the figures stay and the card

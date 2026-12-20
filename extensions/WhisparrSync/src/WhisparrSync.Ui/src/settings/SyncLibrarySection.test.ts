@@ -470,7 +470,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
   });
 
-  test("a completed job's counts reach the region as content, and the poll stops", async () => {
+  test("a completed job's counts reach the region as content and are announced, and the poll stops", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, NO_COUNTS);
     await renderPage();
@@ -490,6 +490,9 @@ describe("every way a count can fail leaves the same failed state", () => {
 
     expect(await screen.findByText(SYNC_NOT_YET_IN_WHISPARR)).toBeDefined();
     expect(figures()).toEqual(HELD_FIGURES);
+    expect(screen.getAllByRole("status").map((region) => region.textContent)).toContain(
+      "Count finished: 5,898 not yet in Whisparr, 0 already in Whisparr, 1,648 skipped with no StashDB ID.",
+    );
     expect(screen.queryByText(SYNC_IS_COUNTING)).toBeNull();
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
 
