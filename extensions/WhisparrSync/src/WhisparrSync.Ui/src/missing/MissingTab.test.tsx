@@ -446,9 +446,7 @@ test("a run that left scenes unchanged says how many once it has ended", async (
   await monitorTheSelection(user);
 
   await waitFor(() => {
-    expect(sentences()).toContain(
-      "2 of 3 scenes failed. The reason is in Settings → Operations → Jobs.",
-    );
+    expect(sentences()).toContain("2 of 3 scenes failed.");
   });
 });
 

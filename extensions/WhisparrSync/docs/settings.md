@@ -182,9 +182,9 @@ says so, until you count again or start a sync. While the sync runs, the last fi
 and the card says _The library sync is running. Its progress is in Settings → Operations → Jobs._
 Cove counts again when the sync ends. If that count cannot finish, the figures stay and the card
 says _These figures are from before the last sync._ When the sync ends, the card states its result,
-such as _120 scenes added, 30 already in Whisparr._ Where a scene failed, it adds that the reason for
-each is in **Settings → Operations → Jobs**. If the sync itself stops before it
-finishes, the card says _The sync did not finish. The reason is in Settings → Operations → Jobs._
+such as _120 scenes added, 30 already in Whisparr, 4 failed._ Cove records only these counts, not
+why each scene failed. If the sync itself stops before it finishes, the card says _The sync did not
+finish. The reason is in Settings → Operations → Jobs._
 This is what you see when Whisparr stops answering during the sync. See
 [A job ends with Whisparr stopped answering](./troubleshooting#a-job-ends-with-whisparr-stopped-answering).
 A count is kept for a day, or until Cove restarts.

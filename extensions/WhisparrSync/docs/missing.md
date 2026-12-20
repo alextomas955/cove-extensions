@@ -241,7 +241,7 @@ searched, and the job says how many were skipped.
 A started job clears the ticks. A request refused before the job started keeps them and says why
 in red under the selection bar, so you can fix the cause and try again. When a job ends with scenes
 that failed, the same place shows the job's result, or says how many failed, such as _2 of 12
-scenes failed. The reason is in Settings → Operations → Jobs._
+scenes failed._
 
 **A selection covers the page you are looking at and nothing more.** Changing page clears the ticks.
 There is no select-everything-that-matches gesture. Use **Monitor all listed** or **Unmonitor all

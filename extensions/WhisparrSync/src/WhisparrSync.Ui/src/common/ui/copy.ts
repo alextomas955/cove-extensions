@@ -854,11 +854,13 @@ export const LOADING = "Loading…";
 /**
  * How many scenes of a selection run failed, where the job reported no summary of its own.
  *
+ * Names no place to read why: Cove's job record carries only counts.
+ *
  * @param failed how many scenes Whisparr refused or did not answer for
  * @param total how many scenes the run covered
  */
 export function selectionRunFailed(failed: number, total: number): string {
-  return `${groupThousands(failed)} of ${groupThousands(total)} ${total === 1 ? "scene" : "scenes"} failed. The reason is in Settings → Operations → Jobs.`;
+  return `${groupThousands(failed)} of ${groupThousands(total)} ${total === 1 ? "scene" : "scenes"} failed.`;
 }
 
 /**

@@ -81,14 +81,8 @@ describe("selectionOutcomeLine", () => {
   });
 
   it.each([
-    [
-      { refused: 2, total: 3, summary: null },
-      "2 of 3 scenes failed. The reason is in Settings → Operations → Jobs.",
-    ],
-    [
-      { refused: 1, total: 1200, summary: null },
-      "1 of 1,200 scenes failed. The reason is in Settings → Operations → Jobs.",
-    ],
+    [{ refused: 2, total: 3, summary: null }, "2 of 3 scenes failed."],
+    [{ refused: 1, total: 1200, summary: null }, "1 of 1,200 scenes failed."],
     [
       { refused: 2, total: 3, summary: "1 scene monitored, 2 failed." },
       "1 scene monitored, 2 failed.",
