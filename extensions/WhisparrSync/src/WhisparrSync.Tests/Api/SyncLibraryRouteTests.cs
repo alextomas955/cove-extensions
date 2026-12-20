@@ -168,8 +168,8 @@ public sealed class SyncLibraryRouteTests
     }
 
     // The numeric id is not an identifier this product holds. It comes off the accepted add's
-    // answer, or off one read of the scene where the instance already held it, so an already-held
-    // scene costs one extra request and a just-registered one costs none.
+    // answer, or off one read of the scene where the add was refused as already held, so that scene
+    // costs one extra request and a just-registered one costs none.
     [Fact]
     public async Task WithMonitoringOnBothANewSceneAndOneAlreadyHeldAreMonitoredByTheInstancesOwnId()
     {
@@ -197,6 +197,29 @@ public sealed class SyncLibraryRouteTests
 
         Assert.Equal([AcceptedSceneId, HeldSceneId], monitored.Select(call => call.EntityId));
         Assert.All(monitored, call => Assert.True(call.Monitored));
+    }
+
+    // The lookup row names the instance's id, so a scene it finds held is monitored with no read
+    // of the scene by its identifier.
+    [Fact]
+    public async Task WithMonitoringOnASceneTheLookupFindsHeldIsMonitoredByTheIdTheLookupAnswered()
+    {
+        await using var host = await HoldingHost();
+        host.Client.HeldSceneCards[SecondScene] = new WhisparrHeldCard(false, false, HeldSceneId);
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+
+        await RunAsync(host, alsoMonitor: true);
+        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+
+        Assert.Equal(
+            HeldSceneId,
+            Assert.Single(
+                host.Client.Acting,
+                call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync)).EntityId);
+        Assert.DoesNotContain(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), host.Client.Verbs);
     }
 
     [Fact]

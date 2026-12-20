@@ -90,9 +90,10 @@ public sealed partial class WhisparrSync
                 async (identity, placement, sceneCt) =>
                 {
                     reached.Unanswered.ThrowIfStopped();
-                    if (await HoldsSceneAsync(reached, identity, sceneCt).ConfigureAwait(false))
+                    if (await HeldSceneAsync(reached, identity, sceneCt).ConfigureAwait(false)
+                        is { } held)
                     {
-                        return SyncRegistration.Held;
+                        return SyncRegistration.HeldAs(held);
                     }
 
                     return SyncRegistration.Offered(
@@ -180,17 +181,18 @@ public sealed partial class WhisparrSync
                 identities.SceneFilePathsUnder(remoteId, source, coveRoot, ct));
     }
 
-    // One read of the scene the instance already holds, then the move. The read is what carries the
-    // folder the instance records it at, which no add answers: an add for a scene already held is
-    // refused and says nothing about where it sits.
-    private Func<string, EntityPlacement, CancellationToken, Task<TreeRelocation>>
+    // The row the lookup answered, or one read of the scene where the add's refusal said it is held,
+    // then the move. The row carries the folder the instance records the scene at, which no add
+    // answers: an add for a scene already held is refused and says nothing about where it sits.
+    private Func<string, SyncRegistration, EntityPlacement, CancellationToken, Task<TreeRelocation>>
         RelocatingScenesThrough(MonitoringTarget target)
     {
         var read = ReadingHeldScenesThrough(target);
         var move = MovingHeldScenesThrough(target);
 
-        return async (remoteId, intended, ct)
-            => await move(await read(remoteId, ct).ConfigureAwait(false), intended, ct)
+        return async (remoteId, answered, intended, ct)
+            => await move(
+                    answered.Held ?? await read(remoteId, ct).ConfigureAwait(false), intended, ct)
                 .ConfigureAwait(false);
     }
 
@@ -286,19 +288,32 @@ public sealed partial class WhisparrSync
     // Asked before the add: Whisparr checks an add's folder before it refuses a scene it already
     // holds, and that check takes longer the more scenes it holds. A lookup that did not answer is
     // not counted toward the stop, because the add that follows it is.
-    private async Task<bool> HoldsSceneAsync(
+    //
+    // The row answers the scene's id and folder too, so a held scene is read once.
+    private async Task<SceneOnInstance?> HeldSceneAsync(
         MonitoringTarget target, string identity, CancellationToken ct)
     {
         try
         {
             return (await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false))
-                .ContainsKey(identity);
+                    .TryGetValue(identity, out var card)
+                ? new SceneOnInstance(
+                    card.Monitored switch
+                    {
+                        true => MissingSceneState.Monitored,
+                        false => MissingSceneState.Unmonitored,
+                        null => MissingSceneState.StatusUnknown,
+                    },
+                    card.InstanceId,
+                    card.Path,
+                    HasFile: card.HasFile)
+                : null;
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.MonitoringRequestContained(
                 _log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
-            return false;
+            return null;
         }
     }
 
@@ -312,7 +327,8 @@ public sealed partial class WhisparrSync
             : null;
 
     // The flag is set by the instance's own numeric scene id, which this product does not hold:
-    // taken off an accepted add's answer, or off one read of a scene it already held.
+    // taken off an accepted add's answer or the lookup's row, or off one read of a scene whose add
+    // was refused as already held.
     private async Task<WhisparrResponse?> MonitorOfferedSceneAsync(
         MonitoringTarget target,
         string identity,

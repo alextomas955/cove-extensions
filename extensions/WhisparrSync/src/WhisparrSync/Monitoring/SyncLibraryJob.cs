@@ -44,7 +44,7 @@ internal sealed record SyncLibraryAiming(
     TreeAiming Tree,
     TreeSweepStep Sweep,
     LinkTally Tally,
-    Func<string, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
+    Func<string, SyncRegistration, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
     Func<string, IReadOnlyDictionary<string, RegisteredScene>, CancellationToken,
         Task<IReadOnlyDictionary<string, RegisteredScene>>> IdentifyFiles,
     Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadFile);
@@ -329,7 +329,7 @@ public static class SyncLibraryJob
             {
                 answered = Reported(
                     answered,
-                    await aimed.Relocate(remoteId, placed.Placement, ct).ConfigureAwait(false));
+                    await aimed.Relocate(remoteId, answered, placed.Placement, ct).ConfigureAwait(false));
             }
 
             // A scene in the tree attaches from its own folder in this run. One left outside it is
