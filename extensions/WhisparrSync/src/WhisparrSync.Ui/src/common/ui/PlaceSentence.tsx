@@ -15,7 +15,10 @@ import { navigateToUrl } from "@cove/runtime/components";
 import { OPENS_IN_A_NEW_TAB, SETTINGS_PATH } from "./copy";
 import { OFF_SCREEN } from "./offScreen";
 
-const LINK_CLASS = "text-accent hover:underline";
+// Underlined at rest, as Cove's own links inside running text are: the accent alone is too close to
+// the sentence's own colour to mark a link.
+const LINK_CLASS =
+  "text-accent underline decoration-accent/40 underline-offset-4 hover:text-accent/80";
 
 // Cove serves an extension's settings tab at `/settings/` plus the tab key the manifest declares.
 const COVE_PLACES: readonly (readonly [string, string])[] = [
