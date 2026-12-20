@@ -19,13 +19,17 @@ public sealed partial class WhisparrSync
     // when the target is resolved, and null where the instance did not say: a verb resolving an
     // identity refuses on it rather than guessing a namespace. SourceAnswered is false where that
     // read got no answer at all. PageAddress is where the Open in Whisparr links are built.
+    // Unanswered counts the contained requests sent through this target.
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
         IWhisparrClient Instance,
         MonitorScope DefaultMonitorScope,
         MetadataSource? Source,
         bool SourceAnswered,
-        Uri PageAddress);
+        Uri PageAddress)
+    {
+        internal UnansweredRequests Unanswered { get; } = new();
+    }
 
     // Whisparr keeps studios and performers and no tag, so a tag is refused at the route before any
     // of the verbs below can be reached for one.
@@ -279,12 +283,15 @@ public sealed partial class WhisparrSync
     {
         try
         {
-            return await read().ConfigureAwait(false);
+            var answered = await read().ConfigureAwait(false);
+            target.Unanswered.Answered();
+            return answered;
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.MonitoringRequestContained(
                 log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
+            target.Unanswered.NotAnswered();
             return dropped;
         }
     }

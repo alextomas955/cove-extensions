@@ -44,10 +44,18 @@ public sealed partial class WhisparrSync
                         .ConfigureAwait(false))
                 : null;
 
-        return await ComposeSceneFlipAsync(
+        var mark = await ComposeSceneFlipAsync(
                 owningKind, owningId, verb, target, services, add, runCt)
                 .ConfigureAwait(false)
             ?? add;
+
+        return mark is null
+            ? null
+            : async (providerSceneId, markCt) =>
+            {
+                target.Unanswered.ThrowIfStopped();
+                return await mark(providerSceneId, markCt).ConfigureAwait(false);
+            };
     }
 
     // The marker for a run that flips flags on rows the instance already holds. The rows come from

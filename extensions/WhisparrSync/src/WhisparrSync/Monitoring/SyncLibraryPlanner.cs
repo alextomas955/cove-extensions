@@ -48,6 +48,9 @@ internal enum SyncLibraryRunOutcome
 
     // Stopped part way. What was registered before the stop stays registered.
     Cancelled,
+
+    // Whisparr stopped answering part way, so the scenes after it were not offered.
+    StoppedAnswering,
 }
 
 // Counts only; a member listing identifiers would grow with the library. Monitored and
@@ -146,6 +149,11 @@ internal static class SyncLibraryPlanner
             return Ending(
                 tally.Ended(SyncLibraryRunOutcome.Cancelled), monitors, progress);
         }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return Ending(
+                tally.Ended(SyncLibraryRunOutcome.StoppedAnswering), monitors, progress);
+        }
 
         return Ending(
             tally.Ended(SyncLibraryRunOutcome.Completed), monitors, progress);
@@ -175,7 +183,6 @@ internal static class SyncLibraryPlanner
         CancellationToken ct)
     {
         var folders = new FolderWalk(walk);
-        var offered = 0;
 
         await foreach (var identity in source.Identities(ct).WithCancellation(ct).ConfigureAwait(false))
         {
@@ -187,8 +194,8 @@ internal static class SyncLibraryPlanner
                 continue;
             }
 
-            offered++;
-            var line = LineFor(offered, total);
+            tally.Offered++;
+            var line = LineFor(tally.Offered, total);
             using var unit = progress.StartUnit(source.Named(identity), line);
 
             var answered = await source.Register(identity, ct).ConfigureAwait(false);
@@ -206,7 +213,6 @@ internal static class SyncLibraryPlanner
             unit.Complete(OutcomeFor(answered.Registration), line);
         }
 
-        tally.Offered = offered;
         await folders.LeaveAsync(ct).ConfigureAwait(false);
     }
 
@@ -288,7 +294,12 @@ internal static class SyncLibraryPlanner
                 + "Whisparr uses.";
         }
 
-        var ending = run.Outcome == SyncLibraryRunOutcome.Cancelled ? ", then stopped" : string.Empty;
+        var ending = run.Outcome switch
+        {
+            SyncLibraryRunOutcome.Cancelled => ", then stopped",
+            SyncLibraryRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
+            _ => string.Empty,
+        };
 
         return SummaryCounts.Figures(
                 (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),

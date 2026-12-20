@@ -111,7 +111,8 @@ public static class SyncLibraryJob
             // library establishes.
             aimed.Tally.Add(ReportedSweep(aimed.Sweep.Over(
                 services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
-                registered.Outcome is not SyncLibraryRunOutcome.Cancelled,
+                registered.Outcome
+                    is not (SyncLibraryRunOutcome.Cancelled or SyncLibraryRunOutcome.StoppedAnswering),
                 ct)));
 
             progress.SetSummary(string.Join(

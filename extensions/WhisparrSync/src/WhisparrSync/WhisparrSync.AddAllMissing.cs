@@ -118,12 +118,16 @@ public sealed partial class WhisparrSync
         return new AddAllMissingResolution(
             new AddAllMissingAiming(
                 source,
-                (foreignId, registerCt) => ContainedAsync(
-                    () => target.Instance.AddSceneAsync(
-                        foreignId, monitored: false, composeWith, registerCt),
-                    target,
-                    _log,
-                    registerCt),
+                (foreignId, registerCt) =>
+                {
+                    target.Unanswered.ThrowIfStopped();
+                    return ContainedAsync(
+                        () => target.Instance.AddSceneAsync(
+                            foreignId, monitored: false, composeWith, registerCt),
+                        target,
+                        _log,
+                        registerCt);
+                },
                 async refreshCt =>
                 {
                     await ContainedAsync(

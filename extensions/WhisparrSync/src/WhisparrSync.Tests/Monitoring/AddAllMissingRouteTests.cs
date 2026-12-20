@@ -227,6 +227,34 @@ public sealed class AddAllMissingRouteTests
             nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
     }
 
+    [Fact]
+    public async Task ARunWhoseWhisparrStopsAnsweringStopsAddingRefreshesNothingAndFailsSayingWhy()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.AddSceneAsync));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        for (var scene = 1; scene <= 5; scene++)
+        {
+            await host.SeedStudioSceneAsync(
+                studioId, MonitorHost.StoredEndpoint, $"{scene:x8}-0000-4000-8000-000000000000");
+        }
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        var progress = new RecordingJobProgress();
+        var failure = await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
+                + "this again.",
+            failure.Message);
+        Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
+        Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
+        Assert.Equal(
+            "0 scenes added, 3 failed, then Whisparr stopped answering.",
+            Assert.Single(progress.Summaries));
+    }
+
     private static async Task<MonitorHost> HoldingHost()
     {
         var host = await MonitorHost.CreateAsync(

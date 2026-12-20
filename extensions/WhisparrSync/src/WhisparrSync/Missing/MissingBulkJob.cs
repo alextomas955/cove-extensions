@@ -3,6 +3,7 @@ using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
@@ -28,6 +29,8 @@ internal enum MissingBulkRunOutcome
 
     // The whole-catalogue run could not derive its set whole, so it offered nothing.
     ScenesNotRead,
+    // Whisparr stopped answering part way, so the scenes after it were not offered.
+    StoppedAnswering,
 }
 
 // Counts only: a member listing the identifiers would grow with the selection.
@@ -112,7 +115,12 @@ public static class MissingBulkJob
             return $"Nothing was {did}. Cove found no scene to send to Whisparr.";
         }
 
-        var ending = run.Outcome == MissingBulkRunOutcome.Cancelled ? ", then stopped" : string.Empty;
+        var ending = run.Outcome switch
+        {
+            MissingBulkRunOutcome.Cancelled => ", then stopped",
+            MissingBulkRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
+            _ => string.Empty,
+        };
 
         if (run.Outcome == MissingBulkRunOutcome.ScenesNotRead)
         {
@@ -154,6 +162,10 @@ public static class MissingBulkJob
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return tally.StoppedAs(MissingBulkRunOutcome.Cancelled);
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return tally.StoppedAs(MissingBulkRunOutcome.StoppedAnswering);
         }
 
         return tally.Finished();

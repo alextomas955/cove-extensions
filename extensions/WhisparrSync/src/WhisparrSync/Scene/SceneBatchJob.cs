@@ -1,6 +1,7 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
 
@@ -12,6 +13,8 @@ internal enum SceneBatchRunOutcome
 
     // A stop part way. What was applied before it stands.
     Cancelled,
+    // Whisparr stopped answering part way, so the scenes after it were not acted on.
+    StoppedAnswering,
 }
 
 // Counts only: a member listing the identifiers would grow with the selection.
@@ -57,38 +60,48 @@ public static class SceneBatchJob
         var skipped = 0;
         var failed = 0;
 
-        var completed = await SelectionRun.RunAsync(
-                selected,
-                scopes,
-                reach,
-                act,
-                SceneRefusalKind.CallerMayNotReachThisScene,
-                (_, refusal) =>
-                {
-                    switch (TallyFor(refusal))
+        SceneBatchRunOutcome outcome;
+        try
+        {
+            outcome = await SelectionRun.RunAsync(
+                    selected,
+                    scopes,
+                    reach,
+                    act,
+                    SceneRefusalKind.CallerMayNotReachThisScene,
+                    (_, refusal) =>
                     {
-                        case SceneBatchTally.Applied:
-                            applied++;
-                            break;
-                        case SceneBatchTally.AlreadyInThatState:
-                            alreadyInThatState++;
-                            break;
-                        case SceneBatchTally.Skipped:
-                            skipped++;
-                            break;
-                        default:
-                            failed++;
-                            break;
-                    }
+                        switch (TallyFor(refusal))
+                        {
+                            case SceneBatchTally.Applied:
+                                applied++;
+                                break;
+                            case SceneBatchTally.AlreadyInThatState:
+                                alreadyInThatState++;
+                                break;
+                            case SceneBatchTally.Skipped:
+                                skipped++;
+                                break;
+                            default:
+                                failed++;
+                                break;
+                        }
 
-                    return UnitOutcomeFor(refusal);
-                },
-                progress,
-                ct)
-            .ConfigureAwait(false);
+                        return UnitOutcomeFor(refusal);
+                    },
+                    progress,
+                    ct)
+                .ConfigureAwait(false)
+                ? SceneBatchRunOutcome.Completed
+                : SceneBatchRunOutcome.Cancelled;
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            outcome = SceneBatchRunOutcome.StoppedAnswering;
+        }
 
         return new SceneBatchRun(
-            completed ? SceneBatchRunOutcome.Completed : SceneBatchRunOutcome.Cancelled,
+            outcome,
             applied,
             alreadyInThatState,
             skipped,
@@ -106,7 +119,12 @@ public static class SceneBatchJob
             return "Nothing was selected.";
         }
 
-        var ending = run.Outcome == SceneBatchRunOutcome.Cancelled ? ", then stopped" : string.Empty;
+        var ending = run.Outcome switch
+        {
+            SceneBatchRunOutcome.Cancelled => ", then stopped",
+            SceneBatchRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
+            _ => string.Empty,
+        };
 
         // No refusal a search meets is an already state, so its line names none.
         var (past, state) = verb switch

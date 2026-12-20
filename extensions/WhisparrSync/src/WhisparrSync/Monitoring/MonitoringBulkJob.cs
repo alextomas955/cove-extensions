@@ -3,6 +3,7 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
@@ -42,20 +43,28 @@ public static class MonitoringBulkJob
 
         var outcomes = new List<MonitorBulkOutcome>(selected.Count);
 
-        var completed = await SelectionRun.RunAsync(
-                selected,
-                scopes,
-                reach,
-                act,
-                MonitorRefusalKind.CallerMayNotReachThisEntity,
-                (coveId, refusal) =>
-                {
-                    outcomes.Add(new MonitorBulkOutcome(coveId, refusal));
-                    return UnitOutcomeFor(refusal);
-                },
-                progress,
-                ct)
-            .ConfigureAwait(false);
+        bool completed;
+        try
+        {
+            completed = await SelectionRun.RunAsync(
+                    selected,
+                    scopes,
+                    reach,
+                    act,
+                    MonitorRefusalKind.CallerMayNotReachThisEntity,
+                    (coveId, refusal) =>
+                    {
+                        outcomes.Add(new MonitorBulkOutcome(coveId, refusal));
+                        return UnitOutcomeFor(refusal);
+                    },
+                    progress,
+                    ct)
+                .ConfigureAwait(false);
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return MonitorBulkRun.StoppedAnswering(outcomes);
+        }
 
         return completed ? MonitorBulkRun.Completed(outcomes) : MonitorBulkRun.Cancelled(outcomes);
     }
@@ -142,6 +151,10 @@ public static class MonitoringBulkJob
             {
                 return MonitorBulkRun.Cancelled(Supplied(selected, outcomes));
             }
+            catch (WhisparrStoppedAnsweringException)
+            {
+                return MonitorBulkRun.StoppedAnswering(Supplied(selected, outcomes));
+            }
             finally
             {
                 foreach (var (_, unit) in open)
@@ -224,7 +237,12 @@ public static class MonitoringBulkJob
             counts += string.Create(CultureInfo.InvariantCulture, $", {failed} failed");
         }
 
-        var ending = run.Outcome == MonitorBulkOutcomeKind.Cancelled ? ", then stopped" : string.Empty;
+        var ending = run.Outcome switch
+        {
+            MonitorBulkOutcomeKind.Cancelled => ", then stopped",
+            MonitorBulkOutcomeKind.StoppedAnswering => ", then Whisparr stopped answering",
+            _ => string.Empty,
+        };
 
         return counts + ending + "."
             + (linking is { } linked

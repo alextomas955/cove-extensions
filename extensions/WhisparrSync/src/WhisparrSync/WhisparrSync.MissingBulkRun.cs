@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -45,6 +46,11 @@ public sealed partial class WhisparrSync
         var summary = MissingBulkJob.SummaryOf(run, batch.Verb);
         progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
+
+        if (run.Outcome == MissingBulkRunOutcome.StoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
 
         if (run.Outcome == MissingBulkRunOutcome.EverythingRefused)
         {

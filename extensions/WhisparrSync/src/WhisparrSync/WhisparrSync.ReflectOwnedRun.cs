@@ -4,6 +4,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -46,7 +47,8 @@ public sealed partial class WhisparrSync
         // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
         // and the reader still sees what it managed to link.
         var summary = ReflectOwnedJob.SummaryOf(run);
-        if (markListed && !ct.IsCancellationRequested)
+        var stoppedAnswering = run.Outcome == ReflectOwnedRunOutcome.StoppedAnswering;
+        if (markListed && !ct.IsCancellationRequested && !stoppedAnswering)
         {
             var marked = await MarkListedScenesAsync(
                     new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
@@ -55,10 +57,16 @@ public sealed partial class WhisparrSync
                     ct)
                 .ConfigureAwait(false);
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
+            stoppedAnswering |= marked.Outcome == MissingBulkRunOutcome.StoppedAnswering;
         }
 
         progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
+
+        if (stoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
     }
 
     // One scene through the same hand-over an entity's run gives each of its scenes, so the scene
@@ -149,7 +157,10 @@ public sealed partial class WhisparrSync
             MovingHeldScenesThrough(target),
             ReadingFilesThrough(target),
             (entity, progress, waitCt) => WaitForCatalogueReadAsync(
-                entity, target, services, progress, waitCt));
+                entity, target, services, progress, waitCt))
+        {
+            Unanswered = target.Unanswered,
+        };
     }
 
     // The instance makes an entity's scene entries by reading its catalogue, which it starts on its

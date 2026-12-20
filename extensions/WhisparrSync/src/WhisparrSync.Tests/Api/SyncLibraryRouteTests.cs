@@ -351,6 +351,38 @@ public sealed class SyncLibraryRouteTests
         Assert.False(read.RecountFailed);
     }
 
+    // Without the stop, a restart part way through a large library sends every remaining scene to
+    // an instance that is not there and reports each as failed, under a run that completed.
+    [Fact]
+    public async Task ARunWhoseWhisparrStopsAnsweringStopsOfferingAndFailsSayingWhy()
+    {
+        await using var host = await HoldingHost();
+        var studioId = await host.SeedStudioAsync(null, null);
+        for (var scene = 1; scene <= 5; scene++)
+        {
+            await host.SeedStudioSceneAsync(
+                studioId, MonitorHost.StoredEndpoint, $"{scene:x8}-0000-4000-8000-000000000000");
+        }
+
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.AddSceneAsync));
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        var failure = await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Equal(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
+                + "this again.",
+            failure.Message);
+        Assert.Equal(
+            3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
+        Assert.Equal(
+            "0 scenes added, 3 failed, then Whisparr stopped answering. 0 imported by Whisparr.",
+            progress.Summaries[^1]);
+        Assert.Null((await ReadPreviewAsync(host)).LastSyncedAt);
+    }
+
     // A host whose instance takes every scene it is offered.
     private static async Task<MonitorHost> HoldingHost(TimeProvider? clock = null)
     {

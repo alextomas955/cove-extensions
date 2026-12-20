@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -23,13 +24,21 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         var summary = AddAllMissingJob.SummaryOf(added);
 
-        if (!ct.IsCancellationRequested && added.Outcome != AddAllMissingRunOutcome.NothingToRegister)
+        var stoppedAnswering = added.Outcome == AddAllMissingRunOutcome.StoppedAnswering;
+        if (!ct.IsCancellationRequested
+            && !stoppedAnswering
+            && added.Outcome != AddAllMissingRunOutcome.NothingToRegister)
         {
             summary += " " + await LinkAddedAsync().ConfigureAwait(false);
         }
 
         progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
+
+        if (stoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
 
         async Task<string> LinkAddedAsync()
         {
@@ -42,6 +51,7 @@ public sealed partial class WhisparrSync
             var linked = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(checkedAddress), progress, ct)
                 .ConfigureAwait(false);
             await RecordRootReadingsAsync(scopes, linked.AddressRefusals).ConfigureAwait(false);
+            stoppedAnswering = linked.Outcome == ReflectOwnedRunOutcome.StoppedAnswering;
 
             return ReflectOwnedJob.SummaryOf(linked);
         }
