@@ -176,7 +176,7 @@ public sealed class SyncLibraryJobTests
                         [], new TreeReconcileStep(links), links, (_, _, _) => AsyncEnumerable.Empty<string>()),
                     Sweep: new TreeSweepStep(links, TimeProvider.System),
                     Tally: new LinkTally(),
-                    Relocate: (_, _, _) => throw new InvalidOperationException("Nothing relocates here."),
+                    Relocate: (_, _, _, _) => throw new InvalidOperationException("Nothing relocates here."),
                     IdentifyFiles: (_, _, _) => Task.FromResult<IReadOnlyDictionary<string, RegisteredScene>>(
                         new Dictionary<string, RegisteredScene>()),
                     ReadFile: (_, _) => throw new InvalidOperationException("Nothing links here."))),

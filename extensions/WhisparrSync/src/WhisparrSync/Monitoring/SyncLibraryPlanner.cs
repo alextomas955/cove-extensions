@@ -2,6 +2,7 @@ using System.Globalization;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
+using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -10,11 +11,13 @@ namespace WhisparrSync.Monitoring;
 // add's own refusal.
 //
 // InstanceId is read off the answer the offer already has, so reaching the entry afterwards costs
-// no further request.
+// no further request. Held is the row the lookup answered for a scene the instance already holds,
+// and null where the add's refusal said so instead.
 internal sealed record SyncRegistration(
     SceneRegistration Registration,
     WhisparrResponse? Answer,
-    int? InstanceId)
+    int? InstanceId,
+    SceneOnInstance? Held = null)
 {
     internal static SyncRegistration Offered(WhisparrResponse? answered)
         => new(
@@ -23,7 +26,8 @@ internal sealed record SyncRegistration(
             MonitoringProjector.EntityIdIn(answered?.Body));
 
     // The instance said it holds the scene before any add was sent.
-    internal static SyncRegistration Held { get; } = new(SceneRegistration.AlreadyHeld, null, null);
+    internal static SyncRegistration HeldAs(SceneOnInstance row)
+        => new(SceneRegistration.AlreadyHeld, null, row.InstanceId, row);
 }
 
 // Counts only, so nothing here grows with the library. Refused is the instance declining to flag a

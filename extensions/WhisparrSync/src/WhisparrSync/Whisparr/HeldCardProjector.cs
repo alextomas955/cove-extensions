@@ -46,10 +46,14 @@ internal static class HeldCardProjector
             var named = Text(entry, "foreignId");
             if (named is { Length: > 0 } spelled && wanted.TryGetValue(spelled, out var asAsked))
             {
-                found[asAsked] = new WhisparrHeldCard(Monitored(entry), Flag(entry, "hasFile"));
+                found[asAsked] = new WhisparrHeldCard(
+                    Monitored(entry), Flag(entry, "hasFile"), PositiveId(entry), Text(entry, "path"));
             }
         }
 
         return found;
     }
+
+    private static int? PositiveId(JsonObject row)
+        => row["id"] is JsonValue named && named.TryGetValue<int>(out var id) && id > 0 ? id : null;
 }

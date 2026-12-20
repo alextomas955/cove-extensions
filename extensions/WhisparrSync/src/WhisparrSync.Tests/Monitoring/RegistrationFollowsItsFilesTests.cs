@@ -62,6 +62,25 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.False(movedFirst, "the registration was moved before the link under it existed");
     }
 
+    // The lookup row names the scene's id and folder, so nothing is read between it and the move.
+    [Fact]
+    public async Task AsceneTheLookupFindsHeldIsMovedWithNoFurtherReadOfIt()
+    {
+        await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
+        host.Client.HeldSceneCards[Scene] = new WhisparrHeldCard(true, true, 31, FolderOn(DriveA));
+        await SeedSceneOnAsync(host, DriveB);
+
+        await host.RunLibrarySyncAsync();
+
+        Assert.Equal(FolderOn(DriveB), Assert.Single(Moves(host)).EntityFolder);
+        var verbs = host.Client.Verbs;
+        var lookup = verbs.IndexOf(nameof(IWhisparrClient.ReadHeldSceneCardsAsync));
+        var move = verbs.IndexOf(nameof(IWhisparrClient.MoveEntityFolderAsync));
+        Assert.Equal(
+            [nameof(IWhisparrClient.ReadHeldSceneCardsAsync), nameof(IWhisparrClient.MoveEntityFolderAsync)],
+            verbs[lookup..(move + 1)]);
+    }
+
     [Fact]
     public async Task AsceneTheInstanceRecordsAtTheFolderThisRunIntendsIsNotMoved()
     {

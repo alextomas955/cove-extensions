@@ -69,6 +69,22 @@ public sealed class HeldSceneCardTests
         Assert.Null(held[FirstScene].HasFile);
     }
 
+    // The list answers rows of the same resource the per-scene read answers, so the recorded row of
+    // that read stands in for one row of the list.
+    [Fact]
+    public async Task AHeldSceneCarriesTheIdAndFolderItsRowStates()
+    {
+        var row = JsonNode.Parse(ProbeFixtures.Read(RecordedFixture))!["response"]![0]!.DeepClone();
+
+        var held = await Over(new JsonArray(row).ToJsonString())
+            .ReadHeldSceneCardsAsync([StashDbScene], TestCt);
+
+        Assert.Equal(1, held[StashDbScene].InstanceId);
+        Assert.Equal(
+            "/config/library/scenes/Blowpass Network/1000 Facials/2010-11-15 - Tay Dash [023bacff-8d1d-4f27-bac5-bdaf833f5616]",
+            held[StashDbScene].Path);
+    }
+
     [Fact]
     public async Task ASceneTheInstanceHoldsNoEntryForIsNotAKey()
     {
