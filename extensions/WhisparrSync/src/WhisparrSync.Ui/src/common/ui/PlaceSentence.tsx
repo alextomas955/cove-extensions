@@ -14,11 +14,7 @@ import { navigateToUrl } from "@cove/runtime/components";
 
 import { OPENS_IN_A_NEW_TAB, SETTINGS_PATH } from "./copy";
 import { OFF_SCREEN } from "./offScreen";
-
-// Underlined at rest, as Cove's own links inside running text are: the accent alone is too close to
-// the sentence's own colour to mark a link.
-const LINK_CLASS =
-  "text-accent underline decoration-accent/40 underline-offset-4 hover:text-accent/80";
+import { IN_TEXT_LINK_CLASS } from "./textRoles";
 
 // Cove serves an extension's settings tab at `/settings/` plus the tab key the manifest declares.
 const COVE_PLACES: readonly (readonly [string, string])[] = [
@@ -61,7 +57,7 @@ export function InAppLink({
   return (
     <a
       href={href}
-      className={LINK_CLASS}
+      className={IN_TEXT_LINK_CLASS}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         // A modified press keeps the browser's own handling, such as opening a new tab.
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -81,7 +77,7 @@ export function InAppLink({
 
 function WhisparrLink({ href, children }: Readonly<{ href: string; children: ReactNode }>) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={LINK_CLASS}>
+    <a href={href} target="_blank" rel="noreferrer" className={IN_TEXT_LINK_CLASS}>
       {children}
       <ExternalLink className="ml-0.5 inline h-3 w-3" aria-hidden="true" />
       <span style={OFF_SCREEN}> {OPENS_IN_A_NEW_TAB}</span>
