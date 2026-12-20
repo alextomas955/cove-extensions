@@ -68,12 +68,12 @@ test("each replacement choice states what it does to the file Cove holds, and ch
   const keepBoth = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep both files",
     description:
-      "The scene has both files until Cove's next scan finds the old one gone. Cove removes nothing from disk.",
+      "The scene holds both files and plays the file it played before. The old file stays in your library folder.",
   });
   const keepNew = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep only the new file",
     description:
-      "The new file replaces the old one in the scene. The old file stays on disk for Whisparr to remove.",
+      "The scene holds and plays only the new file. The old file stays in your library folder.",
   });
   expect([keepBoth.checked, keepNew.checked]).toEqual([true, false]);
 

@@ -346,10 +346,15 @@ both choices, such as _Keep both files. New files are not linked after a scan._
 
 What happens to the scene Cove already holds when Whisparr delivers a better file for it.
 
-- **Keep both files**, the default: the scene has both files until Cove's next scan finds the old
-  one gone. Cove removes nothing from disk.
-- **Keep only the new file**: the new file replaces the old one in the scene. The old file stays on
-  disk for Whisparr to remove.
+- **Keep both files**, the default: the scene holds both files. Cove plays the file it played
+  before. To play the new file, open the scene's **File Info** tab and select **Set as primary** on
+  the new file.
+- **Keep only the new file**: the scene holds only the new file, and Cove plays it. Cove shows the
+  old file on no scene.
+
+With either choice, the old file stays in your library folder. Whisparr deletes only its own name
+for the old file in the `.wsync` folder. Cove deletes no file. To get the space back, see
+[The old file stays after an upgrade](./troubleshooting#the-old-file-stays-after-an-upgrade).
 
 **Save changes** stores the choice.
 

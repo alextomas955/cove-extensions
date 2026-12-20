@@ -361,11 +361,11 @@ export const UPGRADE_KEEP_ONLY_THE_NEW_FILE = "Keep only the new file";
 
 /** What the default upgrade behavior does, in the terms the reader sees the result in. */
 export const UPGRADE_KEEPS_BOTH_FILES =
-  "The scene has both files until Cove's next scan finds the old one gone. Cove removes nothing from disk.";
+  "The scene holds both files and plays the file it played before. The old file stays in your library folder.";
 
 /** What the other upgrade behaviour does. */
 export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
-  "The new file replaces the old one in the scene. The old file stays on disk for Whisparr to remove.";
+  "The scene holds and plays only the new file. The old file stays in your library folder.";
 
 /** The closed imports-and-scans row's summary: both stored choices. */
 export function importsAndScansSummary(behavior: UpgradeBehavior, linkAfterScan: boolean): string {
