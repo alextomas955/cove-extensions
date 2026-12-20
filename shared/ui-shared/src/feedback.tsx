@@ -115,9 +115,11 @@ function hueFrame(hue: StatusHue, light: boolean): CSSProperties {
   return { borderColor: tint(shade, 40), backgroundColor: tint(shade, 10) };
 }
 
+// Gray takes the secondary token: Cove's muted token on its card fill reads below 4.5:1 in both its
+// default and its Light theme.
 const NEUTRAL_PILL_CLASS: Record<"accent" | "gray", string> = {
   accent: "border-accent/40 bg-accent/10 text-accent",
-  gray: "border-border bg-card text-muted",
+  gray: "border-border bg-card text-secondary",
 };
 
 /** A status-tinted pill. `icon` is a leading glyph, so status never rides on color alone. */

@@ -244,7 +244,7 @@ test("the status reads in the shared vocabulary, mark and tint and all", () => {
 
   expect(drawn).toEqual([
     `var(--color-cyan-400):lucide-circle-dashed:${STATE_NOT_ADDED}`,
-    `text-muted:lucide-bookmark-minus:${STATE_UNMONITORED}`,
+    `text-secondary:lucide-bookmark-minus:${STATE_UNMONITORED}`,
     `var(--color-amber-400):lucide-circle-question-mark:${STATE_STATUS_UNKNOWN}`,
   ]);
 });
