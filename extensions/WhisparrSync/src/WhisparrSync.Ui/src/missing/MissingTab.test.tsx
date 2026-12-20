@@ -62,7 +62,7 @@ function tabOver(
   scope: MonitorScope = "allScenes",
   address = "/studios/7",
   setup: SetupCheckView = SETUP_READY,
-  access: AccessView = { canChangeWhisparr: true },
+  access: AccessView = { canChangeWhisparr: true, canOpenSettings: true },
 ) {
   onRoute("GET", "entity/studio/7/missing", view);
   onRoute("GET", "entity/studio/7/monitoring", {
@@ -658,7 +658,7 @@ test("an account that cannot configure extensions is told so once, and every car
     "allScenes",
     "/studios/7",
     SETUP_READY,
-    { canChangeWhisparr: false },
+    { canChangeWhisparr: false, canOpenSettings: false },
   );
 
   const reason =

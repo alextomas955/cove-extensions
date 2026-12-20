@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
@@ -35,6 +35,7 @@ function mount(
   onNavigate: (route: { page: string; detailTab: string }) => void = () => undefined,
 ): void {
   answerSetup(setup);
+  onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings: true });
   onRoute("GET", "activity", activity);
   render(withQueryClient(<WhisparrDashboardWidget onNavigate={onNavigate} />));
 }
@@ -158,7 +159,20 @@ test("the settings button opens this extension's settings tab", async () => {
   const onNavigate = vi.fn();
   mount({ queueCount: 0, lastImportAtUtc: null }, undefined, onNavigate);
 
-  await user.click(screen.getByRole("button", { name: "Open settings" }));
+  await user.click(await screen.findByRole("button", { name: "Open settings" }));
 
   expect(onNavigate).toHaveBeenCalledWith({ page: "settings", detailTab: "whisparr-sync" });
+});
+
+test("an account Cove does not show the settings tab to is offered no way to it", async () => {
+  mount({ queueCount: 0, lastImportAtUtc: null });
+  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
+
+  await screen.findByText("Empty");
+  await waitFor(() => {
+    expect(callsTo("GET", "access")).toHaveLength(1);
+  });
+  await act(() => Promise.resolve());
+
+  expect(screen.queryByRole("button", { name: "Open settings" })).toBeNull();
 });

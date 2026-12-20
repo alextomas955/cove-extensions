@@ -3355,11 +3355,15 @@
     "schemas": {
       "AccessView": {
         "required": [
-          "canChangeWhisparr"
+          "canChangeWhisparr",
+          "canOpenSettings"
         ],
         "type": "object",
         "properties": {
           "canChangeWhisparr": {
+            "type": "boolean"
+          },
+          "canOpenSettings": {
             "type": "boolean"
           }
         }

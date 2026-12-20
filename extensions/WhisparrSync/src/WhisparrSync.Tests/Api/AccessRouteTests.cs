@@ -12,7 +12,7 @@ public sealed class AccessRouteTests
         var answer = global::WhisparrSync.WhisparrSync.ReadAccess(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        Assert.Equal(new AccessView(CanChangeWhisparr: false), ValueOf<AccessView>(answer));
+        Assert.Equal(new AccessView(CanChangeWhisparr: false, CanOpenSettings: false), ValueOf<AccessView>(answer));
     }
 
     [Fact]
@@ -21,7 +21,17 @@ public sealed class AccessRouteTests
         var answer = global::WhisparrSync.WhisparrSync.ReadAccess(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.ExtensionsConfigure));
 
-        Assert.Equal(new AccessView(CanChangeWhisparr: true), ValueOf<AccessView>(answer));
+        Assert.Equal(new AccessView(CanChangeWhisparr: true, CanOpenSettings: false), ValueOf<AccessView>(answer));
+    }
+
+    // Cove shows an extension's settings tab only to an account that may change Cove's own settings.
+    [Fact]
+    public void AReaderWhoMayChangeCoveSettingsIsToldItCanOpenTheSettingsTab()
+    {
+        var answer = global::WhisparrSync.WhisparrSync.ReadAccess(
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.SystemSettingsWrite));
+
+        Assert.Equal(new AccessView(CanChangeWhisparr: false, CanOpenSettings: true), ValueOf<AccessView>(answer));
     }
 
     [Fact]

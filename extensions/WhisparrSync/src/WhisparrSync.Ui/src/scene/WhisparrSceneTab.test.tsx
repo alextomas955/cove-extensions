@@ -617,7 +617,7 @@ test("an account that cannot configure extensions finds all four controls unavai
   const user = userEvent.setup();
   await mount(
     view({ state: "notAdded" }),
-    createSetupQueryClient(undefined, { canChangeWhisparr: false }),
+    createSetupQueryClient(undefined, { canChangeWhisparr: false, canOpenSettings: false }),
   );
 
   const buttons = screen.getAllByRole<HTMLButtonElement>("button");
@@ -633,7 +633,7 @@ test("an account that cannot configure extensions finds all four controls unavai
 
 test("a press refused for want of a permission names it, not a retry", async () => {
   const user = userEvent.setup();
-  onRoute("GET", "access", { canChangeWhisparr: false });
+  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
   onRoute("POST", "scene/1/exclude", () =>
     jsonResponse({ code: "FORBIDDEN", missing: ["extensions.configure"] }, 403),
   );

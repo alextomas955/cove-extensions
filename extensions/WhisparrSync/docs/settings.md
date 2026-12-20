@@ -127,8 +127,9 @@ The widget shows three rows:
 | **Queue**       | How many items are in Whisparr's download queue, such as **3 items**, or **Empty**. It counts every item, as Whisparr's queue badge does by default. |
 | **Last import** | When the last import reached Cove through the import webhook, or **None yet**.                                                                       |
 
-**Open settings** opens this tab, where each problem is stated and fixed. While setup is not
-finished, the widget shows only the **Setup** row. When Cove cannot read the queue, the row says
+**Open settings** opens this tab, where each problem is stated and fixed. The widget offers it only
+to an account that Cove shows this tab to. While setup is not finished, the widget shows only the
+**Setup** row. When Cove cannot read the queue, the row says
 **Could not read**, and Cove reads the queue again. It never shows an unread queue as an empty
 queue. The widget changes nothing in Whisparr. A person who cannot
 view videos in Cove is not offered it.
