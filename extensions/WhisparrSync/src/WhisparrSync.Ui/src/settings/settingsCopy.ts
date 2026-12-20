@@ -329,10 +329,12 @@ export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
 
 /**
  * The webhook URL names this machine. Said as a warning rather than a refusal: a Whisparr on the
- * same machine outside a container does reach it.
+ * same machine outside a container does reach it. Names a private IP rather than
+ * host.docker.internal: a Cove with sign-in off trusts a private IP as a local host, and reads a
+ * dotted name such as host.docker.internal as an outside caller, which turns sign-in on.
  */
 export const CALLBACK_ADDRESS_IS_LOCAL =
-  "A Whisparr in a container cannot reach this URL. Enter the name Whisparr reaches Cove at, such as host.docker.internal.";
+  "A Whisparr in a container cannot reach this URL. Replace localhost or 127.0.0.1 with this computer's IP address on your network, such as 192.168.1.10."; // NOSONAR
 
 /** Why the register control cannot be pressed while the one already asked for is unanswered. */
 export const REGISTRATION_IS_STILL_RUNNING = "The registration is running.";
