@@ -505,6 +505,10 @@ export const ENTRY_OFFER_NOT_READ = "Cove could not read the add options. Try ag
 /** The instance was asked for the entity's scenes and nothing whole arrived. */
 export const WHISPARR_CATALOGUE_NOT_READ = `Cove could not read the scenes Whisparr has for {entity}. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
 
+/** The instance listed more scenes for the entity than Cove reads at once. A retry answers the same. */
+export const WHISPARR_CATALOGUE_TOO_LARGE =
+  "Whisparr lists more scenes for {entity} than Cove can read, so Cove cannot show which are missing.";
+
 /**
  * The instance was asked which scenes it excludes and nothing whole arrived, so the list below
  * carries the scenes this reader excluded as well as the ones missing.

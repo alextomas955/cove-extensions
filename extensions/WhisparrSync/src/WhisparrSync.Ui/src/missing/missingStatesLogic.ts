@@ -23,6 +23,7 @@ import {
   SCENES_NOT_ADDED_YET,
   SOURCE_LISTS_NO_SCENES,
   WHISPARR_CATALOGUE_NOT_READ,
+  WHISPARR_CATALOGUE_TOO_LARGE,
   WHISPARR_EXCLUSIONS_NOT_READ,
 } from "../common/ui/copy";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -52,6 +53,7 @@ export type MissingGridStateKind =
   | "noInstanceConnected"
   | "entityNotInWhisparr"
   | "whisparrCatalogueNotRead"
+  | "whisparrCatalogueTooLarge"
   | "whisparrExclusionsNotRead"
   | "readIsStale";
 
@@ -225,6 +227,14 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
+  // Whisparr answers the same list again, so reading again cannot clear it.
+  whisparrCatalogueTooLarge: {
+    sentence: WHISPARR_CATALOGUE_TOO_LARGE,
+    failed: true,
+    replacesTheGrid: true,
+    noAnswerIsPossible: true,
+    ...NEITHER_ESCAPE,
+  },
   whisparrExclusionsNotRead: {
     sentence: WHISPARR_EXCLUSIONS_NOT_READ,
     failed: false,
@@ -286,6 +296,8 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
       return "entityNotInWhisparr";
     case "whisparrCatalogueNotRead":
       return "whisparrCatalogueNotRead";
+    case "whisparrCatalogueTooLarge":
+      return "whisparrCatalogueTooLarge";
     case "whisparrExclusionsNotRead":
       // Stated above the cards, so it is only the answer while there are cards.
       if (view.cards.length > 0) {

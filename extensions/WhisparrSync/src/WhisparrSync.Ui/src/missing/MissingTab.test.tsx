@@ -296,6 +296,15 @@ test("alerts that the list could not be read when Whisparr did not answer, rathe
   expect(screen.queryByText("You own every scene a source has for this studio.")).toBeNull();
 });
 
+// Whisparr answers the same list again, so reading again cannot clear it.
+test("alerts that Whisparr lists more scenes than Cove can read, without asking for a retry", async () => {
+  tabOver(missingPage({ refusal: "whisparrCatalogueTooLarge" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Whisparr lists more scenes for this studio than Cove can read, so Cove cannot show which are missing.",
+  );
+});
+
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a list read refused for want of the Videos view permission says so alone, with no Refresh", async () => {
   tabOver(missingPage());

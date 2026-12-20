@@ -43,6 +43,13 @@ public enum WhisparrCatalogueRefusal
     /// an empty list, which is a measurement. This is the absence of the entity itself.
     /// </remarks>
     EntityNotHeld,
+
+    /// <summary>
+    /// The instance answered with more than this product holds for one entity, so no part of the
+    /// answer is listed.
+    /// </summary>
+    /// <remarks>Not cleared by a retry: the same entity answers the same list again.</remarks>
+    TooLargeToRead,
 }
 
 /// <summary>What the instance answered when one entity's catalogue was asked for.</summary>

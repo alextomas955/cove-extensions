@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
@@ -181,6 +183,22 @@ public sealed class MissingPagePlannerTests
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.WhisparrCatalogueNotRead, view.Refusal);
+        Assert.Empty(view.Cards);
+    }
+
+    // A retry answers the same list again, so this is held apart from an answer that did not arrive.
+    [Fact]
+    public async Task AnEntityListingMoreScenesThanOneReadHoldsIsRefusedForThatCause()
+    {
+        var rows = string.Join(',', Enumerable.Range(0, WhisparrInstance.MaxCatalogueScenes + 1)
+            .Select(at => "{\"foreignId\":\"s" + at.ToString(CultureInfo.InvariantCulture) + "\"}"));
+        var instance = TestWhisparrClient.Over(
+            BodyRecordingHandler.Answering(HttpStatusCode.OK, "[" + rows + "]"));
+
+        var view = await PlannerOver()
+            .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
+
+        Assert.Equal(MissingRefusalKind.WhisparrCatalogueTooLarge, view.Refusal);
         Assert.Empty(view.Cards);
     }
 

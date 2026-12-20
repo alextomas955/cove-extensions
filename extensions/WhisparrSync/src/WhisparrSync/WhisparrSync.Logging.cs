@@ -166,6 +166,12 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] an answer from {Host} was larger than the {Bound} bytes this extension reads at once and was refused")]
     internal static partial void ResponseBeyondReadBound(ILogger logger, string host, long bound);
 
+    [LoggerMessage(
+        EventId = 2152, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] a studio or performer scene list from {Host} passed {Bound} bytes or {Scenes} scenes and was refused")]
+    internal static partial void CatalogueBeyondReadBound(
+        ILogger logger, string host, long bound, int scenes);
+
     // The audit trail for the one verb that makes an instance download. The entity kind only: which
     // entity, which instance and which key are either caller-supplied or credentials.
     [LoggerMessage(
