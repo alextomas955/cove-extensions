@@ -249,11 +249,21 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     // identifier held on two videos, one of them without files, still takes the folder of the one
     // that has them. Narrowed to one entity's videos where a query of them is given, which stays a
     // subquery in the database rather than a list held here.
+    //
+    // The folder is joined by its key rather than reached through the file's navigation. Through the
+    // navigation the aggregate becomes a subquery correlated on each identifier, which scans the
+    // identity table once per identifier: the host indexes it by video only. That grows with the
+    // square of the library and outlives the host's command timeout well before a large one.
     private IAsyncEnumerable<PlacedIdentity> Placed(IQueryable<int>? videos)
         => IdentitiesOf(videos)
             .GroupJoin(
                 FilesOf(videos)
-                    .Where(file => !string.IsNullOrWhiteSpace(file.ParentFolder!.Path)),
+                    .Join(
+                        db.Set<Folder>().AsNoTracking(),
+                        file => file.ParentFolderId,
+                        folder => folder.Id,
+                        (file, folder) => new { file.VideoId, folder.Path })
+                    .Where(file => !string.IsNullOrWhiteSpace(file.Path)),
                 row => row.VideoId,
                 file => file.VideoId,
                 (row, matched) => new { row, matched })
@@ -263,7 +273,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
                 {
                     joined.row.Endpoint,
                     joined.row.RemoteId,
-                    Folder = file == null ? null : file.ParentFolder!.Path,
+                    Folder = file == null ? null : file.Path,
                 })
             .GroupBy(row => new { row.Endpoint, row.RemoteId })
             .Select(group => new
