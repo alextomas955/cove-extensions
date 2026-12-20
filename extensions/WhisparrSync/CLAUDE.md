@@ -65,8 +65,9 @@ Use the generated client package `Whisparr5.Net`.
   Its flags differ per instance, so a fixed member set cannot express it.
 - Send one write per studio change. Whisparr saves the studio a second time in the
   background from each write's copy, so the first of two writes in a row can undo the second.
-- Stream the exclusions read because its row count grows with the library. Keep per-operation
-  memory bounded independently of library size.
+- Stream the exclusions read because its row count grows with the library. Stream the studio and
+  performer works reads because a large entity's answer passes the read bound the generated
+  client buffers within. Keep per-operation memory bounded independently of library size.
 - The generated client fixes its address and key at registration. The client registry holds one
   registration per address-and-key pair because both are settings a person edits.
 - The generated client applies no response bound, no redirect cap and no timeout of its own. All
