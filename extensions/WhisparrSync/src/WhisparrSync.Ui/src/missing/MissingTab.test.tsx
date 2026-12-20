@@ -305,6 +305,30 @@ test("alerts that Whisparr lists more scenes than Cove can read, without asking 
   );
 });
 
+test.each([
+  [true, ["Settings → Data Sources & Data → Metadata Servers"]],
+  [false, []],
+])(
+  "with no metadata server in Cove, the place is a link only to an account that can open settings (%s)",
+  async (canOpenSettings, links) => {
+    tabOver(
+      missingPage({ refusal: "noMetadataProviderConfigured", providerName: "StashDB" }),
+      "allScenes",
+      "/studios/7",
+      SETUP_READY,
+      { canChangeWhisparr: canOpenSettings, canOpenSettings },
+    );
+
+    const sentence = "Add StashDB in Settings → Data Sources & Data → Metadata Servers.";
+    expect(
+      await screen.findByText(
+        (_, element) => element?.tagName === "P" && element.textContent === sentence,
+      ),
+    ).toBeDefined();
+    expect(screen.queryAllByRole("link").map((link) => link.textContent)).toEqual(links);
+  },
+);
+
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a list read refused for want of the Videos view permission says so alone, with no Refresh", async () => {
   tabOver(missingPage());

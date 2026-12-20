@@ -29,7 +29,8 @@ offers to do; see below.
 Whisparr uses one metadata source, StashDB or ThePornDB, and the tab follows it. That source is
 what says which scene in Whisparr is which video in your library, so Cove must also have it
 configured under Settings → Data Sources & Data → Metadata Servers. If Cove names none, the tab
-says so and names the setting to fill in.
+says so and names the setting to fill in. The name is a link only when your Cove account can open
+Cove's settings. Otherwise, ask an administrator to add the metadata server.
 
 ## An entity Whisparr does not have yet
 
