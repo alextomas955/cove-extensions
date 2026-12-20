@@ -80,6 +80,15 @@ own words:
 - Every action that changes Whisparr, outside the settings tab: _Your Cove account cannot read the
   Whisparr Sync setup. It needs the Videos view permission._ The action stays unavailable.
 
+### A page says your Cove account cannot change Whisparr
+
+Your Cove role does not hold permission to configure extensions (`extensions.configure`), which
+every action that changes Whisparr needs. No default Viewer or Member role holds it. The Whisparr
+button on a studio or performer page, the Missing tab and a scene's **Whisparr** tab still show what
+Whisparr has, and every control that would change it is unavailable with the sentence _Your Cove
+account cannot change Whisparr. It needs permission to configure extensions._ Ask an administrator
+to add the permission to your role, then reload the page.
+
 ## Setup checks
 
 ### A setup check fails
@@ -321,6 +330,7 @@ Cove shows one reason, not several. Open the button's menu to read it.
 | Cove could not reach Whisparr. Check that Whisparr is running.                                                                                        | See [A page says Cove could not reach Whisparr](#a-page-says-cove-could-not-reach-whisparr).                                                                                                                                              |
 | Cove could not read this studio from Whisparr.                                                                                                        | Cove's own read failed, so it is not known whether Whisparr was asked. The button is named **Whisparr: Unknown** rather than unmonitored, because not knowing is a different fact from Whisparr monitoring nothing. Select **Try again**. |
 | Your Cove account cannot read Whisparr status. It needs the Videos view permission.                                                                   | Your Cove role does not hold the **Videos** view permission (`videos.read`), which every Whisparr status read needs, so reading again would be refused too. Ask an administrator to add it to your role.                                  |
+| Your Cove account cannot change Whisparr. It needs permission to configure extensions.                                                                | On every row. See [A page says your Cove account cannot change Whisparr](#a-page-says-your-cove-account-cannot-change-whisparr).                                                                                                          |
 | Cove is waiting for Whisparr.                                                                                                                         | A request is still on its way. Every row is unavailable until it settles.                                                                                                                                                                 |
 | Whisparr does not monitor this studio.                                                                                                                | On **Unmonitor**, while Whisparr does not monitor the entity.                                                                                                                                                                             |
 
@@ -358,14 +368,15 @@ control.
 The reason is the second half of the control's name. Hover over it, or read it with a screen
 reader. A reason that stops two or more controls is also shown once, above them.
 
-| What you read                                                                             | When                                                           |
-| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| A sentence naming a setup check that failed.                                              | On all four, until every setup check passes.                   |
-| This scene is already in Whisparr.                                                        | On Add, once Whisparr has the scene.                           |
-| Add this scene to Whisparr first.                                                         | On Monitor and Search, while Whisparr does not have the scene. |
-| This scene is excluded in Whisparr. Select Remove exclusion to add, monitor or search it. | On Add, Monitor and Search, on an excluded scene.              |
-| Cove could not read this scene from Whisparr.                                             | On all four, while the state is unknown.                       |
-| Cove is waiting for Whisparr.                                                             | On all four, while any one request is on its way.              |
+| What you read                                                                             | When                                                                        |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| A sentence naming a setup check that failed.                                              | On all four, until every setup check passes.                                |
+| Your Cove account cannot change Whisparr. It needs permission to configure extensions.    | On all four, while your Cove role lacks permission to configure extensions. |
+| This scene is already in Whisparr.                                                        | On Add, once Whisparr has the scene.                                        |
+| Add this scene to Whisparr first.                                                         | On Monitor and Search, while Whisparr does not have the scene.              |
+| This scene is excluded in Whisparr. Select Remove exclusion to add, monitor or search it. | On Add, Monitor and Search, on an excluded scene.                           |
+| Cove could not read this scene from Whisparr.                                             | On all four, while the state is unknown.                                    |
+| Cove is waiting for Whisparr.                                                             | On all four, while any one request is on its way.                           |
 
 After a refused Add, Add stays unavailable with the same reason until you select another control or
 open the scene again.

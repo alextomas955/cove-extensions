@@ -34,7 +34,7 @@ import { selectionOutcomeLine } from "./missingSelectionLogic";
 import type { MissingTrackOutcome, WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
-import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { useChangeReadiness } from "../common/lib/useSetupReadiness";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
@@ -96,7 +96,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   } = useMissing(kind, coveId, view);
   // Where the add control that opened the panel sits, or null while the panel is closed.
   const [choosingAt, setChoosingAt] = useState<DOMRect | null>(null);
-  const setupReason = useSetupReadiness();
+  const setupReason = useChangeReadiness();
   const entityName = `this ${kind}`;
   const page = state.view;
   const provider = page?.providerName ?? THE_METADATA_SOURCE;

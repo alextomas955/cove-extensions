@@ -565,6 +565,52 @@ test("a failed setup check disables every row and states the reason beneath them
   expect(posted()).toEqual([]);
 });
 
+const NEEDS_CONFIGURE =
+  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+
+test("an account that cannot configure extensions finds every row unavailable, saying why", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  render(
+    withQueryClient(
+      <WhisparrStudioActions studio={{ id: 1 }} />,
+      createSetupQueryClient(SETUP_READY, { canChangeWhisparr: false }),
+    ),
+  );
+  await openMenu(user);
+
+  const menu = within(screen.getByRole("menu"));
+  const rows = [
+    ...menu.getAllByRole<HTMLButtonElement>("menuitemradio"),
+    ...menu.getAllByRole<HTMLButtonElement>("menuitem"),
+  ];
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(isUnavailable(row), row.textContent).toBe(true);
+    expect(row.getAttribute("title"), row.textContent).toContain(NEEDS_CONFIGURE);
+  }
+  expect(notices()).toEqual([NEEDS_CONFIGURE]);
+
+  await user.click(rows[0]);
+  expect(posted()).toEqual([]);
+});
+
+test("a press Cove refuses for want of a permission names it and offers no Try again", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ code: "FORBIDDEN", missing: ["extensions.configure"] }, 403);
+  onRoute("GET", "access", { canChangeWhisparr: false });
+  render(studio(1));
+
+  await pressReflectOwned(user);
+
+  await waitFor(() => {
+    expect(notices()).toEqual([NEEDS_CONFIGURE]);
+  });
+  expect(screen.queryByText(ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: TRY_AGAIN })).toBeNull();
+});
+
 async function pressReflectOwned(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await openMenu(user);
   await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));

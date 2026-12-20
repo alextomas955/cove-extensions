@@ -268,6 +268,8 @@ One gesture takes at most 1000 entities. Select more and Cove changes nothing. S
   read Whisparr status. It needs the Videos view permission._ The menu offers no **Try again**,
   because reading again needs the same permission.
 - **Changing** it, from the button or from the selection bar, needs permission to configure
-  extensions. No default Viewer or Member role holds it.
+  extensions. No default Viewer or Member role holds it. Without it, every row in the button's menu
+  is unavailable and the menu says _Your Cove account cannot change Whisparr. It needs permission to
+  configure extensions._ The selection bar offers no Whisparr button.
 - **Search all monitored** needs that same permission. It is the one action here that spends your
   bandwidth and your disk, so it is not reachable by a reader who cannot configure the extension.

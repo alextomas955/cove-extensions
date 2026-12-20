@@ -610,6 +610,51 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/access": {
+      "get": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncGetAccess",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/whisparr-health": {
       "get": {
         "tags": [
@@ -3308,6 +3353,17 @@
   },
   "components": {
     "schemas": {
+      "AccessView": {
+        "required": [
+          "canChangeWhisparr"
+        ],
+        "type": "object",
+        "properties": {
+          "canChangeWhisparr": {
+            "type": "boolean"
+          }
+        }
+      },
       "AddAllMissingEnqueued": {
         "required": [
           "jobId",

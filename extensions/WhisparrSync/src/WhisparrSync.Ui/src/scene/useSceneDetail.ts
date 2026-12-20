@@ -19,7 +19,7 @@ import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
 import {
-  isSetupRefusal,
+  isReadinessRefusal,
   useRereadSetupOnRefusal,
   useSetupReadAgain,
 } from "../common/lib/useSetupReadiness";
@@ -169,8 +169,9 @@ export function useSceneDetail(coveId: number): SceneDetail {
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     acting: own && mutation.isPending,
-    // A setup refusal is stated by the setup reading it brings in, not as a failure to try again.
-    actionFailed: own && mutation.isError && !isSetupRefusal(mutation.error),
+    // A setup or permission refusal is stated by the reading it brings in, not as a failure to try
+    // again.
+    actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error),
     actionRefusal: answer === null ? null : answer.refusal,
     searchIsWithWhisparr: answer?.searchIsWithWhisparr ?? false,
     act: (verb) => {
@@ -180,7 +181,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
       setupAgain.readAgain(() => void query.refetch());
     },
     linking: ownLink && link.isPending,
-    linkFailed: ownLink && link.isError && !isSetupRefusal(link.error),
+    linkFailed: ownLink && link.isError && !isReadinessRefusal(link.error),
     linkRefusal: linked === null ? null : linked.refusal,
     linkRun,
     linkFile: () => {

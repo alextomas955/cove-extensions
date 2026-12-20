@@ -5,7 +5,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import {
+  whisparrSyncGetAccessQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
+  type AccessView,
   type SetupCheckItem,
   type SetupCheckKind,
   type SetupCheckView,
@@ -62,11 +64,15 @@ export function answerSetupReadAgain(view: SetupCheckView = SETUP_READY): void {
 }
 
 /**
- * A test client already holding `view` as the setup reading, so a surface mounted over it states
- * the setup's reason from its first frame and sends no setup read.
+ * A test client already holding `view` as the setup reading and `access` as what the account may
+ * do, so a surface mounted over it states the reason from its first frame and sends neither read.
  */
-export function createSetupQueryClient(view: SetupCheckView = SETUP_READY): QueryClient {
+export function createSetupQueryClient(
+  view: SetupCheckView = SETUP_READY,
+  access: AccessView = { canChangeWhisparr: true },
+): QueryClient {
   const client = createTestQueryClient();
   client.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);
+  client.setQueryData(whisparrSyncGetAccessQueryKey(), access);
   return client;
 }

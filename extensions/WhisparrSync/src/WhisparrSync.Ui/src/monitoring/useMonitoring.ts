@@ -29,7 +29,7 @@ import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import {
-  isSetupRefusal,
+  isReadinessRefusal,
   useRereadSetupOnRefusal,
   useSetupReadAgain,
 } from "../common/lib/useSetupReadiness";
@@ -199,8 +199,9 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     acting: own && mutation.isPending,
-    // A setup refusal is stated by the setup reading it brings in, not as a failure to try again.
-    actionFailed: own && mutation.isError && !isSetupRefusal(mutation.error),
+    // A setup or permission refusal is stated by the reading it brings in, not as a failure to try
+    // again.
+    actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error),
     actionRefusal,
     monitoredScope,
     run,

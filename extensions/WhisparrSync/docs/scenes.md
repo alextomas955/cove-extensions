@@ -258,7 +258,9 @@ the rest. No part of the selection is acted on.
 - **Reading** the tab needs Cove's **Videos** view permission (`videos.read`). Every default
   read-only role holds it.
 - **Every control on the tab**, and the selection bar's Whisparr button, needs permission to
-  configure extensions. No default Viewer or Member role holds it.
+  configure extensions. No default Viewer or Member role holds it. Without it, every control on the
+  tab is unavailable and the tab says _Your Cove account cannot change Whisparr. It needs permission
+  to configure extensions._ The selection bar offers no Whisparr button.
 - **Search** needs that same permission, on the tab and in the selection panel. It is the one
   action here that spends your bandwidth and your disk, so it is not reachable by a reader who cannot
   configure the extension.
