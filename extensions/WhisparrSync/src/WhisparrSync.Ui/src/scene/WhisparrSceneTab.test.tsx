@@ -199,7 +199,8 @@ test.each([
   expect(labels()).toEqual([]);
 });
 
-const FILE_WARNING = copy.SCENE_FILE_NOT_IN_WHISPARR_MONITORED;
+const FILE_WARNING =
+  "Whisparr has no file for this scene, but Cove has one. Whisparr downloads the scene when your indexers offer it. Select Link my file to stop this.";
 
 const LINK_RESULT = "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.";
 
@@ -647,3 +648,25 @@ test("a press refused for want of a permission names it, not a retry", async () 
     expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
   }
 });
+
+test.each([
+  [
+    "monitored",
+    "Whisparr has no file for this scene, but Cove has one. Whisparr downloads the scene when your indexers offer it.",
+  ],
+  ["unmonitored", "Whisparr has no file for this scene, but Cove has one."],
+] as const)(
+  "an account that cannot press Link my file on a %s scene is not told to select it",
+  async (state, warning) => {
+    await mount(
+      view({ state, coveFileNotInWhisparr: true }),
+      createSetupQueryClient(undefined, { canChangeWhisparr: false, canOpenSettings: false }),
+    );
+
+    expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([
+      NEEDS_CONFIGURE,
+      warning,
+    ]);
+    expect(control(`Link my file. ${NEEDS_CONFIGURE}`).getAttribute("aria-disabled")).toBe("true");
+  },
+);

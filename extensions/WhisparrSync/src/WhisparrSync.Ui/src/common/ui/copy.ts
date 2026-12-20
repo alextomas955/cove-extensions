@@ -399,13 +399,18 @@ export const SCENE_IS_ON_THE_EXCLUSION_LIST =
 /** The scene tab's control that hands the file Cove holds to Whisparr's entry for the scene. */
 export const SCENE_LINK_MY_FILE = "Link my file";
 
-/** Why the scene tab offers Link my file on a scene Whisparr monitors. */
-export const SCENE_FILE_NOT_IN_WHISPARR_MONITORED =
-  "Whisparr has no file for this scene, but Cove has one. Whisparr downloads the scene when your indexers offer it. Select Link my file to stop this.";
-
 /** Why the scene tab offers Link my file on a scene Whisparr does not monitor. */
 export const SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED =
-  "Whisparr has no file for this scene, but Cove has one. Select Link my file to give Whisparr the file.";
+  "Whisparr has no file for this scene, but Cove has one.";
+
+/** Why the scene tab offers Link my file on a scene Whisparr monitors. */
+export const SCENE_FILE_NOT_IN_WHISPARR_MONITORED = `${SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED} Whisparr downloads the scene when your indexers offer it.`;
+
+/** What Link my file does on a monitored scene, said only to an account that can press it. */
+export const SCENE_LINK_MY_FILE_STOPS_THE_DOWNLOAD = "Select Link my file to stop this.";
+
+/** What Link my file does on an unmonitored scene, said only to an account that can press it. */
+export const SCENE_LINK_MY_FILE_GIVES_THE_FILE = "Select Link my file to give Whisparr the file.";
 
 /** What confirms a search, read back off the instance by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR =

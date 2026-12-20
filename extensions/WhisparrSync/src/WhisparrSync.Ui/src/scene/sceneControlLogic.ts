@@ -27,6 +27,8 @@ import {
   SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED,
   SCENE_IS_ALREADY_IN_WHISPARR,
   SCENE_IS_ON_THE_EXCLUSION_LIST,
+  SCENE_LINK_MY_FILE_GIVES_THE_FILE,
+  SCENE_LINK_MY_FILE_STOPS_THE_DOWNLOAD,
   SCENE_NEEDS_AN_ENTRY,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   severalLinksFromTheInstanceSource,
@@ -345,12 +347,17 @@ export interface FileLinkState {
 /** The Link my file control and the line its run reports. */
 export function deriveFileLink(input: FileLinkInput): FileLinkState {
   const running = input.run?.state === "running";
+  const monitored = input.view.state === "monitored";
+  const warning = monitored
+    ? SCENE_FILE_NOT_IN_WHISPARR_MONITORED
+    : SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED;
+  const whatLinkingDoes = monitored
+    ? SCENE_LINK_MY_FILE_STOPS_THE_DOWNLOAD
+    : SCENE_LINK_MY_FILE_GIVES_THE_FILE;
+  // Link my file is named only while the setup and the account let it be pressed.
+  const said = input.setupReason === null ? `${warning} ${whatLinkingDoes}` : warning;
   return {
-    warning: input.view.coveFileNotInWhisparr
-      ? input.view.state === "monitored"
-        ? SCENE_FILE_NOT_IN_WHISPARR_MONITORED
-        : SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED
-      : null,
+    warning: input.view.coveFileNotInWhisparr ? said : null,
     reason: input.setupReason ?? (input.acting || running ? WAITING_FOR_WHISPARR : null),
     statusLine: fileLinkLine(input),
   };
