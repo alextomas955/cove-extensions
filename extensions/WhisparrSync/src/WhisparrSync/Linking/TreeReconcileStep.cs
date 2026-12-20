@@ -8,18 +8,20 @@ namespace WhisparrSync.Linking;
 /// would grow with the library.
 /// <para>
 /// A null <c>EntityFolder</c> is a pass that built no folder, so the entity is registered without
-/// one, under the instance root on the same filesystem as its library folder.
+/// one, under the instance root on the same filesystem as its library folder. <c>Created</c> is
+/// false where an earlier pass made the folder.
 /// </para>
 /// </remarks>
 internal sealed record TreeBuild(
     string? EntityFolder,
+    bool Created,
     int Linked,
     int AlreadyThere,
     int OnAnotherDevice,
     int Refused)
 {
     /// <summary>A pass that built no folder and linked nothing.</summary>
-    internal static TreeBuild Nothing { get; } = new(null, 0, 0, 0, 0);
+    internal static TreeBuild Nothing { get; } = new(null, false, 0, 0, 0, 0);
 }
 
 /// <summary>
@@ -87,7 +89,8 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
             return TreeBuild.Nothing;
         }
 
-        if (!links.EnsureFolder(entityFolder))
+        var folder = links.EnsureFolder(entityFolder);
+        if (folder is FolderEnsured.NotThere)
         {
             return TreeBuild.Nothing;
         }
@@ -135,6 +138,12 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
             // and the caller's next act on the same token is what ends the run.
         }
 
-        return new TreeBuild(entityFolder, linked, alreadyThere, onAnotherDevice, refused);
+        return new TreeBuild(
+            entityFolder,
+            folder is FolderEnsured.Created,
+            linked,
+            alreadyThere,
+            onAnotherDevice,
+            refused);
     }
 }

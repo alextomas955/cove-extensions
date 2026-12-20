@@ -67,18 +67,23 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
         }
     }
 
-    public bool EnsureFolder(string path)
+    public FolderEnsured EnsureFolder(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         try
         {
+            if (Directory.Exists(path))
+            {
+                return FolderEnsured.AlreadyThere;
+            }
+
             Directory.CreateDirectory(path);
-            return Directory.Exists(path);
+            return Directory.Exists(path) ? FolderEnsured.Created : FolderEnsured.NotThere;
         }
         catch (Exception ex) when (Unreadable(ex))
         {
-            return false;
+            return FolderEnsured.NotThere;
         }
     }
 

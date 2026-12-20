@@ -488,7 +488,7 @@ public sealed class SetupCheckTests : IDisposable
     {
         public List<string> Calls { get; } = [];
 
-        public bool EnsureFolder(string path) => true;
+        public FolderEnsured EnsureFolder(string path) => FolderEnsured.Created;
 
         public bool WriteIgnore(string treeRoot) => true;
 

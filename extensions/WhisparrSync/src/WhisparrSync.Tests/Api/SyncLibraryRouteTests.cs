@@ -244,6 +244,27 @@ public sealed class SyncLibraryRouteTests
             call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
+    // The second run finds the folder the first one made, so it reports none as created.
+    [Fact]
+    public async Task ARunOverScenesAnEarlierRunPlacedCountsNoFolderAsCreated()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedStudioAsync(null, null);
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(videoId, LibraryFolder);
+        await host.ShareTheLibraryMountAsync();
+
+        await RunAsync(host);
+        var first = new RecordingJobProgress();
+        await host.RunEnqueuedBatchAsync(first);
+        await RunAsync(host);
+        var second = new RecordingJobProgress();
+        await host.RunEnqueuedBatchAsync(second);
+
+        Assert.Equal("1 scene added. 1 folder created, 1 file linked, 1 imported by Whisparr.", first.Summaries[^1]);
+        Assert.Equal("1 scene added. 1 file linked, 1 imported by Whisparr.", second.Summaries[^1]);
+    }
+
     // The setup is read again when the run starts, minutes after the route answered. With the
     // hard-link setting turned off in between, every attached file would be copied in full.
     [Fact]

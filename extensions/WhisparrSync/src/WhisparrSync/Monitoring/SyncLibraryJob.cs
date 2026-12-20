@@ -238,7 +238,7 @@ public static class SyncLibraryJob
 
         return ReflectOwnedJob.Untaken with
         {
-            EntitiesGivenAFolder = built.EntityFolder is null ? 0 : 1,
+            EntitiesGivenAFolder = built.Created ? 1 : 0,
             LinksMade = built.Linked,
             LinksAlreadyThere = built.AlreadyThere,
             LinksOnAnotherDevice = built.OnAnotherDevice,

@@ -91,11 +91,11 @@ internal sealed class RecordingTreeLinkPort : ITreeLinkPort
 
     // Nothing arranges a folder: this double holds no folders of its own, and what a caller does
     // with the answer is the subject rather than which folders a disk already had.
-    public bool EnsureFolder(string path)
+    public FolderEnsured EnsureFolder(string path)
     {
         Calls.Add(new TreeLinkCall("folder", path));
         Folders.Add(path);
-        return true;
+        return FolderEnsured.Created;
     }
 
     public IEnumerable<string> NamesIn(string folder)
