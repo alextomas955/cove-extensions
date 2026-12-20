@@ -265,6 +265,31 @@ could not place in your library. It is still where Whisparr put it. Cove never r
 long it sits there, and never removes anything else it did not write. Move it into your library
 yourself, and Cove's next scan picks it up.
 
+### The old file stays after an upgrade
+
+When Whisparr replaces a scene's file with a better one, it deletes only its own name for the old
+file in the `.wsync` folder. The old file stays in your library folder. Neither Whisparr nor Cove
+deletes it, and a Cove scan does not remove it from Cove. What to do depends on the choice under
+[When Whisparr replaces a file](./settings#when-whisparr-replaces-a-file).
+
+With **Keep both files**, the scene still holds the old file:
+
+1. Open the scene, then its **File Info** tab.
+2. On the new file, select **Set as primary**. Cove does not offer to delete the file it plays.
+3. On the old file, select **Delete video file** and confirm.
+4. When Cove asks whether to also delete the file from disk, confirm. Cove asks only an account
+   that may delete video files.
+
+With **Keep only the new file**, no scene holds the old file, so Cove shows no control for it:
+
+1. Delete the old file from your library folder yourself.
+2. In Cove, go to **Settings → Operations → Maintenance**. Beside **Clean**, select **Run**. Clean
+   removes Cove's record of the old file.
+
+Delete the file before you run Clean. Clean removes the record even while the file is still on
+disk. Cove's next scan then finds the file and adds it as a separate video. To remove that video,
+delete it in Cove together with its file.
+
 ## Linking
 
 ### A job says some files were not linked
