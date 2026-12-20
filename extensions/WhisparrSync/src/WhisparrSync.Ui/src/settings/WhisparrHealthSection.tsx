@@ -11,6 +11,7 @@ import { Button, CardSection, HueText, StatusText } from "@cove-extensions/ui-sh
 import { whisparrSyncGetWhisparrHealthOptions, type WhisparrHealthLevel } from "../wire";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
+import { IN_TEXT_LINK_CLASS } from "../common/ui/textRoles";
 import { READ_IS_STALE, TRY_AGAIN, wikiLinkName } from "../common/ui/copy";
 import { HEALTH_TITLE, HEALTH_UNREADABLE, HEALTH_WIKI } from "./settingsCopy";
 
@@ -86,7 +87,7 @@ export function WhisparrHealthSection() {
                         target="_blank"
                         rel="noreferrer"
                         aria-label={wikiLinkName(message.message)}
-                        className="text-xs text-accent hover:underline"
+                        className={`text-xs ${IN_TEXT_LINK_CLASS}`}
                       >
                         {HEALTH_WIKI}
                       </a>
