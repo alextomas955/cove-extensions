@@ -22,6 +22,7 @@ public sealed class ImportCoreArrivalTests
     private const string ReportedArrival = WhisparrRoot + "/.wsync/tt1234567/Scene.2026.mp4";
     private const string ArrivalInTheTree = CoveRoot + "/.wsync/tt1234567/Scene.2026.mp4";
     private const string PlacedInTheLibrary = CoveRoot + "/Scene.2026.mp4";
+    private const string PlacedBesideTheEarlierFile = CoveRoot + "/Scene.2026 (38-100).mp4";
 
     private const string ReportedOrdinaryPath = WhisparrRoot + "/per-studio/Scene.2026.mp4";
     private const string OrdinaryPath = CoveRoot + "/per-studio/Scene.2026.mp4";
@@ -39,6 +40,7 @@ public sealed class ImportCoreArrivalTests
     private const long ReportedSize = 10;
 
     private static readonly FileIdentity TheArrival = new(56, 0x100);
+    private static readonly FileIdentity TheEarlierDownload = new(56, 0x300);
     private static readonly FileIdentity TheHandedOverFile = new(0x38, 0x200000007e4eb);
     private static readonly DateTimeOffset Changed = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -66,6 +68,24 @@ public sealed class ImportCoreArrivalTests
 
         Assert.NotNull(ingest.Links.Identify(ArrivalInTheTree));
         Assert.DoesNotContain("remove", ingest.Links.Calls.Select(call => call.Verb));
+    }
+
+    // Whisparr names an upgrade from its naming format. A format with no quality in it gives the
+    // upgrade the name the earlier download was placed under, and that name still holds the earlier
+    // file, because Whisparr deletes only its own name for it in the tree.
+    [Fact]
+    public async Task AnUpgradeNamedLikeTheFileTheSceneHoldsIsImportedOntoTheSceneBesideThatFile()
+    {
+        var ingest = new Ingest();
+        ingest.Library.ExistingIdentities.Add((1, "https://stashdb.org/graphql", RemoteId));
+        ingest.Links.Place(PlacedInTheLibrary, TheEarlierDownload, Changed);
+        ingest.Holds(PlacedInTheLibrary);
+        ingest.Links.AnswerLink(PlacedBesideTheEarlierFile, LinkOutcome.Linked);
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
+
+        Assert.Equal((PlacedBesideTheEarlierFile, (int?)1), Assert.Single(ingest.Library.Imported));
+        Assert.Equal(TheEarlierDownload, ingest.Links.Identify(PlacedInTheLibrary)?.Identity);
     }
 
     [Fact]

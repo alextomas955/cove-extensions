@@ -16,6 +16,7 @@ public sealed class ArrivalPlacementStepTests
     private const string ItemFile = ItemFolder + "/My First Time.mp4";
     private const string BesideTheItem = ItemFolder + "/Scene.2026.mp4";
     private const string AtTheTopOfTheRoot = CoveRoot + "/Scene.2026.mp4";
+    private const string BesideTheItemUnderItsIdentity = ItemFolder + "/Scene.2026 (38-100).mp4";
 
     private static readonly IReadOnlyList<string> Roots = ["/data", "/data2"];
 
@@ -116,16 +117,48 @@ public sealed class ArrivalPlacementStepTests
     }
 
     [Fact]
-    public async Task ADestinationHeldByAnotherFileIsRefusedAndNoSecondDestinationIsAttempted()
+    public async Task ADestinationHeldByAnotherFileIsPlacedInTheSameFolderUnderTheArrivalsIdentity()
     {
         var port = Arrived();
         port.Place(ItemFile, TheItemsFile, Changed);
         port.Place(BesideTheItem, SomethingElse, Changed);
+        port.AnswerLink(BesideTheItemUnderItsIdentity, LinkOutcome.Linked);
+
+        var placement = await PlaceAsync(port, Arrival, ItemFile);
+
+        Assert.Equal(BesideTheItemUnderItsIdentity, placement);
+        Assert.Equal(SomethingElse, port.Identify(BesideTheItem)?.Identity);
+    }
+
+    // The second delivery of an arrival the step placed under its identity. The plain name still
+    // holds the other file, and the composed name holds the arrival's own bytes.
+    [Fact]
+    public async Task ANameComposedForTheArrivalThatAlreadyHoldsItIsAnsweredAsThePlacement()
+    {
+        var port = Arrived();
+        port.Place(ItemFile, TheItemsFile, Changed);
+        port.Place(BesideTheItem, SomethingElse, Changed);
+        port.PlaceLink(BesideTheItemUnderItsIdentity, Arrival);
+
+        var placement = await PlaceAsync(port, Arrival, ItemFile);
+
+        Assert.Equal(BesideTheItemUnderItsIdentity, placement);
+    }
+
+    [Fact]
+    public async Task ANameComposedForTheArrivalThatAnotherFileHoldsIsRefusedAndNoOtherFolderIsAttempted()
+    {
+        var port = Arrived();
+        port.Place(ItemFile, TheItemsFile, Changed);
+        port.Place(BesideTheItem, SomethingElse, Changed);
+        port.Place(BesideTheItemUnderItsIdentity, TheItemsFile, Changed);
 
         var placement = await PlaceAsync(port, Arrival, ItemFile);
 
         Assert.Null(placement);
-        Assert.Equal([BesideTheItem], port.Calls.Where(call => call.Verb == "link").Select(call => call.Path));
+        Assert.Equal(
+            [BesideTheItem, BesideTheItemUnderItsIdentity],
+            port.Calls.Where(call => call.Verb == "link").Select(call => call.Path));
     }
 
     // An item whose only file is itself inside a tree is the state this capability exists to leave

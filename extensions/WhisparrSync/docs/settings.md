@@ -356,6 +356,10 @@ With either choice, the old file stays in your library folder. Whisparr deletes 
 for the old file in the `.wsync` folder. Cove deletes no file. To get the space back, see
 [The old file stays after an upgrade](./troubleshooting#the-old-file-stays-after-an-upgrade).
 
+Whisparr can give the new file the same name as the old file, for example when its file name
+format has no quality in it. Then Cove adds a code in brackets to the end of the new file's name,
+such as `Scene (38-100).mp4`. The old file keeps its name.
+
 **Save changes** stores the choice.
 
 #### Link new files after each Cove scan
