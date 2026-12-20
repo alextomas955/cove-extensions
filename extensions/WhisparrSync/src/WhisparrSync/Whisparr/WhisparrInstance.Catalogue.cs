@@ -1,3 +1,6 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -44,34 +47,75 @@ internal sealed partial class WhisparrInstance
     // The catalogue an entity's own scenes are read from, so the missing surface asks the metadata
     // source for no scene list. One request per entity. A works route answers only for an entity
     // the instance holds, so a not-found there is absence, not an empty catalogue.
+    //
+    // Streamed through the transport rather than read through the generated client, which buffers a
+    // whole answer within the read bound: the route takes no paging, and a large studio's answer
+    // passes that bound. Each row is projected and dropped before the next, so what is held is the
+    // projected scenes alone. Re-issued once, as every read is, when no whole answer arrived.
     public async Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
         WhisparrEntityKind kind, string foreignId, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
+        var path = (kind == WhisparrEntityKind.Studio ? "api/v5/studio/" : "api/v5/performer/")
+            + Uri.EscapeDataString(Named(foreignId))
+            + "/works";
 
-        var listed = kind == WhisparrEntityKind.Studio
-            ? await GeneratedReadAsync(
-                    api => api.Api<WhisparrApi.IStudioApi>()
-                        .GetStudioByStudioForeignIdWorksAsync(Named(foreignId), ct))
-                .ConfigureAwait(false)
-            : await GeneratedReadAsync(
-                    api => api.Api<WhisparrApi.IPerformerApi>()
-                        .GetPerformerByPerformerForeignIdWorksAsync(Named(foreignId), ct))
-                .ConfigureAwait(false);
+        for (var attempt = 1; attempt < WhisparrTransport.ReadAttempts; attempt++)
+        {
+            try
+            {
+                return await transport
+                    .StreamAsync(binding.BaseAddress, binding.ApiKey, path, ReadWorksAsync, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception failure) when (failure is HttpRequestException or IOException)
+            {
+                // No whole answer arrived, which is the one failure a read may be re-issued after.
+            }
+        }
 
-        if (listed.StatusCode == 404)
+        return await transport
+            .StreamAsync(binding.BaseAddress, binding.ApiKey, path, ReadWorksAsync, ct)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<WhisparrEntityCatalogue> ReadWorksAsync(
+        HttpResponseMessage response, CancellationToken ct)
+    {
+        if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.EntityNotHeld);
         }
 
-        if (listed.Outcome() is not MonitorRefusalKind.None)
+        if (!response.IsSuccessStatusCode)
         {
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
         }
 
-        return CatalogueSceneProjector.Works(listed.Body) is { } scenes
-            ? WhisparrEntityCatalogue.Listing(scenes)
-            : WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
+        var scenes = new List<WhisparrCatalogueScene>();
+        var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            try
+            {
+                await foreach (var row in JsonSerializer
+                    .DeserializeAsyncEnumerable<JsonNode>(stream, cancellationToken: ct)
+                    .ConfigureAwait(false))
+                {
+                    if (CatalogueSceneProjector.Scene(row) is { } scene)
+                    {
+                        scenes.Add(scene);
+                    }
+                }
+            }
+            catch (JsonException failure)
+            {
+                // Not a list of rows at all, which establishes nothing about the catalogue.
+                WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
+                return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
+            }
+        }
+
+        return WhisparrEntityCatalogue.Listing(scenes);
     }
 
     // One request for a page of entity cards, whatever the page holds. One list route per kind, and
