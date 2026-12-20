@@ -44,12 +44,19 @@ If the page does not change, it says why beside **Connect**. See
 
 ## 3. Add the import webhook
 
-At the top of the page, step 2, **Register the import webhook**, is now the current step. Select
-**Register in Whisparr**.
+At the top of the page, step 2, **Register the import webhook**, is now the current step.
 
-![The second setup step, Register the import webhook, with the Register in Whisparr button above the folded option to change the URL.](./img/import-webhook.jpg)
+1. If Whisparr runs in a container and your browser opens Cove at `localhost`, Whisparr cannot
+   reach that URL. Under **Change the URL, or add the webhook yourself**, in **Webhook URL**,
+   replace `localhost` with the IP address on your network of the computer Cove runs on, such as
+   `192.168.1.10`.
+2. Select **Register in Whisparr**.
 
-The step is marked done. Whisparr now tells Cove each time it imports a file.
+   ![The second setup step, Register the import webhook, with the Register in Whisparr button above the folded option to change the URL.](./img/import-webhook.jpg)
+
+The step is marked done. Whisparr now tells Cove each time it imports a file. If the page says
+_Whisparr refused the webhook_ instead, see
+[Whisparr refuses the registration](./troubleshooting#whisparr-refuses-the-registration).
 
 ## 4. Pass the setup checks
 
