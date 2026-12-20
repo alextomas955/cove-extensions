@@ -38,8 +38,8 @@ no list to compare against. The tab says, for example, _Whisparr does not have t
 see which of its scenes you do not have._ and offers **Add to Whisparr…**.
 
 Select it and a panel opens under the button, with one row per way Whisparr can add the entity.
-Each row states what it does. Nothing is sent until you select a row. Press Escape or select outside
-the panel to close it without sending anything.
+Each row states what it does. Nothing is sent until you select a row. Press Escape or Tab, or select
+outside the panel, to close it without sending anything.
 
 | Row                        | What Whisparr does with the entity                                                    |
 | -------------------------- | ------------------------------------------------------------------------------------- |

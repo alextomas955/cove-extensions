@@ -171,6 +171,61 @@ test("Escape closes the menu once, and no handler on the page underneath sees it
   }
 });
 
+function OpenMenu(props: Readonly<{ onClose: () => void }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useOverlayKeys(ref, { nav: "menu", restoreFocus: true, onClose: props.onClose });
+  return (
+    <div ref={ref} role="menu">
+      <button type="button" role="menuitem">
+        First
+      </button>
+      <button type="button" role="menuitem">
+        Last
+      </button>
+    </div>
+  );
+}
+
+function MenuButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button">Before the opener</button>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Opener
+      </button>
+      <button type="button">After the opener</button>
+      {open ? (
+        <OpenMenu
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+test.each([
+  ["Tab", "{Tab}", "After the opener"],
+  ["Shift+Tab", "{Shift>}{Tab}{/Shift}", "Before the opener"],
+])("%s closes the menu and moves on from its opener", async (_name, keys, landsOn) => {
+  const user = userEvent.setup();
+  render(<MenuButton />);
+  await user.click(screen.getByRole("button", { name: "Opener" }));
+  expect(document.activeElement).toBe(named("First"));
+
+  await user.keyboard(keys);
+
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: landsOn }));
+});
+
 // --- Dialog mode ---
 
 function Panel(props: Readonly<{ enabled: boolean; onClose: () => void }>) {
