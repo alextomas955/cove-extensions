@@ -1,5 +1,4 @@
 using Cove.Extensions.Shared;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 
 namespace WhisparrSync;
@@ -50,7 +49,7 @@ public sealed partial class WhisparrSync
 
             _read = true;
             Resolved = await ResolveTargetAsync(
-                services.GetRequiredService<WhisparrAccess>() with { CheckedAddress = checkedAddress },
+                WhisparrAccess.ForRun(services, checkedAddress),
                 ct).ConfigureAwait(false);
             return Resolved;
         }

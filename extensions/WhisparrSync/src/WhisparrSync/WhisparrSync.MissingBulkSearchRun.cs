@@ -40,7 +40,7 @@ public sealed partial class WhisparrSync
     {
         List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
 
-        if (await ResolveTargetAsync(services.GetRequiredService<WhisparrAccess>(), ct)
+        if (await ResolveTargetAsync(WhisparrAccess.ForRun(services), ct)
                 .ConfigureAwait(false) is not { Source: { } source } target)
         {
             return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);

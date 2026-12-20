@@ -28,7 +28,7 @@ public sealed partial class WhisparrSync
     private static async Task<SyncPreviewAiming?> AimSyncPreviewAsync(
         IServiceProvider services, CancellationToken ct)
     {
-        var whisparr = services.GetRequiredService<WhisparrAccess>();
+        var whisparr = WhisparrAccess.ForRun(services);
         var target = await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false);
 
         if (target is null)

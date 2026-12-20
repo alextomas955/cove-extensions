@@ -478,6 +478,28 @@ public sealed class MissingMonitorAllTests
             Assert.Single(progress.Summaries));
     }
 
+    // A page read while Whisparr was restarting holds its reading for a few seconds. A run that
+    // starts inside them asks the instance, which is answering again.
+    [Fact]
+    public async Task ARunStartedWhileTheHeldReadingSaysWhisparrIsUnreachableAsksTheInstance()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        await MonitorAllAsync(host, "studio", studioId);
+
+        host.Setup = MonitorHost.Unreachable;
+        (await host.Http.PostAsync(host.SetupRoute + "/check", content: null, TestCt))
+            .EnsureSuccessStatusCode();
+        host.Setup = MonitorHost.Ready;
+
+        var offered = await RunAndReadOfferedAsync(host);
+
+        Assert.Equal(Catalogue, offered.Count);
+    }
+
     // Without the exclusion list the set carries the scenes the reader excluded in Whisparr, so
     // marking it would want them again.
     [Fact]

@@ -49,7 +49,7 @@ public sealed partial class WhisparrSync
         async Task<AddAllMissingAiming?> AddAimAsync(IServiceProvider services, CancellationToken runCt)
         {
             if (await ResolveTargetAsync(
-                    services.GetRequiredService<WhisparrAccess>(),
+                    WhisparrAccess.ForRun(services),
                     runCt).ConfigureAwait(false) is not { } target)
             {
                 return null;
