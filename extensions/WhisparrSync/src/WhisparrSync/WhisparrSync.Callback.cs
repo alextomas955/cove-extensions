@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Unicode;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -173,7 +174,9 @@ public sealed partial class WhisparrSync
         var read = await request.Body
             .ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct)
             .ConfigureAwait(false);
-        if (read > MaxCallbackBodyBytes)
+        // Checked here because the parser does not look inside string values: an invalid sequence
+        // there parses, and then throws when the string is read.
+        if (read > MaxCallbackBodyBytes || !Utf8.IsValid(buffer.AsSpan(0, read)))
         {
             return null;
         }
