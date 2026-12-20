@@ -45,6 +45,7 @@ public sealed class SyncLibraryJobTests
                 SyncLibraryJob.ReportedBuild(
                     new TreeBuild(
                         "/library/.wsync/1",
+                        Created: true,
                         Linked: 0,
                         AlreadyThere: 0,
                         OnAnotherDevice: 0,

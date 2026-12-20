@@ -110,11 +110,21 @@ public sealed class TreeLinkPortTests : IDisposable
     }
 
     [Fact]
+    public void AFolderAlreadyOnDiskIsAnsweredAsThereRatherThanCreated()
+    {
+        Directory.CreateDirectory(At("made-earlier"));
+
+        Assert.Equal(FolderEnsured.AlreadyThere, _port.EnsureFolder(At("made-earlier")));
+        Assert.Equal(FolderEnsured.Created, _port.EnsureFolder(At("made-now")));
+        Assert.True(Directory.Exists(At("made-now")));
+    }
+
+    [Fact]
     public void AListingAnswersTheNamesDirectlyInsideTheFolder()
     {
         Place("scene.mp4");
         Place("other.mp4");
-        Assert.True(_port.EnsureFolder(At("below")));
+        Assert.Equal(FolderEnsured.Created, _port.EnsureFolder(At("below")));
         File.WriteAllBytes(Path.Combine(At("below"), "buried.mp4"), Bytes);
 
         Assert.Equal(["below", "other.mp4", "scene.mp4"], _port.NamesIn(_root).Order(StringComparer.Ordinal));

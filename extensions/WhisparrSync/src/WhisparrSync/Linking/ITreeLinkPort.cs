@@ -101,6 +101,19 @@ public enum NameRemoval
 /// the same thing to act on.
 /// </para>
 /// </remarks>
+/// <summary>What asking for a folder left on disk.</summary>
+public enum FolderEnsured
+{
+    /// <summary>No folder is there, so nothing can be placed in it.</summary>
+    NotThere,
+
+    /// <summary>The folder was not there and is now.</summary>
+    Created,
+
+    /// <summary>The folder was there before it was asked for.</summary>
+    AlreadyThere,
+}
+
 public interface ITreeLinkPort
 {
     /// <summary>What the file at <paramref name="path"/> is, or null where nothing could be read.</summary>
@@ -121,8 +134,11 @@ public interface ITreeLinkPort
     LinkOutcome Link(string existingPath, string newPath);
 
     /// <summary>Makes the folder at <paramref name="path"/>, and answers whether it is there after.</summary>
-    /// <remarks>A folder already there is not an error.</remarks>
-    bool EnsureFolder(string path);
+    /// <remarks>
+    /// A folder already there is not an error. It answers <see cref="FolderEnsured.AlreadyThere"/>,
+    /// so a run counts only the folders it made.
+    /// </remarks>
+    FolderEnsured EnsureFolder(string path);
 
     /// <summary>The names directly inside <paramref name="folder"/>.</summary>
     /// <remarks>

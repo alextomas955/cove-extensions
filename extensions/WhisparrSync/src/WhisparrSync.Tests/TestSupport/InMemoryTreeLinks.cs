@@ -69,11 +69,10 @@ internal sealed class InMemoryTreeLinks : ITreeLinkPort
         return LinkOutcome.Linked;
     }
 
-    public bool EnsureFolder(string path)
-    {
-        _folders.Add(TreePathSpelling.Spelled(path));
-        return true;
-    }
+    public FolderEnsured EnsureFolder(string path)
+        => _folders.Add(TreePathSpelling.Spelled(path))
+            ? FolderEnsured.Created
+            : FolderEnsured.AlreadyThere;
 
     public IEnumerable<string> NamesIn(string folder) => TreePathSpelling.NamesIn(_links.Keys, folder);
 
