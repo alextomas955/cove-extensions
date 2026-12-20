@@ -141,10 +141,10 @@ describe("a connection failure reads the same on the test and on the setup check
 
 describe("the last sync line carries the job's own summary", () => {
   it("ends on one period whether or not the summary ends on one", () => {
-    expect(settingsCopy.syncResultSentence("120 scenes added, 4 failed.", true)).toBe(
-      "120 scenes added, 4 failed. The reason for each is in Settings → Operations → Jobs.",
+    expect(settingsCopy.syncResultSentence("120 scenes added, 4 failed.")).toBe(
+      "120 scenes added, 4 failed.",
     );
-    expect(settingsCopy.syncResultSentence("120 scenes added", false)).toBe("120 scenes added.");
+    expect(settingsCopy.syncResultSentence("120 scenes added")).toBe("120 scenes added.");
   });
 });
 

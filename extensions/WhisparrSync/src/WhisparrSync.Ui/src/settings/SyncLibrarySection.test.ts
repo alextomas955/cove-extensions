@@ -767,6 +767,20 @@ describe("the run the section enqueues", () => {
   });
 });
 
+// Cove's job record carries only counts, so the card names no place the reason for a failed scene
+// could be read.
+test("a run where scenes failed states the job's own result and nothing more", () => {
+  render(
+    section({
+      counts: COUNTS,
+      preview: CONTENT,
+      runResult: { summary: "120 scenes added, 4 failed.", partial: true },
+    }),
+  );
+
+  expect(screen.getByRole("status").textContent).toBe("120 scenes added, 4 failed.");
+});
+
 describe("a run that did not finish", () => {
   test("the card says so", () => {
     render(section({ counts: COUNTS, preview: CONTENT, runFailed: true }));

@@ -135,7 +135,7 @@ export function SyncLibrarySection({
   else if (runResult !== null)
     outcome = {
       kind: runResult.partial ? "warning" : "success",
-      sentence: syncResultSentence(runResult.summary, runResult.partial),
+      sentence: syncResultSentence(runResult.summary),
     };
 
   return (

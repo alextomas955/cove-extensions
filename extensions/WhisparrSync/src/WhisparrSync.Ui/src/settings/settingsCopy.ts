@@ -678,12 +678,12 @@ export function syncLastSyncedSentence(when: string): string {
 /**
  * What the last sync changed, in the job's own summary, beside the line that says when it ran.
  *
+ * Names no place to read why a scene failed: Cove's job record carries only counts.
+ *
  * @param summary the job's summary line, which the server ends with a period
- * @param failed whether any scene failed, whose reasons only the job holds
  */
-export function syncResultSentence(summary: string, failed: boolean): string {
-  const line = `${summary}${summary.endsWith(".") ? "" : "."}`;
-  return failed ? `${line} The reason for each is in Settings → Operations → Jobs.` : line;
+export function syncResultSentence(summary: string): string {
+  return `${summary}${summary.endsWith(".") ? "" : "."}`;
 }
 
 /**
