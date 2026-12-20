@@ -9,7 +9,7 @@ import { ExternalLink } from "lucide-react";
 import { LABEL_CLASS, Spinner } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView, WhisparrEntityState } from "../wire";
-import { useChangeReadiness } from "../common/lib/useSetupReadiness";
+import { useCanOpenSettings, useChangeReadiness } from "../common/lib/useSetupReadiness";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -41,15 +41,16 @@ import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const scene = useSceneDetail(entityId);
   const setupReason = useChangeReadiness();
+  const coveLinks = useCanOpenSettings();
   const region = deriveAsyncRegionState(scene.read);
   const view = scene.view;
   const chip: WhisparrEntityState | null =
     view?.state ?? (region.status === "reading" ? null : "statusUnknown");
   const couldNotBeRead = scene.readRefused ? (
-    <RefusalNotice reason={STATUS_NEEDS_VIDEOS_VIEW} />
+    <RefusalNotice reason={STATUS_NEEDS_VIDEOS_VIEW} coveLinks={coveLinks} />
   ) : (
     <>
-      <RefusalNotice reason={statusNotRead("scene")} />
+      <RefusalNotice reason={statusNotRead("scene")} coveLinks={coveLinks} />
       <TryAgain onClick={scene.retry} />
     </>
   );
@@ -71,6 +72,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
               view={view}
               stale={region.outage}
               setupReason={setupReason}
+              coveLinks={coveLinks}
             />
           )
         }
@@ -101,12 +103,15 @@ function SceneSurface({
   view,
   stale,
   setupReason,
+  coveLinks,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
   /** The last read failed, so these are the values the read before it answered. */
   stale: boolean;
   setupReason: string | null;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks: boolean;
 }>) {
   // Reading again needs the same permission the refused read needed.
   const refused = stale && scene.readRefused;
@@ -115,6 +120,7 @@ function SceneSurface({
   const staleNotice = stale ? (
     <RefusalNotice
       reason={refused ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}` : READ_IS_STALE}
+      coveLinks={coveLinks}
     />
   ) : null;
 
@@ -126,6 +132,7 @@ function SceneSurface({
         <RefusalNotice
           reason={refusedRead.sentence}
           affectedControls={refusedRead.affectedControls}
+          coveLinks={coveLinks}
         />
         {tryAgain}
       </>
@@ -153,9 +160,15 @@ function SceneSurface({
   return (
     <>
       {staleNotice}
-      {view.profileReadDidNotComplete ? <RefusalNotice reason={SCENE_PROFILE_NOT_READ} /> : null}
+      {view.profileReadDidNotComplete ? (
+        <RefusalNotice reason={SCENE_PROFILE_NOT_READ} coveLinks={coveLinks} />
+      ) : null}
       {panel.sharedReason === null ? null : (
-        <RefusalNotice reason={panel.sharedReason} affectedControls={panel.affectedControls} />
+        <RefusalNotice
+          reason={panel.sharedReason}
+          affectedControls={panel.affectedControls}
+          coveLinks={coveLinks}
+        />
       )}
       {tryAgain}
       <SceneFacts view={view} />
@@ -174,7 +187,7 @@ function SceneSurface({
       )}
       {fileLink.warning === null ? null : (
         <div className="space-y-2">
-          <RefusalNotice reason={fileLink.warning} />
+          <RefusalNotice reason={fileLink.warning} coveLinks={coveLinks} />
           <DisabledControl
             name={SCENE_LINK_MY_FILE}
             onClick={scene.linkFile}
@@ -208,10 +221,12 @@ function SceneSurface({
           <OutcomeLine
             kind={fileLink.statusLine?.failed ? "error" : "success"}
             sentence={fileLink.statusLine?.sentence ?? null}
+            coveLinks={coveLinks}
           />
           <OutcomeLine
             kind={panel.statusLine?.failed ? "error" : "success"}
             sentence={acting ? null : (panel.statusLine?.sentence ?? null)}
+            coveLinks={coveLinks}
           />
         </div>
       </div>

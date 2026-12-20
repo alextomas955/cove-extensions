@@ -521,6 +521,43 @@ test("an add Whisparr cannot place links the settings path in the sentence benea
   );
 });
 
+test.each([
+  [true, 1],
+  [false, 0],
+])(
+  "an add Whisparr cannot place links the settings path only for an account that can open settings (%s)",
+  async (canOpenSettings, links) => {
+    const user = userEvent.setup();
+    tabOver(
+      missingPage({ refusal: "entityNotInWhisparr" }),
+      "allScenes",
+      "/studios/7",
+      SETUP_READY,
+      {
+        canChangeWhisparr: true,
+        canOpenSettings,
+      },
+    );
+    onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
+    onRoute("POST", "entity/studio/7/missing/track", { outcome: "noAgreedRootForThisEntity" });
+
+    await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+    const sentence =
+      'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.';
+    expect(
+      await screen.findByText(
+        (_, element) =>
+          element?.getAttribute("role") === "status" && element.textContent === sentence,
+      ),
+    ).toBeDefined();
+    expect(
+      screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
+    ).toHaveLength(links);
+  },
+);
+
 test("a refused add names the page's source, and opening the panel again clears it", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
@@ -678,6 +715,35 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
       .getAttribute("aria-disabled"),
   ).toBe("true");
 });
+
+test.each([
+  [true, 1],
+  [false, 0],
+])(
+  "a failed setup check links the settings path only for an account that can open settings (%s)",
+  async (canOpenSettings, links) => {
+    const failing = setupFailing({
+      kind: "rootFolders",
+      subject: "/data/media",
+      reason: "rootNotInCoveLibrary",
+      agreement: "nothingResolved",
+    });
+    tabOver(
+      missingPage({ cards: [missingCard()], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }),
+      "allScenes",
+      "/studios/7",
+      failing,
+      { canChangeWhisparr: true, canOpenSettings },
+    );
+
+    expect((await screen.findByRole("note")).textContent).toBe(
+      "Whisparr Sync setup is not finished. The Root folder check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+    );
+    expect(
+      screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
+    ).toHaveLength(links);
+  },
+);
 
 test("an account that cannot configure extensions is told so once, and every card verb carries it", async () => {
   const user = userEvent.setup();

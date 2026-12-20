@@ -71,6 +71,7 @@ export function MissingSelectionBar({
   onUnmonitorSelection,
   onSearchSelection,
   setupReason,
+  coveLinks,
 }: Readonly<{
   /** The scenes on screen, in the order they are drawn. */
   loadedPageIds: readonly string[];
@@ -89,6 +90,8 @@ export function MissingSelectionBar({
   onSearchSelection: () => void;
   /** Why no verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks: boolean;
 }>) {
   const actions = selectionActionsFor(loadedPageIds, selected);
   // The press settles in milliseconds and the run it started goes on, so the controls wait on
@@ -176,7 +179,7 @@ export function MissingSelectionBar({
           <div className="hidden sm:block" aria-hidden="true" />
         </div>
       )}
-      <OutcomeLine kind="error" sentence={line} className="mt-1" />
+      <OutcomeLine kind="error" sentence={line} coveLinks={coveLinks} className="mt-1" />
       {confirming === null ? null : (
         <PortaledConfirm
           label={VERB_LABEL[confirming]}

@@ -479,6 +479,37 @@ test("an add the instance cannot place is stated on screen with the settings pat
   );
 });
 
+test.each([
+  [true, 1],
+  [false, 0],
+])(
+  "a refused add links the settings path only for an account that can open settings (%s)",
+  async (canOpenSettings, links) => {
+    const user = userEvent.setup();
+    onRoute("POST", "scene/1/add", () =>
+      jsonResponse(answer({ refusal: "noAgreedRootForThisEntity" })),
+    );
+    await mount(
+      view({ state: "notAdded" }),
+      createSetupQueryClient(undefined, { canChangeWhisparr: true, canOpenSettings }),
+    );
+
+    await user.click(control(copy.VERB_LABEL.add));
+
+    const sentence =
+      'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.';
+    expect(
+      await screen.findByText(
+        (_, element) =>
+          element?.getAttribute("role") === "status" && element.textContent === sentence,
+      ),
+    ).toBeDefined();
+    expect(
+      screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
+    ).toHaveLength(links);
+  },
+);
+
 test("a confirmed search is stated only until the next verb starts", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", () => jsonResponse(answer({ searchIsWithWhisparr: true })));
@@ -572,6 +603,32 @@ test("a failed setup check disables all four controls and states its reason once
   await user.click(buttons[0]);
   expect(callsTo("POST", "scene/1/add")).toEqual([]);
 });
+
+test.each([
+  [true, 1],
+  [false, 0],
+])(
+  "a failed setup check links the settings path only for an account that can open settings (%s)",
+  async (canOpenSettings, links) => {
+    const failing = setupFailing({
+      kind: "renaming",
+      subject: null,
+      reason: "renamingOn",
+      agreement: null,
+    });
+    await mount(
+      view({ state: "notAdded" }),
+      createSetupQueryClient(failing, { canChangeWhisparr: true, canOpenSettings }),
+    );
+
+    expect(screen.getByRole("note").textContent).toBe(
+      "Whisparr Sync setup is not finished. The File renaming check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+    );
+    expect(
+      screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
+    ).toHaveLength(links);
+  },
+);
 
 // The setup was ready when the tab read it and a check failed before the press reached the server.
 test("a press refused for the setup reads it again and states the failed check, not a retry", async () => {

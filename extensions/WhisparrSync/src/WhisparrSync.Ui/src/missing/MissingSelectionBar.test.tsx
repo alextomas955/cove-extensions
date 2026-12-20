@@ -42,6 +42,7 @@ function barWithOneTicked(
       onUnmonitorSelection={() => undefined}
       onSearchSelection={onSearch}
       setupReason={setupReason}
+      coveLinks
     />,
   );
 }
@@ -90,6 +91,7 @@ test("only the verb that was pressed spins while its run is under way", async ()
         onUnmonitorSelection={() => undefined}
         onSearchSelection={() => undefined}
         setupReason={null}
+        coveLinks
       />
     );
   }

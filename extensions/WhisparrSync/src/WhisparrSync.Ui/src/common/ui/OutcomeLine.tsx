@@ -12,6 +12,7 @@ export function OutcomeLine({
   kind,
   sentence,
   whisparrBase,
+  coveLinks,
   className,
 }: Readonly<{
   kind: StatusKind;
@@ -19,13 +20,15 @@ export function OutcomeLine({
   sentence: string | null;
   /** Where a browser opens Whisparr, on the settings page only. */
   whisparrBase?: string;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks?: boolean;
   className?: string;
 }>) {
   return (
     <p role="status" aria-live="polite" className={className}>
       {sentence === null ? null : (
         <StatusText kind={kind}>
-          <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />
+          <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} coveLinks={coveLinks} />
         </StatusText>
       )}
     </p>

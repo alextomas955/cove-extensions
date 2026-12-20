@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { LABEL_CLASS, Spinner, StatusPill } from "@cove-extensions/ui-shared";
 
-import { useSetupReadAgain } from "../common/lib/useSetupReadiness";
+import { useCanOpenSettings, useSetupReadAgain } from "../common/lib/useSetupReadiness";
 import {
   CHECKING_WHISPARR,
   LIBRARY_COUNTS_ARE_FOR_THIS_PAGE,
@@ -88,17 +88,20 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
   const settled = useRegistrationsSettled(on);
   const setupAgain = useSetupReadAgain();
 
-  if (!on) {
-    return null;
-  }
-
   // A refused page draws its reason in place of the figures, because a row of zeroes would
   // contradict it. A refused page's cards are all Not linked or of unknown status, because the read
   // reached Whisparr for none of them. A page where every card is Not linked was not refused, so it
   // still draws its figures.
   const nothingEstablished = tally.counted === tally.states.statusUnknown;
   const refusalSentence = PAGE_REFUSAL_SENTENCES[refusal];
-  const refused = answered > 0 && nothingEstablished && refusalSentence !== null;
+  const refused = on && answered > 0 && nothingEstablished && refusalSentence !== null;
+  // Read only while the row states a refusal, so a page that refuses nothing asks nothing of its own.
+  const coveLinks = useCanOpenSettings(refused);
+
+  if (!on) {
+    return null;
+  }
+
   const noSlot = settled && cardsHaveNoSlot({ registered, totalCount, isLoading });
   const counting = answered < registered;
 
@@ -140,7 +143,7 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
     // every card read from it, so the setup is read again before the cards are.
     body = (
       <>
-        <RefusalNotice reason={refusalSentence} />
+        <RefusalNotice reason={refusalSentence} coveLinks={coveLinks} />
         {PAGE_REFUSAL_READS_AGAIN[refusal] ? (
           <DisabledControl
             name={TRY_AGAIN}

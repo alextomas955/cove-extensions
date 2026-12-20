@@ -34,7 +34,7 @@ import { selectionOutcomeLine } from "./missingSelectionLogic";
 import type { MissingTrackOutcome, WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
-import { useChangeReadiness } from "../common/lib/useSetupReadiness";
+import { useCanOpenSettings, useChangeReadiness } from "../common/lib/useSetupReadiness";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
@@ -97,6 +97,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // Where the add control that opened the panel sits, or null while the panel is closed.
   const [choosingAt, setChoosingAt] = useState<DOMRect | null>(null);
   const setupReason = useChangeReadiness();
+  const coveLinks = useCanOpenSettings();
   const entityName = `this ${kind}`;
   const page = state.view;
   const provider = page?.providerName ?? THE_METADATA_SOURCE;
@@ -145,6 +146,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       inFlight={track.kind === "inFlight"}
       refused={track.kind === "refused"}
       setupReason={setupReason}
+      coveLinks={coveLinks}
       className={className}
       onPress={() => {
         trackEntity("trackOnly");
@@ -209,13 +211,14 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
               pressSelection("search", [...selectedIds]);
             }}
             setupReason={setupReason}
+            coveLinks={coveLinks}
           />
         </>
       )}
       {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
       {setupReason === null || gridStandsAlone ? null : (
         <div className="mb-3">
-          <RefusalNotice reason={setupReason} />
+          <RefusalNotice reason={setupReason} coveLinks={coveLinks} />
         </div>
       )}
       {/* Under the bar carrying the range, because it qualifies that figure: the list is short
@@ -237,6 +240,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           provider,
           entityName,
           addWithoutMonitoring: addWithoutMonitoring(),
+          coveLinks,
           add: {
             onAdd: (anchor) => {
               setChoosingAt(anchor);
@@ -287,6 +291,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         <MissingEntryDialog
           kind={kind}
           anchor={choosingAt}
+          coveLinks={coveLinks}
           choice={
             entryOffer.kind === "read"
               ? missingEntryChoice(entryOffer.offer, provider, entityName)
@@ -318,6 +323,7 @@ function AddWithoutMonitoring({
   inFlight,
   refused,
   setupReason,
+  coveLinks,
   className,
   onPress,
 }: Readonly<{
@@ -325,6 +331,8 @@ function AddWithoutMonitoring({
   refused: boolean;
   /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks: boolean;
   className: string | undefined;
   onPress: () => void;
 }>) {
@@ -338,7 +346,11 @@ function AddWithoutMonitoring({
         className={className}
         onClick={onPress}
       />
-      <OutcomeLine kind="error" sentence={refused ? LIST_EVERY_SCENE_DID_NOT_TAKE : null} />
+      <OutcomeLine
+        kind="error"
+        sentence={refused ? LIST_EVERY_SCENE_DID_NOT_TAKE : null}
+        coveLinks={coveLinks}
+      />
     </>
   );
 }

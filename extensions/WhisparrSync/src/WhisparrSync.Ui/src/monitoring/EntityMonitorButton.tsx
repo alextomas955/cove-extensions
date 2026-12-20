@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Spinner } from "@cove-extensions/ui-shared";
 
-import { useChangeReadiness } from "../common/lib/useSetupReadiness";
+import { useCanOpenSettings, useChangeReadiness } from "../common/lib/useSetupReadiness";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { ChoiceOverlay, type ChoiceRow, type RowIcon } from "../common/ui/ChoiceOverlay";
 import {
@@ -148,6 +148,7 @@ function EntityMonitorControl({
 }: Readonly<{ kind: SelectableKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
   const setupReason = useChangeReadiness();
+  const coveLinks = useCanOpenSettings();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
     item: MonitorMenuItem;
@@ -298,6 +299,7 @@ function EntityMonitorControl({
               : [{ key: "whisparr", label: OPEN_IN_WHISPARR, href: whisparrUrl }]
           }
           notice={menuNotice}
+          coveLinks={coveLinks}
           closeLabel={BULK_CLOSE}
           anchor={triggerRef}
           // The menu stays open while the action runs and every item disables until the state has
@@ -354,6 +356,7 @@ function EntityMonitorControl({
           <OutcomeLine
             kind={standaloneNotice?.kind ?? "muted"}
             sentence={standaloneSentence}
+            coveLinks={coveLinks}
             className={standaloneNotice === null ? undefined : NOTICE_SURFACE_CLASS}
           />
         </div>,
