@@ -271,6 +271,15 @@ test("a ready setup names the connected Whisparr", async () => {
   expect(await screen.findByText("Whisparr 3.4.0.1500 at http://whisparr:6969.")).toBeTruthy();
 });
 
+// The held reading is not taken again on its own, so a Whisparr that stopped since still reads as
+// set up. Its age is what tells the reader how old that verdict is.
+test("a ready setup says when its checks last ran", async () => {
+  onRoute("GET", "setup", { ...SETUP_READY, checkedAtUtc: "2026-12-01T08:48:00Z" });
+  render(withQueryClient(<Status />));
+
+  expect(await screen.findByText("Last checked: 12 min ago.")).toBeTruthy();
+});
+
 test("Check again takes a fresh reading and shows it in place of the held one", async () => {
   const user = userEvent.setup();
   onRoute("GET", "setup", RENAMING_ON);
