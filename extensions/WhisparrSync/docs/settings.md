@@ -113,7 +113,7 @@ The **Whisparr Sync** widget puts three facts on Cove's home dashboard. To add i
 
 1. On Cove's home page, select **Customize**.
 2. Select **Add Widget**.
-3. Select **Whisparr**.
+3. Select **Whisparr Sync**.
 4. Select **Done**.
 
 The widget shows three rows:
