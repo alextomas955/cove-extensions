@@ -39,6 +39,7 @@ function form(
       editAddress: () => undefined,
       registering: false,
       registerFailed: false,
+      refusal: null,
       register: () => undefined,
       copy: () => undefined,
       copySecret: () => undefined,
@@ -160,13 +161,7 @@ test("in the setup step the address is folded away unless it points at this mach
   cleanup();
 
   // Whisparr's refusal is fixed in the address, so the field is opened to it.
-  const refused = render(
-    form(
-      { view: { ...REGISTERED, refusal: "Connection refused (192.168.1.20:5000)" } },
-      null,
-      true,
-    ),
-  );
+  const refused = render(form({ refusal: "Connection refused (192.168.1.20:5000)" }, null, true));
   expect(refused.container.querySelector("details")?.open).toBe(true);
   expect(within(refused.container).getByRole("button", { name: WEBHOOK_REGISTER })).toBeDefined();
 });

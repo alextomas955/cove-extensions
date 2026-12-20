@@ -461,6 +461,41 @@ test("a missing webhook is registered from the step that asks for it", async () 
   ).toBeNull();
 });
 
+test("Whisparr's refusal of a registration stays on the page after the setup and the webhook status are read again, until the URL is edited", async () => {
+  const notRegistered = setupFailing({
+    kind: "callback",
+    subject: null,
+    reason: "notRegistered",
+    agreement: null,
+  });
+  answerSetup(notRegistered);
+  onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
+  onRoute("POST", "callback/register", {
+    ...CALLBACK,
+    status: "notRegistered",
+    refusal: "the write answered 500: Connection refused (localhost:5073)",
+  } satisfies CallbackView);
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  const register = await screen.findByRole("button", { name: "Register in Whisparr" });
+  answerSetup({ ...notRegistered, checkedAtUtc: "2026-12-01T09:05:00Z" });
+  onRoute("GET", "callback/status", {
+    ...CALLBACK,
+    status: "notRegistered",
+    registeredAddress: "http://cove.lan:5073/api/extensions/whisparrsync/callback",
+  });
+
+  await user.click(register);
+  await screen.findByDisplayValue("http://cove.lan:5073/api/extensions/whisparrsync/callback");
+
+  const refused =
+    "Whisparr refused the webhook. Check the webhook URL. Whisparr said: the write answered 500: Connection refused (localhost:5073)";
+  expect(screen.getByText(refused)).toBeDefined();
+
+  await user.type(screen.getByLabelText("Webhook URL"), "x");
+  expect(screen.queryByText(refused)).toBeNull();
+});
+
 test("a folder whose path a root folder check asks for is listed with that check, and Options has no folders row", async () => {
   answerSetup(
     setupFailing({

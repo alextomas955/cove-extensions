@@ -34,6 +34,11 @@ export interface UseRegistration {
   readonly editAddress: (next: string) => void;
   readonly registering: boolean;
   readonly registerFailed: boolean;
+  /**
+   * What Whisparr said when it declined the last registration, or null. Held by the press rather
+   * than by the status read, which never carries one, so a later read cannot clear it.
+   */
+  readonly refusal: string | null;
   readonly register: () => void;
   readonly copy: () => void;
   /** Puts the callback secret on the clipboard, for the header of a webhook added by hand. */
@@ -98,6 +103,7 @@ export function useRegistration(): UseRegistration {
   const editAddress = (next: string) => {
     setTyped(next);
     setCopyResult({ status: "idle" });
+    registering.reset();
   };
 
   return {
@@ -107,6 +113,7 @@ export function useRegistration(): UseRegistration {
     editAddress,
     registering: registering.isPending,
     registerFailed: registering.isError,
+    refusal: registering.data?.refusal ?? null,
     register,
     copy,
     copySecret,
