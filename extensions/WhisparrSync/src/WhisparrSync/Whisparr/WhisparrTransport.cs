@@ -34,6 +34,12 @@ internal sealed class WhisparrTransport(
     // parse as a valid page.
     internal const long MaxResponseBytes = 8L * 1024 * 1024;
 
+    // How much of one entity's works answer is read as it streams. A recorded v5 row with a
+    // full-length overview is about 2.3 KB, so a studio of 15,000 scenes answers about 34 MB. Set
+    // near four times that, so a real large studio reads whole and a broken or hostile instance
+    // cannot hold an unbounded answer in memory.
+    internal const long MaxWorksResponseBytes = 128L * 1024 * 1024;
+
     // How long one attempt may take before it is reported as unreachable.
     internal static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 

@@ -4534,6 +4534,7 @@
           "providerUnreachable",
           "entityNotInWhisparr",
           "whisparrCatalogueNotRead",
+          "whisparrCatalogueTooLarge",
           "whisparrExclusionsNotRead"
         ]
       },

@@ -154,6 +154,13 @@ public enum MissingRefusalKind
     WhisparrCatalogueNotRead,
 
     /// <summary>
+    /// The instance listed more scenes for the entity than one read holds, so none of them are
+    /// shown.
+    /// </summary>
+    /// <remarks>A retry answers the same list, so the surface offers none.</remarks>
+    WhisparrCatalogueTooLarge,
+
+    /// <summary>
     /// The instance was asked which scenes it excludes and no whole answer arrived, so the list
     /// carries the scenes this reader excluded as well as the ones missing.
     /// </summary>

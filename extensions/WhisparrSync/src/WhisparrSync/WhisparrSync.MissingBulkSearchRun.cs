@@ -51,10 +51,10 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (rows is null)
         {
-            return refusal == WhisparrCatalogueRefusal.NotReached
-                ? new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0)
-                : new MissingBulkSearchRun(
-                    MissingBulkSearchOutcome.NothingToSearch, 0, selected.Count);
+            return refusal == WhisparrCatalogueRefusal.EntityNotHeld
+                ? new MissingBulkSearchRun(
+                    MissingBulkSearchOutcome.NothingToSearch, 0, selected.Count)
+                : new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
         }
 
         List<int> held = [.. selected

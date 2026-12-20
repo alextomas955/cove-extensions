@@ -164,9 +164,12 @@ internal sealed class MissingPagePlanner(
 
 
     private static MissingRefusalKind RefusalFor(WhisparrCatalogueRefusal refusal)
-        => refusal == WhisparrCatalogueRefusal.EntityNotHeld
-            ? MissingRefusalKind.EntityNotInWhisparr
-            : MissingRefusalKind.WhisparrCatalogueNotRead;
+        => refusal switch
+        {
+            WhisparrCatalogueRefusal.EntityNotHeld => MissingRefusalKind.EntityNotInWhisparr,
+            WhisparrCatalogueRefusal.TooLargeToRead => MissingRefusalKind.WhisparrCatalogueTooLarge,
+            _ => MissingRefusalKind.WhisparrCatalogueNotRead,
+        };
 
     // Asked in batches, and each batch's answer is applied before the next is asked, so nothing
     // crossing a batch boundary is retained. What the derivation holds at once is one batch's
