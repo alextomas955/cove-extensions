@@ -264,6 +264,9 @@ points at `localhost` or `127.0.0.1`, or when Whisparr refuses a registration.
 | ----------- | --------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Webhook URL | The URL Whisparr is told to call. | Built from the address your browser reached Cove on | An absolute `http` or `https` URL. Only its scheme, host, port and path prefix are used; the route after that and the secret are always Cove's own. |
 
+Behind a reverse proxy, the URL is built from the scheme and host the proxy forwards in its
+`X-Forwarded-Proto` and `X-Forwarded-Host` headers, when it sends them.
+
 Correct the URL when Whisparr reaches Cove somewhere other than you do - a different host name
 inside a container network, or Cove behind a reverse proxy on a subpath. Leave the path as it is.
 Your correction is stored when Whisparr accepts the registration, so it survives a page refresh. A URL
