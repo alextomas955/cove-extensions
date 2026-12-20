@@ -128,8 +128,9 @@ The widget shows three rows:
 | **Last import** | When the last import reached Cove through the import webhook, or **None yet**.                                                                       |
 
 **Open settings** opens this tab, where each problem is stated and fixed. The widget offers it only
-to an account that Cove shows this tab to. While setup is not finished, the widget shows only the
-**Setup** row. When Cove cannot read the queue, the row says
+to an account that Cove shows this tab to. See
+[Who can open and change these settings](#who-can-open-and-change-these-settings). While setup is
+not finished, the widget shows only the **Setup** row. When Cove cannot read the queue, the row says
 **Could not read**, and Cove reads the queue again. It never shows an unread queue as an empty
 queue. The widget changes nothing in Whisparr. A person who cannot
 view videos in Cove is not offered it.
@@ -411,3 +412,19 @@ else.
 
 Saving the settings tab never touches any of the three: the page submits no value for them, and a
 save leaves whatever is stored exactly as it was.
+
+## Who can open and change these settings
+
+The account that created Cove can do everything here. Any other account needs these Cove
+permissions in its role:
+
+| To do this                                                                                                                                                   | The role needs                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| See Whisparr Sync anywhere in Cove.                                                                                                                          | Permission to view extensions (`extensions.read`).                   |
+| See this tab under **Settings → Extensions**.                                                                                                                | Permission to change application settings (`system.settings.write`). |
+| Read what Whisparr has, on this tab, the dashboard widget, and studio, performer and video pages.                                                            | The **Videos** view permission (`videos.read`).                      |
+| Save this tab, connect, register the webhook, check again, sync the library, and use any control that changes Whisparr on studio, performer and video pages. | Permission to configure extensions (`extensions.configure`).         |
+
+Without `system.settings.write`, Cove does not show this tab. Opening its address shows your own
+account page instead, so `extensions.configure` alone does not reach these settings. No default
+Viewer or Member role holds either permission.

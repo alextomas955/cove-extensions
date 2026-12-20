@@ -38,6 +38,12 @@ The settings tab also lists the files Whisparr imported that Cove did not take i
 A Whisparr Sync widget for Cove's home dashboard states whether the setup is complete, how many items
 are in Whisparr's download queue, and when the last import arrived. It changes nothing.
 
+Cove shows the settings tab only to an account that may change application settings. Every control
+that changes Whisparr needs permission to configure extensions, and an account without it sees each
+such control as unavailable, with that reason. The
+[Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#who-can-open-and-change-these-settings)
+lists the permission each part needs.
+
 Every action that changes Whisparr stays unavailable while a setup check fails. The message links
 to the settings tab, which shows which check failed. The checks are
 the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
