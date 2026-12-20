@@ -1,8 +1,9 @@
 // What the Missing tab takes from the Cove page around it: the address, the list shortcuts, the
-// range selection, the pager and the stylesheet that paints focus. Each page of scenes is answered
-// here, so no Whisparr is started.
+// range selection, the pager and the stylesheet that paints focus and links. Each page of scenes is
+// answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
+import { SETTINGS_PATH } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { extensionRoute } from "../../lib/contract.mjs";
 import { missingCard, missingCards, missingPage, missingTab, visit } from "../../lib/steps.mjs";
 import { expect, seedCoveStudio, test } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -145,4 +146,25 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
   await page.getByRole("button", { name: "Next page" }).first().click();
   await expect(cards.filter({ hasText: "Scene 4" })).toBeVisible();
   await expect(anySelected).toHaveCount(0);
+});
+
+// The underline is a class the host stylesheet has to declare. With no Whisparr connected the tab
+// states where to connect one, and names that place as a link.
+test("a place named inside a sentence is underlined, so it is not told from the text by colour alone", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  await visit(
+    page,
+    baseUrl,
+    `/studio/${String(studio.id)}`,
+    missingTab(page),
+    "the studio detail page",
+  );
+  await missingTab(page).click();
+
+  const place = page.getByRole("link", { name: SETTINGS_PATH, exact: true }).first();
+  await expect(place).toHaveCSS("text-decoration-line", "underline");
 });
