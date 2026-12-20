@@ -202,8 +202,10 @@ public sealed partial class WhisparrSync
         }
 
         // Shortened before it reaches the set or the log: the value is caller-chosen, and both the
-        // set and a log sink are durable.
-        var named = eventType.Length <= EventTypeChars ? eventType : eventType[..EventTypeChars];
+        // set and a log sink are durable. Control characters are replaced, so a line break cannot
+        // start a line of the caller's own in the host's log.
+        var shortened = eventType.Length <= EventTypeChars ? eventType : eventType[..EventTypeChars];
+        var named = new string([.. shortened.Select(c => char.IsControl(c) ? '?' : c)]);
 
         if (IgnoredEventTypes.Count >= IgnoredEventTypeCeiling
             || !IgnoredEventTypes.TryAdd(named, true))
