@@ -184,8 +184,10 @@ Cove counts again when the sync ends. If that count cannot finish, the figures s
 says _These figures are from before the last sync._ When the sync ends, the card states its result,
 such as _120 scenes added, 30 already in Whisparr._ Where a scene failed, it adds that the reason for
 each is in **Settings → Operations → Jobs**. If the sync itself stops before it
-finishes, the card says _The sync did not finish. The reason is in Settings → Operations → Jobs._ A
-count is kept for a day, or until Cove restarts.
+finishes, the card says _The sync did not finish. The reason is in Settings → Operations → Jobs._
+This is what you see when Whisparr stops answering during the sync. See
+[A job ends with Whisparr stopped answering](./troubleshooting#a-job-ends-with-whisparr-stopped-answering).
+A count is kept for a day, or until Cove restarts.
 
 Beside the buttons, the page says why **Sync library to Whisparr** is unavailable. **Last sync**
 says when a sync last finished. A sync that could not reach Whisparr does not change it. It is

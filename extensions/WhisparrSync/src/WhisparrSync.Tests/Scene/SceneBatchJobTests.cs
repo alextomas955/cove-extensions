@@ -367,6 +367,35 @@ public sealed class SceneBatchJobTests
         IServiceProvider services, IReadOnlyList<int> coveIds, CancellationToken ct)
         => Task.FromResult(coveIds);
 
+    [Fact]
+    public async Task ASelectionWhoseWhisparrStopsAnsweringStopsActingAndFailsSayingWhy()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
+        var coveIds = new List<int>();
+        for (var scene = 1; scene <= 5; scene++)
+        {
+            coveIds.Add(await host.SeedSceneUnderIdentifiedStudioAsync(
+                MonitorHost.StoredEndpoint, $"{scene:x8}-0000-4000-8000-000000000000"));
+        }
+
+        await EnqueueAsync(host, "unmonitor", [.. coveIds]);
+        var failure = await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
+                + "this again.",
+            failure.Message);
+        Assert.Equal(
+            3,
+            host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)));
+        Assert.Equal(
+            "0 scenes unmonitored, 3 failed, then Whisparr stopped answering.",
+            progress.Summaries[^1]);
+    }
+
     private static string ReportedIn(RecordingJobProgress progress)
         => Assert.Single(progress.Summaries);
 

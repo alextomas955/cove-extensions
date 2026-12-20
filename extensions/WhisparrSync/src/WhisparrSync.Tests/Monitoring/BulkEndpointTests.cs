@@ -285,6 +285,36 @@ public sealed class BulkEndpointTests
             call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
     }
 
+    [Theory]
+    [InlineData("monitor", "0 studios monitored, 3 failed, then Whisparr stopped answering.")]
+    [InlineData(
+        "searchAllMonitored", "0 studios searched, 3 failed, then Whisparr stopped answering.")]
+    public async Task ASelectionWhoseWhisparrStopsAnsweringStopsActingAndFailsSayingWhy(
+        string verb, string summary)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadStudioAsync));
+        var studios = new List<int>();
+        for (var studio = 1; studio <= 5; studio++)
+        {
+            studios.Add(await host.SeedStudioAsync(
+                MonitorHost.StoredEndpoint, $"{studio:x8}-0000-4000-8000-000000000000"));
+        }
+
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(Studios, verb, [.. studios]);
+        var failure = await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Equal(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
+                + "this again.",
+            failure.Message);
+        Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadStudioAsync)));
+        Assert.Equal(summary, progress.Summaries[^1]);
+    }
+
     private static string Unit(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;

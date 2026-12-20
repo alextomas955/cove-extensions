@@ -27,6 +27,11 @@ public sealed partial class WhisparrSync
         progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
 
+        if (run.Outcome == MissingBulkRunOutcome.StoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
+
         if (run.Outcome is MissingBulkRunOutcome.EverythingRefused
             or MissingBulkRunOutcome.ScenesNotRead)
         {

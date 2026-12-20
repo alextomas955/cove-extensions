@@ -56,7 +56,12 @@ public static class AddAllMissingJob
             return "Nothing was added. No video has an ID from the metadata source Whisparr uses.";
         }
 
-        var ending = run.Outcome == AddAllMissingRunOutcome.Cancelled ? ", then stopped" : string.Empty;
+        var ending = run.Outcome switch
+        {
+            AddAllMissingRunOutcome.Cancelled => ", then stopped",
+            AddAllMissingRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
+            _ => string.Empty,
+        };
         return SummaryCounts.Figures(
                 (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
                 (run.AlreadyHeld, "already in Whisparr"),

@@ -36,6 +36,11 @@ public sealed partial class WhisparrSync
         progress.SetSummary(SceneBatchJob.SummaryOf(run, verb));
         ct.ThrowIfCancellationRequested();
 
+        if (run.Outcome == SceneBatchRunOutcome.StoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
+
         Task<IReadOnlyList<int>> ReachAsync(
             IServiceProvider services, IReadOnlyList<int> coveIds, CancellationToken reachCt)
             => EntityAuthorization.AllowedOnlyAsync(
@@ -53,6 +58,8 @@ public sealed partial class WhisparrSync
             {
                 return SceneRefusalKind.NoInstanceConnected;
             }
+
+            resolved.Unanswered.ThrowIfStopped();
 
             var whisparr = services.GetRequiredService<WhisparrAccess>();
             var sceneCards = services.GetRequiredService<ILibraryCardIdentityPort>();

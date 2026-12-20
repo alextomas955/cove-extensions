@@ -19,6 +19,8 @@ internal enum ReflectOwnedRunOutcome
 
     // Cancelled part-way. What was attached before the stop stays attached.
     Cancelled,
+    // Whisparr stopped answering part way, so the scenes after it were not handed over.
+    StoppedAnswering,
 }
 
 // FoldersNotAddressed and EntriesLeftUnderAnotherRoot sit apart
@@ -77,13 +79,13 @@ internal sealed record ReflectOwnedRun(
 {
     // Folds one folder's run into the total a library-wide walk carries. The counts add; the two
     // lists are unioned, because each names a library root and an operator creates those by hand,
-    // so neither grows with the library. A cancelled folder makes the whole total cancelled.
+    // so neither grows with the library. A folder that stopped makes the whole total stopped.
     internal ReflectOwnedRun Plus(ReflectOwnedRun other)
     {
         ArgumentNullException.ThrowIfNull(other);
 
         return new ReflectOwnedRun(
-            other.Outcome is ReflectOwnedRunOutcome.Cancelled ? other.Outcome : Outcome,
+            other.Outcome is ReflectOwnedRunOutcome.Completed ? Outcome : other.Outcome,
             FoldersAttached + other.FoldersAttached,
             FoldersRefused + other.FoldersRefused,
             FoldersNotAddressed + other.FoldersNotAddressed,

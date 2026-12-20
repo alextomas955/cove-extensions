@@ -60,6 +60,8 @@ internal enum AddAllMissingRunOutcome
 
     // Stopped part way. What was registered before the stop stays registered.
     Cancelled,
+    // Whisparr stopped answering part way, so the scenes after it were not offered.
+    StoppedAnswering,
 }
 
 // Counts only. A member listing the identifiers would grow with the entity.
@@ -134,6 +136,14 @@ internal static class AddAllMissingPlanner
         {
             return new AddAllMissingRun(
                 AddAllMissingRunOutcome.Cancelled, tally.Registered, tally.AlreadyHeld, tally.Refused);
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return new AddAllMissingRun(
+                AddAllMissingRunOutcome.StoppedAnswering,
+                tally.Registered,
+                tally.AlreadyHeld,
+                tally.Refused);
         }
 
         if (offered == 0)

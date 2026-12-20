@@ -510,6 +510,33 @@ public sealed class MissingBulkRouteTests
     }
 
     [Fact]
+    public async Task AMonitoringRunWhoseWhisparrStopsAnsweringStopsMarkingAndFailsSayingWhy()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        string[] scenes = [.. Enumerable.Range(1, 5).Select(n => $"{n:x8}-0000-4000-8000-000000000000")];
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [.. scenes.Select((scene, n) => RecordingWhisparrClient.CatalogueScene(scene, instanceSceneId: 811 + n))];
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.SetSceneMonitoredAsync));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(scenes)));
+        var failure = await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
+                + "this again.",
+            failure.Message);
+        Assert.Equal(
+            3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.SetSceneMonitoredAsync)));
+        Assert.Equal(
+            "0 scenes monitored, 3 failed, then Whisparr stopped answering.",
+            Assert.Single(progress.Summaries));
+    }
+
+    [Fact]
     public async Task ASearchWhisparrDeclinedIsRecordedAsFailedAndIsNotSentAgain()
     {
         var progress = new RecordingJobProgress();

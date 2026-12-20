@@ -6,6 +6,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Whisparr;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
 // work delegate is the core's. An unqualified reference compiles and means the other one.
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -50,6 +51,11 @@ public sealed partial class WhisparrSync
 
         progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
+
+        if (run.Outcome == MonitorBulkOutcomeKind.StoppedAnswering || acting.Linking.StoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
     }
 
     // One selection under one verb. Held as a type rather than as closures over the run, so the
@@ -92,6 +98,8 @@ public sealed partial class WhisparrSync
                 return new MonitoringBulkJob.MonitorBulkAim(null, MonitorRefusalKind.NotConfigured);
             }
 
+            resolved.Unanswered.ThrowIfStopped();
+
             var reading = await ReadHeldEntityAsync(
                 batch.Kind,
                 coveId,
@@ -130,6 +138,8 @@ public sealed partial class WhisparrSync
             {
                 return MonitorRefusalKind.NotConfigured;
             }
+
+            resolved.Unanswered.ThrowIfStopped();
 
             var (view, listedScenesUnmarked) = await ActOnResolvedAsync(services, coveId, resolved, entityCt)
                 .ConfigureAwait(false);
@@ -199,6 +209,10 @@ public sealed partial class WhisparrSync
         // The sentence a linking step that found setup incomplete ends on, having linked nothing.
         internal string? SetupRefusal { get; private set; }
 
+        internal bool StoppedAnswering
+            => _tally.Total.Outcome == ReflectOwnedRunOutcome.StoppedAnswering
+                || Marking?.Outcome == MissingBulkRunOutcome.StoppedAnswering;
+
         // Null where no entity needed its listed scenes marked.
         internal MissingBulkRun? Marking { get; private set; }
 
@@ -245,7 +259,7 @@ public sealed partial class WhisparrSync
                     var aimed = owner.LinkAimingFor(resolved, services);
                     _aimed = true;
 
-                    foreach (var coveId in _monitored)
+                    foreach (var coveId in _monitored.TakeWhile(_ => !StoppedAnswering))
                     {
                         ct.ThrowIfCancellationRequested();
                         _tally.Add(await ReflectOwnedJob
@@ -259,7 +273,7 @@ public sealed partial class WhisparrSync
                 }
             });
 
-            if (SetupRefusal is null)
+            if (SetupRefusal is null && !StoppedAnswering)
             {
                 await MarkUnmarkedAsync(
                     resolved.Binding.BaseAddress.ToString(), scopes, ct).ConfigureAwait(false);
@@ -284,20 +298,22 @@ public sealed partial class WhisparrSync
                         scopes,
                         ct)
                     .ConfigureAwait(false);
-                if (Marking is not { } before)
-                {
-                    Marking = run;
-                    continue;
-                }
-
-                var outcome = run.Outcome == MissingBulkRunOutcome.Cancelled
-                    ? MissingBulkRunOutcome.Cancelled
+                var outcome = run.Outcome
+                    is MissingBulkRunOutcome.Cancelled or MissingBulkRunOutcome.StoppedAnswering
+                    ? run.Outcome
                     : MissingBulkRunOutcome.Completed;
-                Marking = new MissingBulkRun(
-                    outcome,
-                    before.Marked + run.Marked,
-                    before.AlreadyHeld + run.AlreadyHeld,
-                    before.Refused + run.Refused);
+                Marking = Marking is { } before
+                    ? new MissingBulkRun(
+                        outcome,
+                        before.Marked + run.Marked,
+                        before.AlreadyHeld + run.AlreadyHeld,
+                        before.Refused + run.Refused)
+                    : run;
+
+                if (run.Outcome == MissingBulkRunOutcome.StoppedAnswering)
+                {
+                    return;
+                }
             }
         }
     }

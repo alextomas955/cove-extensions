@@ -130,6 +130,9 @@ public enum MonitorBulkOutcomeKind
 
     /// <summary>There was nothing selected to act on, so nothing was done.</summary>
     NothingSelected,
+
+    /// <summary>Whisparr stopped answering part way, so the entities after it had no turn.</summary>
+    StoppedAnswering,
 }
 
 /// <summary>One batch's per-entity outcomes, in the order the ids were supplied.</summary>
@@ -155,6 +158,10 @@ public sealed record MonitorBulkRun(
     /// <summary>A batch stopped part way, keeping what it had already recorded.</summary>
     public static MonitorBulkRun Cancelled(IReadOnlyList<MonitorBulkOutcome> outcomes)
         => new(MonitorBulkOutcomeKind.Cancelled, outcomes);
+
+    /// <summary>A batch Whisparr stopped answering part way, keeping what it had already recorded.</summary>
+    public static MonitorBulkRun StoppedAnswering(IReadOnlyList<MonitorBulkOutcome> outcomes)
+        => new(MonitorBulkOutcomeKind.StoppedAnswering, outcomes);
 }
 
 /// <summary>Why a monitor could not be applied, or that it was.</summary>

@@ -33,7 +33,11 @@ internal sealed record EntityLinkAiming(
     Func<string, CancellationToken, Task<SceneOnInstance>> ReadHeld,
     Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
     Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadFile,
-    Func<MonitoredEntity, IJobProgress?, CancellationToken, Task> WaitForCatalogue);
+    Func<MonitoredEntity, IJobProgress?, CancellationToken, Task> WaitForCatalogue)
+{
+    // Read between the scenes of an entity's run, which stops once Whisparr stops answering.
+    internal UnansweredRequests Unanswered { get; init; } = new();
+}
 
 /// <summary>The reflect-owned job's id and the scene walk one entity's run goes through.</summary>
 public static class ReflectOwnedJob
@@ -177,6 +181,7 @@ public static class ReflectOwnedJob
                 }
 
                 anyScene = true;
+                aimed.Unanswered.ThrowIfStopped();
                 tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
                     .ConfigureAwait(false)).Run);
             }
@@ -184,6 +189,10 @@ public static class ReflectOwnedJob
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return tally.Total with { Outcome = ReflectOwnedRunOutcome.StoppedAnswering };
         }
 
         return anyFolder && !anyScene ? tally.Total with { NoIdentifiedScene = true } : tally.Total;
@@ -633,14 +642,14 @@ public static class ReflectOwnedJob
     {
         ArgumentNullException.ThrowIfNull(run);
 
-        return LineFor(run, run.Outcome == ReflectOwnedRunOutcome.Cancelled);
+        return LineFor(run);
     }
 
     // Read by the entity's own enqueued run and by a selection's linking step alike, so a selection
     // cannot report a run in different words from a click.
     // A run that reached the instance for nothing leads with why instead of its counts: two zeros
     // read as a clean pass over every folder.
-    internal static string LineFor(ReflectOwnedRun run, bool cancelled)
+    internal static string LineFor(ReflectOwnedRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -653,10 +662,15 @@ public static class ReflectOwnedJob
             && run.LinksWaiting == 0;
         if (didNothing && reasons.Length > 0)
         {
-            return cancelled ? reasons + " The job stopped." : reasons;
+            return run.Outcome switch
+            {
+                ReflectOwnedRunOutcome.Cancelled => reasons + " The job stopped.",
+                ReflectOwnedRunOutcome.StoppedAnswering => reasons + " Whisparr stopped answering.",
+                _ => reasons,
+            };
         }
 
-        var counts = CountsIn(run, cancelled);
+        var counts = CountsIn(run);
 
         return reasons.Length == 0 ? counts : counts + " " + reasons;
     }
@@ -668,7 +682,7 @@ public static class ReflectOwnedJob
     // The imported figure is always stated, because a run that reached the instance and did nothing
     // is itself a fact a reader acts on. Every other figure is left out where it is zero: a row of
     // zeros says nothing and buries the one figure that is not.
-    private static string CountsIn(ReflectOwnedRun run, bool cancelled)
+    private static string CountsIn(ReflectOwnedRun run)
     {
         var counts = Figured(
             string.Empty, run.EntitiesGivenAFolder, "folder created", "folders created");
@@ -682,7 +696,12 @@ public static class ReflectOwnedJob
         counts = Figured(
             counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
 
-        return counts + (cancelled ? ", then stopped." : ".");
+        return counts + run.Outcome switch
+        {
+            ReflectOwnedRunOutcome.Cancelled => ", then stopped.",
+            ReflectOwnedRunOutcome.StoppedAnswering => ", then Whisparr stopped answering.",
+            _ => ".",
+        };
     }
 
     // One figure for a name in place, whether this run made it or found it from an earlier one.

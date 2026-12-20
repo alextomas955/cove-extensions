@@ -296,6 +296,34 @@ public sealed class ReflectOwnedRouteTests
             host.Client.SceneStatuses.Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public async Task ARunWhoseWhisparrStopsAnsweringStopsReadingScenesAndFailsSayingWhy()
+    {
+        await using var host = await HeldHost();
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        for (var number = 0; number < 5; number++)
+        {
+            await SeedSceneAsync(
+                host,
+                studioId,
+                string.Create(CultureInfo.InvariantCulture, $"00000000-0000-4000-8000-{number:D12}"));
+        }
+
+        await host.ShareTheLibraryMountAsync();
+        Assert.NotNull((await host.ReflectOwnedViewAsync("studio", studioId)).JobId);
+        var progress = new RecordingJobProgress();
+        var failure = await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
+                + "this again.",
+            failure.Message);
+        Assert.Equal(3, host.Client.SceneStatuses.Count);
+        Assert.EndsWith(", then Whisparr stopped answering.", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
     // The library root is one the instance cannot list, so the folder built under it has no path
     // the instance can be told.
     [Fact]

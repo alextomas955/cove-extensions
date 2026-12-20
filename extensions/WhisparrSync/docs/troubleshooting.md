@@ -50,6 +50,21 @@ words:
 When a **Try again** finds Whisparr still not running, Cove keeps that result for 10 seconds, and
 every read in that time is answered from it. Start Whisparr, wait 10 seconds, then try again.
 
+### A job ends with Whisparr stopped answering
+
+Whisparr stopped answering while a job was running, for example because it restarted. After three
+requests in a row get no answer, the job sends Whisparr nothing more. It ends as failed, with the
+reason _Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this
+again._ Its result in **Settings → Operations → Jobs** says what it did before that, such as _120
+scenes added, 3 failed, then Whisparr stopped answering._ The scenes it did not reach are not
+counted.
+
+Start Whisparr, then run the job again. A scene already in Whisparr is not added twice. A scene
+counted as failed got no answer, so Whisparr may have taken it anyway. The next run finds it there.
+
+This applies to **Sync library to Whisparr**, **Add my scenes**, **Link my files**, a selection's
+job, and **Monitor all listed** and **Unmonitor all listed**.
+
 ### A page says your Cove account needs the Videos view permission
 
 Your Cove role does not hold the **Videos** view permission (`videos.read`), which every Whisparr

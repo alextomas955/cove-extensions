@@ -39,6 +39,12 @@ public sealed partial class WhisparrSync
 
         ct.ThrowIfCancellationRequested();
 
+        // Failed rather than completed, so the run does not read as a sync that reached every scene.
+        if (run?.Outcome is SyncLibraryRunOutcome.StoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
+
         // A run that could offer no scene records no sync and takes no count.
         if (run is not null && target.Resolved is { Binding: var aimedAt })
         {
@@ -81,8 +87,12 @@ public sealed partial class WhisparrSync
                 source,
                 // The add's own refusal is what tells a scene the instance already holds from one it
                 // declines.
-                async (identity, placement, sceneCt) => SyncRegistration.Offered(
-                    await register(identity, placement, sceneCt).ConfigureAwait(false)),
+                async (identity, placement, sceneCt) =>
+                {
+                    reached.Unanswered.ThrowIfStopped();
+                    return SyncRegistration.Offered(
+                        await register(identity, placement, sceneCt).ConfigureAwait(false));
+                },
                 MonitorFor(alsoMonitor, reached),
                 Link: AimedAt(reached, services),
                 RootOrder: ranked.Order,
