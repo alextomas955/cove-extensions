@@ -31,7 +31,7 @@ public sealed partial class WhisparrSync
             CancellationToken runCt)
     {
         if (await ResolveTargetAsync(
-                services.GetRequiredService<WhisparrAccess>() with { CheckedAddress = checkedAddress },
+                WhisparrAccess.ForRun(services, checkedAddress),
                 runCt).ConfigureAwait(false) is not { } target)
         {
             return null;

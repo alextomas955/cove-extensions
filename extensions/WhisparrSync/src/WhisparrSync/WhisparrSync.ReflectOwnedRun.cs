@@ -127,7 +127,7 @@ public sealed partial class WhisparrSync
     private Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> LinkAimAt(
         string? checkedAddress)
         => async (services, ct) => await ResolveTargetAsync(
-                services.GetRequiredService<WhisparrAccess>() with { CheckedAddress = checkedAddress },
+                WhisparrAccess.ForRun(services, checkedAddress),
                 ct).ConfigureAwait(false) is { } target
             ? LinkAimingFor(target, services)
             : null;

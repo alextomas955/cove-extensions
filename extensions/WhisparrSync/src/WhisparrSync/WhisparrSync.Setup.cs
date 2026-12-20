@@ -31,6 +31,17 @@ public sealed partial class WhisparrSync
             .WithName("WhisparrSyncRunSetupCheck")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+
+        // The read tier, because the controls that ask Whisparr again sit on pages a reader opens.
+        // It replaces only a reading that found Whisparr unreachable, and each such reading once, so
+        // repeating it adds at most one check to each unreachable lifetime.
+        endpoints.MapPost(SetupReadAgainRoute,
+            (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
+             IServiceScopeFactory scopes, CancellationToken ct)
+                => ReadSetupAgainAsync(principal, hold, scopes, ct))
+            .WithName("WhisparrSyncReadSetupAgain")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
     }
 
     internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAsync(
@@ -49,6 +60,15 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
         => HasConfigurePermission(principal)
             ? TypedResults.Ok((await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View)
+            : new ForbiddenProblem();
+
+    internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(
+        ICurrentPrincipalAccessor principal,
+        SetupReadingHold hold,
+        IServiceScopeFactory scopes,
+        CancellationToken ct)
+        => HasReadPermission(principal)
+            ? TypedResults.Ok((await hold.ReadAgainAsync(scopes, ct).ConfigureAwait(false)).View)
             : new ForbiddenProblem();
 
     // A fresh reading rather than the held one. A linking run starts minutes after the request

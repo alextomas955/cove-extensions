@@ -147,6 +147,84 @@ public sealed class SetupReadingHoldTests : IDisposable
         Assert.Equal(2, _checks);
     }
 
+    // The instance coming back writes no setting, so only a request to read again replaces a
+    // reading that found it unreachable.
+    [Fact]
+    public async Task ReadingAgainReplacesAHeldReadingWhoseConnectionFailed()
+    {
+        _answering = Unreached;
+        var (hold, scopes) = Holding();
+        await hold.ReadAsync(scopes, TestCt);
+
+        _answering = Reading;
+        var again = await hold.ReadAgainAsync(scopes, TestCt);
+
+        Assert.Same(Reading, again.View);
+        Assert.False(hold.UnreachableAt(StoredAddress));
+        Assert.Equal(2, _checks);
+    }
+
+    // The read-again route is open to every reader, so repeating it must not send a check each time.
+    [Fact]
+    public async Task ReadingAgainServesTheReadingAnEarlierReadAgainTookUntilItExpires()
+    {
+        _answering = Unreached;
+        var (hold, scopes) = Holding();
+        await hold.ReadAsync(scopes, TestCt);
+
+        await hold.ReadAgainAsync(scopes, TestCt);
+        _clock.Advance(TimeSpan.FromSeconds(9));
+        await hold.ReadAgainAsync(scopes, TestCt);
+        Assert.Equal(2, _checks);
+        Assert.True(hold.UnreachableAt(StoredAddress));
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await hold.ReadAgainAsync(scopes, TestCt);
+        Assert.Equal(3, _checks);
+    }
+
+    [Fact]
+    public async Task WhileAReadAgainIsInFlightTheUnreachableReadingStaysHeldAndIsServedToTheNext()
+    {
+        _answering = Unreached;
+        var entered = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var (hold, scopes) = Holding(async () =>
+        {
+            if (_checks == 2)
+            {
+                entered.SetResult();
+                await release.Task;
+            }
+        });
+        await hold.ReadAsync(scopes, TestCt);
+
+        _answering = Reading;
+        var inFlight = hold.ReadAgainAsync(scopes, TestCt);
+        await entered.Task;
+
+        Assert.True(hold.UnreachableAt(StoredAddress));
+        var second = await hold.ReadAgainAsync(scopes, TestCt);
+        Assert.Same(Unreached, second.View);
+        Assert.Equal(2, _checks);
+
+        release.SetResult();
+        Assert.Same(Reading, (await inFlight).View);
+        Assert.False(hold.UnreachableAt(StoredAddress));
+    }
+
+    // Only a saved setting changes a reading the instance answered, and every save drops it.
+    [Fact]
+    public async Task ReadingAgainServesAHeldReadingTheInstanceAnswered()
+    {
+        var (hold, scopes) = Holding();
+        await hold.ReadAsync(scopes, TestCt);
+
+        await hold.ReadAgainAsync(scopes, TestCt);
+
+        Assert.Equal(1, _checks);
+    }
+
     // The reading in flight may describe the settings from before the write that dropped it.
     [Fact]
     public async Task AReadingInFlightWhenTheHoldIsDroppedIsAnsweredButNotHeld()

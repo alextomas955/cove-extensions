@@ -47,6 +47,7 @@ public sealed class EndpointPermissionTests : IDisposable
         $"GET {Prefix}setup",
         $"GET {Prefix}whisparr-health",
         $"POST {Prefix}library/{{kind}}/status",
+        $"POST {Prefix}setup/read-again",
     ];
 
     [Fact]

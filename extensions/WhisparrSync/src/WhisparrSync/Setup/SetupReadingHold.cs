@@ -41,6 +41,32 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
     }
 
     /// <summary>
+    /// A fresh reading where the held one found the instance unreachable, otherwise as
+    /// <see cref="ReadAsync"/>.
+    /// </summary>
+    /// <remarks>
+    /// For a reader who has started the instance again: nothing else replaces that reading before it
+    /// expires, and while it is held every request reads the instance as not reached.
+    /// <para>
+    /// Any reader can call this, so it replaces a held reading at most once, and the reading it takes
+    /// is not replaced by another read again. The first caller claims the held reading, which stays
+    /// held while the new one is taken: a concurrent caller is answered from it, and every other read
+    /// still finds the instance unreachable rather than sending a request of its own.
+    /// </para>
+    /// </remarks>
+    public Task<SetupReading> ReadAgainAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    {
+        var held = Volatile.Read(ref _held);
+        var claimed = held is { ReadAgainSpent: false }
+            && IsLive(held)
+            && UnreachableIn(held.Reading.View)
+            && Interlocked.CompareExchange(ref _held, held with { ReadAgainSpent = true }, held) == held;
+        return claimed
+            ? ReadingAsync(scopes, fresh: true, ct, readAgainSpent: true)
+            : ReadAsync(scopes, ct);
+    }
+
+    /// <summary>
     /// Whether the held reading of <paramref name="address"/> says the instance was unreachable.
     /// </summary>
     /// <remarks>Takes no reading and sends nothing: false where no live reading of that address is held.</remarks>
@@ -65,7 +91,7 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
     }
 
     private Task<SetupReading> ReadingAsync(
-        IServiceScopeFactory scopes, bool fresh, CancellationToken ct)
+        IServiceScopeFactory scopes, bool fresh, CancellationToken ct, bool readAgainSpent = false)
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             if (!fresh && Volatile.Read(ref _held) is { } held && IsLive(held))
@@ -84,7 +110,7 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
             var reading = await check(services, ct).ConfigureAwait(false);
             if (generation == Volatile.Read(ref _generation))
             {
-                Volatile.Write(ref _held, new Held(reading, clock.GetUtcNow()));
+                Volatile.Write(ref _held, new Held(reading, clock.GetUtcNow(), readAgainSpent));
             }
 
             return reading;
@@ -101,5 +127,6 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
             && item.State is SetupCheckState.Failed
             && item.Reason is SetupFailureReason.Unreachable);
 
-    private sealed record Held(SetupReading Reading, DateTimeOffset At);
+    // ReadAgainSpent: a read again has replaced this reading, is replacing it, or took it.
+    private sealed record Held(SetupReading Reading, DateTimeOffset At, bool ReadAgainSpent);
 }

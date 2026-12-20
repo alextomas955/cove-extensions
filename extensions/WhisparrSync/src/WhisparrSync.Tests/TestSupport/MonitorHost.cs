@@ -103,6 +103,19 @@ internal sealed class MonitorHost : IAsyncDisposable
                 null),
         ]);
 
+    /// <summary>A setup reading whose connection check could not reach the instance.</summary>
+    public static SetupCheckView Unreachable { get; } = new(
+        false,
+        DateTimeOffset.UnixEpoch,
+        [
+            new SetupCheckItem(
+                SetupCheckKind.Connection,
+                SetupCheckState.Failed,
+                null,
+                SetupFailureReason.Unreachable,
+                null),
+        ]);
+
     // What every setup reading this host takes answers, so a route case asserts its own verbs rather
     // than the reads a real check would add. A case about the gate supplies a failing one, and a case
     // about a run's own re-check changes it after the route has answered.

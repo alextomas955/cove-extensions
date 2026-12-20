@@ -78,7 +78,7 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
     {
         var (context, _) = await ResolveMissingContextAsync(
-                services.GetRequiredService<WhisparrAccess>(),
+                WhisparrAccess.ForRun(services),
                 services.GetRequiredService<ProviderEndpointPort>(),
                 ct)
             .ConfigureAwait(false);

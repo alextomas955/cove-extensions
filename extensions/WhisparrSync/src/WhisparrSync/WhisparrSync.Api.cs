@@ -20,6 +20,7 @@ public sealed partial class WhisparrSync
 
     private string SetupRoute => RouteBase + "/setup";
     private string SetupCheckRoute => RouteBase + "/setup/check";
+    private string SetupReadAgainRoute => RouteBase + "/setup/read-again";
     private string HealthRoute => RouteBase + "/whisparr-health";
     private string ActivityRoute => RouteBase + "/activity";
     private string MonitorRoute => RouteBase + "/entity/{kind}/{coveId}/monitor";

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
@@ -24,20 +25,38 @@ internal sealed record WhisparrAccess(
     SetupReadingHold Setup,
     ILogger Log)
 {
+    /// <summary>The access a background run resolves through.</summary>
+    /// <remarks>
+    /// Its <see cref="SourceAsync"/> reads the source even while the held setup reading says the
+    /// instance is unreachable. A run can start seconds after a page took that reading, with the
+    /// instance answering again, and a run that took the reading's word would end as failed having
+    /// sent nothing. <paramref name="checkedAddress"/> is the address the run's own setup checks
+    /// passed for, or null where it took none.
+    /// </remarks>
+    public static WhisparrAccess ForRun(IServiceProvider services, string? checkedAddress = null)
+        => services.GetRequiredService<WhisparrAccess>() with
+        {
+            CheckedAddress = checkedAddress,
+            ServesARun = true,
+        };
+
     /// <summary>The metadata source the instance at <paramref name="binding"/> reads.</summary>
     /// <remarks>
-    /// Answers as not reached, and sends nothing, while the held setup reading says the instance at
-    /// that address is unreachable. Every open page asks on load, and each request to an instance
-    /// that is down waits out the transport bound and logs a warning.
+    /// For a request, answers as not reached, and sends nothing, while the held setup reading says
+    /// the instance at that address is unreachable. Every open page asks on load, and each request to
+    /// an instance that is down waits out the transport bound and logs a warning. An access made by
+    /// <see cref="ForRun"/> reads the source whatever the held reading says.
     /// </remarks>
     public Task<MetadataSourceReading> SourceAsync(WhisparrBinding binding, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(binding);
 
-        return Setup.UnreachableAt(binding.BaseAddress.ToString())
+        return !ServesARun && Setup.UnreachableAt(binding.BaseAddress.ToString())
             ? Task.FromResult(new MetadataSourceReading(null, Answered: false))
             : Sources.ReadAsync(Instances, binding, ct);
     }
+
+    private bool ServesARun { get; init; }
 
     /// <summary>The address the setup checks passed for, or null where none were taken.</summary>
     /// <remarks>
