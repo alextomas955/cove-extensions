@@ -53,10 +53,12 @@ every read in that time is answered from it. Start Whisparr, wait 10 seconds, th
 ### A job ends with Whisparr stopped answering
 
 Whisparr stopped answering while a job was running, for example because it restarted. After three
-requests in a row get no answer, the job sends Whisparr nothing more. It ends as failed, with the
-reason _Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this
-again._ Its result in **Settings → Operations → Jobs** says what it did before that, such as _120
-scenes added, 3 failed, then Whisparr stopped answering._ The scenes it did not reach are not
+requests in a row get no answer, the job sends Whisparr nothing more. **Sync library to Whisparr**
+first asks Whisparr whether it already holds each scene. It does not count that request. If that
+request gets no answer, the job sends the add, and it counts the add. The job ends as failed, with
+the reason _Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run
+this again._ Its result in **Settings → Operations → Jobs** says what it did before that, such as
+_120 scenes added, 3 failed, then Whisparr stopped answering._ The scenes it did not reach are not
 counted.
 
 Start Whisparr, then run the job again. A scene already in Whisparr is not added twice. A scene
