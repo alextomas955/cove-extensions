@@ -14,8 +14,6 @@ import {
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
   RUN_STARTED,
-  SCENE_FILE_NOT_IN_WHISPARR_MONITORED,
-  SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED,
   SCENE_IS_ALREADY_IN_WHISPARR,
   SCENE_IS_ON_THE_EXCLUSION_LIST,
   SCENE_NEEDS_AN_ENTRY,
@@ -407,8 +405,14 @@ describe("the Link my file control", () => {
   });
 
   it.each([
-    ["monitored", SCENE_FILE_NOT_IN_WHISPARR_MONITORED],
-    ["unmonitored", SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED],
+    [
+      "monitored",
+      "Whisparr has no file for this scene, but Cove has one. Whisparr downloads the scene when your indexers offer it. Select Link my file to stop this.",
+    ],
+    [
+      "unmonitored",
+      "Whisparr has no file for this scene, but Cove has one. Select Link my file to give Whisparr the file.",
+    ],
   ] as const)("warns of the file on a %s scene in that state's words", (state, sentence) => {
     expect(deriveFileLink(linking({ view: input(state, {}, true).view })).warning).toBe(sentence);
   });

@@ -76,6 +76,9 @@ On an unmonitored scene it reads:
 > Whisparr has no file for this scene, but Cove has one. Select Link my file to give Whisparr the
 > file.
 
+When **Link my file** is unavailable, the warning leaves out the sentence that names it. The
+control gives the reason, for example that your Cove account cannot change Whisparr.
+
 This happens to a file you add to Cove after the last run that linked its scenes. To link new files
 by themselves from now on, turn on
 [Link new files after each Cove scan](./linking#link-new-files-after-each-cove-scan).
