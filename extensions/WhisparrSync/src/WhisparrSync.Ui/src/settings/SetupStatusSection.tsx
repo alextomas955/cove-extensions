@@ -47,6 +47,7 @@ import {
   CONNECT_SAVE_FAILED,
   connectedInstanceSentence,
   lastReachableSentence,
+  setupCheckedSentence,
   LESS_PRIVATE_FORM_NOTE,
   SETUP_CONNECT,
   SETUP_CONNECTING,
@@ -146,6 +147,7 @@ function CheckedSetup({
     return item === undefined ? null : reasonOf(item, true);
   };
   const ready = view?.ready === true;
+  const checkedAt = view === null ? null : describeInstant(view.checkedAtUtc, now);
   // The connection and webhook steps each test through their own control. Check again is offered
   // where nothing else runs the checks: on the ready card, in the checks step, and where no
   // reading arrived to show a step at all.
@@ -193,6 +195,9 @@ function CheckedSetup({
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <RegistrationStatus registration={registration} now={now} />
                 </div>
+                {checkedAt === null ? null : (
+                  <p className={HELPER_CLASS}>{setupCheckedSentence(checkedAt)}</p>
+                )}
               </div>
               <ReadyChecks items={items} reasonOf={reasonOf} health={<WhisparrHealthSection />} />
             </>

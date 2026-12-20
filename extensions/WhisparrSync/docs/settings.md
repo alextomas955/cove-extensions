@@ -33,7 +33,10 @@ stored key.
 
 When every check passes, or only warns, the steps go away and the section is titled **Whisparr Sync
 is set up**, with **Check again** at the right of the title. The line below names the Whisparr
-version and address. Under it, the section says what the import webhook last did. A check marked
+version and address. Under it, the section says what the import webhook last did, then when the
+checks last ran, such as _Last checked: 12 min ago._ The section does not run them again on its own,
+so a Whisparr that stopped since then still reads as set up until you select **Check again**.
+**Sync library to Whisparr** checks the setup again before it sends anything. A check marked
 **Warning** names a setting you may want to change, and blocks nothing. The checks that passed are
 behind the line that counts them, such as **8 checks passed**. Select that line to list them.
 

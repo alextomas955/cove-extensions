@@ -499,6 +499,16 @@ export function lastReachableSentence(when: string): string {
   return `Last successful connection test: ${when}.`;
 }
 
+/**
+ * When the setup checks on screen last ran. The page does not run them again on its own, so a
+ * Whisparr that stopped since still reads as set up until they do.
+ *
+ * @param when how long ago the checks ran, as the page words an age
+ */
+export function setupCheckedSentence(when: string): string {
+  return `Last checked: ${when}.`;
+}
+
 /** The first setup step. */
 export const SETUP_STEP_CONNECT = "Connect to Whisparr";
 
