@@ -11,6 +11,7 @@ function bar(overrides: {
   dirty?: boolean;
   saving?: boolean;
   canSave?: boolean;
+  canDiscard?: boolean;
   outcome?: SaveOutcome;
   onSave?: () => void;
   onDiscard?: () => void;
@@ -19,6 +20,7 @@ function bar(overrides: {
     dirty: overrides.dirty ?? true,
     saving: overrides.saving ?? false,
     canSave: overrides.canSave ?? true,
+    canDiscard: overrides.canDiscard,
     onSave: overrides.onSave ?? (() => undefined),
     onDiscard: overrides.onDiscard ?? (() => undefined),
     summary: SUMMARY,
@@ -76,6 +78,15 @@ test("a save in flight announces itself busy and neither control can be pressed"
 
   await press(buttons[1]);
   expect(saves).toBe(0);
+});
+
+// A page can offer a save with no edit behind it, such as defaults standing in for stored settings
+// it could not read. Nothing on the page can be taken back, so only Save is offered.
+test("a page with nothing to take back offers Save alone", async () => {
+  const host = await render(bar({ canDiscard: false }));
+
+  const names = [...host.querySelectorAll("button")].map((button) => button.textContent);
+  expect(names).toEqual(["Save changes"]);
 });
 
 test("a save that cannot be made leaves the discard control usable", async () => {

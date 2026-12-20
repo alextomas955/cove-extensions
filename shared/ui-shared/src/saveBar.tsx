@@ -1,6 +1,8 @@
 /**
- * The settings save bar: fixed to the bottom of the page, shown only while something is unsaved or
- * the last save is still being reported.
+ * The settings save bar: held to the bottom of the viewport, shown only while something is unsaved
+ * or the last save is still being reported. It is sticky rather than fixed, so at full scroll it
+ * sits below the page's last content instead of over it, however tall a narrow screen makes it. It
+ * goes last in the page's root element, which is the block it sticks within.
  *
  * The bar states what a page holds and what the last save did; the page supplies both. Each state
  * carries its own sentence beside the dot, so nothing here is signalled by colour alone.
@@ -21,6 +23,11 @@ export interface SaveBarProps {
   dirty: boolean;
   saving: boolean;
   canSave: boolean;
+  /**
+   * False when the page offers a save with nothing to take back, such as defaults standing in for
+   * stored settings it could not read. The bar then offers Save alone.
+   */
+  canDiscard?: boolean;
   onSave: () => void;
   onDiscard: () => void;
   saveLabel?: string;
@@ -33,6 +40,7 @@ export function SaveBar({
   dirty,
   saving,
   canSave,
+  canDiscard = true,
   onSave,
   onDiscard,
   saveLabel = "Save changes",
@@ -47,7 +55,7 @@ export function SaveBar({
   const landed = !dirty && outcome.kind === "saved" ? outcome.message : null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 py-4">
+    <div className="pointer-events-none sticky bottom-0 z-50 flex justify-center py-4">
       {/* py-3.5 is host-absent (Cove's own UI never uses it, so its prebuilt bundle omits it);
           inline the 0.875rem padding instead of shipping CSS. */}
       <div
@@ -80,9 +88,11 @@ export function SaveBar({
         </div>
         {landed !== null ? null : (
           <div className="ml-auto flex shrink-0 items-center gap-3">
-            <Button variant="ghost" onClick={onDiscard} disabled={saving}>
-              Discard
-            </Button>
+            {canDiscard ? (
+              <Button variant="ghost" onClick={onDiscard} disabled={saving}>
+                Discard
+              </Button>
+            ) : null}
             <Button onClick={onSave} disabled={!canSave || saving}>
               {saving ? <Spinner /> : null}
               {saveLabel}
