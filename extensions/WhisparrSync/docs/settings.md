@@ -277,7 +277,7 @@ Behind a reverse proxy, the URL is built from the scheme and host the proxy forw
 `X-Forwarded-Proto` and `X-Forwarded-Host` headers, when it sends them.
 
 Correct the URL when Whisparr reaches Cove somewhere other than you do - a different host name
-inside a container network, or Cove behind a reverse proxy on a subpath. Leave the path as it is.
+inside a container network, or a reverse proxy in front of Cove. Leave the path as it is.
 Your correction is stored when Whisparr accepts the registration, so it survives a page refresh. A URL
 Whisparr refuses is not stored: it stays in the field for you to correct, and the closed row goes on
 showing the URL Whisparr still holds.
