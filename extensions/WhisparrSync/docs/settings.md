@@ -306,7 +306,8 @@ The status line is in the [setup check](#setup-check). It shows what Cove last f
 **Register in Whisparr**, when you test the saved connection, and each time the setup checks run.
 
 When Whisparr refuses a registration, the page says _Whisparr refused the webhook. Check the
-webhook URL._ followed by what Whisparr answered. See
+webhook URL._ followed by what Whisparr answered. The sentence stays until you edit the URL or
+register again. See
 [Whisparr refuses the registration](./troubleshooting#whisparr-refuses-the-registration).
 
 A delivery that lands in one of the folders Cove keeps for Whisparr is given a place in your own

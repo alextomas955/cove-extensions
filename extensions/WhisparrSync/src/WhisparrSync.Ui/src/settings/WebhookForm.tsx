@@ -53,8 +53,7 @@ export function WebhookForm({
   /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
   whisparrBase: string;
 }>) {
-  const { view, address, registering, registerFailed } = registration;
-  const refusal = view?.refusal ?? null;
+  const { view, address, registering, registerFailed, refusal } = registration;
   const local = callbackAddressIsLocal(address);
   // Opened by the reader, by a local address or by Whisparr's refusal, which is fixed in the
   // address. Kept open once opened, so an edit that makes the address no longer local does not fold
