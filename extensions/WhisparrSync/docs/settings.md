@@ -345,7 +345,9 @@ both choices, such as _Keep both files. New files are not linked after a scan._
 
 #### When Whisparr replaces a file
 
-What happens to the scene Cove already holds when Whisparr delivers a better file for it.
+What happens to the scene Cove already holds when Whisparr delivers a new file for it. This applies
+to every new file Whisparr delivers for the scene, not only to a better file. For example, it also
+applies when Whisparr imports the scene again after you deleted its file in Whisparr.
 
 - **Keep both files**, the default: the scene holds both files. Cove plays the file it played
   before. To play the new file, open the scene's **File Info** tab and select **Set as primary** on
