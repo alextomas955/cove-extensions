@@ -177,7 +177,7 @@ public sealed partial class WhisparrSync
                 .AddDashboardWidget(
                     new UIDashboardWidgetContribution(
                         Id: "whisparr-status",
-                        Label: "Whisparr",
+                        Label: "Whisparr Sync",
                         ExtensionId: Id,
                         ComponentName: "WhisparrDashboardWidget",
                         Description: "Whether Whisparr is connected, its queue, and the last import.",

@@ -50,7 +50,7 @@ public sealed class ManifestSurfaceTests
     // it does not declare as unavailable.
     private static readonly string[] Widgets =
     [
-        "whisparr-status|Whisparr|WhisparrDashboardWidget|Flow|Flow|videos.read|one per dashboard",
+        "whisparr-status|Whisparr Sync|WhisparrDashboardWidget|Flow|Flow|videos.read|one per dashboard",
     ];
 
     // Equality rather than containment, so a second registration is reported as well as an absent
