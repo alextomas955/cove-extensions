@@ -48,6 +48,11 @@ that opens that page in a new tab.
 If Cove cannot check the setup at all, the section says _Cove could not check the Whisparr Sync
 setup. Select Check again._ and shows **Check again** at the right of the title.
 
+If your Cove account lacks the Videos view permission, the section says _Your Cove account cannot
+read the Whisparr Sync setup. It needs the Videos view permission._ It shows no **Check again**,
+because each read needs that permission. Every action that changes Whisparr gives the same reason.
+Ask an administrator to add the permission to your role.
+
 **Until setup is finished, every action that changes Whisparr is unavailable.** This includes
 monitoring, **Link my files**, **Search all monitored**, **Add my scenes**, the scene tab and
 Missing tab controls, the selection bar rows and **Sync library to Whisparr**. Each one names a

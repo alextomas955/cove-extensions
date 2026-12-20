@@ -128,9 +128,7 @@ function Connected({
   const folders = useFolderAgreement();
   const sync = useSyncLibrary();
   const setup = useSetupCheck();
-  // Check again needs only the permission this page's own settings read already passed, so a
-  // refused setup read is answered by Check again and is stated as any other failed read.
-  const setupRead = { view: setup.view, failed: setup.read.failed, refused: false };
+  const setupRead = { view: setup.view, failed: setup.read.failed, refused: setup.refused };
   const connectionReason = connectionBlockReason(setupRead);
   const checks = setup.view?.items ?? [];
   const unsaved = unsavedFields(settings, form.draft);

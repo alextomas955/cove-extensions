@@ -54,6 +54,7 @@ const STEP_ORDER: readonly SetupCheckKind[] = ["connection", "callback"];
  * the import webhook is one: it is how the webhook check comes to pass.
  */
 export function connectionBlockReason(read: SetupRead): string | null {
+  if (read.refused) return SETUP_NEEDS_VIDEOS_VIEW;
   if (read.failed) return SETUP_COULD_NOT_BE_READ;
   if (read.view === null) return SETUP_IS_BEING_CHECKED;
   const connectionFailed = read.view.items.some(

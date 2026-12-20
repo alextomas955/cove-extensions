@@ -444,6 +444,21 @@ test("settings that could not be read draw no form over them, and Try again read
   expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeDefined();
 });
 
+test("a setup read Cove refused for want of a permission names it, and offers no Check again", async () => {
+  onRoute("GET", "setup", () => jsonResponse({ code: "FORBIDDEN", missing: ["videos.read"] }, 403));
+  render(withQueryClient(<WhisparrSyncPage />));
+  const setupCard = await screen.findByRole("region", { name: "Set up Whisparr Sync" });
+  const sentence =
+    "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.";
+
+  expect((await within(setupCard).findByRole("alert")).textContent).toBe(sentence);
+  expect(within(setupCard).queryByRole("button", { name: "Check again" })).toBeNull();
+  expect(screen.getByRole("button", { name: `Count what would sync. ${sentence}` })).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: `Sync library to Whisparr. ${sentence}` }),
+  ).toBeDefined();
+});
+
 test("a missing webhook is registered from the step that asks for it", async () => {
   answerSetup(
     setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
