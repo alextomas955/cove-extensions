@@ -400,8 +400,8 @@ from the page.
 | Metadata provider endpoints | The address of StashDB and of ThePornDB in Cove, where it is not the standard one. | Blank - each provider's standard address | Yes, by the import path     |
 | Default monitor scope       | The scope used when a caller does not ask for one. Both scopes are non-grabbing.   | Future Scenes                            | Yes, by both monitor routes |
 
-**Callback host** you never type directly: it is written for you from the webhook URL you edit,
-which is what makes that edit survive a refresh.
+**Callback host** you never type directly: it is written for you from the webhook URL when Whisparr
+accepts a registration, which is what makes that URL survive a refresh.
 
 **Metadata provider endpoints** tells Cove where to find the metadata source Whisparr uses.
 Leave it blank unless Cove reaches that source at a non-standard address.

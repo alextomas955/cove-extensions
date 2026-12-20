@@ -170,7 +170,7 @@ Select it to open the scene's own page in Whisparr, in a new tab. Its name is _O
 Whisparr_. It uses the **Whisparr web address** from the [settings](./settings#connection).
 
 This works on both sources. Each one shows its scenes only to a reader signed in to it, so if you
-open a link without an account there, and you land on that site's sign-in page instead of the scene.
+open a link without an account there, you land on that site's sign-in page instead of the scene.
 
 A card for a scene that has no cover in Whisparr takes one from the metadata source. This works
 where Whisparr uses ThePornDB. Where it uses StashDB, the card keeps the placeholder tile. A scene

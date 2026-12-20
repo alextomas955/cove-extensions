@@ -98,7 +98,7 @@ For every setting on the tab, see the [Settings reference](./whisparr-sync/setti
   the only hosts it reaches.
 - **Your Whisparr API key stays on the server.** Cove holds it in a table this extension owns and
   never sends it to your browser. Once stored, the settings page shows **Key stored** and nothing
-  more. To change it, type a new one. To remove it, select **Clear stored key**.
+  more. To change it, type a new one. To remove it, select **Clear stored key**, then **Save changes**.
 - **One endpoint answers an anonymous caller, and only one.** The import webhook at
   `/api/extensions/com.alextomas955.whisparrsync/callback` has to answer Whisparr, which is another
   application rather than a Cove user, so it is not behind a Cove permission. It is authenticated
