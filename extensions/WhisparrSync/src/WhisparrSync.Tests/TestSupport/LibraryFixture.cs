@@ -93,6 +93,16 @@ internal sealed class LibraryFixture : IAsyncDisposable
         => (await _db.Set<Video>().AsNoTracking().FirstAsync(video => video.Id == videoId, Ct))
             .FileCount;
 
+    // The path of the file the host plays and streams for the item, or null where it names none.
+    public async Task<string?> PrimaryFilePathOfAsync(int videoId)
+    {
+        var primary = (await _db.Set<Video>().AsNoTracking().FirstAsync(video => video.Id == videoId, Ct))
+            .PrimaryFileId;
+        return primary is null
+            ? null
+            : (await _db.Set<VideoFile>().AsNoTracking().FirstAsync(file => file.Id == primary, Ct)).Path;
+    }
+
     public async Task<List<(string Path, int? VideoId)>> FilesAsync()
         => [.. (await _db.Set<VideoFile>().AsNoTracking().ToListAsync(Ct))
             .Select(file => (file.Path, file.VideoId))

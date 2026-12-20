@@ -54,6 +54,21 @@ public sealed class CoveLibraryPortTests
         Assert.Null(await library.Port.HeldFileAtAsync("/data/unknown.mp4", Ct));
     }
 
+    // The host streams an item's primary file. Left on the detached file, the video page has no
+    // file to play and the stream route answers 404.
+    [Fact]
+    public async Task ADetachOfThePrimaryFileMakesTheKeptFileThePrimary()
+    {
+        await using var library = await LibraryFixture.CreateAsync();
+        var videoId = await library.SeedVideoWithFileAsync("/data/first.mp4");
+        await library.AttachFileAsync(videoId, "/data/second.mp4");
+        Assert.Equal("/data/first.mp4", await library.PrimaryFilePathOfAsync(videoId));
+
+        await library.Port.DetachSupersededFilesAsync(videoId, "/data/second.mp4", Ct);
+
+        Assert.Equal("/data/second.mp4", await library.PrimaryFilePathOfAsync(videoId));
+    }
+
     [Fact]
     public async Task ADetachOverAnItemHoldingOnlyTheKeptFileChangesNothing()
     {

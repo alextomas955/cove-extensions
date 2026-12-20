@@ -72,6 +72,20 @@ internal sealed class CoveLibraryPort(
             file.VideoId = null;
         }
 
+        // The host plays and streams the item's primary file and never moves it off a detached one,
+        // so a primary left on a superseded file leaves the item with nothing to play.
+        var video = await db.Set<Video>()
+            .FirstOrDefaultAsync(item => item.Id == videoId, ct)
+            .ConfigureAwait(false);
+        if (video is not null && superseded.Any(file => file.Id == video.PrimaryFileId))
+        {
+            video.PrimaryFileId = await db.Set<VideoFile>()
+                .Where(file => file.VideoId == videoId && file.Path == keptPath)
+                .Select(file => (int?)file.Id)
+                .FirstOrDefaultAsync(ct)
+                .ConfigureAwait(false);
+        }
+
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return superseded.Count;
     }
