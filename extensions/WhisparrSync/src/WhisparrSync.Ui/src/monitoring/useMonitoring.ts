@@ -27,7 +27,12 @@ import {
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
-import { isSetupRefusal, useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
+import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
+import {
+  isSetupRefusal,
+  useRereadSetupOnRefusal,
+  useSetupReadAgain,
+} from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type {
   EntityRun,
@@ -38,6 +43,8 @@ import type {
 
 export interface Monitoring {
   readonly read: AsyncRead;
+  /** The last read failed because Cove refused the caller, which a new read would meet again. */
+  readonly readRefused: boolean;
   /** Null before any read has answered. */
   readonly view: EntityMonitoringView | null;
   /** An action is in flight, so the control is not pressable again. */
@@ -71,6 +78,8 @@ export interface Monitoring {
    * @param body what that route is sent. Only monitor and scope read one.
    */
   readonly act: (verb: MonitorActionRoute, body: MonitorEntityRequest) => void;
+  /** Reads the entity and the setup again, after a read that did not reach Whisparr. */
+  readonly readAgain: () => void;
 }
 
 const MONITOR_ACTIONS = {
@@ -116,6 +125,7 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const query = useQuery({
     ...whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }),
     refetchInterval: reconnectPoll,
+    retry: retryUnlessRefused,
   });
   const rereadSetup = useRereadSetupOnRefusal();
 
@@ -182,8 +192,11 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     });
   }, [runEnded, queryClient, kind, coveId]);
 
+  const setupAgain = useSetupReadAgain();
+
   return {
-    read: asyncReadOf(query),
+    read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
+    readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     acting: own && mutation.isPending,
     // A setup refusal is stated by the setup reading it brings in, not as a failure to try again.
@@ -193,6 +206,9 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     run,
     act: (verb, body) => {
       mutation.mutate({ entity: { kind, coveId }, verb, body });
+    },
+    readAgain: () => {
+      setupAgain.readAgain(() => void query.refetch());
     },
   };
 }

@@ -97,13 +97,15 @@ again, select the button twice: once to hide the badges, once to show them.
 **The whole page could not be read.** No card claims anything. The reason is stated once, on the
 button and in the count row above the cards, in place of the figures:
 
-| The page says                                                                   | What happened                                                                          |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync. | No connection is configured. The path in the row is a link to the settings tab.        |
-| Cove could not reach Whisparr. Check that Whisparr is running.                  | Cove asked Whisparr and no answer came back.                                           |
-| Cove could not read the Whisparr status. Reload the page.                       | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
+| The page says                                                                       | What happened                                                                          |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.     | No connection is configured. The path in the row is a link to the settings tab.        |
+| Cove could not reach Whisparr. Check that Whisparr is running.                      | Cove asked Whisparr and no answer came back.                                           |
+| Cove could not read the Whisparr status.                                            | The request to Cove itself did not answer, so whether Whisparr was asked is not known. |
+| Your Cove account cannot read Whisparr status. It needs the Videos view permission. | Cove refused the read. See [Permissions](#permissions).                                |
 
-The button still works in every case. Hide the badges and show them again to ask again.
+After the second and the third, the count row offers **Try again**. It reads the setup and the cards
+again. After the fourth it offers nothing, because reading again needs the same permission.
 
 ## What turning the badges on costs
 
@@ -141,4 +143,6 @@ no **Downloaded** mark or figure, because a file belongs to one scene.
 ## Permissions
 
 Reading a card's status needs Cove's **Videos** view permission (`videos.read`). No part of this
-surface needs permission to configure extensions, because no part of it writes anything.
+surface needs permission to configure extensions, because no part of it writes anything. Without
+the Videos view permission, the count row says _Your Cove account cannot read Whisparr status. It
+needs the Videos view permission._ Ask an administrator to add it to your role.

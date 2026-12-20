@@ -95,10 +95,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
   const now = useNow();
 
   return (
-    // The bar is fixed to the viewport and covers the foot of the page, and the host's padding
-    // scale stops short of its height. The gutter is always present: one that appeared with the
-    // bar would move the page under the pointer at the first edit.
-    <div className="space-y-4" style={{ paddingBottom: BAR_GUTTER }}>
+    <div className="space-y-4">
       {isFirstRun(settings) ? (
         <>
           <SetupStatusSection
@@ -131,7 +128,9 @@ function Connected({
   const folders = useFolderAgreement();
   const sync = useSyncLibrary();
   const setup = useSetupCheck();
-  const setupRead = { view: setup.view, failed: setup.read.failed };
+  // Check again needs only the permission this page's own settings read already passed, so a
+  // refused setup read is answered by Check again and is stated as any other failed read.
+  const setupRead = { view: setup.view, failed: setup.read.failed, refused: false };
   const connectionReason = connectionBlockReason(setupRead);
   const checks = setup.view?.items ?? [];
   const unsaved = unsavedFields(settings, form.draft);
@@ -276,9 +275,6 @@ function Banner({ now, settings }: Readonly<{ now: number; settings: WhisparrSyn
     />
   );
 }
-
-// The bar, including the wrapper that holds it off the foot of the viewport.
-const BAR_GUTTER = "96px";
 
 function saveOutcome(save: SaveState): SaveOutcome {
   if (save.status === "failed") {

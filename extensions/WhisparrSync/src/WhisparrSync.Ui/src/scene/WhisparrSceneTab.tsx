@@ -30,6 +30,7 @@ import {
   SCENE_FILE_NOT_IN_WHISPARR,
   SCENE_LINK_MY_FILE,
   SCENE_PROFILE_NOT_READ,
+  STATUS_NEEDS_VIDEOS_VIEW,
   statusNotRead,
   TRY_AGAIN,
   WAITING_FOR_WHISPARR,
@@ -44,7 +45,9 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const view = scene.view;
   const chip: WhisparrEntityState | null =
     view?.state ?? (region.status === "reading" ? null : "statusUnknown");
-  const couldNotBeRead = (
+  const couldNotBeRead = scene.readRefused ? (
+    <RefusalNotice reason={STATUS_NEEDS_VIDEOS_VIEW} />
+  ) : (
     <>
       <RefusalNotice reason={statusNotRead("scene")} />
       <TryAgain onClick={scene.retry} />
@@ -105,8 +108,15 @@ function SceneSurface({
   stale: boolean;
   setupReason: string | null;
 }>) {
-  const tryAgain = stale || answersAgain(view) ? <TryAgain onClick={scene.retry} /> : null;
-  const staleNotice = stale ? <RefusalNotice reason={READ_IS_STALE} /> : null;
+  // Reading again needs the same permission the refused read needed.
+  const refused = stale && scene.readRefused;
+  const tryAgain =
+    !refused && (stale || answersAgain(view)) ? <TryAgain onClick={scene.retry} /> : null;
+  const staleNotice = stale ? (
+    <RefusalNotice
+      reason={refused ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}` : READ_IS_STALE}
+    />
+  ) : null;
 
   const refusedRead = sceneReadRefusal(view.refusal, view.source);
   if (refusedRead.sentence !== null) {

@@ -8,13 +8,17 @@
 import type { ReactNode } from "react";
 import { LABEL_CLASS, Spinner, StatusPill } from "@cove-extensions/ui-shared";
 
+import { useSetupReadAgain } from "../common/lib/useSetupReadiness";
 import {
   CHECKING_WHISPARR,
   LIBRARY_COUNTS_ARE_FOR_THIS_PAGE,
   NO_PLACE_FOR_A_CARD_STATUS_HERE,
   notLinkedReason,
   STILL_COUNTING,
+  TRY_AGAIN,
+  WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
+import { DisabledControl } from "../common/ui/DisabledControl";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
@@ -27,7 +31,12 @@ import {
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import type { LibraryCardKind, WhisparrEntityState } from "../wire";
 import { ReasonedMark } from "./CardStatusBadge";
-import { cardsHaveNoSlot, PAGE_REFUSAL_SENTENCES } from "./libraryTallyLogic";
+import { rereadCardStatusPage } from "./cardStatusStore";
+import {
+  cardsHaveNoSlot,
+  PAGE_REFUSAL_READS_AGAIN,
+  PAGE_REFUSAL_SENTENCES,
+} from "./libraryTallyLogic";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useLibraryTally } from "./useLibraryTally";
 import { useRegistrationsSettled } from "./WhisparrLibraryToggle";
@@ -77,6 +86,7 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
   const on = useLibraryStatusOn();
   const { tally, registered, answered, source, refusal } = useLibraryTally(kind, on);
   const settled = useRegistrationsSettled(on);
+  const setupAgain = useSetupReadAgain();
 
   if (!on) {
     return null;
@@ -126,7 +136,25 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
       body = <span className={SENTENCE_CLASS}>{NO_PLACE_FOR_A_CARD_STATUS_HERE}</span>;
     }
   } else if (refused) {
-    body = <RefusalNotice reason={refusalSentence} />;
+    // The server holds a setup reading that found Whisparr unreachable for some seconds and answers
+    // every card read from it, so the setup is read again before the cards are.
+    body = (
+      <>
+        <RefusalNotice reason={refusalSentence} />
+        {PAGE_REFUSAL_READS_AGAIN[refusal] ? (
+          <DisabledControl
+            name={TRY_AGAIN}
+            reason={setupAgain.pending ? WAITING_FOR_WHISPARR : null}
+            onClick={() => {
+              setupAgain.readAgain(() => {
+                rereadCardStatusPage(kind);
+              });
+            }}
+            variant="ghost"
+          />
+        ) : null}
+      </>
+    );
   } else if (answered === 0) {
     body = (
       <span className={SENTENCE_CLASS}>

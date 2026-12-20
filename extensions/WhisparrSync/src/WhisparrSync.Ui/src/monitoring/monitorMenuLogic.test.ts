@@ -299,11 +299,24 @@ describe("one refusal, one sentence", () => {
       "callerMayNotReachThisEntity",
       "noIdentityInThisNamespace",
       "severalIdentitiesInThisNamespace",
-      "didNotReachWhisparr",
     ] as const satisfies readonly MonitorRefusalKind[]) {
       const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null);
-      expect(menu, kind).toEqual({ reason: EXPECTED_READ_NOTICE[kind], items: [] });
+      expect(menu, kind).toEqual({
+        reason: EXPECTED_READ_NOTICE[kind],
+        items: [],
+        readAgain: null,
+      });
     }
+  });
+
+  it("offers only a read again, held while a read is on its way, when the read did not reach Whisparr", () => {
+    const unreached = view({ kind: "studio", refusal: "didNotReachWhisparr" });
+    expect(monitorMenu(unreached, false, null)).toEqual({
+      reason: EXPECTED_READ_NOTICE.didNotReachWhisparr,
+      items: [],
+      readAgain: { label: "Try again", reason: null, detail: null },
+    });
+    expect(monitorMenu(unreached, true, null).readAgain?.reason).toBe(WAITING_FOR_WHISPARR);
   });
 });
 

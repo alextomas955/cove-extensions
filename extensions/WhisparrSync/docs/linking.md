@@ -4,7 +4,7 @@ title: Link the files you already own
 sidebar_position: 3
 ---
 
-Whisparr holds one entry per folder, and your library is arranged the way you arrange it. So Cove
+Whisparr has one entry per folder, and your library is arranged the way you arrange it. So Cove
 gives each file you own a second name in a folder it keeps for that scene or studio, and tells
 Whisparr the entry lives there. Nothing is copied, nothing of yours is renamed, and none of your
 files move.
@@ -52,7 +52,7 @@ rename it, so renaming your own file never makes a second copy appear in Whispar
 
 At the top of each library path that holds files being linked, Cove creates one folder named
 `.wsync`. Inside it is one folder per
-entry Whisparr holds, named for the identifier Whisparr knows that entry by, and inside each of
+entry Whisparr has, named for the identifier Whisparr knows that entry by, and inside each of
 those is one second name per file you own for it.
 
 Those second names cost no disk. A second name for a file is not a second copy: the same bytes

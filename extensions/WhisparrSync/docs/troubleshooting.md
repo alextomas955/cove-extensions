@@ -35,9 +35,9 @@ words:
 
 - The Whisparr button on a studio or performer page: _Cove could not reach Whisparr. Check that
   Whisparr is running._ Cove asks again by itself for some minutes, and the button returns when
-  Whisparr answers.
+  Whisparr answers. To ask now, select the button, then select **Try again**.
 - The library card badges: _Cove could not reach Whisparr. Check that Whisparr is running._ Select
-  the toolbar button twice, to hide the badges and show them again, to ask again.
+  **Try again** in the count row above the cards to read the setup and the cards again.
 - The Missing tab: _Cove could not read the scenes Whisparr has for this studio. Select Refresh to
   try again._ Select **Refresh**.
 - A scene's **Whisparr** tab: _Cove could not reach Whisparr. Check that Whisparr is running._
@@ -46,6 +46,24 @@ words:
   asks again by itself for some minutes.
 - The **Whisparr health** block in the setup section of the settings tab: _Cove could not read
   Whisparr's health messages._ Select **Try again** beside it.
+
+When a **Try again** finds Whisparr still not running, Cove keeps that result for 10 seconds, and
+every read in that time is answered from it. Start Whisparr, wait 10 seconds, then try again.
+
+### A page says your Cove account needs the Videos view permission
+
+Your Cove role does not hold the **Videos** view permission (`videos.read`), which every Whisparr
+status read needs. Ask an administrator to add it to your role. Reading again needs the same
+permission, so no surface offers **Try again** or **Refresh** for it. Each surface says this in its
+own words:
+
+- The Whisparr button on a studio or performer page, the count row above the library cards, and a
+  scene's **Whisparr** tab: _Your Cove account cannot read Whisparr status. It needs the Videos view
+  permission._
+- The Missing tab: _Your Cove account cannot read this list. It needs the Videos view permission._
+  The tab shows no search, filters or buttons.
+- Every action that changes Whisparr, outside the settings tab: _Your Cove account cannot read the
+  Whisparr Sync setup. It needs the Videos view permission._ The action stays unavailable.
 
 ## Setup checks
 
@@ -279,19 +297,21 @@ result line when the job ends.
 
 Cove shows one reason, not several. Open the button's menu to read it.
 
-| What you see                                                                                                                                          | What it means                                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A sentence naming a setup check that failed.                                                                                                          | See [A setup check fails](#a-setup-check-fails).                                                                                                              |
-| Cove has no StashDB ID for this studio. Whisparr finds studios only by StashDB ID. Add the StashDB ID under "Remote IDs" in the studio's Edit dialog. | The button is named **Whisparr: No usable ID**. See [Cove has no ID, or the wrong one, for an entity](#cove-has-no-id-or-the-wrong-one-for-an-entity).        |
-| This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio's Edit dialog.                                       | Cove has two IDs from the source Whisparr uses naming different entities, so neither can be chosen.                                                           |
-| Your Cove account does not have access to this studio.                                                                                                | Your Cove account has no access to this entity, so nothing was sent to Whisparr for it.                                                                       |
-| Cove could not reach Whisparr. Check that Whisparr is running.                                                                                        | See [A page says Cove could not reach Whisparr](#a-page-says-cove-could-not-reach-whisparr).                                                                  |
-| Cove could not read the Whisparr status. Reload the page.                                                                                             | The read failed. The button is named **Whisparr: Unknown** rather than unmonitored, because not knowing is a different fact from Whisparr monitoring nothing. |
-| Cove is waiting for Whisparr.                                                                                                                         | A request is still on its way. Every row is unavailable until it settles.                                                                                     |
-| Whisparr does not monitor this studio.                                                                                                                | On **Unmonitor**, while Whisparr does not monitor the entity.                                                                                                 |
+| What you see                                                                                                                                          | What it means                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A sentence naming a setup check that failed.                                                                                                          | See [A setup check fails](#a-setup-check-fails).                                                                                                                                                                                          |
+| Cove has no StashDB ID for this studio. Whisparr finds studios only by StashDB ID. Add the StashDB ID under "Remote IDs" in the studio's Edit dialog. | The button is named **Whisparr: No usable ID**. See [Cove has no ID, or the wrong one, for an entity](#cove-has-no-id-or-the-wrong-one-for-an-entity).                                                                                    |
+| This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio's Edit dialog.                                       | Cove has two IDs from the source Whisparr uses naming different entities, so neither can be chosen.                                                                                                                                       |
+| Your Cove account does not have access to this studio.                                                                                                | Your Cove account has no access to this entity, so nothing was sent to Whisparr for it.                                                                                                                                                   |
+| Cove could not reach Whisparr. Check that Whisparr is running.                                                                                        | See [A page says Cove could not reach Whisparr](#a-page-says-cove-could-not-reach-whisparr).                                                                                                                                              |
+| Cove could not read this studio from Whisparr.                                                                                                        | Cove's own read failed, so it is not known whether Whisparr was asked. The button is named **Whisparr: Unknown** rather than unmonitored, because not knowing is a different fact from Whisparr monitoring nothing. Select **Try again**. |
+| Your Cove account cannot read Whisparr status. It needs the Videos view permission.                                                                   | Your Cove role does not hold the **Videos** view permission (`videos.read`), which every Whisparr status read needs, so reading again would be refused too. Ask an administrator to add it to your role.                                  |
+| Cove is waiting for Whisparr.                                                                                                                         | A request is still on its way. Every row is unavailable until it settles.                                                                                                                                                                 |
+| Whisparr does not monitor this studio.                                                                                                                | On **Unmonitor**, while Whisparr does not monitor the entity.                                                                                                                                                                             |
 
-The second to the sixth are read when the page opens, so the menu opens with only the reason and no
-rows.
+The second to the seventh are read when the page opens. For the second to the fourth and the
+seventh, the menu opens with only the reason and no rows. For the fifth and the sixth, it offers only
+**Try again**, which reads the setup and the entity again.
 With Whisparr not connected, the menu says _Whisparr is not connected. Connect it in Settings →
 Extensions → Whisparr Sync._, with a link to the Whisparr Sync settings tab.
 
@@ -383,9 +403,9 @@ correct it. Then select **Refresh**.
 ### The Missing tab shows a message instead of scenes
 
 The tab always says which of these it is in. Only the first five clear on a **Refresh**; the rest
-need something changed or a wait. With Whisparr not connected, the tab shows only that message, with
-no search, filters or buttons. The sentences below are as a studio page that uses StashDB shows
-them. The tab names the source Whisparr uses, and a performer page says "this performer".
+need something changed or a wait. With Whisparr not connected, or without the Videos view
+permission, the tab shows only that message, with no search, filters or buttons. The sentences
+below are as a studio page that uses StashDB shows them. The tab names the source Whisparr uses, and a performer page says "this performer".
 
 ![The Missing tab showing a message in place of scenes: Whisparr does not have this studio.](./img/missing-not-in-whisparr.jpg)
 
@@ -400,6 +420,7 @@ them. The tab names the source Whisparr uses, and a performer page says "this pe
 | Whisparr has not added the scenes StashDB has for this studio yet. Select Refresh later.                                                   | Whisparr has added no scene for two minutes. Select **Refresh** later.                                                                             |
 | Whisparr has 120 of about 480 scenes for this studio. Nothing is monitored or downloaded when you add the rest.                            | Select **Add without monitoring**. See [A studio or performer Whisparr added by itself](./missing#a-studio-or-performer-whisparr-added-by-itself). |
 | Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.                                                            | Connect it. See the [Settings reference](./settings).                                                                                              |
+| Your Cove account cannot read this list. It needs the Videos view permission.                                                              | See [A page says your Cove account needs the Videos view permission](#a-page-says-your-cove-account-needs-the-videos-view-permission).             |
 | Add StashDB in Settings → Data Sources & Data → Metadata Servers.                                                                          | Add the metadata server there.                                                                                                                     |
 | Cove has no StashDB ID for this studio. Add it under "Remote IDs" in its Edit dialog.                                                      | Add the ID from the source Whisparr uses. An exact name match is tried as well.                                                                    |
 | Cove could not tell which studio or performer this page is for. Reload the page.                                                           | Reload the page.                                                                                                                                   |

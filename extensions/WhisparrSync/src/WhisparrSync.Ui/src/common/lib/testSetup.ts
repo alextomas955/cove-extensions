@@ -56,6 +56,11 @@ export function answerSetup(view: SetupCheckView = SETUP_READY): void {
   onRoute("GET", "setup", view);
 }
 
+/** Answers the request to read the setup again with `view`. */
+export function answerSetupReadAgain(view: SetupCheckView = SETUP_READY): void {
+  onRoute("POST", "setup/read-again", view);
+}
+
 /**
  * A test client already holding `view` as the setup reading, so a surface mounted over it states
  * the setup's reason from its first frame and sends no setup read.

@@ -18,6 +18,7 @@ import {
   type SetupCheckView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 
 export interface UseSetupCheck {
@@ -33,7 +34,7 @@ export interface UseSetupCheck {
 
 export function useSetupCheck(): UseSetupCheck {
   const queryClient = useQueryClient();
-  const query = useQuery(whisparrSyncGetSetupCheckOptions());
+  const query = useQuery({ ...whisparrSyncGetSetupCheckOptions(), retry: retryUnlessRefused });
 
   // A reading already held at mount was stored before the records were read.
   const checkedAt = query.data?.checkedAtUtc;

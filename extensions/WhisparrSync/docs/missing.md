@@ -203,7 +203,9 @@ rather than reporting a failure. The card reads **Not added**, and the scene lea
 again.
 
 Both buttons need permission to configure extensions. Reading the tab needs Cove's **Videos** view
-permission (`videos.read`). Nothing on this tab marks or unmarks a scene under a studio or performer
+permission (`videos.read`). Without it the tab says only _Your Cove account cannot read this list.
+It needs the Videos view permission._ It shows no search, filters or buttons, because **Refresh**
+needs the same permission. Nothing on this tab marks or unmarks a scene under a studio or performer
 your Cove account cannot see.
 
 ## Act on several scenes at once

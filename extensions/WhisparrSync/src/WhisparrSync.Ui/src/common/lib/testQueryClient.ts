@@ -1,6 +1,7 @@
 // Stands in for the QueryClient Cove mounts above every extension surface. Retries are off: the
 // host's own client retries a failed query once, so a test that scripts one failed response would
-// wait for a second request. A client per call, never a shared one, because a cache carried between
+// wait for a second request. A query that sets its own `retry` still retries, at once rather than
+// after the host's back-off. A client per call, never a shared one, because a cache carried between
 // tests would serve the previous test's data.
 //
 // The freshness window is the host's, copied from Cove's own createAppQueryClient. A test client
@@ -10,7 +11,9 @@ import { createElement, type ReactElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 export function createTestQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 0, staleTime: 30_000 } },
+  });
 }
 
 // A test that re-renders has to pass the same `client` each time: the default mints one per call,

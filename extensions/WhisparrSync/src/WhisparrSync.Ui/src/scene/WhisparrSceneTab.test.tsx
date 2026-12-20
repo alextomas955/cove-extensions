@@ -4,10 +4,15 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // First, because the generated client it reaches binds the host module this file mocks.
-import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
-import { withQueryClient } from "../common/lib/testQueryClient";
-import { answerSetup, createSetupQueryClient, setupFailing } from "../common/lib/testSetup";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import {
+  answerSetup,
+  answerSetupReadAgain,
+  createSetupQueryClient,
+  setupFailing,
+} from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import type { SceneActionResult, SceneDetailView } from "../wire";
@@ -318,6 +323,47 @@ test("a failed first read keeps the heading, says so with the unknown chip, and 
   expect(screen.queryByText(SCENE_NOT_READ)).toBeNull();
 });
 
+// Reading again needs the same permission the refused read needed, so it would be refused too.
+const NEEDS_VIDEOS_VIEW =
+  "Your Cove account cannot read Whisparr status. It needs the Videos view permission.";
+
+test("a first read refused for want of the Videos view permission says so and offers nothing to press", async () => {
+  onRoute("GET", "scene/1", () => jsonResponse({ title: "Forbidden", status: 403 }, 403));
+  render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
+
+  expect((await screen.findByRole("note")).textContent).toBe(NEEDS_VIDEOS_VIEW);
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+test("a setup read refused for want of the Videos view permission says so and is not read again", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    onRoute("GET", "setup", () => jsonResponse({ title: "Forbidden", status: 403 }, 403));
+    await mount(view(), createTestQueryClient());
+
+    expect((await screen.findByRole("note")).textContent).toBe(
+      "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.",
+    );
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(callsTo("GET", "setup")).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a read back refused for want of the Videos view permission keeps the facts and offers no Try again", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/search", () => jsonResponse(answer()));
+  await mount(view({ qualityName: "WEBDL-1080p" }));
+
+  onRoute("GET", "scene/1", () => jsonResponse({ title: "Forbidden", status: 403 }, 403));
+  await user.click(control(copy.VERB_LABEL.search));
+
+  expect(await screen.findByText(`${copy.READ_IS_STALE} ${NEEDS_VIDEOS_VIEW}`)).toBeTruthy();
+  expect(values()).toEqual([copy.SCENE_FILE_IN_WHISPARR, "WEBDL-1080p"]);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
 test("a scene whose status could not be read says so over its controls and offers Try again", async () => {
   const user = userEvent.setup();
   answerSetup();
@@ -334,8 +380,10 @@ test("a scene whose status could not be read says so over its controls and offer
   expect(callsTo("GET", "scene/1")).toHaveLength(2);
 });
 
-test("a read that did not reach Whisparr offers Try again, which reads the scene and the setup again", async () => {
-  answerSetup();
+// While the server holds a setup reading that found Whisparr unreachable, it answers every read
+// from it and sends nothing to Whisparr.
+test("a read that did not reach Whisparr offers Try again, which reads the setup again and then the scene", async () => {
+  answerSetupReadAgain();
   onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr", state: "statusUnknown" }));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
   expect((await screen.findByRole("note")).textContent).toBe(copy.COULD_NOT_REACH_WHISPARR);
@@ -345,8 +393,11 @@ test("a read that did not reach Whisparr offers Try again, which reads the scene
 
   expect(await screen.findByRole("button", { name: copy.VERB_LABEL.exclude })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-  expect(callsTo("GET", "scene/1")).toHaveLength(2);
-  expect(callsTo("GET", "setup")).toHaveLength(1);
+  expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([
+    "GET scene/1",
+    "POST setup/read-again",
+    "GET scene/1",
+  ]);
 });
 
 test("a verb holds every control until it is answered, then the scene is read back", async () => {

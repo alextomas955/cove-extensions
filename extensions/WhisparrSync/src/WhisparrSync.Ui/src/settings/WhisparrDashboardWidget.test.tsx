@@ -88,14 +88,20 @@ test.each([
   },
 );
 
-test("a setup that could not be read is not shown as unfinished", async () => {
+test.each([
+  [500, "Could not read"],
+  [
+    403,
+    "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.",
+  ],
+])("a setup read answered %i is not shown as unfinished and reads: %s", async (status, value) => {
   mount({ queueCount: 3, lastImportAtUtc: null });
-  onRoute("GET", "setup", () => jsonResponse({}, 500));
+  onRoute("GET", "setup", () => jsonResponse({}, status));
 
-  await screen.findByText("Could not read");
+  await screen.findByText(value);
   await screen.findByText("3 items");
-  expect(rows()).toEqual(["Setup: Could not read", "Queue: 3 items", "Last import: None yet"]);
-  expect(screen.getByText("Could not read").className).not.toContain("amber");
+  expect(rows()).toEqual([`Setup: ${value}`, "Queue: 3 items", "Last import: None yet"]);
+  expect(screen.getByText(value).className).not.toContain("amber");
   expect(screen.getByRole("button", { name: "Open settings" }).className).not.toContain(
     "bg-accent",
   );

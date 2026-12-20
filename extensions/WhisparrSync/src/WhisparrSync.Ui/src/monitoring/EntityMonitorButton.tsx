@@ -39,8 +39,9 @@ import {
   monitorConfirmation,
   monitorMenu,
   monitorMenuItemKey,
-  READ_FAILED_MENU,
+  readFailedMenu,
   routeFor,
+  type MenuItemFace,
   type MonitorActionRoute,
   type MonitorMenu,
   type MonitorMenuItem,
@@ -85,7 +86,8 @@ export const MONITOR_ITEM_ICON: Record<MonitorMenuItemKey, RowIcon> = {
   "secondary:searchAllMonitored": VERB_GLYPH.search,
 };
 
-type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
+/** One row of the menu: an item carried out against the entity, or reading the entity again. */
+type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem | "readAgain" };
 
 function choiceOf(item: MonitorMenuItem): MenuChoice {
   const key = monitorMenuItemKey(item);
@@ -98,6 +100,10 @@ function choiceOf(item: MonitorMenuItem): MenuChoice {
     checked: item.item === "scope" ? item.selected : undefined,
     item,
   };
+}
+
+function readAgainChoice(face: MenuItemFace): MenuChoice {
+  return { key: "readAgain", ...face, icon: VERB_GLYPH.refresh, item: "readAgain" };
 }
 
 // An item expressing no scope sends none rather than a default.
@@ -170,7 +176,8 @@ function EntityMonitorControl({
   // that a touch reader never sees.
   let menu: MonitorMenu | null = null;
   if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setupReason);
-  else if (region.status === "failed") menu = READ_FAILED_MENU;
+  else if (region.status === "failed")
+    menu = readFailedMenu(kind, monitoring.read.reading, monitoring.readRefused);
 
   // Only a first read still on its way leaves nothing to open.
   const waiting = menu === null;
@@ -281,7 +288,10 @@ function EntityMonitorControl({
       {openMenu === null ? null : (
         <ChoiceOverlay<MenuChoice>
           name={name}
-          rows={openMenu.items.map(choiceOf)}
+          rows={[
+            ...openMenu.items.map(choiceOf),
+            ...(openMenu.readAgain === null ? [] : [readAgainChoice(openMenu.readAgain)]),
+          ]}
           links={
             whisparrUrl === null
               ? []
@@ -299,6 +309,10 @@ function EntityMonitorControl({
               return;
             }
             const { item } = choice;
+            if (item === "readAgain") {
+              monitoring.readAgain();
+              return;
+            }
             if (item.item === "scope" && item.selected) return;
             const route = routeFor(item, monitored);
             const message = monitorConfirmation(item, 1, kind);

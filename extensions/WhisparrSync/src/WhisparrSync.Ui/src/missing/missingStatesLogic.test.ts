@@ -19,6 +19,7 @@ function pageOf(cards: MissingCard[], refusal: MissingRefusalKind): MissingPageV
 function situation(over: Partial<MissingGridSituation> = {}): MissingGridSituation {
   return {
     read: { reading: false, failed: false, hasContent: true },
+    readRefused: false,
     view: pageOf([], "none"),
     filtersActive: false,
     searchActive: false,
