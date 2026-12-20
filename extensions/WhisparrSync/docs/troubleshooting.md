@@ -155,19 +155,27 @@ Whisparr's answer, such as _Connection refused (localhost:5073)_. Whisparr tests
 saves it, so it refuses a URL it cannot reach itself.
 
 When the webhook URL points at `localhost` or `127.0.0.1`, the page warns you: a Whisparr in a
-container cannot reach Cove there. A Whisparr that runs in Docker reaches Cove at
-`host.docker.internal`. In the second setup step, the **Webhook URL** field is under **Change the
-URL, or add the webhook yourself**, which opens by itself after a refusal. Correct the URL, then
-select **Register in Whisparr** again. If Whisparr already has the webhook, the field is in the
-**Import webhook** row under **Options** instead, with **Register again**.
+container cannot reach Cove there. Replace `localhost` with the IP address on your network of the
+computer Cove runs on, such as `192.168.1.10`. If Cove and Whisparr run in containers on the same
+Docker network, Cove's container name works too, such as `cove`. While Cove's sign-in is off, do
+not use `host.docker.internal`. See [Registering signs you out](#registering-signs-you-out).
+
+In the second setup step, the **Webhook URL** field is under **Change the URL, or add the webhook
+yourself**, which opens by itself after a refusal. Correct the URL, then select **Register in
+Whisparr** again. If Whisparr already has the webhook, the field is in the **Import webhook** row
+under **Options** instead, with **Register again**.
 
 ### Registering signs you out
 
 The page warns, directly above **Register in Whisparr**, when this can happen: _Registering can turn
-on Cove's sign-in and sign you out. Check that you know your Cove password first._ Whisparr's check
-call can arrive from another machine, and Cove reads that call as an instance reachable from
-outside its own machine. Make sure you know the password of your Cove owner account, then
-register.
+on Cove's sign-in and sign you out. Check that you know your Cove password first._ Whisparr checks
+the webhook URL by calling it. While sign-in is off, Cove trusts a call to `localhost`, to an IP
+address on your network, such as `192.168.1.10`, or to a name with no dot in it, such as a container
+name. A call to any other name, such as `host.docker.internal`, can make Cove turn sign-in on and
+refuse the call, so the registration fails too.
+
+To avoid this, use an IP address on your network in the webhook URL. If it has happened, sign in
+with your Cove owner account, then select **Register in Whisparr** again.
 
 ### The status line says no import has reached Cove
 

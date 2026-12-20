@@ -105,7 +105,7 @@ test("a callback address on localhost is described by a warning in place of its 
     within(host).getByRole("textbox", {
       name: "Webhook URL",
       description:
-        "A Whisparr in a container cannot reach this URL. Enter the name Whisparr reaches Cove at, such as host.docker.internal.",
+        "A Whisparr in a container cannot reach this URL. Replace localhost or 127.0.0.1 with this computer's IP address on your network, such as 192.168.1.10.",
     }),
   ).toBeDefined();
   expect(
