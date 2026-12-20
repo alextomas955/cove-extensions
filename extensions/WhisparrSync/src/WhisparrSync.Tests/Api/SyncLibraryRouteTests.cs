@@ -133,6 +133,40 @@ public sealed class SyncLibraryRouteTests
             verb => Assert.DoesNotContain("Grab", verb, StringComparison.Ordinal));
     }
 
+    // Whisparr checks an add's folder before it refuses a scene it already holds, and that check
+    // grows with what it holds, so an add per held scene made a large library's run take hours.
+    [Fact]
+    public async Task ASceneWhisparrAlreadyHoldsIsLookedUpAndNeverOfferedAnAdd()
+    {
+        await using var host = await HoldingHost();
+        host.Client.HeldSceneCards[SecondScene] = new WhisparrHeldCard(false, false);
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+
+        await RunAsync(host);
+        var progress = new RecordingJobProgress();
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            [
+                nameof(IWhisparrClient.ReadHeldSceneCardsAsync),
+                nameof(IWhisparrClient.AddSceneAsync),
+                nameof(IWhisparrClient.ReadHeldSceneCardsAsync),
+            ],
+            host.Client.Verbs
+                .Where(verb => verb is nameof(IWhisparrClient.ReadHeldSceneCardsAsync)
+                    or nameof(IWhisparrClient.AddSceneAsync))
+                .Take(3));
+        Assert.Equal([[FirstScene], [SecondScene]], host.Client.SceneBatchReads.Take(2));
+        Assert.Equal(
+            [FirstScene],
+            host.Client.Acting
+                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
+                .Select(call => call.ForeignId));
+        Assert.StartsWith("1 scene added, 1 already in Whisparr.", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
     // The numeric id is not an identifier this product holds. It comes off the accepted add's
     // answer, or off one read of the scene where the instance already held it, so an already-held
     // scene costs one extra request and a just-registered one costs none.

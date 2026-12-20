@@ -85,11 +85,16 @@ public sealed partial class WhisparrSync
 
             return new SyncLibraryAiming(
                 source,
-                // The add's own refusal is what tells a scene the instance already holds from one it
-                // declines.
+                // A scene the instance holds is found by a lookup and sent no add. Where the lookup
+                // did not answer, the add's own refusal still tells a held scene from a declined one.
                 async (identity, placement, sceneCt) =>
                 {
                     reached.Unanswered.ThrowIfStopped();
+                    if (await HoldsSceneAsync(reached, identity, sceneCt).ConfigureAwait(false))
+                    {
+                        return SyncRegistration.Held;
+                    }
+
                     return SyncRegistration.Offered(
                         await register(identity, placement, sceneCt).ConfigureAwait(false));
                 },
@@ -276,6 +281,25 @@ public sealed partial class WhisparrSync
 
             return byName;
         };
+    }
+
+    // Asked before the add: Whisparr checks an add's folder before it refuses a scene it already
+    // holds, and that check takes longer the more scenes it holds. A lookup that did not answer is
+    // not counted toward the stop, because the add that follows it is.
+    private async Task<bool> HoldsSceneAsync(
+        MonitoringTarget target, string identity, CancellationToken ct)
+    {
+        try
+        {
+            return (await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false))
+                .ContainsKey(identity);
+        }
+        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
+        {
+            WhisparrSyncLog.MonitoringRequestContained(
+                _log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
+            return false;
+        }
     }
 
     // Null unless the reader asked, so monitoring costs only where it was asked for. One request at
