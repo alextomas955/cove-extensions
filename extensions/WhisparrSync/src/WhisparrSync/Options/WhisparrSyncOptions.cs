@@ -421,8 +421,9 @@ public sealed record WhisparrSyncOptions
 
     /// <summary>The host the callback address is built on before a registration exists.</summary>
     /// <remarks>
-    /// Never typed directly: it is stored from the address the user edited, which is what makes that
-    /// edit survive a refresh. Blank means the host is derived from the request.
+    /// Never typed directly: it is stored from the address the user edited, once Whisparr accepted a
+    /// registration of it, which is what makes that edit survive a refresh. Blank means the host is
+    /// derived from the request.
     /// </remarks>
     public string CallbackHost { get; init; } = "";
 
