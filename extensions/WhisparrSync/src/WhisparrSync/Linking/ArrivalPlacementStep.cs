@@ -20,12 +20,17 @@ namespace WhisparrSync.Linking;
 /// comparison of declared roots. Two paths under one root can sit on two devices, and the item's
 /// folder can be gone or closed to this account, so the platform's refusal is the only reading
 /// that is true of the filesystem rather than of the configuration. Any refusal there falls back
-/// to the top of the root, except a name already held: a link never overwrites, so the fallback
-/// cannot replace a file.
+/// to the top of the root.
 /// </para>
 /// <para>
-/// Pure, and holds nothing: one arrival costs at most two link attempts and two identity reads,
-/// whatever the item or the library holds.
+/// A name another file already holds is most often the item's earlier file: an upgrade the
+/// instance names without its quality gets the name the earlier download was placed under, and the
+/// instance removes only its own name for the earlier file. The arrival then takes the name with
+/// its identity added, in the same folder. A link never overwrites, so no attempt replaces a file.
+/// </para>
+/// <para>
+/// Pure, and holds nothing: one arrival costs at most four link attempts and an identity read per
+/// name already held, whatever the item or the library holds.
 /// </para>
 /// </remarks>
 internal static class ArrivalPlacementStep
@@ -70,24 +75,59 @@ internal static class ArrivalPlacementStep
         {
             ct.ThrowIfCancellationRequested();
 
-            switch (links.Link(arrivalPath, destination))
+            var attempt = Attempt(links, arrivalPath, destination);
+            if (attempt is Placement.Placed)
             {
-                case LinkOutcome.Linked:
-                    return destination;
-                case LinkOutcome.NameAlreadyThere:
-                    // The arrival's own bytes under that name is this delivery arriving a second
-                    // time. Anything else there is a file of the reader's, and no destination this
-                    // step could reach for instead would be less of a guess.
-                    return HoldsTheSameFile(links, arrivalPath, destination)
-                        ? destination
-                        : null;
-                default:
-                    continue;
+                return destination;
+            }
+
+            if (attempt is Placement.NotHere)
+            {
+                continue;
+            }
+
+            // The arrival's own identity, not the held file's, so a second delivery of the arrival
+            // composes the name the first one placed it under.
+            if (links.Identify(arrivalPath) is not { } arrival
+                || FolderOf(destination) is not { } folder
+                || PathCandidateGuard.CandidateUnder(
+                        folder, TreePathGuard.NameBesideAnother(name, arrival.Identity))
+                    is not { } distinct)
+            {
+                return null;
+            }
+
+            switch (Attempt(links, arrivalPath, distinct))
+            {
+                case Placement.Placed:
+                    return distinct;
+                case Placement.HeldByAnother:
+                    // A file of the reader's holds the name composed for these bytes, and no
+                    // further name would be less of a guess.
+                    return null;
             }
         }
 
         return null;
     }
+
+    private enum Placement
+    {
+        Placed,
+        HeldByAnother,
+        NotHere,
+    }
+
+    // A name already holding the arrival's own bytes is this delivery arriving a second time.
+    private static Placement Attempt(ITreeLinkPort links, string arrivalPath, string destination)
+        => links.Link(arrivalPath, destination) switch
+        {
+            LinkOutcome.Linked => Placement.Placed,
+            LinkOutcome.NameAlreadyThere => HoldsTheSameFile(links, arrivalPath, destination)
+                ? Placement.Placed
+                : Placement.HeldByAnother,
+            _ => Placement.NotHere,
+        };
 
     // The item's own folder first, then the top of the root the tree sits under. Distinct, so a
     // fallback onto a destination the first attempt already refused is not attempted twice.

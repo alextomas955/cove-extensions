@@ -84,6 +84,23 @@ public static class TreePathGuard
             Spelled(identity) + Path.GetExtension(PathCandidateGuard.Normalize(libraryFilePath)));
     }
 
+    /// <summary>
+    /// <paramref name="name"/> with the spelling of <paramref name="identity"/> added before its
+    /// extension, for a library name that another file already holds.
+    /// </summary>
+    /// <remarks>
+    /// The same file always gets the same name, so a second delivery of one file finds its own
+    /// bytes there. The name keeps the reader's name in front, so it is never a composed name.
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is blank.</exception>
+    public static string NameBesideAnother(string name, FileIdentity identity)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var extension = Path.GetExtension(name);
+        return name[..^extension.Length] + " (" + Spelled(identity) + ")" + extension;
+    }
+
     /// <summary>Whether <paramref name="name"/> is one this extension composed for <paramref name="identity"/>.</summary>
     /// <remarks>
     /// <paramref name="identity"/> is the identity of the file the name actually holds, read at the
