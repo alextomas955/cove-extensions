@@ -24,6 +24,7 @@ function open(
       kind={kind}
       choice={missingEntryChoice({ modes }, "StashDB", `this ${kind}`)}
       anchor={new DOMRect(40, 600, 160, 32)}
+      coveLinks
       onChoose={chosen}
     />,
   );

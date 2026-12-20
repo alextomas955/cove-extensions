@@ -190,6 +190,7 @@ test.each([
 // read from it and sends nothing to Whisparr, so the setup is read again first.
 test("a page Whisparr could not be reached for is read again from the row once Whisparr is back", async () => {
   const user = userEvent.setup();
+  onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings: true });
   showBadges();
   await pageOf([null, null], "instanceUnreachable");
 
@@ -201,12 +202,13 @@ test("a page Whisparr could not be reached for is read again from the row once W
     expect(rowText()).toContain(`1${STATE_MONITORED}`);
   });
   expect(rowText()).toContain(`1${STATE_NOT_ADDED}`);
-  expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([
+  const reads = hostCalls.filter((call) => call.route !== "access");
+  expect(reads.map((call) => `${call.method} ${call.route}`)).toEqual([
     "POST library/video/status",
     "POST setup/read-again",
     "POST library/video/status",
   ]);
-  expect(idsIn(hostCalls[2])).toEqual([1, 2]);
+  expect(idsIn(reads[2])).toEqual([1, 2]);
 });
 
 test("a page whose status request failed says so on the row and offers to read it again", async () => {
@@ -257,20 +259,27 @@ test("a page whose status read was refused for want of the Videos view permissio
   expect(screen.queryByRole("button", { name: TRY_AGAIN })).toBeNull();
 });
 
-test("a page refused because nothing is connected says so on the row, with a link to the settings tab", async () => {
-  showBadges();
+test.each([
+  [true, 1],
+  [false, 0],
+])(
+  "a page refused because nothing is connected links the settings tab only for an account that can open settings (%s)",
+  async (canOpenSettings, links) => {
+    onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings });
+    showBadges();
 
-  await pageOf([null, null], "noInstanceConnected");
+    await pageOf([null, null], "noInstanceConnected");
 
-  expect(screen.getByRole("note").textContent).toBe(
-    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
-  );
-  expect(
-    screen
-      .getByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
-      .getAttribute("href"),
-  ).toBe("/settings/whisparr-sync");
-});
+    expect(screen.getByRole("note").textContent).toBe(
+      "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
+      ).toHaveLength(links);
+    });
+  },
+);
 
 // Nothing refused the page, so the toolbar control states no reason. Without the row the reader is
 // left with blank cards and nothing that says why.

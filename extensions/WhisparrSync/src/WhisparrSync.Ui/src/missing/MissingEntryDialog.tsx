@@ -33,12 +33,15 @@ export function MissingEntryDialog({
   kind,
   choice,
   anchor,
+  coveLinks,
   onChoose,
 }: Readonly<{
   kind: WhisparrEntityKind;
   choice: MissingEntryChoice;
   /** Where the add control that opened the panel is, so the panel opens beside it. */
   anchor: DOMRect;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks: boolean;
   /** Called with the chosen mode, or with null when the reader leaves without choosing. */
   onChoose: (mode: MissingEntryMode | null) => void;
 }>) {
@@ -74,6 +77,7 @@ export function MissingEntryDialog({
       notice={choice.reason === null ? null : { kind: "warning", sentence: choice.reason }}
       closeLabel={BULK_CLOSE}
       anchor={anchor}
+      coveLinks={coveLinks}
       onChoose={(row) => {
         if (row === null) {
           onChoose(null);

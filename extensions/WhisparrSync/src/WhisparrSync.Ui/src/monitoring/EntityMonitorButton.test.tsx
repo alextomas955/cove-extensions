@@ -565,6 +565,39 @@ test("a failed setup check disables every row and states the reason beneath them
   expect(posted()).toEqual([]);
 });
 
+test.each([
+  [true, 1],
+  [false, 0],
+])(
+  "the menu links the settings path in a setup reason only for an account that can open settings (%s)",
+  async (canOpenSettings, links) => {
+    const user = userEvent.setup();
+    const failing = setupFailing({
+      kind: "hardLinks",
+      subject: null,
+      reason: "hardLinksOff",
+      agreement: null,
+    });
+    readAnswer = () => jsonResponse(view({ monitored: true }));
+    render(
+      withQueryClient(
+        <WhisparrStudioActions studio={{ id: 1 }} />,
+        createSetupQueryClient(failing, { canChangeWhisparr: true, canOpenSettings }),
+      ),
+    );
+    await openMenu(user);
+
+    expect(notices()).toEqual([
+      "Whisparr Sync setup is not finished. The Hard links check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+    ]);
+    expect(
+      within(noticeRegion()).queryAllByRole("link", {
+        name: "Settings → Extensions → Whisparr Sync",
+      }),
+    ).toHaveLength(links);
+  },
+);
+
 const NEEDS_CONFIGURE =
   "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
 

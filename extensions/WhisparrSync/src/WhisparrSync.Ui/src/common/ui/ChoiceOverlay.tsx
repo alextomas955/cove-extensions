@@ -129,6 +129,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   links = [],
   notice,
   busy = false,
+  coveLinks,
   closeLabel,
   onChoose,
   anchor,
@@ -141,6 +142,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   notice: ChoiceNotice | null;
   /** A spinner beside the notice while the panel waits for an answer. */
   busy?: boolean;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks?: boolean;
   /** The way out, drawn only on a panel with nothing to choose. */
   closeLabel: string;
   /** Called with the chosen row, or null when the reader leaves without choosing. */
@@ -203,7 +206,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
           ) : null}
           <span id={noticeId}>
             <StatusText kind={notice.kind}>
-              <PlaceSentence sentence={notice.sentence} onFollow={leave} />
+              <PlaceSentence sentence={notice.sentence} onFollow={leave} coveLinks={coveLinks} />
             </StatusText>
           </span>
         </span>

@@ -6,7 +6,6 @@
  * count of the controls it covers instead of being mounted per card.
  */
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 
 import {
   ADDING_TO_WHISPARR,
@@ -21,8 +20,7 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import { whisparrSyncGetAccessOptions, type MissingPageView } from "../wire";
-import { retryUnlessRefused } from "../common/lib/wireErrors";
+import type { MissingPageView } from "../wire";
 import { EntityCardGrid, type MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
 import type { CatalogueGap } from "./missingIngestLogic";
@@ -60,6 +58,8 @@ interface MissingGridSurroundings {
   readonly add: MissingGridAdd;
   /** The control that asks Whisparr for the rest of the entity's scenes, drawn where a state offers it. */
   readonly addWithoutMonitoring: ReactNode;
+  /** False for an account Cove shows no settings page to. */
+  readonly coveLinks: boolean;
 }
 
 interface MissingGridCards {
@@ -158,6 +158,7 @@ export function MissingGrid({
                 onUnmonitor={wiring.onUnmonitor}
                 onSearch={wiring.onSearch}
                 setupReason={wiring.setupReason}
+                coveLinks={surroundings.coveLinks}
               />
             ))}
           </EntityCardGrid>
@@ -186,19 +187,19 @@ function StatedReason({
   refusal: boolean;
   surroundings: MissingGridSurroundings;
 }>) {
-  // Cove shows its settings pages only to an account that may change Cove's own settings.
-  const access = useQuery({ ...whisparrSyncGetAccessOptions(), retry: retryUnlessRefused });
+  const { add, onClearFilters, onClearSearch, coveLinks } = surroundings;
   if (!state.replacesTheGrid) {
-    return <RefusalNotice reason={sentence} affectedControls={affectedControls} />;
+    return (
+      <RefusalNotice reason={sentence} affectedControls={affectedControls} coveLinks={coveLinks} />
+    );
   }
 
-  const { add, onClearFilters, onClearSearch } = surroundings;
   const { onAdd } = add;
   return (
     <div className={PANEL_CLASS}>
       {refusal ? (
         <div className="text-sm" style={SENTENCE_WIDTH}>
-          <RefusalNotice reason={sentence} />
+          <RefusalNotice reason={sentence} coveLinks={coveLinks} />
         </div>
       ) : (
         <p
@@ -206,7 +207,7 @@ function StatedReason({
           className="text-sm text-secondary"
           style={SENTENCE_WIDTH}
         >
-          <PlaceSentence sentence={sentence} coveLinks={access.data?.canOpenSettings === true} />
+          <PlaceSentence sentence={sentence} coveLinks={coveLinks} />
         </p>
       )}
       {state.listEveryIsOffered ? (
@@ -214,7 +215,9 @@ function StatedReason({
           {surroundings.addWithoutMonitoring}
         </div>
       ) : null}
-      {state.addIsOffered ? <OutcomeLine kind="error" sentence={add.refusal} /> : null}
+      {state.addIsOffered ? (
+        <OutcomeLine kind="error" sentence={add.refusal} coveLinks={coveLinks} />
+      ) : null}
       <div className="flex items-center gap-2">
         {state.clearFiltersIsOffered && onClearFilters !== null ? (
           <DisabledControl

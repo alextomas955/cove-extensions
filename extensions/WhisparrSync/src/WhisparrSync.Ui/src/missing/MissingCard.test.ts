@@ -71,6 +71,7 @@ function mountCard(
       onUnmonitor: props.onUnmonitor ?? (() => undefined),
       onSearch: props.onSearch ?? (() => undefined),
       setupReason: props.setupReason ?? null,
+      coveLinks: true,
     }),
   );
   return container;

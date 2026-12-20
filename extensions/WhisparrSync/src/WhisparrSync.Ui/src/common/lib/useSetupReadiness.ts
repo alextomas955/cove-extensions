@@ -60,6 +60,22 @@ export function useChangeReadiness(): string | null {
   return access.data?.canChangeWhisparr === false ? CHANGE_NEEDS_CONFIGURE_PERMISSION : setupReason;
 }
 
+/**
+ * Whether Cove shows the account its settings pages. Cove sends any other account to its own
+ * account page, so a sentence names a Cove settings place without a link for it.
+ *
+ * @param enabled false while the caller states no sentence, so it sends no read; the answer is
+ *   then false
+ */
+export function useCanOpenSettings(enabled = true): boolean {
+  const access = useQuery({
+    ...whisparrSyncGetAccessOptions(),
+    retry: retryUnlessRefused,
+    enabled,
+  });
+  return access.data?.canOpenSettings === true;
+}
+
 /** Whether the server refused a press because a setup check failed after the control last read it. */
 export function isSetupRefusal(error: unknown): boolean {
   return error instanceof ProblemError && error.code === "SETUP_INCOMPLETE";

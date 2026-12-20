@@ -13,10 +13,13 @@ import { PlaceSentence } from "./PlaceSentence";
 export function RefusalNotice({
   reason,
   affectedControls = 1,
+  coveLinks,
 }: Readonly<{
   reason: string;
   /** How many controls on this screen the reason applies to. */
   affectedControls?: number;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks?: boolean;
 }>) {
   const light = useLightScheme();
   if (affectedControls < 1) {
@@ -30,7 +33,7 @@ export function RefusalNotice({
     <div role="note" className="flex items-start gap-2" style={{ color: hueColor("amber", light) }}>
       <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <StatusText kind="warning">
-        <PlaceSentence sentence={reason} />
+        <PlaceSentence sentence={reason} coveLinks={coveLinks} />
       </StatusText>
     </div>
   );

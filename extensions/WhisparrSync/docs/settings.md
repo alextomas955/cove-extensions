@@ -56,8 +56,9 @@ Ask an administrator to add the permission to your role.
 **Until setup is finished, every action that changes Whisparr is unavailable.** This includes
 monitoring, **Link my files**, **Search all monitored**, **Add my scenes**, the scene tab and
 Missing tab controls, the selection bar rows and **Sync library to Whisparr**. Each one names a
-check that failed: the connection, then the webhook, then the first other check that failed. Outside this tab, the path Settings → Extensions → Whisparr Sync in that
-message is a link to this tab. These stay available:
+check that failed: the connection, then the webhook, then the first other check that failed.
+Outside this tab, the path Settings → Extensions → Whisparr Sync in that message is a link to this
+tab when your Cove account can open Cove's settings. These stay available:
 
 - Everything that only reads, such as the card badges, the Missing tab list and the scene tab's
   state.
