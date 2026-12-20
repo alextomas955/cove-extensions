@@ -91,13 +91,19 @@ function WhisparrLink({ href, children }: Readonly<{ href: string; children: Rea
 
 // The place that starts earliest in `rest`. A Whisparr place starts before the Cove-looking
 // `Settings → …` tail inside it, so the earliest start is the whole place.
-function firstPlace(rest: string, whisparrBase: string | undefined): Place | null {
-  const candidates: Place[] = COVE_PLACES.map(([text, href]) => ({
-    at: rest.indexOf(text),
-    text,
-    href,
-    external: false,
-  }));
+function firstPlace(
+  rest: string,
+  whisparrBase: string | undefined,
+  coveLinks: boolean,
+): Place | null {
+  const candidates: Place[] = coveLinks
+    ? COVE_PLACES.map(([text, href]) => ({
+        at: rest.indexOf(text),
+        text,
+        href,
+        external: false,
+      }))
+    : [];
   if (whisparrBase !== undefined) {
     const base = whisparrBase.endsWith("/") ? whisparrBase.slice(0, -1) : whisparrBase;
     for (const [text, route] of WHISPARR_PLACES) {
@@ -115,17 +121,23 @@ export function PlaceSentence({
   sentence,
   whisparrBase,
   onFollow,
+  coveLinks = true,
 }: Readonly<{
   sentence: string;
   /** Where a browser opens Whisparr. Given only on the settings page, where it is known. */
   whisparrBase?: string;
   /** Called once a Cove place's page opens, for an overlay the host does not unmount with the page. */
   onFollow?: () => void;
+  /**
+   * False for an account Cove shows no settings page to, which a Cove place would send to its own
+   * account page. Every Cove place named here is a settings page.
+   */
+  coveLinks?: boolean;
 }>) {
   const parts: ReactNode[] = [];
   let rest = sentence;
   let key = 0;
-  for (let place = firstPlace(rest, whisparrBase); place !== null;) {
+  for (let place = firstPlace(rest, whisparrBase, coveLinks); place !== null;) {
     key += 1;
     parts.push(
       rest.slice(0, place.at),
@@ -140,7 +152,7 @@ export function PlaceSentence({
       ),
     );
     rest = rest.slice(place.at + place.text.length);
-    place = firstPlace(rest, whisparrBase);
+    place = firstPlace(rest, whisparrBase, coveLinks);
   }
   parts.push(rest);
 

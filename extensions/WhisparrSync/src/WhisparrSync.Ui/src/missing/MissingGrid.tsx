@@ -6,6 +6,7 @@
  * count of the controls it covers instead of being mounted per card.
  */
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import {
   ADDING_TO_WHISPARR,
@@ -20,7 +21,8 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MissingPageView } from "../wire";
+import { whisparrSyncGetAccessOptions, type MissingPageView } from "../wire";
+import { retryUnlessRefused } from "../common/lib/wireErrors";
 import { EntityCardGrid, type MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
 import type { CatalogueGap } from "./missingIngestLogic";
@@ -184,6 +186,8 @@ function StatedReason({
   refusal: boolean;
   surroundings: MissingGridSurroundings;
 }>) {
+  // Cove shows its settings pages only to an account that may change Cove's own settings.
+  const access = useQuery({ ...whisparrSyncGetAccessOptions(), retry: retryUnlessRefused });
   if (!state.replacesTheGrid) {
     return <RefusalNotice reason={sentence} affectedControls={affectedControls} />;
   }
@@ -202,7 +206,7 @@ function StatedReason({
           className="text-sm text-secondary"
           style={SENTENCE_WIDTH}
         >
-          <PlaceSentence sentence={sentence} />
+          <PlaceSentence sentence={sentence} coveLinks={access.data?.canOpenSettings === true} />
         </p>
       )}
       {state.listEveryIsOffered ? (
