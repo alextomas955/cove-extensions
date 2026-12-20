@@ -38,6 +38,7 @@ import {
   SETUP_COULD_NOT_BE_READ,
   SETUP_FAILED,
   SETUP_IS_BEING_CHECKED,
+  SETUP_NEEDS_VIDEOS_VIEW,
   SETUP_READY,
   SETUP_TITLE,
   SETUP_WARNING,
@@ -132,6 +133,17 @@ function CheckedSetup({
   webhookForm,
   folderPrompts,
 }: Readonly<CheckedSetupProps>) {
+  // Check again would show a reading that the next read refuses again, so it is not offered.
+  if (setup.refused) {
+    return (
+      <SectionCard title={SETUP_TITLE}>
+        <div className="space-y-3">
+          <ReadFailed sentence={SETUP_NEEDS_VIDEOS_VIEW} />
+          {connectionControls}
+        </div>
+      </SectionCard>
+    );
+  }
   const { view } = setup;
   const items = view?.items ?? [];
   const steps = setupSteps(items);
@@ -241,10 +253,10 @@ function CheckedSetup({
         }
         // Unreachable: every answer carries the checks. Given the failed node so that reaching it
         // states something.
-        empty={<ReadFailed />}
+        empty={<ReadFailed sentence={SETUP_COULD_NOT_BE_READ} />}
         failed={
           <div className="space-y-3">
-            <ReadFailed />
+            <ReadFailed sentence={SETUP_COULD_NOT_BE_READ} />
             {connectionControls}
           </div>
         }
@@ -253,11 +265,11 @@ function CheckedSetup({
   );
 }
 
-function ReadFailed() {
+function ReadFailed({ sentence }: Readonly<{ sentence: string }>) {
   return (
     <p role="alert">
       <StatusText kind="error" size="sm">
-        {SETUP_COULD_NOT_BE_READ}
+        {sentence}
       </StatusText>
     </p>
   );

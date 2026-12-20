@@ -77,8 +77,9 @@ own words:
   permission._
 - The Missing tab: _Your Cove account cannot read this list. It needs the Videos view permission._
   The tab shows no search, filters or buttons.
-- Every action that changes Whisparr, outside the settings tab: _Your Cove account cannot read the
-  Whisparr Sync setup. It needs the Videos view permission._ The action stays unavailable.
+- The setup section of the settings tab, and every action that changes Whisparr: _Your Cove account
+  cannot read the Whisparr Sync setup. It needs the Videos view permission._ The action stays
+  unavailable. The setup section shows no **Check again**.
 
 ### A page says your Cove account cannot change Whisparr
 
