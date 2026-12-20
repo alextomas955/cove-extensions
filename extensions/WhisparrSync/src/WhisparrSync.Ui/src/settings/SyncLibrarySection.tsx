@@ -40,6 +40,7 @@ import {
   SYNC_SHOW_SKIPPED_VIDEOS,
   SYNC_TITLE,
   syncCountedSentence,
+  syncCountFinishedSentence,
   syncLastSyncedSentence,
   syncNoFileRecordedSentence,
   syncResultSentence,
@@ -115,6 +116,9 @@ export function SyncLibrarySection({
   });
   const lastSynced = lastSyncedAt === null ? null : describeInstant(lastSyncedAt, now);
   const [confirming, setConfirming] = useState(false);
+  // The line under the controls answers the last press, so a count after a run replaces the run's
+  // result and a run replaces the count's.
+  const [lastPress, setLastPress] = useState<"count" | "sync" | null>(null);
 
   const state: SyncControlState = {
     setupReason,
@@ -130,7 +134,10 @@ export function SyncLibrarySection({
   const syncReason = syncDisabledReason(state);
 
   let outcome: { kind: StatusKind; sentence: string | null } = { kind: "muted", sentence: null };
-  if (refused) outcome = { kind: "error", sentence: RUN_WAS_NOT_STARTED };
+  if (lastPress === "count") {
+    if (!counting && counts !== null && preview.status === "content" && !preview.outage)
+      outcome = { kind: "muted", sentence: syncCountFinishedSentence(counts) };
+  } else if (refused) outcome = { kind: "error", sentence: RUN_WAS_NOT_STARTED };
   else if (runFailed) outcome = { kind: "error", sentence: SYNC_DID_NOT_FINISH };
   else if (runResult !== null)
     outcome = {
@@ -192,7 +199,10 @@ export function SyncLibrarySection({
           name={control.name}
           variant="ghost"
           reason={control.reason}
-          onClick={onCount}
+          onClick={() => {
+            setLastPress("count");
+            onCount();
+          }}
         />
         <DisabledControl
           name={SYNC_LIBRARY}
@@ -228,6 +238,7 @@ export function SyncLibrarySection({
           destructive={monitorAlso}
           onConfirm={() => {
             setConfirming(false);
+            setLastPress("sync");
             onSync();
           }}
           onCancel={() => {

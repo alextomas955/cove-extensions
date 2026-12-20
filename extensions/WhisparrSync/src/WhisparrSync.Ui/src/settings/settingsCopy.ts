@@ -623,6 +623,16 @@ export function syncCountedSentence(when: string): string {
   return `Last count: ${when}.`;
 }
 
+/** What a finished count found, stated once for a screen reader as the figures appear. */
+export function syncCountFinishedSentence(counts: {
+  notYetThere: number;
+  alreadyThere: number;
+  skipped: number;
+  source: MetadataSource;
+}): string {
+  return `Count finished: ${groupThousands(counts.notYetThere)} not yet in Whisparr, ${groupThousands(counts.alreadyThere)} already in Whisparr, ${groupThousands(counts.skipped)} skipped with no ${SOURCE_NAME[counts.source]} ID.`;
+}
+
 /** Stands in place of the count's age while the count after the last sync did not finish. */
 export const SYNC_COUNTED_BEFORE_LAST_SYNC = "These figures are from before the last sync.";
 
