@@ -121,6 +121,20 @@ public sealed class CallbackBodyTests : IDisposable
         Assert.Empty(library.Imported);
     }
 
+    // The JSON reader does not check the bytes inside a string, so an invalid sequence there parses
+    // and only fails when the string is read.
+    [Fact]
+    public async Task ABodyThatIsNotValidUtf8IsRefused()
+    {
+        var library = Library();
+        byte[] body = [.. "{\"eventType\":\"Do"u8, 0xFF, .. "wnload\"}"u8];
+
+        var answered = await CallbackAsync(Request(new WatchedStream(body), StoredSecret), library);
+
+        Assert.Equal(400, StatusOf(answered));
+        Assert.Empty(library.Imported);
+    }
+
     // The positive control for every refusal above: without it each 401 and 400 could equally mean the
     // handler refuses everything. The answer is asserted to disclose nothing about the filesystem.
     [Fact]
