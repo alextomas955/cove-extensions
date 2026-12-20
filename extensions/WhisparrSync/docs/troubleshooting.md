@@ -274,6 +274,10 @@ file in the `.wsync` folder. The old file stays in your library folder. Neither 
 deletes it, and a Cove scan does not remove it from Cove. What to do depends on the choice under
 [When Whisparr replaces a file](./settings#when-whisparr-replaces-a-file).
 
+If Whisparr gave the new file the same name as the old file, Cove added a code in brackets to the
+end of the new file's name, such as `Scene (38-100).mp4`. The file without the code is the old
+file.
+
 With **Keep both files**, the scene still holds the old file:
 
 1. Open the scene, then its **File Info** tab.
