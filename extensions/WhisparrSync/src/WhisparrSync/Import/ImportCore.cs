@@ -165,8 +165,8 @@ internal sealed class ImportCore(
         return inTheTree with { ReportingRoots = [] };
     }
 
-    // Only the row's video key is cleared. The superseded file on disk is not touched and remains
-    // Whisparr's to remove.
+    // Only the row's video key is cleared. The superseded file stays on disk: Whisparr removes only
+    // its own name for it in the tree.
     private async Task DetachSupersededAsync(int videoId, string keptPath, CancellationToken ct)
     {
         var stored = await writing.Store.LoadAsync(ct).ConfigureAwait(false);

@@ -27,8 +27,8 @@ internal static class BoundedText
 public enum UpgradeBehavior
 {
     /// <summary>
-    /// Attach the new file only. The item lists both files until Cove's own scan notices the old one
-    /// is gone.
+    /// Attach the new file beside the old one. The item keeps both files: the old file stays on
+    /// disk, so no scan of Cove's removes it.
     /// </summary>
     Add,
 
