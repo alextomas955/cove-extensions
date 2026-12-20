@@ -10,7 +10,8 @@
 import {
   COULD_NOT_REACH_WHISPARR,
   NO_INSTANCE_CONNECTED,
-  STATUS_COULD_NOT_BE_READ_RELOAD,
+  STATUS_COULD_NOT_BE_READ,
+  STATUS_NEEDS_VIDEOS_VIEW,
 } from "../common/ui/copy";
 import type { LibraryCardReading, WhisparrEntityState } from "../wire";
 import type { LibraryPageRefusal } from "./cardStatusStore";
@@ -62,7 +63,21 @@ export const PAGE_REFUSAL_SENTENCES: Readonly<Record<LibraryPageRefusal, string 
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   instanceUnreachable: COULD_NOT_REACH_WHISPARR,
-  statusCouldNotBeRead: STATUS_COULD_NOT_BE_READ_RELOAD,
+  statusCouldNotBeRead: STATUS_COULD_NOT_BE_READ,
+  statusNotPermitted: STATUS_NEEDS_VIDEOS_VIEW,
+};
+
+/**
+ * Whether reading the page again can answer differently. Only an answer that did not arrive can.
+ * Nothing connected stays so until the reader saves the settings, and a refused permission until
+ * an administrator grants it.
+ */
+export const PAGE_REFUSAL_READS_AGAIN: Readonly<Record<LibraryPageRefusal, boolean>> = {
+  none: false,
+  noInstanceConnected: false,
+  instanceUnreachable: true,
+  statusCouldNotBeRead: true,
+  statusNotPermitted: false,
 };
 
 /**

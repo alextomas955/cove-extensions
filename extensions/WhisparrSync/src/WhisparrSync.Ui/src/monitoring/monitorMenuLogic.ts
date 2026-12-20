@@ -46,7 +46,9 @@ import {
   SCOPE_FUTURE_SCENES,
   searchAllMonitoredConfirmation,
   severalLinksFromTheInstanceSource,
-  STATUS_COULD_NOT_BE_READ_RELOAD,
+  statusNotRead,
+  STATUS_NEEDS_VIDEOS_VIEW,
+  TRY_AGAIN,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
@@ -70,7 +72,7 @@ export type SecondaryAction = "addAllMissing" | "reflectOwned" | "searchAllMonit
  * an absent reason enables it. There is no second boolean, so a row that is dimmed with nothing to
  * hear cannot be expressed.
  */
-interface MenuItemFace {
+export interface MenuItemFace {
   readonly label: string;
   /** The one sentence saying why it cannot be pressed, or null when it can. */
   readonly reason: string | null;
@@ -101,10 +103,30 @@ export interface MonitorMenu {
   /** The one sentence to state in the menu, or null when there is nothing to say. */
   readonly reason: string | null;
   readonly items: readonly MonitorMenuItem[];
+  /** The row that reads the entity again, or null where a new read would answer the same way. */
+  readonly readAgain: MenuItemFace | null;
 }
 
-/** The menu while the entity's own read has failed: nothing to press, and the failure stated. */
-export const READ_FAILED_MENU: MonitorMenu = { reason: STATUS_COULD_NOT_BE_READ_RELOAD, items: [] };
+/**
+ * The menu while the entity's own read has failed: the failure stated, and only the row that reads
+ * it again.
+ *
+ * @param reading whether that read is already on its way again
+ * @param refused whether Cove refused the read for want of permission, which a new read would meet
+ * again, so no row reads it again
+ */
+export function readFailedMenu(
+  kind: SelectableKind,
+  reading: boolean,
+  refused: boolean,
+): MonitorMenu {
+  if (refused) return { reason: STATUS_NEEDS_VIDEOS_VIEW, items: [], readAgain: null };
+  return {
+    reason: statusNotRead(kind),
+    items: [],
+    readAgain: { label: TRY_AGAIN, reason: reading ? WAITING_FOR_WHISPARR : null, detail: null },
+  };
+}
 
 /** How one refusal kind reads, and whether it leaves anything to offer. */
 interface MonitorRefusal {
@@ -393,7 +415,13 @@ export function monitorMenu(
   // One sentence, and the server's kind chooses it.
   const reason = refusal.sentence;
   if (refusal.leavesNothingToOffer) {
-    return { reason, items: [] };
+    // Only an answer that did not arrive can change when asked again. Every other refusal here
+    // answers the same way.
+    const readAgain =
+      view.refusal === "didNotReachWhisparr"
+        ? { label: TRY_AGAIN, reason: inFlight ? WAITING_FOR_WHISPARR : null, detail: null }
+        : null;
+    return { reason, items: [], readAgain };
   }
 
   const blocked = setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null);
@@ -439,7 +467,7 @@ export function monitorMenu(
         }))
       : [];
 
-  return { reason, items: [...scopes, ...monitorItem, unmonitor, ...secondary] };
+  return { reason, items: [...scopes, ...monitorItem, unmonitor, ...secondary], readAgain: null };
 }
 
 /**

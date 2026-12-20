@@ -7,7 +7,6 @@ import {
   whisparrSyncGetJobStatusOptions,
   whisparrSyncGetSceneDetailOptions,
   whisparrSyncGetSceneDetailQueryKey,
-  whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncLinkSceneFile,
   whisparrSyncMonitorScene,
   whisparrSyncRemoveSceneExclusion,
@@ -19,12 +18,19 @@ import {
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
-import { isSetupRefusal, useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
+import {
+  isSetupRefusal,
+  useRereadSetupOnRefusal,
+  useSetupReadAgain,
+} from "../common/lib/useSetupReadiness";
+import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { SceneLinkRun, SceneVerb } from "./sceneControlLogic";
 
 export interface SceneDetail {
   readonly read: AsyncRead;
+  /** The last read failed because Cove refused the caller, which a new read would meet again. */
+  readonly readRefused: boolean;
   /** Null before any read has answered. */
   readonly view: SceneDetailView | null;
   /** A verb is in flight, so no control on the tab is pressable. */
@@ -135,6 +141,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
 
   const query = useQuery({
     ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),
+    retry: retryUnlessRefused,
     // The run queues a ManualImport command and ends without waiting for it. Whisparr runs the
     // command later, so a read made as the run ends can still find no file. A read that did not
     // reach Whisparr names no missing file, and does not show that the import is over.
@@ -155,8 +162,11 @@ export function useSceneDetail(coveId: number): SceneDetail {
     announceCardsChanged("video", [coveId]);
   }, [runEnded, queryClient, coveId]);
 
+  const setupAgain = useSetupReadAgain();
+
   return {
-    read: asyncReadOf(query),
+    read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
+    readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     acting: own && mutation.isPending,
     // A setup refusal is stated by the setup reading it brings in, not as a failure to try again.
@@ -167,8 +177,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
       mutation.mutate({ coveId, verb });
     },
     retry: () => {
-      void query.refetch();
-      void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+      setupAgain.readAgain(() => void query.refetch());
     },
     linking: ownLink && link.isPending,
     linkFailed: ownLink && link.isError && !isSetupRefusal(link.error),

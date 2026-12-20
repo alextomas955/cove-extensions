@@ -38,6 +38,8 @@ export interface BatchCoalescer<V> {
    * nothing on screen would draw it.
    */
   reread: (keys: readonly string[]) => void;
+  /** Drops every answer held and fetches every held key again. */
+  rereadAll: () => void;
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -96,6 +98,27 @@ export function createBatchCoalescer<V>(
     }
   }
 
+  function reread(keys: readonly string[]): void {
+    const held = keys.filter((key) => holders.has(key));
+    if (held.length === 0) return;
+
+    for (const key of held) {
+      values.delete(key);
+      queued.add(key);
+    }
+
+    // Emitted before the fetch, so a card draws as unsettled rather than holding the answer the
+    // action just made stale.
+    notify();
+
+    if (!flushScheduled) {
+      flushScheduled = true;
+      queueMicrotask(() => {
+        void flush();
+      });
+    }
+  }
+
   return {
     request(key) {
       holders.set(key, (holders.get(key) ?? 0) + 1);
@@ -129,25 +152,10 @@ export function createBatchCoalescer<V>(
     registered: () => holders.size,
     answered: () => [...values].filter(([key]) => holders.has(key)).map(([, value]) => value),
 
-    reread(keys) {
-      const held = keys.filter((key) => holders.has(key));
-      if (held.length === 0) return;
+    reread,
 
-      for (const key of held) {
-        values.delete(key);
-        queued.add(key);
-      }
-
-      // Emitted before the fetch, so a card draws as unsettled rather than holding the answer the
-      // action just made stale.
-      notify();
-
-      if (!flushScheduled) {
-        flushScheduled = true;
-        queueMicrotask(() => {
-          void flush();
-        });
-      }
+    rereadAll() {
+      reread([...holders.keys()]);
     },
 
     subscribe(listener) {

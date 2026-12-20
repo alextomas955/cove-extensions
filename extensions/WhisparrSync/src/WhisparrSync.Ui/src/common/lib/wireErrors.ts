@@ -47,3 +47,20 @@ client.interceptors.error.use(
     return problem === null ? null : new ProblemError(status, text, path, problem);
   }),
 );
+
+/**
+ * Whether Cove refused the request for want of a permission. Reading again needs the same
+ * permission, so a surface offers no retry for it.
+ */
+export function isPermissionRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403;
+}
+
+/**
+ * A query's `retry`: once, as Cove's own client retries, but never a permission refusal, which
+ * would only be refused again and hold back the sentence that says why. Cove's default also skips a
+ * timed-out request; an extension request has no timeout unless it sets one.
+ */
+export function retryUnlessRefused(failureCount: number, error: unknown): boolean {
+  return failureCount < 1 && !isPermissionRefusal(error);
+}

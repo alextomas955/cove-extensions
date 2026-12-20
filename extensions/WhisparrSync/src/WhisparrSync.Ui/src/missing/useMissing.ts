@@ -9,7 +9,6 @@ import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
-  whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncMonitorAllMissing,
   whisparrSyncMonitorMissingScene,
   whisparrSyncMonitorMissingSelection,
@@ -27,7 +26,8 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
-import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
+import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetupReadiness";
+import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import { selectionRefusalSentence } from "../common/ui/selectionChoice";
 import {
@@ -66,6 +66,8 @@ type EntryOfferState =
 
 interface MissingState extends MissingPresses {
   readonly read: AsyncRead;
+  /** The last read failed because Cove refused the caller, which a new read would meet again. */
+  readonly readRefused: boolean;
   /** Null before any read has answered. */
   readonly view: MissingPageView | null;
   /** What the entity's monitoring read answered, or undefined before it has. */
@@ -159,13 +161,15 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const filters = encodeFilters(view.filters);
 
   // The same read the header's monitor control makes, so the two share one answer.
-  const monitoringQuery = useQuery(whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }));
+  const monitoringQuery = useQuery({
+    ...whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }),
+    retry: retryUnlessRefused,
+  });
   const entity = monitoringQuery.data;
 
   // The server holds the instance's catalogue between page reads. Refresh is the one read that asks
   // it to read the instance again. Its request for a fresh read stands until a read answers, so the
-  // host client's retry of a failed Refresh asks Whisparr again instead of answering from the held
-  // copy.
+  // retry of a failed Refresh asks Whisparr again instead of answering from the held copy.
   const freshNext = useRef(false);
   // Whether the page on screen is being read again on the interval below, as last worked out.
   const rereading = useRef(false);
@@ -198,6 +202,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // Every landed read puts the selection's outcome back at rest, so a read on window focus would
     // wipe a refusal the reader has not yet read.
     refetchOnWindowFocus: false,
+    retry: retryUnlessRefused,
     // Read again while Whisparr may still be adding the entity's scenes, so the list grows without a
     // Refresh. While this runs, every read of the page on screen asks the instance again: the held
     // copy would answer the same count until it expired, and the count would look settled. A page
@@ -234,14 +239,17 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   // The setup reading and the entity's monitoring are read again too: after Whisparr comes back,
   // both still hold the answers from while it was down.
   const { refetch: refetchPage } = pageQuery;
+  const setupAgain = useSetupReadAgain();
+  const { readAgain: readSetupAgain } = setupAgain;
   const refresh = useCallback(() => {
     freshNext.current = true;
-    void refetchPage();
-    void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
-    void queryClient.invalidateQueries({
-      queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
+    readSetupAgain(() => {
+      void refetchPage();
+      void queryClient.invalidateQueries({
+        queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
+      });
     });
-  }, [refetchPage, queryClient, kind, coveId]);
+  }, [readSetupAgain, refetchPage, queryClient, kind, coveId]);
 
   // Every page and every narrowing of the entity, so a page the reader returns to is read again.
   const invalidateEntity = useCallback(
@@ -437,7 +445,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   return {
     state: {
       ...presses,
-      read: asyncReadOf(pageQuery),
+      read: { ...asyncReadOf(pageQuery), reading: pageQuery.isFetching || setupAgain.pending },
+      readRefused: isPermissionRefusal(pageQuery.error),
       view: pageQuery.data ?? null,
       entity,
     },

@@ -7,6 +7,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { missingCard, missingPage } from "../common/lib/testMissing";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { answerSetupReadAgain } from "../common/lib/testSetup";
 import type { MissingPageView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -105,6 +106,7 @@ test("unmonitoring the selection asks the same route with the other verb", async
 // The entity route registers the scenes the library holds, and every scene on this tab is one it
 // does not, so a call from here would act on the opposite set.
 test("nothing the tab sends reaches the whole-entity route", async () => {
+  answerSetupReadAgain();
   const { result } = await mounted();
 
   act(() => {
@@ -115,7 +117,7 @@ test("nothing the tab sends reaches the whole-entity route", async () => {
   });
 
   await waitFor(() => {
-    expect(posted()).toHaveLength(3);
+    expect(posted()).toHaveLength(4);
   });
   expect(hostCalls.filter((call) => call.route.endsWith("add-all-missing"))).toEqual([]);
 });
@@ -337,20 +339,7 @@ test("a Refresh whose fresh read fails asks Whisparr again on the retry", async 
     reads += 1;
     return reads === 2 ? jsonResponse(null, 503) : jsonResponse(pageAnswer(1));
   });
-  // The host's client retries a failed query once.
-  const client = createTestQueryClient();
-  client.setDefaultOptions({ queries: { retry: 1, retryDelay: 0, staleTime: 30_000 } });
-  const hook = renderHook(
-    (props: { page: number }) =>
-      useMissing("studio", 42, { q: "", page: props.page, sort: null, filters: {} }),
-    {
-      initialProps: { page: 1 },
-      wrapper: ({ children }) => withQueryClient(children, client),
-    },
-  );
-  await waitFor(() => {
-    expect(hook.result.current.state.view).not.toBeNull();
-  });
+  const hook = await mounted();
 
   act(() => {
     hook.result.current.refresh();
@@ -364,9 +353,27 @@ test("a Refresh whose fresh read fails asks Whisparr again on the retry", async 
     "true",
   ]);
 
-  hook.rerender({ page: 2 });
+  hook.rerender({ coveId: 42, page: 2 });
   await waitFor(() => {
     expect(callsTo("GET", MISSING)).toHaveLength(4);
   });
   expect(callsTo("GET", MISSING)[3].query.get("fresh")).toBeNull();
+});
+
+// Reading again needs the same permission, so a retry would be refused too and only delay the
+// sentence that says why.
+test("a page read Cove refuses for want of a permission is sent once", async () => {
+  onRoute("GET", MISSING, () => jsonResponse({ title: "Forbidden", status: 403 }, 403));
+  // Cove's client retries every failed read once unless the query says otherwise.
+  const client = createTestQueryClient();
+  client.setDefaultOptions({ queries: { retry: 1, retryDelay: 0, staleTime: 30_000 } });
+  const hook = renderHook(
+    () => useMissing("studio", 42, { q: "", page: 1, sort: null, filters: {} }),
+    { wrapper: ({ children }) => withQueryClient(children, client) },
+  );
+
+  await waitFor(() => {
+    expect(hook.result.current.state.readRefused).toBe(true);
+  });
+  expect(callsTo("GET", MISSING)).toHaveLength(1);
 });

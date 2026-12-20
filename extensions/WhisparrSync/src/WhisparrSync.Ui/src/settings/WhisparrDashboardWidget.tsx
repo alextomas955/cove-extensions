@@ -13,7 +13,11 @@ import { whisparrSyncGetActivityOptions, type WhisparrActivityView } from "../wi
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
 import { StateGlyph } from "../common/ui/StateGlyph";
-import { SETUP_COULD_NOT_BE_READ_ELSEWHERE, SETUP_IS_BEING_CHECKED } from "../common/ui/copy";
+import {
+  SETUP_COULD_NOT_BE_READ_ELSEWHERE,
+  SETUP_IS_BEING_CHECKED,
+  SETUP_NEEDS_VIDEOS_VIEW,
+} from "../common/ui/copy";
 import { describeInstant } from "./relativeTimeLogic";
 import { useNow } from "./useNow";
 import {
@@ -56,7 +60,8 @@ export function WhisparrDashboardWidget({
   const view = activity.data;
 
   const checking = setupReason === SETUP_IS_BEING_CHECKED;
-  const unread = setupReason === SETUP_COULD_NOT_BE_READ_ELSEWHERE;
+  const refused = setupReason === SETUP_NEEDS_VIDEOS_VIEW;
+  const unread = refused || setupReason === SETUP_COULD_NOT_BE_READ_ELSEWHERE;
   // An unread setup is not known to be unfinished.
   const notFinished = setupReason !== null && !checking && !unread;
 
@@ -68,7 +73,7 @@ export function WhisparrDashboardWidget({
       </StatusPill>
     );
   } else if (unread) {
-    setup = <span className="text-secondary">{WIDGET_QUEUE_NOT_READ}</span>;
+    setup = <span className="text-secondary">{refused ? setupReason : WIDGET_QUEUE_NOT_READ}</span>;
   } else if (notFinished) {
     setup = (
       <div className="space-y-1">

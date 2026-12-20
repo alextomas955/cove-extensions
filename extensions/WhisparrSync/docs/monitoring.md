@@ -98,8 +98,8 @@ the button shows a spinner and its reason is _Cove is waiting for Whisparr._ Onc
 - **Monitored:** an accent-colored border, a faint accent tint behind the mark, and a tick in the
   bottom corner.
 
-When Whisparr answers the read with a reason instead of a state, the button names the status as
-unknown rather than as not monitored.
+When the read does not find out the state, the button names the status as unknown rather than as
+not monitored.
 
 The button has no visible label. Its accessible name says whether Whisparr has the entity and
 whether it monitors it:
@@ -111,13 +111,23 @@ whether it monitors it:
 | **Whisparr: Monitored, new releases** | Whisparr monitors the studio at **Monitor new releases**.            |
 | **Whisparr: Monitored, all scenes**   | Whisparr monitors the studio at **Monitor all scenes**.              |
 | **Whisparr: Monitored**               | Whisparr monitors the performer.                                     |
-| **Whisparr: Unknown**                 | Whisparr answered, and the answer did not say.                       |
+| **Whisparr: Unknown**                 | Cove does not know the state. See below.                             |
 | **Whisparr: No usable ID**            | Cove has no ID Whisparr can find the entity by, so it was not asked. |
 | **Whisparr: Not connected**           | No Whisparr is connected.                                            |
 
 Hover over the button to read the same text. In the menu, the arrow keys move between rows,
 including unavailable ones, so a screen reader reads each reason. Escape, or a selection outside the
 menu, closes it.
+
+The button is named **Whisparr: Unknown** in three cases. Open the menu to read which one applies:
+
+- Cove could not reach Whisparr.
+- Whisparr answered, and the answer did not say whether it has the entity or monitors it.
+- Cove's own read failed, so it is not known whether Whisparr was asked.
+
+In the first and the last case, the menu offers only **Try again**. It reads the setup and the
+entity again. A read your Cove role is not allowed to make is the exception: see
+[Permissions](#permissions).
 
 When the button can do nothing, its menu opens with only the reason. With no Whisparr instance
 connected, that reason is _Whisparr is not connected. Connect it in Settings → Extensions → Whisparr
@@ -254,8 +264,9 @@ One gesture takes at most 1000 entities. Select more and Cove changes nothing. S
 
 - **Reading** whether Whisparr monitors an entity needs Cove's **Videos** view permission
   (`videos.read`). Every default read-only role holds it. A custom role that grants studio or
-  performer viewing without it does not, and the button's menu then says _Cove could not read the
-  Whisparr status. Reload the page._
+  performer viewing without it does not, and the button's menu then says _Your Cove account cannot
+  read Whisparr status. It needs the Videos view permission._ The menu offers no **Try again**,
+  because reading again needs the same permission.
 - **Changing** it, from the button or from the selection bar, needs permission to configure
   extensions. No default Viewer or Member role holds it.
 - **Search all monitored** needs that same permission. It is the one action here that spends your

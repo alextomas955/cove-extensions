@@ -7,6 +7,7 @@ import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/
 import { withQueryClient } from "../common/lib/testQueryClient";
 import {
   answerSetup,
+  answerSetupReadAgain,
   createSetupQueryClient,
   SETUP_READY,
   setupFailing,
@@ -21,6 +22,7 @@ import {
   INSTANCE_REFUSED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
+  TRY_AGAIN,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
 } from "../common/ui/copy";
@@ -224,7 +226,7 @@ test.each([
   expect(await screen.findByRole("button", { name })).toBeTruthy();
 });
 
-test("a failed read names no state, draws the mark with no tick, and its press states only that", async () => {
+test("a failed read names no state, draws the mark with no tick, and its press offers to read again", async () => {
   const user = userEvent.setup();
   readAnswer = () => Promise.reject(new Error("nothing answered"));
 
@@ -239,13 +241,48 @@ test("a failed read names no state, draws the mark with no tick, and its press s
 
   await user.click(button);
 
-  expect(notices()).toEqual(["Cove could not read the Whisparr status. Reload the page."]);
+  expect(notices()).toEqual(["Cove could not read this studio from Whisparr."]);
+  expect(
+    within(screen.getByRole("menu"))
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent),
+  ).toEqual([TRY_AGAIN]);
+  expect(posted()).toEqual([]);
+
+  answerSetupReadAgain();
+  readAnswer = () => jsonResponse(view());
+  await user.click(screen.getByRole("menuitem", { name: TRY_AGAIN }));
+
+  expect(
+    await screen.findByRole("menuitemradio", {
+      name: (name) => name.startsWith(SCOPE_FUTURE_SCENES),
+    }),
+  ).toBeTruthy();
+  // The first read is retried once, as Cove's client retries a failed read.
+  expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([
+    "GET entity/studio/1/monitoring",
+    "GET entity/studio/1/monitoring",
+    "POST setup/read-again",
+    "GET entity/studio/1/monitoring",
+  ]);
+});
+
+// Reading again needs the same permission the refused read needed, so it would be refused too.
+test("a read refused for want of the Videos view permission says so and offers nothing to press", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse({ title: "Forbidden", status: 403 }, 403);
+
+  render(studio(1));
+  await user.click(await screen.findByRole("button", { name: "Whisparr: Unknown" }));
+
+  expect(notices()).toEqual([
+    "Your Cove account cannot read Whisparr status. It needs the Videos view permission.",
+  ]);
   expect(
     within(screen.getByRole("menu"))
       .getAllByRole("menuitem")
       .map((row) => row.textContent),
   ).toEqual(["Close"]);
-  expect(posted()).toEqual([]);
 });
 
 test.each([
@@ -785,12 +822,6 @@ test("with nothing connected the control opens only the sentence that links to t
 });
 
 test.each([
-  [
-    "did not reach Whisparr",
-    view({ refusal: "didNotReachWhisparr" }),
-    "Whisparr: Unknown",
-    "Cove could not reach Whisparr. Check that Whisparr is running.",
-  ],
   // Whisparr was never asked, so the control does not call its state unknown.
   [
     "found no ID from the instance's source",
@@ -824,6 +855,37 @@ test.each([
     ).toEqual(["Close"]);
   },
 );
+
+test("a read that did not reach Whisparr states it and offers to read again", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+  render(studio(1));
+  await user.click(await screen.findByRole("button", { name: "Whisparr: Unknown" }));
+
+  expect(notices()).toEqual(["Cove could not reach Whisparr. Check that Whisparr is running."]);
+  expect(
+    within(screen.getByRole("menu"))
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent),
+  ).toEqual([TRY_AGAIN]);
+
+  answerSetupReadAgain();
+  readAnswer = () => jsonResponse(view());
+  await user.click(screen.getByRole("menuitem", { name: TRY_AGAIN }));
+
+  expect(
+    await screen.findByRole("menuitemradio", {
+      name: (name) => name.startsWith(SCOPE_FUTURE_SCENES),
+    }),
+  ).toBeTruthy();
+  // While the server holds a setup reading that found Whisparr unreachable, it answers every read
+  // from it and sends nothing to Whisparr.
+  expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([
+    "GET entity/studio/1/monitoring",
+    "POST setup/read-again",
+    "GET entity/studio/1/monitoring",
+  ]);
+});
 
 test("a read that did not reach Whisparr is asked again until Whisparr answers", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -950,8 +1012,9 @@ test("a read back that fails keeps the state it had on screen", async () => {
 
   readAnswer = () => Promise.reject(new Error("nothing answered"));
   await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  // The read back, and the one retry Cove's client makes of a failed read.
   await waitFor(() => {
-    expect(reads()).toBe(2);
+    expect(reads()).toBe(3);
   });
   await answered();
 

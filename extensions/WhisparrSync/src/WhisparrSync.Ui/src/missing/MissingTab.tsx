@@ -126,6 +126,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   const searchActive = view.q !== "";
   const gridKind = deriveGridState({
     read: state.read,
+    readRefused: state.readRefused,
     view: page,
     filtersActive,
     searchActive,
@@ -160,8 +161,10 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     if (lastPageInstead !== null) setView({ ...view, page: lastPageInstead });
   }, [lastPageInstead, view, setView]);
 
-  // The read and refusal `deriveGridState` turns into its noInstanceConnected state.
-  const gridSaysNotConnected = !state.read.failed && page?.refusal === "noInstanceConnected";
+  // With nothing connected, or a caller Cove refuses the list, there is no list to search, refresh,
+  // mark or page through, so the grid's sentence stands alone. A refused read after a page landed
+  // still holds that page, so the page itself is no guide.
+  const gridStandsAlone = gridKind === "noInstanceConnected" || gridKind === "listNotPermitted";
 
   const runUnderWay = state.running !== null;
   const runFinished = !runUnderWay && state.bulk.kind === "atRest";
@@ -171,9 +174,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
 
   return (
     <div className="mx-auto max-w-7xl px-4">
-      {/* With nothing connected there is no list to search, refresh or mark, so the grid's
-          sentence stands alone. */}
-      {gridSaysNotConnected ? null : (
+      {gridStandsAlone ? null : (
         <>
           <MissingToolbar
             view={view}
@@ -211,16 +212,15 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           />
         </>
       )}
-      {/* Stated once for the tab. Each control it disables carries it too, off screen. With nothing
-          connected the grid already says so in place of the cards, so the tab states it there only. */}
-      {setupReason === null || gridSaysNotConnected ? null : (
+      {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
+      {setupReason === null || gridStandsAlone ? null : (
         <div className="mb-3">
           <RefusalNotice reason={setupReason} />
         </div>
       )}
       {/* Under the bar carrying the range, because it qualifies that figure: the list is short
           while Whisparr is still reading the entity's catalogue in, or for good once it stopped. */}
-      {gap === null || gapIsStatedByTheGrid ? null : (
+      {gap === null || gapIsStatedByTheGrid || gridStandsAlone ? null : (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-secondary">
           <p role="status" aria-live="polite">
             {fillNames(GAP_SENTENCE[gap.cause](gap.listed, gap.counted), provider, entityName)}
@@ -298,7 +298,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           }}
         />
       )}
-      {page === null ? null : (
+      {page === null || gridStandsAlone ? null : (
         <div className="mt-4">
           <DetailListPagination
             filter={{ page: clampToReachable(page.page, page), perPage: page.perPage }}

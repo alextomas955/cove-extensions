@@ -9,6 +9,7 @@
  * toolbar control states it once for the page.
  */
 import { onCardsChanged, onCardsRunning } from "../common/lib/cardsChanged";
+import { isPermissionRefusal } from "../common/lib/wireErrors";
 import {
   whisparrSyncGetLibraryStatus,
   type LibraryCardKind,
@@ -23,12 +24,14 @@ import {
 } from "./batchCoalescerLogic";
 
 /**
- * Why a page could not be answered for, including the one reason the browser establishes itself.
+ * Why a page could not be answered for, including the reasons the browser establishes itself.
  *
  * `LibraryStatusRefusalKind` is the server's vocabulary. A request that produced no body carries a
- * reason of its own rather than one naming a conclusion nobody reached.
+ * reason of its own rather than one naming a conclusion nobody reached. Cove refusing the caller
+ * for want of a permission is told apart, because reading again meets the same refusal.
  */
-export type LibraryPageRefusal = LibraryStatusRefusalKind | "statusCouldNotBeRead";
+export type LibraryPageRefusal =
+  LibraryStatusRefusalKind | "statusCouldNotBeRead" | "statusNotPermitted";
 
 const coalescers = new Map<LibraryCardKind, BatchCoalescer<LibraryCardReading>>();
 const refusals = new Map<LibraryCardKind, LibraryPageRefusal>();
@@ -90,7 +93,10 @@ async function readBatch(
   } catch (failure) {
     // Every way the request itself can fail lands here, and each draws no badge on any card.
     // Without a reason on the page, the control was pressed and nothing happened.
-    recordRefusal(kind, "statusCouldNotBeRead");
+    recordRefusal(
+      kind,
+      isPermissionRefusal(failure) ? "statusNotPermitted" : "statusCouldNotBeRead",
+    );
     emit();
     throw failure;
   }
@@ -173,6 +179,19 @@ function rereadCardStatus(kind: LibraryCardKind, coveIds: readonly number[]): vo
 
   refusals.delete(kind);
   held.reread(coveIds.map(String));
+}
+
+/**
+ * Reads every card of `kind` on screen again, for a page whose read answered nothing.
+ *
+ * The page-level reason is dropped with the answers, as `rereadCardStatus` drops it.
+ */
+export function rereadCardStatusPage(kind: LibraryCardKind): void {
+  const held = coalescers.get(kind);
+  if (held === undefined) return;
+
+  refusals.delete(kind);
+  held.rereadAll();
 }
 
 /** What the instance holds for one card, or null where nothing was established for it. */

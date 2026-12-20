@@ -121,9 +121,15 @@ export function statusNotRead(noun: string): string {
   return `Cove could not read this ${noun} from Whisparr.`;
 }
 
-/** The same failure, said where nothing on the surface reads it again. */
-export const STATUS_COULD_NOT_BE_READ_RELOAD =
-  "Cove could not read the Whisparr status. Reload the page.";
+/**
+ * The status read was refused because the account lacks `videos.read`, which reading again needs
+ * too.
+ */
+export const STATUS_NEEDS_VIDEOS_VIEW =
+  "Your Cove account cannot read Whisparr status. It needs the Videos view permission.";
+
+/** The library page's status request failed, said where the count row reads it again. */
+export const STATUS_COULD_NOT_BE_READ = "Cove could not read the Whisparr status.";
 
 /** An action that did not finish. The failure can be in Cove's own route, so Whisparr is not named. */
 export const ACTION_DID_NOT_REACH_WHISPARR =
@@ -425,6 +431,10 @@ export const PROVIDER_UNREACHABLE = `Cove could not reach {provider}. ${SELECT_R
 
 /** The first read of the list failed and nothing is on screen. */
 export const MISSING_LIST_NOT_LOADED = `Cove could not read this list. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
+
+/** The list read was refused because the account lacks `videos.read`, which Refresh needs too. */
+export const MISSING_LIST_NEEDS_VIDEOS_VIEW =
+  "Your Cove account cannot read this list. It needs the Videos view permission.";
 
 /** Why Refresh is unavailable while the list is being read again. */
 export const MISSING_LIST_IS_BEING_READ = "Cove is reading the list.";
@@ -980,6 +990,10 @@ export const SETUP_COULD_NOT_BE_READ =
 /** The checks did not answer, said off the settings page, where no Check again control is. */
 export const SETUP_COULD_NOT_BE_READ_ELSEWHERE =
   "Cove could not check the Whisparr Sync setup. Reload the page.";
+
+/** The checks were refused because the account lacks `videos.read`, which reading again needs too. */
+export const SETUP_NEEDS_VIDEOS_VIEW =
+  "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.";
 
 /** The checks ran again, and that run did not answer. */
 export const SETUP_CHECK_AGAIN_FAILED =

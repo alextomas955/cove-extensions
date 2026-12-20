@@ -28,6 +28,9 @@ cannot read the scene at all, it keeps the header and shows the reason under it.
 
 When the read did not reach Whisparr or did not finish, the tab shows **Try again** under the
 reason. Select it to read the scene and the setup again, for example once Whisparr is running again.
+When your Cove account lacks the Videos view permission, the tab says _Your Cove account cannot read
+Whisparr status. It needs the Videos view permission._ and offers no **Try again**, because reading
+again needs the same permission. See [Permissions](#permissions).
 
 Under the header the tab states up to five facts, all of them Whisparr's own. It repeats no title,
 performer, studio, date or runtime, because Cove's own page already carries those above the tab.

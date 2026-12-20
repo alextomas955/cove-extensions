@@ -7,6 +7,7 @@ import {
   catalogueNeverRead,
   catalogueStillArriving,
   ENTITY_NOT_IN_WHISPARR,
+  MISSING_LIST_NEEDS_VIDEOS_VIEW,
   MISSING_LIST_NOT_LOADED,
   NOTHING_MISSING,
   NOTHING_WHISPARR_LISTS_IS_MISSING,
@@ -44,6 +45,7 @@ export type MissingGridStateKind =
   | "noScenesMatchTheseFilters"
   | "noTitlesMatch"
   | "listNotLoaded"
+  | "listNotPermitted"
   | "providerUnreachable"
   | "noMetadataProviderConfigured"
   | "noProviderIdForEntity"
@@ -168,6 +170,14 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
+  // Reading again needs the same permission, so nothing on the tab can answer.
+  listNotPermitted: {
+    sentence: MISSING_LIST_NEEDS_VIDEOS_VIEW,
+    failed: true,
+    replacesTheGrid: true,
+    noAnswerIsPossible: true,
+    ...NEITHER_ESCAPE,
+  },
   providerUnreachable: {
     sentence: PROVIDER_UNREACHABLE,
     failed: true,
@@ -235,6 +245,8 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
 
 export interface MissingGridSituation {
   readonly read: AsyncRead;
+  /** The last read failed because Cove refused the caller for want of a permission. */
+  readonly readRefused: boolean;
   /** The last page that answered, or null before one has. */
   readonly view: MissingPageView | null;
   readonly filtersActive: boolean;
@@ -254,6 +266,7 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
   const { read, view } = situation;
 
   if (read.failed) {
+    if (situation.readRefused) return "listNotPermitted";
     return read.hasContent ? "readIsStale" : "listNotLoaded";
   }
   if (view === null) {

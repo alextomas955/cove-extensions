@@ -7,14 +7,19 @@ import {
   SETUP_COULD_NOT_BE_READ,
   SETUP_COULD_NOT_BE_READ_ELSEWHERE,
   SETUP_IS_BEING_CHECKED,
+  SETUP_NEEDS_VIDEOS_VIEW,
   setupIncompleteReason,
   unavailableUntilCheckPasses,
 } from "../ui/copy";
 
-/** The setup read as a surface holds it: the last answer, and whether the last read failed. */
+/**
+ * The setup read as a surface holds it: the last answer, whether the last read failed, and whether
+ * Cove refused it for want of a permission, which reading again needs too.
+ */
 export interface SetupRead {
   readonly view: SetupCheckView | null;
   readonly failed: boolean;
+  readonly refused: boolean;
 }
 
 /**
@@ -33,6 +38,7 @@ export function setupBlockReason(
   sentence: (kind: SetupCheckKind | undefined) => string = setupIncompleteReason,
   unread: string = SETUP_COULD_NOT_BE_READ_ELSEWHERE,
 ): string | null {
+  if (read.refused) return SETUP_NEEDS_VIDEOS_VIEW;
   if (read.failed) return unread;
   if (read.view === null) return SETUP_IS_BEING_CHECKED;
   if (read.view.ready) return null;

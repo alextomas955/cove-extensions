@@ -7,6 +7,8 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { type HostCall, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { withQueryClient } from "../common/lib/testQueryClient";
+import { answerSetupReadAgain } from "../common/lib/testSetup";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import {
   STATE_EXCLUDED,
@@ -15,6 +17,7 @@ import {
   STATE_STATUS_UNKNOWN,
   STATE_UNMONITORED,
   STILL_COUNTING,
+  TRY_AGAIN,
   WHISPARR_LOGO_NAME,
 } from "../common/ui/copy";
 import type {
@@ -77,12 +80,14 @@ async function pageOf(
   answering(readings, refusal);
   const ids = readings.map((_reading, index) => index + 1);
   render(
-    <div>
-      <WhisparrVideoLibraryRow totalCount={ids.length} isLoading={false} />
-      {ids.map((id) => (
-        <WhisparrVideoCardBadge key={id} video={{ id }} />
-      ))}
-    </div>,
+    withQueryClient(
+      <div>
+        <WhisparrVideoLibraryRow totalCount={ids.length} isLoading={false} />
+        {ids.map((id) => (
+          <WhisparrVideoCardBadge key={id} video={{ id }} />
+        ))}
+      </div>,
+    ),
   );
   if (libraryStatusOn()) await answered("video", ids);
 }
@@ -175,26 +180,81 @@ test.each([
     await pageOf([...readings], "instanceUnreachable");
 
     expect(rowText()).toBe(
-      "WhisparrCove could not reach Whisparr. Check that Whisparr is running.",
+      `WhisparrCove could not reach Whisparr. Check that Whisparr is running.${TRY_AGAIN}`,
     );
     expect(announced()).toBe("Cove could not reach Whisparr. Check that Whisparr is running.");
   },
 );
 
-test("a page whose status request failed says so on the row", async () => {
+// While the server holds a setup reading that found Whisparr unreachable, it answers every card
+// read from it and sends nothing to Whisparr, so the setup is read again first.
+test("a page Whisparr could not be reached for is read again from the row once Whisparr is back", async () => {
+  const user = userEvent.setup();
+  showBadges();
+  await pageOf([null, null], "instanceUnreachable");
+
+  answerSetupReadAgain();
+  answering([{ state: "monitored" }, { state: "notAdded" }]);
+  await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
+
+  await waitFor(() => {
+    expect(rowText()).toContain(`1${STATE_MONITORED}`);
+  });
+  expect(rowText()).toContain(`1${STATE_NOT_ADDED}`);
+  expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([
+    "POST library/video/status",
+    "POST setup/read-again",
+    "POST library/video/status",
+  ]);
+  expect(idsIn(hostCalls[2])).toEqual([1, 2]);
+});
+
+test("a page whose status request failed says so on the row and offers to read it again", async () => {
+  const user = userEvent.setup();
   showBadges();
   onRoute("POST", "library/video/status", () => Promise.reject(new Error("nothing answered")));
   render(
-    <div>
-      <WhisparrVideoLibraryRow totalCount={1} isLoading={false} />
-      <WhisparrVideoCardBadge video={{ id: 1 }} />
-    </div>,
+    withQueryClient(
+      <div>
+        <WhisparrVideoLibraryRow totalCount={1} isLoading={false} />
+        <WhisparrVideoCardBadge video={{ id: 1 }} />
+      </div>,
+    ),
   );
   await answered("video", [1]);
 
-  expect(screen.getByRole("note").textContent).toBe(
-    "Cove could not read the Whisparr status. Reload the page.",
+  expect(screen.getByRole("note").textContent).toBe("Cove could not read the Whisparr status.");
+
+  answerSetupReadAgain();
+  answering([{ state: "monitored" }]);
+  await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
+
+  await waitFor(() => {
+    expect(rowText()).toContain(`1${STATE_MONITORED}`);
+  });
+});
+
+// Reading again needs the same permission the refused read needed, so it would be refused too.
+test("a page whose status read was refused for want of the Videos view permission says so and offers nothing to press", async () => {
+  showBadges();
+  onRoute("POST", "library/video/status", () =>
+    jsonResponse({ title: "Forbidden", status: 403 }, 403),
   );
+  render(
+    withQueryClient(
+      <div>
+        <WhisparrVideoLibraryRow totalCount={1} isLoading={false} />
+        <WhisparrVideoCardBadge video={{ id: 1 }} />
+      </div>,
+    ),
+  );
+  await answered("video", [1]);
+
+  const sentence =
+    "Your Cove account cannot read Whisparr status. It needs the Videos view permission.";
+  expect(screen.getByRole("note").textContent).toBe(sentence);
+  expect(announced()).toBe(sentence);
+  expect(screen.queryByRole("button", { name: TRY_AGAIN })).toBeNull();
 });
 
 test("a page refused because nothing is connected says so on the row, with a link to the settings tab", async () => {
@@ -239,11 +299,13 @@ test("a refused page left behind does not hide another kind's Not linked page", 
     } satisfies LibraryStatusView),
   );
   render(
-    <div>
-      <WhisparrStudioLibraryRow totalCount={2} isLoading={false} />
-      <WhisparrStudioCardBadge studio={{ id: 1 }} />
-      <WhisparrStudioCardBadge studio={{ id: 2 }} />
-    </div>,
+    withQueryClient(
+      <div>
+        <WhisparrStudioLibraryRow totalCount={2} isLoading={false} />
+        <WhisparrStudioCardBadge studio={{ id: 1 }} />
+        <WhisparrStudioCardBadge studio={{ id: 2 }} />
+      </div>,
+    ),
   );
   await answered("studio", [1, 2]);
 
@@ -291,7 +353,7 @@ test("a figure is drawn only where a card on the page is in it", async () => {
 test("a display mode that mounts no card says on the row where the status shows", async () => {
   showBadges();
 
-  render(<WhisparrVideoLibraryRow totalCount={4} isLoading={false} />);
+  render(withQueryClient(<WhisparrVideoLibraryRow totalCount={4} isLoading={false} />));
 
   const sentence = "Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
   await waitFor(() => {
@@ -304,7 +366,7 @@ test("a display mode that mounts no card says on the row where the status shows"
 test("a page with no cards draws no row", async () => {
   showBadges();
 
-  render(<WhisparrVideoLibraryRow totalCount={0} isLoading={false} />);
+  render(withQueryClient(<WhisparrVideoLibraryRow totalCount={0} isLoading={false} />));
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve));
   });
@@ -330,10 +392,12 @@ test("the studio row draws no file and no Excluded figure, because no studio ans
   showBadges();
 
   render(
-    <div>
-      <WhisparrStudioLibraryRow totalCount={1} isLoading={false} />
-      <WhisparrStudioCardBadge studio={{ id: 1 }} />
-    </div>,
+    withQueryClient(
+      <div>
+        <WhisparrStudioLibraryRow totalCount={1} isLoading={false} />
+        <WhisparrStudioCardBadge studio={{ id: 1 }} />
+      </div>,
+    ),
   );
   await answered("studio", [1]);
 
@@ -434,7 +498,7 @@ test("the row says it is still counting, holds the figures back and announces on
     );
   }
 
-  const { container } = render(<Harness />);
+  const { container } = render(withQueryClient(<Harness />));
   await answered("video", [1]);
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
   expect(container.querySelector(".opacity-60")).toBeNull();

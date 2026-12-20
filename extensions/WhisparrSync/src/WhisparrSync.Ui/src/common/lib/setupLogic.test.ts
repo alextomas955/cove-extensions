@@ -41,30 +41,38 @@ const CONNECTION = setupFailing({
 
 describe("the reason a control that changes Whisparr states", () => {
   it("states none once every check passed", () => {
-    expect(setupBlockReason({ view: SETUP_READY, failed: false })).toBeNull();
+    expect(setupBlockReason({ view: SETUP_READY, failed: false, refused: false })).toBeNull();
   });
 
   it("names the check of the current setup step", () => {
-    expect(setupBlockReason({ view: CALLBACK_ONLY, failed: false })).toBe(WEBHOOK_FAILED);
-    expect(setupBlockReason({ view: CONNECTION, failed: false })).toBe(CONNECTION_FAILED);
-    expect(setupBlockReason({ view: RENAMING_ONLY, failed: false })).toBe(RENAMING_FAILED);
-    expect(setupBlockReason({ view: RENAMING_THEN_CALLBACK, failed: false })).toBe(WEBHOOK_FAILED);
+    expect(setupBlockReason({ view: CALLBACK_ONLY, failed: false, refused: false })).toBe(
+      WEBHOOK_FAILED,
+    );
+    expect(setupBlockReason({ view: CONNECTION, failed: false, refused: false })).toBe(
+      CONNECTION_FAILED,
+    );
+    expect(setupBlockReason({ view: RENAMING_ONLY, failed: false, refused: false })).toBe(
+      RENAMING_FAILED,
+    );
+    expect(setupBlockReason({ view: RENAMING_THEN_CALLBACK, failed: false, refused: false })).toBe(
+      WEBHOOK_FAILED,
+    );
   });
 
   // Nothing yet says a check passed, so the controls wait rather than offer a press the server
   // may refuse.
   it("waits while the setup is unread, and says so when the read failed", () => {
-    expect(setupBlockReason({ view: null, failed: false })).toBe(
+    expect(setupBlockReason({ view: null, failed: false, refused: false })).toBe(
       "Cove is checking the Whisparr Sync setup.",
     );
-    expect(setupBlockReason({ view: null, failed: true })).toBe(
+    expect(setupBlockReason({ view: null, failed: true, refused: false })).toBe(
       "Cove could not check the Whisparr Sync setup. Reload the page.",
     );
   });
 
   // The query keeps its last answer after a later read fails.
   it("holds the controls when a read fails after a ready answer", () => {
-    expect(setupBlockReason({ view: SETUP_READY, failed: true })).toBe(
+    expect(setupBlockReason({ view: SETUP_READY, failed: true, refused: false })).toBe(
       "Cove could not check the Whisparr Sync setup. Reload the page.",
     );
   });
@@ -73,23 +81,25 @@ describe("the reason a control that changes Whisparr states", () => {
 describe("the reason the webhook registration states", () => {
   // Registering is how the webhook check comes to pass, so its own failure must not stop it.
   it("states none while only a later check fails", () => {
-    expect(connectionBlockReason({ view: CALLBACK_ONLY, failed: false })).toBeNull();
+    expect(
+      connectionBlockReason({ view: CALLBACK_ONLY, failed: false, refused: false }),
+    ).toBeNull();
   });
 
   it("names the connection check when it failed", () => {
-    expect(connectionBlockReason({ view: CONNECTION, failed: false })).toBe(
+    expect(connectionBlockReason({ view: CONNECTION, failed: false, refused: false })).toBe(
       "Unavailable until the Whisparr connection check passes.",
     );
   });
 
   it("waits while the setup is unread", () => {
-    expect(connectionBlockReason({ view: null, failed: false })).toBe(
+    expect(connectionBlockReason({ view: null, failed: false, refused: false })).toBe(
       "Cove is checking the Whisparr Sync setup.",
     );
   });
 
   it("holds the registration when a read fails after an answer", () => {
-    expect(connectionBlockReason({ view: CALLBACK_ONLY, failed: true })).toBe(
+    expect(connectionBlockReason({ view: CALLBACK_ONLY, failed: true, refused: false })).toBe(
       "Cove could not check the Whisparr Sync setup. Select Check again.",
     );
   });

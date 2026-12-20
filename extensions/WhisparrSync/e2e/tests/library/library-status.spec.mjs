@@ -21,11 +21,13 @@ const COULD_NOT_BE_READ = "Cove could not reach Whisparr. Check that Whisparr is
 const NO_PLACE_FOR_A_BADGE =
   "Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
 const COUNTS_ARE_FOR_THIS_PAGE = "These counts are for this page only.";
+const TRY_AGAIN = "Try again";
 const NOT_LINKED_SCENE_REASON =
   'Cove has no usable StashDB ID for this scene. Whisparr finds scenes only by StashDB ID. Check the IDs under "Remote IDs" on the video\'s Edit tab.';
 
 const STUDIO_STATUS_ROUTE = extensionRoute("library/studio/status");
 const SCENE_STATUS_ROUTE = extensionRoute("library/video/status");
+const SETUP_READ_AGAIN_ROUTE = extensionRoute("setup/read-again");
 
 // More than one rendered window holds. A last row of one card can mount alone, and one card alone is
 // one request, so no grid column count leaves a single card in the last row.
@@ -247,6 +249,28 @@ test.describe("library status", () => {
     await page.waitForTimeout(REPEAT_WINDOW_MS);
     expect(asked, "the page did not ask about its cards in one request").toHaveLength(1);
     expect(asked[0]).toHaveLength(2);
+
+    // The server answers every card read from a held setup reading that found Whisparr
+    // unreachable, so the row reads the setup again before it reads the cards.
+    const sent = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path === SETUP_READ_AGAIN_ROUTE || path === STUDIO_STATUS_ROUTE) sent.push(path);
+    });
+    const reread = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === STUDIO_STATUS_ROUTE,
+    );
+    await page.getByRole("button", { name: TRY_AGAIN, exact: true }).click();
+    await reread;
+
+    expect(sent, "the row did not read the setup again before the cards").toEqual([
+      SETUP_READ_AGAIN_ROUTE,
+      STUDIO_STATUS_ROUTE,
+    ]);
+    await expect(
+      page.getByRole("note").filter({ hasText: COULD_NOT_BE_READ }),
+      "the row does not say why no card has a status after reading again",
+    ).toBeVisible();
   });
 
   test("a rendered window of scene cards folds into one request", async ({

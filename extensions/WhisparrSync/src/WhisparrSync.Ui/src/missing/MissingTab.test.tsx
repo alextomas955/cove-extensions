@@ -4,11 +4,11 @@ import { useCallback, useState, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { missingCard, missingPage } from "../common/lib/testMissing";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import {
-  answerSetup,
+  answerSetupReadAgain,
   createSetupQueryClient,
   SETUP_READY,
   setupFailing,
@@ -21,7 +21,7 @@ vi.mock("@cove/runtime/components", async (importOriginal) => ({
   ConfirmDialog: (await importOriginal<typeof import("@cove/runtime/components")>()).ConfirmDialog,
   CoverImage: () => null,
   EntityCardGrid: ({ children }: { children: ReactNode }) => children,
-  DetailListPagination: () => null,
+  DetailListPagination: ({ ariaLabel }: { ariaLabel: string }) => <nav aria-label={ariaLabel} />,
   useKeySequence: () => undefined,
   // A tick and a clear. Cove's own range selection is not modelled.
   useMultiSelect: () => {
@@ -124,8 +124,9 @@ test("Refresh reads the instance's list again, and the first read takes the held
 });
 
 // After Whisparr comes back, the setup reading and the monitoring read still hold the answers from
-// while it was down.
-test("Refresh reads the setup and the entity's monitoring again", async () => {
+// while it was down. The server answers every read from a held setup reading that found Whisparr
+// unreachable, so the setup is read again before the list.
+test("Refresh reads the setup again, then the list and the entity's monitoring", async () => {
   tabOver(
     missingPage(),
     "allScenes",
@@ -137,21 +138,34 @@ test("Refresh reads the setup and the entity's monitoring again", async () => {
       agreement: null,
     }),
   );
-  answerSetup(SETUP_READY);
+  answerSetupReadAgain(SETUP_READY);
   await waitFor(() => {
     expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
   });
   expect(screen.getByRole("note").textContent).toBe(
     "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   );
+  const before = hostCalls.length;
 
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
   await waitFor(() => {
     expect(screen.queryByRole("note")).toBeNull();
   });
-  expect(callsTo("GET", "setup")).toHaveLength(1);
-  expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
+  });
+  expect(
+    hostCalls
+      .slice(before)
+      .map((call) => `${call.method} ${call.route}`)
+      .sort(),
+  ).toEqual([
+    "GET entity/studio/7/missing",
+    "GET entity/studio/7/monitoring",
+    "POST setup/read-again",
+  ]);
+  expect(hostCalls[before]?.route).toBe("setup/read-again");
 });
 
 // The real clock keeps running, so a scripted reply still settles while the interval is faked.
@@ -277,6 +291,51 @@ test("alerts that the list could not be read when Whisparr did not answer, rathe
     "Cove could not read the scenes Whisparr has for this studio. Select Refresh to try again.",
   );
   expect(screen.queryByText("You own every scene a source has for this studio.")).toBeNull();
+});
+
+// Reading again needs the same permission the refused read needed, so it would be refused too.
+test("a list read refused for want of the Videos view permission says so alone, with no Refresh", async () => {
+  tabOver(missingPage());
+  onRoute("GET", "entity/studio/7/missing", () =>
+    jsonResponse({ title: "Forbidden", status: 403 }, 403),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Your Cove account cannot read this list. It needs the Videos view permission.",
+  );
+  expect(screen.queryByRole("toolbar")).toBeNull();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+// A failed read keeps the page that landed before it, so the page is still there to draw controls
+// from after Cove refuses the read.
+test("a refused read after a page landed takes away the pager and the gap line too", async () => {
+  tabOver(
+    missingPage({
+      cards: [missingCard()],
+      catalogueSize: 100,
+      lastPage: 3,
+      rangeFrom: 1,
+      rangeTo: 40,
+      instanceCatalogueCount: 340,
+      providerCatalogueCount: 1205,
+    }),
+  );
+  answerSetupReadAgain(SETUP_READY);
+  expect(await screen.findByText(stillAdding("340", "1,205"))).toBeDefined();
+  expect(screen.getByRole("navigation", { name: copy.MISSING_PAGES })).toBeDefined();
+  onRoute("GET", "entity/studio/7/missing", () =>
+    jsonResponse({ title: "Forbidden", status: 403 }, 403),
+  );
+
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Your Cove account cannot read this list. It needs the Videos view permission.",
+  );
+  expect(screen.queryByRole("navigation")).toBeNull();
+  expect(screen.queryByText(stillAdding("340", "1,205"))).toBeNull();
+  expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
 // Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
