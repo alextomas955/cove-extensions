@@ -6,7 +6,7 @@ import { act, render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { TagListInput } from "./chips";
-import { useOverlayKeys } from "./overlay";
+import { presentOverlay, useOverlayKeys } from "./overlay";
 
 afterEach(cleanup);
 
@@ -393,4 +393,55 @@ test("an Escape a control inside the dialog handled does not also close the dial
   // assertion above would also hold for a dialog that stopped closing on Escape altogether.
   await user.keyboard("{Escape}");
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+// --- An overlay a bulk-action handler presents ---
+
+function Chooser(props: Readonly<{ onClose: () => void }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useOverlayKeys(ref, { nav: "menu", restoreFocus: true, onClose: props.onClose });
+  return (
+    <div ref={ref} role="menu">
+      <button type="button" role="menuitem">
+        Choice
+      </button>
+    </div>
+  );
+}
+
+// Cove's selection bar disables the button that ran the handler until the handler settles.
+test("focus goes back to the selection-bar button once Cove enables it again", async () => {
+  const user = userEvent.setup();
+  const selectionBarButton = document.createElement("button");
+  document.body.append(selectionBarButton);
+  selectionBarButton.focus();
+
+  try {
+    let answer: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      answer = presentOverlay((finish) => (
+        <Chooser
+          onClose={() => {
+            finish(null);
+          }}
+        />
+      ));
+      selectionBarButton.disabled = true;
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Choice" }));
+
+    await user.keyboard("{Escape}");
+    await answer;
+    expect(document.activeElement).toBe(document.body);
+
+    await act(async () => {
+      selectionBarButton.disabled = false;
+      await Promise.resolve();
+    });
+
+    expect(document.activeElement).toBe(selectionBarButton);
+  } finally {
+    selectionBarButton.remove();
+  }
 });

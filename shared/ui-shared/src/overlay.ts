@@ -197,16 +197,33 @@ export function useOverlayKeys(
   }, [ref, nav, itemSelector, closeOnOutsideClick]);
 }
 
+// Cove disables the selection-bar control that ran a bulk-action handler until the handler
+// settles, and a disabled control ignores focus(), so the hand-back to it waits until the host
+// enables it again. Focus the reader has moved elsewhere in the meantime stays where it is.
+function returnFocusOnceEnabled(opener: Element | null): void {
+  if (!(opener instanceof HTMLElement) || !opener.matches(":disabled")) return;
+  const observer = new MutationObserver(() => {
+    if (opener.matches(":disabled")) return;
+    observer.disconnect();
+    if (document.activeElement === null || document.activeElement === document.body) {
+      opener.focus();
+    }
+  });
+  observer.observe(opener, { attributes: true, attributeFilter: ["disabled"] });
+}
+
 /**
  * Imperatively mount an overlay outside any React tree, for a bulk-action handler that owns no tree
  * of its own. `finish` is single-shot: it unmounts the root, removes the container and resolves the
- * promise. `null` is the cancel value.
+ * promise. `null` is the cancel value. Where the control that held focus when the overlay opened is
+ * disabled at the close, focus goes back to it once it is enabled again.
  *
  * @public
  */
 export function presentOverlay<T>(
   render: (finish: (result: T | null) => void) => ReactElement,
 ): Promise<T | null> {
+  const opener = document.activeElement;
   return new Promise<T | null>((resolve) => {
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -218,6 +235,7 @@ export function presentOverlay<T>(
       settled = true;
       root.unmount();
       container.remove();
+      returnFocusOnceEnabled(opener);
       resolve(result);
     }
 
