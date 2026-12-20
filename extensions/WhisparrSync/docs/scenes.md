@@ -201,7 +201,7 @@ the only row that can download, then the two rows that change what Whisparr acce
 | 6. **Remove exclusion** | Takes every selected scene back off Whisparr's exclusion list.                                         |
 
 **Row 4 starts a search, and Monitor lets Whisparr download a scene when your indexers offer it.**
-Press Escape, or select outside the panel, to close it without sending anything.
+Press Escape or Tab, or select outside the panel, to close it without sending anything.
 
 **Monitor**, **Search** and **Exclude** ask you to confirm first. The confirmation names how many
 scenes you selected and says what the row does. Select **Cancel** and nothing is sent.

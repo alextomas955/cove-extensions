@@ -116,8 +116,8 @@ whether it monitors it:
 | **Whisparr: Not connected**           | No Whisparr is connected.                                            |
 
 Hover over the button to read the same text. In the menu, the arrow keys move between rows,
-including unavailable ones, so a screen reader reads each reason. Escape, or a selection outside the
-menu, closes it.
+including unavailable ones, so a screen reader reads each reason. Escape, Tab, or a selection outside
+the menu, closes it.
 
 The button is named **Whisparr: Unknown** in three cases. Open the menu to read which one applies:
 

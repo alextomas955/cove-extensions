@@ -37,7 +37,7 @@ export interface OverlayKeysOptions {
   onClose: () => void;
   /**
    * "menu": ArrowUp/Down roving focus over `itemSelector`, capture-phase Escape that stops
-   * propagation, so no other handler on the page sees the key.
+   * propagation, so no other handler on the page sees the key, and Tab closes the menu.
    * "dialog": Tab focus-trap over the focusable set, bubble-phase Escape marked with
    * `preventDefault`. The mark does not contain the key: it still reaches every other document and
    * window handler, and only one that reads `defaultPrevented` leaves it alone. Cove's bulk-edit
@@ -161,8 +161,17 @@ export function useOverlayKeys(
       }
     }
 
+    // Tab leaves a menu, as in the WAI-ARIA menu button pattern. The browser moves the focus after
+    // this listener's microtasks have run, so where the close hands focus back to the opener the
+    // Tab lands on the control after the opener rather than past the end of the page.
+    function leaveMenuOnTab() {
+      if (optsRef.current.enabled === false) return;
+      optsRef.current.onClose();
+    }
+
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") closeOnEscape(e);
+      else if (nav === "menu" && e.key === "Tab") leaveMenuOnTab();
       else if (nav === "menu") moveMenuFocus(e);
       else if (e.key === "Tab") trapTab(e);
     }
