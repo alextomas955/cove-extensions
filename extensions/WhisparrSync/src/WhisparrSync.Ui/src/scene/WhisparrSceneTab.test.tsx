@@ -609,3 +609,41 @@ test("a press refused for the setup reads it again and states the failed check, 
     expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
   }
 });
+
+const NEEDS_CONFIGURE =
+  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+
+test("an account that cannot configure extensions finds all four controls unavailable, saying why", async () => {
+  const user = userEvent.setup();
+  await mount(
+    view({ state: "notAdded" }),
+    createSetupQueryClient(undefined, { canChangeWhisparr: false }),
+  );
+
+  const buttons = screen.getAllByRole<HTMLButtonElement>("button");
+  expect(buttons).toHaveLength(4);
+  for (const button of buttons) {
+    expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
+  }
+  expect(screen.getByRole("note").textContent).toBe(NEEDS_CONFIGURE);
+
+  await user.click(buttons[0]);
+  expect(callsTo("POST", "scene/1/add")).toEqual([]);
+});
+
+test("a press refused for want of a permission names it, not a retry", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "access", { canChangeWhisparr: false });
+  onRoute("POST", "scene/1/exclude", () =>
+    jsonResponse({ code: "FORBIDDEN", missing: ["extensions.configure"] }, 403),
+  );
+  await mount(view());
+
+  await user.click(control(copy.VERB_LABEL.exclude));
+
+  expect((await screen.findByRole("note")).textContent).toBe(NEEDS_CONFIGURE);
+  expect(screen.queryByText(copy.ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
+  for (const button of screen.getAllByRole<HTMLButtonElement>("button")) {
+    expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
+  }
+});

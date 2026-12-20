@@ -37,6 +37,7 @@ public sealed class EndpointPermissionTests : IDisposable
     // Every route not named here or above is in the configure tier.
     private static readonly string[] ReadTierRoutes =
     [
+        $"GET {Prefix}access",
         $"GET {Prefix}activity",
         $"GET {Prefix}entity/{{kind}}/{{coveId}}/missing",
         $"GET {Prefix}entity/{{kind}}/{{coveId}}/missing/count",

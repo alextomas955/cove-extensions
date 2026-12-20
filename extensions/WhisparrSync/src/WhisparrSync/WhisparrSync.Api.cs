@@ -19,6 +19,7 @@ public sealed partial class WhisparrSync
     private string MonitoringReadRoute => RouteBase + "/entity/{kind}/{coveId}/monitoring";
 
     private string SetupRoute => RouteBase + "/setup";
+    private string AccessRoute => RouteBase + "/access";
     private string SetupCheckRoute => RouteBase + "/setup/check";
     private string SetupReadAgainRoute => RouteBase + "/setup/read-again";
     private string HealthRoute => RouteBase + "/whisparr-health";
@@ -78,6 +79,7 @@ public sealed partial class WhisparrSync
 
         MapSettingsEndpoints(endpoints);
         MapSetupEndpoints(endpoints);
+        MapAccessEndpoints(endpoints);
         MapHealthEndpoints(endpoints);
         MapActivityEndpoints(endpoints);
         MapMonitoringEndpoints(endpoints);

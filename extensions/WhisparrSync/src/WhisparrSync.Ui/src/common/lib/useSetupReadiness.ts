@@ -3,12 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   type SetupCheckKind,
+  whisparrSyncGetAccessOptions,
+  whisparrSyncGetAccessQueryKey,
   whisparrSyncGetSetupCheck,
   whisparrSyncGetSetupCheckOptions,
   whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncReadSetupAgainMutation,
   type SetupCheckView,
 } from "../../wire";
+import { CHANGE_NEEDS_CONFIGURE_PERMISSION } from "../ui/copy";
 import { OWN_FEEDBACK } from "./ownFeedback";
 import { setupBlockReason } from "./setupLogic";
 import { useReconnectPoll } from "./useReconnectPoll";
@@ -47,14 +50,32 @@ export function useSetupReadiness(
   );
 }
 
+/**
+ * Why a control that changes Whisparr is unavailable: the account's missing permission, which no
+ * setup change can lift, or else the setup's own reason.
+ */
+export function useChangeReadiness(): string | null {
+  const access = useQuery({ ...whisparrSyncGetAccessOptions(), retry: retryUnlessRefused });
+  const setupReason = useSetupReadiness();
+  return access.data?.canChangeWhisparr === false ? CHANGE_NEEDS_CONFIGURE_PERMISSION : setupReason;
+}
+
 /** Whether the server refused a press because a setup check failed after the control last read it. */
 export function isSetupRefusal(error: unknown): boolean {
   return error instanceof ProblemError && error.code === "SETUP_INCOMPLETE";
 }
 
 /**
- * A press's error handler that reads the setup again after a setup refusal, so the control then
- * states the check that failed rather than a failure to try again.
+ * Whether a press was refused for a reason the control states once it reads again: a setup check
+ * that failed, or a permission the account lost since the control last read it.
+ */
+export function isReadinessRefusal(error: unknown): boolean {
+  return isSetupRefusal(error) || isPermissionRefusal(error);
+}
+
+/**
+ * A press's error handler that reads again what the refusal names, so the control then states the
+ * check that failed or the permission the account lacks rather than a failure to try again.
  */
 export function useRereadSetupOnRefusal(): (error: unknown) => void {
   const queryClient = useQueryClient();
@@ -62,6 +83,8 @@ export function useRereadSetupOnRefusal(): (error: unknown) => void {
     (error: unknown) => {
       if (isSetupRefusal(error)) {
         void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+      } else if (isPermissionRefusal(error)) {
+        void queryClient.invalidateQueries({ queryKey: whisparrSyncGetAccessQueryKey() });
       }
     },
     [queryClient],

@@ -997,6 +997,13 @@ export const SETUP_COULD_NOT_BE_READ_ELSEWHERE =
 export const SETUP_NEEDS_VIDEOS_VIEW =
   "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.";
 
+/**
+ * Why a control that changes Whisparr is unavailable to an account without `extensions.configure`,
+ * which every route that changes Whisparr requires whatever the setup.
+ */
+export const CHANGE_NEEDS_CONFIGURE_PERMISSION =
+  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+
 /** The checks ran again, and that run did not answer. */
 export const SETUP_CHECK_AGAIN_FAILED =
   "Cove could not run the checks again. This is the last result.";

@@ -9,7 +9,7 @@ import { ExternalLink } from "lucide-react";
 import { LABEL_CLASS, Spinner } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView, WhisparrEntityState } from "../wire";
-import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { useChangeReadiness } from "../common/lib/useSetupReadiness";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -40,7 +40,7 @@ import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const scene = useSceneDetail(entityId);
-  const setupReason = useSetupReadiness();
+  const setupReason = useChangeReadiness();
   const region = deriveAsyncRegionState(scene.read);
   const view = scene.view;
   const chip: WhisparrEntityState | null =

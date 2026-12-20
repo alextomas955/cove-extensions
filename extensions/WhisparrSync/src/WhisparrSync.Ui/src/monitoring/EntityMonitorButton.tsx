@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Spinner } from "@cove-extensions/ui-shared";
 
-import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { useChangeReadiness } from "../common/lib/useSetupReadiness";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { ChoiceOverlay, type ChoiceRow, type RowIcon } from "../common/ui/ChoiceOverlay";
 import {
@@ -147,7 +147,7 @@ function EntityMonitorControl({
   coveId,
 }: Readonly<{ kind: SelectableKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
-  const setupReason = useSetupReadiness();
+  const setupReason = useChangeReadiness();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
     item: MonitorMenuItem;

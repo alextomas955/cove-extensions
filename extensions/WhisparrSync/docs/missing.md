@@ -202,11 +202,13 @@ If you select **Search** on a scene Whisparr does not have, the card says _Monit
 rather than reporting a failure. The card reads **Not added**, and the scene leaves the list once the tab has read Whisparr
 again.
 
-Both buttons need permission to configure extensions. Reading the tab needs Cove's **Videos** view
-permission (`videos.read`). Without it the tab says only _Your Cove account cannot read this list.
-It needs the Videos view permission._ It shows no search, filters or buttons, because **Refresh**
-needs the same permission. Nothing on this tab marks or unmarks a scene under a studio or performer
-your Cove account cannot see.
+Both buttons need permission to configure extensions. Without it, every button on the tab is
+unavailable and the tab says _Your Cove account cannot change Whisparr. It needs permission to
+configure extensions._ Reading the tab needs Cove's **Videos** view permission (`videos.read`).
+Without it the tab says only _Your Cove account cannot read this list. It needs the Videos view
+permission._ It shows no search, filters or buttons, because **Refresh** needs the same permission.
+Nothing on this tab marks or unmarks a scene under a studio or performer your Cove account cannot
+see.
 
 ## Act on several scenes at once
 

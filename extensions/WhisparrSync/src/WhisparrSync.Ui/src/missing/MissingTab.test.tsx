@@ -13,7 +13,7 @@ import {
   SETUP_READY,
   setupFailing,
 } from "../common/lib/testSetup";
-import type { MissingPageView, MonitorScope, SetupCheckView } from "../wire";
+import type { AccessView, MissingPageView, MonitorScope, SetupCheckView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -62,6 +62,7 @@ function tabOver(
   scope: MonitorScope = "allScenes",
   address = "/studios/7",
   setup: SetupCheckView = SETUP_READY,
+  access: AccessView = { canChangeWhisparr: true },
 ) {
   onRoute("GET", "entity/studio/7/missing", view);
   onRoute("GET", "entity/studio/7/monitoring", {
@@ -72,7 +73,9 @@ function tabOver(
     scope,
   });
   window.history.replaceState({}, "", address);
-  render(withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(setup)));
+  render(
+    withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(setup, access)),
+  );
 }
 
 // The selection bar keeps an empty live region for the refusal it may have to announce, so only
@@ -641,4 +644,36 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
       .getByRole("button", { name: `${copy.MISSING_MONITOR_ALL}. ${reason}` })
       .getAttribute("aria-disabled"),
   ).toBe("true");
+});
+
+test("an account that cannot configure extensions is told so once, and every card verb carries it", async () => {
+  const user = userEvent.setup();
+  tabOver(
+    missingPage({
+      cards: [missingCard()],
+      catalogueSize: 1,
+      rangeFrom: 1,
+      rangeTo: 1,
+    }),
+    "allScenes",
+    "/studios/7",
+    SETUP_READY,
+    { canChangeWhisparr: false },
+  );
+
+  const reason =
+    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+  expect((await screen.findByRole("note")).textContent).toBe(reason);
+  const monitor = await screen.findByRole("button", {
+    name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,
+  });
+  expect(monitor.getAttribute("aria-disabled")).toBe("true");
+  expect(
+    screen
+      .getByRole("button", { name: `${copy.MISSING_MONITOR_ALL}. ${reason}` })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+
+  await user.click(monitor);
+  expect(hostCalls.filter((call) => call.method === "POST")).toEqual([]);
 });
