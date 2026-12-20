@@ -251,6 +251,17 @@ test("a failed save keeps the edit on screen and offers Save again", async () =>
   expect(view.saveButton()?.disabled, "Save is not available").toBe(false);
 });
 
+test("a save that landed is reported with no Discard or Save beside it", async () => {
+  const view = await renderPage();
+
+  await view.edit("$studio - $title");
+  await view.save();
+  await view.says("Settings saved.");
+
+  expect(view.discardButton()).toBeNull();
+  expect(view.saveButton()).toBeNull();
+});
+
 test("an edit made while a save is in flight is not reported as saved", async () => {
   // The flash and a newer edit can hold at once, and the edit is the later of the two. A bar that
   // let the flash win announced "Settings saved." over changes that had never been sent.
@@ -276,7 +287,9 @@ test("discard after a save the page could not read back keeps what the server to
   await view.edit(written);
   endpoint.failNextRead = true;
   await view.save();
+  await view.says("Settings saved. The page couldn't read them back");
 
+  await view.user.type(screen.getByLabelText("Folder template"), "x");
   await view.user.click(screen.getByRole("button", { name: "Discard" }));
 
   // Discard goes back to what is stored, which is what the write put there, not the older copy the
