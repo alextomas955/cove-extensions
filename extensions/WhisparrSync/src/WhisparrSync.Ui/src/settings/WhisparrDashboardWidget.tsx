@@ -7,7 +7,7 @@
  */
 import { useId, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, LABEL_CLASS, StatusPill, StatusText } from "@cove-extensions/ui-shared";
+import { Button, HueText, LABEL_CLASS, StatusPill, StatusText } from "@cove-extensions/ui-shared";
 
 import {
   whisparrSyncGetAccessOptions,
@@ -45,7 +45,7 @@ import {
 const SETTINGS_ROUTE = { page: "settings", detailTab: "whisparr-sync" };
 
 const PENDING = <span className="text-muted">{WIDGET_VALUE_PENDING}</span>;
-const NOT_READ = <span className="text-amber-400">{WIDGET_QUEUE_NOT_READ}</span>;
+const NOT_READ = <HueText hue="amber">{WIDGET_QUEUE_NOT_READ}</HueText>;
 
 export function WhisparrDashboardWidget({
   onNavigate,

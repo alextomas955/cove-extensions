@@ -8,10 +8,13 @@ import { useId, type ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 import {
   HELPER_CLASS,
+  HueText,
+  hueColor,
   SectionCard,
   StatusPill,
   StatusText,
   SUBTITLE_CLASS,
+  useLightScheme,
   VALUE_MONO_CLASS,
 } from "@cove-extensions/ui-shared";
 
@@ -163,9 +166,9 @@ function CheckedSetup({
       title={ready ? SETUP_READY : SETUP_TITLE}
       badge={
         ready ? (
-          <span className="text-green-400">
+          <HueText hue="green">
             <StateGlyph iconKey="check" className="h-5 w-5" />
-          </span>
+          </HueText>
         ) : undefined
       }
       headerRight={checkAgainInHeader ? checkAgain : undefined}
@@ -313,7 +316,7 @@ const MARKER_CLASS: Record<StepState, string> = {
   upcoming: "border border-border bg-card text-muted",
 };
 
-const FAILED_MARKER_CLASS = "border-2 border-red-400 bg-card text-red-400";
+const FAILED_MARKER_CLASS = "border-2 bg-card";
 
 const TITLE_CLASS: Record<StepState, string> = {
   done: "text-sm font-medium text-secondary",
@@ -339,6 +342,7 @@ function Step({
   children: ReactNode;
 }>) {
   const current = state === "current";
+  const failedColor = hueColor("red", useLightScheme());
   return (
     <li
       aria-current={current ? "step" : undefined}
@@ -348,6 +352,7 @@ function Step({
     >
       <span
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${failed ? FAILED_MARKER_CLASS : MARKER_CLASS[state]}`}
+        style={failed ? { color: failedColor, borderColor: failedColor } : undefined}
       >
         {state === "done" ? <Marked glyph="check" text={SETUP_STEP_DONE} /> : null}
         {failed ? <Marked glyph="ban" text={SETUP_FAILED} /> : null}
@@ -448,9 +453,9 @@ function ReadyChecks({
           <ul className="mt-3 grid list-none grid-cols-1 gap-2 md:grid-cols-2">
             {passed.map((item) => (
               <li key={keyOf(item)} className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="text-green-400">
+                <HueText hue="green">
                   <StateGlyph iconKey="check" />
-                </span>
+                </HueText>
                 <span className="text-foreground">{SETUP_CHECK_NAME[item.kind]}</span>
                 <Subject item={item} />
               </li>

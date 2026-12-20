@@ -8,6 +8,7 @@ import { useState } from "react";
 import {
   Button,
   HELPER_CLASS,
+  HueText,
   SectionCard,
   StatusText,
   SUBTITLE_CLASS,
@@ -114,9 +115,9 @@ export function ImportBanner({
         <SectionCard
           title={IMPORT_BLOCK_HEADING}
           badge={
-            <span className="text-red-400">
+            <HueText hue="red">
               <StateGlyph iconKey="circleAlert" className="h-5 w-5" />
-            </span>
+            </HueText>
           }
           headerRight={
             <DisabledControl

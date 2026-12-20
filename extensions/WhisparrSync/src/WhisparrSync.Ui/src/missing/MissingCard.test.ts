@@ -222,12 +222,16 @@ test("nothing on a settled card is dimmed", () => {
   ).toEqual([]);
 });
 
-// The chip's tint, mark and label as one string. The tint is the pill's text colour class, and the
+// The chip's tint, mark and label as one string. The tint is the pill's text colour, and the
 // mark is read off the rendered shape: two states that share a tint would pass a text-only check
 // while drawing the same shape.
 function chip(container: HTMLElement) {
-  const drawn = container.querySelector("span.rounded-full.px-2");
-  const tint = [...(drawn?.classList ?? [])].find((name) => /^text-(?!xs$)/.test(name)) ?? "none";
+  const drawn = container.querySelector<HTMLElement>("span.rounded-full.px-2");
+  const inlined = drawn?.style.color ?? "";
+  const tint =
+    inlined === ""
+      ? ([...(drawn?.classList ?? [])].find((name) => /^text-(?!xs$)/.test(name)) ?? "none")
+      : inlined;
   const mark = drawn?.querySelector("svg")?.getAttribute("class")?.split(" ")[1] ?? "no mark";
   return `${tint}:${mark}:${drawn?.textContent ?? ""}`;
 }
@@ -239,9 +243,9 @@ test("the status reads in the shared vocabulary, mark and tint and all", () => {
   }
 
   expect(drawn).toEqual([
-    `text-cyan-400:lucide-circle-dashed:${STATE_NOT_ADDED}`,
+    `var(--color-cyan-400):lucide-circle-dashed:${STATE_NOT_ADDED}`,
     `text-muted:lucide-bookmark-minus:${STATE_UNMONITORED}`,
-    `text-amber-400:lucide-circle-question-mark:${STATE_STATUS_UNKNOWN}`,
+    `var(--color-amber-400):lucide-circle-question-mark:${STATE_STATUS_UNKNOWN}`,
   ]);
 });
 
@@ -249,7 +253,7 @@ test("the status reads in the shared vocabulary, mark and tint and all", () => {
 // instance keeps rather than a state a scene is in.
 test("a monitored scene is called Monitored, under the vocabulary's own mark and tint", () => {
   expect(chip(mountCard({ state: "monitored" }))).toBe(
-    `text-green-400:lucide-bookmark:${STATE_MONITORED}`,
+    `var(--color-green-400):lucide-bookmark:${STATE_MONITORED}`,
   );
 });
 
@@ -281,7 +285,7 @@ test("a search Whisparr took is confirmed beneath the verbs, as a success", () =
   const stated = within(container).getByText(
     "Whisparr is searching for this scene. What it downloads appears in Cove after the import.",
   );
-  expect(stated.className).toContain("text-green-400");
+  expect(stated.style.color).toBe("var(--color-green-400)");
 });
 
 test("a description from the source is drawn as text, never as markup", () => {

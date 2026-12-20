@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
-import { Button, CardSection, StatusText } from "@cove-extensions/ui-shared";
+import { Button, CardSection, HueText, StatusText } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncGetWhisparrHealthOptions, type WhisparrHealthLevel } from "../wire";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
@@ -25,14 +25,18 @@ const LEVEL: Record<
   error: {
     kind: "error",
     glyph: (
-      <span className="text-red-400">
+      <HueText hue="red">
         <StateGlyph iconKey="ban" className={GLYPH_CLASS} />
-      </span>
+      </HueText>
     ),
   },
   warning: {
     kind: "warning",
-    glyph: <TriangleAlert className={`${GLYPH_CLASS} text-amber-400`} aria-hidden="true" />,
+    glyph: (
+      <HueText hue="amber">
+        <TriangleAlert className={GLYPH_CLASS} aria-hidden="true" />
+      </HueText>
+    ),
   },
   notice: {
     kind: "muted",

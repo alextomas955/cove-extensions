@@ -14,9 +14,11 @@ import { createPortal } from "react-dom";
 import { ExternalLink, TriangleAlert, X } from "lucide-react";
 import {
   HELPER_CLASS,
+  hueColor,
   LABEL_CLASS,
   Spinner,
   StatusText,
+  useLightScheme,
   useOverlayKeys,
   type StatusKind,
 } from "@cove-extensions/ui-shared";
@@ -152,6 +154,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
 }>) {
   const panel = useRef<HTMLDivElement>(null);
   const placement = useAnchoredTo(anchor, panel);
+  const light = useLightScheme();
 
   useOverlayKeys(panel, {
     onClose: () => {
@@ -193,7 +196,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
           {busy ? <Spinner className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : null}
           {!busy && notice.kind === "warning" ? (
             <TriangleAlert
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0"
+              style={{ color: hueColor("amber", light) }}
               aria-hidden="true"
             />
           ) : null}
