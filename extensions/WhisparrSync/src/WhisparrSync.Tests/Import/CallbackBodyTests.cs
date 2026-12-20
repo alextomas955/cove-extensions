@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -176,6 +177,27 @@ public sealed class CallbackBodyTests : IDisposable
         Assert.Empty(library.Imported);
     }
 
+    // The event type is caller-chosen, so a line break in it would start a line of the caller's own
+    // in the host's log.
+    [Fact]
+    public async Task AnIgnoredEventTypeIsLoggedOnOneLine()
+    {
+        var log = new CapturingLogger<CallbackBodyTests>();
+        var body = Encoding.UTF8.GetBytes(
+            Encoding.UTF8.GetString(Captured()).Replace(
+                "\"Download\"",
+                "\"Grab\\r\\n[2099-01-01 00:00:00.000 +00:00 ERR] Forged\\tline\"",
+                StringComparison.Ordinal));
+
+        var answered = await CallbackAsync(
+            Request(new WatchedStream(body), StoredSecret), Library(), log: log);
+
+        Assert.Equal(ImportEventOutcome.Ignored, ValueOf<ImportAcknowledgement>(answered).Outcome);
+        Assert.Equal(
+            "[WhisparrSync] Whisparr sent the event type Grab??[2099-01-01 00:00:00.000 +00:00 ERR] Forged?line, which this product does not act on",
+            Assert.Single(log.Entries).Message);
+    }
+
     [Fact]
     public async Task AnImportDeliveryRecordsItsSecretPositionAndArrivalTimeOnTheStoredConnection()
     {
@@ -278,11 +300,12 @@ public sealed class CallbackBodyTests : IDisposable
         RecordingLibrary library,
         OptionsStore? options = null,
         CredentialPort? credentials = null,
-        ProviderEndpointPort? providers = null)
+        ProviderEndpointPort? providers = null,
+        ILogger? log = null)
     {
         await using var services = Container(library, options, credentials, providers);
         return await global::WhisparrSync.WhisparrSync.CallbackAsync(
-            http, services.GetRequiredService<IServiceScopeFactory>(), NullLogger.Instance, TestCt);
+            http, services.GetRequiredService<IServiceScopeFactory>(), log ?? NullLogger.Instance, TestCt);
     }
 
     // The delivered file is present at the size the delivery reports, under a root the instance and
