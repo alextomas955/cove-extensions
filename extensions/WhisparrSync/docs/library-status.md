@@ -17,7 +17,9 @@ is on hover: **Show Whisparr status**, and **Hide
 Whisparr status** once the badges are on.
 
 **Your browser remembers the button.** The badges start off. Once you turn them on, they stay on
-across list pages and page loads in this browser until you turn them off.
+across list pages and page loads in this browser until you turn them off. While they are on, the
+video cards on Cove's home page show them too. The home page has no button, so turn them off on a
+list page.
 
 ## What each badge says
 
