@@ -9,9 +9,14 @@ import { useId, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, LABEL_CLASS, StatusPill, StatusText } from "@cove-extensions/ui-shared";
 
-import { whisparrSyncGetActivityOptions, type WhisparrActivityView } from "../wire";
+import {
+  whisparrSyncGetAccessOptions,
+  whisparrSyncGetActivityOptions,
+  type WhisparrActivityView,
+} from "../wire";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetupReadiness } from "../common/lib/useSetupReadiness";
+import { retryUnlessRefused } from "../common/lib/wireErrors";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import {
   SETUP_COULD_NOT_BE_READ_ELSEWHERE,
@@ -56,6 +61,10 @@ export function WhisparrDashboardWidget({
     ...whisparrSyncGetActivityOptions(),
     refetchInterval: reconnectPoll,
   });
+  // Cove shows the settings tab only to an account that may change Cove's own settings, and sends
+  // any other account that opens its address to its own account page.
+  const access = useQuery({ ...whisparrSyncGetAccessOptions(), retry: retryUnlessRefused });
+  const canOpenSettings = access.data?.canOpenSettings === true;
   const now = useNow();
   const view = activity.data;
 
@@ -107,14 +116,16 @@ export function WhisparrDashboardWidget({
         <h2 id={headingId} className="text-base font-semibold text-foreground">
           {WIDGET_TITLE}
         </h2>
-        <Button
-          variant={notFinished ? "primary" : "ghost"}
-          onClick={() => {
-            onNavigate(SETTINGS_ROUTE);
-          }}
-        >
-          {WIDGET_OPEN_SETTINGS}
-        </Button>
+        {canOpenSettings ? (
+          <Button
+            variant={notFinished ? "primary" : "ghost"}
+            onClick={() => {
+              onNavigate(SETTINGS_ROUTE);
+            }}
+          >
+            {WIDGET_OPEN_SETTINGS}
+          </Button>
+        ) : null}
       </div>
       <dl className="space-y-2 px-1">
         <Row label={WIDGET_SETUP}>{setup}</Row>

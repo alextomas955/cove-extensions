@@ -69,7 +69,7 @@ export function answerSetupReadAgain(view: SetupCheckView = SETUP_READY): void {
  */
 export function createSetupQueryClient(
   view: SetupCheckView = SETUP_READY,
-  access: AccessView = { canChangeWhisparr: true },
+  access: AccessView = { canChangeWhisparr: true, canOpenSettings: true },
 ): QueryClient {
   const client = createTestQueryClient();
   client.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);

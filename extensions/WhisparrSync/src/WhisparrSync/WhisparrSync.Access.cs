@@ -23,6 +23,8 @@ public sealed partial class WhisparrSync
 
     internal static Results<Ok<AccessView>, ForbiddenProblem> ReadAccess(ICurrentPrincipalAccessor principal)
         => HasReadPermission(principal)
-            ? TypedResults.Ok(new AccessView(HasConfigurePermission(principal)))
+            ? TypedResults.Ok(new AccessView(
+                HasConfigurePermission(principal),
+                principal.Current!.Has(Permissions.SystemSettingsWrite)))
             : new ForbiddenProblem();
 }

@@ -574,7 +574,7 @@ test("an account that cannot configure extensions finds every row unavailable, s
   render(
     withQueryClient(
       <WhisparrStudioActions studio={{ id: 1 }} />,
-      createSetupQueryClient(SETUP_READY, { canChangeWhisparr: false }),
+      createSetupQueryClient(SETUP_READY, { canChangeWhisparr: false, canOpenSettings: false }),
     ),
   );
   await openMenu(user);
@@ -599,7 +599,7 @@ test("a press Cove refuses for want of a permission names it and offers no Try a
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ code: "FORBIDDEN", missing: ["extensions.configure"] }, 403);
-  onRoute("GET", "access", { canChangeWhisparr: false });
+  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
   render(studio(1));
 
   await pressReflectOwned(user);
