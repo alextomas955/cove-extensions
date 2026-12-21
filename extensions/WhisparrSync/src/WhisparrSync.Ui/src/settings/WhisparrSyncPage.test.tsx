@@ -676,6 +676,42 @@ test("the Import webhook row tries the address typed into it, and keeps the addr
   expect(optionsRow("Import webhook").textContent).toBe("Import webhookhttp://cove:5073");
 });
 
+test("Whisparr's own messages have a section of their own after Library sync, with a link to its status page", async () => {
+  onRoute("GET", "whisparr-health", {
+    outcome: "read",
+    messages: [
+      {
+        level: "error",
+        message: "Unable to communicate with SABnzbd.",
+        wikiUrl: "https://wiki.servarr.com/whisparr/system#download-clients",
+      },
+    ],
+  } satisfies WhisparrHealthView);
+  await openPage();
+
+  const headings = screen
+    .getAllByRole("heading", { level: 3 })
+    .map((heading) => heading.textContent);
+  expect(
+    headings.slice(headings.indexOf("Library sync"), headings.indexOf("Library sync") + 2),
+  ).toEqual(["Library sync", "Messages from Whisparr"]);
+  const messages = within(screen.getByRole("region", { name: "Messages from Whisparr" }));
+  expect(
+    messages.getByText(
+      "Whisparr reports these about itself. Setup does not need them. Fix them in Whisparr when you want it to find and download scenes.",
+    ),
+  ).toBeDefined();
+  expect(messages.getByText("Unable to communicate with SABnzbd.")).toBeDefined();
+  expect(messages.getByRole<HTMLAnchorElement>("link", { name: /Wiki/ }).href).toBe(
+    "https://wiki.servarr.com/whisparr/system#download-clients",
+  );
+  expect(
+    messages.getByRole<HTMLAnchorElement>("link", { name: /Whisparr's System → Status/ }).href,
+  ).toBe("http://whisparr:6969/system/status");
+  const setupCard = within(screen.getByRole("region", { name: "Whisparr Sync is set up" }));
+  expect(setupCard.queryByText("Unable to communicate with SABnzbd.")).toBeNull();
+});
+
 test("a folder whose path a root folder check asks for is listed with that check, and Options has no folders row", async () => {
   answerSetup(
     setupFailing({

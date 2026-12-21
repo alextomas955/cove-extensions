@@ -19,7 +19,7 @@ afterEach(cleanup);
 
 function mount(answered: WhisparrHealthView | (() => Promise<Response>)): void {
   onRoute("GET", "whisparr-health", answered);
-  render(withQueryClient(<WhisparrHealthSection />));
+  render(withQueryClient(<WhisparrHealthSection whisparrBase="http://whisparr:6969" />));
 }
 
 test("each message Whisparr reports is listed, with a link to the page it names", async () => {
@@ -56,7 +56,7 @@ test.each([
     mount(reply);
 
     expect(
-      await screen.findByText("Cove could not read Whisparr's health messages."),
+      await screen.findByText("Cove could not read the messages from Whisparr."),
     ).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "Try again" }));
 

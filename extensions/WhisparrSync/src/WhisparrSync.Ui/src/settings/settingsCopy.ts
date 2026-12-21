@@ -815,10 +815,17 @@ export function dateSentence(day: number, monthIndex: number, year: number): str
 }
 
 /** The heading over the list of Whisparr's own health messages, in Whisparr's word. */
-export const HEALTH_TITLE = "Whisparr health";
+export const HEALTH_TITLE = "Messages from Whisparr";
+
+/** What the messages are, and that setup does not wait on them. */
+export const HEALTH_LEAD =
+  "Whisparr reports these about itself. Setup does not need them. Fix them in Whisparr when you want it to find and download scenes.";
+
+/** Where Whisparr lists the same messages. */
+export const HEALTH_STATUS_PAGE = "Open Whisparr's System → Status";
 
 /** The health read produced no list. */
-export const HEALTH_UNREADABLE = "Cove could not read Whisparr's health messages.";
+export const HEALTH_UNREADABLE = "Cove could not read the messages from Whisparr.";
 
 /** The link beside a message to the page Whisparr names for it, in Whisparr's word. */
 export const HEALTH_WIKI = "Wiki";
