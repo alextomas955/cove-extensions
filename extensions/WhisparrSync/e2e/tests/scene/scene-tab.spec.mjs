@@ -53,8 +53,10 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const whisparrTab = (page) => page.getByRole("tab", { name: TAB_LABEL, exact: true }).first();
 
-// Exact, because a disabled control carries its reason in its name.
-const sceneControl = (page, name) => page.getByRole("button", { name, exact: true });
+// Exact, because a disabled control carries its reason in its name. Inside the detail sidebar,
+// because the host's header has a Search button of its own on every page.
+const sceneControl = (page, name) =>
+  page.getByTestId("media-detail-layout-sidebar").getByRole("button", { name, exact: true });
 
 async function openSceneTab(page, baseUrl, videoId) {
   await visit(page, baseUrl, `/video/${String(videoId)}`, hostDetailTabs(page), "the video page");
