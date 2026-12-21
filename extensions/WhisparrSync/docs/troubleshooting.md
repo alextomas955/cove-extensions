@@ -187,8 +187,8 @@ select **Try this address** again. If Whisparr already has the webhook, the fiel
 ### Connecting signs you out
 
 The page warns, directly above **Connect Whisparr to Cove**, when this can happen: _Connecting
-Whisparr to Cove can turn on Cove's sign-in and sign you out. Check that you know your Cove password
-first._ Whisparr tests each address by calling it. While sign-in is off, Cove trusts a call to
+Whisparr to Cove can turn on Cove's sign-in. Cove then asks you to sign in, or to set a password if
+you have none._ Whisparr tests each address by calling it. While sign-in is off, Cove trusts a call to
 `localhost`, to an IP address on your network, such as `192.168.1.10`, or to a name with no dot in
 it, such as a container name. A call to any other name, such as `host.docker.internal`, can make
 Cove turn sign-in on and refuse the call, so the connection fails too.
