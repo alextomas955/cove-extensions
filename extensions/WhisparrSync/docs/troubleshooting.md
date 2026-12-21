@@ -44,8 +44,8 @@ words:
   Select **Try again** to read the scene and the setup again.
 - The **Whisparr Sync** widget on Cove's dashboard: the **Queue** row reads **Could not read**. Cove
   asks again by itself for some minutes.
-- The **Whisparr health** block in the setup section of the settings tab: _Cove could not read
-  Whisparr's health messages._ Select **Try again** beside it.
+- The **Messages from Whisparr** section of the settings tab: _Cove could not read the messages
+  from Whisparr._ Select **Try again** beside it.
 
 When a **Try again** finds Whisparr still not running, Cove keeps that result for 10 seconds, and
 every read in that time is answered from it. Start Whisparr, wait 10 seconds, then try again.
@@ -109,7 +109,7 @@ select **Check again**.
 | File renaming        | In Whisparr, go to **Settings → Media Management**. In **Movie Naming**, turn **Rename Movies** and **Rename Scenes** off, then save. With renaming on, Whisparr moves the files Cove gives it out of the folders Cove made for them.                                                                                                                                                                                                                                                                                         |
 | Hard links           | In Whisparr, go to **Settings → Media Management**. In **Importing**, turn **Use Hardlinks instead of Copy** on, then save. With it off, Whisparr copies every file in full and your library uses twice the disk.                                                                                                                                                                                                                                                                                                             |
 | Library write access | See [The library write access check fails](#the-library-write-access-check-fails).                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Import webhook       | In the second setup step, select **Register in Whisparr**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Import webhook       | In the second setup step, select **Connect Whisparr to Cove**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Monitor New Items    | This check only warns. In Whisparr, go to **Settings → General** and turn **Monitor New Items** on, then save. With it off, Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them.                                                                                                                                                                                                                                                             |
 
 When Cove cannot read a Whisparr setting, the check fails and says so. Cove does not assume a value.
@@ -151,47 +151,63 @@ setup checks passed, so nothing more was sent to Whisparr. Try again._ Start it 
 
 ## Import webhook
 
+### Whisparr cannot reach Cove
+
+After **Connect Whisparr to Cove**, the page says _Whisparr could not reach Cove at these
+addresses:_ and lists each address Whisparr tried, with the reason:
+
+| Reason                     | What it means                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| the connection was refused | Whisparr reached the computer, but nothing answered on that port. From inside a container, `localhost` is the container itself.    |
+| no answer                  | Whisparr got no answer from that address in time. The address is on a network Whisparr cannot reach, or a firewall drops the call. |
+| Other words                | Whisparr's own answer, such as an HTTP error from something other than Cove at that address.                                       |
+
+To give Whisparr an address yourself:
+
+1. Find the address of the computer Cove runs on, as Whisparr sees it. On your local network, this
+   is often an IP address such as `192.168.1.10`. If Cove and Whisparr run in containers on the same
+   Docker network, Cove's container name works too, such as `http://cove:5073`.
+2. In **Address Whisparr can reach Cove at**, enter the address with Cove's port, such as
+   `http://192.168.1.10:5073`.
+3. Select **Try this address**.
+
+While Cove's sign-in is off, do not use `host.docker.internal`. See
+[Connecting signs you out](#connecting-signs-you-out).
+
+If Whisparr still cannot reach Cove, add the webhook yourself. Open **Add the webhook in Whisparr
+yourself** and follow the steps there. See [Import webhook](./settings#import-webhook).
+
 ### Whisparr refuses the registration
 
-The page says _Whisparr refused the webhook. Check the webhook URL. Whisparr said:_ followed by
-Whisparr's answer, such as _Connection refused (localhost:5073)_. Whisparr tests the URL before it
-saves it, so it refuses a URL it cannot reach itself.
+The page says _Whisparr refused the webhook. Whisparr said:_ followed by Whisparr's answer.
+Whisparr reached the address, but did not save the webhook. Correct what Whisparr names, then
+select **Try this address** again. If Whisparr already has the webhook, the field is in the
+**Import webhook** row under **Options**.
 
-When the webhook URL points at `localhost` or `127.0.0.1`, the page warns you: a Whisparr in a
-container cannot reach Cove there. Replace `localhost` with the IP address on your network of the
-computer Cove runs on, such as `192.168.1.10`. If Cove and Whisparr run in containers on the same
-Docker network, Cove's container name works too, such as `cove`. While Cove's sign-in is off, do
-not use `host.docker.internal`. See [Registering signs you out](#registering-signs-you-out).
+### Connecting signs you out
 
-In the second setup step, the **Webhook URL** field is under **Change the URL, or add the webhook
-yourself**, which opens by itself after a refusal. Correct the URL, then select **Register in
-Whisparr** again. If Whisparr already has the webhook, the field is in the **Import webhook** row
-under **Options** instead, with **Register again**.
+The page warns, directly above **Connect Whisparr to Cove**, when this can happen: _Connecting
+Whisparr to Cove can turn on Cove's sign-in and sign you out. Check that you know your Cove password
+first._ Whisparr tests each address by calling it. While sign-in is off, Cove trusts a call to
+`localhost`, to an IP address on your network, such as `192.168.1.10`, or to a name with no dot in
+it, such as a container name. A call to any other name, such as `host.docker.internal`, can make
+Cove turn sign-in on and refuse the call, so the connection fails too.
 
-### Registering signs you out
-
-The page warns, directly above **Register in Whisparr**, when this can happen: _Registering can turn
-on Cove's sign-in and sign you out. Check that you know your Cove password first._ Whisparr checks
-the webhook URL by calling it. While sign-in is off, Cove trusts a call to `localhost`, to an IP
-address on your network, such as `192.168.1.10`, or to a name with no dot in it, such as a container
-name. A call to any other name, such as `host.docker.internal`, can make Cove turn sign-in on and
-refuse the call, so the registration fails too.
-
-To avoid this, use an IP address on your network in the webhook URL. If it has happened, sign in
-with your Cove owner account, then select **Register in Whisparr** again.
+To avoid this, use an IP address on your network. If it has happened, sign in with your Cove owner
+account, then select **Connect Whisparr to Cove** again.
 
 ### The status line says no import has reached Cove
 
 _Import webhook registered. No import yet._ is what a wrong webhook URL looks like. Whisparr's
 **Test** of the connection is not an import and does not count. If Whisparr has imported something
-since you registered, open **Import webhook** under **Options**, check the **Webhook URL** and
-select **Register again**.
+since you registered, open **Import webhook** under **Options**, check **Address Whisparr can
+reach Cove at** and select **Try this address**.
 
 ### The page says the webhook secret is in the URL
 
 The note reads _The webhook secret is in the URL, where proxies can log it._ Deliveries carry
 the webhook secret in the URL, where proxies and load balancers record it. Under **Options →
-Import webhook**, select **Register again** to move the secret into a request header. The note
+Import webhook**, select **Try this address** to move the secret into a request header. The note
 clears itself once a delivery arrives that way.
 
 ## Imports
@@ -201,7 +217,7 @@ clears itself once a delivery arrives that way.
 Whisparr calls Cove's import webhook when it finishes an import, and Cove imports the file into
 your library. Check these in order:
 
-1. The **Import webhook** check passes. If not, select **Register in Whisparr**.
+1. The **Import webhook** check passes. If not, select **Connect Whisparr to Cove**.
 2. Whisparr has finished. A scene's **Queue** row, or the line on a Missing tab card, reads
    **Waiting to import** or **Unable to import automatically** while Whisparr still has work to do.
    Whisparr's own queue says what.
