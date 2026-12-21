@@ -249,7 +249,7 @@ The address is the one **Cove** reaches Whisparr on, which is not always the one
 If Cove runs in a container, that is usually the container name and port rather than `localhost`.
 Fill in **Whisparr web address** when your browser reaches Whisparr somewhere else. The **Open in
 Whisparr** links and the links to Whisparr's settings pages use it, and use the Whisparr address
-while it is blank. The field is behind **Use a different address for Open in Whisparr links**. An
+while it is blank. The field is behind **My browser opens Whisparr at a different address**. An
 address without `http://` or `https://` shows _Enter the full Whisparr web address, with http:// or
 https://._ under the field.
 

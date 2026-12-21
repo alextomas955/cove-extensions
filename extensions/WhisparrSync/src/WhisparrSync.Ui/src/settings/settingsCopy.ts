@@ -452,15 +452,15 @@ export const CONNECT_API_KEY_WHERE = "Copy the API key from Whisparr's Settings 
 /** Where the key is found, stated in place of the other two once Whisparr refused the key. */
 export const CONNECT_API_KEY_REENTER = "Enter the API key from Whisparr's Settings → General.";
 
-/** The disclosure holding the web address, which most readers leave alone. */
-export const CONNECT_WEB_ADDRESS_SUMMARY = "Use a different address for Open in Whisparr links";
+/** The disclosure holding the web address, named by the case that needs it. */
+export const CONNECT_WEB_ADDRESS_SUMMARY = "My browser opens Whisparr at a different address";
 
 /** What the reader types: where a browser opens Whisparr's own pages. */
 export const CONNECT_WEB_ADDRESS = "Whisparr web address";
 
 /** What the web address is for, and what leaving it blank does. */
 export const CONNECT_WEB_ADDRESS_HELPER =
-  "Enter the address your browser uses to open Whisparr, with http:// or https://. Leave blank to use the Whisparr address.";
+  "Links from Cove to Whisparr's pages open this address. Enter it with http:// or https://. Leave blank to use the Whisparr address.";
 
 /** The control that drops the stored key at the next save. */
 export const CONNECT_CLEAR_STORED_KEY = "Clear stored key";
