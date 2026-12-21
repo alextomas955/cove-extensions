@@ -368,7 +368,7 @@ applies when Whisparr imports the scene again after you deleted its file in Whis
 
 - **Keep both files**, the default: the scene holds both files. Cove plays the file it played
   before. To play the new file, open the scene's **File Info** tab and select **Set as primary** on
-  the new file.
+  the new file. Then select **Set as primary** in the dialog.
 - **Keep only the new file**: the scene holds only the new file, and Cove plays it. Cove shows the
   old file on no scene.
 
@@ -451,8 +451,8 @@ save leaves whatever is stored exactly as it was.
 
 ## Who can open and change these settings
 
-The account that created Cove can do everything here. Any other account needs these Cove
-permissions in its role:
+Cove's owner account can do everything here. Any other account needs these Cove permissions in
+its role:
 
 | To do this                                                                                                                                                   | The role needs                                                       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |

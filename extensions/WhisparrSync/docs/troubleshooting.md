@@ -194,7 +194,9 @@ it, such as a container name. A call to any other name, such as `host.docker.int
 Cove turn sign-in on and refuse the call, so the connection fails too.
 
 To avoid this, use an IP address on your network. If it has happened, sign in with your Cove owner
-account, then select **Connect Whisparr to Cove** again.
+account, then select **Connect Whisparr to Cove** again. If the owner account has no password yet,
+Cove shows **Owner setup** instead. Enter a username and a password, select **Set owner sign-in**,
+then select **Connect Whisparr to Cove** again.
 
 ### The status line says no import has reached Cove
 
@@ -298,12 +300,16 @@ With **Keep both files**, the scene still holds the old file:
 
 1. Open the scene, then its **File Info** tab.
 2. On the new file, select **Set as primary**. Cove opens the **Set primary video file** dialog.
-   Nothing changes until you select **Set as primary** in that dialog. If the scene has timed
-   content, such as segments or clip videos, and the two files do not match, the dialog asks what
-   to do with that content instead. Cove does not offer to delete the file it plays.
-3. On the old file, select **Delete video file** and confirm.
-4. When Cove asks whether to also delete the file from disk, confirm. Cove asks only an account
-   that may delete video files.
+3. To compare the two files first, select **Compare with primary**. Close the comparison to go
+   back to the dialog.
+4. Select **Set as primary**. Cove now plays the new file.
+5. On the old file, select **Delete video file**.
+6. Select **Delete from disk**. Cove shows this button only to an account that may delete video
+   files. **Remove record** removes the old file from Cove and keeps it on disk.
+
+If the scene has timed content, such as segments or clip videos, and the two files do not have the
+same timeline, the dialog does not show **Set as primary** in step 4. It shows **Use automated
+matching** and **Remove all timed content**. Select one and follow the steps in the dialog.
 
 With **Keep only the new file**, no scene holds the old file, so Cove shows no control for it:
 
@@ -312,8 +318,9 @@ With **Keep only the new file**, no scene holds the old file, so Cove shows no c
    removes Cove's record of the old file.
 
 Delete the file before you run Clean. Clean removes the record even while the file is still on
-disk. Cove's next scan then finds the file and adds it as a separate video. To remove that video,
-delete it in Cove together with its file.
+disk. A scan skips a folder that did not change, so Cove does not add the file again at once. Cove
+adds it as a separate video when something in its folder changes, or when you scan with **Force
+rescan (ignore mtime)**. To remove that video, delete it in Cove together with its file.
 
 ## Linking
 
