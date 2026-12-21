@@ -53,6 +53,12 @@ internal sealed class LibraryFixture : IAsyncDisposable
     public async Task<string?> TitleOfAsync(int videoId)
         => (await _db.Set<Video>().AsNoTracking().FirstAsync(video => video.Id == videoId, Ct)).Title;
 
+    // Outside this context's change tracking, as the host's import writes from a scope of its own.
+    public Task RetitleOutsideTheContextAsync(int videoId, string title)
+        => _db.Set<Video>()
+            .Where(video => video.Id == videoId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(video => video.Title, title), Ct);
+
     // The file's stored path is left for the host's own save to compute from the folder, so the fixture
     // does not supply the value a read then checks.
     public async Task<int> SeedVideoWithFileAsync(

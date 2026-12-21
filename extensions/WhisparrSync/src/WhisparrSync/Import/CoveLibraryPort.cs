@@ -38,11 +38,26 @@ internal sealed class CoveLibraryPort(
             return new LibraryImport(LibraryImportOutcome.ServiceUnavailable, null);
         }
 
+        // The host names an untitled item it is handed after the new file. The item is the one the
+        // reader already has, so its title is read first and put back after the import.
+        var earlierTitle = videoId is { } item
+            ? await db.Set<Video>()
+                .AsNoTracking()
+                .Where(video => video.Id == item)
+                .Select(video => video.Title)
+                .FirstOrDefaultAsync(ct)
+                .ConfigureAwait(false)
+            : null;
+
         try
         {
-            return new LibraryImport(
-                LibraryImportOutcome.Registered,
-                await scan.ImportDownloadedVideoAsync(path, videoId, ct).ConfigureAwait(false));
+            var imported = await scan.ImportDownloadedVideoAsync(path, videoId, ct).ConfigureAwait(false);
+            if (videoId is not null && string.IsNullOrWhiteSpace(earlierTitle))
+            {
+                await RestoreTitleAsync(imported, earlierTitle, ct).ConfigureAwait(false);
+            }
+
+            return new LibraryImport(LibraryImportOutcome.Registered, imported);
         }
         // The two the host's own import raises: the file is gone by the time it looks, and the row
         // it resolved is claimed by no item. Narrow on purpose, so a broader failure is not hidden.
@@ -51,6 +66,18 @@ internal sealed class CoveLibraryPort(
             WhisparrSyncLog.HostImportContained(log, WhisparrSyncLog.Classify(refused));
             return new LibraryImport(LibraryImportOutcome.HostRefused, null);
         }
+    }
+
+    // Marked modified whatever the tracked value is: the host wrote through its own context, so an
+    // item this scope already tracks still holds the title from before the import.
+    private async Task RestoreTitleAsync(int videoId, string? title, CancellationToken ct)
+    {
+        var video = await db.Set<Video>()
+            .FirstAsync(item => item.Id == videoId, ct)
+            .ConfigureAwait(false);
+        video.Title = title;
+        db.Entry(video).Property(item => item.Title).IsModified = true;
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
     }
 
     public async Task<int> DetachSupersededFilesAsync(int videoId, string keptPath, CancellationToken ct)
