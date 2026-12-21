@@ -9,13 +9,14 @@ gives each file you own a second name in a folder it keeps for that scene or stu
 Whisparr the entry lives there. Nothing is copied, nothing of yours is renamed, and none of your
 files move.
 
-This runs when you select **Link my files** on a studio or a performer, when you turn monitoring on,
-and as part of a library run from the **Whisparr Sync** settings tab. It also runs after each Cove
+This runs when you select **Link my files** on a studio or a performer, when you add one to
+Whisparr from its Missing tab, when you turn monitoring on, and as part of a library run from the **Whisparr Sync** settings tab. It also runs after each Cove
 library scan, if you turn that on. See
 [Link new files after each Cove scan](#link-new-files-after-each-cove-scan).
 
-**Link my files** and the run that starts when you turn monitoring on hand over only the scenes
-Whisparr already has. Cove finds each of the studio's or performer's scenes by its ID in the
+**Link my files** and the runs that start when you add a studio or performer or turn monitoring on
+hand over only the scenes Whisparr already has. A run that starts with an add first waits for
+Whisparr to read in the entity's scenes. Cove finds each of the studio's or performer's scenes by its ID in the
 metadata source Whisparr uses, StashDB or ThePornDB, and never adds a scene to Whisparr. A library
 sync also adds the scenes Whisparr does not have yet.
 

@@ -205,8 +205,9 @@ public sealed partial class WhisparrSync
 
     // Adds the entity so the instance tracks its catalogue, wanting none of it. It is registered at
     // the root that holds most of its files, as every other add is. An entity the instance already
-    // holds is turned into a tracked one where it stands.
-    private static async Task<MissingTrackResult>
+    // holds is turned into a tracked one where it stands. Either way the files the library already
+    // holds are then linked, so the instance does not list the scenes the person owns as missing.
+    private async Task<MissingTrackResult>
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
             int coveId,
@@ -243,6 +244,12 @@ public sealed partial class WhisparrSync
                         entityKind, held.Body, target, acting, log, ct)
                     .ConfigureAwait(false);
                 cache.Forget();
+                if (outcome is MissingTrackOutcome.Added)
+                {
+                    await EnqueueReflectOwnedAsync(work, entityKind, coveId, markListed: false, ct)
+                        .ConfigureAwait(false);
+                }
+
                 return new MissingTrackResult(outcome);
             case MonitoringProjector.EntityReading.NotHeld:
                 break;
@@ -289,6 +296,8 @@ public sealed partial class WhisparrSync
         // What was held predates the entity, so the next read reaches the instance rather than
         // answering that it still holds nothing.
         cache.Forget();
+        await EnqueueReflectOwnedAsync(work, entityKind, coveId, markListed: false, ct)
+            .ConfigureAwait(false);
         return new MissingTrackResult(MissingTrackOutcome.Added);
     }
 

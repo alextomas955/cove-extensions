@@ -486,7 +486,7 @@ export const ENTITY_NOT_IN_WHISPARR =
  * Whisparr adds no excluded scene, and its catalogue can stop short of the source's count.
  */
 export const ADD_TO_WHISPARR_TRACKS_ONLY =
-  "Whisparr adds {entity} and its scenes. Nothing is monitored or downloaded.";
+  "Whisparr adds {entity} and its scenes, and Cove links the files you already have. Nothing is monitored or downloaded.";
 
 /** What a Monitor all scenes row does, on every surface that offers it. */
 export const ALL_SCENES_DETAIL =
