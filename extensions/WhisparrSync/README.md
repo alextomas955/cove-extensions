@@ -6,7 +6,7 @@ server-side.
 
 What exists today is a settings tab that checks the setup, lists the instance's own health messages,
 tests a connection, reports the version the instance answered with, and registers Cove's import callback in the
-instance; the import path behind that callback, which brings a delivered file into the Cove library;
+instance at the first address of this computer the instance can reach; the import path behind that callback, which brings a delivered file into the Cove library;
 and a Whisparr control on studio and performer pages and in their selection bars that monitors and
 unmonitors an entity on the connected instance, registers the scenes Cove holds that the instance's
 catalogue does not, links the files Cove already holds for it into place by giving each one a second

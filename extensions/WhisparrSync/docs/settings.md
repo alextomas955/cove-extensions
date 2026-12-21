@@ -17,8 +17,9 @@ Sync** and shows three numbered steps:
    Cove tests the pair and stores it only when Whisparr accepts it. Connecting downloads nothing.
    If the connection check fails later, this step holds the address, the API key and **Test
    connection** again. Correct them, then select **Save changes**.
-2. **Register the import webhook**: select **Register in Whisparr**. The step holds the
-   [webhook URL](#import-webhook).
+2. **Let Whisparr tell Cove about downloads**: select **Connect Whisparr to Cove**. Cove finds an
+   address Whisparr can reach it at and gives Whisparr the webhook there. See
+   [Import webhook](#import-webhook).
 3. **Check folders and Whisparr settings**: the step lists each check that fails or warns, with what
    to change, and **Check again** under the list. Where a check asks for the path Whisparr uses for
    a library path, the [path field](#folder-paths-in-whisparr) is in the step too.
@@ -63,7 +64,7 @@ tab when your Cove account can open Cove's settings. These stay available:
 - Everything that only reads, such as the card badges, the Missing tab list and the scene tab's
   state.
 - Every setting under [Options](#options).
-- **Register in Whisparr**, once the connection check passes.
+- **Connect Whisparr to Cove** and **Try this address**, once the connection check passes.
 - **Count what would sync**, once the connection check passes. **Sync library to Whisparr** stays
   on the page, unavailable, with the reason, such as _Unavailable until the Import webhook check
   passes._ **Also monitor your scenes in Whisparr** appears when setup is finished and a count
@@ -73,7 +74,7 @@ tab when your Cove account can open Cove's settings. These stay available:
 Cove keeps a result for up to one minute. **Check again** checks everything now. When that check
 cannot run, the section says _Cove could not run the checks again. This is the last result._ above
 the last result. Cove also checks again after you save changes, save or remove a folder path,
-select **Register in Whisparr** or select **Test connection**.
+select **Connect Whisparr to Cove**, select **Try this address** or select **Test connection**.
 
 ### The checks
 
@@ -99,22 +100,6 @@ warning checks warn instead of failing.
 The library write access check runs only on library paths that match a Whisparr root folder. It
 leaves the `.wsync` folder and its `.coveignore` file in place. See
 [What appears in your library paths](./linking#what-appears-in-your-library-paths).
-
-### Whisparr health
-
-Under the steps, or under the warnings once setup is finished, **Whisparr health** lists the
-messages Whisparr's own health checks report, such as an indexer that keeps failing or a download client
-Whisparr cannot reach. They are the same messages Whisparr shows under **System** > **Status**.
-
-- An error reads in red with a stop mark, a warning in amber with a triangle, and a notice in grey.
-- A message that Whisparr links to a page carries a **Wiki** link that opens that page in a new tab.
-- When Whisparr reports nothing, the block is not shown.
-- When Cove cannot read the messages, it says _Cove could not read Whisparr's health messages._
-  with **Try again** beside it. It never shows that as no issues.
-- While the first step is current, the block is not shown. The step already says why Cove cannot
-  reach Whisparr.
-
-Cove reads the messages when the tab opens. When you open the tab again within 30 seconds, it shows the messages it already read. They do not block any action. Fix them in Whisparr.
 
 ## Whisparr on your dashboard
 
@@ -216,6 +201,27 @@ address, which the count did not skip.
 [Link the files you already own](./linking#starting-the-run-that-finishes-the-job) says when to
 run it again.
 
+## Messages from Whisparr
+
+After **Library sync**, **Messages from Whisparr** lists the messages Whisparr's own health checks
+report, such as an indexer that keeps failing or a download client Whisparr cannot reach. They are
+the same messages Whisparr shows under **System → Status**. **Open Whisparr's System → Status**
+under the list opens that page in a new tab.
+
+Setup does not need these messages, and they block no action. Fix them in Whisparr when you want it
+to find and download scenes.
+
+- An error reads in red with a stop mark, a warning in amber with a triangle, and a notice in grey.
+- A message that Whisparr links to a page carries a **Wiki** link that opens that page in a new tab.
+- When Whisparr reports nothing, the section is not shown.
+- When Cove cannot read the messages, it says _Cove could not read the messages from Whisparr._
+  with **Try again** beside it. It never shows that as no messages.
+- While the first setup step is current, the section is not shown. The step already says why Cove
+  cannot reach Whisparr.
+
+Cove reads the messages when the tab opens. When you open the tab again within 30 seconds, it shows
+the messages it already read.
+
 ## Options
 
 The last card on the tab. Each setting is in a row that you select to open. A closed row shows what
@@ -269,48 +275,58 @@ says what each one means.
 
 ### Import webhook
 
-The URL Whisparr calls when it finishes an import. The closed row shows the URL Whisparr has
-registered.
-While the webhook is missing, these controls are in the second setup step at the top of the tab,
-under **Change the URL, or add the webhook yourself**. That section opens by itself when the URL
-points at `localhost` or `127.0.0.1`, or when Whisparr refuses a registration.
+The address Whisparr calls when it finishes an import. The closed row shows the address Whisparr
+reaches Cove at. While the webhook is missing, these controls are in the second setup step at the
+top of the tab.
 
-| Setting     | What it does                      | Default                                             | Valid values                                                                                                                                        |
-| ----------- | --------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Webhook URL | The URL Whisparr is told to call. | Built from the address your browser reached Cove on | An absolute `http` or `https` URL. Only its scheme, host, port and path prefix are used; the route after that and the secret are always Cove's own. |
+In the second setup step, select **Connect Whisparr to Cove**. The button reads **Connecting**, and
+the page says _Whisparr is trying the addresses this computer has._ Cove asks Whisparr to test these
+addresses, in this order:
 
-Behind a reverse proxy, the URL is built from the scheme and host the proxy forwards in its
-`X-Forwarded-Proto` and `X-Forwarded-Host` headers, when it sends them.
+1. The address Whisparr last reached Cove at. Before Whisparr has reached one, the address your
+   browser reached Cove on.
+2. Each address the computer Cove runs on has on a local network, such as `192.168.1.10`, with the
+   port Cove received your request on.
 
-Correct the URL when Whisparr reaches Cove somewhere other than you do - a different host name
-inside a container network, or a reverse proxy in front of Cove. Leave the path as it is.
-Your correction is stored when Whisparr accepts the registration, so it survives a page refresh. A URL
-Whisparr refuses is not stored: it stays in the field for you to correct, and the closed row goes on
-showing the URL Whisparr still holds.
+Cove gives Whisparr the webhook at the first address that Whisparr reached. The step is then marked
+done and says _Whisparr reaches Cove at_ and the address. Cove stores the address, so it survives a
+page refresh.
 
-When the URL points at `localhost` or `127.0.0.1`, the page warns you under the field: a Whisparr in a container
-cannot reach Cove there. You can still register it, because a Whisparr on the same machine outside a
-container does reach it.
+If Whisparr reached none of them, Cove gives Whisparr nothing. The page says _Whisparr could not
+reach Cove at these addresses:_ and lists each address with the reason, such as
+_http://localhost:5073 - the connection was refused_ or _http://192.168.1.10:5073 - no answer_. See
+[Whisparr cannot reach Cove](./troubleshooting#whisparr-cannot-reach-cove).
 
-The URL carries no secret. The webhook secret goes in a request header instead, because proxies and
-load balancers record URLs in their logs. **Register in Whisparr** sets that header for you.
+| Setting                            | What it does                                                                     | Default                                                                                 | Valid values                                                                                                                                        |
+| ---------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Address Whisparr can reach Cove at | The address of the computer Cove runs on, as Whisparr sees it, with Cove's port. | Under **Options**, the address Whisparr last reached Cove at. In the setup step, empty. | An absolute `http` or `https` URL. Only its scheme, host, port and path prefix are used; the route after that and the secret are always Cove's own. |
 
-| Control              | What it does                                                                                                                                                                                                                                  |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Copy URL             | Beside the URL field. Copies the URL as shown, for pasting into Whisparr yourself.                                                                                                                                                            |
-| Register in Whisparr | In the second setup step. Writes the webhook into the connected instance, then reads its notification list back and reports what it found there. Unavailable until the connection check passes, and while the **Webhook URL** field is empty. |
-| Register again       | In the **Import webhook** row under **Options**, once the webhook is registered. Does the same as **Register in Whisparr**.                                                                                                                   |
-| Copy header value    | Copies the webhook secret, for the header of a webhook you add in Whisparr yourself. The page shows the header name and hides the value.                                                                                                      |
+In the setup step, the field and **Add the webhook in Whisparr yourself** show after Whisparr
+reached no address or refused the webhook. In the **Import webhook** row under **Options**, they
+always show.
 
-Registering twice leaves one entry: the second registration moves the existing one rather than adding
+Behind a reverse proxy, the first address is built from the scheme and host the proxy forwards in
+its `X-Forwarded-Proto` and `X-Forwarded-Host` headers, when it sends them.
+
+The address carries no secret. The webhook secret goes in a request header instead, because proxies
+and load balancers record URLs in their logs. Cove sets that header for you.
+
+| Control                  | What it does                                                                                                                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Connect Whisparr to Cove | In the second setup step. Has Whisparr test the addresses above and gives Whisparr the webhook at the first one it reached. Then reads Whisparr's connection list back and reports what it found there. Unavailable until the connection check passes. |
+| Try this address         | Beside the address field. Has Whisparr test that address alone and gives Whisparr the webhook there if Whisparr reached it. Unavailable while the field is empty.                                                                                      |
+| Copy URL                 | Under **Add the webhook in Whisparr yourself**. Copies the webhook URL, for pasting into Whisparr yourself.                                                                                                                                            |
+| Copy header value        | Under **Add the webhook in Whisparr yourself**. Copies the webhook secret, for the header of a webhook you add in Whisparr yourself. The page shows the header name and hides the value.                                                               |
+
+Connecting twice leaves one entry: the second connection moves the existing one rather than adding
 a second.
 
-To add the webhook yourself, add a Webhook connection in Whisparr's **Settings → Connect**. Paste
-the copied URL into **Webhook URL**. Under **Headers**, add the header name the page shows, with the
-copied header value.
+To add the webhook yourself, open **Add the webhook in Whisparr yourself**. Add a Webhook connection
+in Whisparr's **Settings → Connect**. Paste the copied URL into **Webhook URL**. Under **Headers**,
+add the header name the page shows, with the copied header value.
 
 Cove also finds a Webhook connection you added in Whisparr yourself, whatever you named it, when its
-**Webhook URL** goes to Cove's webhook URL. It counts as registered, and **Register in Whisparr**
+**Webhook URL** goes to Cove's webhook URL. It counts as registered, and **Try this address**
 updates that connection rather than adding a second.
 
 #### What the status line says
@@ -318,16 +334,17 @@ updates that connection rather than adding a second.
 | The page says                                       | What it means                                                                                                     |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Cove has not checked the import webhook yet.        | Nothing has asked this instance. Not the same as absent.                                                          |
-| Whisparr does not have Cove's import webhook.       | Cove looked, and Whisparr has no webhook to Cove. Register it in the second setup step at the top of the tab.     |
+| Whisparr does not have Cove's import webhook.       | Cove looked, and Whisparr has no webhook to Cove. Connect it in the second setup step at the top of the tab.      |
 | Import webhook registered. No import yet.           | The registration is there. No import has arrived through it, which is what a wrong webhook URL looks like.        |
 | Import webhook registered. Last import: 10 min ago. | The last import arrived that long ago. Whisparr's **Test** of the connection is not an import and does not count. |
 
-The status line is in the [setup check](#setup-check). It shows what Cove last found in Whisparr. Cove looks again when you select
-**Register in Whisparr**, when you test the saved connection, and each time the setup checks run.
+The status line is in the [setup check](#setup-check). It shows what Cove last found in Whisparr.
+Cove looks again when you select **Connect Whisparr to Cove** or **Try this address**, when you test
+the saved connection, and each time the setup checks run.
 
-When Whisparr refuses a registration, the page says _Whisparr refused the webhook. Check the
-webhook URL._ followed by what Whisparr answered. The sentence stays until you edit the URL or
-register again. See
+When Whisparr reached an address but refused to save the webhook, the page says _Whisparr refused
+the webhook. Whisparr said:_ followed by what Whisparr answered. The sentence stays until you try
+again. See
 [Whisparr refuses the registration](./troubleshooting#whisparr-refuses-the-registration).
 
 A delivery that lands in one of the folders Cove keeps for Whisparr is given a place in your own
@@ -413,12 +430,12 @@ from the page.
 
 | Option                      | What it is for                                                                     | Default                                  | Read today                  |
 | --------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------- |
-| Callback host               | The host the webhook URL is built on before a registration exists.                 | Blank - derived from the request host    | Yes                         |
+| Callback host               | The address Whisparr last reached Cove at.                                         | Blank - derived from the request host    | Yes                         |
 | Metadata provider endpoints | The address of StashDB and of ThePornDB in Cove, where it is not the standard one. | Blank - each provider's standard address | Yes, by the import path     |
 | Default monitor scope       | The scope used when a caller does not ask for one. Both scopes are non-grabbing.   | Future Scenes                            | Yes, by both monitor routes |
 
-**Callback host** you never type directly: it is written for you from the webhook URL when Whisparr
-accepts a registration, which is what makes that URL survive a refresh.
+**Callback host** you never type directly: it is written for you when Whisparr reaches an address
+and accepts the webhook there, which is what makes that address survive a refresh.
 
 **Metadata provider endpoints** tells Cove where to find the metadata source Whisparr uses.
 Leave it blank unless Cove reaches that source at a non-standard address.
