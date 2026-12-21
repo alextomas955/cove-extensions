@@ -351,14 +351,14 @@ export function callbackLastImportSentence(when: string): string {
 /**
  * What this Cove may do to itself when Whisparr calls the address.
  *
- * Said before the gesture, not after it, and it opens on what the reader would lose rather than on
- * the mechanism: a warning nobody reaches the end of warns nobody. Whisparr checks a webhook by
- * posting to it. A Cove with sign-in off can read that call as an instance reachable from outside
- * its own machine: it turns sign-in on, keeps it on, and signs out the person configuring this. Whether it does depends on the address, where the call comes from
- * and the host's own trusted-host list, so this is a warning rather than a refusal.
+ * Said before the gesture, not after it. Whisparr checks a webhook by posting to it. A Cove with
+ * sign-in off can read that call as an instance reachable from outside its own machine: it turns
+ * sign-in on and keeps it on. It then asks for the password, or, while the owner account has none,
+ * asks for one to be set. Whether it does depends on the address, where the call comes from and the
+ * host's own trusted-host list, so this is a warning rather than a refusal.
  */
 export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
-  "Connecting Whisparr to Cove can turn on Cove's sign-in and sign you out. Check that you know your Cove password first.";
+  "Connecting Whisparr to Cove can turn on Cove's sign-in. Cove then asks you to sign in, or to set a password if you have none.";
 
 /** Why no address can be tried while Whisparr is still trying one. */
 export const REGISTRATION_IS_STILL_RUNNING = "Whisparr is still trying an address.";
