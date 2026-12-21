@@ -296,7 +296,7 @@ page refresh.
 
 If Whisparr reached none of them, Cove gives Whisparr nothing. The page says _Whisparr could not
 reach Cove at these addresses:_ and lists each address with the reason, such as
-_http://localhost:5073 - the connection was refused_ or _http://192.168.1.10:5073 - no answer_. See
+`http://localhost:5073` - _the connection was refused_ or `http://192.168.1.10:5073` - _no answer_. See
 [Whisparr cannot reach Cove](./troubleshooting#whisparr-cannot-reach-cove).
 
 | Setting                            | What it does                                                                     | Default                                                                                 | Valid values                                                                                                                                        |
