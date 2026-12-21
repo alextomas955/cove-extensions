@@ -186,7 +186,7 @@ public sealed class CallbackCandidateTests : IDisposable
                 FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
                 ExtensionId,
                 new CallbackAddressing(
-                    options, _tables.Secrets, new HostLockdownPort(null, null), new FixedClock(Now)),
+                    options, _tables.Secrets, new HostLockdownPort(null), new FixedClock(Now)),
                 new CallbackRegistering(
                     gate,
                     _tables.Credentials,

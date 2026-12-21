@@ -1,4 +1,3 @@
-using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 
 namespace WhisparrSync.Connection;
@@ -9,36 +8,23 @@ namespace WhisparrSync.Connection;
 /// webhook by posting to it, and that post arrives from wherever Whisparr runs, which for a
 /// containerised instance is never Cove's own loopback address.
 /// <para>
-/// Cove answers such a request in one of two ways. Where an owner account exists and sign-in is
-/// off, it reads the request as an instance reachable from outside its own machine: it turns
-/// sign-in on, keeps it on, and refuses that request, so the operator is signed out of the Cove
-/// they were configuring and the registration fails anyway. Where no owner account exists yet it
-/// lets the request through untouched, so first-run setup can be completed from elsewhere.
+/// While sign-in is off, Cove reads a call it does not trust as local as an instance reachable from
+/// outside its own machine: it turns sign-in on, keeps it on, and refuses that call. It does this
+/// whether or not the owner account has a password yet. Without one, the operator is sent to set
+/// one before going on.
 /// </para>
 /// <para>
-/// Both halves matter. A product that refused whenever sign-in was off would block the second case,
-/// which is a Cove nobody can be locked out of.
+/// The sign-in setting is read on each call rather than captured. Cove writes it at run time, so a
+/// value read once at start would answer for a Cove that no longer exists.
 /// </para>
 /// <para>
-/// The two host facts that decide it are read on each call rather than captured. Cove writes both
-/// at run time, so a value read once at start would answer for a Cove that no longer exists.
-/// </para>
-/// <para>
-/// A host that publishes neither answers <see langword="false"/>, which registers as before. The
-/// refusal exists to stop a lockout this product can see coming; where it cannot see the facts it
-/// has no grounds to refuse a registration the operator asked for.
+/// A host that publishes no configuration answers <see langword="false"/>, which registers as
+/// before. The warning exists for a lockout this product can see coming; where it cannot see the
+/// setting it has no grounds to report one.
 /// </para>
 /// </remarks>
-internal sealed class HostLockdownPort(CoveConfiguration? configuration, IUserService? users)
+internal sealed class HostLockdownPort(CoveConfiguration? configuration)
 {
     /// <summary>Whether a call from outside this machine would lock Cove down.</summary>
-    public async Task<bool> WouldLockDownAsync(CancellationToken ct)
-    {
-        if (configuration is null || users is null || configuration.Auth.Enabled)
-        {
-            return false;
-        }
-
-        return await users.OwnerExistsAsync(ct).ConfigureAwait(false);
-    }
+    public bool WouldLockDown() => configuration is { Auth.Enabled: false };
 }

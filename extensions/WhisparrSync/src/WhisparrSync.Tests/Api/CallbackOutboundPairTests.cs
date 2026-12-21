@@ -150,7 +150,7 @@ public sealed class CallbackOutboundPairTests : IDisposable
                 new CallbackAddressing(
                     options,
                     _tables.Secrets,
-                    new HostLockdownPort(null, null),
+                    new HostLockdownPort(null),
                     new FixedClock(Now)),
                 new CallbackRegistering(
                     gate,
