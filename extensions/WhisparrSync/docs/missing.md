@@ -42,13 +42,14 @@ Select it and a panel opens under the button, with one row per way Whisparr can 
 Each row states what it does. Nothing is sent until you select a row. Press Escape or Tab, or select
 outside the panel, to close it without sending anything.
 
-| Row                        | What Whisparr does with the entity                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------- |
-| **Add without monitoring** | Adds the entity and its scenes. Nothing is monitored or downloaded.                   |
-| **Monitor new releases**   | Monitors it, and adds every older scene to its exclusion list.                        |
-| **Monitor all scenes**     | Monitors the whole back catalog and downloads each scene when your indexers offer it. |
+| Row                        | What Whisparr does with the entity                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Add without monitoring** | Adds the entity and its scenes, and Cove links the files you already have. Nothing is monitored or downloaded. |
+| **Monitor new releases**   | Monitors it, and adds every older scene to its exclusion list.                                                 |
+| **Monitor all scenes**     | Monitors the whole back catalog and downloads each scene when your indexers offer it.                          |
 
-Every row registers the entity on the Whisparr root folder for the library path that holds most of
+Every row also starts a [Link my files](./linking) job for the entity, so Whisparr shows the scenes
+you already have as on disk rather than missing. Every row registers the entity on the Whisparr root folder for the library path that holds most of
 its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
 agreed Whisparr folder for that library path, the panel says _Cove does not know this folder's
 path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr
@@ -72,7 +73,7 @@ After **Add without monitoring**, that Whisparr button is named **Whisparr: Unmo
 Whisparr has the entity and monitors none of its scenes. Monitoring the entity from the button makes
 Whisparr want the scenes its catalog brings in from then on, and **Monitor all scenes** also
 monitors the scenes it already has. Without monitoring it, the button's menu still offers
-[Link my files](./monitoring#link-my-files), to link the files you already own, and **Search all
+[Link my files](./monitoring#link-my-files), to link files you added since, and **Search all
 monitored**, to search for the scenes you monitored.
 
 If Cove has no ID for the entity from the metadata source Whisparr uses, the tab says that instead:
@@ -87,7 +88,8 @@ bar then reads, for example, _Whisparr has 2 of about 1,231 scenes for this stud
 monitored or downloaded when you add the rest._
 
 Select **Add without monitoring** beside that line. Whisparr reads in the whole list, as it does
-after the panel row of the same name. Nothing is monitored or downloaded. Monitoring the studio or performer
+after the panel row of the same name, and Cove links the files you already have. Nothing is
+monitored or downloaded. Monitoring the studio or performer
 from the Whisparr button reads in the list too.
 
 ## What the number means

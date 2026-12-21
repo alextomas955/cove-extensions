@@ -34,7 +34,8 @@ test("offers one row per mode the instance named", () => {
   open(() => undefined);
 
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
-    "Add without monitoringWhisparr adds this studio and its scenes. " +
+    "Add without monitoringWhisparr adds this studio and its scenes, " +
+      "and Cove links the files you already have. " +
       "Nothing is monitored or downloaded.",
     "Monitor new releasesWhisparr adds every older scene to its exclusion list. " +
       "Selecting Monitor all scenes later does not remove them.",

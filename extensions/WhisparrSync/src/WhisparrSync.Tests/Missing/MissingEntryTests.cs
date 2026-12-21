@@ -117,14 +117,19 @@ public sealed class MissingEntryTests
         Assert.Equal(scope, call.Scope);
     }
 
-    // A monitor from this tab is the gesture the entity's own monitor button makes, so it starts the
-    // same run that links the files the library already holds.
+    // Every add starts the run that links the files the library already holds, so Whisparr does not
+    // list the scenes the person owns as missing. A monitor from this tab is also the gesture the
+    // entity's own monitor button makes.
     [Theory]
+    [InlineData(MissingEntryMode.TrackOnly)]
     [InlineData(MissingEntryMode.MonitorNewReleases)]
     [InlineData(MissingEntryMode.MonitorAllScenes)]
-    public async Task AMonitorModeEnqueuesOneReflectOwnedRun(MissingEntryMode mode)
+    public async Task EveryModeEnqueuesOneReflectOwnedRun(MissingEntryMode mode)
     {
         await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.TrackStudioCatalogueAsync),
+            RecordingWhisparrClient.Json(201, MonitorHost.AddedStudio));
         AnsweringTheAddAt(host, mode);
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
