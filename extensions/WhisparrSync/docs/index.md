@@ -18,8 +18,8 @@ Installing this release adds a **Whisparr Sync** tab under Settings → Extensio
   See [Setup check](./whisparr-sync/settings#setup-check).
 - **Connect to Whisparr.** Enter its address and API key, then select **Connect**.
   Cove tests the pair before it stores it, and refuses an instance that is not Whisparr v5.
-- **Let Whisparr tell Cove about downloads.** Select **Connect Whisparr to Cove**. Cove finds an
-  address Whisparr can reach it at and writes Cove's webhook into Whisparr there. You can also copy
+- **Let Whisparr tell Cove about downloads.** After **Connect**, Cove finds an address Whisparr can
+  reach it at and writes Cove's webhook into Whisparr there. You can also copy
   the webhook URL and paste it into Whisparr yourself. The page says whether the
   webhook is registered, and whether anything has arrived through it.
 - **Import the files Whisparr downloads.** A delivery through that webhook is matched against your Cove

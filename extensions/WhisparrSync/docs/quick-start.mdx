@@ -34,26 +34,24 @@ Whisparr Sync then appears under **Extensions** in the settings menu.
    `http://whisparr:6969`.
 3. In **API key**, paste the key from Whisparr's **Settings → General**.
 
-   ![The first setup step, Connect to Whisparr, with the address and API key fields, the Connect button and the two steps that follow.](./img/connection.jpg)
+   ![The first setup step, Connect to Whisparr, with the address and API key fields, a note about Cove sign-in, the Connect button and the two steps that follow.](./img/connection.jpg)
 
-4. Select **Connect**. Cove tests the address and key, saves them, and shows the rest of the page.
-   The first of the three setup steps at the top of the page is now marked done.
+4. Select **Connect**. Cove tests the address and key and saves them. Then Whisparr tries the
+   addresses this computer has, and Cove gives Whisparr the import webhook at the first one it
+   reaches.
 
 If the page does not change, it says why beside **Connect**. See
 [Test connection fails](./troubleshooting#test-connection-fails).
 
-## 3. Add the import webhook
+## 3. Check the import webhook
 
-At the top of the page, step 2, **Let Whisparr tell Cove about downloads**, is now the current
-step.
+At the top of the page, the first two setup steps are marked done. Step 2, **Let Whisparr tell Cove
+about downloads**, says _Whisparr reaches Cove at_ and the address. Whisparr now tells Cove each
+time it imports a file.
 
-1. Select **Connect Whisparr to Cove**.
+![The setup steps after Connect: the first two marked done, and step 3 listing the checks left.](./img/import-webhook.jpg)
 
-   ![The second setup step, Let Whisparr tell Cove about downloads, with the Connect Whisparr to Cove button.](./img/import-webhook.jpg)
-
-Whisparr tries the addresses this computer has and keeps the first one it reaches. The step is
-marked done and says _Whisparr reaches Cove at_ and the address. Whisparr now tells Cove each time
-it imports a file. If the page says _Whisparr could not reach Cove at these addresses:_ instead, see
+If step 2 says _Whisparr could not reach Cove at these addresses:_ instead, see
 [Whisparr cannot reach Cove](./troubleshooting#whisparr-cannot-reach-cove).
 
 ## 4. Pass the setup checks

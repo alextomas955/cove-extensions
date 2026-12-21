@@ -315,13 +315,14 @@ test.each([
   },
 );
 
-test("a first run asks for the connection in the first of three steps, and Connect stores the pair Whisparr answered", async () => {
+test("a first run asks for the connection in the first of three steps, and Connect stores the pair Whisparr answered and has Cove find the webhook address", async () => {
   const answer = Promise.withResolvers<Response>();
   onRoute("POST", "connection/test", () => answer.promise);
   onRoute("PUT", "settings", () => {
     onRoute("GET", "settings", STORED);
     return jsonResponse(STORED);
   });
+  onRoute("POST", "callback/register", CALLBACK);
 
   await connect();
 
@@ -353,6 +354,42 @@ test("a first run asks for the connection in the first of three steps, and Conne
       { address: null, apiKey: null },
     ]);
   });
+  expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
+    { callbackAddress: null },
+  ]);
+});
+
+test("a first run where connecting can turn on Cove's sign-in says so above Connect, and Connect still finds the webhook address", async () => {
+  onRoute("GET", "callback/status", {
+    ...CALLBACK,
+    status: "notCheckedYet",
+    registrationIsSafe: false,
+  });
+  onRoute("POST", "connection/test", CONNECTED);
+  onRoute("PUT", "settings", () => {
+    onRoute("GET", "settings", STORED);
+    return jsonResponse(STORED);
+  });
+  onRoute("POST", "callback/register", CALLBACK);
+  onRoute("GET", "settings", NOTHING_STORED);
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+
+  const current = await screen.findByRole("listitem", { current: "step" });
+  expect(
+    await within(current).findByText(
+      "Connecting Whisparr to Cove can turn on Cove's sign-in. Cove then asks you to sign in, or to set a password if you have none.",
+    ),
+  ).toBeDefined();
+  await user.type(screen.getByLabelText("Whisparr address"), "http://whisparr:6969");
+  await user.type(screen.getByLabelText("API key"), "the-key");
+  await user.click(screen.getByRole("button", { name: "Connect" }));
+
+  await waitFor(() => {
+    expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
+      { callbackAddress: null },
+    ]);
+  });
 });
 
 test("a pair Whisparr turned down on a first run is not stored", async () => {
@@ -363,6 +400,7 @@ test("a pair Whisparr turned down on a first run is not stored", async () => {
   expect(await screen.findByText("Whisparr refused the API key.")).toBeDefined();
   expect(screen.getByRole("button", { name: "Connect" })).toBeDefined();
   expect(callsTo("PUT", "settings")).toEqual([]);
+  expect(callsTo("POST", "callback/register")).toEqual([]);
 });
 
 test("a first-run Connect whose save failed says so, and claims no connection", async () => {

@@ -69,14 +69,13 @@ async function openPanel(page, baseUrl) {
     connectButton: page.getByRole("button", { name: /^Connect(?!ion)/ }),
     // The save bar is drawn only while something is unsaved or a save is being reported.
     saveButton: page.getByRole("button", { name: "Save changes" }),
-    connectWebhookButton: page.getByRole("button", { name: "Connect Whisparr to Cove" }),
     webhookRow: page.getByRole("button", { name: /^Import webhook/ }),
     // The options card is the last card, so its last control is the page's.
     lastControl: page.getByRole("region", { name: "Options" }).getByRole("button").last(),
   };
 }
 
-test("the page reports a wrong key, stores a connection, connects Whisparr to Cove with one press, and keeps its last control clear of the save bar", async ({
+test("the page reports a wrong key, and one Connect stores the connection and connects Whisparr to Cove, and the last control stays clear of the save bar", async ({
   page,
   baseUrl,
   isolatedHarness,
@@ -127,9 +126,7 @@ test("the page reports a wrong key, stores a connection, connects Whisparr to Co
       .toMatchObject({ address, keyIsSet: true, recordedVersion: PINNED_VERSION });
   });
 
-  await test.step("one press registers an address Whisparr reached, and it survives a reload", async () => {
-    await panel.connectWebhookButton.click();
-
+  await test.step("the same Connect registers an address Whisparr reached, and it survives a reload", async () => {
     // Read off the route: the status settles last, and leaving the page before it does cancels the
     // registration.
     let registered;
@@ -140,7 +137,7 @@ test("the page reports a wrong key, stores a connection, connects Whisparr to Co
           return registered?.status;
         },
         {
-          message: "Connect Whisparr to Cove did not register the webhook",
+          message: "Connect did not register the webhook",
           timeout: ANSWER_BUDGET_MS,
         },
       )

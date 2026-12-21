@@ -51,6 +51,7 @@ import {
   CONNECT_SAVE_FAILED,
   connectedInstanceSentence,
   lastReachableSentence,
+  REGISTRATION_WOULD_LOCK_COVE_DOWN,
   setupCheckedSentence,
   LESS_PRIVATE_FORM_NOTE,
   SETUP_CONNECT,
@@ -83,6 +84,8 @@ import type { SaveState } from "./useSettingsDraft";
 interface ConnectFormProps extends ConnectionFieldsProps {
   test: TransientTest;
   save: SaveState;
+  /** Connect also registers the webhook, and that can turn on Cove's sign-in. */
+  signInNote: boolean;
   onConnect: () => void;
 }
 
@@ -400,7 +403,7 @@ function Marked({ glyph, text }: Readonly<{ glyph: "check" | "ban"; text: string
   );
 }
 
-function ConnectForm({ test, save, onConnect, ...fields }: Readonly<ConnectFormProps>) {
+function ConnectForm({ test, save, signInNote, onConnect, ...fields }: Readonly<ConnectFormProps>) {
   const resultId = useId();
   const connecting = test.phase === "running" || save.status === "saving";
   const reason = testUnavailability({
@@ -416,6 +419,7 @@ function ConnectForm({ test, save, onConnect, ...fields }: Readonly<ConnectFormP
       <fieldset disabled={connecting} className="min-w-0 space-y-4">
         <ConnectionFields {...fields} test={test} resultId={resultId} />
       </fieldset>
+      {signInNote ? <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} /> : null}
       <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
         <DisabledControl
           name={connecting ? SETUP_CONNECTING : SETUP_CONNECT}
