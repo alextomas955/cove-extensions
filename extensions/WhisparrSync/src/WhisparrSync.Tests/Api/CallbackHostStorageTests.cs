@@ -9,8 +9,8 @@ using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
 namespace WhisparrSync.Tests.Api;
 
-// An edited webhook URL is kept only once Whisparr holds it. Kept after a refusal, the Options row
-// would name an address Whisparr does not deliver to.
+// An entered address is kept only once Whisparr holds it. Kept after Whisparr could not reach it, the
+// Options row would name an address Whisparr does not deliver to.
 public sealed class CallbackHostStorageTests : IDisposable
 {
     private const string ExtensionId = "com.alextomas955.whisparrsync";
@@ -27,20 +27,20 @@ public sealed class CallbackHostStorageTests : IDisposable
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ARefusedRegistrationKeepsTheHostWhisparrStillHolds()
+    public async Task AnAddressWhisparrCouldNotReachKeepsTheHostWhisparrStillHolds()
     {
         var instance = DeclaringTheWebhook()
             .Answering(
                 nameof(IWhisparrClient.ListNotificationsAsync),
-                RecordingWhisparrClient.Json(200, RegisteringInstance.ListHolding(HeldHost + Route)),
-                RecordingWhisparrClient.Json(200, RegisteringInstance.ListHolding(HeldHost + Route)))
-            .Answering(
-                nameof(IWhisparrClient.UpdateNotificationAsync),
-                RecordingWhisparrClient.Json(500, """{"message":"Connection refused (no-such-host:5073)"}"""));
+                RecordingWhisparrClient.Json(200, RegisteringInstance.ListHolding(HeldHost + Route)));
+        instance.NotificationTests[EditedHost + Route] = RecordingWhisparrClient.Json(
+            500, """{"message":"Name or service not known (no-such-host:5073)"}""");
 
         var (view, stored) = await RegisterAsync(instance);
 
-        Assert.NotNull(view.Refusal);
+        Assert.Equal(
+            [new UnreachedAddress(EditedHost, "Name or service not known (no-such-host:5073)")],
+            view.Unreached);
         Assert.Equal(HeldHost, stored.CallbackHost);
         Assert.Equal(HeldHost + Route, view.RegisteredAddress);
     }
@@ -55,7 +55,8 @@ public sealed class CallbackHostStorageTests : IDisposable
                 RecordingWhisparrClient.Json(200, RegisteringInstance.ListHolding(EditedHost + Route)))
             .Answering(
                 nameof(IWhisparrClient.UpdateNotificationAsync),
-                RecordingWhisparrClient.Json(202, "{}"));
+                RecordingWhisparrClient.Json(202, "{}"))
+            .Reaching(EditedHost + Route);
 
         var (view, stored) = await RegisterAsync(instance);
 
@@ -93,7 +94,8 @@ public sealed class CallbackHostStorageTests : IDisposable
                     _tables.Credentials,
                     new NotificationPort(
                         TestWhisparrClient.SourceOf(instance), Route, NullLogger<NotificationPort>.Instance),
-                    registrations),
+                    registrations,
+                    () => []),
                 TestCt));
         return (view, await options.LoadAsync(TestCt));
     }

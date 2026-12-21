@@ -36,6 +36,8 @@ function callback(overrides: Partial<CallbackView>): CallbackView {
     refusal: null,
     // A Cove registering would not lock down. The tests below set this false for the refusal case.
     registrationIsSafe: true,
+    coveAddress: "http://cove:5073",
+    unreached: [],
     ...overrides,
   };
 }

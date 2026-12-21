@@ -235,8 +235,9 @@ public sealed partial class WhisparrSync
     // answered. An accepted write says the request was well formed; it does not say the notification
     // points anywhere.
     //
-    // An edited address contributes only its scheme, host, port and path prefix. The route and the
-    // secret are always this product's own.
+    // An entered address contributes only its scheme, host, port and path prefix, and is the only one
+    // tested. With none entered, Whisparr tests each address CallbackCandidates finds. The route and
+    // the secret are always this product's own.
     internal static async Task<Results<Ok<CallbackView>, ForbiddenProblem>> RegisterCallbackAsync(
         RegisterCallbackRequest request,
         HttpContext http,
@@ -252,7 +253,7 @@ public sealed partial class WhisparrSync
         }
 
         var (options, secrets, lockdown, clock) = addressing;
-        var (gate, credentials, notifications, registrations) = registering;
+        var (gate, credentials, notifications, registrations, machineAddresses) = registering;
 
         ArgumentNullException.ThrowIfNull(request);
 
@@ -281,15 +282,26 @@ public sealed partial class WhisparrSync
                     !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
         }
 
+        IReadOnlyList<string> candidates = edited.Length > 0
+            ? [edited]
+            : CallbackCandidates.For(
+                host, http.Request.Scheme, http.Connection.LocalPort, machineAddresses());
+
         // Gated, because the port finds this product's notification and then creates or updates it:
         // two registrations overlapping that pair both find none and both create one.
         var outcome = await registrations.RunAsync(
             token => notifications.RegisterAsync(
                 binding,
-                CallbackAddress.WithoutSecret(host, extensionId),
+                [.. candidates.Select(candidate => CallbackAddress.WithoutSecret(candidate, extensionId))],
                 secret,
                 token),
             ct).ConfigureAwait(false);
+        // The outcome's tests are in the order the candidates were offered.
+        var reached = candidates.Zip(outcome.Tests)
+            .FirstOrDefault(pair => pair.Second.Reason is null).First;
+        IReadOnlyList<UnreachedAddress> unreached = reached is null
+            ? [.. candidates.Zip(outcome.Tests, (candidate, test) => new UnreachedAddress(candidate, test.Reason!))]
+            : [];
 
         // Folded onto the connection the gate reloads, not onto the copy read before the call. The
         // registration is an outbound round trip, the longest window another writer of this record
@@ -297,10 +309,11 @@ public sealed partial class WhisparrSync
         // A writer that moved the address in that window leaves the status unwritten: it describes
         // an instance the row no longer names.
         //
-        // The edited host is stored only once Whisparr holds it, even when it equals the host this
-        // request arrived on, so a later request from a different host does not move the address.
-        // A refused one is not stored, so the page goes on naming the address Whisparr delivers to.
-        var keepHost = edited.Length > 0 && outcome.Refusal is null;
+        // The host Whisparr reached is stored only once Whisparr holds it, even when it equals the host
+        // this request arrived on, so a later request from a different host does not move the
+        // address. A refused one is not stored, so the page goes on naming the address Whisparr
+        // delivers to.
+        var keptHost = outcome.Refusal is null ? reached : null;
         var persisted = await ConnectionTester.FoldCheckingAddressAsync(
             gate,
             options,
@@ -308,7 +321,7 @@ public sealed partial class WhisparrSync
             binding.BaseAddress.ToString(),
             (fresh, stillThere) => fresh with
             {
-                CallbackHost = keepHost ? edited : fresh.CallbackHost,
+                CallbackHost = keptHost ?? fresh.CallbackHost,
                 Connection = stillThere
                     ? (fresh.Connection ?? new WhisparrSyncConnection())
                         with
@@ -324,7 +337,8 @@ public sealed partial class WhisparrSync
                 secret,
                 CallbackAddress.ResolveHost(persisted.CallbackHost, RequestHostOf(http)),
                 outcome.Refusal,
-                !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
+                !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false),
+                unreached));
     }
 
     // The status is the one a registration or a setup check last recorded. This read asks Whisparr
@@ -365,7 +379,8 @@ public sealed partial class WhisparrSync
         string secret,
         string host,
         string? refusal,
-        bool registrationIsSafe)
+        bool registrationIsSafe,
+        IReadOnlyList<UnreachedAddress>? unreached = null)
     {
         var connection = stored.Connection;
         return new CallbackView(
@@ -376,7 +391,9 @@ public sealed partial class WhisparrSync
             connection?.LastCallbackSecretPosition,
             connection?.LastImportAtUtc,
             refusal,
-            registrationIsSafe);
+            registrationIsSafe,
+            host,
+            unreached ?? []);
     }
 
     // The host the browser reached Cove at, which Whisparr cannot necessarily reach. That is why the

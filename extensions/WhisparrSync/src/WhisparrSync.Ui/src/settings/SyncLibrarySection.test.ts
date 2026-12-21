@@ -154,6 +154,8 @@ async function renderPage(setup?: SetupCheckView): Promise<QueryClient> {
     lastImportAtUtc: null,
     refusal: null,
     registrationIsSafe: true,
+    coveAddress: "",
+    unreached: [],
   } satisfies CallbackView);
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
   onRoute("GET", "import/banner", { roots: [], recordsContained: 0, lastContainedAtUtc: null });

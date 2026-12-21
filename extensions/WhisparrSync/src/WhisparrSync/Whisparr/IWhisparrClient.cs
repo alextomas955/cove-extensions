@@ -108,6 +108,17 @@ public interface IWhisparrClient
     /// <inheritdoc cref="CreateNotificationAsync" path="/remarks"/>
     Task<WhisparrResponse> UpdateNotificationAsync(int id, JsonNode body, CancellationToken ct);
 
+    /// <summary>
+    /// Asks the instance to send its test event to the notification <paramref name="body"/>
+    /// describes. Nothing is saved.
+    /// </summary>
+    /// <remarks>
+    /// The instance answers 2xx once the address took the event, 400 with a list of validation
+    /// failures when the address answered with an error, and 500 with a message when it made no
+    /// connection to the address.
+    /// </remarks>
+    Task<WhisparrResponse> TestNotificationAsync(JsonNode body, CancellationToken ct);
+
     /// <summary>Reads the studio <paramref name="foreignId"/> names.</summary>
     /// <remarks>
     /// Returns whatever the instance answered, a not-found included: whether the entity is held at

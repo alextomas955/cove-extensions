@@ -156,7 +156,8 @@ public sealed class CallbackOutboundPairTests : IDisposable
                     gate,
                     _tables.Credentials,
                     new NotificationPort(instance.Factory.Bound, "/api/extensions/" + ExtensionId + "/callback", NullLogger<NotificationPort>.Instance),
-                    registrations),
+                    registrations,
+                    () => []),
                 TestCt));
     }
 

@@ -17,10 +17,12 @@ internal sealed record CallbackAddressing(
 /// <summary>What the register route additionally needs to write the notification into an instance.</summary>
 /// <remarks>
 /// The gate serialises the options write against every other writer, and the registration gate
-/// closes the window spanning the write and the read-back that follows it.
+/// closes the window spanning the write and the read-back that follows it. The machine's addresses
+/// are where Cove looks for itself when nobody entered an address.
 /// </remarks>
 internal sealed record CallbackRegistering(
     OptionsWriteGate Gate,
     CredentialPort Credentials,
     NotificationPort Notifications,
-    RegistrationGate Registrations);
+    RegistrationGate Registrations,
+    MachineAddressSource MachineAddresses);

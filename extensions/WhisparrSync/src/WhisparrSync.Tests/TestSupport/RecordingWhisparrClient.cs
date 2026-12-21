@@ -133,6 +133,11 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     // the queue keeps reading the last page it was given.
     public Dictionary<string, Queue<WhisparrResponse>> Answers { get; } = [];
 
+    // What the instance answers when asked to test a notification, keyed by the address the
+    // notification names, because the candidates of one registration are tested together. A null
+    // answer is an address the instance got no answer from within the bound.
+    public Dictionary<string, WhisparrResponse?> NotificationTests { get; } = new(StringComparer.Ordinal);
+
     public const string LeavesNamesAlone = """{"renameMovies":false,"renameScenes":false}""";
 
     public const string ReadsStashDbLocked = """{"sceneMetadataSource":"stashDb","locked":true}""";
@@ -230,6 +235,31 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     public Task<WhisparrResponse> UpdateNotificationAsync(
         int id, JsonNode body, CancellationToken ct)
         => Record(nameof(UpdateNotificationAsync), id, body);
+
+    public Task<WhisparrResponse> TestNotificationAsync(JsonNode body, CancellationToken ct)
+    {
+        const string verb = nameof(TestNotificationAsync);
+        IdAndBodyCalls.Add(new IdAndBodyCall(verb, Binding.BaseAddress, null, body.DeepClone()));
+        Verbs.Add(verb);
+
+        var url = TestedUrlOf(body);
+        if (url is null || !NotificationTests.TryGetValue(url, out var answer))
+        {
+            UnexpectedCalls.Add(verb);
+            throw new InvalidOperationException(
+                $"Unexpected Whisparr call: {verb} for '{url}'. Configure its response explicitly.");
+        }
+
+        return answer is null
+            ? throw new TaskCanceledException(
+                "The request outlived the bound on one attempt.", new TimeoutException())
+            : Task.FromResult(answer);
+    }
+
+    public static string? TestedUrlOf(JsonNode body)
+        => body["fields"]?.AsArray()
+            .FirstOrDefault(field => field?["name"]?.GetValue<string>() == "url")?["value"]
+            ?.GetValue<string>();
 
     public Task<WhisparrResponse> ReadStudioAsync(string foreignId, CancellationToken ct)
         => RecordActing(Call(nameof(ReadStudioAsync)) with

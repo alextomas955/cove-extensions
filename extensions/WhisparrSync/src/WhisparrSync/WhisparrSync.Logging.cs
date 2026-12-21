@@ -50,6 +50,15 @@ internal static partial class WhisparrSyncLog
         ILogger logger,
         int writeStatus);
 
+    // The address is one this product composed for Whisparr to call. It carries no secret.
+    [LoggerMessage(
+        EventId = 2153, Level = LogLevel.Information,
+        Message = "[WhisparrSync] Whisparr's test of the import webhook at {Address} did not reach Cove: {Reason}")]
+    internal static partial void CallbackAddressNotReached(
+        ILogger logger,
+        string address,
+        string reason);
+
     // The root, not the refused path: the path is caller-supplied, and the root comes from the
     // configured instance's own answer.
     [LoggerMessage(

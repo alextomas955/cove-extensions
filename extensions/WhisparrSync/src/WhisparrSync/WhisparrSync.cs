@@ -79,6 +79,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<OptionsWriting>();
         services.AddScoped<CallbackAddressing>();
         services.AddScoped<CallbackRegistering>();
+        services.AddSingleton<MachineAddressSource>(CallbackCandidates.OfThisMachine);
         services.AddScoped<ConnectionTester>();
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<CredentialPort>();
