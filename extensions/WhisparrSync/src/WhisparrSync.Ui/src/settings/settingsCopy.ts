@@ -217,21 +217,64 @@ export function folderAgreementTriedSentence(tried: readonly string[]): string {
 /** The card holding every stored setting, each in a row that opens. */
 export const OPTIONS_TITLE = "Options";
 
-/** The row holding the webhook URL and the two ways of handing it over. */
+/** The row holding the address Whisparr reaches Cove at, and the webhook added by hand. */
 export const WEBHOOK_SECTION_TITLE = "Import webhook";
 
 /** The row holding what an import and a Cove scan do with a file. */
 export const IMPORTS_AND_SCANS_TITLE = "Imports and scans";
 
-/** What the reader types: the URL to hand the instance, in Whisparr's own field name. */
-export const WEBHOOK_ADDRESS = "Webhook URL";
+/** What the webhook step does for the reader, said before its one control. */
+export const WEBHOOK_STEP_BODY =
+  "When Whisparr finishes a download, it tells Cove. Cove then adds the file to your library.";
 
-/** The one reason to edit the URL, and what to leave alone while doing it. */
+/** The control that lets Cove find an address Whisparr reaches it at, and register the webhook there. */
+export const WEBHOOK_CONNECT = "Connect Whisparr to Cove";
+
+/** The same control while Whisparr tries the addresses. */
+export const WEBHOOK_CONNECTING = "Connecting";
+
+/** Said under the control while Whisparr tries the addresses Cove found. */
+export const WEBHOOK_TRYING = "Whisparr is trying the addresses this computer has.";
+
+/**
+ * The webhook is registered at this address.
+ *
+ * @param address the address Whisparr was given for Cove, without the webhook's path
+ */
+export function webhookReachedSentence(address: string): string {
+  return `Whisparr reaches Cove at ${address}.`;
+}
+
+/** Heads the list of addresses Whisparr could not reach. */
+export const WEBHOOK_UNREACHED = "Whisparr could not reach Cove at these addresses:";
+
+/**
+ * One address Whisparr could not reach.
+ *
+ * @param reason "the connection was refused", "no answer", or Whisparr's own words
+ */
+export function unreachedLine(address: string, reason: string): string {
+  return `${address} - ${reason}`;
+}
+
+/** The field for an address the reader knows Whisparr can reach. */
+export const WEBHOOK_ADDRESS = "Address Whisparr can reach Cove at";
+
+/** The shape of an address, shown in the empty field. */
+export const WEBHOOK_ADDRESS_PLACEHOLDER = "http://192.168.1.10:5073"; // NOSONAR
+
+/** What the address names. */
 export const WEBHOOK_ADDRESS_HELPER =
-  "Change the URL only if Whisparr reaches Cove by a different name than your browser does. Leave the path as it is.";
+  "The address of the computer Cove runs on, as Whisparr sees it, with Cove's port.";
 
-/** Opens the URL and the by-hand details, which most people never need. */
-export const WEBHOOK_MORE = "Change the URL, or add the webhook yourself";
+/** The control that has Whisparr test the typed address, and registers the webhook there. */
+export const WEBHOOK_TRY = "Try this address";
+
+/** Opens the steps to add the webhook in Whisparr by hand, which most people never need. */
+export const WEBHOOK_BY_HAND_TITLE = "Add the webhook in Whisparr yourself";
+
+/** The full webhook URL to paste into Whisparr, in Whisparr's own field name. */
+export const WEBHOOK_URL = "Webhook URL";
 
 /** The control that puts the URL on the clipboard, for pasting into Whisparr by hand. */
 export const WEBHOOK_COPY = "Copy URL";
@@ -241,22 +284,13 @@ export const WEBHOOK_COPY = "Copy URL";
  * header rather than the address, where proxies can log it.
  */
 export const WEBHOOK_BY_HAND =
-  'To add the webhook yourself, add a Webhook connection in Whisparr\'s Settings → Connect. Paste the URL into "Webhook URL". Add this header under "Headers".';
+  'Add a Webhook connection in Whisparr\'s Settings → Connect. Paste the URL into "Webhook URL". Add this header under "Headers".';
 
 /** Stands where the webhook secret would be. The secret is copied, never shown. */
 export const WEBHOOK_SECRET_MASK = "••••••••";
 
 /** The control that puts the header's value, the webhook secret, on the clipboard. */
 export const WEBHOOK_COPY_SECRET = "Copy header value";
-
-/** The register control while the registration it started is in flight. */
-export const WEBHOOK_REGISTERING = "Registering…";
-
-/** The same control at rest. */
-export const WEBHOOK_REGISTER = "Register in Whisparr";
-
-/** The same gesture once the webhook is registered, offered in the options row. */
-export const WEBHOOK_REGISTER_AGAIN = "Register again";
 
 /** That read failed, which is not the same as the instance holding no webhook. */
 export const WEBHOOK_STATUS_NOT_READ =
@@ -284,7 +318,7 @@ export const WEBHOOK_REGISTRATION_FAILED = "Cove could not register the webhook.
  * @param refusal what the instance said, in its own spelling
  */
 export function webhookRefusedSentence(refusal: string): string {
-  return `Whisparr refused the webhook. Check the webhook URL. Whisparr said: ${refusal}`;
+  return `Whisparr refused the webhook. Whisparr said: ${refusal}`;
 }
 
 /**
@@ -325,22 +359,16 @@ export function callbackLastImportSentence(when: string): string {
  * and the host's own trusted-host list, so this is a warning rather than a refusal.
  */
 export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
-  "Registering can turn on Cove's sign-in and sign you out. Check that you know your Cove password first.";
+  "Connecting Whisparr to Cove can turn on Cove's sign-in and sign you out. Check that you know your Cove password first.";
 
-/**
- * The webhook URL names this machine. Said as a warning rather than a refusal: a Whisparr on the
- * same machine outside a container does reach it. Names a private IP rather than
- * host.docker.internal: a Cove with sign-in off trusts a private IP as a local host, and reads a
- * dotted name such as host.docker.internal as an outside caller, which turns sign-in on.
- */
-export const CALLBACK_ADDRESS_IS_LOCAL =
-  "A Whisparr in a container cannot reach this URL. Replace localhost or 127.0.0.1 with this computer's IP address on your network, such as 192.168.1.10."; // NOSONAR
+/** Why no address can be tried while Whisparr is still trying one. */
+export const REGISTRATION_IS_STILL_RUNNING = "Whisparr is still trying an address.";
 
-/** Why the register control cannot be pressed while the one already asked for is unanswered. */
-export const REGISTRATION_IS_STILL_RUNNING = "The registration is running.";
+/** Why there is nothing to try: no address has been typed. */
+export const NOTHING_TO_REGISTER = "Enter an address first.";
 
-/** Why there is nothing to register or copy: no URL has been typed. */
-export const NOTHING_TO_REGISTER = "Enter the webhook URL first.";
+/** Why there is nothing to copy: the URL field is empty. */
+export const NOTHING_TO_COPY = "Enter the webhook URL first.";
 
 /**
  * The standing note, shown while deliveries still carry the webhook secret in the URL.
@@ -348,7 +376,7 @@ export const NOTHING_TO_REGISTER = "Enter the webhook URL first.";
  * There is no dismiss control. The note goes when the fact goes.
  */
 export const LESS_PRIVATE_FORM_NOTE =
-  "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Register again in Options → Import webhook.";
+  "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Try this address in Options → Import webhook.";
 
 /** Heads the choice of what a replacement file does to a scene Cove already holds. */
 export const UPGRADE_TITLE = "When Whisparr replaces a file";
@@ -521,7 +549,7 @@ export const SETUP_CONNECT = "Connect";
 export const SETUP_CONNECTING = "Connecting…";
 
 /** The second setup step. */
-export const SETUP_STEP_WEBHOOK = "Register the import webhook";
+export const SETUP_STEP_WEBHOOK = "Let Whisparr tell Cove about downloads";
 
 /** The third setup step. */
 export const SETUP_STEP_CHECKS = "Check folders and Whisparr settings";

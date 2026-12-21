@@ -16,6 +16,8 @@ import { isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const STATUS_PATH = "/api/v5/system/status";
 
+const NOTIFICATION_PATH = "/api/v5/notification";
+
 // The build the fixture image is pinned to, written out so a moved image fails here.
 const PINNED_VERSION = "5.0.0.320";
 
@@ -62,19 +64,19 @@ async function openPanel(page, baseUrl) {
     addressField,
     connectionRow,
     keyField: page.getByLabel("API key", { exact: true }),
-    callbackField: page.getByLabel("Webhook URL"),
+    callbackField: page.getByLabel("Address Whisparr can reach Cove at"),
     // The whole page is the connection form until an address and a key are stored.
     connectButton: page.getByRole("button", { name: /^Connect(?!ion)/ }),
     // The save bar is drawn only while something is unsaved or a save is being reported.
     saveButton: page.getByRole("button", { name: "Save changes" }),
-    registerButton: page.getByRole("button", { name: "Register in Whisparr" }),
+    connectWebhookButton: page.getByRole("button", { name: "Connect Whisparr to Cove" }),
     webhookRow: page.getByRole("button", { name: /^Import webhook/ }),
     // The options card is the last card, so its last control is the page's.
     lastControl: page.getByRole("region", { name: "Options" }).getByRole("button").last(),
   };
 }
 
-test("the page reports a wrong key, stores a connection and a callback address, and keeps its last control clear of the save bar", async ({
+test("the page reports a wrong key, stores a connection, connects Whisparr to Cove with one press, and keeps its last control clear of the save bar", async ({
   page,
   baseUrl,
   isolatedHarness,
@@ -125,24 +127,42 @@ test("the page reports a wrong key, stores a connection and a callback address, 
       .toMatchObject({ address, keyIsSet: true, recordedVersion: PINNED_VERSION });
   });
 
-  await test.step("a callback address edit survives a reload", async () => {
-    const edited = `${isolatedHarness.internalBaseUrl}/api/extensions/${EXTENSION_ID}/callback`;
-    await expect(panel.callbackField).toHaveValue(/\/callback$/);
-    await panel.callbackField.fill(edited);
-    await panel.registerButton.click();
+  await test.step("one press registers an address Whisparr reached, and it survives a reload", async () => {
+    await panel.connectWebhookButton.click();
 
-    // Read off the route: the field shows the typed text whatever was stored. The status settles
-    // last, and leaving the page before it does cancels the registration.
+    // Read off the route: the status settles last, and leaving the page before it does cancels the
+    // registration.
+    let registered;
     await expect
-      .poll(async () => (await owner.get(CALLBACK_STATUS_ROUTE)).json, {
-        message: "the registration did not store the edited callback address",
-        timeout: ANSWER_BUDGET_MS,
-      })
-      .toMatchObject({ registeredAddress: edited, status: "registered" });
+      .poll(
+        async () => {
+          registered = (await owner.get(CALLBACK_STATUS_ROUTE)).json;
+          return registered?.status;
+        },
+        {
+          message: "Connect Whisparr to Cove did not register the webhook",
+          timeout: ANSWER_BUDGET_MS,
+        },
+      )
+      .toBe("registered");
+    await expect(
+      page.getByText(`Whisparr reaches Cove at ${registered.coveAddress}.`),
+    ).toBeVisible();
+
+    // The browser reaches this Cove at a published port on the host, which the Whisparr container
+    // cannot reach, so the address registered has to be one Cove found for itself.
+    expect(registered.coveAddress).not.toBe(baseUrl);
+    const listed = await whisparr.api.get(NOTIFICATION_PATH);
+    const urls = (listed.json ?? []).map(
+      (entry) => entry.fields?.find((field) => field.name === "url")?.value,
+    );
+    expect(urls).toEqual([`${registered.coveAddress}/api/extensions/${EXTENSION_ID}/callback`]);
 
     const reloaded = await openPanel(page, baseUrl);
     await reloaded.webhookRow.click();
-    await expect(reloaded.callbackField).toHaveValue(edited, { timeout: ANSWER_BUDGET_MS });
+    await expect(reloaded.callbackField).toHaveValue(registered.coveAddress, {
+      timeout: ANSWER_BUDGET_MS,
+    });
   });
 
   await test.step("the page's last control is reachable at full scroll while the bar is shown", async () => {

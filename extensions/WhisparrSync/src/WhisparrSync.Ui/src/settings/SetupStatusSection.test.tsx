@@ -133,7 +133,7 @@ test("a setting left to change is listed in the current third step, after two do
   expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
   expect(await steps()).toEqual([
     "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
-    "DoneRegister the import webhookImport webhook registered. Last import: 2 min ago.",
+    "DoneLet Whisparr tell Cove about downloadsWhisparr reaches Cove at http://cove:5073.",
     "FailedCheck folders and Whisparr settings" +
       "FailedRoot folder/mnt/other" +
       'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.' +
@@ -151,7 +151,7 @@ test("a setting left to change is listed in the current third step, after two do
   ).toBe("http://localhost:6969/settings/mediamanagement");
 });
 
-test("a missing webhook makes registering the current step, and the settings after it wait", async () => {
+test("a missing webhook makes connecting Whisparr to Cove the current step, and the settings after it wait", async () => {
   onRoute(
     "GET",
     "setup",
@@ -162,15 +162,15 @@ test("a missing webhook makes registering the current step, and the settings aft
     ),
   );
   render(
-    withQueryClient(<Status webhookForm={<button type="button">Register in Whisparr</button>} />),
+    withQueryClient(
+      <Status webhookForm={<button type="button">Connect Whisparr to Cove</button>} />,
+    ),
   );
 
   expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
   expect(await steps()).toEqual([
     "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
-    "2Register the import webhook" +
-      "Whisparr does not have Cove's import webhook yet." +
-      "Register in Whisparr",
+    "2Let Whisparr tell Cove about downloadsConnect Whisparr to Cove",
     "3Check folders and Whisparr settings",
   ]);
 });
@@ -259,7 +259,7 @@ test.each([
     expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
     expect(await steps()).toEqual([
       "FailedConnect to Whisparr" + line + "Test connection",
-      "2Register the import webhook",
+      "2Let Whisparr tell Cove about downloads",
       "3Check folders and Whisparr settings",
     ]);
   },
@@ -356,7 +356,9 @@ test.each([
   async ({ view }) => {
     onRoute("GET", "setup", view);
     render(
-      withQueryClient(<Status webhookForm={<button type="button">Register in Whisparr</button>} />),
+      withQueryClient(
+        <Status webhookForm={<button type="button">Connect Whisparr to Cove</button>} />,
+      ),
     );
 
     await screen.findByRole("listitem", { current: "step" });
@@ -432,7 +434,7 @@ test("a delivery that carried the secret in the address adds the standing note u
   );
 
   expect((await screen.findByRole("note")).textContent).toBe(
-    "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Register again in Options → Import webhook.",
+    "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Try this address in Options → Import webhook.",
   );
 });
 

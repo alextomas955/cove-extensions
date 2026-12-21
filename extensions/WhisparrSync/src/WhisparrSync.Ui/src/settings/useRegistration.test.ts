@@ -50,7 +50,7 @@ test("Copy URL copies the address without the secret, and the header value is th
     expect(hook.result.current.view, "the callback status never arrived").not.toBeNull();
   });
 
-  expect(hook.result.current.address).toBe(
+  expect(hook.result.current.url).toBe(
     "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
   );
 
@@ -86,7 +86,7 @@ test("with no clipboard a copy reports failure against what was copied", async (
   expect(hook.result.current.copyResult).toEqual({ status: "failed", target: "url" });
 });
 
-test("editing the address clears the outcome of the last copy", async () => {
+test("editing the URL clears the outcome of the last copy", async () => {
   onRoute("GET", "callback/status", VIEW);
   const hook = renderHook(() => useRegistration(), {
     wrapper: ({ children }) => withQueryClient(children),
@@ -103,7 +103,7 @@ test("editing the address clears the outcome of the last copy", async () => {
   });
 
   act(() => {
-    hook.result.current.editAddress("http://cove.lan:5073/api/extensions/x/callback");
+    hook.result.current.editUrl("http://cove.lan:5073/api/extensions/x/callback");
   });
 
   expect(hook.result.current.copyResult).toEqual({ status: "idle" });

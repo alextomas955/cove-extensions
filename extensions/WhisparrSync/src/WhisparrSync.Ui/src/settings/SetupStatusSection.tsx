@@ -60,6 +60,7 @@ import {
   SETUP_STEP_DONE,
   SETUP_STEP_WEBHOOK,
   WEBHOOK_STATUS_NOT_READ,
+  webhookReachedSentence,
 } from "./settingsCopy";
 import { testUnavailability, type TransientTest } from "./connectLogic";
 import {
@@ -223,11 +224,19 @@ function CheckedSetup({
                 failed={steps.currentFailed}
                 details={{
                   connect: <StatusText kind="muted">{connected}</StatusText>,
-                  webhook: <RegistrationStatus registration={registration} now={now} />,
+                  webhook:
+                    registration.view?.status === "registered" ? (
+                      <StatusText kind="muted">
+                        {webhookReachedSentence(registration.view.coveAddress)}
+                      </StatusText>
+                    ) : (
+                      <RegistrationStatus registration={registration} now={now} />
+                    ),
                 }}
                 leads={{
                   connect: testAnswered ? null : leadOf("connection"),
-                  webhook: leadOf("callback"),
+                  // The step's own body says what is missing.
+                  webhook: webhookMissing(items) ? null : leadOf("callback"),
                 }}
                 connect={
                   <>
@@ -482,6 +491,9 @@ function ReadyChecks({
 // When Whisparr last answered matters only while it does not answer. A rejected key is an answer.
 const connectionUnreachable = (items: readonly SetupCheckItem[]) =>
   items.some((item) => item.kind === "connection" && item.reason === "unreachable");
+
+const webhookMissing = (items: readonly SetupCheckItem[]) =>
+  items.some((item) => item.kind === "callback" && item.reason === "notRegistered");
 
 // A check can hold one row per folder, so its kind alone does not key a row.
 const keyOf = (item: SetupCheckItem) => `${item.kind}:${item.subject ?? ""}`;
