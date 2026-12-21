@@ -37,7 +37,7 @@ import { needsAStatedPath, setupSteps, whisparrBase } from "./setupStatusLogic";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useNow } from "./useNow";
-import { useRegistration } from "./useRegistration";
+import { useRegistration, type UseRegistration } from "./useRegistration";
 import { useSettingsDraft, type SaveState, type UseSettingsDraft } from "./useSettingsDraft";
 import { useSetupCheck } from "./useSetupCheck";
 import { useSyncLibrary } from "./useSyncLibrary";
@@ -93,7 +93,9 @@ export function WhisparrSyncPage() {
 
 function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) {
   const form = useSettingsDraft(settings);
+  const registration = useRegistration();
   const now = useNow();
+  const { view } = registration;
 
   return (
     <div className="space-y-4">
@@ -108,13 +110,20 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
               onAddressChange: form.editAddress,
               onKeyChange: form.editKey,
               onWebAddressChange: form.editWebAddress,
-              onConnect: form.connect,
+              signInNote: view !== null && !view.registrationIsSafe,
+              // A first Connect also registers the webhook, so setup asks for one press. It does
+              // not where the status was not read, because then no sign-in note was shown.
+              onConnect: () => {
+                form.connect(() => {
+                  if (view !== null) registration.connect();
+                });
+              },
             }}
           />
           <Banner now={now} settings={settings} />
         </>
       ) : (
-        <Connected settings={settings} form={form} now={now} />
+        <Connected settings={settings} form={form} registration={registration} now={now} />
       )}
     </div>
   );
@@ -123,9 +132,14 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
 function Connected({
   settings,
   form,
+  registration,
   now,
-}: Readonly<{ settings: WhisparrSyncSettingsView; form: UseSettingsDraft; now: number }>) {
-  const registration = useRegistration();
+}: Readonly<{
+  settings: WhisparrSyncSettingsView;
+  form: UseSettingsDraft;
+  registration: UseRegistration;
+  now: number;
+}>) {
   const folders = useFolderAgreement();
   const sync = useSyncLibrary();
   const setup = useSetupCheck();

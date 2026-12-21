@@ -72,8 +72,12 @@ export interface UseSettingsDraft {
   readonly runTest: () => void;
   /** Saves what is unsaved. */
   readonly saveDraft: () => void;
-  /** Tests the address and key the form holds, and saves them once Whisparr answers. */
-  readonly connect: () => void;
+  /**
+   * Tests the address and key the form holds, and saves them once Whisparr answers.
+   *
+   * @param onStored runs once the pair is stored
+   */
+  readonly connect: (onStored: () => void) => void;
 }
 
 /** @param settings what is stored, as the last read answered it */
@@ -202,7 +206,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
     else askAboutThePair(() => undefined);
   };
 
-  const connect = () => {
+  const connect = (onStored: () => void) => {
     askAboutThePair((result) => {
       if (result.kind !== "connected") return;
       saving.mutate(
@@ -211,6 +215,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
           // The pair's own test records no version, so the stored connection is asked once.
           onSuccess: (view) => {
             askAboutTheStored(view.connection.address);
+            onStored();
           },
         },
       );

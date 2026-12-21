@@ -14,12 +14,13 @@ The section at the top of the tab. Until Whisparr Sync is set up, it is titled *
 Sync** and shows three numbered steps:
 
 1. **Connect to Whisparr**: enter the [address and the API key](#fields), then select **Connect**.
-   Cove tests the pair and stores it only when Whisparr accepts it. Connecting downloads nothing.
+   Cove tests the pair and stores it only when Whisparr accepts it. Then Cove does the second step
+   too. Connecting downloads nothing.
    If the connection check fails later, this step holds the address, the API key and **Test
    connection** again. Correct them, then select **Save changes**.
-2. **Let Whisparr tell Cove about downloads**: select **Connect Whisparr to Cove**. Cove finds an
-   address Whisparr can reach it at and gives Whisparr the webhook there. See
-   [Import webhook](#import-webhook).
+2. **Let Whisparr tell Cove about downloads**: Cove finds an address Whisparr can reach it at and
+   gives Whisparr the webhook there. If this step is still current, select **Connect Whisparr to
+   Cove**. See [Import webhook](#import-webhook).
 3. **Check folders and Whisparr settings**: the step lists each check that fails or warns, with what
    to change, and **Check again** under the list. Where a check asks for the path Whisparr uses for
    a library path, the [path field](#folder-paths-in-whisparr) is in the step too.
@@ -279,7 +280,8 @@ The address Whisparr calls when it finishes an import. The closed row shows the 
 reaches Cove at. While the webhook is missing, these controls are in the second setup step at the
 top of the tab.
 
-In the second setup step, select **Connect Whisparr to Cove**. The button reads **Connecting**, and
+**Connect** in the first setup step does this after it saves the connection. In the second setup
+step, **Connect Whisparr to Cove** does it again. While it runs, the button reads **Connecting**, and
 the page says _Whisparr is trying the addresses this computer has._ Cove asks Whisparr to test these
 addresses, in this order:
 
@@ -311,12 +313,12 @@ its `X-Forwarded-Proto` and `X-Forwarded-Host` headers, when it sends them.
 The address carries no secret. The webhook secret goes in a request header instead, because proxies
 and load balancers record URLs in their logs. Cove sets that header for you.
 
-| Control                  | What it does                                                                                                                                                                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Connect Whisparr to Cove | In the second setup step. Has Whisparr test the addresses above and gives Whisparr the webhook at the first one it reached. Then reads Whisparr's connection list back and reports what it found there. Unavailable until the connection check passes. |
-| Try this address         | Beside the address field. Has Whisparr test that address alone and gives Whisparr the webhook there if Whisparr reached it. Unavailable while the field is empty.                                                                                      |
-| Copy URL                 | Under **Add the webhook in Whisparr yourself**. Copies the webhook URL, for pasting into Whisparr yourself.                                                                                                                                            |
-| Copy header value        | Under **Add the webhook in Whisparr yourself**. Copies the webhook secret, for the header of a webhook you add in Whisparr yourself. The page shows the header name and hides the value.                                                               |
+| Control                  | What it does                                                                                                                                                                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connect Whisparr to Cove | In the second setup step, when it is still current. Has Whisparr test the addresses above and gives Whisparr the webhook at the first one it reached. Then reads Whisparr's connection list back and reports what it found there. Unavailable until the connection check passes. |
+| Try this address         | Beside the address field. Has Whisparr test that address alone and gives Whisparr the webhook there if Whisparr reached it. Unavailable while the field is empty.                                                                                                                |
+| Copy URL                 | Under **Add the webhook in Whisparr yourself**. Copies the webhook URL, for pasting into Whisparr yourself.                                                                                                                                                                      |
+| Copy header value        | Under **Add the webhook in Whisparr yourself**. Copies the webhook secret, for the header of a webhook you add in Whisparr yourself. The page shows the header name and hides the value.                                                                                         |
 
 Connecting twice leaves one entry: the second connection moves the existing one rather than adding
 a second.
