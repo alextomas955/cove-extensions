@@ -101,8 +101,9 @@ public interface ICoveLibraryPort
     /// and consults no library root, so passing a reported string here would register a file from
     /// outside the library and create an orphan folder tree for it.
     /// <para>
-    /// A null <paramref name="videoId"/> lets the host decide. Supplying one on an item whose title
-    /// is blank also makes the host fill that title from the file name.
+    /// A null <paramref name="videoId"/> lets the host decide. Supplying one leaves the item's title
+    /// as it was, blank included: the host fills a blank title from the file name, and the port
+    /// puts the blank back.
     /// </para>
     /// </remarks>
     Task<LibraryImport> ImportVideoAsync(string path, int? videoId, CancellationToken ct);

@@ -114,6 +114,24 @@ public sealed class CoveLibraryPortTests
         Assert.Single(log.Entries, entry => entry.EventId == ContainedHostImportEventId);
     }
 
+    // An item with no title shows its file's name. The host names such an item after the upgrade it
+    // attaches, which is the old name with a code added where the instance named the two alike, and
+    // that name stays once the old file is detached.
+    [Fact]
+    public async Task AnUpgradeAttachedToAnUntitledItemLeavesItUntitled()
+    {
+        var host = new TitleFillingScanService();
+        await using var library = await LibraryFixture.CreateAsync(scan: host);
+        host.Library = library;
+        var videoId = await library.SeedVideoWithFileAsync("/data/Some Scene.mp4");
+
+        var imported = await library.Port.ImportVideoAsync("/data/Some Scene (830-2aa86).mp4", videoId, Ct);
+
+        Assert.Equal(LibraryImportOutcome.Registered, imported.Outcome);
+        Assert.Equal(videoId, imported.VideoId);
+        Assert.Null(await library.TitleOfAsync(videoId));
+    }
+
     // FileNotFoundException is one of the two the host's import raises, and the runtime composes
     // its message from the file name, so the value searched for is not one this test wrote. The
     // line is read as a sink writes it: the rendered message together with the exception.
@@ -343,6 +361,39 @@ public sealed class CoveLibraryPortTests
 
         public Task<int> ImportDownloadedVideoAsync(string path, int? videoId, CancellationToken ct = default)
             => Task.FromException<int>(raised);
+
+        public Task<int> ImportDownloadedImageAsync(string path, int? imageId, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<int> ImportDownloadedGalleryAsync(string path, int? galleryId, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<int> ImportDownloadedAudioAsync(string path, int? audioId, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<int> ImportDownloadedTextAsync(string path, int? textDocumentId, CancellationToken ct = default)
+            => throw new NotSupportedException();
+    }
+
+    // What the host's import does with an item it is handed: attach the file, and name the item
+    // after the file where its title is blank.
+    private sealed class TitleFillingScanService : IScanService
+    {
+        public LibraryFixture Library { get; set; } = null!;
+
+        public string StartScan(ScanOperationOptions? options = null) => throw new NotSupportedException();
+
+        public async Task<int> ImportDownloadedVideoAsync(string path, int? videoId, CancellationToken ct = default)
+        {
+            var item = videoId ?? throw new NotSupportedException();
+            await Library.AttachFileAsync(item, path);
+            if (string.IsNullOrWhiteSpace(await Library.TitleOfAsync(item)))
+            {
+                await Library.RetitleOutsideTheContextAsync(item, Path.GetFileNameWithoutExtension(path));
+            }
+
+            return item;
+        }
 
         public Task<int> ImportDownloadedImageAsync(string path, int? imageId, CancellationToken ct = default)
             => throw new NotSupportedException();
