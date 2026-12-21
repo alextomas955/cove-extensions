@@ -1,6 +1,6 @@
 /**
  * The import webhook's data layer: the only place that reads the callback status, registers the
- * callback, or puts the address on the clipboard.
+ * callback, or puts the URL on the clipboard.
  *
  * The status is the one Cove last recorded, by a registration or a setup check.
  * Reading it asks Whisparr nothing.
@@ -14,6 +14,7 @@ import {
   whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncRegisterCallbackMutation,
   type CallbackView,
+  type UnreachedAddress,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 
@@ -29,17 +30,27 @@ export interface UseRegistration {
   /** Null while the read is in flight, and after one that failed. */
   readonly view: CallbackView | null;
   readonly readFailed: boolean;
-  /** The address the field shows, as edited. It carries no secret. */
-  readonly address: string;
+  /** The address typed to try, or null until the field is edited. */
+  readonly address: string | null;
   readonly editAddress: (next: string) => void;
+  /** The webhook URL to add by hand, as edited. It carries no secret. */
+  readonly url: string;
+  readonly editUrl: (next: string) => void;
   readonly registering: boolean;
+  /** Whisparr is trying the addresses Cove found, rather than one typed in. */
+  readonly connecting: boolean;
   readonly registerFailed: boolean;
   /**
-   * What Whisparr said when it declined the last registration, or null. Held by the press rather
-   * than by the status read, which never carries one, so a later read cannot clear it.
+   * What Whisparr said when it declined the last registration, or null. Held from the last answer
+   * rather than by the status read, which never carries one, so a later read cannot clear it.
    */
   readonly refusal: string | null;
-  readonly register: () => void;
+  /** The addresses the last registration tried and Whisparr could not reach, held the same way. */
+  readonly unreached: readonly UnreachedAddress[];
+  /** Has Whisparr try the addresses Cove finds for itself. */
+  readonly connect: () => void;
+  /** Has Whisparr try `address` alone. */
+  readonly tryAddress: (address: string) => void;
   readonly copy: () => void;
   /** Puts the callback secret on the clipboard, for the header of a webhook added by hand. */
   readonly copySecret: () => void;
@@ -50,19 +61,26 @@ export function useRegistration(): UseRegistration {
   const queryClient = useQueryClient();
   const query = useQuery(whisparrSyncGetCallbackStatusOptions());
 
-  // Null until the field is edited. Once it is, a later answer must not type over it.
-  const [typed, setTyped] = useState<string | null>(null);
+  // Null until a field is edited. Once it is, a later answer must not type over it.
+  const [typedAddress, setTypedAddress] = useState<string | null>(null);
+  const [typedUrl, setTypedUrl] = useState<string | null>(null);
+  // Kept across the next request, so the addresses already tried stay listed while another runs.
+  const [answer, setAnswer] = useState<CallbackView | null>(null);
   const [copyResult, setCopyResult] = useState<CopyResult>({ status: "idle" });
-  const address = typed ?? query.data?.registeredAddress ?? "";
+  const url = typedUrl ?? query.data?.registeredAddress ?? "";
 
   const registering = useMutation({
     ...whisparrSyncRegisterCallbackMutation(),
     meta: OWN_FEEDBACK,
-    onSuccess: (answer) => {
-      // An edit Whisparr took is stored, so the answer's address is authoritative again. One it
-      // refused is not stored, and stays in the field to be corrected.
-      if (answer.refusal === null) setTyped(null);
-      queryClient.setQueryData(whisparrSyncGetCallbackStatusQueryKey(), answer);
+    onSuccess: (answered) => {
+      setAnswer(answered);
+      // A registration that took is stored, so the answer's addresses are authoritative again.
+      // One that did not is not stored, and what was typed stays to be corrected.
+      if (answered.refusal === null && answered.unreached.length === 0) {
+        setTypedAddress(null);
+        setTypedUrl(null);
+      }
+      queryClient.setQueryData(whisparrSyncGetCallbackStatusQueryKey(), answered);
     },
     // The server drops its held setup reading once the registration has answered, whatever it
     // answered.
@@ -70,10 +88,6 @@ export function useRegistration(): UseRegistration {
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
     },
   });
-
-  const register = () => {
-    registering.mutate({ body: { callbackAddress: address } });
-  };
 
   const writeToClipboard = (text: string, target: CopyTarget) => {
     // The DOM types declare the clipboard as always present, but a Cove reached over plain http is
@@ -92,32 +106,34 @@ export function useRegistration(): UseRegistration {
       });
   };
 
-  const copy = () => {
-    writeToClipboard(address, "url");
-  };
-
-  const copySecret = () => {
-    if (query.data !== undefined) writeToClipboard(query.data.secret, "secret");
-  };
-
-  // An outcome reported against an address that has since changed would describe another value.
-  const editAddress = (next: string) => {
-    setTyped(next);
-    setCopyResult({ status: "idle" });
-    registering.reset();
-  };
-
   return {
     view: query.data ?? null,
     readFailed: query.isError,
-    address,
-    editAddress,
+    address: typedAddress,
+    editAddress: setTypedAddress,
+    url,
+    // An outcome reported against a URL that has since changed would describe another value.
+    editUrl: (next) => {
+      setTypedUrl(next);
+      setCopyResult({ status: "idle" });
+    },
     registering: registering.isPending,
+    connecting: registering.isPending && registering.variables.body.callbackAddress === null,
     registerFailed: registering.isError,
-    refusal: registering.data?.refusal ?? null,
-    register,
-    copy,
-    copySecret,
+    refusal: answer?.refusal ?? null,
+    unreached: answer?.unreached ?? [],
+    connect: () => {
+      registering.mutate({ body: { callbackAddress: null } });
+    },
+    tryAddress: (address) => {
+      registering.mutate({ body: { callbackAddress: address } });
+    },
+    copy: () => {
+      writeToClipboard(url, "url");
+    },
+    copySecret: () => {
+      if (query.data !== undefined) writeToClipboard(query.data.secret, "secret");
+    },
     copyResult,
   };
 }

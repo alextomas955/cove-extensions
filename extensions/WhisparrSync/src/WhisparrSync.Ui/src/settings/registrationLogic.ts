@@ -60,30 +60,17 @@ export function describeRegistration(view: CallbackView, nowMs: number): Registr
  *
  * A failed connection check outranks the rest, because the others clear on their own. No other setup
  * check stops it, because registering is how the webhook check passes.
+ *
+ * @param input.address the address typed to try, or null when Cove looks for one itself
  */
 export function registerRefusal(input: {
   readonly connectionReason: string | null;
   readonly registering: boolean;
-  readonly address: string;
+  readonly address: string | null;
 }): string | null {
   if (input.connectionReason !== null) return input.connectionReason;
   if (input.registering) return REGISTRATION_IS_STILL_RUNNING;
-  return input.address.trim() === "" ? NOTHING_TO_REGISTER : null;
-}
-
-/**
- * Whether `address` names this machine by `localhost` or a loopback address.
- *
- * An address that does not parse names no host, and reads as false.
- */
-export function callbackAddressIsLocal(address: string): boolean {
-  let host: string;
-  try {
-    host = new URL(address.trim()).hostname;
-  } catch {
-    return false;
-  }
-  return host === "localhost" || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host);
+  return input.address?.trim() === "" ? NOTHING_TO_REGISTER : null;
 }
 
 /**

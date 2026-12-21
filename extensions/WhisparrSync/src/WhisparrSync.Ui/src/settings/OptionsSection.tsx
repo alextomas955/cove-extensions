@@ -36,7 +36,7 @@ export interface OptionsSectionProps {
   connectionAddress: string;
   /** The connection's fields and test, or null while the first setup step holds them. */
   connectionControls: ReactNode;
-  /** The callback address Whisparr has registered, which the closed webhook row shows. */
+  /** The address Whisparr is given for Cove, which the closed webhook row shows. */
   webhookAddress: string;
   /** The webhook form, or null while the status card draws it. */
   webhookForm: ReactNode;

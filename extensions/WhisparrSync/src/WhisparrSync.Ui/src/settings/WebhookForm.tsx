@@ -1,15 +1,20 @@
 /**
- * The address to hand Whisparr and the two ways of handing it over. The setup card draws this in
- * its webhook step, with the address and the by-hand details folded away under a primary Register.
- * The options card draws it once the webhook is registered, with the address first and registering
- * again offered as a secondary control after it.
+ * The import webhook's controls. The setup card draws them in its webhook step: one control that
+ * lets Cove find an address Whisparr reaches it at, and, once Whisparr reached none, the addresses
+ * it tried, a field for an address the reader knows and the steps to add the webhook by hand. The
+ * options card draws the field and the steps at all times.
  *
- * Neither the address shown nor the one copied carries the secret. A webhook added by hand carries
- * it in a header, as a registration does. Register sends the whole edited address, and the server
- * honours only its scheme, host, port and path prefix.
+ * Neither the URL shown nor the one copied carries the secret. A webhook added by hand carries it
+ * in a header, as a registration does.
  */
-import { useId, useState } from "react";
-import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
+import { useState } from "react";
+import {
+  Field,
+  HELPER_CLASS,
+  StatusText,
+  TextInput,
+  VALUE_MONO_CLASS,
+} from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
@@ -17,50 +22,55 @@ import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { DISCLOSURE_SUMMARY_CLASS } from "../common/ui/textRoles";
 import {
-  CALLBACK_ADDRESS_IS_LOCAL,
-  NOTHING_TO_REGISTER,
+  NOTHING_TO_COPY,
   REGISTRATION_WOULD_LOCK_COVE_DOWN,
+  unreachedLine,
   WEBHOOK_ADDRESS,
   WEBHOOK_ADDRESS_COPIED,
   WEBHOOK_ADDRESS_HELPER,
+  WEBHOOK_ADDRESS_PLACEHOLDER,
   WEBHOOK_BY_HAND,
+  WEBHOOK_BY_HAND_TITLE,
   WEBHOOK_CLIPBOARD_NOT_REACHED,
+  WEBHOOK_CONNECT,
+  WEBHOOK_CONNECTING,
   WEBHOOK_COPY,
   WEBHOOK_COPY_SECRET,
-  WEBHOOK_MORE,
-  WEBHOOK_REGISTER,
-  WEBHOOK_REGISTER_AGAIN,
-  WEBHOOK_REGISTERING,
-  webhookRefusedSentence,
   WEBHOOK_REGISTRATION_FAILED,
   WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
   WEBHOOK_SECRET_MASK,
+  WEBHOOK_STEP_BODY,
+  WEBHOOK_TRY,
+  WEBHOOK_TRYING,
+  WEBHOOK_UNREACHED,
+  WEBHOOK_URL,
+  webhookRefusedSentence,
 } from "./settingsCopy";
 import type { CopyResult, CopyTarget, UseRegistration } from "./useRegistration";
-import { callbackAddressIsLocal, registerRefusal } from "./registrationLogic";
+import { registerRefusal } from "./registrationLogic";
 
 export function WebhookForm({
   registration,
   connectionReason,
-  collapsed,
+  mode,
   whisparrBase,
 }: Readonly<{
   registration: UseRegistration;
   /** Why nothing can be registered while the connection check fails, or null once it passed. */
   connectionReason: string | null;
-  /** Folds the address and the by-hand details under a disclosure, leaving Register in view. */
-  collapsed: boolean;
+  /** The setup card's webhook step, or the options card's Import webhook row. */
+  mode: "setup" | "options";
   /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
   whisparrBase: string;
 }>) {
-  const { view, address, registering, registerFailed, refusal } = registration;
-  const local = callbackAddressIsLocal(address);
-  // Opened by the reader, by a local address or by Whisparr's refusal, which is fixed in the
-  // address. Kept open once opened, so an edit that makes the address no longer local does not fold
-  // the field away while it is being typed in.
-  const [opened, setOpened] = useState(false);
-  const localNoteId = useId();
-  const reason = registerRefusal({ connectionReason, registering, address });
+  const { view, registering, connecting, registerFailed, refusal, unreached } = registration;
+  // The field and the by-hand steps join the setup step once an attempt did not register, and stay
+  // while the next one runs.
+  const [offered, setOffered] = useState(false);
+  const failed = unreached.length > 0 || refusal !== null;
+  if (failed && !offered) setOffered(true);
+  const withAddress = mode === "options" || failed || offered;
+  const address = registration.address ?? (mode === "options" ? (view?.coveAddress ?? "") : "");
 
   let registerAnswer: string | null = null;
   if (registerFailed) registerAnswer = WEBHOOK_REGISTRATION_FAILED;
@@ -72,106 +82,128 @@ export function WebhookForm({
       <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />
     ) : null;
 
-  const registerControl = (
-    <DisabledControl
-      name={
-        registering ? WEBHOOK_REGISTERING : collapsed ? WEBHOOK_REGISTER : WEBHOOK_REGISTER_AGAIN
-      }
-      variant={collapsed ? "primary" : "ghost"}
-      reason={reason}
-      busy={registering}
-      showReason
-      onClick={registration.register}
-    />
-  );
-
-  const details = (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <Field label={WEBHOOK_ADDRESS} helper={local ? undefined : WEBHOOK_ADDRESS_HELPER}>
-          {(id, describedBy) => (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <TextInput
-                  id={id}
-                  describedBy={local ? localNoteId : describedBy}
-                  value={address}
-                  onChange={registration.editAddress}
-                  mono
-                />
-              </div>
-              <DisabledControl
-                name={WEBHOOK_COPY}
-                variant="ghost"
-                reason={address.trim() === "" ? NOTHING_TO_REGISTER : null}
-                showReason
-                onClick={registration.copy}
-              />
-              <CopyOutcome result={registration.copyResult} target="url" />
-            </div>
-          )}
-        </Field>
-        {local ? (
-          <div id={localNoteId}>
-            <RefusalNotice reason={CALLBACK_ADDRESS_IS_LOCAL} />
-          </div>
-        ) : null}
-      </div>
-      {collapsed ? null : (
-        <div className="space-y-2">
-          {lockOutNote}
-          <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
-            {registerControl}
-          </div>
-        </div>
-      )}
-      {view === null ? null : (
-        <div className="space-y-1">
-          <p className={HELPER_CLASS}>
-            <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} />
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={VALUE_MONO_CLASS}>{view.secretHeader}</span>
-            <span className={VALUE_MONO_CLASS}>{WEBHOOK_SECRET_MASK}</span>
-            <DisabledControl
-              name={WEBHOOK_COPY_SECRET}
-              variant="ghost"
-              reason={null}
-              onClick={registration.copySecret}
-            />
-            <CopyOutcome result={registration.copyResult} target="secret" />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
   return (
     <div className="space-y-3">
-      {collapsed ? (
+      {mode === "setup" ? <p className={HELPER_CLASS}>{WEBHOOK_STEP_BODY}</p> : null}
+      {lockOutNote}
+      {mode === "setup" && !withAddress ? (
         <div className="space-y-2">
-          {lockOutNote}
-          <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
-            {registerControl}
+          <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
+            <DisabledControl
+              name={connecting ? WEBHOOK_CONNECTING : WEBHOOK_CONNECT}
+              reason={registerRefusal({ connectionReason, registering, address: null })}
+              busy={connecting}
+              showReason
+              onClick={registration.connect}
+            />
           </div>
+          <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} />
         </div>
-      ) : (
-        details
-      )}
+      ) : null}
 
       <OutcomeLine kind="error" sentence={registerAnswer} />
 
-      {collapsed ? (
-        <details
-          open={opened || local || refusal !== null}
-          onToggle={(event) => {
-            setOpened(event.currentTarget.open);
-          }}
-        >
-          <summary className={DISCLOSURE_SUMMARY_CLASS}>{WEBHOOK_MORE}</summary>
-          <div className="mt-3">{details}</div>
-        </details>
+      {unreached.length === 0 ? null : (
+        <div role="alert" className="space-y-1">
+          <StatusText kind="error">{WEBHOOK_UNREACHED}</StatusText>
+          <ul className="list-none space-y-1">
+            {unreached.map((line) => (
+              <li key={line.address} className={`break-all ${VALUE_MONO_CLASS}`}>
+                {unreachedLine(line.address, line.reason)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {withAddress ? (
+        <>
+          <Field label={WEBHOOK_ADDRESS} helper={WEBHOOK_ADDRESS_HELPER}>
+            {(id, describedBy) => (
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <TextInput
+                    id={id}
+                    describedBy={describedBy}
+                    value={address}
+                    placeholder={WEBHOOK_ADDRESS_PLACEHOLDER}
+                    onChange={registration.editAddress}
+                    mono
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
+                  <DisabledControl
+                    name={WEBHOOK_TRY}
+                    variant={mode === "setup" ? "primary" : "ghost"}
+                    reason={registerRefusal({ connectionReason, registering, address })}
+                    busy={registering && !connecting}
+                    showReason
+                    onClick={() => {
+                      registration.tryAddress(address);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </Field>
+          <details>
+            <summary className={DISCLOSURE_SUMMARY_CLASS}>{WEBHOOK_BY_HAND_TITLE}</summary>
+            <div className="mt-3">
+              <ByHand registration={registration} whisparrBase={whisparrBase} />
+            </div>
+          </details>
+        </>
       ) : null}
+    </div>
+  );
+}
+
+function ByHand({
+  registration,
+  whisparrBase,
+}: Readonly<{ registration: UseRegistration; whisparrBase: string }>) {
+  const { view, url } = registration;
+  return (
+    <div className="space-y-4">
+      <p className={HELPER_CLASS}>
+        <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} />
+      </p>
+      <Field label={WEBHOOK_URL}>
+        {(id, describedBy) => (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <TextInput
+                id={id}
+                describedBy={describedBy}
+                value={url}
+                onChange={registration.editUrl}
+                mono
+              />
+            </div>
+            <DisabledControl
+              name={WEBHOOK_COPY}
+              variant="ghost"
+              reason={url.trim() === "" ? NOTHING_TO_COPY : null}
+              showReason
+              onClick={registration.copy}
+            />
+            <CopyOutcome result={registration.copyResult} target="url" />
+          </div>
+        )}
+      </Field>
+      {view === null ? null : (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={VALUE_MONO_CLASS}>{view.secretHeader}</span>
+          <span className={VALUE_MONO_CLASS}>{WEBHOOK_SECRET_MASK}</span>
+          <DisabledControl
+            name={WEBHOOK_COPY_SECRET}
+            variant="ghost"
+            reason={null}
+            onClick={registration.copySecret}
+          />
+          <CopyOutcome result={registration.copyResult} target="secret" />
+        </div>
+      )}
     </div>
   );
 }

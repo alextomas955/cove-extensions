@@ -227,7 +227,7 @@ test.each<[string, string, string, (sections: Sections) => void]>([
     "POST",
     "callback/register",
     (sections) => {
-      sections.registration.register();
+      sections.registration.connect();
     },
   ],
   [
@@ -475,7 +475,7 @@ test("a registration whose reply could not be read is a failed registration", as
   });
 
   act(() => {
-    hook.result.current.register();
+    hook.result.current.connect();
   });
 
   await waitFor(() => {

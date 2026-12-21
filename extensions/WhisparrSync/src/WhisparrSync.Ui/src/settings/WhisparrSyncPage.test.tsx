@@ -33,6 +33,8 @@ const STORED: WhisparrSyncSettingsView = {
   },
 };
 
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
 const CALLBACK: CallbackView = {
   status: "registered",
   secretHeader: "X-Cove-Whisparr-Sync-Secret",
@@ -154,16 +156,14 @@ test("a closed options row shows what is stored, not an edit that is not saved o
   await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
   await user.click(screen.getByRole("switch", { name: "Link new files after each Cove scan" }));
   await user.click(optionsRow("Import webhook"));
-  const callback = screen.getByLabelText("Webhook URL");
+  const callback = screen.getByLabelText("Address Whisparr can reach Cove at");
   await user.clear(callback);
-  await user.type(callback, "http://elsewhere:5073/callback");
+  await user.type(callback, "http://elsewhere:5073");
 
   expect(optionsRow("Imports and scans").textContent).toBe(
     "Imports and scansKeep both files. New files are not linked after a scan.",
   );
-  expect(optionsRow("Import webhook").textContent).toBe(
-    "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
-  );
+  expect(optionsRow("Import webhook").textContent).toBe("Import webhookhttp://cove:5073");
 });
 
 test("while Cove checks a saved connection again, its fields stay in the first step", async () => {
@@ -247,7 +247,7 @@ test.each([
     cards: ["Whisparr Sync is set up", "Library sync", "Options"],
     rows: [
       "Connectionhttp://whisparr:6969",
-      "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
+      "Import webhookhttp://cove:5073",
       "Imports and scansKeep both files. New files are not linked after a scan.",
       "Folder paths in Whisparr1 folder.",
     ],
@@ -262,7 +262,7 @@ test.each([
     }),
     cards: ["Set up Whisparr Sync", "Options"],
     rows: [
-      "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
+      "Import webhookhttp://cove:5073",
       "Imports and scansKeep both files. New files are not linked after a scan.",
     ],
   },
@@ -287,7 +287,7 @@ test.each([
     cards: ["Set up Whisparr Sync", "Library sync", "Options"],
     rows: [
       "Connectionhttp://whisparr:6969",
-      "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
+      "Import webhookhttp://cove:5073",
       "Imports and scansKeep both files. New files are not linked after a scan.",
       "Folder paths in Whisparr1 folder.",
     ],
@@ -329,7 +329,9 @@ test("a first run asks for the connection in the first of three steps, and Conne
   const current = screen.getByRole("listitem", { current: "step" });
   expect(within(current).getByRole("heading", { name: "Connect to Whisparr" })).toBeDefined();
   expect(within(current).getByLabelText("Whisparr address")).toBeDefined();
-  expect(screen.getByRole("heading", { name: "Register the import webhook" })).toBeDefined();
+  expect(
+    screen.getByRole("heading", { name: "Let Whisparr tell Cove about downloads" }),
+  ).toBeDefined();
   expect(screen.queryByText("Key is set")).toBeNull();
   // An edit made while the pair is tested would be lost to the save that follows.
   expect(screen.getByLabelText("Whisparr address").matches(":disabled")).toBe(true);
@@ -461,82 +463,217 @@ test("a setup read Cove refused for want of a permission names it, and offers no
   ).toBeDefined();
 });
 
-test("a missing webhook is registered from the step that asks for it", async () => {
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+const WEBHOOK_MISSING = setupFailing({
+  kind: "callback",
+  subject: null,
+  reason: "notRegistered",
+  agreement: null,
+});
+
+// A reading taken once the webhook is in place, with one Whisparr setting still to change.
+const RENAMING_ON = setupFailing({
+  kind: "renaming",
+  subject: null,
+  reason: "renamingOn",
+  agreement: null,
+});
+
+const BY_HAND = "Add the webhook in Whisparr yourself";
+
+test("a missing webhook offers one control in the step that asks for it, and nothing to type", async () => {
+  answerSetup(WEBHOOK_MISSING);
+  onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
   render(withQueryClient(<WhisparrSyncPage />));
 
   const current = await screen.findByRole("listitem", { current: "step" });
   expect(
-    within(current).getByRole("heading", { name: "Register the import webhook" }),
+    within(current).getByRole("heading", { name: "Let Whisparr tell Cove about downloads" }),
   ).toBeDefined();
-  expect(within(current).getByRole("button", { name: "Register in Whisparr" })).toBeDefined();
-  expect(screen.getAllByRole("button", { name: "Register in Whisparr" })).toHaveLength(1);
+  expect(
+    within(current).getByText(
+      "When Whisparr finishes a download, it tells Cove. Cove then adds the file to your library.",
+    ),
+  ).toBeDefined();
+  expect(within(current).getByRole("button", { name: "Connect Whisparr to Cove" })).toBeDefined();
+  expect(screen.queryByRole("textbox", { name: "Address Whisparr can reach Cove at" })).toBeNull();
+  expect(screen.queryByText(BY_HAND)).toBeNull();
   expect(
     screen.queryByRole("button", { name: (name) => name.startsWith("Import webhook") }),
   ).toBeNull();
 });
 
-test("Whisparr's refusal of a registration stays on the page after the setup and the webhook status are read again, until the URL is edited", async () => {
-  const notRegistered = setupFailing({
-    kind: "callback",
-    subject: null,
-    reason: "notRegistered",
-    agreement: null,
-  });
-  answerSetup(notRegistered);
+test("Connect Whisparr to Cove lets Cove find the address, says Whisparr is trying while it runs, and then names the address Whisparr reached", async () => {
+  answerSetup(WEBHOOK_MISSING);
+  onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
+  let answer: (reply: CallbackView) => void = () => undefined;
+  onRoute(
+    "POST",
+    "callback/register",
+    () =>
+      new Promise<Response>((resolve) => {
+        answer = (reply) => {
+          resolve(new Response(JSON.stringify(reply), { headers: JSON_HEADERS }));
+        };
+      }),
+  );
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Connect Whisparr to Cove" }));
+
+  const running = screen.getByRole("button", { name: /^Connecting/ });
+  expect(running.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByText("Whisparr is trying the addresses this computer has.")).toBeDefined();
+  expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
+    { callbackAddress: null },
+  ]);
+
+  answerSetup(RENAMING_ON);
+  const reached: CallbackView = {
+    ...CALLBACK,
+    coveAddress: "http://172.18.0.5:5073",
+    registeredAddress: "http://172.18.0.5:5073/api/extensions/whisparrsync/callback",
+  };
+  onRoute("GET", "callback/status", reached);
+  answer(reached);
+
+  const done = (
+    await screen.findByText("Whisparr reaches Cove at http://172.18.0.5:5073.")
+  ).closest("li");
+  expect(done?.textContent).toBe(
+    "DoneLet Whisparr tell Cove about downloadsWhisparr reaches Cove at http://172.18.0.5:5073.",
+  );
+  expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(
+    /^FailedCheck folders and Whisparr settings/,
+  );
+});
+
+test("when Whisparr reached no address, each is listed with what stopped it, and an address typed in is tried alone", async () => {
+  answerSetup(WEBHOOK_MISSING);
   onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
   onRoute("POST", "callback/register", {
     ...CALLBACK,
     status: "notRegistered",
-    refusal: "the write answered 500: Connection refused (localhost:5073)",
+    unreached: [
+      { address: "http://localhost:5073", reason: "the connection was refused" },
+      { address: "http://172.18.0.5:5073", reason: "no answer" },
+    ],
   } satisfies CallbackView);
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
-  const register = await screen.findByRole("button", { name: "Register in Whisparr" });
-  answerSetup({ ...notRegistered, checkedAtUtc: "2026-12-01T09:05:00Z" });
-  onRoute("GET", "callback/status", {
-    ...CALLBACK,
-    status: "notRegistered",
-    registeredAddress: "http://cove.lan:5073/api/extensions/whisparrsync/callback",
+
+  await user.click(await screen.findByRole("button", { name: "Connect Whisparr to Cove" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(
+    within(alert).getByText("Whisparr could not reach Cove at these addresses:"),
+  ).toBeDefined();
+  expect(
+    within(alert)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    "http://localhost:5073 - the connection was refused",
+    "http://172.18.0.5:5073 - no answer",
+  ]);
+  const field = screen.getByRole<HTMLInputElement>("textbox", {
+    name: "Address Whisparr can reach Cove at",
   });
+  expect(field.placeholder).toBe("http://192.168.1.10:5073");
+  expect(
+    screen.getByText(
+      "The address of the computer Cove runs on, as Whisparr sees it, with Cove's port.",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(BY_HAND).closest("details")?.open).toBe(false);
 
-  await user.click(register);
-  await screen.findByDisplayValue("http://cove.lan:5073/api/extensions/whisparrsync/callback");
+  await user.type(field, "http://192.168.1.10:5073");
+  await user.click(screen.getByRole("button", { name: "Try this address" }));
 
-  const refused =
-    "Whisparr refused the webhook. Check the webhook URL. Whisparr said: the write answered 500: Connection refused (localhost:5073)";
-  expect(screen.getByText(refused)).toBeDefined();
-
-  await user.type(screen.getByLabelText("Webhook URL"), "x");
-  expect(screen.queryByText(refused)).toBeNull();
+  expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
+    { callbackAddress: null },
+    { callbackAddress: "http://192.168.1.10:5073" },
+  ]);
 });
 
-test("a webhook URL Whisparr refused stays in the field, and the Import webhook row keeps the address Whisparr holds", async () => {
+test("the webhook added by hand is behind its disclosure, with the URL, the header and the page in Whisparr", async () => {
+  answerSetup(WEBHOOK_MISSING);
+  onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
   onRoute("POST", "callback/register", {
     ...CALLBACK,
     status: "notRegistered",
-    refusal: "the write answered 500: Connection refused (no-such-host:5073)",
+    unreached: [{ address: "http://localhost:5073", reason: "the connection was refused" }],
   } satisfies CallbackView);
-  const user = await openPage();
-  await user.click(optionsRow("Import webhook"));
-  const field = screen.getByLabelText<HTMLInputElement>("Webhook URL");
-  await user.clear(field);
-  await user.type(field, "http://no-such-host:5073/api/extensions/whisparrsync/callback");
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Connect Whisparr to Cove" }));
 
-  await user.click(screen.getByRole("button", { name: "Register again" }));
+  await user.click(await screen.findByText(BY_HAND));
+
+  expect(screen.getByLabelText<HTMLInputElement>("Webhook URL").value).toBe(
+    CALLBACK.registeredAddress,
+  );
+  expect(screen.getByRole("button", { name: "Copy URL" })).toBeDefined();
+  expect(screen.getByText("X-Cove-Whisparr-Sync-Secret")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Copy header value" })).toBeDefined();
+  expect(
+    screen.getByRole<HTMLAnchorElement>("link", { name: /Whisparr's Settings → Connect/ }).href,
+  ).toBe("http://whisparr:6969/settings/connect");
+});
+
+test("Whisparr's refusal of a registration stays on the page after the setup and the webhook status are read again", async () => {
+  answerSetup(WEBHOOK_MISSING);
+  onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
+  onRoute("POST", "callback/register", {
+    ...CALLBACK,
+    status: "notRegistered",
+    refusal: "the instance already holds a differently-addressed connection under this name",
+  } satisfies CallbackView);
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  const connect = await screen.findByRole("button", { name: "Connect Whisparr to Cove" });
+  answerSetup({ ...WEBHOOK_MISSING, checkedAtUtc: "2026-12-01T09:05:00Z" });
+
+  await user.click(connect);
 
   expect(
     await screen.findByText(
-      "Whisparr refused the webhook. Check the webhook URL. Whisparr said: the write answered 500: Connection refused (no-such-host:5073)",
+      "Whisparr refused the webhook. Whisparr said: the instance already holds a differently-addressed connection under this name",
     ),
   ).toBeDefined();
-  expect(field.value).toBe("http://no-such-host:5073/api/extensions/whisparrsync/callback");
+  expect(screen.getByRole("textbox", { name: "Address Whisparr can reach Cove at" })).toBeDefined();
+});
+
+test("the Import webhook row tries the address typed into it, and keeps the address Whisparr holds when Whisparr could not reach it", async () => {
+  onRoute("POST", "callback/register", {
+    ...CALLBACK,
+    unreached: [
+      {
+        address: "http://no-such-host:5073",
+        reason: "Name or service not known (no-such-host:5073)",
+      },
+    ],
+  } satisfies CallbackView);
+  const user = await openPage();
   await user.click(optionsRow("Import webhook"));
-  expect(optionsRow("Import webhook").textContent).toBe(
-    "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
+  const field = screen.getByRole<HTMLInputElement>("textbox", {
+    name: "Address Whisparr can reach Cove at",
+  });
+  expect(field.value).toBe("http://cove:5073");
+  await user.clear(field);
+  await user.type(field, "http://no-such-host:5073");
+
+  await user.click(screen.getByRole("button", { name: "Try this address" }));
+
+  expect(within(await screen.findByRole("alert")).getByRole("listitem").textContent).toBe(
+    "http://no-such-host:5073 - Name or service not known (no-such-host:5073)",
   );
+  expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
+    { callbackAddress: "http://no-such-host:5073" },
+  ]);
+  expect(field.value).toBe("http://no-such-host:5073");
+  await user.click(optionsRow("Import webhook"));
+  expect(optionsRow("Import webhook").textContent).toBe("Import webhookhttp://cove:5073");
 });
 
 test("a folder whose path a root folder check asks for is listed with that check, and Options has no folders row", async () => {

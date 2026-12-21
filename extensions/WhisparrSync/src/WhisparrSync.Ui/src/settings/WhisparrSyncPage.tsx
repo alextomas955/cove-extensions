@@ -146,7 +146,7 @@ function Connected({
     <WebhookForm
       registration={registration}
       connectionReason={connectionReason}
-      collapsed={registers}
+      mode={registers ? "setup" : "options"}
       whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
     />
   );
@@ -216,7 +216,7 @@ function Connected({
       <OptionsSection
         connectionAddress={settings.connection.address}
         connectionControls={connecting ? null : connectionControls}
-        webhookAddress={registration.view?.registeredAddress ?? ""}
+        webhookAddress={registration.view?.coveAddress ?? ""}
         webhookForm={registers ? null : webhookForm}
         folders={
           // The folder read asks Whisparr, so it has nothing to show while the connection fails.
