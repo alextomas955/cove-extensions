@@ -19,6 +19,8 @@ const VIEW: CallbackView = {
   lastImportAtUtc: null,
   refusal: null,
   registrationIsSafe: true,
+  coveAddress: "http://cove:5073",
+  unreached: [],
 };
 
 const written: string[] = [];

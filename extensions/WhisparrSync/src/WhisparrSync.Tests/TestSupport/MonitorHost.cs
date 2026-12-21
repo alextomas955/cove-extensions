@@ -401,7 +401,8 @@ internal sealed class MonitorHost : IAsyncDisposable
                 host._writeGate,
                 host._tables.NewCredentials(),
                 services.GetRequiredService<NotificationPort>(),
-                services.GetRequiredService<RegistrationGate>()));
+                services.GetRequiredService<RegistrationGate>(),
+                () => []));
 
         host._app = builder.Build();
         var extension = WhisparrSyncFixture.Create();

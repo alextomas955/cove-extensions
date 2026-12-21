@@ -35,6 +35,9 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> UpdateNotificationAsync(int id, JsonNode body, CancellationToken ct)
         => inner.UpdateNotificationAsync(id, body, ct);
 
+    public virtual Task<WhisparrResponse> TestNotificationAsync(JsonNode body, CancellationToken ct)
+        => inner.TestNotificationAsync(body, ct);
+
     public virtual Task<WhisparrResponse> ReadStudioAsync(string foreignId, CancellationToken ct)
         => inner.ReadStudioAsync(foreignId, ct);
 

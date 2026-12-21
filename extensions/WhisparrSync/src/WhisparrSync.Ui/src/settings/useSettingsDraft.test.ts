@@ -54,6 +54,8 @@ const CALLBACK = {
   lastImportAtUtc: null,
   refusal: null,
   registrationIsSafe: true,
+  coveAddress: "http://cove:5073",
+  unreached: [],
 };
 
 beforeEach(() => {

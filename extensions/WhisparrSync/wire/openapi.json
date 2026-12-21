@@ -3483,7 +3483,9 @@
           "lastEventSecretPosition",
           "lastImportAtUtc",
           "refusal",
-          "registrationIsSafe"
+          "registrationIsSafe",
+          "coveAddress",
+          "unreached"
         ],
         "type": "object",
         "properties": {
@@ -3524,6 +3526,15 @@
           },
           "registrationIsSafe": {
             "type": "boolean"
+          },
+          "coveAddress": {
+            "type": "string"
+          },
+          "unreached": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreachedAddress"
+            }
           }
         }
       },
@@ -5173,6 +5184,21 @@
         "properties": {
           "alsoMonitor": {
             "type": "boolean"
+          }
+        }
+      },
+      "UnreachedAddress": {
+        "required": [
+          "address",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },

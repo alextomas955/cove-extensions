@@ -19,6 +19,7 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.IsCatalogueReadPendingAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.CreateNotificationAsync)] = WhisparrVerbClass.Configure,
             [nameof(IWhisparrClient.UpdateNotificationAsync)] = WhisparrVerbClass.Configure,
+            [nameof(IWhisparrClient.TestNotificationAsync)] = WhisparrVerbClass.Configure,
             [nameof(IWhisparrClient.ReadStudioAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.AddMonitoredStudioAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.SetStudioMonitoredAsync)] = WhisparrVerbClass.Act,

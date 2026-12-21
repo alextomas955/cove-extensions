@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -10,12 +11,24 @@ namespace WhisparrSync.Whisparr;
 /// The status is decided by re-reading the notification list after the write, never by the status of
 /// the write. An acceptance says a request was well formed; it does not say the notification now
 /// points anywhere. The refusal names the instance's own property name and error code.
+/// <para>
+/// <c>Tests</c> holds the instance's test of each address offered, in the order offered, up to and
+/// including the first it reached. It is empty when the instance declared no Webhook connection.
+/// When no test passed, nothing was written and the status is what the list read found.
+/// </para>
 /// </remarks>
 public sealed record CallbackRegistrationOutcome(
     RegistrationStatus Status,
     string? StoredAddress,
     bool Created,
-    string? Refusal);
+    string? Refusal)
+{
+    public IReadOnlyList<AddressTest> Tests { get; init; } = [];
+}
+
+/// <summary>The instance's test of one callback address.</summary>
+/// <remarks><c>Reason</c> is null when the address took the test event.</remarks>
+public sealed record AddressTest(string CallbackAddress, string? Reason);
 
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
 /// <remarks>
@@ -58,15 +71,33 @@ internal sealed class NotificationPort(
         => flag.Contains("health", StringComparison.OrdinalIgnoreCase)
             || flag.Contains("applicationupdate", StringComparison.OrdinalIgnoreCase);
 
-    // Creates or updates in place. The secret travels in a request header the registration sets,
-    // never in the address. The binding is a parameter rather than held state: the connection is a
-    // stored setting, so an instance obtained ahead of the call would be one bound before that
-    // setting was read.
+    // What a test that got no answer within the transport's bound reports, and a connection the
+    // instance found nothing at.
+    internal const string NoAnswer = "no answer";
+
+    internal const string ConnectionRefused = "the connection was refused";
+
+    // The prefixes the instance puts before the failure a webhook test met. They name the test, not
+    // the failure.
+    private static readonly string[] TestFailurePrefixes =
+        ["Unable to send test message:", "Unable to post to webhook:"];
+
+    // Long enough for the instance's own failure line, short enough to read beside an address.
+    private const int ReasonChars = 200;
+
+    // The instance tests every address offered, all at once, with the body the write would carry,
+    // and the first offered that it reached is created or updated in place. The tests run together
+    // because an address the instance cannot reach takes it longer than the transport's bound to give
+    // up on, so the whole call stays within one attempt bound beside the reads and the write.
+    //
+    // The secret travels in a request header the registration sets, never in the address. The
+    // binding is a parameter rather than held state: the connection is a stored setting, so an
+    // instance obtained ahead of the call would be one bound before that setting was read.
     public async Task<CallbackRegistrationOutcome> RegisterAsync(
-        WhisparrBinding binding, string callbackAddress, string secret, CancellationToken ct)
+        WhisparrBinding binding, IReadOnlyList<string> callbackAddresses, string secret, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(binding);
-        ArgumentException.ThrowIfNullOrWhiteSpace(callbackAddress);
+        ArgumentNullException.ThrowIfNull(callbackAddresses);
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
 
         var instance = instances(binding);
@@ -79,14 +110,29 @@ internal sealed class NotificationPort(
 
         var listed = await FindRegistrationAsync(instance, ct).ConfigureAwait(false);
         var created = listed is null;
+        JsonObject BodyFor(string address)
+            => listed is null
+                ? CreateBody(schema, address, secret)
+                : UpdateBody(listed, address, secret);
 
+        var tests = await Task.WhenAll(callbackAddresses.Select(
+            address => TestAsync(instance, address, BodyFor(address), secret, ct))).ConfigureAwait(false);
+        var reached = Array.FindIndex(tests, test => test.Reason is null);
+        if (reached < 0)
+        {
+            return new CallbackRegistrationOutcome(
+                listed is null ? RegistrationStatus.NotRegistered : RegistrationStatus.Registered,
+                listed is null ? null : FieldValue(listed, UrlField)?.ToString(),
+                false,
+                null)
+            { Tests = tests };
+        }
+
+        var callbackAddress = callbackAddresses[reached];
         var written = listed is null
-            ? await instance.CreateNotificationAsync(
-                CreateBody(schema, callbackAddress, secret), ct).ConfigureAwait(false)
+            ? await instance.CreateNotificationAsync(BodyFor(callbackAddress), ct).ConfigureAwait(false)
             : await instance.UpdateNotificationAsync(
-                IdOf(listed),
-                UpdateBody(listed, callbackAddress, secret),
-                ct).ConfigureAwait(false);
+                IdOf(listed), BodyFor(callbackAddress), ct).ConfigureAwait(false);
 
         // The read-back is the answer. The write's status is read only to name a refusal the
         // read-back would otherwise report as a bare absence.
@@ -106,7 +152,76 @@ internal sealed class NotificationPort(
             Created = created,
             Refusal = refusal,
             Status = refusal is null ? RegistrationStatus.Registered : RegistrationStatus.NotRegistered,
+            Tests = tests[..(reached + 1)],
         };
+    }
+
+    // A test that got no answer is contained here and logged, because the next address may be the
+    // one the instance reaches. Any other failure reaches the caller: it is the instance itself not
+    // answering, which no address changes.
+    private async Task<AddressTest> TestAsync(
+        IWhisparrClient instance, string callbackAddress, JsonObject body, string secret, CancellationToken ct)
+    {
+        string? reason;
+        try
+        {
+            var answered = await instance.TestNotificationAsync(body, ct).ConfigureAwait(false);
+            reason = answered.StatusCode is >= 200 and < 300 ? null : TestFailureOf(answered, secret);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            reason = NoAnswer;
+        }
+
+        if (reason is not null)
+        {
+            WhisparrSyncLog.CallbackAddressNotReached(log, callbackAddress, reason);
+        }
+
+        return new AddressTest(callbackAddress, reason);
+    }
+
+    // A failed connection answers 500 with the socket's message. An address that answered with an
+    // error status answers 400 with the validation failure the test raised.
+    private string TestFailureOf(WhisparrResponse answered, string secret)
+    {
+        var body = Parsed(answered);
+        var said = body switch
+        {
+            JsonArray failures => failures.OfType<JsonObject>()
+                .Select(failure => WhisparrPayloadReader.Text(failure, "errorMessage"))
+                .FirstOrDefault(message => !string.IsNullOrWhiteSpace(message)),
+            JsonObject error => WhisparrPayloadReader.Text(error, "message"),
+            _ => null,
+        };
+        if (string.IsNullOrWhiteSpace(said))
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture, $"Whisparr answered {answered.StatusCode}");
+        }
+
+        if (said.StartsWith("Connection refused", StringComparison.OrdinalIgnoreCase))
+        {
+            return ConnectionRefused;
+        }
+
+        if (said.StartsWith("Host is unreachable", StringComparison.OrdinalIgnoreCase)
+            || said.StartsWith("No route to host", StringComparison.OrdinalIgnoreCase)
+            || said.StartsWith("Network is unreachable", StringComparison.OrdinalIgnoreCase))
+        {
+            return NoAnswer;
+        }
+
+        var text = said.Replace(secret, "(secret)", StringComparison.Ordinal).Trim();
+        foreach (var prefix in TestFailurePrefixes)
+        {
+            if (text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                text = text[prefix.Length..].TrimStart();
+            }
+        }
+
+        return text.Length <= ReasonChars ? text : text[..ReasonChars].TrimEnd() + "…";
     }
 
     // Whether the instance holds this extension's registration, as it answers now.

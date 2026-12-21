@@ -40,7 +40,7 @@ public sealed class RegistrationIdempotencyTests
         var client = ClientAnswering(listBefore: "[]", listAfter: ListHolding(Address));
 
         var outcome = await PortOver(client)
-            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+            .RegisterAsync(Bound(client), [Address], Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.Registered, outcome.Status);
         Assert.True(outcome.Created);
@@ -51,6 +51,7 @@ public sealed class RegistrationIdempotencyTests
             [
                 nameof(IWhisparrClient.ReadNotificationSchemaAsync),
                 nameof(IWhisparrClient.ListNotificationsAsync),
+                nameof(IWhisparrClient.TestNotificationAsync),
                 nameof(IWhisparrClient.CreateNotificationAsync),
                 nameof(IWhisparrClient.ListNotificationsAsync),
             ],
@@ -64,7 +65,7 @@ public sealed class RegistrationIdempotencyTests
             listBefore: ListHolding(Address), listAfter: ListHolding(MovedAddress));
 
         var outcome = await PortOver(client)
-            .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
+            .RegisterAsync(Bound(client), [MovedAddress], Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.Registered, outcome.Status);
         Assert.False(outcome.Created);
@@ -97,7 +98,7 @@ public sealed class RegistrationIdempotencyTests
             listAfter: ListHolding(MovedAddress));
 
         await PortOver(client)
-            .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
+            .RegisterAsync(Bound(client), [MovedAddress], Secret, TestCt);
 
         var update = client.IdAndBodyCalls
             .Single(call => call.Verb == nameof(IWhisparrClient.UpdateNotificationAsync))
@@ -119,7 +120,7 @@ public sealed class RegistrationIdempotencyTests
             nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrClient.Json(202, "{}"));
 
         var outcome = await PortOver(client)
-            .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
+            .RegisterAsync(Bound(client), [MovedAddress], Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
         Assert.NotNull(outcome.Refusal);
@@ -144,7 +145,7 @@ public sealed class RegistrationIdempotencyTests
                 """));
 
         var outcome = await PortOver(client)
-            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+            .RegisterAsync(Bound(client), [Address], Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
         Assert.Equal(
@@ -172,7 +173,7 @@ public sealed class RegistrationIdempotencyTests
                     .ToJsonString()));
 
         var outcome = await PortOver(client)
-            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+            .RegisterAsync(Bound(client), [Address], Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
         Assert.Equal(refusal, outcome.Refusal);
@@ -191,7 +192,7 @@ public sealed class RegistrationIdempotencyTests
                     .ToJsonString()));
 
         var outcome = await PortOver(client)
-            .RegisterAsync(Bound(client), MovedAddress, Secret, TestCt);
+            .RegisterAsync(Bound(client), [MovedAddress], Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
         Assert.Equal(
@@ -213,7 +214,7 @@ public sealed class RegistrationIdempotencyTests
         var log = new CapturingLogger<NotificationPort>();
 
         var outcome = await new NotificationPort(TestWhisparrClient.SourceOf(client), Route, log)
-            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+            .RegisterAsync(Bound(client), [Address], Secret, TestCt);
 
         Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
         Assert.Single(log.Entries, entry => entry.EventId == 2139);
@@ -225,7 +226,7 @@ public sealed class RegistrationIdempotencyTests
         var client = ClientAnswering(listBefore: "[]", listAfter: ListHolding(Address));
 
         await PortOver(client)
-            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+            .RegisterAsync(Bound(client), [Address], Secret, TestCt);
 
         var body = client.IdAndBodyCalls
             .Single(call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync))
@@ -251,7 +252,7 @@ public sealed class RegistrationIdempotencyTests
         var client = ClientAnswering(listBefore: "[]", listAfter: ListHolding(Address));
 
         await PortOver(client)
-            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+            .RegisterAsync(Bound(client), [Address], Secret, TestCt);
 
         var body = (JsonObject)client.IdAndBodyCalls
             .Single(call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync))
@@ -277,7 +278,7 @@ public sealed class RegistrationIdempotencyTests
                 """));
 
         await PortOver(client)
-            .RegisterAsync(Bound(client), Address, Secret, TestCt);
+            .RegisterAsync(Bound(client), [Address], Secret, TestCt);
 
         var body = client.IdAndBodyCalls
             .Single(call => call.Verb == nameof(IWhisparrClient.CreateNotificationAsync))
@@ -394,7 +395,7 @@ public sealed class RegistrationIdempotencyTests
             nameof(IWhisparrClient.CreateNotificationAsync), RecordingWhisparrClient.Json(201, "{}"));
         client.Answering(
             nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrClient.Json(202, "{}"));
-        return client;
+        return client.Reaching(Address).Reaching(MovedAddress);
     }
 
     private static NotificationPort PortOver(RecordingWhisparrClient client)

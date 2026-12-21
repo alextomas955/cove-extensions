@@ -39,7 +39,8 @@ public enum CallbackSecretPosition
 
 /// <summary>The import callback, as the settings page reads it.</summary>
 /// <remarks>
-/// <c>RegisteredAddress</c> carries no secret. The secret travels in the request header
+/// <c>RegisteredAddress</c> carries no secret. <c>CoveAddress</c> is the part of it before this
+/// extension's own route: the address Whisparr is given for Cove. The secret travels in the request header
 /// <c>SecretHeader</c> names, both in a registration and in a webhook added by hand under Whisparr's
 /// Headers, because an address is written to the access log of every proxy on the delivery path.
 /// <c>Secret</c> is offered alone for that hand-added header, never inside an address.
@@ -48,7 +49,9 @@ public enum CallbackSecretPosition
 /// when no import has arrived, which is the "registered, no imports received yet" tell: Whisparr's
 /// check of the address moves the first and not the second. <c>Refusal</c> is present only after a registration whose read-back
 /// did not find the address that was sent, so it reports what the notification now says rather than
-/// what the write answered.
+/// what the write answered. <c>Unreached</c> is empty except in the answer to a registration whose
+/// addresses Whisparr reached none of, where it lists each address tried, in the order tried, with
+/// what stopped Whisparr.
 /// </para>
 /// <para>
 /// <c>RegistrationIsSafe</c> false means this Cove could sign the operator out when Whisparr calls
@@ -71,12 +74,21 @@ public sealed record CallbackView(
     CallbackSecretPosition? LastEventSecretPosition,
     DateTimeOffset? LastImportAtUtc,
     string? Refusal,
-    bool RegistrationIsSafe);
+    bool RegistrationIsSafe,
+    string CoveAddress,
+    IReadOnlyList<UnreachedAddress> Unreached);
+
+/// <summary>An address Whisparr's test of the webhook did not reach, and why.</summary>
+/// <remarks>
+/// <c>Address</c> is the address given for Cove, without this extension's route. <c>Reason</c> is
+/// "the connection was refused", "no answer", or Whisparr's own words.
+/// </remarks>
+public sealed record UnreachedAddress(string Address, string Reason);
 
 /// <summary>One request to register the callback in the connected instance.</summary>
 /// <remarks>
-/// The address is the whole edited address a user may have corrected, or null to keep the stored
-/// host. Only the part up to where this extension's own route begins is honoured, and the secret
-/// registered is always this product's own.
+/// The address is one a person entered, and is the only one Whisparr tests. Null or blank asks Cove
+/// to try the addresses it can find for itself. Only the part up to where this extension's own
+/// route begins is honoured, and the secret registered is always this product's own.
 /// </remarks>
 public sealed record RegisterCallbackRequest(string? CallbackAddress);

@@ -246,7 +246,8 @@ public sealed class SettingsEndpointTests : IDisposable
                     gate,
                     _tables.Credentials,
                     notifications,
-                    new RegistrationGate()),
+                    new RegistrationGate(),
+                    () => []),
                 TestCt));
 
     // Commits the production secret-position write while the create is in flight, which is what a

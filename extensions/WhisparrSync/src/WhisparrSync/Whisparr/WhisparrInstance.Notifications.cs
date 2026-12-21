@@ -5,7 +5,7 @@ using WhisparrApi = Whisparr5.Net.Api;
 namespace WhisparrSync.Whisparr;
 
 // The webhook connection this product registers on the instance, and the secret it carries.
-// Both verbs are hand-composed rather than sent through the generated client, which models the
+// The verbs are hand-composed rather than sent through the generated client, which models the
 // notification body as a fixed member set and would drop whatever it does not name.
 internal sealed partial class WhisparrInstance
 {
@@ -24,4 +24,7 @@ internal sealed partial class WhisparrInstance
             string.Create(CultureInfo.InvariantCulture, $"{NotificationPath}/{id}"),
             body,
             ct);
+
+    public Task<WhisparrResponse> TestNotificationAsync(JsonNode body, CancellationToken ct)
+        => ActAsync(HttpMethod.Post, NotificationPath + "/test", body, ct);
 }

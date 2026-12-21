@@ -22,6 +22,7 @@ internal static class RegisteringInstance
     public static RecordingWhisparrClient TakingARegistrationOf(
         this RecordingWhisparrClient client, string callbackAddress)
         => client
+            .Reaching(callbackAddress)
             .Answering(
                 nameof(IWhisparrClient.ReadNotificationSchemaAsync),
                 RecordingWhisparrClient.Json(200, Schema))
@@ -32,6 +33,14 @@ internal static class RegisteringInstance
             .Answering(
                 nameof(IWhisparrClient.CreateNotificationAsync),
                 RecordingWhisparrClient.Json(201, "{}"));
+
+    // The instance's test of the address delivered.
+    public static RecordingWhisparrClient Reaching(
+        this RecordingWhisparrClient client, string callbackAddress)
+    {
+        client.NotificationTests[callbackAddress] = RecordingWhisparrClient.Json(200, "");
+        return client;
+    }
 }
 
 // Runs a case's competing write while the create is in flight, as a delivery or a settings save

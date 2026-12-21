@@ -42,6 +42,8 @@ const REGISTERED: CallbackView = {
   lastImportAtUtc: "2026-12-01T08:58:00Z",
   refusal: null,
   registrationIsSafe: true,
+  coveAddress: "http://cove:5073",
+  unreached: [],
 };
 
 function Status({
