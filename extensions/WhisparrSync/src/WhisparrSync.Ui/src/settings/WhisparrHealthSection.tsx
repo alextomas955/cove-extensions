@@ -1,19 +1,27 @@
 /**
- * The connected Whisparr's own health messages, as a block in the setup card.
+ * The connected Whisparr's own health messages, in a card of their own after Library sync. Setup
+ * does not wait on them.
  *
  * Draws nothing while no instance is connected or Whisparr reports no issue.
  */
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
-import { Button, CardSection, HueText, StatusText } from "@cove-extensions/ui-shared";
+import { Button, HELPER_CLASS, HueText, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncGetWhisparrHealthOptions, type WhisparrHealthLevel } from "../wire";
+import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { IN_TEXT_LINK_CLASS } from "../common/ui/textRoles";
 import { READ_IS_STALE, TRY_AGAIN, wikiLinkName } from "../common/ui/copy";
-import { HEALTH_TITLE, HEALTH_UNREADABLE, HEALTH_WIKI } from "./settingsCopy";
+import {
+  HEALTH_LEAD,
+  HEALTH_STATUS_PAGE,
+  HEALTH_TITLE,
+  HEALTH_UNREADABLE,
+  HEALTH_WIKI,
+} from "./settingsCopy";
 
 const GLYPH_CLASS = "mt-0.5 h-3.5 w-3.5 shrink-0";
 
@@ -49,7 +57,12 @@ const LEVEL: Record<
   },
 };
 
-export function WhisparrHealthSection() {
+export function WhisparrHealthSection({
+  whisparrBase,
+}: Readonly<{
+  /** Where a browser opens Whisparr, so its status page is a link. */
+  whisparrBase: string;
+}>) {
   const query = useQuery(whisparrSyncGetWhisparrHealthOptions());
   const view = query.data;
 
@@ -57,7 +70,7 @@ export function WhisparrHealthSection() {
   if (view?.outcome === "read" && view.messages.length === 0) return null;
 
   return (
-    <CardSection title={HEALTH_TITLE} divided>
+    <SectionCard title={HEALTH_TITLE} description={HEALTH_LEAD}>
       {view === undefined || view.outcome === "didNotReachWhisparr" ? (
         <div className="flex flex-wrap items-center gap-3">
           <StatusText kind="error">{HEALTH_UNREADABLE}</StatusText>
@@ -99,6 +112,9 @@ export function WhisparrHealthSection() {
           </ul>
         </div>
       )}
-    </CardSection>
+      <p className={HELPER_CLASS}>
+        <PlaceSentence sentence={HEALTH_STATUS_PAGE} whisparrBase={whisparrBase} />
+      </p>
+    </SectionCard>
   );
 }

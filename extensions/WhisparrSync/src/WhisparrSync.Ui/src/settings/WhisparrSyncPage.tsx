@@ -29,6 +29,7 @@ import { ImportBanner } from "./ImportBanner";
 import { OptionsSection } from "./OptionsSection";
 import { SetupStatusSection } from "./SetupStatusSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
+import { WhisparrHealthSection } from "./WhisparrHealthSection";
 import { WebhookForm } from "./WebhookForm";
 import { stateOf } from "./folderAgreementLogic";
 import { isFirstRun, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
@@ -210,6 +211,13 @@ function Connected({
           monitorAlso={sync.monitorAlso}
           onMonitorAlso={sync.chooseMonitorAlso}
           onSync={sync.sync}
+        />
+      )}
+
+      {/* While the connection fails the health read fails too, and the setup card says why. */}
+      {connecting ? null : (
+        <WhisparrHealthSection
+          whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
         />
       )}
 

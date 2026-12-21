@@ -28,7 +28,15 @@ test("a Whisparr health message's Wiki link is underlined, so it is not told fro
     }),
   );
   await page.route(`**${extensionRoute("setup")}`, (route) =>
-    route.fulfill({ json: { ready: true, checkedAtUtc: "2026-01-01T00:00:00Z", items: [] } }),
+    route.fulfill({
+      json: {
+        ready: true,
+        checkedAtUtc: "2026-01-01T00:00:00Z",
+        items: [
+          { kind: "connection", state: "passed", subject: null, reason: null, agreement: null },
+        ],
+      },
+    }),
   );
   await page.route(`**${extensionRoute("whisparr-health")}`, (route) =>
     route.fulfill({
@@ -45,9 +53,12 @@ test("a Whisparr health message's Wiki link is underlined, so it is not told fro
     }),
   );
 
-  const health = page.getByRole("region", { name: "Whisparr health" });
+  const health = page.getByRole("region", { name: "Messages from Whisparr" });
   await visit(page, baseUrl, SETTINGS_PAGE_PATH, health, "the settings page");
 
   await expect(health.getByText(WARNING, { exact: true })).toBeVisible();
-  await expect(health.getByRole("link")).toHaveCSS("text-decoration-line", "underline");
+  await expect(health.getByRole("link", { name: /^Wiki/ })).toHaveCSS(
+    "text-decoration-line",
+    "underline",
+  );
 });

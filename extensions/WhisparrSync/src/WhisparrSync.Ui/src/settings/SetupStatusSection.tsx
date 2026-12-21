@@ -79,7 +79,6 @@ import {
 } from "./setupStatusLogic";
 import type { UseSetupCheck } from "./useSetupCheck";
 import type { SaveState } from "./useSettingsDraft";
-import { WhisparrHealthSection } from "./WhisparrHealthSection";
 
 interface ConnectFormProps extends ConnectionFieldsProps {
   test: TransientTest;
@@ -215,7 +214,7 @@ function CheckedSetup({
                   <p className={HELPER_CLASS}>{setupCheckedSentence(checkedAt)}</p>
                 )}
               </div>
-              <ReadyChecks items={items} reasonOf={reasonOf} health={<WhisparrHealthSection />} />
+              <ReadyChecks items={items} reasonOf={reasonOf} />
             </>
           ) : (
             <>
@@ -255,8 +254,6 @@ function CheckedSetup({
                   </>
                 }
               />
-              {/* While the connection fails the health read fails too, and the step says why. */}
-              {steps.connect === "current" ? null : <WhisparrHealthSection />}
             </>
           )
         }
@@ -457,17 +454,14 @@ type ReasonOf = (item: SetupCheckItem, lead: boolean) => ReactNode;
 function ReadyChecks({
   items,
   reasonOf,
-  health,
 }: Readonly<{
   items: readonly SetupCheckItem[];
   reasonOf: ReasonOf;
-  health: ReactNode;
 }>) {
   const passed = items.filter((item) => item.state === "passed");
   return (
     <>
       <CheckList items={items.filter((item) => item.state === "warning")} reasonOf={reasonOf} />
-      {health}
       {passed.length === 0 ? null : (
         <details>
           <summary className={DISCLOSURE_SUMMARY_CLASS}>{setupPassedChecks(passed.length)}</summary>

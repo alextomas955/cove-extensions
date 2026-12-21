@@ -12,7 +12,6 @@ import type {
   SetupCheckItem,
   SetupCheckKind,
   SetupCheckView,
-  WhisparrHealthView,
   WhisparrSyncSettingsView,
 } from "../wire";
 
@@ -69,7 +68,6 @@ function Status({
 
 beforeEach(() => {
   resetHost();
-  onRoute("GET", "whisparr-health", { outcome: "read", messages: [] } satisfies WhisparrHealthView);
 });
 
 afterEach(cleanup);
@@ -293,10 +291,6 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
   expect(callsTo("POST", "setup/check")).toHaveLength(1);
   // The fresh reading replaces the held one, so the list is not read a second time.
   expect(callsTo("GET", "setup")).toHaveLength(1);
-  // The card also states what Whisparr's own health read answered, so that is read again.
-  await waitFor(() => {
-    expect(callsTo("GET", "whisparr-health")).toHaveLength(2);
-  });
 });
 
 test("a Check again that failed says so and keeps the last result on screen", async () => {
@@ -436,23 +430,4 @@ test("a delivery that carried the secret in the address adds the standing note u
   expect((await screen.findByRole("note")).textContent).toBe(
     "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Try this address in Options → Import webhook.",
   );
-});
-
-test("Whisparr's health is listed under the steps, and not while the connection step is current", async () => {
-  const user = userEvent.setup();
-  onRoute("GET", "whisparr-health", {
-    outcome: "read",
-    messages: [{ level: "error", message: "Unable to communicate with SABnzbd.", wikiUrl: null }],
-  } satisfies WhisparrHealthView);
-  onRoute("GET", "setup", RENAMING_ON);
-  onRoute("POST", "setup/check", UNREACHABLE);
-  render(withQueryClient(<Status />));
-
-  expect(await screen.findByText("Unable to communicate with SABnzbd.")).toBeDefined();
-  expect(screen.getByRole("heading", { name: "Whisparr health" })).toBeDefined();
-
-  await user.click(screen.getByRole("button", { name: "Check again" }));
-
-  await screen.findByRole("heading", { name: "Set up Whisparr Sync" });
-  expect(screen.queryByText("Unable to communicate with SABnzbd.")).toBeNull();
 });
