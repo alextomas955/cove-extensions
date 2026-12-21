@@ -43,9 +43,11 @@ so a Whisparr that stopped since then still reads as set up until you select **C
 behind the line that counts them, such as **8 checks passed**. Select that line to list them.
 
 If a check fails later, for example because Whisparr refuses the key, the steps come back with the
-passing steps marked done. A failed check is marked **Failed**. Where the fix is a setting in
-Whisparr, the place in the sentence, such as **Whisparr's Settings → Media Management**, is a link
-that opens that page in a new tab.
+passing steps marked done. A failed check is marked **Failed**. What a new setup has not added yet,
+such as Whisparr's first root folder or a first video in the library, is not marked **Failed**. Its
+step lists what to add.
+Where the fix is a setting in Whisparr, the place in the sentence, such as **Whisparr's Settings →
+Media Management**, is a link that opens that page in a new tab.
 
 If Cove cannot check the setup at all, the section says _Cove could not check the Whisparr Sync
 setup. Select Check again._ and shows **Check again** at the right of the title.

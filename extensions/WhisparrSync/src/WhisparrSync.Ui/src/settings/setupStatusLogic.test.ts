@@ -84,6 +84,36 @@ test.each([
     failed: true,
   },
   {
+    reading: "a Whisparr with no root folder yet, which is the next thing to do",
+    items: [
+      check("connection", "passed"),
+      check("callback", "passed"),
+      check("rootFolders", "failed", "noRootFolders"),
+    ],
+    failed: false,
+  },
+  {
+    reading: "a root folder Cove cannot check before the library path holds a scanned video",
+    items: [
+      check("connection", "passed"),
+      check("callback", "passed"),
+      {
+        ...check("rootFolders", "failed", "rootNotInCoveLibrary"),
+        agreement: "noFileToProbeWith" as const,
+      },
+    ],
+    failed: false,
+  },
+  {
+    reading: "a root folder no library path holds",
+    items: [
+      check("connection", "passed"),
+      check("callback", "passed"),
+      check("rootFolders", "failed", "rootNotInCoveLibrary"),
+    ],
+    failed: true,
+  },
+  {
     reading: "a later check that has not run",
     items: [
       check("connection", "passed"),

@@ -63,11 +63,18 @@ export function setupSteps(items: readonly SetupCheckItem[]): SetupSteps {
 }
 
 /**
- * Whether a check is drawn as a failure on its step. A webhook Whisparr does not have is the next
- * thing to do on a first setup, not a fault, so it is drawn as the plain current step.
+ * Whether a check is drawn as a failure on its step. What a first setup has not added yet is the
+ * next thing to do, not a fault, so it is drawn as a plain instruction: a webhook or a root folder
+ * Whisparr does not have, or a library path with no scanned video for Cove to check a root folder
+ * against.
  */
 export function isDrawnAsFailed(item: SetupCheckItem): boolean {
-  return item.state === "failed" && !(item.kind === "callback" && item.reason === "notRegistered");
+  return (
+    item.state === "failed" &&
+    item.reason !== "notRegistered" &&
+    item.reason !== "noRootFolders" &&
+    item.agreement !== "noFileToProbeWith"
+  );
 }
 
 function settled(item: SetupCheckItem): boolean {
