@@ -62,7 +62,8 @@ public interface ILibrarySceneIdentityPort
     /// </summary>
     /// <remarks>
     /// The root order is the library roots in the order their folders are to be walked, and a folder
-    /// under none of them is walked after all of them.
+    /// under none of them is walked after all of them. A folder under several nested roots is walked
+    /// once, under the first of them in that order.
     /// <para>
     /// Ordered by that and then by folder, so a caller walking this stream
     /// reaches a folder's identifiers together and knows the folder is finished when the next one

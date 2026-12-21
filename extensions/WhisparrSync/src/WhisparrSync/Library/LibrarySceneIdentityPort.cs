@@ -159,11 +159,15 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
             }
         }
 
-        foreach (var root in rootOrder)
+        // Library roots can nest, so a folder is walked only under the first root in the order
+        // that holds it. Walked under each, its scenes would be offered once per root.
+        for (var index = 0; index < rootOrder.Count; index++)
         {
-            var under = root;
+            var under = rootOrder[index];
+            var earlier = rootOrder.Take(index).ToArray();
             await foreach (var placed in WalkAsync(
-                folder => PathCandidateGuard.IsAtOrBelow(folder, under),
+                folder => PathCandidateGuard.IsAtOrBelow(folder, under)
+                    && !earlier.Any(root => PathCandidateGuard.IsAtOrBelow(folder, root)),
                 namespaced,
                 videos,
                 ct).ConfigureAwait(false))
