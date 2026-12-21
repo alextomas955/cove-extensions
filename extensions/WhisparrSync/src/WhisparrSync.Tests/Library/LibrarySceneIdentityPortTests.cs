@@ -56,6 +56,24 @@ public sealed class LibrarySceneIdentityPortTests
             await FoldersAsync(host, ["/library"]));
     }
 
+    // The second order spells the inner root in another case and with a trailing separator.
+    [Fact]
+    public async Task AFolderUnderNestedRootsIsWalkedOnce()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var videoId = await host.SeedStudioSceneAsync(
+            await host.SeedStudioAsync(null, null), MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(videoId, "/shared/media/videos");
+
+        Assert.Equal(
+            [("/shared/media/videos", FirstScene)],
+            await WalkedAsync(host, ["/shared", "/shared/media"]));
+
+        Assert.Equal(
+            [("/shared/media/videos", FirstScene)],
+            await WalkedAsync(host, ["/Shared/Media/", "/shared"]));
+    }
+
     // The identifiers the folder walk yields are the identity stream's own set, so the run offers
     // the number the count answered however the folders are arranged.
     [Fact]
@@ -124,7 +142,7 @@ public sealed class LibrarySceneIdentityPortTests
 
         Assert.Equal(
             [("/library/a", FirstScene), ("/library/b", null), ("/library/c", null)],
-            await WalkedAsync(host, new MonitoredEntity(WhisparrEntityKind.Studio, studioId)));
+            await WalkedAsync(host, [], new MonitoredEntity(WhisparrEntityKind.Studio, studioId)));
     }
 
     [Fact]
@@ -141,15 +159,15 @@ public sealed class LibrarySceneIdentityPortTests
 
         Assert.Equal(
             [("/library/a", SecondScene)],
-            await WalkedAsync(host, new MonitoredEntity(WhisparrEntityKind.Performer, performerId)));
+            await WalkedAsync(host, [], new MonitoredEntity(WhisparrEntityKind.Performer, performerId)));
     }
 
     private static async Task<List<(string? Folder, string? RemoteId)>> WalkedAsync(
-        MonitorHost host, MonitoredEntity within)
+        MonitorHost host, IReadOnlyList<string> rootOrder, MonitoredEntity? within = null)
     {
         var walked = new List<(string? Folder, string? RemoteId)>();
         await foreach (var row in host.LibraryScenes.SceneIdentitiesByFolder(
-            MetadataSource.StashDb, [], within, TestCt))
+            MetadataSource.StashDb, rootOrder, within, TestCt))
         {
             walked.Add((row.Folder, row.RemoteId));
         }
