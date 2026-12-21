@@ -518,7 +518,7 @@ function CheckList({
 }
 
 function CheckPill({ item }: Readonly<{ item: SetupCheckItem }>) {
-  if (item.state === "failed") {
+  if (isDrawnAsFailed(item)) {
     return (
       <StatusPill variant="red" shape="tag" icon={<StateGlyph iconKey="ban" />}>
         {SETUP_FAILED}

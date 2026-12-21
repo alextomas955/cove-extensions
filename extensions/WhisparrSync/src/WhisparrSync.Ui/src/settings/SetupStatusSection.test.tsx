@@ -149,6 +149,27 @@ test("a setting left to change is listed in the current third step, after two do
   ).toBe("http://localhost:6969/settings/mediamanagement");
 });
 
+test("a Whisparr with no root folder yet lists adding one as the next thing to do, not as a failure", async () => {
+  onRoute(
+    "GET",
+    "setup",
+    reading(
+      check("connection", "passed"),
+      check("callback", "passed"),
+      check("rootFolders", "failed", "noRootFolders"),
+    ),
+  );
+  render(withQueryClient(<Status />));
+
+  expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
+  expect((await steps())[2]).toBe(
+    "3Check folders and Whisparr settings" +
+      "Root folder" +
+      "Add a root folder in Whisparr's Settings → Media Management (opens in a new tab)." +
+      "Check again",
+  );
+});
+
 test("a missing webhook makes connecting Whisparr to Cove the current step, and the settings after it wait", async () => {
   onRoute(
     "GET",
@@ -178,15 +199,17 @@ test.each([
     agreement: "noFileToProbeWith" as const,
     sentence:
       "Add one video to the library path that holds this root folder. Then scan the library.",
+    marks: { step: "3", check: "" },
   },
   {
     agreement: null,
     sentence:
       "Add this folder in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.",
+    marks: { step: "Failed", check: "Failed" },
   },
 ])(
   "a root folder no library path holds, with agreement $agreement, says what to do",
-  async ({ agreement, sentence }) => {
+  async ({ agreement, sentence, marks }) => {
     onRoute(
       "GET",
       "setup",
@@ -201,7 +224,7 @@ test.each([
     render(withQueryClient(<Status />));
 
     expect((await steps())[2]).toBe(
-      `FailedCheck folders and Whisparr settingsFailedRoot folder/data/media${sentence}Check again`,
+      `${marks.step}Check folders and Whisparr settings${marks.check}Root folder/data/media${sentence}Check again`,
     );
   },
 );
