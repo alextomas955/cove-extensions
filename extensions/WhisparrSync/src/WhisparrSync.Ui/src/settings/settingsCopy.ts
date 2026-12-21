@@ -353,9 +353,8 @@ export function callbackLastImportSentence(when: string): string {
  *
  * Said before the gesture, not after it, and it opens on what the reader would lose rather than on
  * the mechanism: a warning nobody reaches the end of warns nobody. Whisparr checks a webhook by
- * posting to it. A Cove holding an owner account while sign-in is off can read that call as an
- * instance reachable from outside its own machine: it turns sign-in on, keeps it on, and signs out
- * the person configuring this. Whether it does depends on the address, where the call comes from
+ * posting to it. A Cove with sign-in off can read that call as an instance reachable from outside
+ * its own machine: it turns sign-in on, keeps it on, and signs out the person configuring this. Whether it does depends on the address, where the call comes from
  * and the host's own trusted-host list, so this is a warning rather than a refusal.
  */
 export const REGISTRATION_WOULD_LOCK_COVE_DOWN =

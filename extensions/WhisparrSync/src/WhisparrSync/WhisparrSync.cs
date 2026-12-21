@@ -1,4 +1,3 @@
-using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Cove.Sdk;
@@ -83,8 +82,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<ConnectionTester>();
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<CredentialPort>();
-        services.AddScoped(services => new HostLockdownPort(
-            services.GetService<CoveConfiguration>(), services.GetService<IUserService>()));
+        services.AddScoped(services => new HostLockdownPort(services.GetService<CoveConfiguration>()));
         services.AddScoped<CallbackSecretPort>();
         services.AddScoped(services => new NotificationPort(
             services.GetRequiredService<WhisparrClientSource>(),

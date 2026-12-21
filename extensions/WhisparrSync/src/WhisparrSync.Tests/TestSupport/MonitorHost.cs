@@ -353,7 +353,7 @@ internal sealed class MonitorHost : IAsyncDisposable
             host._tables.NewContext(), NullLogger<CallbackSecretPort>.Instance));
         // A host that would lock nothing down, so a callback route a case drives for its gate alone
         // reaches the gate rather than the reading in front of it.
-        builder.Services.AddSingleton(new HostLockdownPort(null, null));
+        builder.Services.AddSingleton(new HostLockdownPort(null));
         builder.Services.AddSingleton(
             services => new NotificationPort(
                 services.GetRequiredService<WhisparrClientSource>(),

@@ -279,7 +279,7 @@ public sealed partial class WhisparrSync
                     secret,
                     host,
                     null,
-                    !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
+                    !lockdown.WouldLockDown()));
         }
 
         IReadOnlyList<string> candidates = edited.Length > 0
@@ -337,7 +337,7 @@ public sealed partial class WhisparrSync
                 secret,
                 CallbackAddress.ResolveHost(persisted.CallbackHost, RequestHostOf(http)),
                 outcome.Refusal,
-                !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false),
+                !lockdown.WouldLockDown(),
                 unreached));
     }
 
@@ -370,7 +370,7 @@ public sealed partial class WhisparrSync
                 secret,
                 CallbackAddress.ResolveHost(stored.CallbackHost, RequestHostOf(http)),
                 null,
-                !await lockdown.WouldLockDownAsync(ct).ConfigureAwait(false)));
+                !lockdown.WouldLockDown()));
     }
 
     private static CallbackView ProjectCallback(

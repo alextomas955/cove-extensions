@@ -49,7 +49,7 @@ public sealed class CallbackDefaultAddressTests : IDisposable
                 new CallbackAddressing(
                     options,
                     _tables.Secrets,
-                    new HostLockdownPort(null, null),
+                    new HostLockdownPort(null),
                     new FixedClock(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero))),
                 TestCt));
 

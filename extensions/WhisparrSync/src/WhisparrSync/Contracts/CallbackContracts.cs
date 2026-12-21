@@ -56,8 +56,8 @@ public enum CallbackSecretPosition
 /// <para>
 /// <c>RegistrationIsSafe</c> false means this Cove could sign the operator out when Whisparr calls
 /// the address, so the surface says so before the gesture rather than after it. Whisparr verifies a
-/// webhook by posting to it, and a Cove holding an owner account while sign-in is off may read that
-/// post as an instance reachable from outside its own machine and turn sign-in on for good.
+/// webhook by posting to it, and a Cove with sign-in off may read that post as an instance reachable
+/// from outside its own machine and turn sign-in on for good.
 /// <para>
 /// Whether it does turn on depends on the address Whisparr calls, its source and the host's own
 /// trusted-host and proxy lists, which this product cannot compute. So this reports the risk and

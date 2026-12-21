@@ -166,26 +166,19 @@ public sealed class SettingsEndpointTests : IDisposable
     // from and the host's trusted-host list, none of which this product can read. The risk is
     // reported and the registration goes ahead: refusing on it blocked setups the host would have
     // allowed, including every containerised one.
-    // A Cove with sign-in off and no owner account yet is one nobody can be locked out of: the host
-    // lets an outside call through so first-run setup can be finished from elsewhere. Refusing on
-    // the sign-in setting alone would block that Cove, which the containerised suite runs against,
-    // for no gain.
     //
-    // A host that publishes neither fact gives no grounds to report a risk.
+    // A host that publishes no configuration gives no grounds to report a risk.
     [Theory]
-    [InlineData(false, true, false)]
-    [InlineData(false, false, true)]
-    [InlineData(true, true, true)]
-    [InlineData(null, true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(null, true)]
     public async Task ARegistrationGoesAheadAndReportsWhetherCoveMightLockItselfDown(
-        bool? signInOn, bool ownerExists, bool registrationIsSafe)
+        bool? signInOn, bool registrationIsSafe)
     {
         var (_, options) = await SeededAsync();
         using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
-        var lockdown = signInOn is { } enabled
-            ? new HostLockdownPort(
-                new CoveConfiguration { Auth = { Enabled = enabled } }, new OwnerUsers(ownerExists))
-            : new HostLockdownPort(null, null);
+        var lockdown = new HostLockdownPort(
+            signInOn is { } enabled ? new CoveConfiguration { Auth = { Enabled = enabled } } : null);
 
         _tables.Holding(StoredAddress, StoredKey);
 
@@ -240,7 +233,7 @@ public sealed class SettingsEndpointTests : IDisposable
                 new CallbackAddressing(
                     options,
                     _tables.Secrets,
-                    lockdown ?? new HostLockdownPort(null, null),
+                    lockdown ?? new HostLockdownPort(null),
                     new FixedClock(Now)),
                 new CallbackRegistering(
                     gate,
@@ -283,96 +276,5 @@ public sealed class SettingsEndpointTests : IDisposable
 
         store.GetKeys.Clear();
         return (store, options);
-    }
-
-    // The host's user service as the lockdown check reads it: whether an owner account exists.
-    // The check reads nothing else, so every other member refuses.
-    private sealed class OwnerUsers(bool ownerExists) : IUserService
-    {
-        public Task<bool> OwnerExistsAsync(CancellationToken ct = default)
-            => Task.FromResult(ownerExists);
-
-        public Task<UserDto?> FindByUsernameAsync(string username, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<UserDto?> GetAsync(int id, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<UserDto>> ListAsync(CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<UserDto> CreateAsync(CreateUserRequest req, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<UserDto> BootstrapOwnerAsync(
-            string username, string password, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<UserDto> UpdateAsync(
-            int id, UpdateUserRequest req, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task DeleteAsync(int id, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task ChangePasswordAsync(
-            int userId, string newPassword, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<bool> VerifyPasswordAsync(int userId, string password, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task SetRolesAsync(
-            int userId, IEnumerable<string> roleNames, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<InviteTokenDto> CreateInviteAsync(
-            int userId, string baseUrl, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<InviteTokenDto> CreatePendingInviteAsync(
-            CreateInviteRequest req, string baseUrl, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<InviteTokenInfoDto?> GetInviteInfoAsync(string token, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<UserDto> RedeemInviteAsync(
-            string token,
-            string password,
-            string? username,
-            CovePrincipal? actor,
-            CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<SetupTokenDto> CreateSetupTokenAsync(CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<bool> HasSetupTokenAsync(CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<UserDto> RedeemSetupTokenAsync(
-            string token,
-            string password,
-            string? username,
-            CovePrincipal? actor,
-            CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task<UserUiPreferencesDto?> UpdateUiPreferencesAsync(
-            int userId,
-            UserUiPreferencesDto preferences,
-            CovePrincipal? actor,
-            CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task RecordLoginSuccessAsync(int userId, string? ip, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task RecordLoginFailureAsync(int userId, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public Task UnlockAsync(int userId, CovePrincipal? actor, CancellationToken ct = default)
-            => throw new NotSupportedException();
     }
 }
