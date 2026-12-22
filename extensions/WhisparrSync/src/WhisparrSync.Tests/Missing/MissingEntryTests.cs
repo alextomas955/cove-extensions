@@ -96,7 +96,9 @@ public sealed class MissingEntryTests
         MissingEntryMode.MonitorAllScenes,
         nameof(IWhisparrClient.AddMonitoredStudioAsync),
         MonitorScope.AllScenes)]
-    public async Task EachModeReachesTheOperationThatCarriesItOut(
+    // Whisparr queues no catalogue read on a studio add while its migration from an older Whisparr is
+    // unfinished, so every mode asks for the read of the studio the add answered with.
+    public async Task EachModeReachesTheOperationThatCarriesItOutThenAsksForTheCatalogue(
         MissingEntryMode mode, string verb, MonitorScope? scope)
     {
         await using var host = await MonitorHost.CreateAsync();
@@ -115,6 +117,14 @@ public sealed class MissingEntryTests
         var call = Assert.Single(host.Client.Acting, acting => acting.Verb == verb);
         Assert.Equal(MonitorHost.StudioRemoteIdValue, call.ForeignId);
         Assert.Equal(scope, call.Scope);
+
+        var acts = host.Client.Acting
+            .Where(acting => OutboundSeam.VerbClassByMember[acting.Verb] != WhisparrVerbClass.Read)
+            .ToList();
+        Assert.Equal([verb, nameof(IWhisparrClient.RefreshCatalogueAsync)], acts.Select(acting => acting.Verb));
+        var read = acts[^1];
+        Assert.Equal(WhisparrEntityKind.Studio, read.Kind);
+        Assert.Equal(1, read.EntityId);
     }
 
     // Every add starts the run that links the files the library already holds, so Whisparr does not

@@ -7,8 +7,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// The library the instance refuses today: two entities whose files sit in one folder. The instance
-// holds one entity per folder, so without a folder of its own the second entity registers nowhere.
+// Two scenes whose files sit in one library folder each register at a folder of their own, so the
+// instance acts on the second names there and never on the library's files.
 //
 // Both roots are spelled the same in Cove and on the instance, so what the entity is registered at
 // is the tree's own doing rather than the addressing chain's.

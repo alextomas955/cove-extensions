@@ -163,8 +163,8 @@ public sealed partial class WhisparrSync
         };
     }
 
-    // The instance makes an entity's scene entries by reading its catalogue, which it starts on its
-    // own when an entity is added and which can run for hours on a large one. A run started before
+    // The instance makes an entity's scene entries by reading its catalogue, which an add starts and
+    // which takes a while on a large entity. A run started before
     // that read ends finds no entry for the scenes it has not reached yet. This only reads the
     // command list: it never starts a read, so an entity the instance already holds costs nothing
     // but the one list read. A list that cannot be read ends the wait rather than holding the run.

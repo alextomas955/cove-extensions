@@ -194,12 +194,12 @@ Beside the buttons, the page says why **Sync library to Whisparr** is unavailabl
 says when a sync last finished. A sync that could not reach Whisparr does not change it. It is
 cleared when you save a different Whisparr address.
 
-A video is skipped when it has no StashDB ID in Cove, because Whisparr finds scenes only by that
-ID. When the count skips any video, the skipped figure says so and offers **Show these videos**.
-Select it to open them in the **Tagger** view of Cove's Videos page. Add StashDB IDs to them there,
-then select **Count again**.
-The list also shows a video whose StashDB ID is stored under a different spelling of the StashDB
-address, which the count did not skip.
+A video is skipped when it has no ID in Cove from Whisparr's metadata source, StashDB or ThePornDB,
+because Cove tells Whisparr which scene a video is by that ID. When the count skips any video, the
+skipped figure says so and offers **Show these videos**. Select it to open them in the **Tagger**
+view of Cove's Videos page. Add IDs from that source to them there, then select **Count again**.
+The list also shows a video whose ID is stored under a different spelling of the source's address,
+which the count did not skip.
 
 [Link the files you already own](./linking#starting-the-run-that-finishes-the-job) says when to
 run it again.

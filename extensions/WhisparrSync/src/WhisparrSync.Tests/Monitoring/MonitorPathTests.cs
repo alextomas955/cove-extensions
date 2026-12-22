@@ -36,6 +36,7 @@ public sealed class MonitorPathTests
                 nameof(IWhisparrClient.ReadQualityProfilesAsync),
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
                 nameof(IWhisparrClient.AddMonitoredStudioAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
                 nameof(IWhisparrClient.ReadStudioAsync),
             ],
             host.Client.Verbs);
@@ -692,6 +693,7 @@ public sealed class MonitorPathTests
                 nameof(IWhisparrClient.ReadQualityProfilesAsync),
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
                 nameof(IWhisparrClient.AddMonitoredPerformerAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
                 nameof(IWhisparrClient.ReadPerformerAsync),
             ],
             host.Client.Verbs);

@@ -4,10 +4,10 @@ title: Link the files you already own
 sidebar_position: 3
 ---
 
-Whisparr has one entry per folder, and your library is arranged the way you arrange it. So Cove
-gives each file you own a second name in a folder it keeps for that scene or studio, and tells
-Whisparr the entry lives there. Nothing is copied, nothing of yours is renamed, and none of your
-files move.
+Cove gives each file you own a second name in a folder it keeps for that scene or studio, and tells
+Whisparr the entry lives there. When Whisparr renames, upgrades or deletes a scene's file, it acts
+on that second name, never on a file of yours. Nothing is copied, nothing of yours is renamed, and
+none of your files move.
 
 This runs when you select **Link my files** on a studio or a performer, when you add one to
 Whisparr from its Missing tab, when you turn monitoring on, and as part of a library run from the **Whisparr Sync** settings tab. It also runs after each Cove
@@ -88,7 +88,8 @@ queue can still be minutes behind after it re-reads its catalog. The figures are
 sent; Whisparr's own screens are where you see what it has imported.
 
 Whisparr makes an entry for each scene of a studio or performer as it reads that one's catalog.
-Adding a studio or performer starts that read, and on a large one it runs for hours. **Link my
+Adding a studio or performer starts that read, and on one with a thousand scenes it takes several
+minutes. **Link my
 files** waits for the read to finish before it hands anything over, and while it waits its progress
 says _Waiting for Whisparr to finish reading this studio's scene list._ or _Waiting for Whisparr to
 finish reading this performer's scene list._ A library run does not wait, so the first library run

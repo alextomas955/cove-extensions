@@ -20,9 +20,8 @@ internal sealed class SceneTreeLinking(
     Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> readFile)
 {
     // Where one scene is to be registered: its own folder in the tree, or the declared root
-    // reaching its library folder where no folder could be built. The instance refuses a second
-    // entity at a folder another already holds, so a scene sharing its library folder registers
-    // only through the first of these.
+    // reaching its library folder where no folder could be built. In its own folder the instance's
+    // renames, upgrades and deletes reach the second name, never the library's file.
     //
     // The folder is built before the scene is registered at it, because an entry written to a
     // path nothing holds is an entry the instance reports a file for that is not there.
