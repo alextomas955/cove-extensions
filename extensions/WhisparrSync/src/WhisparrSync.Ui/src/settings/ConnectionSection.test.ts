@@ -26,7 +26,13 @@ const STORED: WhisparrSyncConnectionSettingsView = {
 };
 
 function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrSyncSettingsView {
-  return { upgradeBehavior: "add", webAddress: "", linkAfterScan: false, connection };
+  return {
+    upgradeBehavior: "add",
+    webAddress: "",
+    linkAfterScan: false,
+    performersInWhisparr: "inScenesYouOwn",
+    connection,
+  };
 }
 
 const NO_DRAFT: SettingsDraft = {
@@ -36,6 +42,7 @@ const NO_DRAFT: SettingsDraft = {
   webAddress: "",
   upgradeBehavior: "add",
   linkAfterScan: false,
+  performersInWhisparr: "inScenesYouOwn",
 };
 
 function section(overrides: {

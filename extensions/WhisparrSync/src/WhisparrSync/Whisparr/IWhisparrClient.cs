@@ -440,6 +440,24 @@ public interface IWhisparrClient
     /// <inheritdoc cref="TrackHeldStudioAsync" path="/remarks"/>
     Task<WhisparrResponse> TrackHeldPerformerAsync(int entityId, CancellationToken ct);
 
+    /// <summary>Makes each performer <paramref name="performerIds"/> names visible on the instance's lists.</summary>
+    /// <remarks>
+    /// One editor write that carries the ids and the visibility and nothing else, so each performer
+    /// keeps its monitored flag, profile, folder and tags. An unmonitored performer stays
+    /// unmonitored, so the instance wants none of its scenes. Each id is the instance's own, read off
+    /// its row. Sent once, like every acting request.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="performerIds"/> is empty.</exception>
+    Task<WhisparrResponse> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct);
+
+    /// <summary>Asks the instance to read each performer <paramref name="performerIds"/> names from its metadata source.</summary>
+    /// <remarks>
+    /// Fetches the photo and details. The instance reads no scene list for a performer it does not
+    /// monitor, and the command searches for nothing. One command carries every id.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="performerIds"/> is empty.</exception>
+    Task<WhisparrResponse> RefreshPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct);
+
     /// <summary>Sets only the monitored flag on the scene <paramref name="sceneId"/> names.</summary>
     /// <remarks>
     /// Every other field the instance holds for that scene is left unset, and an unset field is not

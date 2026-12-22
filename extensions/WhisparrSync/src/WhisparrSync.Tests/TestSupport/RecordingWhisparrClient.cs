@@ -502,6 +502,20 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
             EntityId = entityId,
         });
 
+    public Task<WhisparrResponse> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
+        => RecordActing(Call(nameof(ListPerformersAsync)) with
+        {
+            Kind = WhisparrEntityKind.Performer,
+            EntityIds = [.. performerIds],
+        });
+
+    public Task<WhisparrResponse> RefreshPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
+        => RecordActing(Call(nameof(RefreshPerformersAsync)) with
+        {
+            Kind = WhisparrEntityKind.Performer,
+            EntityIds = [.. performerIds],
+        });
+
     public Task<WhisparrResponse> TrackHeldPerformerAsync(int entityId, CancellationToken ct)
         => RecordActing(Call(nameof(TrackHeldPerformerAsync)) with
         {

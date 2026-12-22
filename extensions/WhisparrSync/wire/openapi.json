@@ -4716,6 +4716,13 @@
           null
         ]
       },
+      "PerformersInWhisparr": {
+        "enum": [
+          "hiddenByWhisparr",
+          "inScenesYouOwn",
+          "inEveryScene"
+        ]
+      },
       "ReflectOwnedEnqueued": {
         "required": [
           "jobId",
@@ -5386,6 +5393,16 @@
               "null",
               "boolean"
             ]
+          },
+          "performersInWhisparr": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PerformersInWhisparr"
+              }
+            ]
           }
         }
       },
@@ -5394,7 +5411,8 @@
           "connection",
           "upgradeBehavior",
           "webAddress",
-          "linkAfterScan"
+          "linkAfterScan",
+          "performersInWhisparr"
         ],
         "type": "object",
         "properties": {
@@ -5409,6 +5427,9 @@
           },
           "linkAfterScan": {
             "type": "boolean"
+          },
+          "performersInWhisparr": {
+            "$ref": "#/components/schemas/PerformersInWhisparr"
           }
         }
       }

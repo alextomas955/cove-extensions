@@ -4,7 +4,7 @@
  * because each draft lives in the hook that owns it.
  *
  * Neither replacement choice moves, renames or deletes a file on disk, so both consequence
- * sentences say so.
+ * sentences say so. No performer choice monitors a performer, so the group ends on that fact.
  */
 import { useId, type ReactNode } from "react";
 import {
@@ -15,12 +15,20 @@ import {
   Toggle,
 } from "@cove-extensions/ui-shared";
 
-import type { UpgradeBehavior } from "../wire";
+import type { PerformersInWhisparr, UpgradeBehavior } from "../wire";
 import {
   CONNECT_TITLE,
   importsAndScansSummary,
   IMPORTS_AND_SCANS_TITLE,
   OPTIONS_TITLE,
+  PERFORMERS_IN_EVERY_SCENE,
+  PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE,
+  PERFORMERS_IN_SCENES_YOU_OWN,
+  PERFORMERS_IN_SCENES_YOU_OWN_CONSEQUENCE,
+  PERFORMERS_LEFT_HIDDEN,
+  PERFORMERS_LEFT_HIDDEN_CONSEQUENCE,
+  PERFORMERS_NOT_MONITORED,
+  PERFORMERS_TITLE,
   SYNC_LINK_AFTER_SCAN,
   SYNC_LINK_AFTER_SCAN_HELPER,
   UPGRADE_DROPS_THE_SUPERSEDED_FILE,
@@ -49,14 +57,41 @@ export interface OptionsSectionProps {
   onBehaviorChange: (next: UpgradeBehavior) => void;
   linkAfterScan: boolean;
   onLinkAfterScan: (checked: boolean) => void;
+  storedPerformers: PerformersInWhisparr;
+  performers: PerformersInWhisparr;
+  onPerformersChange: (next: PerformersInWhisparr) => void;
 }
 
-const CHOICES: readonly { value: UpgradeBehavior; label: string; consequence: string }[] = [
+interface Choice<T extends string> {
+  readonly value: T;
+  readonly label: string;
+  readonly consequence: string;
+}
+
+const UPGRADE_CHOICES: readonly Choice<UpgradeBehavior>[] = [
   { value: "add", label: UPGRADE_KEEP_BOTH, consequence: UPGRADE_KEEPS_BOTH_FILES },
   {
     value: "replace",
     label: UPGRADE_KEEP_ONLY_THE_NEW_FILE,
     consequence: UPGRADE_DROPS_THE_SUPERSEDED_FILE,
+  },
+];
+
+const PERFORMER_CHOICES: readonly Choice<PerformersInWhisparr>[] = [
+  {
+    value: "inScenesYouOwn",
+    label: PERFORMERS_IN_SCENES_YOU_OWN,
+    consequence: PERFORMERS_IN_SCENES_YOU_OWN_CONSEQUENCE,
+  },
+  {
+    value: "inEveryScene",
+    label: PERFORMERS_IN_EVERY_SCENE,
+    consequence: PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE,
+  },
+  {
+    value: "hiddenByWhisparr",
+    label: PERFORMERS_LEFT_HIDDEN,
+    consequence: PERFORMERS_LEFT_HIDDEN_CONSEQUENCE,
   },
 ];
 
@@ -72,6 +107,9 @@ export function OptionsSection({
   onBehaviorChange,
   linkAfterScan,
   onLinkAfterScan,
+  storedPerformers,
+  performers,
+  onPerformersChange,
 }: Readonly<OptionsSectionProps>) {
   return (
     <SectionCard title={OPTIONS_TITLE}>
@@ -88,9 +126,14 @@ export function OptionsSection({
         )}
         <CollapsibleSection
           title={IMPORTS_AND_SCANS_TITLE}
-          summary={importsAndScansSummary(storedBehavior, storedLinkAfterScan)}
+          summary={importsAndScansSummary(storedBehavior, storedLinkAfterScan, storedPerformers)}
         >
-          <Choices behavior={behavior} onChange={onBehaviorChange} />
+          <Choices
+            title={UPGRADE_TITLE}
+            choices={UPGRADE_CHOICES}
+            value={behavior}
+            onChange={onBehaviorChange}
+          />
           <div className="border-t border-border pt-4">
             <Toggle
               label={SYNC_LINK_AFTER_SCAN}
@@ -99,6 +142,15 @@ export function OptionsSection({
               onChange={onLinkAfterScan}
             />
           </div>
+          <div className="border-t border-border pt-4">
+            <Choices
+              title={PERFORMERS_TITLE}
+              choices={PERFORMER_CHOICES}
+              value={performers}
+              onChange={onPerformersChange}
+            />
+            <p className={`mt-3 ${HELPER_CLASS}`}>{PERFORMERS_NOT_MONITORED}</p>
+          </div>
         </CollapsibleSection>
         {folders}
       </div>
@@ -106,20 +158,27 @@ export function OptionsSection({
   );
 }
 
-function Choices({
-  behavior,
+function Choices<T extends string>({
+  title,
+  choices,
+  value,
   onChange,
-}: Readonly<{ behavior: UpgradeBehavior; onChange: (next: UpgradeBehavior) => void }>) {
+}: Readonly<{
+  title: string;
+  choices: readonly Choice<T>[];
+  value: T;
+  onChange: (next: T) => void;
+}>) {
   const name = useId();
 
   // A field label, not a heading: the row title above it is the heading of this block.
   return (
     <div className="space-y-3">
       <p id={`${name}-title`} className={`mb-1 block ${LABEL_CLASS}`}>
-        {UPGRADE_TITLE}
+        {title}
       </p>
       <div role="radiogroup" aria-labelledby={`${name}-title`} className="space-y-3">
-        {CHOICES.map((choice) => {
+        {choices.map((choice) => {
           const id = `${name}-${choice.value}`;
           return (
             <div key={choice.value} className="flex items-start gap-2">
@@ -127,7 +186,7 @@ function Choices({
                 type="radio"
                 id={id}
                 name={name}
-                checked={behavior === choice.value}
+                checked={value === choice.value}
                 aria-describedby={`${id}-consequence`}
                 onChange={() => {
                   onChange(choice.value);

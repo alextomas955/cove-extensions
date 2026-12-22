@@ -83,6 +83,9 @@ A finished run states two figures, and they count different things:
 - **files linked** is how many second names Cove made.
 - **imported by Whisparr** is how many files Whisparr now has against an entry of its own.
 
+A run that listed performers in Whisparr also states **performers listed in Whisparr**. See
+[Performers in the linked scenes](#performers-in-the-linked-scenes).
+
 They differ on purpose. A run can make every second name and hand them all over, and Whisparr's own
 queue can still be minutes behind after it re-reads its catalog. The figures are about what Cove
 sent; Whisparr's own screens are where you see what it has imported.
@@ -99,6 +102,17 @@ A run also names each kind of file it left out, such as files on a second drive 
 video has no ID.
 [A job says some files were not linked](./troubleshooting#a-job-says-some-files-were-not-linked)
 says what each line means and what to do.
+
+## Performers in the linked scenes
+
+**Link my files** and the runs that start when you add a studio or performer or turn monitoring on
+end with one more step. Cove lists in Whisparr the performers credited on the studio's or
+performer's scenes, as [Performers in Whisparr](./settings#performers-in-whisparr) sets. Whisparr
+shows each one on its **Performers** page, reads its photo and details, and does not monitor it.
+
+A new release's performers show at the next **Link my files** run. When Cove could not read the
+scene list, or Whisparr did not take the change, the run says _Cove could not list every performer
+in Whisparr. The next Link my files run tries again._
 
 ## Starting the run that finishes the job
 

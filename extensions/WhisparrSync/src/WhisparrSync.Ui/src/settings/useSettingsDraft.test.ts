@@ -26,6 +26,7 @@ const STORED: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   webAddress: "",
   linkAfterScan: false,
+  performersInWhisparr: "inScenesYouOwn",
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,
@@ -511,6 +512,7 @@ test("discarding returns every member of the draft to what is stored", async () 
     webAddress: "",
     upgradeBehavior: "add",
     linkAfterScan: false,
+    performersInWhisparr: "inScenesYouOwn",
   });
 });
 

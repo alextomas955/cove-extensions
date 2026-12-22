@@ -1,5 +1,10 @@
 /** The settings page's specified sentences. */
-import type { MetadataSource, SetupCheckKind, UpgradeBehavior } from "../wire";
+import type {
+  MetadataSource,
+  PerformersInWhisparr,
+  SetupCheckKind,
+  UpgradeBehavior,
+} from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
@@ -394,13 +399,51 @@ export const UPGRADE_KEEPS_BOTH_FILES =
 export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
   "The scene holds and plays only the new file. The old file stays in your library folder.";
 
-/** The closed imports-and-scans row's summary: both stored choices. */
-export function importsAndScansSummary(behavior: UpgradeBehavior, linkAfterScan: boolean): string {
+/** The label over the choice of which performers Cove lists in Whisparr. */
+export const PERFORMERS_TITLE = "Performers in Whisparr";
+
+/** The default performer choice. */
+export const PERFORMERS_IN_SCENES_YOU_OWN = "Performers in scenes you own";
+
+/** What the default performer choice does. */
+export const PERFORMERS_IN_SCENES_YOU_OWN_CONSEQUENCE =
+  "Whisparr lists the performers in the scenes you have, for each studio or performer Cove adds or links.";
+
+/** The performer choice that covers the whole catalogue. */
+export const PERFORMERS_IN_EVERY_SCENE = "Every performer in their scenes";
+
+/** What that choice does. */
+export const PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE =
+  "Whisparr lists every performer in the scenes of each studio or performer Cove adds or links.";
+
+/** The performer choice that keeps Whisparr's own behaviour. */
+export const PERFORMERS_LEFT_HIDDEN = "Leave hidden";
+
+/** What that choice does. */
+export const PERFORMERS_LEFT_HIDDEN_CONSEQUENCE =
+  "Whisparr lists only the performers you add or monitor.";
+
+/** Said once under the performer choices, because it is true of all of them. */
+export const PERFORMERS_NOT_MONITORED =
+  "Listed performers are not monitored, so Whisparr downloads nothing for them.";
+
+const PERFORMERS_SUMMARY: Record<PerformersInWhisparr, string> = {
+  inScenesYouOwn: "Performers in scenes you own are listed in Whisparr.",
+  inEveryScene: "Every performer in their scenes is listed in Whisparr.",
+  hiddenByWhisparr: "Performers are left hidden in Whisparr.",
+};
+
+/** The closed imports-and-scans row's summary: every stored choice in it. */
+export function importsAndScansSummary(
+  behavior: UpgradeBehavior,
+  linkAfterScan: boolean,
+  performers: PerformersInWhisparr,
+): string {
   const kept = behavior === "add" ? UPGRADE_KEEP_BOTH : UPGRADE_KEEP_ONLY_THE_NEW_FILE;
   const linked = linkAfterScan
     ? "New files are linked after each scan."
     : "New files are not linked after a scan.";
-  return `${kept}. ${linked}`;
+  return `${kept}. ${linked} ${PERFORMERS_SUMMARY[performers]}`;
 }
 
 /**
@@ -574,6 +617,9 @@ export const FIELD_NAME_UPGRADE_BEHAVIOR = `"${UPGRADE_TITLE}"`;
 
 /** @see FIELD_NAME_ADDRESS */
 export const FIELD_NAME_LINK_AFTER_SCAN = "linking new files after a scan";
+
+/** @see FIELD_NAME_ADDRESS */
+export const FIELD_NAME_PERFORMERS = `"${PERFORMERS_TITLE}"`;
 
 /**
  * Which fields the save bar reports unsaved.

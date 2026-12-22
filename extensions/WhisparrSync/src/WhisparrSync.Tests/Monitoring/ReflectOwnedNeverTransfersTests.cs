@@ -138,6 +138,7 @@ public sealed class ReflectOwnedNeverTransfersTests
                 var roots when roots.EndsWith("/rootfolder", StringComparison.Ordinal)
                     => """[{"id":1,"path":"/library","accessible":true}]""",
                 var probe when probe.EndsWith("/filesystem", StringComparison.Ordinal) => mount,
+                var works when works.EndsWith("/works", StringComparison.Ordinal) => "[]",
                 var studio when studio.Contains("/studio/", StringComparison.Ordinal)
                     => MonitorHost.AddedStudio,
                 var commands when commands.EndsWith("/command", StringComparison.Ordinal)

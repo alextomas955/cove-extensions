@@ -15,6 +15,7 @@ import {
   whisparrSyncSaveSettingsMutation,
   whisparrSyncTestConnectionMutation,
   type ConnectionTestView,
+  type PerformersInWhisparr,
   type UpgradeBehavior,
   type WhisparrSyncSettingsView,
 } from "../wire";
@@ -66,6 +67,7 @@ export interface UseSettingsDraft {
   readonly editWebAddress: (next: string) => void;
   readonly editBehavior: (next: UpgradeBehavior) => void;
   readonly editLinkAfterScan: (next: boolean) => void;
+  readonly editPerformers: (next: PerformersInWhisparr) => void;
   /** Returns every member of the draft to what is stored. */
   readonly discard: () => void;
   /** Tests the address and key the form holds. A test started while another is in flight supersedes it. */
@@ -156,6 +158,10 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
     change({ ...draft, linkAfterScan: next });
   };
 
+  const editPerformers = (next: PerformersInWhisparr) => {
+    change({ ...draft, performersInWhisparr: next });
+  };
+
   const discard = () => {
     setEdit(null);
     setTest((held) => afterAddressEdit(held, draft.address, settings.connection.address));
@@ -236,6 +242,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
     editWebAddress,
     editBehavior,
     editLinkAfterScan,
+    editPerformers,
     discard,
     runTest,
     saveDraft,

@@ -36,6 +36,10 @@ public sealed class AdvancedOptionDefaultsTests
         => Assert.Equal(UpgradeBehavior.Add, new WhisparrSyncOptions().UpgradeBehavior);
 
     [Fact]
+    public void ThePerformersInWhisparrDefaultToThoseInScenesYouOwn()
+        => Assert.Equal(PerformersInWhisparr.InScenesYouOwn, new WhisparrSyncOptions().PerformersInWhisparr);
+
+    [Fact]
     public void TheBackstopIntervalDefaultsToFifteenMinutes()
     {
         Assert.Equal(900, new WhisparrSyncOptions().BackstopIntervalSeconds);
@@ -73,6 +77,7 @@ public sealed class AdvancedOptionDefaultsTests
             MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
             CallbackHost = "http://cove.example:8080",
             UpgradeBehavior = UpgradeBehavior.Replace,
+            PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
             BackstopIntervalSeconds = 60,
             ImportHealth = new ImportHealthAggregate
             {
@@ -118,6 +123,7 @@ public sealed class AdvancedOptionDefaultsTests
         Assert.Equal(before.MetadataProviderEndpoints, after.MetadataProviderEndpoints);
         Assert.Equal(before.CallbackHost, after.CallbackHost);
         Assert.Equal(before.UpgradeBehavior, after.UpgradeBehavior);
+        Assert.Equal(before.PerformersInWhisparr, after.PerformersInWhisparr);
         Assert.Equal(before.BackstopIntervalSeconds, after.BackstopIntervalSeconds);
         Assert.Equal(before.ImportHealth, after.ImportHealth);
         Assert.Equal(before.InstanceSettings.ImportRefusals, after.InstanceSettings.ImportRefusals);

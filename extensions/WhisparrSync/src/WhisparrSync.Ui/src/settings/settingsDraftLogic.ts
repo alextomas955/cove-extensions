@@ -7,6 +7,7 @@
  */
 import type {
   KeyWriteSignal,
+  PerformersInWhisparr,
   UpgradeBehavior,
   WhisparrSyncConnectionSaveRequest,
   WhisparrSyncSettingsSaveRequest,
@@ -16,6 +17,7 @@ import {
   FIELD_NAME_ADDRESS,
   FIELD_NAME_API_KEY,
   FIELD_NAME_LINK_AFTER_SCAN,
+  FIELD_NAME_PERFORMERS,
   FIELD_NAME_UPGRADE_BEHAVIOR,
   FIELD_NAME_WEB_ADDRESS,
   unsavedFieldsSentence,
@@ -33,11 +35,17 @@ export interface SettingsDraft {
   readonly webAddress: string;
   readonly upgradeBehavior: UpgradeBehavior;
   readonly linkAfterScan: boolean;
+  readonly performersInWhisparr: PerformersInWhisparr;
 }
 
 /** A draft member that differs from what is stored. */
 export type UnsavedField =
-  "address" | "apiKey" | "webAddress" | "upgradeBehavior" | "linkAfterScan";
+  | "address"
+  | "apiKey"
+  | "webAddress"
+  | "upgradeBehavior"
+  | "linkAfterScan"
+  | "performersInWhisparr";
 
 /** In the order the page draws the controls that hold them. */
 const FIELD_ORDER: readonly UnsavedField[] = [
@@ -46,6 +54,7 @@ const FIELD_ORDER: readonly UnsavedField[] = [
   "webAddress",
   "upgradeBehavior",
   "linkAfterScan",
+  "performersInWhisparr",
 ];
 
 const FIELD_NAMES: Record<UnsavedField, string> = {
@@ -54,6 +63,7 @@ const FIELD_NAMES: Record<UnsavedField, string> = {
   webAddress: FIELD_NAME_WEB_ADDRESS,
   upgradeBehavior: FIELD_NAME_UPGRADE_BEHAVIOR,
   linkAfterScan: FIELD_NAME_LINK_AFTER_SCAN,
+  performersInWhisparr: FIELD_NAME_PERFORMERS,
 };
 
 /** The draft the stored values seed. */
@@ -65,6 +75,7 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
     webAddress: view.webAddress,
     upgradeBehavior: view.upgradeBehavior,
     linkAfterScan: view.linkAfterScan,
+    performersInWhisparr: view.performersInWhisparr,
   };
 }
 
@@ -89,6 +100,7 @@ export function unsavedFields(
     webAddress: isAddressEdit(view.webAddress, draft.webAddress),
     upgradeBehavior: draft.upgradeBehavior !== view.upgradeBehavior,
     linkAfterScan: draft.linkAfterScan !== view.linkAfterScan,
+    performersInWhisparr: draft.performersInWhisparr !== view.performersInWhisparr,
   };
   return FIELD_ORDER.filter((field) => differs[field]);
 }
@@ -128,6 +140,9 @@ export function writeRequestFor(
     upgradeBehavior: unsaved.includes("upgradeBehavior") ? draft.upgradeBehavior : null,
     webAddress: unsaved.includes("webAddress") ? draft.webAddress : null,
     linkAfterScan: unsaved.includes("linkAfterScan") ? draft.linkAfterScan : null,
+    performersInWhisparr: unsaved.includes("performersInWhisparr")
+      ? draft.performersInWhisparr
+      : null,
   };
 }
 

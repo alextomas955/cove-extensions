@@ -157,7 +157,8 @@ public sealed partial class WhisparrSync
             MovingHeldScenesThrough(target),
             ReadingFilesThrough(target),
             (entity, progress, waitCt) => WaitForCatalogueReadAsync(
-                entity, target, services, progress, waitCt))
+                entity, target, services, progress, waitCt),
+            (entity, listCt) => ListPerformersAsync(entity, target, services, listCt))
         {
             Unanswered = target.Unanswered,
         };

@@ -60,7 +60,8 @@ public sealed class ReflectOwnedJobTests
             (_, _) => Task.FromResult(new SceneOnInstance(MissingSceneState.NotAdded, null)),
             (_, _, _) => Task.FromResult(TreeRelocation.NothingToCompare),
             (_, _) => Task.FromResult<WhisparrResponse?>(null),
-            (_, _, _) => Task.CompletedTask));
+            (_, _, _) => Task.CompletedTask,
+            (_, _) => Task.FromResult(ReflectOwnedJob.Untaken)));
     }
 
     private static Task<ReflectOwnedRun> RunAsync(

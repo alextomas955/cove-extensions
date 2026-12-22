@@ -266,6 +266,21 @@ internal static class WhisparrBodyProjector
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };
 
+    internal static (string Name, JsonObject Payload) RefreshPerformers(IReadOnlyList<int> performerIds)
+        => Command(RefreshPerformersCommand, "performerIds", performerIds);
+
+    // The ids and the visibility alone: the editor applies only the members a body carries, and the
+    // monitored flags are the ones that would make the instance want a performer's scenes.
+    internal static PerformerEditorResource ListPerformers(IReadOnlyList<int> performerIds)
+    {
+        ArgumentNullException.ThrowIfNull(performerIds);
+        ArgumentOutOfRangeException.ThrowIfZero(performerIds.Count);
+
+        return new PerformerEditorResource(
+            performerIds: performerIds.ToList(),
+            visibility: PerformerVisibility.Visible);
+    }
+
     // This body makes an instance acquire, and only SearchMonitoredAsync composes it. One command
     // naming every entity: the id member is an array and the instance iterates all of
     // it. An id the instance does not hold fails the whole command and the answer names only the

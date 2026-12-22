@@ -336,12 +336,15 @@ internal sealed class MonitorHost : IAsyncDisposable
         // resolves it out of its own elevated scope rather than taking it as an argument.
         var catalogues = TestProviderCatalogues.Naming(provider);
         builder.Services.AddSingleton(catalogues);
+        // The planner and the run's performer step read the library through the one port.
+        var owned = new OwnedScenePort(host._db);
+        builder.Services.AddSingleton<IOwnedScenePort>(owned);
         builder.Services.AddSingleton(
             new MissingPagePlanner(
                 new MissingIdentityResolver(
                     host.Identities, catalogues, new EntityNamePort(host._db)),
                 catalogues,
-                new OwnedScenePort(host._db),
+                owned,
                 catalogueCache));
 
         // Minimal-API binding resolves a handler's services before the handler runs, so a route a
@@ -462,10 +465,16 @@ internal sealed class MonitorHost : IAsyncDisposable
                 RemoteId = remoteId,
             });
             await _db.SaveChangesAsync(TestCt);
+            ListedEmpty(remoteId);
         }
 
         return studio.Id;
     }
+
+    // An entity the instance holds, with no scene under it until a case lists one. The run's last
+    // step reads the catalogue of every entity it links.
+    private void ListedEmpty(string remoteId)
+        => Client.EntityCatalogues.TryAdd(remoteId, []);
 
     // A studio carrying the one identity the stored namespace and the instance's catalogue share.
     public Task<int> SeedIdentifiedStudioAsync()
@@ -502,6 +511,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 RemoteId = remoteId,
             });
             await _db.SaveChangesAsync(TestCt);
+            ListedEmpty(remoteId);
         }
 
         return performer.Id;

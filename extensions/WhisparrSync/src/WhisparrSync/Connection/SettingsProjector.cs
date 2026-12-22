@@ -26,7 +26,8 @@ public static class SettingsProjector
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
             options.WhisparrWebAddress,
-            options.LinkAfterScan is not null);
+            options.LinkAfterScan is not null,
+            options.PerformersInWhisparr);
     }
 
     /// <summary>
@@ -63,6 +64,7 @@ public static class SettingsProjector
                 false => null,
                 null => stored.LinkAfterScan,
             },
+            PerformersInWhisparr = request.PerformersInWhisparr ?? stored.PerformersInWhisparr,
         };
     }
 

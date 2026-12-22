@@ -134,6 +134,7 @@ const STORED_SETTINGS: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   webAddress: "",
   linkAfterScan: false,
+  performersInWhisparr: "inScenesYouOwn",
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,

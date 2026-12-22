@@ -19,6 +19,9 @@ function section(overrides: Partial<OptionsSectionProps> = {}) {
     onBehaviorChange: () => undefined,
     linkAfterScan: false,
     onLinkAfterScan: () => undefined,
+    storedPerformers: "inScenesYouOwn",
+    performers: "inScenesYouOwn",
+    onPerformersChange: () => undefined,
     ...overrides,
   });
 }
@@ -35,16 +38,23 @@ test("each closed row names its setting and shows what is stored", () => {
   expect(rows()).toEqual([
     "Connectionhttp://whisparr:6969",
     "Import webhookhttp://cove:5073/api/extensions/whisparrsync/callback",
-    "Imports and scansKeep both files. New files are linked after each scan.",
+    "Imports and scansKeep both files. New files are linked after each scan. Performers in scenes you own are listed in Whisparr.",
   ]);
   expect(screen.queryByText("the connection controls")).toBeNull();
 });
 
 test("a row whose controls are drawn elsewhere is left out", () => {
-  render(section({ connectionControls: null, webhookForm: null, storedBehavior: "replace" }));
+  render(
+    section({
+      connectionControls: null,
+      webhookForm: null,
+      storedBehavior: "replace",
+      storedPerformers: "hiddenByWhisparr",
+    }),
+  );
 
   expect(rows()).toEqual([
-    "Imports and scansKeep only the new file. New files are not linked after a scan.",
+    "Imports and scansKeep only the new file. New files are not linked after a scan. Performers are left hidden in Whisparr.",
   ]);
 });
 
@@ -99,4 +109,35 @@ test("the choice to link what each scan adds shows the stored choice, and flippi
   await userEvent.click(choice);
 
   expect(chosen).toHaveBeenCalledExactlyOnceWith(false);
+});
+
+test("each performer choice states which performers Whisparr lists, and choosing one reports it", async () => {
+  const chosen = vi.fn();
+  render(section({ performers: "inScenesYouOwn", onPerformersChange: chosen }));
+  await userEvent.click(screen.getByRole("button", { name: /^Imports and scans/ }));
+
+  expect(screen.getByRole("radiogroup", { name: "Performers in Whisparr" })).toBeDefined();
+  const owned = screen.getByRole<HTMLInputElement>("radio", {
+    name: "Performers in scenes you own",
+    description:
+      "Whisparr lists the performers in the scenes you have, for each studio or performer Cove adds or links.",
+  });
+  const every = screen.getByRole<HTMLInputElement>("radio", {
+    name: "Every performer in their scenes",
+    description:
+      "Whisparr lists every performer in the scenes of each studio or performer Cove adds or links.",
+  });
+  const hidden = screen.getByRole<HTMLInputElement>("radio", {
+    name: "Leave hidden",
+    description: "Whisparr lists only the performers you add or monitor.",
+  });
+  expect([owned.checked, every.checked, hidden.checked]).toEqual([true, false, false]);
+  expect(
+    screen.getByText(
+      "Listed performers are not monitored, so Whisparr downloads nothing for them.",
+    ),
+  ).toBeDefined();
+
+  await userEvent.click(every);
+  expect(chosen).toHaveBeenCalledExactlyOnceWith("inEveryScene");
 });

@@ -361,8 +361,9 @@ See
 
 ### Imports and scans
 
-What Cove does with a file that Whisparr imports, or that a Cove scan finds. The closed row shows
-both choices, such as _Keep both files. New files are not linked after a scan._
+What Cove does with a file that Whisparr imports, or that a Cove scan finds, and which performers
+Cove lists in Whisparr. The closed row shows each choice, such as _Keep both files. New files are
+not linked after a scan. Performers in scenes you own are listed in Whisparr._
 
 #### When Whisparr replaces a file
 
@@ -393,6 +394,23 @@ scan added to the scenes Whisparr already has. A file whose scene you identify a
 linked when you identify it. Turn the setting on or off, then select **Save changes** in the bar at
 the foot of the page. Only files Cove adds after that save are linked. See
 [Link new files after each Cove scan](./linking#link-new-files-after-each-cove-scan).
+
+#### Performers in Whisparr
+
+Whisparr keeps each performer credited on a scene it has, but hides that performer from its
+**Performers** page. This choice sets which of those performers Cove lists there. Cove lists them at
+the end of each **Link my files** run. See
+[Performers in the linked scenes](./linking#performers-in-the-linked-scenes).
+
+- **Performers in scenes you own**, the default: Whisparr lists the performers in the studio's or
+  performer's scenes that you have in Cove.
+- **Every performer in their scenes**: Whisparr lists every performer in the studio's or
+  performer's scenes that Whisparr has.
+- **Leave hidden**: Cove lists no performer. Whisparr lists only the performers you add or monitor.
+
+Listed performers are not monitored, so Whisparr downloads nothing for them. Whisparr reads the
+photo and details of each one. A performer that is already listed stays listed when you change the
+choice. **Save changes** stores the choice.
 
 ### Folder paths in Whisparr
 

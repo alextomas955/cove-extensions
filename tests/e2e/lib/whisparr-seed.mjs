@@ -110,7 +110,8 @@ export async function seedHistory({
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
  *          kind: "studio"|"performer"|"scene", foreignId: string, title: string,
  *          rootFolderPath: string, qualityProfileId?: number, monitored?: boolean,
- *          studioForeignId?: string, studioTitle?: string, releaseDate?: string}} options
+ *          studioForeignId?: string, studioTitle?: string, releaseDate?: string,
+ *          visibility?: "hidden"|"visible"}} options
  * @returns {Promise<object>} the entity as the instance projects it, its row id included
  */
 export async function seedEntity({ container, api, kind, foreignId, title, ...shared }) {
@@ -146,7 +147,9 @@ export async function seedEntity({ container, api, kind, foreignId, title, ...sh
  * for a catalogue worth paging through.
  *
  * @param {{container: object, api: {get: Function},
- *          scenes: {foreignId: string, title: string}[], rootFolderPath: string,
+ *          scenes: {foreignId: string, title: string,
+ *                   performers?: {foreignId: string, name: string}[]}[],
+ *          rootFolderPath: string,
  *          qualityProfileId?: number, monitored?: boolean, studioForeignId?: string,
  *          studioTitle?: string, releaseDate?: string}} options
  */
@@ -169,6 +172,7 @@ async function runEntitySeeder(
     studioForeignId,
     studioTitle,
     releaseDate,
+    visibility,
   },
   subject,
 ) {
@@ -200,6 +204,7 @@ async function runEntitySeeder(
       ...(studioForeignId ? ["--studio-foreign-id", studioForeignId] : []),
       ...(studioTitle ? ["--studio-title", studioTitle] : []),
       ...(releaseDate ? ["--release-date", releaseDate] : []),
+      ...(visibility ? ["--visibility", visibility] : []),
     ],
     { user: APP_USER },
   );
